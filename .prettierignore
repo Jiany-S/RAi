@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+.tools
+.pnpm-store
+pnpm-lock.yaml
+results

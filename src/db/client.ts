@@ -1,0 +1,35 @@
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import type { Logger } from 'pino';
+import * as schema from './schema/foundation.js';
+
+export function createDatabase(
+  connectionString: string,
+  timeoutMs: number,
+  logger: Logger,
+) {
+  const pool = new Pool({
+    connectionString,
+    max: 5,
+    connectionTimeoutMillis: timeoutMs,
+    query_timeout: timeoutMs,
+    statement_timeout: timeoutMs,
+    idleTimeoutMillis: 10_000,
+    application_name: 'rai',
+  });
+  pool.on('error', () => {
+    logger.error({ event: 'db_unavailable', errorCode: 'DB_UNAVAILABLE' });
+  });
+  const db = drizzle(pool, { schema });
+  return {
+    db,
+    pool,
+    async check(): Promise<void> {
+      await db.execute(sql`select 1`);
+    },
+    async close(): Promise<void> {
+      await pool.end();
+    },
+  };
+}

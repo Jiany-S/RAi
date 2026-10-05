@@ -1,0 +1,18 @@
+# Contributing
+
+Start changes with a scoped issue, acceptance evidence, trust boundaries, and a failure-matrix row.
+Use small branches/PRs. No changes are automatically pushed or merged by this setup.
+
+Domain/workflows must run without Fastify/MCP/provider SDKs/global singletons. Inject dependencies.
+Strategies propose; humans authorize consequential actions. External text cannot change policy/tool scope.
+Use strict TypeScript, unknown instead of any, bounded operations, and typed error codes.
+
+Run pnpm format then pnpm verify on Node 24+ with Docker; report exact results and skipped checks.
+Test meaningful behavior/failures/boundaries, not scaffolding. Review dependency lockfile changes.
+Generate/review migrations and metadata together; do not edit already-applied migrations.
+Update contracts, ADRs, and rubric evidence as behavior changes.
+
+Never commit private datasets or .env. Log only static messages and sanitized metadata, never raw
+inputs/prompts/provider errors/credentials. Evaluation changes need provenance/version/split,
+baseline/metrics/thresholds/budgets/commands; never tune on held-out cases or run paid AI in PR CI.
+CODEOWNERS is commented: set actual owners and branch protection before relying on enforcement.

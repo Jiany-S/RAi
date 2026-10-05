@@ -1,0 +1,11 @@
+.git
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+.tools
+.pnpm-store
+results
+*.log

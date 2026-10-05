@@ -1,0 +1,33 @@
+# Evaluation plan
+
+## Current evidence
+
+pnpm eval:smoke runs four synthetic integer parity cases (synthetic-parity v1) and requires 4/4.
+It checks plumbing, not RAi quality; tokens/cost are zero. Outcomes are deterministic, timings vary.
+DecisionStrategy is in src/decisioning/types.ts; shared case/result/metric types are in evals/types.ts.
+Zero usage in the current runner is synthetic-only; real strategies must expose measured provider usage.
+
+## Future comparisons
+
+| Task             | Baselines/candidates                                                  | Quality metrics                                                      |
+| ---------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Paper relevance  | keyword, embedding, Jev/small decision model, LLM, cost-aware cascade | nDCG@k, precision@k, calibration, source support                     |
+| Email triage     | rules/keyword, embedding, Jev, LLM, cascade                           | macro F1, urgent recall, project mapping, unsupported drafts         |
+| Collaborator fit | static ranking, embedding, bounded agentic Scout, cascade             | identity precision, fit ranking, source/contact accuracy, escalation |
+
+Record latency p50/p95, tokens/cost, retries, invalid output, unsupported facts, tool/agent errors,
+degraded/abstained outcomes. All strategies use common cases/contracts; the cascade must earn its routing.
+
+## Protocol
+
+1. Prefer synthetic data; real cases need consent/de-identification.
+2. Version hashes/provenance/labels and annotation disagreement rules.
+3. Separate development/held-out by project/person/thread to avoid leakage.
+4. Tune prompts/routing/thresholds only on development; freeze versions/budgets before held-out testing.
+5. Report sample sizes/uncertainty/categories, failures and all-attempt denominators.
+6. Save sanitized commit/runtime/lockfile/dataset/strategy manifests and reproducible commands.
+
+Test Scout tool choice, termination, identity uncertainty, source support, budget and human handoff.
+Use fixed/replayed tools in CI; no live AI calls. Task thresholds remain unset until development
+labels exist. Adversarial cases include source instructions, same-name identities, rate limits,
+timeouts, invalid JSON, provider outage, low confidence, duplicate jobs, and replayed approvals.

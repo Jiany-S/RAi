@@ -1,0 +1,25 @@
+name: Feature
+description: Propose a scoped RAi change
+title: '[Feature] '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and user
+      description: Describe a concrete PI task and success criteria.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and boundaries
+      description: Identify deterministic, agentic, and human-controlled steps; data/tool scope; non-goals.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Acceptance evidence
+      description: Tests, metrics, failure cases, approval behavior, and documentation needed.
+    validations:
+      required: true

@@ -1,0 +1,23 @@
+name: Experiment / evaluation
+description: Specify a reproducible evaluation with a held-out split
+title: '[Eval] '
+body:
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis and comparison
+      description: State the decision task, strategies, deterministic baseline, and expected improvement.
+    validations:
+      required: true
+  - type: textarea
+    id: protocol
+    attributes:
+      label: Protocol
+      description: Dataset version/provenance, splits, metrics, seeds, budgets, thresholds, adversarial cases.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Result evidence
+      description: Artifact path, commit, latency/tokens/cost, errors, uncertainty, and conclusion. No private inputs.
