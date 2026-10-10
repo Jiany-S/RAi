@@ -1,11 +1,18 @@
 import { expect, it } from 'vitest';
+import { request as httpRequest } from 'node:http';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createApp } from '../../src/app.js';
 import { createMcpServer } from '../../src/mcp/server.js';
 import { createAuthenticator } from '../../src/security/auth.js';
 import { createLogger } from '../../src/observability/logger.js';
-import { harness, profile, alice, aliceToken } from '../helpers/platform.js';
+import {
+  harness,
+  profile,
+  alice,
+  aliceToken,
+  context,
+} from '../helpers/platform.js';
 
 it('creates through REST, reads and updates through MCP, then reads the same state over REST', async () => {
   const { platform } = harness();
@@ -63,7 +70,20 @@ it('creates through REST, reads and updates through MCP, then reads the same sta
     });
     expect(unavailable.statusCode).toBe(501);
     expect(unavailable.json().code).toBe('WORKFLOW_UNAVAILABLE');
-    const tools = (await client.listTools()).tools.map((t) => t.name);
+    const toolDefinitions = (await client.listTools()).tools;
+    expect(
+      toolDefinitions.find((t) => t.name === 'rai_project_update')?.annotations
+        ?.destructiveHint,
+    ).toBe(true);
+    expect(
+      toolDefinitions.find((t) => t.name === 'rai_draft_review')?.annotations
+        ?.destructiveHint,
+    ).toBe(true);
+    expect(
+      toolDefinitions.find((t) => t.name === 'rai_project_get')?.annotations
+        ?.destructiveHint,
+    ).toBe(false);
+    const tools = toolDefinitions.map((t) => t.name);
     expect(tools).toHaveLength(9);
     expect(tools.some((name) => /send|delete|document_edit/.test(name))).toBe(
       false,
@@ -80,5 +100,60 @@ it('creates through REST, reads and updates through MCP, then reads the same sta
     await app.close();
     await client.close();
     await server.close();
+  }
+});
+
+it('cancels a workflow when the client disconnects after uploading its complete body', async () => {
+  let started!: () => void;
+  let cancelled!: (reason: unknown) => void;
+  const start = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const cancellation = new Promise<unknown>((resolve) => {
+    cancelled = resolve;
+  });
+  const { platform } = harness(
+    {
+      radar: async (ctx) => {
+        ctx.signal.addEventListener(
+          'abort',
+          () => cancelled(ctx.signal.reason),
+          { once: true },
+        );
+        started();
+        return await new Promise<never>(() => {});
+      },
+    },
+    5000,
+  );
+  const project = await platform.create(context(), profile);
+  const app = createApp({
+    logger: createLogger('silent'),
+    readiness: { async check() {} },
+    platform,
+    authenticator: createAuthenticator([{ ...alice, token: aliceToken }]),
+  });
+  let request: ReturnType<typeof httpRequest> | undefined;
+  try {
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const payload = JSON.stringify({ mode: 'offline' });
+    request = httpRequest(address + '/v1/projects/' + project.id + '/radar', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + aliceToken,
+        'content-type': 'application/json',
+        'content-length': Buffer.byteLength(payload),
+      },
+    });
+    request.on('error', () => {});
+    request.end(payload);
+    await start;
+    request.destroy();
+    await expect(cancellation).resolves.toMatchObject({
+      code: 'OPERATION_CANCELLED',
+    });
+  } finally {
+    request?.destroy();
+    await app.close();
   }
 });

@@ -23,6 +23,7 @@ pnpm dev
 ```
 
 auth:init creates .env from .env.example if needed and generates random local credentials.
+It restricts the file to the current Windows user or POSIX mode 0600 before writing secrets.
 It refuses to replace existing credentials. Tokens are written only to ignored .env, never stdout.
 Do not commit or share them. They authenticate local subjects; no university OAuth is implied.
 Private calls fail closed if no credentials are configured. No model/API credential is needed

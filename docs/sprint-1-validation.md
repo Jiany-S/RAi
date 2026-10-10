@@ -13,12 +13,12 @@ pnpm verify completed successfully, running these commands sequentially:
 | pnpm typecheck        | Passed                                                              |
 | pnpm lint             | Passed                                                              |
 | pnpm format:check     | Passed                                                              |
-| pnpm test             | 31 passed: unit 10, e2e 4, security 7, failures 10                  |
+| pnpm test             | 34 passed: unit 10, e2e 5, security 9, failures 10                  |
 | pnpm test:integration | 7 passed against PostgreSQL 17 Testcontainers                       |
 | pnpm eval:smoke       | Four synthetic parity cases passed; zero tokens/cost; plumbing only |
 | pnpm build            | Passed                                                              |
 
-Total: 38 tests. Original test files and synthetic evaluation behavior were preserved.
+Total: 41 tests. Original test files and synthetic evaluation behavior were preserved.
 Integration also ran separately before final verification: 7/7 passed.
 Final formatting and git diff --check passed after documentation updates.
 Original migration 0000, its snapshot and pnpm-lock.yaml have no diff.
@@ -27,6 +27,14 @@ Integration executes real SQL and migration replay, source-provenance persistenc
 foreign-owner read/list/update isolation, concurrent expectedVersion updates, REST/MCP shared state,
 pg-boss lifecycle, bounded SQL and the actual src/mcp/main.ts stdio entry point with logs on stderr.
 Default provider fault tests are explicitly labeled doubles, not real OpenAlex/LLM integrations.
+
+Automated PR review identified credential file permissions, post-upload client disconnects and
+MCP mutation hints. Follow-up regression tests verify owner-only Windows ACLs (POSIX mode 0600
+in Linux CI), unchanged credentials on refused rotation, real HTTP disconnect cancellation,
+and destructive hints for profile updates/review. The Windows implementation uses the
+[OS .NET ACL API](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.setaccesscontrol?view=netframework-4.8.1)
+without depending on inherited PowerShell module search paths.
+The targeted security/e2e runs passed 9/9 and 5/5 before the final full verification.
 
 ## Executed development path
 
@@ -131,5 +139,6 @@ tests/failures/platform.test.ts
 tests/helpers/platform.ts
 tests/integration/projects.test.ts
 tests/security/projects.test.ts
+tests/security/local-auth.test.ts
 tests/unit/projects.test.ts
 ```

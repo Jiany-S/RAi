@@ -64,7 +64,8 @@ export function createMcpServer(dependencies?: {
           outputSchema,
           annotations: {
             readOnlyHint: readOnly,
-            destructiveHint: false,
+            destructiveHint:
+              name === 'rai_project_update' || name === 'rai_draft_review',
             idempotentHint: readOnly,
             openWorldHint: name === 'rai_research_radar',
           },

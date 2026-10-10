@@ -18,7 +18,19 @@ export function registerPlatformRoutes(
     scope.addHook('onRequest', async (request, reply) => {
       const actor = auth.authenticate(request.headers.authorization);
       const controller = new AbortController();
-      request.raw.once('aborted', () => controller.abort());
+      const abort = () => controller.abort();
+      const cleanup = () => {
+        request.raw.off('aborted', abort);
+        reply.raw.off('close', disconnected);
+        reply.raw.off('finish', cleanup);
+      };
+      const disconnected = () => {
+        if (!reply.raw.writableFinished) abort();
+        cleanup();
+      };
+      request.raw.once('aborted', abort);
+      reply.raw.once('close', disconnected);
+      reply.raw.once('finish', cleanup);
       const context = {
         ...createRunContext(reply.getHeader('x-correlation-id') as string),
         actor,
