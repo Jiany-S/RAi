@@ -2,6 +2,7 @@ import { pino } from 'pino';
 import type { DestinationStream, Logger } from 'pino';
 import { z } from 'zod';
 import type { Config } from '../security/config.js';
+import { errorStatus } from '../domain/errors.js';
 
 const safeLogSchema = z.object({
   event: z.enum([
@@ -20,6 +21,30 @@ const safeLogSchema = z.object({
     .optional(),
   durationMs: z.number().nonnegative().optional(),
   retries: z.number().int().nonnegative().optional(),
+  operation: z
+    .enum([
+      'project_create',
+      'project_get',
+      'project_list',
+      'project_update',
+      'radar',
+      'importEmail',
+      'draftReply',
+      'reviewDraft',
+    ])
+    .optional(),
+  kind: z.enum(['model', 'tool', 'workflow', 'job']).optional(),
+  provider: z
+    .enum(['openalex', 'pretrained', 'offline_fixture', 'offline_template'])
+    .optional(),
+  modelHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  sourceHashes: z
+    .array(z.string().regex(/^[a-f0-9]{64}$/))
+    .max(2500)
+    .optional(),
   inputTokens: z.number().int().nonnegative().optional(),
   outputTokens: z.number().int().nonnegative().optional(),
   costUsd: z.number().nonnegative().optional(),
@@ -32,6 +57,7 @@ const safeLogSchema = z.object({
       'STARTUP_FAILED',
       'SHUTDOWN_FAILED',
       'SHUTDOWN_TIMEOUT',
+      ...Object.keys(errorStatus),
     ])
     .optional(),
 });

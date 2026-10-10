@@ -11,6 +11,10 @@ export interface OperationRecord extends RunContext {
   readonly costUsd?: number;
   readonly errorCode?: string;
   readonly strategyVersion?: string;
+  readonly provider?:
+    'openalex' | 'pretrained' | 'offline_fixture' | 'offline_template';
+  readonly modelHash?: string;
+  readonly sourceHashes?: readonly string[];
 }
 
 export interface MetricsRecorder {

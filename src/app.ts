@@ -4,13 +4,24 @@ import type { Logger } from 'pino';
 import { getHealth } from './health.js';
 import type { ReadinessProbe } from './health.js';
 import { correlationId } from './observability/context.js';
+import { ApplicationError, errorStatus } from './domain/errors.js';
+import type { Platform } from './platform.js';
+import type { Authenticator } from './security/auth.js';
+import { registerPlatformRoutes } from './http/routes.js';
 
 export interface AppDependencies {
   readonly logger: Logger;
   readonly readiness: ReadinessProbe;
+  readonly platform?: Platform;
+  readonly authenticator?: Authenticator;
 }
 
-export function createApp({ logger, readiness }: AppDependencies) {
+export function createApp({
+  logger,
+  readiness,
+  platform,
+  authenticator,
+}: AppDependencies) {
   const app = Fastify({
     loggerInstance: logger,
     genReqId: () => randomUUID(),
@@ -26,6 +37,15 @@ export function createApp({ logger, readiness }: AppDependencies) {
   });
 
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ApplicationError) {
+      request.log.warn({ event: 'request_error', errorCode: error.code });
+      if (error.code === 'UNAUTHORIZED')
+        reply.header('www-authenticate', 'Bearer');
+      void reply
+        .code(errorStatus[error.code])
+        .send({ status: 'error', code: error.code });
+      return;
+    }
     request.log.error({ event: 'request_error', errorCode: 'REQUEST_ERROR' });
     const candidate =
       error instanceof Error && 'statusCode' in error
@@ -98,5 +118,7 @@ export function createApp({ logger, readiness }: AppDependencies) {
     },
   );
 
+  if (platform && authenticator)
+    registerPlatformRoutes(app, platform, authenticator);
   return app;
 }
