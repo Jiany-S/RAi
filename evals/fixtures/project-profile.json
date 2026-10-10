@@ -1,0 +1,34 @@
+{
+  "title": "Synthetic microscopy project",
+  "aims": [
+    {
+      "text": "Segment cells",
+      "source": {
+        "kind": "fixture",
+        "reference": "synthetic:aims",
+        "recordedAt": "2026-10-10T00:00:00Z"
+      }
+    }
+  ],
+  "methods": [
+    {
+      "text": "Computer vision",
+      "source": {
+        "kind": "fixture",
+        "reference": "synthetic:methods",
+        "recordedAt": "2026-10-10T00:00:00Z"
+      }
+    }
+  ],
+  "keywords": [
+    {
+      "text": "microscopy",
+      "source": {
+        "kind": "fixture",
+        "reference": "synthetic:keywords",
+        "recordedAt": "2026-10-10T00:00:00Z"
+      }
+    }
+  ],
+  "context": []
+}

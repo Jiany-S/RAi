@@ -1,15 +1,18 @@
 # Data governance
 
-Current data is synthetic fixtures/infrastructure probes only. .env is ignored; its example has
-placeholders. No inbox/private research/PII/provider-token ingestion is authorized by this setup.
+Development fixtures and tests are synthetic. The current platform also accepts and persists
+user-submitted project facts under a local authenticated owner. .env is ignored and contains
+generated local credentials; its example has placeholders. No mailbox connection is implemented.
 
-Future profiles need source/location, provenance, verification time, project scope, confidence
-or PI confirmation. Distinguish evidence/human facts/inference; explanations are not sources.
+Profile facts require source kind/reference/recordedAt and optional URL/location. These are
+submitted provenance claims, not independently verified facts. Owner and project version are
+server-controlled. Distinguish evidence/human facts/inference; explanations are not sources.
 Make stale/conflicting facts visible. Do not build a research graph.
 
 Before real data: institutional/PI consent, authenticated project access, minimal fields/context,
 approved model-provider processing, encrypted/scoped tokens and TLS/storage encryption.
-Keep unrelated email/student PII out. Sending needs explicit reviewed approval.
+Keep unrelated email/student PII out. Sprint 1 EML ingestion must explicitly attest authorized:true.
+Draft approval is internal only; RAi cannot send.
 Retention durations/provider agreements are unresolved; do not collect real data until resolved.
 
 Prefer synthetic/replayed evaluation. Consented de-identified datasets stay outside Git with

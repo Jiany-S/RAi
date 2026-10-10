@@ -1,96 +1,86 @@
 # RAi — AI Chief of Staff for Research
 
-EECE 503P / 798S Agentic Systems course project, Path A: application-oriented system.
-RAi will help principal investigators connect papers, academic email, and collaborators to active projects.
+EECE 503P / 798S Agentic Systems, Path A. RAi connects research projects to papers and academic email.
 
-**This pass is groundwork only.** It provides health/readiness, PostgreSQL/Drizzle migrations,
-an explicit pg-boss factory, local MCP health, log/trust conventions, synthetic evaluation,
-tests, CI, Docker, and design docs. No business workflow, connector, real model, send, or manuscript edit exists.
+The working portion provides **source-backed Project Profiles persisted in PostgreSQL, owned REST
+operations and local MCP tools**. Health/readiness, the pg-boss factory, synthetic evaluation,
+Docker and CI are preserved. Radar, OpenAlex, EML triage and drafting/review have shared contracts
+and adapters, but their implementations remain assigned to Amir and Jad. Those routes return
+WORKFLOW_UNAVAILABLE; the full research/email MVP is pending. RAi has no send capability.
 
-## Prerequisites
+## Launch
 
-- Node.js 24+; pnpm 10.32.1, pinned in package.json.
-- Running Docker Desktop (Linux containers) or Docker Engine with Compose v2.
-- Free local ports 3000 and 5432. Testcontainers manages a disposable DB itself.
-
-Install pnpm through your Node manager or `npm install -g pnpm@10.32.1`.
-Older Node/incompatible pnpm majors are rejected.
-
-## Host development
+Requires Node 24+, pnpm 10.32.1, Docker with Linux containers and free ports 3000/5432.
 
 ```sh
 pnpm install --frozen-lockfile
-cp .env.example .env
-# PowerShell: Copy-Item .env.example .env
-```
-
-Choose a disposable local POSTGRES_PASSWORD and replace it in DATABASE_URL too.
-Use URL-safe password characters (letters, digits, underscores) for this local Compose setup.
-Compose only requires POSTGRES_PASSWORD; host development also requires DATABASE_URL.
-Other application fields have validated defaults.
-
-```sh
+pnpm auth:init
+# Edit ignored .env: choose POSTGRES_PASSWORD and match it in DATABASE_URL.
 docker compose up -d postgres
 pnpm db:migrate
+pnpm build
 pnpm dev
-curl http://127.0.0.1:3000/health
-curl http://127.0.0.1:3000/ready
 ```
 
-dev and mcp:dev load .env. start uses the process environment; after build use
-`node --env-file=.env dist/main.js` for compiled local execution.
-/health returns {"status":"ok","service":"rai"}; /ready returns {"status":"ready"} or
-503 {"status":"not_ready","code":"DB_UNAVAILABLE"}. Readiness checks SELECT 1, not application schema.
+auth:init creates .env from .env.example if needed and generates random local credentials.
+It refuses to replace existing credentials. Tokens are written only to ignored .env, never stdout.
+Do not commit or share them. They authenticate local subjects; no university OAuth is implied.
+Private calls fail closed if no credentials are configured. No model/API credential is needed
+for project development. Use letters/digits/underscores for this local Compose DB password.
 
-## Entire stack
+In another terminal, run the synthetic project-only REST → MCP → REST demonstration:
 
-After copying .env.example and setting POSTGRES_PASSWORD:
+```sh
+pnpm demo:projects
+```
+
+It creates a persistent synthetic project, reads it through the actual compiled MCP stdio server,
+updates it over REST, and lists it. Each run adds a new project; generated IDs/times vary.
+It uses RAI_MCP_TOKEN for both adapters. It does not demonstrate paper retrieval, email or LLMs.
+
+```sh
+curl http://127.0.0.1:3000/health
+curl http://127.0.0.1:3000/ready
+pnpm mcp:dev
+```
+
+MCP clients launch node --env-file=.env dist/mcp/main.js from this directory after build.
+stdout is protocol only; metadata goes to stderr. The process serves the subject selected by
+RAI_MCP_TOKEN. Do not share one authenticated stdio process across users.
+start/mcp:start use process environment; dev/mcp:dev/demo:projects load .env.
+For compiled REST: node --env-file=.env dist/main.js.
+
+For the whole Compose stack:
 
 ```sh
 docker compose up --build -d --wait
-docker compose ps
 docker compose exec app node dist/db/migrate.js
 docker compose down
 ```
 
-App/PostgreSQL ports bind to loopback; data persists in a named volume. Schema migrations are explicit,
-never automatic at startup. No Redis, workers, or schedules run. Roles/plaintext DB connections are
-local-development assumptions; production needs institutional auth, TLS, and scoped DB roles.
-Fresh image/dependency downloads need network access.
+Ports bind to loopback; a named volume persists PostgreSQL data. Migrations are explicit,
+never automatic. /ready checks SELECT 1, not schema or providers. No worker or schedule runs.
+Compose is local development; production auth/TLS/scoped DB roles remain future work.
 
-## Checks
+## Validation
 
 ```sh
-pnpm typecheck
-pnpm lint
-pnpm format:check
-pnpm test
-pnpm test:integration
-pnpm eval:smoke
-pnpm build
-# All checks (requires Docker):
 pnpm verify
 ```
 
-test runs unit, e2e adapter, security, and failure checks without Docker. Integration uses PostgreSQL 17
-Testcontainers, applies migrations twice, checks a typed DB round trip/API readiness, and starts/stops
-pg-boss. Docker absence fails explicitly; no silent skips. CI runs all categories on PRs/main.
-API tests use Fastify injection; MCP tests use the official in-memory transport.
-Smoke is four synthetic parity cases: evaluation plumbing only, zero tokens/cost.
+Runs typecheck, lint, format:check, test (unit/e2e/security/failures), test:integration,
+eval:smoke and build. Docker absence fails integration explicitly. CI runs every category.
+Integration uses real PostgreSQL 17, migration replay, persistence after reconnect, concurrent
+version updates, owner predicates, REST/MCP shared state and an actual MCP stdio process.
+Default tests use labeled test doubles for provider faults; they do not prove live providers.
+eval:smoke is unchanged: four synthetic parity cases, zero tokens/cost, no RAi quality claim.
+pnpm format formats sources. db:generate creates reviewed additive migration SQL and metadata;
+never edit applied migrations. Coordinate migration numbering before teammate schema work.
 
-format applies Prettier. db:generate creates reviewed Drizzle SQL/metadata after schema changes;
-commit both, then db:migrate applies them. The only table is an infrastructure probe.
-
-## MCP and documentation
-
-mcp:dev runs stdio with only rai_health. After build, clients launch
-`node --env-file=.env dist/mcp/main.js` from this directory. stdout belongs to MCP.
-No remote endpoint/private access/auth provider exists. HTTP/MCP/tests call the same pure getHealth.
-
-See [charter](docs/project-charter.md), [architecture](docs/architecture.md),
-[rubric map](docs/rubric-map.md), [evaluation plan](docs/evaluation-plan.md),
-[failure matrix](docs/failure-matrix.md), [threat model](docs/threat-model.md),
-[data governance](docs/data-governance.md), [contracts](docs/api-contracts.md),
-[demo plan](docs/demo-plan.md), [ADRs](docs/adr/), and [directory tree](docs/repository-tree.md).
-Read [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
-Reserved directories use .gitkeep; they are not implemented features.
+See [Sprint 1 audit, ownership and dependencies](docs/sprint-1.md),
+[API/contracts](docs/api-contracts.md), [architecture](docs/architecture.md),
+[charter](docs/project-charter.md), [evaluation](docs/evaluation-plan.md),
+[rubric](docs/rubric-map.md), [failure matrix](docs/failure-matrix.md),
+[threat model](docs/threat-model.md), [data governance](docs/data-governance.md),
+[demo plan](docs/demo-plan.md), [ADRs](docs/adr/), [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
+Reserved directories are not implemented features.

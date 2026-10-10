@@ -1,5 +1,11 @@
 # Repository tree
 
+Sprint 1 adds src/domain/project-profile (DTOs/service/repository contract), src/db/schema/projects.ts,
+src/db/repositories/projects.ts and migration 0001, src/platform.ts and composition.ts, src/http/routes.ts,
+expanded local MCP adapters, security/auth.ts, observability/operation.ts and workflows/contracts.ts.
+Tests add project coverage in each category. scripts/init-local-auth.mjs and demo-projects.mjs support
+the synthetic project-only demo. Connector/ranking/drafting directories remain reserved for teammates.
+
 Generated artifacts, local runtimes, credentials, dependencies, and Git internals are omitted.
 Reserved directories contain only .gitkeep until implemented.
 

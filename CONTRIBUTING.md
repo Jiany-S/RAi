@@ -1,7 +1,8 @@
 # Contributing
 
 Start changes with a scoped issue, acceptance evidence, trust boundaries, and a failure-matrix row.
-Use small branches/PRs. No changes are automatically pushed or merged by this setup.
+Use small branches/PRs and your own verified GitHub account/Git identity. Do not push to main,
+rewrite history, fabricate reviews/approvals or merge teammates automatically.
 
 Domain/workflows must run without Fastify/MCP/provider SDKs/global singletons. Inject dependencies.
 Strategies propose; humans authorize consequential actions. External text cannot change policy/tool scope.
@@ -11,6 +12,11 @@ Run pnpm format then pnpm verify on Node 24+ with Docker; report exact results a
 Test meaningful behavior/failures/boundaries, not scaffolding. Review dependency lockfile changes.
 Generate/review migrations and metadata together; do not edit already-applied migrations.
 Update contracts, ADRs, and rubric evidence as behavior changes.
+Coordinate sequential migration numbers with Jiany; reuse shared project/workflow DTOs.
+See docs/sprint-1.md for issue ownership and dependency order.
+
+Disclose AI-assisted development according to current course rules; confirm any required form
+before submission. No course-specific disclosure policy has been supplied in this repository.
 
 Never commit private datasets or .env. Log only static messages and sanitized metadata, never raw
 inputs/prompts/provider errors/credentials. Evaluation changes need provenance/version/split,

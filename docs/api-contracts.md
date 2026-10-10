@@ -1,31 +1,104 @@
 # API and interface contracts
 
-Exactly two read-only GET routes expose public JSON; unknown routes return a sanitized 404 with NOT_FOUND.
+Health/readiness remain public: GET /health returns 200 {"status":"ok","service":"rai"}.
+GET /ready performs bounded SELECT 1 and returns 200 {"status":"ready"} or
+503 {"status":"not_ready","code":"DB_UNAVAILABLE"}. It does not verify migrations or providers.
 
-| Endpoint | Success                             | Dependency failure                                 |
-| -------- | ----------------------------------- | -------------------------------------------------- |
-| /health  | 200 {"status":"ok","service":"rai"} | Independent of DB/providers                        |
-| /ready   | 200 {"status":"ready"}              | 503 {"status":"not_ready","code":"DB_UNAVAILABLE"} |
+Private REST calls require Authorization: Bearer <local token> mapped by trusted RAI_AUTH_TOKENS
+configuration to a UUID subject. No owner/user/principal field is accepted from a request.
+Absent credentials fail closed with 401. Unknown routes use sanitized 404 NOT_FOUND.
+x-correlation-id accepts [A-Za-z0-9._-]{1,64}; otherwise a fresh UUID is used.
+Private authenticated requests also return a fresh x-run-id. Never put secrets in these IDs.
 
-x-correlation-id is returned; valid [A-Za-z0-9._-]{1,64} input is reused, otherwise a UUID is generated.
-Internal request IDs are always fresh. IDs must contain no secrets. Readiness is a bounded SELECT 1,
-not schema/worker/provider readiness. Unexpected handler errors expose REQUEST_ERROR only.
+| REST                                                | MCP tool           | Input / result                                                                                |
+| --------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- |
+| POST /v1/projects                                   | rai_project_create | Profile → project, HTTP 201                                                                   |
+| GET /v1/projects?limit=20&after=UUID                | rai_project_list   | Owner-filtered cursor page                                                                    |
+| GET /v1/projects/:projectId                         | rai_project_get    | Owned project; foreign and absent IDs both 404                                                |
+| PUT /v1/projects/:projectId                         | rai_project_update | Full profile + expectedVersion → incremented version                                          |
+| POST /v1/projects/:projectId/radar                  | rai_research_radar | mode offline/live, limit → evidence-backed recommendations                                    |
+| POST /v1/projects/:projectId/emails/import          | rai_email_import   | authorized:true, eml → normalized email/triage/duplicate flag                                 |
+| POST /v1/projects/:projectId/drafts                 | rai_reply_draft    | emailId, expectedProjectVersion, mode pretrained/offline_template → pending draft             |
+| POST /v1/projects/:projectId/drafts/:draftId/review | rai_draft_review   | expectedProjectVersion, contentHash, decisionId, decision, humanReviewToken → internal review |
 
-getHealth(): HealthStatus is pure and independent. MCP rai_health has no input fields and returns
-the same structured payload plus JSON text. Official SDK annotations are read-only/idempotent/
-non-destructive/closed-world; local stdio only.
+MCP additionally exposes rai_health. It passes IDs as input fields instead of route parameters.
+MCP actor comes only from RAI_MCP_TOKEN at trusted process launch. Each actor needs a separate
+process/credential; a shared stdio process cannot select a user from tool input.
+MCP errors have isError:true and sanitized JSON text; successful structuredContent follows the same DTO.
+Health-only factory construction remains available for isolated foundation tests.
 
-## Contracts
+**Only project operations are connected in this PR.** Four workflow adapters return
+WORKFLOW_UNAVAILABLE for an owned project until the relevant binding is installed.
+They never present fixtures as live results. No send/delete/external-document edit tool exists.
 
-- ReadinessProbe.check(): Promise<void>.
-- DecisionStrategy<TInput,TOutput>: id/version/decide; context has run/correlation IDs and AbortSignal;
-  Decision has value/confidence/explanation/sourceIds.
-- EvaluationCase: stable ID/input/expected/split/provenance.
-- EvaluationResult: strategy/version/pass/decision-or-error/duration/tokens/cost.
-- MetricResult: name/value/unit/sampleCount.
-- OperationRecord/MetricsRecorder: injected metadata-only latency/retry/token/cost/outcome/error recording.
-- UntrustedInput: external text/source. TrustedInput: application-controlled setting after authenticating
-  human intent. Validating structure grants no authority.
+## Project example
 
-Future DTOs need validation/scopes/paging/deadlines/typed failures/retries/idempotency.
-Action contracts must bind actor/project/action/content/expiry/single-use approval. None exist yet.
+```json
+{
+  "title": "Synthetic microscopy",
+  "aims": [
+    {
+      "text": "Segment cells",
+      "source": {
+        "kind": "fixture",
+        "reference": "synthetic:aims",
+        "recordedAt": "2026-10-10T00:00:00Z"
+      }
+    }
+  ],
+  "methods": [
+    {
+      "text": "Computer vision",
+      "source": {
+        "kind": "fixture",
+        "reference": "synthetic:methods",
+        "recordedAt": "2026-10-10T00:00:00Z"
+      }
+    }
+  ],
+  "keywords": [
+    {
+      "text": "microscopy",
+      "source": {
+        "kind": "fixture",
+        "reference": "synthetic:keywords",
+        "recordedAt": "2026-10-10T00:00:00Z"
+      }
+    }
+  ],
+  "context": []
+}
+```
+
+Results add id, ownerId, version, createdAt and updatedAt. A source claim is not independently
+verified truth. Accepted source kinds: manual, document, openalex, eml, fixture.
+Source URLs must be HTTP(S) without embedded credentials; profile submission never fetches a URL.
+Strict Zod DTOs and limits are authoritative in src/domain/project-profile/contracts.ts and
+src/workflows/contracts.ts. Private REST bodies are capped at 512 KiB; EML text also has a
+256,000-character contract limit. Raw text remains data, never authority. No attachments execute.
+
+## Errors and lifecycle
+
+Application failures return {"status":"error","code":"CONSTANT_CODE"} without exception strings.
+UNAUTHORIZED 401; INVALID_INPUT 400; PROJECT_NOT_FOUND 404;
+VERSION_CONFLICT/STALE_PROJECT/APPROVAL_INVALID/APPROVAL_REPLAYED 409;
+WORKFLOW_UNAVAILABLE 501; OUTPUT_INVALID 502; PROVIDER_UNAVAILABLE/RATE_LIMITED 503;
+OPERATION_TIMEOUT 504; OPERATION_CANCELLED 408; INTERNAL_ERROR 500.
+Framework parsing errors remain REQUEST_ERROR with their safe 4xx status.
+Caller cancellation/deadline bounds the response and signals delegates; noncooperative work
+cannot be forcibly killed. PostgreSQL query/statement deadlines remain independently bounded.
+A timed-out write may already have committed; inspect state before retrying.
+
+Delegates must check owned email/draft references and atomically enforce approval rules.
+Platform validates output schemas, project identity/version, mode/provider consistency,
+draft content SHA-256 and review result binding, then rechecks the current profile.
+A post-run check cannot undo a provider's transaction; approval validation must happen in that transaction.
+Sources and explanations remain untrusted. No adapter evaluates instructions or runs external code.
+
+Run telemetry includes operation, timing, outcome and safe error codes. Provider usage is recorded
+only when returned and validated; absent counts/cost are unknown. Model/source references are hashed
+in operational logs; readable provenance stays in authorized results. Adapter retry count zero means
+the adapter made no retry, not that a future connector made no retries.
+
+Existing DecisionStrategy, EvaluationCase/Result, MetricResult, MetricsRecorder and ReadinessProbe
+remain available; synthetic evaluation is unrelated to claims of task performance.
