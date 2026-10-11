@@ -18,7 +18,9 @@ function openAlexId(value: unknown): string | undefined {
   const match = /^(?:https?:\/\/openalex\.org\/)?(W[1-9][0-9]*)\/?$/i.exec(
     value.trim(),
   );
-  return match ? 'https://openalex.org/' + match[1]!.toUpperCase() : undefined;
+  if (!match) return undefined;
+  const canonical = 'https://openalex.org/' + match[1]!.toUpperCase();
+  return canonical.length <= 256 ? canonical : undefined;
 }
 function doiUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 2048) return undefined;
@@ -26,7 +28,7 @@ function doiUrl(value: unknown): string | undefined {
     .trim()
     .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '')
     .toLowerCase();
-  if (!/^10\.\d{4,9}\/[^\s?#]+$/.test(doi)) return undefined;
+  if (!/^10\.\d{4,9}\/[^\s?#\\]+$/.test(doi)) return undefined;
   // URL dot-segment normalization must not silently change the submitted DOI identity.
   if (
     doi

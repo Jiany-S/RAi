@@ -10,6 +10,90 @@ import { createOfflinePaperProvider } from '../../src/connectors/openalex/offlin
 import { paperSchema } from '../../src/workflows/contracts.js';
 import { work, page, context, recordedAt } from '../helpers/openalex.js';
 
+it('bounds canonical work IDs before constructing source text', () => {
+  const prefix = 'https://openalex.org/W';
+  expect(
+    normalizeWork(
+      { ...work(), id: prefix + '1'.repeat(256 - prefix.length) },
+      { mode: 'live', recordedAt },
+    )?.paper.id,
+  ).toHaveLength(256);
+  for (const digits of [257 - prefix.length, 300]) {
+    expect(
+      normalizeWork(
+        { ...work(), id: prefix + '1'.repeat(digits) },
+        { mode: 'live', recordedAt },
+      ),
+    ).toBeUndefined();
+  }
+});
+
+it.each(['live', 'offline'] as const)(
+  'keeps valid rows after an overlong ID in %s mode',
+  async (mode) => {
+    const works = [work('W' + '1'.repeat(300)), work('W456')];
+    const provider =
+      mode === 'live'
+        ? createOpenAlexProvider(
+            {},
+            { fetch: vi.fn().mockResolvedValue(page(works)) },
+          )
+        : createOfflinePaperProvider({
+            id: 'review-regression',
+            recordedAt,
+            works,
+          });
+    const result = await provider.search(context(), {
+      query: 'microscopy',
+      limit: 2,
+    });
+    expect(result.papers.map((paper) => paper.id)).toEqual([
+      'https://openalex.org/W456',
+    ]);
+    expect(result.warnings).toEqual(['INVALID_RECORDS']);
+    expect(result.retrieval.invalidRecords).toBe(1);
+  },
+);
+
+it.each([
+  '10.1234/a\\different',
+  '10.1234/a\\..\\different',
+  'https://doi.org/10.1234/a\\..\\different',
+])('rejects DOI backslashes without changing identity (%s)', (doi) => {
+  const normalized = normalizeWork(
+    { ...work(), doi },
+    { mode: 'live', recordedAt },
+  );
+  expect(normalized?.paper).not.toHaveProperty('doi');
+  expect(normalized?.incomplete).toBe(true);
+});
+
+it.each(['live', 'offline'] as const)(
+  'reports malformed DOI metadata in %s mode',
+  async (mode) => {
+    const works = [{ ...work(), doi: '10.1234/a\\..\\different' }];
+    const provider =
+      mode === 'live'
+        ? createOpenAlexProvider(
+            {},
+            { fetch: vi.fn().mockResolvedValue(page(works)) },
+          )
+        : createOfflinePaperProvider({
+            id: 'review-regression',
+            recordedAt,
+            works,
+          });
+    const result = await provider.search(context(), {
+      query: 'microscopy',
+      limit: 1,
+    });
+    expect(result.papers).toHaveLength(1);
+    expect(result.papers[0]).not.toHaveProperty('doi');
+    expect(result.warnings).toEqual(['INCOMPLETE_METADATA']);
+    expect(result.retrieval.incompleteRecords).toBe(1);
+  },
+);
+
 it('does not turn DOI dot segments into a different resolver identity', () => {
   for (const doi of [
     '10.1234/../example',
