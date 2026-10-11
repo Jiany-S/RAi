@@ -1,4 +1,4 @@
-name: Foundation CI
+name: RAi CI
 on:
   pull_request:
   push:

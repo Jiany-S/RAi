@@ -1,7 +1,8 @@
 # Application Failure Matrix
 
-Current config/HTTP/DB controls are implemented. Provider/model/workflow/approval rows are
-**requirements**, not shipped protections. Add repeatable tests with each future feature.
+Current config/HTTP/DB/project authorization and generic workflow deadline/output controls are implemented.
+Actual provider retries, email deduplication, model fallback and transactional approval rows remain
+**requirements**, not shipped protections. Platform tests use clearly labeled provider doubles.
 
 | Failure                                      | Detection / safe behavior                            | Recovery / escalation                               | Evidence needed                          |
 | -------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------- | ---------------------------------------- |
@@ -20,6 +21,21 @@ Current config/HTTP/DB controls are implemented. Provider/model/workflow/approva
 | PostgreSQL unavailable                       | Bounded /ready returns 503 DB_UNAVAILABLE            | Keep /health; recover readiness                     | failure/integration tests implemented    |
 | Invalid configuration                        | Startup Zod check                                    | Fail fast; field names only                         | unit/security tests implemented          |
 | Shutdown hung                                | Signal handler/deadline                              | Close HTTP/pool; timeout exits nonzero              | Deadline implemented; container evidence |
+
+Platform evidence added in Sprint 1:
+
+| Failure                    | Safe behavior                                       | Evidence                                             |
+| -------------------------- | --------------------------------------------------- | ---------------------------------------------------- |
+| Missing/foreign project    | Identical PROJECT_NOT_FOUND, no workflow dispatch   | REST/MCP/security tests and real PG owner predicates |
+| Forged owner/invalid token | Strict input rejection / fail closed                | Unit and REST/MCP security tests                     |
+| Concurrent profile update  | Owner/id/expectedVersion predicate; one update wins | Real PostgreSQL integration                          |
+| Stale long-running result  | Reject STALE_PROJECT                                | Failure double changes version during dispatch       |
+| Hung/cancelled delegate    | Deadline/cancellation response and AbortSignal      | Failure tests; no real provider implied              |
+| Invalid provider output    | OUTPUT_INVALID; raw exceptions sanitized            | Malformed/foreign/mode mismatch doubles              |
+| Uninstalled workflow       | WORKFLOW_UNAVAILABLE; no fixture success            | REST/MCP and integration tests                       |
+
+Provider writes must enforce their own transactional invariants. A cancelled write can already have
+committed; inspect state before retry. Platform post-run checks cannot roll back a committed review.
 
 Failure paths cannot send/edit, leak secrets, or fabricate sources. Retries need attempt/time/cost
 budgets; jobs need application idempotency/dead letters. Record safe IDs/duration/retries/error/handoff.

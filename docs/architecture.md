@@ -1,48 +1,42 @@
 # Architecture
 
-TypeScript/Node 24 modular monolith; PostgreSQL primary storage and persistent pg-boss jobs.
-Project Profiles use source-backed relational facts; there is no research graph.
-MCP is an adapter, not a workflow runtime.
+RAi is a TypeScript/Node 24 modular monolith with PostgreSQL and an explicit pg-boss factory.
+No queue worker or schedule starts automatically. MCP is an adapter.
 
-## Current call paths
+REST / local MCP → shared platform → owned project service → repository → Drizzle/PostgreSQL.
+The platform also dispatches injected WorkflowBindings after authentication, strict validation
+and project ownership checks. Provider workflows are currently uninstalled, with explicit 501 errors.
+Domain/workflow contracts do not import Fastify, MCP SDK, Pino or provider clients.
 
-Fastify /health → pure getHealth; local MCP rai_health → the same getHealth.
-Fastify /ready → injected ReadinessProbe → bounded Drizzle/PostgreSQL SELECT 1.
-Tests and synthetic eval call independent functions directly.
+Project rows contain UUID id/owner, a versioned JSONB fact snapshot and timestamptz fields.
+Each fact includes source provenance; an owner/id index supports scoped pagination.
+A single atomic update predicate checks owner/id/version. This keeps a small profile consistent
+without graph storage or a new database. Submitted source claims remain untrusted data.
 
-main validates config before constructing Pino, pool, and Fastify. DB outages keep liveness available
-and produce 503 readiness. SIGINT/SIGTERM close HTTP then pool with a hard deadline.
-Startup does not migrate schema or run jobs. MCP has a separate stdio entry point using the
-official pinned SDK v1; upgrading its major is an adapter review, not a core change.
+HTTP derives actor from a local per-user credential mapping. Local MCP uses a credential selected
+at process launch, never a model-provided identity. Health is public; private calls fail closed.
+This is local development authentication; institutional OAuth/TLS/remote MCP remain deferred.
 
-## Ownership and dependencies
+Both production entry points validate config before constructing services. They use the same
+composition root and PostgreSQL repository; no production in-memory fallback exists.
+HTTP logs omit URLs, headers, bodies and exception messages. MCP writes protocol to stdout and
+metadata to stderr. Signals and MCP EOF close services/pool with a shutdown deadline.
+Readiness is bounded SELECT 1 and does not prove schema/provider readiness. Migrations are explicit.
 
-| Module                   | Responsibility                                                     | Status              |
-| ------------------------ | ------------------------------------------------------------------ | ------------------- |
-| domain                   | Project facts, papers/email/collaborators, approval/run invariants | Reserved            |
-| workflows                | Bounded coordination of decisions/tools/humans                     | Reserved            |
-| decisioning              | Common strategy interface; keyword/embedding/Jev/LLM/cascade later | Contract            |
-| connectors               | Provider-specific email/academic/document/GitHub adapters          | Reserved            |
-| mcp / app                | Validated transport calls into independent functions               | Health only         |
-| jobs / db                | Explicit queue factory, bounded pool, reviewed migrations          | Infrastructure only |
-| observability / security | IDs, telemetry, log privacy, config, trust conventions             | Foundation          |
-| evals                    | Generic records and deterministic synthetic smoke                  | Plumbing only       |
+## Workflows and human control
 
-Future direction: adapters → workflows → domain/contracts. Inject provider/clock/storage dependencies;
-core remains callable from tests, CLI, jobs, and APIs without transport/provider libraries.
+Amir owns normalized OpenAlex retrieval and authorized EML parsing/triage.
+Jad owns deterministic Radar relevance and optional pretrained drafting/internal human review.
+Shared DTOs, provider modes, usage and injectable functions live in src/workflows/contracts.ts.
+Jiany coordinates sequential migrations and composition after reviewed teammate PRs.
 
-## Memory, tools, human control
+Platform operations carry fresh run IDs/correlation IDs and cancellation deadlines.
+Retries/backoff/fallback belong to the provider within that deadline; malformed output is rejected.
+Long-running results are rejected when project versions change. Provider writes must enforce
+version/ownership atomically themselves. Review proofs must bind actor/project/draft/content/version,
+expiry and consumed state; agent tool calls cannot establish human intent. No send capability exists.
+Untrusted emails/abstracts/model output cannot change policy, identity, tools or approval.
 
-Future profiles need provenance, source, freshness, and review; model explanation is not evidence.
-Scope memory/tools to an authenticated PI/project. External content/model output stays untrusted.
-Future approvals bind actor/project/action/content hash, expiry, and consumed state. No autonomous
-send/manuscript edits. Scout must have step/time/cost budgets and stop/escalation rules.
-
-## Operations
-
-Readiness bounds connection/query/statement timeouts; no health retry loop. Jobs/connectors later
-need explicit transient-fault classification, retry limits, dead letters, and business idempotency.
-Run IDs identify executions; correlation IDs connect them. HTTP bounds correlation headers and
-generates fresh internal request IDs. Telemetry interfaces support latency, tokens/USD cost,
-retries and tool/agent errors; no real model or telemetry backend exists.
-Compose is local, not production: institutional auth/TLS/token vault/scoped DB roles are deferred.
+Metadata includes real elapsed time, outcomes, errors, validated optional usage/cost and hashes of
+model/source references. There is no telemetry backend, trained model or measured research quality.
+The four-case synthetic evaluation is preserved. See sprint-1.md for dependencies and evidence gaps.

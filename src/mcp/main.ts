@@ -1,16 +1,43 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpServer } from './server.js';
 import { loadConfig } from '../security/config.js';
+import { createDatabase } from '../db/client.js';
+import { composePlatform } from '../composition.js';
+import { createLogger } from '../observability/logger.js';
+import { destination } from 'pino';
 
 // Config is validated before serving. stdout belongs exclusively to MCP.
 async function main(): Promise<void> {
-  loadConfig(process.env);
-  const server = createMcpServer();
+  const config = loadConfig(process.env);
+  const logger = createLogger(config.LOG_LEVEL, destination(2));
+  const database = createDatabase(
+    config.DATABASE_URL,
+    config.DB_TIMEOUT_MS,
+    logger,
+  );
+  const { platform, authenticator } = composePlatform(database, config, logger);
+  const actor = config.RAI_MCP_TOKEN
+    ? authenticator.authenticate('Bearer ' + config.RAI_MCP_TOKEN)
+    : undefined;
+  const server = createMcpServer({ platform, ...(actor ? { actor } : {}) });
   let closing = false;
   const close = async () => {
     if (closing) return;
     closing = true;
-    await server.close();
+    const deadline = setTimeout(
+      () => process.exit(1),
+      config.SHUTDOWN_TIMEOUT_MS,
+    );
+    deadline.unref();
+    try {
+      await server.close();
+      await database.close();
+    } finally {
+      clearTimeout(deadline);
+    }
+  };
+  server.server.onclose = () => {
+    void close();
   };
   process.once('SIGINT', () => {
     void close();

@@ -1,0 +1,29 @@
+export const errorStatus = {
+  UNAUTHORIZED: 401,
+  INVALID_INPUT: 400,
+  PROJECT_NOT_FOUND: 404,
+  VERSION_CONFLICT: 409,
+  STALE_PROJECT: 409,
+  WORKFLOW_UNAVAILABLE: 501,
+  OUTPUT_INVALID: 502,
+  PROVIDER_UNAVAILABLE: 503,
+  RATE_LIMITED: 503,
+  OPERATION_TIMEOUT: 504,
+  OPERATION_CANCELLED: 408,
+  INTERNAL_ERROR: 500,
+  APPROVAL_INVALID: 409,
+  APPROVAL_REPLAYED: 409,
+} as const;
+export type ErrorCode = keyof typeof errorStatus;
+
+export class ApplicationError extends Error {
+  constructor(readonly code: ErrorCode) {
+    super(code);
+    this.name = 'ApplicationError';
+  }
+}
+export function safeError(error: unknown): ApplicationError {
+  return error instanceof ApplicationError
+    ? error
+    : new ApplicationError('INTERNAL_ERROR');
+}

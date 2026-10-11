@@ -15,3 +15,10 @@ Interfaces are not evidence of production security, agent quality, or earned bon
 
 CI runs locked install/typecheck/lint/format/all test categories/smoke/build.
 pnpm verify reproduces checks; future results must name versions and include failures.
+
+Sprint 1 platform evidence adds owned source-backed profile persistence, REST/MCP parity and
+real stdio process checks, PostgreSQL restart/concurrency tests, bounded workflow dispatch,
+malformed-output/ownership/privacy tests and safe operation metadata. README provides a synthetic
+project-only demo. Full research/email task completion, actual provider retries/fallback, duplicate
+EML ingestion and transactional approval replay/invalidation remain assigned dependencies.
+No research quality, performance improvement or bonus credit is claimed by platform checks.

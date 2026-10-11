@@ -1,9 +1,15 @@
-# MCP authorization boundary
+# Local MCP authorization
 
-The first pass provides local stdio only, with one public-data health tool. Process launch permissions
-control access; this is not university identity authentication. No remote MCP endpoint exists.
+The stdio entry point selects one subject from RAI_AUTH_TOKENS using RAI_MCP_TOKEN at launch.
+Private tools fail closed if no credential is selected. A tool cannot supply owner/principal.
+Each private call still verifies project ownership; email/draft ownership belongs to its workflow.
+Use a separate process per local subject and restrict access to .env and the launching client.
+Health remains public. There is no remote transport or institutional identity integration.
 
-Before adding private-data tools or a remote transport: authenticate caller identity, validate token
-issuer/audience/expiry, authorize PI/project scopes per call, enforce tool allowlists and rate limits,
-and require approval independently of client/model instructions. Never forward client bearer tokens
-to mail, academic, or model providers. Deny access by default.
+Normal credentials do not prove human review. Jad's review implementation must issue a
+content/version/actor-bound, expiring single-use proof through a human channel, never in
+model-visible tool results. It must atomically consume the proof and reject stale/replayed reviews.
+The current adapter is unavailable until that implementation is installed. No send tool exists.
+
+Remote MCP requires its own issuer/audience/expiry validation, scopes, TLS, rate controls and
+review-channel design. Local credentials are never forwarded to academic/mail/model providers.

@@ -10,7 +10,7 @@ facts/provenance; approval/run records.
 
 | Boundary                       | Risks                                          | Controls required                                                           |
 | ------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------- |
-| ChatGPT/MCP client → RAi       | Spoofing, broad tools, client injection        | Local health-only stdio now; future identity/project authorization          |
+| ChatGPT/MCP client → RAi       | Spoofing, broad tools, client injection        | Fixed local launch identity; per-call owned project checks; strict DTOs     |
 | University mail provider → RAi | Malicious email/attachments, OAuth faults      | Least privilege, provider abstraction, token vault, limits/untrusted labels |
 | Academic APIs → RAi            | Poisoned abstracts, ambiguity, rate limits     | Sources, identity validation, deadlines/bounded retries                     |
 | RAi ↔ model providers          | Private-data disclosure, invalid output, spend | Approved/minimal context, egress controls, schema validation/budgets        |
@@ -22,12 +22,18 @@ or stand in for human approval.
 
 ## State and abuse cases
 
-Implemented: no sensitive tools/endpoints, validated config, private request/errors omitted,
-allowlisted metadata, untrusted text convention, loopback Compose/non-root app.
-Missing: PI/project auth, production TLS, token vault, DB access policy.
+Implemented: local per-user project authorization, owner-scoped parameterized SQL, atomic version
+updates, strict DTOs, bounded dispatch/cancellation, sanitized provider errors/output validation,
+private request/errors omitted, allowlisted metadata, untrusted text and loopback Compose/non-root app.
+Missing: institutional auth, production TLS, token vault, DB access policy and actual provider workflows.
+Normal client/model credentials never establish human review. A human proof must be issued separately,
+bound to actor/project/draft/version/hash/expiry and consumed transactionally by Jad's implementation.
+Generic adapters and post-run version checks do not prove transactional approval replay protection.
 Trust labels alone do not stop injection; arbitrary custom log strings may leak.
 
-Future tests: forged identity/project; email/abstract exfiltration; model action fields; same-name
+Platform tests exercise forged identity/project, no-send capability, untrusted source text,
+malformed provider output, private logging and timeouts using labeled doubles.
+Future connector/model tests: email exfiltration, model action fields, same-name
 collision; malicious URL/SSRF; token leak; duplicate jobs; approval replay.
 Validate outbound destinations before fetch tools; never execute external code/shell/HTML instructions.
 Use separate runtime/migration roles and rotated scoped credentials.

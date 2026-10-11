@@ -7,6 +7,13 @@ It checks plumbing, not RAi quality; tokens/cost are zero. Outcomes are determin
 DecisionStrategy is in src/decisioning/types.ts; shared case/result/metric types are in evals/types.ts.
 Zero usage in the current runner is synthetic-only; real strategies must expose measured provider usage.
 
+Sprint 1 platform tests now cover actual PG profile persistence/ownership/concurrency, REST/MCP parity
+and a real MCP stdio process. Labeled provider doubles cover deadlines, safe rate-limit/outage errors,
+malformed output, stale versions and untrusted abstracts. These are engineering checks, not task-quality
+results or evidence of live OpenAlex/model integrations. Runtime logs leave unknown tokens/cost absent.
+Amir/Jad's actual duplicate-ingestion, ranking, model fallback and approval replay/invalidation
+tests remain dependencies before the full seeded task completion claim.
+
 ## Future comparisons
 
 | Task             | Baselines/candidates                                                  | Quality metrics                                                      |

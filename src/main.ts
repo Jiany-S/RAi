@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { createDatabase } from './db/client.js';
 import { createLogger } from './observability/logger.js';
 import { ConfigurationError, loadConfig } from './security/config.js';
+import { composePlatform } from './composition.js';
 
 async function main(): Promise<void> {
   const config = loadConfig(process.env);
@@ -11,7 +12,11 @@ async function main(): Promise<void> {
     config.DB_TIMEOUT_MS,
     logger,
   );
-  const app = createApp({ logger, readiness: database });
+  const app = createApp({
+    logger,
+    readiness: database,
+    ...composePlatform(database, config, logger),
+  });
   let shuttingDown = false;
 
   async function shutdown(): Promise<void> {
