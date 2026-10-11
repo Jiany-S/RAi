@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import type { Logger } from 'pino';
 import * as foundation from './schema/foundation.js';
 import * as projectTables from './schema/projects.js';
+import * as emailTables from './schema/emails.js';
 
 export function createDatabase(
   connectionString: string,
@@ -22,7 +23,9 @@ export function createDatabase(
   pool.on('error', () => {
     logger.error({ event: 'db_unavailable', errorCode: 'DB_UNAVAILABLE' });
   });
-  const db = drizzle(pool, { schema: { ...foundation, ...projectTables } });
+  const db = drizzle(pool, {
+    schema: { ...foundation, ...projectTables, ...emailTables },
+  });
   return {
     db,
     pool,

@@ -63,6 +63,13 @@ An adapter's post-run version check cannot replace transactional review validati
 
 Jiany coordinates all new migration numbers. Migration 0000 is untouched; 0001 adds projects.
 Teammates propose required email/draft tables before generating sequential migrations from the latest branch.
+
+Amir's EML branch proposes migration 0002 for owner-deduplicated imports and explicit authorized
+project/email associations, generated from main bc79e23. Contract changes add projectMatch and
+deterministic_eml usage; Jiany should review these before merge and coordinate the next migration
+with Jad's draft/review tables. Issue #4 has merged in PR #10; #5 is implemented locally pending
+Amir's inspection and teammate review. The synthetic EML demo is available; full #8 MVP depends on
+Jad's Radar/draft/review. See email-import.md and email-validation.md for exact scope and evidence.
 Do not concurrently regenerate the same migration journal or edit applied SQL.
 No fine-tuning, reinforcement learning, cascade optimization, graph database, frontend, OAuth or send capability.
 

@@ -7,6 +7,7 @@ import {
   pgTable,
   timestamp,
   uuid,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { ProjectProfile } from '../../domain/project-profile/contracts.js';
 
@@ -26,6 +27,7 @@ export const projects = pgTable(
   },
   (table) => [
     index('projects_owner_id_id_idx').on(table.ownerId, table.id),
+    uniqueIndex('projects_owner_id_unique_idx').on(table.ownerId, table.id),
     check('projects_positive_version', sql`${table.version} > 0`),
   ],
 );

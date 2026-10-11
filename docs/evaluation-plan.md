@@ -11,8 +11,10 @@ Sprint 1 platform tests now cover actual PG profile persistence/ownership/concur
 and a real MCP stdio process. Labeled provider doubles cover deadlines, safe rate-limit/outage errors,
 malformed output, stale versions and untrusted abstracts. These are engineering checks, not task-quality
 results or evidence of live OpenAlex/model integrations. Runtime logs leave unknown tokens/cost absent.
-Amir/Jad's actual duplicate-ingestion, ranking, model fallback and approval replay/invalidation
-tests remain dependencies before the full seeded task completion claim.
+Amir's EML implementation now has real PostgreSQL duplicate-race/import and synthetic triage/project
+matching evidence; its development manifest has no expert/held-out labels. Ranking, model fallback
+and approval replay/invalidation remain dependencies before full seeded task completion. See
+email-validation.md; these engineering tests do not measure triage macro F1 or urgent recall.
 
 A deterministic Radar keyword baseline (`radar-keyword@1`) exists, with pure `precisionAtK`/`ndcgAtK` metrics.
 `pnpm eval:radar` runs it over ten invented works and labels in `evals/fixtures/radar-relevance-synthetic.json`.

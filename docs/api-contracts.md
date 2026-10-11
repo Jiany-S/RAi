@@ -29,8 +29,8 @@ process/credential; a shared stdio process cannot select a user from tool input.
 MCP errors have isError:true and sanitized JSON text; successful structuredContent follows the same DTO.
 Health-only factory construction remains available for isolated foundation tests.
 
-**Only project operations are connected in this PR.** Four workflow adapters return
-WORKFLOW_UNAVAILABLE for an owned project until the relevant binding is installed.
+Project operations and authorized EML import are installed in production composition.
+Radar, drafting and review return WORKFLOW_UNAVAILABLE for an owned project until their bindings are installed.
 They never present fixtures as live results. No send/delete/external-document edit tool exists.
 
 ## Project example
@@ -78,6 +78,13 @@ Source URLs must be HTTP(S) without embedded credentials; profile submission nev
 Strict Zod DTOs and limits are authoritative in src/domain/project-profile/contracts.ts and
 src/workflows/contracts.ts. Private REST bodies are capped at 512 KiB; EML text also has a
 256,000-character contract limit. Raw text remains data, never authority. No attachments execute.
+The importer additionally enforces a 256,000 UTF-8 byte limit and the supported MIME profile in [EML imports](email-import.md).
+
+EML results add `projectMatch: { matched, signals }`, where each signal identifies a project field,
+index, exact shared terms and fact provenance where available. The `usage.provider` enum now includes
+`deterministic_eml`; local triage reports zero model tokens/cost because it invokes no model.
+The existing email DTO is preserved. Migration 0002 adds owned message storage and explicit authorized
+project associations. These additive contract/migration changes need teammate review before integration.
 
 ## Errors and lifecycle
 

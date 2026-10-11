@@ -5,7 +5,7 @@ No queue worker or schedule starts automatically. MCP is an adapter.
 
 REST / local MCP → shared platform → owned project service → repository → Drizzle/PostgreSQL.
 The platform also dispatches injected WorkflowBindings after authentication, strict validation
-and project ownership checks. Provider workflows are currently uninstalled, with explicit 501 errors.
+and project ownership checks. EML import is installed; Radar/draft/review still return explicit 501 errors.
 Domain/workflow contracts do not import Fastify, MCP SDK, Pino or provider clients.
 
 Project rows contain UUID id/owner, a versioned JSONB fact snapshot and timestamptz fields.
@@ -35,6 +35,14 @@ using the existing shared Paper and usage DTOs. The live client and offline fixt
 normalization. Exact publication dates live in provider metadata because the Paper DTO exposes year.
 The connector has no database, model, scheduler or workflow binding. Jad can inject it into Radar;
 Jiany installs the reviewed workflow in composition. See [OpenAlex](openalex.md).
+
+Authorized EML import lives in src/email and is shared by REST/local MCP through production composition.
+Bounded MIME preflight plus MailParser decoding yields untrusted subject/body; deterministic triage
+reports field signals and source-backed project matches. A PostgreSQL transaction locks the owned
+project, verifies its version, deduplicates normalized sender/message/content identity within the
+owner, and records an explicit authorized project/email association. Composite foreign keys prevent
+cross-owner associations. No production memory fallback, mailbox client or send operation exists.
+See [EML imports](email-import.md) for the supported format, identity and attestation semantics.
 
 Platform operations carry fresh run IDs/correlation IDs and cancellation deadlines.
 Retries/backoff/fallback belong to the provider within that deadline; malformed output is rejected.

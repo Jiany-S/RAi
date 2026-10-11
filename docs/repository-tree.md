@@ -9,6 +9,12 @@ src/connectors/papers.ts is the common provider interface. Other connector/ranki
 remain reserved for teammates. evals/fixtures/openalex-synthetic.json and dedicated unit/failure tests
 support this provider; docs/openalex.md records its contract and evidence.
 
+EML import adds src/email/{parse,triage,service,repository}.ts, src/db/schema/emails.ts,
+src/db/repositories/emails.ts and additive migration 0002 with its snapshot. Production composition
+installs the importEmail binding. scripts/demo-email.mjs and evals/fixtures/eml supply the synthetic
+REST/MCP demo. Tests add parser/triage, authorization/privacy/failure and real PostgreSQL import
+coverage; docs/email-import.md and email-validation.md record the supported profile and evidence.
+
 Generated artifacts, local runtimes, credentials, dependencies, and Git internals are omitted.
 Reserved directories contain only .gitkeep until implemented.
 

@@ -26,6 +26,11 @@ Generic platform tests still use clearly labeled provider doubles.
 
 Platform evidence added in Sprint 1:
 
+Authorized EML import now has executable malformed/oversized MIME, unsupported/binary content,
+owner/project/attestation, duplicate-race, stale transaction, injection/no-network and log privacy
+evidence. See [EML imports](email-import.md). Unsupported input fails with INVALID_INPUT;
+missing/foreign projects share PROJECT_NOT_FOUND. No inbox OAuth, model or send behavior is implied.
+
 | Failure                              | Safe behavior                                                                                                               | Evidence                                                   |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Missing/foreign project              | Identical PROJECT_NOT_FOUND, no workflow dispatch                                                                           | REST/MCP/security tests and real PG owner predicates       |

@@ -35,7 +35,13 @@ const safeLogSchema = z.object({
     .optional(),
   kind: z.enum(['model', 'tool', 'workflow', 'job']).optional(),
   provider: z
-    .enum(['openalex', 'pretrained', 'offline_fixture', 'offline_template'])
+    .enum([
+      'openalex',
+      'pretrained',
+      'offline_fixture',
+      'offline_template',
+      'deterministic_eml',
+    ])
     .optional(),
   modelHash: z
     .string()

@@ -25,7 +25,13 @@ or stand in for human approval.
 Implemented: local per-user project authorization, owner-scoped parameterized SQL, atomic version
 updates, strict DTOs, bounded dispatch/cancellation, sanitized provider errors/output validation,
 private request/errors omitted, allowlisted metadata, untrusted text and loopback Compose/non-root app.
-Missing: institutional auth, production TLS, token vault, DB access policy and actual provider workflows.
+Authorized manual EML now checks core owner/project/attestation and byte/MIME limits, discards HTML,
+rejects attachments and persists only untrusted subject/body with digested source identity. Composite
+foreign keys and unique owner/identity constraints enforce association isolation and import races.
+No EML content grants capabilities or supplies consent. The caller's authorized:true is an attestation,
+not independent third-party consent evidence. New tests cover injection, no fetch, private logging
+and real PostgreSQL import persistence. Sender headers are not authenticated by DKIM/SPF.
+Missing: institutional auth, production TLS, token vault, DB access policy and Radar/draft/review bindings.
 Normal client/model credentials never establish human review. A human proof must be issued separately,
 bound to actor/project/draft/version/hash/expiry and consumed transactionally by Jad's implementation.
 Generic adapters and post-run version checks do not prove transactional approval replay protection.

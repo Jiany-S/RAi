@@ -5,8 +5,9 @@ EECE 503P / 798S Agentic Systems, Path A. RAi connects research projects to pape
 The working portion provides **source-backed Project Profiles persisted in PostgreSQL, owned REST
 operations and local MCP tools**. Health/readiness, the pg-boss factory, synthetic evaluation,
 Docker and CI are preserved. OpenAlex live retrieval and deterministic offline paper fixtures are
-available through a shared provider interface and explicit CLI commands. Radar, EML triage and
-drafting/review still need their workflow implementations and composition. Those routes return
+available through a shared provider interface and explicit CLI commands. Authorized manual EML import,
+deterministic triage and project matching now work through REST/local MCP with durable owner-scoped
+deduplication. Radar and drafting/review still need their implementations. Those routes return
 WORKFLOW_UNAVAILABLE; the full research/email MVP is pending. RAi has no send capability.
 
 ## Launch
@@ -39,6 +40,16 @@ pnpm demo:projects
 It creates a persistent synthetic project, reads it through the actual compiled MCP stdio server,
 updates it over REST, and lists it. Each run adds a new project; generated IDs/times vary.
 It uses RAI_MCP_TOKEN for both adapters. It does not demonstrate paper retrieval, email or LLMs.
+
+For synthetic authorized EML import through REST and idempotent reimport through the actual MCP server:
+
+```sh
+pnpm demo:email
+```
+
+This adds a synthetic project and imports the versioned research.eml fixture. It prints only IDs,
+category/priority/match and demonstration checks, and verifies missing authorization is rejected.
+See [EML imports](docs/email-import.md) for supported MIME, privacy, deduplication and review notes.
 
 ```sh
 curl http://127.0.0.1:3000/health
