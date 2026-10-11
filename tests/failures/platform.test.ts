@@ -1,8 +1,47 @@
 import { expect, it, vi } from 'vitest';
+import { setImmediate } from 'node:timers/promises';
 import { ApplicationError } from '../../src/domain/errors.js';
 import { externalText } from '../../src/security/input.js';
 import { harness, context, profile, bob } from '../helpers/platform.js';
 import type { WorkflowOutput } from '../../src/workflows/contracts.js';
+
+it.each(['OPERATION_CANCELLED', 'OPERATION_TIMEOUT'] as const)(
+  'does not start a project write after %s during the ownership lookup',
+  async (code) => {
+    const { platform, repository } = harness({}, 100);
+    const project = await platform.create(context(), profile);
+    let startLookup!: () => void;
+    let resumeLookup!: () => void;
+    const lookupStarted = new Promise<void>((resolve) => {
+      startLookup = resolve;
+    });
+    const lookupResumed = new Promise<void>((resolve) => {
+      resumeLookup = resolve;
+    });
+    const read = repository.get.bind(repository);
+    vi.spyOn(repository, 'get').mockImplementationOnce(async (owner, id) => {
+      startLookup();
+      await lookupResumed;
+      return read(owner, id);
+    });
+    const write = vi.spyOn(repository, 'update');
+    const controller = new AbortController();
+    const pending = platform.update(
+      { ...context(), signal: controller.signal },
+      { projectId: project.id },
+      { ...profile, title: 'Cancelled revision', expectedVersion: 1 },
+    );
+    const rejected = expect(pending).rejects.toMatchObject({ code });
+    await lookupStarted;
+    if (code === 'OPERATION_CANCELLED') controller.abort();
+    await rejected;
+    resumeLookup();
+    // Let the interrupted operation finish its lookup and all continuations.
+    await setImmediate();
+    expect(write).not.toHaveBeenCalled();
+    expect(await read(project.ownerId, project.id)).toEqual(project);
+  },
+);
 
 it('does not dispatch for missing or foreign projects', async () => {
   const radar = vi.fn(

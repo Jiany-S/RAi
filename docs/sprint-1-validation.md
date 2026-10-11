@@ -36,6 +36,25 @@ and destructive hints for profile updates/review. The Windows implementation use
 without depending on inherited PowerShell module search paths.
 The targeted security/e2e runs passed 9/9 and 5/5 before the final full verification.
 
+## Review follow-up — 2026-10-11
+
+Amir identified that an update cancelled during its awaited ownership lookup could still start a
+repository write after the lookup resumed. The service now rechecks its AbortSignal immediately
+before repository.update. Two regression cases hold the ownership lookup, cancel or time out the
+operation, then release the lookup and verify that no write starts and the stored project is unchanged.
+Both cases failed against the previous service implementation and passed with the fix.
+This does not roll back a database write that had already started before cancellation.
+
+Full pnpm verify passed on Node 24.21.0 / pnpm 10.32.1: typecheck, lint, formatting, 36 default tests,
+seven real PostgreSQL integration tests, four unchanged synthetic parity cases and build. Total: 43 tests.
+The first full run could not execute integration because Docker was stopped. Starting Desktop reproduced
+the stale inference-socket crash. Preserved its runtime directory as
+run.rai-stale-20261011-192611, recreated run and restarted Desktop; Linux Engine 28.4.0 responded.
+No Docker data reset was performed. The successful full run followed that recovery.
+
+The three prior automated review threads were answered with their implementation/test evidence and
+resolved. Independent teammate review of this follow-up remains separate from automated validation.
+
 ## Executed development path
 
 - pnpm db:generate --name=projects: generated additive migration 0001 and metadata.

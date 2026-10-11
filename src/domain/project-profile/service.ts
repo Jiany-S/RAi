@@ -73,6 +73,7 @@ export function createProjectService(repository: ProjectRepository) {
       const existing = await repository.get(actor.subject, projectId);
       if (!existing || existing.ownerId !== actor.subject)
         throw new ApplicationError('PROJECT_NOT_FOUND');
+      context.signal.throwIfAborted();
       const updated = await repository.update(
         actor.subject,
         projectId,
