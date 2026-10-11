@@ -1,0 +1,31 @@
+{
+  "id": "openalex-synthetic-v1",
+  "recordedAt": "2026-10-11T00:00:00Z",
+  "works": [
+    {
+      "id": "https://openalex.org/W900000000000001",
+      "title": "Synthetic microscopy segmentation fixture",
+      "publication_year": 2025,
+      "publication_date": "2025-03-15",
+      "authorships": [{ "author": { "display_name": "Synthetic Author A" } }],
+      "abstract_inverted_index": {
+        "Synthetic": [0],
+        "cells": [1],
+        "for": [2],
+        "segmentation.": [3]
+      }
+    },
+    {
+      "id": "W900000000000001",
+      "title": "Synthetic duplicate: first record wins"
+    },
+    {
+      "id": "https://openalex.org/W900000000000002",
+      "title": "Synthetic research image analysis fixture",
+      "publication_year": 2024,
+      "authorships": [],
+      "abstract_inverted_index": null,
+      "doi": null
+    }
+  ]
+}

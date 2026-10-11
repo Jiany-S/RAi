@@ -11,6 +11,8 @@
   },
   "packageManager": "pnpm@10.32.1",
   "scripts": {
+    "papers:offline": "tsx src/connectors/openalex/cli.ts --offline",
+    "papers:live": "tsx src/connectors/openalex/cli.ts --live",
     "dev": "tsx watch --env-file=.env src/main.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",

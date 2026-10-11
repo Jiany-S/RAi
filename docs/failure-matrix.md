@@ -1,26 +1,28 @@
 # Application Failure Matrix
 
 Current config/HTTP/DB/project authorization and generic workflow deadline/output controls are implemented.
-Actual provider retries, email deduplication, model fallback and transactional approval rows remain
-**requirements**, not shipped protections. Platform tests use clearly labeled provider doubles.
+OpenAlex now implements bounded retries, rate-limit handling, cancellation and partial results;
+its dedicated tests exercise the actual connector with a controlled HTTP transport. Email deduplication,
+model fallback and transactional approval remain **requirements**, not shipped protections.
+Generic platform tests still use clearly labeled provider doubles.
 
-| Failure                                      | Detection / safe behavior                            | Recovery / escalation                               | Evidence needed                          |
-| -------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------- | ---------------------------------------- |
-| Email OAuth denied                           | Recognize denial; no inbox/consent loop              | PI chooses reconnection                             | Denial fixture, no ingestion             |
-| Token expiry                                 | Auth error; token never logged                       | One authorized bounded refresh, then pause          | Refresh/revocation test                  |
-| Paper API rate limit                         | 429/Retry-After, partial run                         | Budgeted backoff or labeled stale cache             | Retry-count fixture                      |
-| External API timeout                         | Deadline/cancellation                                | Bounded idempotent retry or partial evidence        | Hung-tool fixture                        |
-| Ambiguous collaborator identity              | Multiple/conflicting identities                      | Preserve uncertainty; PI clarification; no outreach | Same-name test                           |
-| Malicious email prompt injection             | Untrusted content cannot set policy/tools            | Treat as data, validate/escalate output             | Exfiltration/send instruction test       |
-| Malicious paper/abstract prompt injection    | Source text cannot overwrite policy/project          | Validate evidence; quarantine unsafe output         | Embedded instruction test                |
-| Invalid model JSON                           | Schema rejection                                     | Bounded repair/fallback or abstain                  | Malformed/extra-field test               |
-| Low-confidence decision requiring escalation | Below calibrated task threshold                      | Human review; no forced action                      | Threshold/handoff test                   |
-| Model provider unavailable                   | Typed provider/circuit failure                       | Labeled baseline fallback or defer                  | Outage quality/cost test                 |
-| Duplicate scheduled job                      | Durable idempotency key/state                        | Reuse result; transactionally deduplicate effects   | Concurrent/restart delivery              |
-| Replayed approval                            | Actor/project/action/content, expiry, consumed state | Reject without effect; audit safe code              | Replay/mutation/wrong actor              |
-| PostgreSQL unavailable                       | Bounded /ready returns 503 DB_UNAVAILABLE            | Keep /health; recover readiness                     | failure/integration tests implemented    |
-| Invalid configuration                        | Startup Zod check                                    | Fail fast; field names only                         | unit/security tests implemented          |
-| Shutdown hung                                | Signal handler/deadline                              | Close HTTP/pool; timeout exits nonzero              | Deadline implemented; container evidence |
+| Failure                                      | Detection / safe behavior                            | Recovery / escalation                                 | Evidence needed                             |
+| -------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------- |
+| Email OAuth denied                           | Recognize denial; no inbox/consent loop              | PI chooses reconnection                               | Denial fixture, no ingestion                |
+| Token expiry                                 | Auth error; token never logged                       | One authorized bounded refresh, then pause            | Refresh/revocation test                     |
+| Paper API rate limit                         | 429/Retry-After, explicit partial/failure            | Bounded wait; refuse excessive delay; no silent cache | tests/failures/openalex.test.ts implemented |
+| External API timeout                         | Deadline/cancellation                                | Bounded idempotent retry or partial evidence          | Hung-tool fixture                           |
+| Ambiguous collaborator identity              | Multiple/conflicting identities                      | Preserve uncertainty; PI clarification; no outreach   | Same-name test                              |
+| Malicious email prompt injection             | Untrusted content cannot set policy/tools            | Treat as data, validate/escalate output               | Exfiltration/send instruction test          |
+| Malicious paper/abstract prompt injection    | Source text cannot overwrite policy/project          | Validate evidence; quarantine unsafe output           | Embedded instruction test                   |
+| Invalid model JSON                           | Schema rejection                                     | Bounded repair/fallback or abstain                    | Malformed/extra-field test                  |
+| Low-confidence decision requiring escalation | Below calibrated task threshold                      | Human review; no forced action                        | Threshold/handoff test                      |
+| Model provider unavailable                   | Typed provider/circuit failure                       | Labeled baseline fallback or defer                    | Outage quality/cost test                    |
+| Duplicate scheduled job                      | Durable idempotency key/state                        | Reuse result; transactionally deduplicate effects     | Concurrent/restart delivery                 |
+| Replayed approval                            | Actor/project/action/content, expiry, consumed state | Reject without effect; audit safe code                | Replay/mutation/wrong actor                 |
+| PostgreSQL unavailable                       | Bounded /ready returns 503 DB_UNAVAILABLE            | Keep /health; recover readiness                       | failure/integration tests implemented       |
+| Invalid configuration                        | Startup Zod check                                    | Fail fast; field names only                           | unit/security tests implemented             |
+| Shutdown hung                                | Signal handler/deadline                              | Close HTTP/pool; timeout exits nonzero                | Deadline implemented; container evidence    |
 
 Platform evidence added in Sprint 1:
 
@@ -39,3 +41,8 @@ committed; inspect state before retry. Platform post-run checks cannot roll back
 
 Failure paths cannot send/edit, leak secrets, or fabricate sources. Retries need attempt/time/cost
 budgets; jobs need application idempotency/dead letters. Record safe IDs/duration/retries/error/handoff.
+
+OpenAlex additionally bounds total time, request/body time, pages, record counts, abstract positions
+and response bytes. Malformed optional metadata is omitted with INCOMPLETE_METADATA; unusable rows
+are counted as INVALID_RECORDS. Provider faults after a usable page preserve explicitly partial
+evidence; cancellation/deadline fails without returning stale success. See [validation](openalex.md).

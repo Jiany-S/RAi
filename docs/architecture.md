@@ -30,6 +30,12 @@ Jad owns deterministic Radar relevance and optional pretrained drafting/internal
 Shared DTOs, provider modes, usage and injectable functions live in src/workflows/contracts.ts.
 Jiany coordinates sequential migrations and composition after reviewed teammate PRs.
 
+OpenAlex retrieval now implements the transport-independent PaperProvider in src/connectors/papers.ts,
+using the existing shared Paper and usage DTOs. The live client and offline fixture provider share
+normalization. Exact publication dates live in provider metadata because the Paper DTO exposes year.
+The connector has no database, model, scheduler or workflow binding. Jad can inject it into Radar;
+Jiany installs the reviewed workflow in composition. See [OpenAlex](openalex.md).
+
 Platform operations carry fresh run IDs/correlation IDs and cancellation deadlines.
 Retries/backoff/fallback belong to the provider within that deadline; malformed output is rejected.
 Long-running results are rejected when project versions change. Provider writes must enforce
