@@ -4,8 +4,9 @@ EECE 503P / 798S Agentic Systems, Path A. RAi connects research projects to pape
 
 The working portion provides **source-backed Project Profiles persisted in PostgreSQL, owned REST
 operations and local MCP tools**. Health/readiness, the pg-boss factory, synthetic evaluation,
-Docker and CI are preserved. Radar, OpenAlex, EML triage and drafting/review have shared contracts
-and adapters, but their implementations remain assigned to Amir and Jad. Those routes return
+Docker and CI are preserved. OpenAlex live retrieval and deterministic offline paper fixtures are
+available through a shared provider interface and explicit CLI commands. Radar, EML triage and
+drafting/review still need their workflow implementations and composition. Those routes return
 WORKFLOW_UNAVAILABLE; the full research/email MVP is pending. RAi has no send capability.
 
 ## Launch
@@ -62,6 +63,22 @@ docker compose down
 Ports bind to loopback; a named volume persists PostgreSQL data. Migrations are explicit,
 never automatic. /ready checks SELECT 1, not schema or providers. No worker or schedule runs.
 Compose is local development; production auth/TLS/scoped DB roles remain future work.
+
+## Paper retrieval
+
+From the repository root, without a running database:
+
+```sh
+pnpm papers:offline "cell segmentation microscopy" 3
+pnpm papers:live "cell segmentation microscopy" 3
+```
+
+The live command makes real OpenAlex requests. `OPENALEX_API_KEY` is optional and read only from the
+process environment (these commands do not automatically load `.env`). The offline command uses
+explicitly synthetic fixtures, never network access. Exit codes: 0 complete, 2 partial, 1 failure.
+Results include source links, untrusted text, deduplication/fault counters, mode, retries and measured
+usage when available. See [provider contract and validation evidence](docs/openalex.md).
+Retrieval does not rank relevance or activate the REST/MCP Radar workflow.
 
 ## Validation
 

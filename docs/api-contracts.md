@@ -102,3 +102,10 @@ the adapter made no retry, not that a future connector made no retries.
 
 Existing DecisionStrategy, EvaluationCase/Result, MetricResult, MetricsRecorder and ReadinessProbe
 remain available; synthetic evaluation is unrelated to claims of task performance.
+
+## Paper provider
+
+`src/connectors/papers.ts` defines a shared live/offline `PaperProvider.search({ signal }, { query, limit })`.
+Results reuse `paperSchema` and `usageSchema` unchanged, with explicit retrieval status, warnings,
+publication-date metadata and fault/latency counters. This is a provider contract for Radar, not a
+new HTTP/MCP endpoint or a ranking result. See [OpenAlex](openalex.md) for budgets and integration.
