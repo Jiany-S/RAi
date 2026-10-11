@@ -65,6 +65,7 @@ export function createPlatform(
           throw new ApplicationError('STALE_PROJECT');
         const binding = options.workflows?.[name];
         if (!binding) throw new ApplicationError('WORKFLOW_UNAVAILABLE');
+        ctx.signal.throwIfAborted();
         const providerStarted = performance.now();
         const rawOutput = await binding(ctx, project, input);
         ctx.signal.throwIfAborted();

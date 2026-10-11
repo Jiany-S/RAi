@@ -6,6 +6,53 @@ import { harness, context, profile, bob } from '../helpers/platform.js';
 import type { WorkflowOutput } from '../../src/workflows/contracts.js';
 
 it.each(['OPERATION_CANCELLED', 'OPERATION_TIMEOUT'] as const)(
+  'does not dispatch a workflow after %s during the project lookup',
+  async (code) => {
+    const radar = vi.fn(
+      async (_ctx, project) =>
+        ({
+          projectId: project.id,
+          projectVersion: project.version,
+          mode: 'offline',
+          strategyVersion: 'synthetic-test',
+          recommendations: [],
+          usage: { provider: 'offline_fixture', retries: 0 },
+        }) satisfies WorkflowOutput<'radar'>,
+    );
+    const { platform, repository } = harness({ radar }, 100);
+    const project = await platform.create(context(), profile);
+    let startLookup!: () => void;
+    let resumeLookup!: () => void;
+    const lookupStarted = new Promise<void>((resolve) => {
+      startLookup = resolve;
+    });
+    const lookupResumed = new Promise<void>((resolve) => {
+      resumeLookup = resolve;
+    });
+    const read = repository.get.bind(repository);
+    vi.spyOn(repository, 'get').mockImplementationOnce(async (owner, id) => {
+      startLookup();
+      await lookupResumed;
+      return read(owner, id);
+    });
+    const controller = new AbortController();
+    const pending = platform.run(
+      { ...context(), signal: controller.signal },
+      'radar',
+      { projectId: project.id, mode: 'offline' },
+    );
+    const rejected = expect(pending).rejects.toMatchObject({ code });
+    await lookupStarted;
+    if (code === 'OPERATION_CANCELLED') controller.abort();
+    await rejected;
+    resumeLookup();
+    // Observe continuations after the interrupted lookup has resumed.
+    await setImmediate();
+    expect(radar).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['OPERATION_CANCELLED', 'OPERATION_TIMEOUT'] as const)(
   'does not start a project write after %s during the ownership lookup',
   async (code) => {
     const { platform, repository } = harness({}, 100);
