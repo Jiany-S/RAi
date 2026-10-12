@@ -21,6 +21,8 @@ Private authenticated requests also return a fresh x-run-id. Never put secrets i
 | POST /v1/projects/:projectId/drafts                 | rai_reply_draft    | emailId, expectedProjectVersion, mode pretrained/offline_template → pending draft             |
 | POST /v1/projects/:projectId/drafts/:draftId/review | rai_draft_review   | expectedProjectVersion, contentHash, decisionId, decision, humanReviewToken → internal review |
 
+Radar keyword baseline `radar-keyword@1` exists in `src/workflows/research-radar` but is not bound in `src/composition.ts`, so the endpoint still returns WORKFLOW_UNAVAILABLE.
+
 MCP additionally exposes rai_health. It passes IDs as input fields instead of route parameters.
 MCP actor comes only from RAI_MCP_TOKEN at trusted process launch. Each actor needs a separate
 process/credential; a shared stdio process cannot select a user from tool input.

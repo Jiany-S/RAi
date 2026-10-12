@@ -29,6 +29,7 @@
     "test:security": "vitest run --project security",
     "test:failures": "vitest run --project failures",
     "eval:smoke": "tsx evals/runners/smoke.ts",
+    "eval:radar": "tsx evals/runners/radar.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=.env src/db/migrate.ts",
     "auth:init": "node scripts/init-local-auth.mjs",

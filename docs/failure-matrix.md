@@ -26,15 +26,21 @@ Generic platform tests still use clearly labeled provider doubles.
 
 Platform evidence added in Sprint 1:
 
-| Failure                    | Safe behavior                                       | Evidence                                             |
-| -------------------------- | --------------------------------------------------- | ---------------------------------------------------- |
-| Missing/foreign project    | Identical PROJECT_NOT_FOUND, no workflow dispatch   | REST/MCP/security tests and real PG owner predicates |
-| Forged owner/invalid token | Strict input rejection / fail closed                | Unit and REST/MCP security tests                     |
-| Concurrent profile update  | Owner/id/expectedVersion predicate; one update wins | Real PostgreSQL integration                          |
-| Stale long-running result  | Reject STALE_PROJECT                                | Failure double changes version during dispatch       |
-| Hung/cancelled delegate    | Deadline/cancellation response and AbortSignal      | Failure tests; no real provider implied              |
-| Invalid provider output    | OUTPUT_INVALID; raw exceptions sanitized            | Malformed/foreign/mode mismatch doubles              |
-| Uninstalled workflow       | WORKFLOW_UNAVAILABLE; no fixture success            | REST/MCP and integration tests                       |
+| Failure                              | Safe behavior                                                                                                               | Evidence                                                   |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Missing/foreign project              | Identical PROJECT_NOT_FOUND, no workflow dispatch                                                                           | REST/MCP/security tests and real PG owner predicates       |
+| Forged owner/invalid token           | Strict input rejection / fail closed                                                                                        | Unit and REST/MCP security tests                           |
+| Concurrent profile update            | Owner/id/expectedVersion predicate; one update wins                                                                         | Real PostgreSQL integration                                |
+| Stale long-running result            | Reject STALE_PROJECT                                                                                                        | Failure double changes version during dispatch             |
+| Hung/cancelled delegate              | Deadline/cancellation response and AbortSignal                                                                              | Failure tests; no real provider implied                    |
+| Invalid provider output              | OUTPUT_INVALID; raw exceptions sanitized                                                                                    | Malformed/foreign/mode mismatch doubles                    |
+| Uninstalled workflow                 | WORKFLOW_UNAVAILABLE; no fixture success                                                                                    | REST/MCP and integration tests                             |
+| Radar provider rate limit/outage     | Provider code propagates (RATE_LIMITED / PROVIDER_UNAVAILABLE)                                                              | tests/failures/radar.test.ts (fake providers)              |
+| Radar cancelled before/during search | OPERATION_CANCELLED; ranking not run                                                                                        | tests/failures/radar.test.ts                               |
+| Radar live provider missing          | WORKFLOW_UNAVAILABLE; never falls back to offline                                                                           | tests/unit/radar-workflow.test.ts, tests/e2e/radar.test.ts |
+| Radar partial retrieval              | Recommendations kept; status/warnings are not exposed by the output contract (see docs/proposals/radar-retrieval-status.md) | tests/failures/radar.test.ts                               |
+| Radar paper-text injection           | Paper text is only tokenized; no special treatment                                                                          | tests/unit/radar-rank.test.ts                              |
+| Profile aims/context leakage         | Public-API query uses keywords and methods only                                                                             | tests/security/radar-privacy.test.ts                       |
 
 Provider writes must enforce their own transactional invariants. A cancelled write can already have
 committed; inspect state before retry. Platform post-run checks cannot roll back a committed review.

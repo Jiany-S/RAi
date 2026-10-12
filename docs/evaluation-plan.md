@@ -14,6 +14,12 @@ results or evidence of live OpenAlex/model integrations. Runtime logs leave unkn
 Amir/Jad's actual duplicate-ingestion, ranking, model fallback and approval replay/invalidation
 tests remain dependencies before the full seeded task completion claim.
 
+A deterministic Radar keyword baseline (`radar-keyword@1`) exists, with pure `precisionAtK`/`ndcgAtK` metrics.
+`pnpm eval:radar` runs it over ten invented works and labels in `evals/fixtures/radar-relevance-synthetic.json`.
+That checks ranking plumbing and metric code only: the data is synthetic, tiny and written alongside the
+strategy, so the numbers are not evidence of research relevance quality. It is not part of `pnpm verify`.
+No embedding, Jev or LLM Radar strategy exists yet.
+
 ## Future comparisons
 
 | Task             | Baselines/candidates                                                  | Quality metrics                                                      |
