@@ -1,0 +1,239 @@
+{
+  "id": "radar-relevance-synthetic-v1",
+  "recordedAt": "2026-10-11T00:00:00Z",
+  "note": "Invented works and labels for plumbing tests only. Not research data; not evidence of retrieval quality.",
+  "gradeScale": "0 not relevant, 1 marginal, 2 relevant, 3 highly relevant",
+  "works": [
+    {
+      "id": "https://openalex.org/W9100000000000001",
+      "title": "Deep learning for microscopy cell segmentation",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 1"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "A": [0],
+        "computer": [1],
+        "vision": [2],
+        "pipeline": [3],
+        "to": [4],
+        "segment": [5],
+        "cells": [6],
+        "in": [7],
+        "microscopy": [8],
+        "images.": [9]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000002",
+      "title": "Computer vision methods for light microscopy",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 2"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "We": [0],
+        "survey": [1],
+        "computer": [2],
+        "vision": [3],
+        "approaches": [4],
+        "for": [5],
+        "light": [6],
+        "microscopy.": [7]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000003",
+      "title": "Label-free imaging of tissue",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 3"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "Quantitative": [0],
+        "microscopy": [1],
+        "of": [2],
+        "tissue": [3],
+        "samples": [4],
+        "without": [5],
+        "staining.": [6]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000004",
+      "title": "Cell tracking with classical image analysis",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 4"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "Tracking": [0],
+        "cells": [1],
+        "across": [2],
+        "frames": [3],
+        "with": [4],
+        "computer": [5],
+        "vision": [6],
+        "features.": [7]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000005",
+      "title": "Segmenting nuclei in fluorescence images",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 5"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "Nuclei": [0],
+        "and": [1],
+        "cells": [2],
+        "are": [3],
+        "delineated": [4],
+        "with": [5],
+        "a": [6],
+        "learned": [7],
+        "model.": [8]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000006",
+      "title": "Statistical methods for survey data",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 6"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "Weighting": [0],
+        "and": [1],
+        "imputation": [2],
+        "for": [3],
+        "household": [4],
+        "surveys.": [5]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000007",
+      "title": "Digitization of medieval manuscripts",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 7"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "Archival": [0],
+        "workflows": [1],
+        "for": [2],
+        "fragile": [3],
+        "manuscripts.": [4]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000008",
+      "title": "Microscopy of sedimentary rock thin sections",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 8"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "Petrographic": [0],
+        "analysis": [1],
+        "of": [2],
+        "mineral": [3],
+        "grains.": [4]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000009",
+      "title": "Protein structure prediction with attention",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 9"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "Architectures": [0],
+        "inspired": [1],
+        "by": [2],
+        "computer": [3],
+        "vision": [4],
+        "transformers.": [5]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9100000000000010",
+      "title": "Quantum error correction codes",
+      "publication_year": 2025,
+      "publication_date": "2025-06-01",
+      "authorships": [
+        {
+          "author": {
+            "display_name": "Synthetic Author 10"
+          }
+        }
+      ],
+      "abstract_inverted_index": {
+        "Threshold": [0],
+        "analysis": [1],
+        "for": [2],
+        "surface": [3],
+        "codes.": [4]
+      }
+    }
+  ],
+  "labels": {
+    "https://openalex.org/W9100000000000001": 3,
+    "https://openalex.org/W9100000000000002": 3,
+    "https://openalex.org/W9100000000000003": 2,
+    "https://openalex.org/W9100000000000004": 2,
+    "https://openalex.org/W9100000000000005": 2,
+    "https://openalex.org/W9100000000000006": 0,
+    "https://openalex.org/W9100000000000007": 0,
+    "https://openalex.org/W9100000000000008": 0,
+    "https://openalex.org/W9100000000000009": 1,
+    "https://openalex.org/W9100000000000010": 0
+  }
+}
