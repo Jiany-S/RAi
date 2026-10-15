@@ -69,7 +69,8 @@ the first owner's duplicate state. Sources use stable eml:identityDigest, kind e
 import timestamp. Association timestamp/profile version describe its first authorization. Triage is
 recomputed against the current profile, not silently mapped to other projects.
 
-EmailRepository.get(ownerId, projectId, emailId) is the scoped read interface for Jad's future drafting.
+EmailRepository implements the shared EmailLookup.getOwned(ownerId, projectId, emailId) interface
+used by Jad's drafting code, preserving owner/project isolation without an adapter.
 Email text remains private plaintext in the configured local PostgreSQL store; encryption/retention
 UI is not implemented. No inbox client or email-sending operation exists.
 
@@ -94,8 +95,9 @@ This is transparent lexical matching, not a relevance score or Jad's Radar basel
 Shared importEmail output adds required projectMatch `{matched, signals}`; usage.provider gains
 deterministic_eml. Email DTO is unchanged. No model inference occurs, so model tokens/cost are zero.
 Jiany should review the additive contract/composition/sequential migration; Jad can consume the email
-DTO and scoped repository. Radar/draft/review remain uninstalled and return WORKFLOW_UNAVAILABLE.
-This branch starts at main bc79e23 and does not include pending PR #11.
+DTO and scoped repository. Radar and draft helpers have merged, but production Radar/draft/review
+bindings and draft/review persistence remain uninstalled and return WORKFLOW_UNAVAILABLE.
+This branch was refreshed onto main 413fb19 on 2026-10-15, including the merged cancellation fix #11.
 
 ## Validation
 

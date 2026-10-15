@@ -91,7 +91,7 @@ export function createPostgresEmailRepository(
         };
       });
     },
-    async get(ownerId, projectId, emailId) {
+    async getOwned(ownerId, projectId, emailId) {
       const [row] = await db
         .select({ email: importedEmails.email })
         .from(importedEmails)

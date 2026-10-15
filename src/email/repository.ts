@@ -1,8 +1,7 @@
-import type { z } from 'zod';
-import type { emailSchema } from '../workflows/contracts.js';
 import type { RequestContext } from '../domain/context.js';
-export type Email = z.infer<typeof emailSchema>;
-export interface EmailRepository {
+import type { Email, EmailLookup } from '../domain/email/lookup.js';
+export type { Email } from '../domain/email/lookup.js';
+export interface EmailRepository extends EmailLookup {
   import(
     context: RequestContext,
     input: {
@@ -15,10 +14,4 @@ export interface EmailRepository {
       body: string;
     },
   ): Promise<{ email: Email; duplicate: boolean }>;
-  /** Future drafting must use an owned project/email association, never an unscoped ID. */
-  get(
-    ownerId: string,
-    projectId: string,
-    emailId: string,
-  ): Promise<Email | undefined>;
 }

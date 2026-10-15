@@ -55,7 +55,7 @@ export function emailHarness() {
       links.add(actor.subject + ':' + project.id + ':' + email.id);
       return { email: structuredClone(email), duplicate };
     },
-    async get(owner, project, id) {
+    async getOwned(owner, project, id) {
       if (!links.has(owner + ':' + project + ':' + id)) return undefined;
       return structuredClone(
         [...emails.values()].find((email) => email.id === id),

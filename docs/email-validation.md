@@ -65,4 +65,23 @@ attachments, nested messages, other charsets and malformed MIME are rejected. Se
 authorized:true is a caller attestation, not third-party consent proof. Matching/triage is a transparent
 keyword heuristic with no expert/held-out quality result. Real-data consent, retention and storage
 requirements remain governed by data-governance.md. No mailbox, model, Radar or drafting/review
-implementation is claimed. Pending PR #11 is separate from this branch. Nothing is pushed yet.
+implementation is claimed by the original EML change. Nothing is pushed yet.
+
+## Compatibility follow-up — 2026-10-15
+
+Refreshed the unpublished branch onto main 413fb193582a113546e749c8b0074053494a660e, including
+merged PRs #11–#13. Preserved both the AWS SDK and MIME parser lock entries and both sets of failure
+documentation. The PostgreSQL repository and test double now implement Jad's shared
+EmailLookup.getOwned interface, replacing the earlier local get method. A real PostgreSQL test
+checks that an imported email can be read through EmailLookup and consumed by generateDraft in
+offline_template mode, preserving owner isolation. This is helper interoperability, not persisted
+draft/review workflow completion. The original validation results above are historical; current
+verification is recorded below. No GitHub review exists for the unpublished EML branch.
+
+Current checks passed: typecheck, lint, formatting, 295 default tests, 11 PostgreSQL integration
+tests (306 total), production build, unchanged four-case smoke and Jad's synthetic Radar evaluation.
+The first pnpm verify attempt stopped at integration because Docker Desktop was not running.
+A normal docker desktop start restored the engine; pnpm test:integration then passed all 11 cases.
+Smoke/eval/build were executed separately after that initial verify stopped; no uninterrupted full
+verify pass is claimed for this follow-up. No database reset or user credential change was needed.
+All changes remain local pending Amir's inspection.

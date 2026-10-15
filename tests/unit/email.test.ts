@@ -147,7 +147,7 @@ it('deduplicates normalized MIME, preserves provenance and separates owners', as
   expect(other.duplicate).toBe(false);
   expect(other.email.id).not.toBe(first.email.id);
   expect(
-    await repository.get(bob.subject, project.id, first.email.id),
+    await repository.getOwned(bob.subject, project.id, first.email.id),
   ).toBeUndefined();
 });
 it('links an explicit reimport to a second owned project without duplicating the message', async () => {
@@ -163,7 +163,7 @@ it('links an explicit reimport to a second owned project without duplicating the
     eml: fixture,
   });
   expect(
-    await repository.get(
+    await repository.getOwned(
       firstProject.ownerId,
       secondProject.id,
       first.email.id,

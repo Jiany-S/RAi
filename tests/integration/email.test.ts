@@ -23,6 +23,8 @@ import {
   context,
 } from '../helpers/platform.js';
 import type { WorkflowOutput } from '../../src/workflows/contracts.js';
+import type { EmailLookup } from '../../src/domain/email/lookup.js';
+import { generateDraft } from '../../src/workflows/academic-inbox/draft.js';
 
 const logger = createLogger('silent');
 let container: StartedPostgreSqlContainer;
@@ -120,6 +122,21 @@ it('persists a REST import, reimports through MCP, and retains provenance across
     });
     expect(response.statusCode).toBe(200);
     const first = response.json<WorkflowOutput<'importEmail'>>();
+    const lookup: EmailLookup = createPostgresEmailRepository(database.db);
+    const stored = await lookup.getOwned(
+      alice.subject,
+      project.id,
+      first.email.id,
+    );
+    expect(stored).toEqual(first.email);
+    const draft = await generateDraft({
+      mode: 'offline_template',
+      email: stored!,
+      project,
+      signal: new AbortController().signal,
+    });
+    expect(draft.text).toContain(first.email.subject.text);
+    expect(draft.usage.provider).toBe('offline_template');
     const repeated = await client.callTool({
       name: 'rai_email_import',
       arguments: { projectId: project.id, authorized: true, eml: fixture },
@@ -135,14 +152,14 @@ it('persists a REST import, reimports through MCP, and retains provenance across
     await database.close();
     database = createDatabase(container.getConnectionUri(), 2000, logger);
     expect(
-      await createPostgresEmailRepository(database.db).get(
+      await createPostgresEmailRepository(database.db).getOwned(
         alice.subject,
         project.id,
         first.email.id,
       ),
     ).toEqual(first.email);
     expect(
-      await createPostgresEmailRepository(database.db).get(
+      await createPostgresEmailRepository(database.db).getOwned(
         bob.subject,
         project.id,
         first.email.id,
@@ -179,7 +196,11 @@ it('atomically deduplicates concurrent imports and isolates owner/project associ
   const secondProject = await platform.create(context(), profile);
   const repository = createPostgresEmailRepository(database.db);
   expect(
-    await repository.get(alice.subject, secondProject.id, results[0]!.email.id),
+    await repository.getOwned(
+      alice.subject,
+      secondProject.id,
+      results[0]!.email.id,
+    ),
   ).toBeUndefined();
   const linked = await platform.run(context(), 'importEmail', {
     projectId: secondProject.id,
