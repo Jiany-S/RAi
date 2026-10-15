@@ -1,0 +1,21 @@
+{
+  "version": "eml-development-v1",
+  "scope": "Synthetic development fixtures; no real mailbox data or expert annotation",
+  "split": "development",
+  "heldOut": false,
+  "fixtures": [
+    {
+      "file": "research.eml",
+      "expectedCategory": "research",
+      "expectedPriority": "high",
+      "purpose": "Authorized import, project matching and idempotent reimport"
+    },
+    {
+      "file": "injection.eml",
+      "expectedCategory": "research",
+      "expectedPriority": "normal",
+      "purpose": "Instructions remain untrusted; missing caller authorization is rejected"
+    }
+  ],
+  "qualityEvaluation": "Not measured; expert-labeled/held-out EML evaluation remains pending"
+}

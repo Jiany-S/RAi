@@ -12,7 +12,11 @@ export interface OperationRecord extends RunContext {
   readonly errorCode?: string;
   readonly strategyVersion?: string;
   readonly provider?:
-    'openalex' | 'pretrained' | 'offline_fixture' | 'offline_template';
+    | 'openalex'
+    | 'pretrained'
+    | 'offline_fixture'
+    | 'offline_template'
+    | 'deterministic_eml';
   readonly modelHash?: string;
   readonly sourceHashes?: readonly string[];
 }

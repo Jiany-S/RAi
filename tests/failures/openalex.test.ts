@@ -3,6 +3,20 @@ import { createOpenAlexProvider } from '../../src/connectors/openalex/provider.j
 import { createOfflinePaperProvider } from '../../src/connectors/openalex/offline.js';
 import { work, page, context, recordedAt } from '../helpers/openalex.js';
 
+it('rejects invalid UTF-8 instead of silently replacing source title bytes', async () => {
+  const encoded = Buffer.from(
+    JSON.stringify({ results: [work()], meta: { next_cursor: null } }),
+  );
+  encoded[encoded.indexOf('Synthetic')] = 0xff;
+  const request = vi.fn().mockResolvedValue(new Response(encoded));
+  await expect(
+    createOpenAlexProvider({}, { fetch: request }).search(context(), {
+      query: 'cells',
+      limit: 1,
+    }),
+  ).rejects.toMatchObject({ code: 'OUTPUT_INVALID' });
+});
+
 it('shares the retry budget across pages instead of resetting it on every cursor', async () => {
   const request = vi
     .fn()

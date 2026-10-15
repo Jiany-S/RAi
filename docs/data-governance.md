@@ -4,6 +4,11 @@ Development fixtures and tests are synthetic. The current platform also accepts 
 user-submitted project facts under a local authenticated owner. .env is ignored and contains
 generated local credentials; its example has placeholders. No mailbox connection is implemented.
 
+Authorized manual EML now persists only normalized private subject/body and digest-based provenance,
+with owner-scoped identity and explicit owner/project/attestation/version/time associations. Sender
+header fields, raw headers, HTML and attachments are not retained; addresses within subject/body may
+remain. Demonstration/test data stays synthetic. See email-import.md for import scope and limitations.
+
 Profile facts require source kind/reference/recordedAt and optional URL/location. These are
 submitted provenance claims, not independently verified facts. Owner and project version are
 server-controlled. Distinguish evidence/human facts/inference; explanations are not sources.

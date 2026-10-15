@@ -17,6 +17,7 @@ export const usageSchema = z.strictObject({
     'pretrained',
     'offline_fixture',
     'offline_template',
+    'deterministic_eml',
   ]),
   model: z.string().max(128).optional(),
   retries: z.number().int().min(0).max(5),
@@ -94,6 +95,19 @@ export const workflowOutputs = {
     duplicate: z.boolean(),
     category: z.enum(['research', 'administrative', 'opportunity', 'other']),
     priority: z.enum(['low', 'normal', 'high']),
+    projectMatch: z.strictObject({
+      matched: z.boolean(),
+      signals: z
+        .array(
+          z.strictObject({
+            field: z.enum(['title', 'aims', 'methods', 'keywords', 'context']),
+            index: z.number().int().nonnegative(),
+            terms: z.array(z.string().min(1).max(100)).min(1).max(10),
+            source: sourceSchema.optional(),
+          }),
+        )
+        .max(20),
+    }),
     explanation: untrustedTextSchema,
     usage: usageSchema,
   }),

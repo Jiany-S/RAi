@@ -93,6 +93,12 @@ change; 401/403/409 fail explicitly, and 429 follows the bounded policy above. S
 [work attributes](https://help.openalex.org/data/works/attributes/),
 [errors](https://help.openalex.org/api/errors/).
 
+Rechecked 15 October 2026: anonymous cursor retrieval supports only the first page; following
+next_cursor needs a free API key. Bearer-header authentication remains supported. A missing key on
+later pages fails through the existing explicit partial/error path. Review corrections additionally
+reject DOI controls and invalid response UTF-8 and keep overflowing total costs unknown.
+See [contribution review](amir-code-review.md) for reproduction and current validation evidence.
+
 ## Acceptance evidence — 11 October 2026
 
 | Requirement from #4                              | Evidence                                                                       |
