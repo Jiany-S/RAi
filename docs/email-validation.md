@@ -18,7 +18,7 @@ human approval is claimed. AI-assisted implementation and validation with Codex.
 | No execution, fetch, send or confidential logging             | HTML discarded, attachments rejected, fetch spy remains unused, actual HTTP logs omit body/subject/addresses/private headers and tokens, /send returns 404                        |
 | Cancellation and persistence safety                           | Pre-cancelled import never writes; real blocked project-lock import is cancelled, resumed and rolls back without adding a message row                                             |
 | Reproducible synthetic evidence                               | Versioned research/injection EML plus development manifest; actual demo-email command executes REST and compiled MCP, confirms duplicate identity and rejects missing attestation |
-| Own feature branch/PR                                         | Local feat/eml-ingestion; publication waits for Amir's inspection. Teammate contract/migration review is still required.                                                          |
+| Own feature branch/PR                                         | feat/eml-ingestion under Amir's account; publication authorized on 2026-10-15. Teammate contract/migration review is still required.                                              |
 
 ## Executed checks
 
@@ -65,7 +65,7 @@ attachments, nested messages, other charsets and malformed MIME are rejected. Se
 authorized:true is a caller attestation, not third-party consent proof. Matching/triage is a transparent
 keyword heuristic with no expert/held-out quality result. Real-data consent, retention and storage
 requirements remain governed by data-governance.md. No mailbox, model, Radar or drafting/review
-implementation is claimed by the original EML change. Nothing is pushed yet.
+implementation is claimed by the original EML change. Publication status is updated below.
 
 ## Compatibility follow-up — 2026-10-15
 
@@ -76,7 +76,7 @@ EmailLookup.getOwned interface, replacing the earlier local get method. A real P
 checks that an imported email can be read through EmailLookup and consumed by generateDraft in
 offline_template mode, preserving owner isolation. This is helper interoperability, not persisted
 draft/review workflow completion. The original validation results above are historical; current
-verification is recorded below. No GitHub review exists for the unpublished EML branch.
+verification is recorded below. Independent teammate review remains pending.
 
 Current checks passed: typecheck, lint, formatting, 295 default tests, 11 PostgreSQL integration
 tests (306 total), production build, unchanged four-case smoke and Jad's synthetic Radar evaluation.
@@ -84,4 +84,8 @@ The first pnpm verify attempt stopped at integration because Docker Desktop was 
 A normal docker desktop start restored the engine; pnpm test:integration then passed all 11 cases.
 Smoke/eval/build were executed separately after that initial verify stopped; no uninterrupted full
 verify pass is claimed for this follow-up. No database reset or user credential change was needed.
-All changes remain local pending Amir's inspection.
+Amir authorized publication on 2026-10-15. A final uninterrupted
+`npx --yes pnpm@10.32.1 verify` passed before publication: typecheck, lint, formatting,
+295 default tests, 11 PostgreSQL integration tests (306 total), four-case smoke and build.
+The EML implementation is ready for PR review; no GitHub CI pass or merge is claimed here.
+Local .env files containing development credentials remain Git-ignored and outside the PR.
