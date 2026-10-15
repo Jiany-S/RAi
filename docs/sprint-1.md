@@ -1,7 +1,18 @@
 # Sprint 1 — Working RAi MVP
 
-[Milestone](https://github.com/Jiany-S/RAi/milestone/1). Platform implementation is on a feature branch.
-The complete research/email MVP depends on teammates' PRs; contracts and unavailable routes are not working connectors.
+[Milestone](https://github.com/Jiany-S/RAi/milestone/1).
+
+Current checkpoint (2026-10-15): Jiany's platform PR #9, Amir's OpenAlex/cancellation/EML PRs
+#10/#11/#14 and Jad's Radar/drafting helper PRs #12/#13 are merged. Main is 0de33aa. Amir's
+requested integration follow-up adds preserved Radar status, PostgreSQL drafts/proofs, atomic
+review, manual review CLI and production bindings. It passed 344 engineering tests and an actual
+compiled REST/MCP demo, with separately labeled live retrieval and simulated human test evidence.
+See [workflow review](workflow-review.md) and [executed demo](demo-plan.md). New migration 0003 and
+integration contracts still need teammate review; real-model and expert-labeled quality evaluation
+remain pending. Original ownership stays Jiany (#2/#3), Jad (#6/#7), and shared (#8).
+
+The audit, dependency table and implementation sequence below record the original platform planning
+baseline, rather than the current completion state. Do not treat helper contracts as completed workflows.
 
 ## Audit baseline
 

@@ -1,6 +1,7 @@
 import type { PaperProvider } from '../../connectors/papers.js';
 import { checkCancellation } from '../../connectors/papers.js';
 import { ApplicationError } from '../../domain/errors.js';
+import { retrievalStatusSchema } from '../contracts.js';
 import type { WorkflowBindings } from '../contracts.js';
 import { buildRadarQuery } from './query.js';
 import { RADAR_STRATEGY_VERSION, rankPapers } from './rank.js';
@@ -28,14 +29,17 @@ export function createRadarWorkflow(providers: {
     checkCancellation(context.signal);
     if (result.mode !== input.mode)
       throw new ApplicationError('OUTPUT_INVALID');
-    // Open question (docs/proposals/radar-retrieval-status.md): a partial result keeps its
-    // recommendations, but the radar output contract has no field for result.status/warnings, so
-    // callers cannot currently see that retrieval was partial. Do not change the contract here.
+    const retrieval = retrievalStatusSchema.safeParse({
+      status: result.status,
+      warnings: result.warnings,
+    });
+    if (!retrieval.success) throw new ApplicationError('OUTPUT_INVALID');
     return {
       projectId: project.id,
       projectVersion: project.version,
       mode: input.mode,
       strategyVersion: RADAR_STRATEGY_VERSION,
+      retrieval: retrieval.data,
       recommendations: rankPapers(result.papers, project, input.limit),
       usage: result.usage,
     };

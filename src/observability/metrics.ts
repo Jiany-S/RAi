@@ -16,7 +16,8 @@ export interface OperationRecord extends RunContext {
     | 'pretrained'
     | 'offline_fixture'
     | 'offline_template'
-    | 'deterministic_eml';
+    | 'deterministic_eml'
+    | 'internal_review';
   readonly modelHash?: string;
   readonly sourceHashes?: readonly string[];
 }

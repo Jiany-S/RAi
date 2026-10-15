@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 import * as foundation from './schema/foundation.js';
 import * as projectTables from './schema/projects.js';
 import * as emailTables from './schema/emails.js';
+import * as draftTables from './schema/drafts.js';
 
 export function createDatabase(
   connectionString: string,
@@ -24,7 +25,7 @@ export function createDatabase(
     logger.error({ event: 'db_unavailable', errorCode: 'DB_UNAVAILABLE' });
   });
   const db = drizzle(pool, {
-    schema: { ...foundation, ...projectTables, ...emailTables },
+    schema: { ...foundation, ...projectTables, ...emailTables, ...draftTables },
   });
   return {
     db,

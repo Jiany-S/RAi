@@ -1,99 +1,25 @@
-# Proposal: reply draft and human review tables
+# Reply draft and human review schema decision
 
-Status: **proposal for review by Jiany. No migration has been generated.**
-Do not generate the migration until the migration number is confirmed and the email table from
-issue #5 exists (`reply_drafts.email_id` needs it as a foreign key).
+Status: implemented in additive migration `0003_draft_review.sql` on the integration branch;
+Jiany's migration/contract review remains pending. This follows EML migration 0002 from PR #14.
+The original proposal is resolved in code as follows; this document does not imply approval.
 
-Covers issue #7. Related: ADR-0004, `src/domain/approvals/validate.ts` (the pure validator the
-transaction will call), `workflowOutputs.draftReply` and `workflowInputs.reviewDraft`.
+- `reply_drafts` stores owned project/email association, generating version, mode, exact content/hash,
+  validated usage, creation/expiry, pending/approved/rejected state and decision metadata.
+- Composite foreign key `(owner_id, project_id, email_id)` references `project_emails`, preventing
+  foreign-owner or unrelated-project source associations. Proofs similarly reference owned drafts.
+- Content is bounded to 8,000 characters (the actual generator bound), with SHA-256 hex checks.
+- Expiry is derived from timestamps; no expired sweep state or background job is required.
+- Pending rows require null decision fields; decided rows require both decision ID and time.
+- Replay keys are unique per owner on both tables, covering cross-draft concurrent decision reuse.
+- `human_review_proofs` uses token hash as primary key; raw tokens never persist. It records
+  owner/project/draft/version/content bindings, expiry and paired consumption/decision fields.
+- One unconsumed proof per draft is maintained by invalidating prior proofs under the draft update
+  lock before issuance. Edits invalidate proofs through the same lock. Consumption is atomic with
+  the decision and uses consistent project -> draft -> proof locking.
+- Draft validity is 24 hours; proof validity is at most 15 minutes, capped by draft expiry. Approval
+  expiry is not deletion. Retention/deletion policy remains unresolved before real data.
 
-## Goals
-
-- A draft is stored once as `pending_review` and never sent. Delivery stays `internal_only`.
-- A human review proof is bound to owner, project, draft, project version and content hash, expires,
-  and is consumed by exactly one decision. Only a hash of the token is stored.
-- Replays, concurrent double-consumes and stale versions fail closed at the database as well as in code.
-
-## `reply_drafts`
-
-| Column            | Type          | Notes                                                                          |
-| ----------------- | ------------- | ------------------------------------------------------------------------------ |
-| `id`              | `uuid` PK     | Application-generated.                                                         |
-| `owner_id`        | `uuid`        | NOT NULL. Every read and update filters by owner, as in `projects`.            |
-| `project_id`      | `uuid`        | NOT NULL, FK to `projects(id)`.                                                |
-| `email_id`        | `uuid`        | NOT NULL, FK to the emails table from #5 (`ON DELETE RESTRICT`). Name TBD.     |
-| `project_version` | `integer`     | NOT NULL. Project version the draft was generated against.                     |
-| `mode`            | `text`        | NOT NULL: `pretrained` or `offline_template`.                                  |
-| `content`         | `text`        | NOT NULL. Untrusted draft text, at most 100000 characters (contract limit).    |
-| `content_hash`    | `text`        | NOT NULL. Lowercase SHA-256 hex of `content`.                                  |
-| `status`          | `text`        | NOT NULL: `pending_review`, `approved`, `rejected` or `expired`.               |
-| `decision_id`     | `uuid`        | NULL until decided. UNIQUE. Replay key supplied by the reviewer.               |
-| `decided_at`      | `timestamptz` | NULL until decided.                                                            |
-| `usage`           | `jsonb`       | NOT NULL. Validated `usageSchema` (provider, model, retries, measured tokens). |
-| `created_at`      | `timestamptz` | NOT NULL, default `now()`.                                                     |
-| `expires_at`      | `timestamptz` | NOT NULL. `created_at` plus 24 h (`DRAFT_TTL_MS`, approved).                   |
-
-Constraints:
-
-- `CHECK (project_version > 0)`.
-- `CHECK (mode IN ('pretrained', 'offline_template'))`.
-- `CHECK (status IN ('pending_review', 'approved', 'rejected', 'expired'))`.
-- `CHECK (content_hash ~ '^[a-f0-9]{64}$')`.
-- `CHECK (expires_at > created_at)`.
-- `CHECK (status IN ('pending_review', 'expired') OR (decision_id IS NOT NULL AND decided_at IS NOT NULL))`
-  so an approved or rejected draft always records its decision. Whether a pending draft must also have both
-  columns NULL is to be confirmed (see open question 3).
-- `UNIQUE (decision_id)`.
-
-Indexes:
-
-- `(owner_id, project_id, created_at DESC, id)` for listing a project's drafts.
-- `(owner_id, id)` for owner-scoped point lookups.
-- `(email_id)` for the foreign key.
-- Partial `(expires_at) WHERE status = 'pending_review'` for the expiry sweep.
-
-## `human_review_proofs`
-
-| Column            | Type          | Notes                                                                  |
-| ----------------- | ------------- | ---------------------------------------------------------------------- |
-| `id`              | `uuid` PK     | Application-generated.                                                 |
-| `owner_id`        | `uuid`        | NOT NULL. Must equal the actor on review.                              |
-| `project_id`      | `uuid`        | NOT NULL, FK to `projects(id)`.                                        |
-| `draft_id`        | `uuid`        | NOT NULL, FK to `reply_drafts(id)`.                                    |
-| `project_version` | `integer`     | NOT NULL. Version the reviewer saw.                                    |
-| `content_hash`    | `text`        | NOT NULL. Hash of the exact draft text shown to the reviewer.          |
-| `token_hash`      | `text`        | NOT NULL, UNIQUE. SHA-256 hex of the token. The token is never stored. |
-| `created_at`      | `timestamptz` | NOT NULL, default `now()`.                                             |
-| `expires_at`      | `timestamptz` | NOT NULL. `created_at` plus 15 min (`REVIEW_TOKEN_TTL_MS`, approved).  |
-| `consumed_at`     | `timestamptz` | NULL until used.                                                       |
-| `decision_id`     | `uuid`        | NULL until used. UNIQUE.                                               |
-
-Constraints:
-
-- `UNIQUE (token_hash)` and `UNIQUE (decision_id)`.
-- `CHECK (project_version > 0)`.
-- `CHECK (content_hash ~ '^[a-f0-9]{64}$')` and `CHECK (token_hash ~ '^[a-f0-9]{64}$')`.
-- `CHECK (expires_at > created_at)`.
-- `CHECK ((consumed_at IS NULL) = (decision_id IS NULL))`.
-- Possibly a partial `UNIQUE (draft_id) WHERE consumed_at IS NULL` so a draft has at most one live proof
-  (see open question 4).
-
-Indexes: `token_hash` is covered by its unique constraint; `(draft_id)` for the foreign key.
-
-## Transaction sketch for `reviewDraft`
-
-1. Look up the proof by `token_hash` and owner; `SELECT ... FOR UPDATE` the proof and its draft.
-2. Load the project (owner-filtered) and call
-   `validateReview({ proof, draft, project, request, actor, now })` with an injected clock.
-3. On `'ok'`: set `proof.consumed_at` and `proof.decision_id`, and `draft.status`, `decision_id` and
-   `decided_at`, in the same transaction. Any `APPROVAL_*` result rolls back with no write.
-4. A concurrent second consume blocks on the row lock, then sees the consumed proof and returns
-   `APPROVAL_REPLAYED`. The `decision_id` unique constraints are the backstop if the lock is bypassed.
-
-## Open questions
-
-1. Migration number and ordering relative to #5's email table (Jiany).
-2. Name and primary key of the email table from #5.
-3. Whether `expired` is written by a sweep or derived at read time from `expires_at`.
-4. One live proof per draft (partial unique index), or several, each single-use?
-5. Should `reply_drafts.content` be kept indefinitely, or is a retention limit wanted for email-derived text?
+See [workflow review](../workflow-review.md), `src/db/schema/drafts.ts` and
+`src/db/repositories/drafts.ts` for the implementation. Migration 0003 must merge/apply after 0002.
+Teammates must coordinate further migration numbering before merge.

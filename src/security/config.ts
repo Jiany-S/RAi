@@ -38,6 +38,30 @@ const schema = z
     DB_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(2000),
     RAI_AUTH_TOKENS: z.preprocess(optionalValue, credentialConfig.optional()),
     RAI_MCP_TOKEN: z.preprocess(optionalValue, tokenSchema.optional()),
+    OPENALEX_API_KEY: z.preprocess(
+      optionalValue,
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(512)
+        .regex(/^[A-Za-z0-9._-]+$/)
+        .optional(),
+    ),
+    AWS_REGION: z.preprocess(
+      optionalValue,
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(64)
+        .regex(/^[a-z0-9-]+$/)
+        .optional(),
+    ),
+    BEDROCK_DRAFT_MODEL_ID: z.preprocess(
+      optionalValue,
+      z.string().trim().min(1).max(128).regex(/^\S+$/).optional(),
+    ),
     OPERATION_TIMEOUT_MS: z.coerce
       .number()
       .int()

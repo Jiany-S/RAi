@@ -31,9 +31,14 @@ foreign keys and unique owner/identity constraints enforce association isolation
 No EML content grants capabilities or supplies consent. The caller's authorized:true is an attestation,
 not independent third-party consent evidence. New tests cover injection, no fetch, private logging
 and real PostgreSQL import persistence. Sender headers are not authenticated by DKIM/SPF.
-Missing: institutional auth, production TLS, token vault, DB access policy and Radar/draft/review bindings.
+Production Radar/draft/review bindings and PostgreSQL atomic proof consumption are now implemented;
+see [workflow review](workflow-review.md). Proof issuance is limited to a trusted authenticated TTY
+command with exact-content display; no tool/HTTP issuance or token output exists. Hash-only proof
+storage and owner/project/version/hash/expiry checks are tested with races and rollback. Terminal
+content rejects control/format sequences. TTY access is a local trust boundary, not proof of identity.
+Missing: institutional auth, production TLS, token vault and scoped runtime DB access policy.
 Normal client/model credentials never establish human review. A human proof must be issued separately,
-bound to actor/project/draft/version/hash/expiry and consumed transactionally by Jad's implementation.
+bound to actor/project/draft/version/hash/expiry and consumed transactionally by the integrated repository.
 Generic adapters and post-run version checks do not prove transactional approval replay protection.
 Trust labels alone do not stop injection; arbitrary custom log strings may leak.
 

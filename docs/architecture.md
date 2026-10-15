@@ -5,7 +5,7 @@ No queue worker or schedule starts automatically. MCP is an adapter.
 
 REST / local MCP → shared platform → owned project service → repository → Drizzle/PostgreSQL.
 The platform also dispatches injected WorkflowBindings after authentication, strict validation
-and project ownership checks. EML import is installed; Radar/draft/review still return explicit 501 errors.
+and project ownership checks. EML import, Radar, drafting and transactional review are installed.
 Domain/workflow contracts do not import Fastify, MCP SDK, Pino or provider clients.
 
 Project rows contain UUID id/owner, a versioned JSONB fact snapshot and timestamptz fields.
@@ -34,7 +34,7 @@ OpenAlex retrieval now implements the transport-independent PaperProvider in src
 using the existing shared Paper and usage DTOs. The live client and offline fixture provider share
 normalization. Exact publication dates live in provider metadata because the Paper DTO exposes year.
 The connector has no database, model, scheduler or workflow binding. Jad can inject it into Radar;
-Jiany installs the reviewed workflow in composition. See [OpenAlex](openalex.md).
+The shared composition now installs the workflow with explicit live/offline providers. See [OpenAlex](openalex.md).
 
 Authorized EML import lives in src/email and is shared by REST/local MCP through production composition.
 Bounded MIME preflight plus MailParser decoding yields untrusted subject/body; deterministic triage
@@ -50,6 +50,13 @@ Long-running results are rejected when project versions change. Provider writes 
 version/ownership atomically themselves. Review proofs must bind actor/project/draft/content/version,
 expiry and consumed state; agent tool calls cannot establish human intent. No send capability exists.
 Untrusted emails/abstracts/model output cannot change policy, identity, tools or approval.
+
+Drafts persist with the generating profile version, exact content hash, mode, usage and 24-hour expiry.
+The trusted interactive review CLI optionally edits the pending text, invalidates old proofs and displays
+the exact content before a human choice. It issues a 15-minute proof bounded by draft expiry and records
+the decision; no token issuance API/tool exists. PostgreSQL review locks project (share), draft (update),
+then proof (update), validates all bindings and atomically consumes the proof and updates the draft.
+Unique owner/decision constraints also resolve races across drafts. See [workflow review](workflow-review.md).
 
 Metadata includes real elapsed time, outcomes, errors, validated optional usage/cost and hashes of
 model/source references. There is no telemetry backend, trained model or measured research quality.
