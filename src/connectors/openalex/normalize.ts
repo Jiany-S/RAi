@@ -28,7 +28,8 @@ function doiUrl(value: unknown): string | undefined {
     .trim()
     .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '')
     .toLowerCase();
-  if (!/^10\.\d{4,9}\/[^\s?#\\]+$/.test(doi)) return undefined;
+  if (!/^10\.\d{4,9}\/[^\s?#\\\u0000-\u001f\u007f]+$/.test(doi))
+    return undefined;
   // URL dot-segment normalization must not silently change the submitted DOI identity.
   if (
     doi

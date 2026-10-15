@@ -2,6 +2,23 @@ import { expect, it, vi } from 'vitest';
 import { parseEml } from '../../src/email/parse.js';
 import { eml, emailHarness } from '../helpers/email.js';
 import { context, profile } from '../helpers/platform.js';
+
+it.each([
+  eml('=?UTF-8?Q?Research=0D=0AX-Priority:_1?='),
+  eml('=?UTF-8?B?UmVzZWFyY2gKTmV3IGhlYWRlcg==?='),
+  eml('Research', 'first=0Dsecond').replace('8bit', 'quoted-printable'),
+  eml('Research', Buffer.from('first\rsecond').toString('base64')).replace(
+    '8bit',
+    'base64',
+  ),
+])(
+  'rejects encoded header newlines and decoded bare CR (%#)',
+  async (input) => {
+    await expect(
+      parseEml(input, new AbortController().signal),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  },
+);
 it.each([
   '',
   'not an email',

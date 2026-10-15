@@ -39,7 +39,7 @@ function bytes(value: string, encoding: string, header = false): Buffer {
   if (encoding === '7bit' && /[^\x00-\x7f]/.test(value)) invalid();
   return Buffer.from(value, 'utf8');
 }
-function validateDecoded(buffer: Buffer, charset: string) {
+function validateDecoded(buffer: Buffer, charset: string, header = false) {
   if (!charsets.has(charset)) invalid();
   if (
     ['ascii', 'us-ascii'].includes(charset) &&
@@ -47,8 +47,11 @@ function validateDecoded(buffer: Buffer, charset: string) {
   )
     invalid();
   try {
+    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
     if (
-      forbidden.test(new TextDecoder('utf-8', { fatal: true }).decode(buffer))
+      forbidden.test(decoded) ||
+      /\r(?!\n)/.test(decoded) ||
+      (header && /[\r\n]/.test(decoded))
     )
       invalid();
   } catch {
@@ -65,6 +68,7 @@ function validateEncodedHeaders(value: string) {
         true,
       ),
       word[1]!.toLowerCase(),
+      true,
     );
     remaining = remaining.replace(word[0], '');
   }

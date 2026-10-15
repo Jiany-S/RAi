@@ -6,6 +6,23 @@ import { eml, fixture, emailHarness } from '../helpers/email.js';
 import { context, profile, bob } from '../helpers/platform.js';
 const signal = () => new AbortController().signal;
 
+it('accepts valid encoded CRLF body lines and a large bounded base64 body', async () => {
+  const lines = await parseEml(
+    eml('Research', 'first=0D=0Asecond').replace('8bit', 'quoted-printable'),
+    signal(),
+  );
+  expect(lines.body).toBe('first\nsecond');
+  const body = 'x'.repeat(80000);
+  const large = await parseEml(
+    eml('Research', Buffer.from(body).toString('base64')).replace(
+      '8bit',
+      'base64',
+    ),
+    signal(),
+  );
+  expect(large.body).toBe(body);
+});
+
 it('canonicalizes sender domain without collapsing potentially distinct local parts', async () => {
   const normal = await parseEml(eml(), signal());
   const domain = await parseEml(

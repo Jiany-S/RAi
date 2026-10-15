@@ -69,7 +69,9 @@ async function readPage(response: Response, signal: AbortSignal) {
     }
     let raw: unknown;
     try {
-      raw = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      raw = JSON.parse(
+        new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)),
+      );
     } catch {
       throw new ApplicationError('OUTPUT_INVALID');
     }
@@ -204,6 +206,7 @@ export function createOpenAlexProvider(
           pages++;
           if (page.meta.cost_usd === undefined) costKnown = false;
           else costUsd += page.meta.cost_usd;
+          if (!Number.isFinite(costUsd)) costKnown = false;
           const recordedAt = new Date().toISOString();
           for (const raw of page.results) {
             const normalized = normalizeWork(raw, { mode: 'live', recordedAt });

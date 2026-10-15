@@ -33,6 +33,7 @@ fetch source resources. See [MailParser documentation](https://nodemailer.com/ex
 - Maximum input: 256,000 UTF-8 bytes, plus existing shared string/HTTP limits.
 - Headers: 16,384 characters, at most 100 physical lines, 998 bytes per line. Validate folding and
   UTF-8/ASCII RFC 2047 B/Q words. Reject duplicate headers except Received and malformed encoded words.
+  Encoded header words cannot introduce CR/LF. Decoded body lines may use valid CRLF, but not bare CR.
 - Require nonempty Subject, one syntactically valid From address and nonempty plain text. Optional
   Message-ID/Date must be valid when supplied. Sender is a source claim; no DKIM/SPF verification.
 - Accept text/plain or nonnested multipart/alternative with one plain-text part and at most one HTML

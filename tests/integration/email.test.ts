@@ -4,10 +4,24 @@ import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { sql } from 'drizzle-orm';
 import { setTimeout as delay } from 'node:timers/promises';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createDatabase } from '../../src/db/client.js';
 import { createPostgresEmailRepository } from '../../src/db/repositories/emails.js';
+import { createPostgresProjectRepository } from '../../src/db/repositories/projects.js';
+import { parseEml } from '../../src/email/parse.js';
 import { projectEmails, importedEmails } from '../../src/db/schema/emails.js';
 import { createLogger } from '../../src/observability/logger.js';
 import { composePlatform } from '../../src/composition.js';
@@ -49,6 +63,58 @@ beforeAll(async () => {
 afterAll(async () => {
   await database?.close();
   await container?.stop();
+});
+
+it('upgrades an existing platform database without losing project facts and then imports EML', async () => {
+  await database.pool.query('create database rai_eml_upgrade_review');
+  const uri = new URL(container.getConnectionUri());
+  uri.pathname = '/rai_eml_upgrade_review';
+  const upgraded = createDatabase(uri.href, 2000, logger);
+  const folder = mkdtempSync(join(tmpdir(), 'rai-eml-upgrade-'));
+  const oldFiles = ['0000_foundation_probe.sql', '0001_projects.sql'];
+  try {
+    mkdirSync(join(folder, 'meta'));
+    for (const file of oldFiles)
+      copyFileSync(join('src/db/migrations', file), join(folder, file));
+    const journal = JSON.parse(
+      readFileSync('src/db/migrations/meta/_journal.json', 'utf8'),
+    );
+    journal.entries = journal.entries.slice(0, 2);
+    writeFileSync(join(folder, 'meta/_journal.json'), JSON.stringify(journal));
+    await migrate(upgraded.db, { migrationsFolder: folder });
+    const projectRepository = createPostgresProjectRepository(upgraded.db);
+    const project = await projectRepository.create(alice.subject, profile);
+    await migrate(upgraded.db, { migrationsFolder: 'src/db/migrations' });
+    await migrate(upgraded.db, { migrationsFolder: 'src/db/migrations' });
+    expect(await projectRepository.get(alice.subject, project.id)).toEqual(
+      project,
+    );
+    const parsed = await parseEml(fixture, new AbortController().signal);
+    const emailRepository = createPostgresEmailRepository(upgraded.db);
+    const imported = await emailRepository.import(context(), {
+      projectId: project.id,
+      projectVersion: project.version,
+      authorized: true,
+      subject: parsed.subject,
+      body: parsed.body,
+      contentHash: parsed.contentHash,
+      identityHash: parsed.identityHash,
+    });
+    expect(imported.duplicate).toBe(false);
+    expect(
+      await emailRepository.getOwned(
+        alice.subject,
+        project.id,
+        imported.email.id,
+      ),
+    ).toEqual(imported.email);
+  } finally {
+    await upgraded.close();
+    for (const file of [...oldFiles, 'meta/_journal.json'])
+      if (existsSync(join(folder, file))) unlinkSync(join(folder, file));
+    if (existsSync(join(folder, 'meta'))) rmdirSync(join(folder, 'meta'));
+    rmdirSync(folder);
+  }
 });
 
 it('rolls back an import cancelled while its owned project lock is waiting', async () => {
@@ -219,6 +285,15 @@ it('atomically deduplicates concurrent imports and isolates owner/project associ
   await expect(
     database.db.insert(projectEmails).values({
       ownerId: bob.subject,
+      projectId: project.id,
+      emailId: own.email.id,
+      projectVersion: 1,
+      authorized: true,
+    }),
+  ).rejects.toThrow();
+  await expect(
+    database.db.insert(projectEmails).values({
+      ownerId: alice.subject,
       projectId: project.id,
       emailId: own.email.id,
       projectVersion: 1,

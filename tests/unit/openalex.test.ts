@@ -10,6 +10,33 @@ import { createOfflinePaperProvider } from '../../src/connectors/openalex/offlin
 import { paperSchema } from '../../src/workflows/contracts.js';
 import { work, page, context, recordedAt } from '../helpers/openalex.js';
 
+it.each([
+  '10.1234/paper\u0000',
+  '10.1234/paper\u0001',
+  '10.1234/pa\u0000per',
+  '10.1234/pa\u007fper',
+])('rejects DOI control characters without changing identity (%j)', (doi) => {
+  const normalized = normalizeWork(
+    { ...work(), doi },
+    { mode: 'live', recordedAt },
+  );
+  expect(normalized?.paper).not.toHaveProperty('doi');
+  expect(normalized?.incomplete).toBe(true);
+});
+
+it('keeps total usage unknown rather than overflowing finite per-page cost', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(page([work()], 'next', Number.MAX_VALUE))
+    .mockResolvedValueOnce(page([work('W456')], null, Number.MAX_VALUE));
+  const result = await createOpenAlexProvider({}, { fetch: request }).search(
+    context(),
+    { query: 'cells', limit: 2 },
+  );
+  expect(result.papers).toHaveLength(2);
+  expect(result.usage).not.toHaveProperty('costUsd');
+});
+
 it('bounds canonical work IDs before constructing source text', () => {
   const prefix = 'https://openalex.org/W';
   expect(
