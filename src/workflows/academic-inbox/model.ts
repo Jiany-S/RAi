@@ -74,13 +74,24 @@ const draftOutputSchema = z.strictObject({
   body: z.string().min(1).max(MAX_DRAFT_BODY_CHARS),
 });
 
+/**
+ * Accepts the JSON itself, or the JSON inside exactly one Markdown code fence (optional `json`
+ * tag) with only whitespace around it. Anything else, including text outside the fence, several
+ * fences or an unclosed fence, is returned unchanged so that JSON.parse rejects it.
+ */
+const FENCED = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```\s*$/;
+function unfence(raw: string): string {
+  const match = FENCED.exec(raw);
+  return match && !match[1]!.includes('```') ? match[1]! : raw;
+}
+
 /** Model output is untrusted: only a JSON object with exactly a bounded `body` is accepted. */
 export function parseDraftOutput(raw: string): { body: string } {
   if (typeof raw !== 'string' || raw.length > MAX_RAW_OUTPUT_CHARS)
     throw new ApplicationError('OUTPUT_INVALID');
   let value: unknown;
   try {
-    value = JSON.parse(raw);
+    value = JSON.parse(unfence(raw));
   } catch {
     throw new ApplicationError('OUTPUT_INVALID');
   }
