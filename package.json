@@ -36,6 +36,7 @@
     "demo:projects": "node --env-file=.env scripts/demo-projects.mjs",
     "demo:email": "node --env-file=.env scripts/demo-email.mjs",
     "demo:workflows": "node --env-file=.env scripts/demo-workflows.mjs",
+    "demo:rehearsal": "node scripts/rehearse-workflows.mjs",
     "drafts:review": "tsx --env-file=.env src/cli/review-draft.ts",
     "verify": "node scripts/validate.mjs"
   },

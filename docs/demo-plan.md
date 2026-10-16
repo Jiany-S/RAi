@@ -1,5 +1,54 @@
 # Demo and sprint review
 
+## Clean-checkout engineering rehearsal
+
+With Node 24+, pnpm 10.32.1 and Docker Linux containers running:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm demo:rehearsal
+# Separately, opt into a real anonymous OpenAlex request using the public synthetic profile:
+pnpm demo:rehearsal --live
+```
+
+No `.env`, provider key, model access or existing application/database is required. The runner creates
+PostgreSQL 17, applies migrations, generates ephemeral owner credentials, launches actual compiled
+REST TCP and MCP stdio processes and deletes its disposable records/container on exit. It does not
+load or change the user's local `.env`. Child processes receive only required configuration; the
+normal workflow demo also strips the human review credential and other actors from its MCP child.
+
+The rehearsal prints fixture hashes normalized to LF, runtime, source commit, dirty-tree indicator,
+runner hash, elapsed time, paper URLs/explanations/provenance, retrieval status, triage match signals
+and safe usage. It asserts EML deduplication, persisted internal rejection/replay, missing-auth and
+foreign-owner rejection, missing import attestation, unavailable pretrained inference without silent
+fallback, injection text remaining untrusted/pending, and absence of send/proof-issuance tools.
+The rejection is explicitly a **synthetic trusted-human fixture**, not a person's review. The normal
+`demo:workflows` still stops for the actual operator's manual review. No real-model inference runs.
+
+CI runs the offline rehearsal after build; it never runs the live option. The full shared #8 closeout
+still belongs to Jiany and the team, including an actual human review demonstration and sprint review.
+Expert labels, held-out quality evaluation and approved real-model evidence remain pending. Amir's
+fixture/provider/live-retrieval and reproducibility contribution does not close those shared obligations.
+
+### Executed follow-up — 2026-10-16
+
+On main baseline 352eef5 plus this rehearsal branch, Node 24.15.0 / pnpm 10.32.1 / Docker 29.8.2:
+
+- `pnpm verify` passed static checks, **337 default + 45 PostgreSQL tests = 382 tests**, unchanged
+  four-case synthetic smoke and build.
+- `node scripts/rehearse-workflows.mjs` passed the disposable offline chain and all negative checks.
+- `node scripts/rehearse-workflows.mjs --live` passed the same checks and separately exercised real
+  anonymous OpenAlex at 16:53 UTC: three recommendations, complete/no warnings, zero retries,
+  API-reported costUsd 0.001. Public paper IDs were W2120650681, W2140927567 and W2745101843.
+
+Raw local JSON is ignored under `.tools/rehearsal-offline.json` and `.tools/rehearsal-live.json`.
+These development runs correctly marked the working tree dirty and recorded the runner/fixture hashes;
+they are not claimed as executions of an already committed clean revision. CI exercises the committed
+offline rehearsal independently. No existing credentials/database changed and no real person, model
+quality result or expert label was fabricated. The Docker production-image build remains unverified;
+this rehearsal validates compiled Node entry points with containerized PostgreSQL, not a built app image.
+
 The original project-only demo remains available; see README launch commands.
 pnpm demo:projects loads the synthetic JSON fixture, creates a profile through REST, reads it
 through the actual compiled MCP process, updates its version through REST and checks listing.

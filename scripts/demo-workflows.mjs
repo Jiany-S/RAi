@@ -4,6 +4,24 @@ import { pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
+/** The demo's MCP child gets only its selected agent credential, never the human review key. */
+export function demoMcpEnvironment(env) {
+  const credential = JSON.parse(env.RAI_AUTH_TOKENS ?? '[]').find(
+    (item) => item.token === env.RAI_MCP_TOKEN,
+  );
+  if (!credential) throw new Error('LOCAL_AUTH_REQUIRED');
+  return Object.fromEntries(
+    Object.entries({
+      DATABASE_URL: env.DATABASE_URL,
+      RAI_AUTH_TOKENS: JSON.stringify([credential]),
+      RAI_MCP_TOKEN: credential.token,
+      LOG_LEVEL: 'silent',
+      DB_TIMEOUT_MS: env.DB_TIMEOUT_MS,
+      OPERATION_TIMEOUT_MS: env.OPERATION_TIMEOUT_MS,
+    }).filter(([, value]) => typeof value === 'string'),
+  );
+}
+
 /** Real HTTP + compiled stdio MCP; intentionally stops for manual human review. */
 export async function runWorkflowDemo(env = process.env, live = false) {
   const credentials = JSON.parse(env.RAI_AUTH_TOKENS ?? '[]');
@@ -37,9 +55,7 @@ export async function runWorkflowDemo(env = process.env, live = false) {
     command: process.execPath,
     args: [resolve('dist/mcp/main.js')],
     cwd: process.cwd(),
-    env: Object.fromEntries(
-      Object.entries(env).filter(([, v]) => typeof v === 'string'),
-    ),
+    env: demoMcpEnvironment(env),
     stderr: 'inherit',
   });
   try {
@@ -101,11 +117,21 @@ export async function runWorkflowDemo(env = process.env, live = false) {
         retrieval: radar.retrieval,
         usage: radar.usage,
         recommendations: radar.recommendations.length,
+        evidence: radar.recommendations.map(
+          ({ paper, score, explanation, evidence }) => ({
+            paperId: paper.id,
+            url: paper.url,
+            score,
+            explanation,
+            sources: evidence,
+          }),
+        ),
       },
       email: {
         category: imported.category,
         priority: imported.priority,
         duplicate: true,
+        projectMatch: imported.projectMatch,
       },
       draft: { status: draft.status, mode: draft.mode, usage: draft.usage },
       ...(liveRadar
@@ -117,6 +143,10 @@ export async function runWorkflowDemo(env = process.env, live = false) {
               retrieval: liveRadar.retrieval,
               usage: liveRadar.usage,
               recommendations: liveRadar.recommendations.length,
+              papers: liveRadar.recommendations.map(({ paper }) => ({
+                id: paper.id,
+                url: paper.url,
+              })),
             },
           }
         : {}),
