@@ -4,7 +4,10 @@ import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
 import { z } from 'zod';
 import { loadConfig } from '../security/config.js';
-import { createAuthenticator } from '../security/auth.js';
+import {
+  ReviewCredentialError,
+  resolveReviewActor,
+} from '../security/review-credential.js';
 import { createDatabase } from '../db/client.js';
 import { createPostgresDraftRepository } from '../db/repositories/drafts.js';
 import { createLogger } from '../observability/logger.js';
@@ -26,9 +29,8 @@ async function main() {
     positionals,
   );
   const config = loadConfig(process.env);
-  const actor = createAuthenticator(config.RAI_AUTH_TOKENS ?? []).authenticate(
-    config.RAI_MCP_TOKEN ? 'Bearer ' + config.RAI_MCP_TOKEN : undefined,
-  );
+  // Review uses its own credential, never the MCP/agent token.
+  const actor = resolveReviewActor(config);
   const database = createDatabase(
     config.DATABASE_URL,
     config.DB_TIMEOUT_MS,
@@ -113,7 +115,11 @@ async function main() {
 }
 main().catch((error: unknown) => {
   process.stderr.write(
-    JSON.stringify({ status: 'error', code: safeError(error).code }) + '\n',
+    JSON.stringify(
+      error instanceof ReviewCredentialError
+        ? { status: 'error', code: error.code, message: error.message }
+        : { status: 'error', code: safeError(error).code },
+    ) + '\n',
   );
   process.exitCode = 1;
 });

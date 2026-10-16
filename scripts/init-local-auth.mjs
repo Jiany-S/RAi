@@ -50,7 +50,7 @@ try {
   process.exit(1);
 }
 const current = readFileSync(path, 'utf8');
-if (/^RAI_(AUTH_TOKENS|MCP_TOKEN)[ \t]*=/m.test(current)) {
+if (/^RAI_(AUTH_TOKENS|MCP_TOKEN|REVIEW_TOKEN)[ \t]*=/m.test(current)) {
   process.stderr.write(
     'Credentials already configured; refusing to rotate them.\n',
   );
@@ -58,13 +58,20 @@ if (/^RAI_(AUTH_TOKENS|MCP_TOKEN)[ \t]*=/m.test(current)) {
 } else {
   const subject = randomUUID();
   const token = randomBytes(32).toString('base64url');
+  // A second credential for the same subject, used only by the interactive review command.
+  const reviewToken = randomBytes(32).toString('base64url');
   writeFileSync(
     path,
     current +
       "\nRAI_AUTH_TOKENS='" +
-      JSON.stringify([{ subject, token }]) +
+      JSON.stringify([
+        { subject, token },
+        { subject, token: reviewToken },
+      ]) +
       "'\nRAI_MCP_TOKEN=" +
       token +
+      '\nRAI_REVIEW_TOKEN=' +
+      reviewToken +
       '\n',
     { mode: 0o600 },
   );

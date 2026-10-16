@@ -59,14 +59,15 @@ pnpm demo:workflows
 # Optional separate real OpenAlex retrieval, using only the public synthetic profile:
 pnpm demo:workflows --live
 # Review the exact persisted draft using the IDs printed by the demo:
-pnpm drafts:review <project-id> <draft-id>
+pnpm drafts:review <project-id> <draft-id>   # needs RAI_REVIEW_TOKEN, not the MCP token
 # Optional explicit edit before reviewing:
 pnpm drafts:review <project-id> <draft-id> --edit reply.txt
 ```
 
 The demo uses fixture papers and an offline template, then stops for human review. The terminal
 command displays the exact text/hash/version before accepting APPROVE, REJECT or CANCEL. Piped
-approval is refused. Proofs are never printed or exposed by REST/MCP. Approval records an internal
+approval is refused, and the command authenticates only with a separate `RAI_REVIEW_TOKEN` (created by
+`pnpm auth:init`; keep it away from agent processes). Proofs are never printed or exposed by REST/MCP. Approval records an internal
 decision only. See [workflow review](docs/workflow-review.md) for expiry, transactions and configuration.
 
 ```sh

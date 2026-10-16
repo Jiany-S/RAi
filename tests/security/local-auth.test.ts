@@ -37,6 +37,16 @@ it.each([false, true])(
       const token = content.match(/^RAI_MCP_TOKEN=(.+)$/m)?.[1];
       expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(first.stdout + first.stderr).not.toContain(token);
+      const reviewToken = content.match(/^RAI_REVIEW_TOKEN=(.+)$/m)?.[1];
+      expect(reviewToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(reviewToken).not.toBe(token);
+      expect(first.stdout + first.stderr).not.toContain(reviewToken);
+      const credentials = JSON.parse(
+        content.match(/^RAI_AUTH_TOKENS='(.+)'$/m)?.[1] ?? '[]',
+      ) as { subject: string; token: string }[];
+      expect(credentials).toHaveLength(2);
+      expect(credentials[0]?.subject).toBe(credentials[1]?.subject);
+      expect(credentials.map((c) => c.token)).toEqual([token, reviewToken]);
       if (process.platform === 'win32') {
         const permissions = spawnSync(
           'powershell.exe',

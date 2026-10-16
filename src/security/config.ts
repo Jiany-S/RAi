@@ -38,6 +38,8 @@ const schema = z
     DB_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(2000),
     RAI_AUTH_TOKENS: z.preprocess(optionalValue, credentialConfig.optional()),
     RAI_MCP_TOKEN: z.preprocess(optionalValue, tokenSchema.optional()),
+    // Used only by the local human review command; must not be given to agent processes.
+    RAI_REVIEW_TOKEN: z.preprocess(optionalValue, tokenSchema.optional()),
     OPENALEX_API_KEY: z.preprocess(
       optionalValue,
       z
@@ -81,6 +83,15 @@ const schema = z
       config.RAI_AUTH_TOKENS?.some((c) => c.token === config.RAI_MCP_TOKEN),
     {
       path: ['RAI_MCP_TOKEN'],
+      message: 'Unknown local credential',
+    },
+  )
+  .refine(
+    (config) =>
+      !config.RAI_REVIEW_TOKEN ||
+      config.RAI_AUTH_TOKENS?.some((c) => c.token === config.RAI_REVIEW_TOKEN),
+    {
+      path: ['RAI_REVIEW_TOKEN'],
       message: 'Unknown local credential',
     },
   );
