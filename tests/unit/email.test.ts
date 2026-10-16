@@ -151,7 +151,7 @@ it('deduplicates normalized MIME, preserves provenance and separates owners', as
   const repeated = await platform.run(context(), 'importEmail', {
     projectId: project.id,
     authorized: true,
-    eml: fixture.replace(/\n/g, '\r\n'),
+    eml: fixture.replace(/\r?\n/g, '\r\n'),
   });
   expect(repeated.email).toEqual(first.email);
   expect(repeated.duplicate).toBe(true);

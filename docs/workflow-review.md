@@ -26,7 +26,7 @@ AWS secrets. Configuration tests do not imply paid model execution.
 ## Trusted human boundary
 
 Run `pnpm drafts:review <project-id> <draft-id>` in an authenticated local operator terminal. It uses
-the subject selected by `RAI_MCP_TOKEN`, displays the owned draft's exact text, hash, version and expiry,
+the subject selected by `RAI_REVIEW_TOKEN`, a credential separate from `RAI_MCP_TOKEN`, displays the owned draft's exact text, hash, version and expiry,
 then asks for APPROVE, REJECT or CANCEL. Optional `--edit path` reads bounded UTF-8, normalizes CRLF,
 persists the edit and invalidates old proofs before displaying the edited text. Edits require pending,
 unexpired state and the current profile version.
@@ -35,6 +35,17 @@ An explicit interactive decision issues a random proof and immediately consumes 
 is refused. No proof-issuance HTTP endpoint/MCP tool, automated approval flag, raw-token output or
 send capability exists. A TTY is a trusted operator boundary, not biometric evidence of a human;
 protect local credentials and database/terminal access. Normal auth tokens cannot prove review.
+
+`RAI_REVIEW_TOKEN` must be an entry in `RAI_AUTH_TOKENS` for the same subject but a different value
+from `RAI_MCP_TOKEN`. The command fails with `REVIEW_CREDENTIAL_REQUIRED` if it is missing and
+`REVIEW_CREDENTIAL_NOT_SEPARATE` if it equals the MCP token; it never falls back to the MCP token and
+never prints the value. Do not put it in any `.env` or environment given to agent, MCP or REST
+processes. `pnpm auth:init` creates both tokens for a new `.env`; for an existing `.env`, add a second
+`RAI_AUTH_TOKENS` entry for your subject by hand and set `RAI_REVIEW_TOKEN` to it.
+
+Terminal text is rejected if it contains C0 or C1 control characters (including CSI U+009B and NEL
+U+0085), DEL, directional or zero-width marks (U+200B-U+200F, U+061C), line/paragraph separators,
+bidi embeddings/overrides/isolates or a byte order mark. Tab and newline are allowed.
 
 Proofs bind owner/project/draft/version/exact content hash. Only token hashes persist. Draft validity
 is 24 hours; proofs last at most 15 minutes and never outlive drafts. Reissuance invalidates earlier

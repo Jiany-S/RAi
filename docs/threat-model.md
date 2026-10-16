@@ -36,6 +36,9 @@ see [workflow review](workflow-review.md). Proof issuance is limited to a truste
 command with exact-content display; no tool/HTTP issuance or token output exists. Hash-only proof
 storage and owner/project/version/hash/expiry checks are tested with races and rollback. Terminal
 content rejects control/format sequences. TTY access is a local trust boundary, not proof of identity.
+The TTY check blocks piped or scripted approval, but a pseudo-terminal can satisfy it. The review command
+therefore authenticates with a separate `RAI_REVIEW_TOKEN` that must differ from `RAI_MCP_TOKEN` and must
+not be given to agent, MCP or REST processes.
 Missing: institutional auth, production TLS, token vault and scoped runtime DB access policy.
 Normal client/model credentials never establish human review. A human proof must be issued separately,
 bound to actor/project/draft/version/hash/expiry and consumed transactionally by the integrated repository.

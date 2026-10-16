@@ -370,6 +370,90 @@ it('invalidates proofs after an edit and permits a fresh proof only for the edit
   ).resolves.toMatchObject({ status: 'rejected' });
 });
 
+const unusableDraftCases = [
+  'expired-draft',
+  'decided-draft',
+  'moved-version',
+  'wrong-hash',
+] as const;
+it.each(
+  (['edit', 'issueProof'] as const).flatMap((operation) =>
+    unusableDraftCases.map((kind) => [operation, kind] as const),
+  ),
+)(
+  '%s refuses a draft that is unusable (%s) and leaves it unchanged',
+  async (operation, kind) => {
+    const h = await setup();
+    const request = await proof(h);
+    const key = { projectId: h.project.id, draftId: h.draft.draftId };
+    const expectedProjectVersion = h.project.version;
+    let contentHash = h.draft.contentHash;
+    if (kind === 'expired-draft') now = new Date(now.getTime() + 25 * 3600_000);
+    if (kind === 'decided-draft')
+      await h.platform.run(context(), 'reviewDraft', request);
+    if (kind === 'moved-version')
+      await h.platform.update(
+        context(),
+        { projectId: h.project.id },
+        { ...profile, title: 'Moved profile', expectedVersion: 1 },
+      );
+    if (kind === 'wrong-hash') contentHash = 'f'.repeat(64);
+    const draftBefore = await h.drafts.getOwned(
+      context(),
+      h.project.id,
+      h.draft.draftId,
+    );
+    const proofsBefore = await database.db
+      .select()
+      .from(humanReviewProofs)
+      .where(eq(humanReviewProofs.draftId, h.draft.draftId));
+    const attempt =
+      operation === 'edit'
+        ? h.drafts.edit(context(), {
+            ...key,
+            contentHash,
+            content: 'A change that must not be stored.',
+          })
+        : h.drafts.issueProof(context(), {
+            ...key,
+            expectedProjectVersion,
+            contentHash,
+          });
+    await expect(attempt).rejects.toMatchObject({ code: 'APPROVAL_INVALID' });
+    expect(
+      await h.drafts.getOwned(context(), h.project.id, h.draft.draftId),
+    ).toEqual(draftBefore);
+    expect(
+      await database.db
+        .select()
+        .from(humanReviewProofs)
+        .where(eq(humanReviewProofs.draftId, h.draft.draftId)),
+    ).toEqual(proofsBefore);
+  },
+);
+
+it('issueProof refuses a stale expected project version without issuing a proof', async () => {
+  const h = await setup();
+  const before = await database.db
+    .select()
+    .from(humanReviewProofs)
+    .where(eq(humanReviewProofs.draftId, h.draft.draftId));
+  await expect(
+    h.drafts.issueProof(context(), {
+      projectId: h.project.id,
+      draftId: h.draft.draftId,
+      expectedProjectVersion: h.project.version + 1,
+      contentHash: h.draft.contentHash,
+    }),
+  ).rejects.toMatchObject({ code: 'APPROVAL_INVALID' });
+  expect(
+    await database.db
+      .select()
+      .from(humanReviewProofs)
+      .where(eq(humanReviewProofs.draftId, h.draft.draftId)),
+  ).toEqual(before);
+});
+
 it.each([
   'expired-proof',
   'expired-draft',
