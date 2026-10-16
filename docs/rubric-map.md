@@ -19,6 +19,8 @@ pnpm verify reproduces checks; future results must name versions and include fai
 Sprint 1 platform evidence adds owned source-backed profile persistence, REST/MCP parity and
 real stdio process checks, PostgreSQL restart/concurrency tests, bounded workflow dispatch,
 malformed-output/ownership/privacy tests and safe operation metadata. README provides a synthetic
-project-only demo. Full research/email task completion, actual provider retries/fallback, duplicate
-EML ingestion and transactional approval replay/invalidation remain assigned dependencies.
+project-only demo plus the joint workflow demo. Provider retry/failure tests, concurrent EML deduplication
+and transactional approval replay/invalidation now have engineering evidence. The joint compiled
+REST/MCP run separates synthetic data, fixture review and live OpenAlex; see [demo plan](demo-plan.md).
+Actual human review and real-model/expert-labeled task quality remain distinct pending evidence.
 No research quality, performance improvement or bonus credit is claimed by platform checks.

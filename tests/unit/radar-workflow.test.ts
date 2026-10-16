@@ -53,6 +53,38 @@ function fake(
 const input = (mode: 'live' | 'offline', limit = 10) =>
   ({ projectId: project.id, mode, limit }) as const;
 
+it('keeps partial retrieval status and warnings visible without discarding usable papers', async () => {
+  const offline = fake('offline', {
+    status: 'partial',
+    warnings: ['INVALID_RECORDS', 'PAGE_LIMIT'],
+  });
+  const output = await createRadarWorkflow({ offline: offline.provider })(
+    context(),
+    project,
+    input('offline'),
+  );
+  expect(output.retrieval).toEqual({
+    status: 'partial',
+    warnings: ['INVALID_RECORDS', 'PAGE_LIMIT'],
+  });
+  expect(output.recommendations).toHaveLength(2);
+  expect(workflowOutputs.radar.safeParse(output).success).toBe(true);
+});
+
+it('rejects inconsistent success/warning provider metadata', async () => {
+  const offline = fake('offline', {
+    status: 'complete',
+    warnings: ['RATE_LIMITED'],
+  });
+  await expect(
+    createRadarWorkflow({ offline: offline.provider })(
+      context(),
+      project,
+      input('offline'),
+    ),
+  ).rejects.toMatchObject({ code: 'OUTPUT_INVALID' });
+});
+
 it('routes by mode without using the other provider', async () => {
   const live = fake('live');
   const offline = fake('offline');

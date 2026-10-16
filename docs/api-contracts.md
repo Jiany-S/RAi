@@ -21,7 +21,10 @@ Private authenticated requests also return a fresh x-run-id. Never put secrets i
 | POST /v1/projects/:projectId/drafts                 | rai_reply_draft    | emailId, expectedProjectVersion, mode pretrained/offline_template → pending draft             |
 | POST /v1/projects/:projectId/drafts/:draftId/review | rai_draft_review   | expectedProjectVersion, contentHash, decisionId, decision, humanReviewToken → internal review |
 
-Radar keyword baseline `radar-keyword@1` exists in `src/workflows/research-radar` but is not bound in `src/composition.ts`, so the endpoint still returns WORKFLOW_UNAVAILABLE.
+Radar keyword baseline `radar-keyword@1` is installed in `src/composition.ts`. Results always include
+`retrieval: { status: 'complete' | 'partial', warnings: [...] }`. The additive field remains optional
+in the shared DTO for compatibility. Complete requires no warnings; partial requires at least one
+static warning code. Usable partial evidence remains available and must be displayed as partial.
 
 MCP additionally exposes rai_health. It passes IDs as input fields instead of route parameters.
 MCP actor comes only from RAI_MCP_TOKEN at trusted process launch. Each actor needs a separate
@@ -29,8 +32,7 @@ process/credential; a shared stdio process cannot select a user from tool input.
 MCP errors have isError:true and sanitized JSON text; successful structuredContent follows the same DTO.
 Health-only factory construction remains available for isolated foundation tests.
 
-Project operations and authorized EML import are installed in production composition.
-Radar, drafting and review return WORKFLOW_UNAVAILABLE for an owned project until their bindings are installed.
+Project operations, authorized EML import, Radar, drafting and review are installed in production composition.
 They never present fixtures as live results. No send/delete/external-document edit tool exists.
 
 ## Project example
@@ -84,12 +86,13 @@ EML results add `projectMatch: { matched, signals }`, where each signal identifi
 index, exact shared terms and fact provenance where available. The `usage.provider` enum now includes
 `deterministic_eml`; local triage reports zero model tokens/cost because it invokes no model.
 The existing email DTO is preserved. Migration 0002 adds owned message storage and explicit authorized
-project associations. These additive contract/migration changes need teammate review before integration.
+project associations. Jiany reviewed and merged these in PR #14. New draft/review migration 0003 and
+the retrieval/internal_review contract additions still require integration PR review.
 
 ## Errors and lifecycle
 
 Application failures return {"status":"error","code":"CONSTANT_CODE"} without exception strings.
-UNAUTHORIZED 401; INVALID_INPUT 400; PROJECT_NOT_FOUND 404;
+UNAUTHORIZED 401; INVALID_INPUT 400; PROJECT_NOT_FOUND/EMAIL_NOT_FOUND/DRAFT_NOT_FOUND 404;
 VERSION_CONFLICT/STALE_PROJECT/APPROVAL_INVALID/APPROVAL_REPLAYED 409;
 WORKFLOW_UNAVAILABLE 501; OUTPUT_INVALID 502; PROVIDER_UNAVAILABLE/RATE_LIMITED 503;
 OPERATION_TIMEOUT 504; OPERATION_CANCELLED 408; INTERNAL_ERROR 500.
@@ -102,6 +105,10 @@ Delegates must check owned email/draft references and atomically enforce approva
 Platform validates output schemas, project identity/version, mode/provider consistency,
 draft content SHA-256 and review result binding, then rechecks the current profile.
 A post-run check cannot undo a provider's transaction; approval validation must happen in that transaction.
+The PostgreSQL review repository now locks project/draft/proof rows and consumes the proof with the
+decision atomically. `usage.provider: internal_review` reports zero model tokens/cost. Neither REST
+nor MCP can issue a proof; the trusted terminal command performs that step after displaying the draft.
+See [workflow review](workflow-review.md).
 Sources and explanations remain untrusted. No adapter evaluates instructions or runs external code.
 
 Run telemetry includes operation, timing, outcome and safe error codes. Provider usage is recorded

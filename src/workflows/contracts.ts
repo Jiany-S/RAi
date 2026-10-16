@@ -18,6 +18,7 @@ export const usageSchema = z.strictObject({
     'offline_fixture',
     'offline_template',
     'deterministic_eml',
+    'internal_review',
   ]),
   model: z.string().max(128).optional(),
   retries: z.number().int().min(0).max(5),
@@ -35,6 +36,27 @@ export const paperSchema = z.strictObject({
   url: httpUrlSchema,
   sources: z.array(sourceSchema).min(1).max(20),
 });
+export const retrievalStatusSchema = z
+  .strictObject({
+    status: z.enum(['complete', 'partial']),
+    warnings: z
+      .array(
+        z.enum([
+          'INVALID_RECORDS',
+          'INCOMPLETE_METADATA',
+          'PAGE_LIMIT',
+          'RATE_LIMITED',
+          'PROVIDER_UNAVAILABLE',
+          'OUTPUT_INVALID',
+        ]),
+      )
+      .max(6),
+  })
+  .refine((value) =>
+    value.status === 'complete'
+      ? value.warnings.length === 0
+      : value.warnings.length > 0,
+  );
 export const emailSchema = z.strictObject({
   id: z.uuid(),
   subject: untrustedTextSchema,
@@ -78,6 +100,7 @@ export const workflowOutputs = {
   radar: bound.extend({
     mode: z.enum(['offline', 'live']),
     strategyVersion: z.string().min(1).max(128),
+    retrieval: retrievalStatusSchema.optional(),
     recommendations: z
       .array(
         z.strictObject({

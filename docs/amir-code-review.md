@@ -3,10 +3,12 @@
 Scope: OpenAlex retrieval (#4 / merged PR #10), cancellation dispatch guard (merged PR #11),
 and authorized EML ingestion/triage (#5 / PR #14). Reviewed published head 36d1bdd against main
 413fb19, current source/contracts/docs, failure tests, migration SQL and future EmailLookup usage.
-This is a Codex-assisted self-review, not independent teammate approval. New corrections remain local;
-GitHub has not received them. PR #14 was open with no review findings at the start of this check.
+This is a Codex-assisted self-review, not independent teammate approval. Corrections were reviewed
+and published to PR #14 as e02fbec; Jiany-S approved and merged it at 0de33aa. PR #14 had no review findings
+at the start of this check. The following sections record that EML/provider review; subsequent
+integration work is tracked in [workflow review](workflow-review.md).
 
-## Confirmed defects and local fixes
+## Confirmed defects and published fixes
 
 | Finding                                                      | Reproduction and impact                                                                                                                                                                                                                                                         | Correction                                                                                                                            |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -66,16 +68,15 @@ triage, owned PostgreSQL storage, untrusted source data and no send capability. 
 compatibility is intentional and documented; it is not a full arbitrary-mailbox importer. Caller
 attestation is not independent consent evidence. Real-data governance requirements still apply.
 
-Before the full MVP is represented as complete:
+Follow-up implementation requested by Amir:
 
-1. Review the local fixes and update PR #14; Jiany reviews the additive EML contract/migration.
-2. Jiany/Jad should resolve [Radar retrieval status](proposals/radar-retrieval-status.md) before
-   production wiring. The connector reports partial evidence, but the current Radar workflow drops
-   status/warnings because its output DTO lacks them. This is a known integration gap outside Amir's
-   provider; the proposal already tracks it. Do not present partial retrieval as complete success.
-3. Complete draft/review persistence, atomic single-use human-proof consumption and production
-   bindings. The pure helpers/validators are not a completed transactional approval workflow.
-4. Run the joint REST/MCP end-to-end demo and keep synthetic/live/model claims separate. Expert-labeled
-   triage/Radar quality evaluation remains pending; passing engineering tests does not establish it.
+1. Self-review corrections published to PR #14; Jiany approved the EML contract/migration and merged it.
+2. Radar now preserves retrieval status/warnings through production REST/MCP. Partial evidence remains
+   explicitly partial; inconsistent complete/warning combinations are rejected. Shared-contract review is pending.
+3. PostgreSQL draft/proof storage, atomic single-use review, manual operator review CLI and production
+   bindings are implemented on a separate integration branch, with additive migration 0003 after 0002.
+4. Joint actual REST/MCP demonstration and final evidence are recorded in [demo plan](demo-plan.md).
+   Synthetic fixtures, simulated human test fixtures, live retrieval and real-model claims remain distinct.
+   Expert-labeled triage/Radar evaluation remains pending; engineering tests do not establish it.
 
 No dashboard, OAuth, external communication, training or new infrastructure was added by this review.

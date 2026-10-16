@@ -22,6 +22,12 @@ That checks ranking plumbing and metric code only: the data is synthetic, tiny a
 strategy, so the numbers are not evidence of research relevance quality. It is not part of `pnpm verify`.
 No embedding, Jev or LLM Radar strategy exists yet.
 
+The integrated REST/MCP workflow, PostgreSQL review transactions and separate live OpenAlex demo
+are engineering checks, not labeled task evaluation. Pretrained composition tests use an explicit
+synthetic model double; no real-model quality result is claimed. A simulated trusted-human test
+fixture proves decision persistence/replay behavior, not actual human review or draft usefulness.
+Expert-labeled triage/Radar evaluation and held-out comparisons remain pending.
+
 ## Future comparisons
 
 | Task             | Baselines/candidates                                                  | Quality metrics                                                      |

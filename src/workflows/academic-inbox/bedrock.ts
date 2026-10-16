@@ -114,6 +114,9 @@ export function createBedrockDraftModelFromEnv(
   const region = env.AWS_REGION?.trim();
   return createBedrockDraftModel({
     modelId: env.BEDROCK_DRAFT_MODEL_ID,
-    client: new BedrockRuntimeClient(region ? { region } : {}),
+    client: new BedrockRuntimeClient({
+      maxAttempts: 1,
+      ...(region ? { region } : {}),
+    }),
   });
 }

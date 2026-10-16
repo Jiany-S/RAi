@@ -18,6 +18,11 @@ Before real data: institutional/PI consent, authenticated project access, minima
 approved model-provider processing, encrypted/scoped tokens and TLS/storage encryption.
 Keep unrelated email/student PII out. Sprint 1 EML ingestion must explicitly attest authorized:true.
 Draft approval is internal only; RAi cannot send.
+Draft text, mode, usage, hashes, timestamps and internal decisions persist in PostgreSQL. Proofs store
+only token hashes with owner/project/version/content bindings and consumption timestamps. Raw tokens
+exist only in the terminal process memory. Edits invalidate unconsumed proofs; expiry is enforced on
+every decision, without a background deletion job. Existing records are retained until an approved
+retention/deletion policy is implemented. The 24-hour draft TTL limits approval, not storage retention.
 Retention durations/provider agreements are unresolved; do not collect real data until resolved.
 
 Prefer synthetic/replayed evaluation. Consented de-identified datasets stay outside Git with

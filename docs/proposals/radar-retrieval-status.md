@@ -2,7 +2,7 @@
 
 - Author: Jadjnm (Radar, issue #6)
 - Reviewer/decision: Jiany-S (shared contract owner)
-- Status: Proposed
+- Status: Implemented in the integration branch; Jiany's shared-contract review remains pending.
 
 ## Problem
 
@@ -10,7 +10,8 @@
 (`RATE_LIMITED`, `PROVIDER_UNAVAILABLE`, `OUTPUT_INVALID`, `PAGE_LIMIT`, `INVALID_RECORDS`,
 `INCOMPLETE_METADATA`). [openalex.md](../openalex.md) requires Radar to handle partial results
 deliberately rather than discard warnings, but `workflowOutputs.radar` has no field for them.
-Today Radar keeps partial recommendations and the caller cannot tell retrieval was degraded.
+The earlier workflow kept partial recommendations without exposing degradation. The integration
+change adds the field below and tests partial status through production REST and MCP composition.
 
 ## Proposed change (additive, `src/workflows/contracts.ts`)
 
@@ -40,7 +41,8 @@ radar: bound.extend({
 - Optional, so existing callers and tests stay valid; Radar always sets it.
 - Warning codes are static constants (no provider text), so no new leak surface.
 - REST/MCP output schemas derive from `workflowOutputs`, so both adapters pick it up automatically.
-- Platform check (optional): `status === 'complete'` implies `warnings.length === 0`.
+- Implemented invariant: complete requires no warnings; partial requires at least one warning.
+  Inconsistent provider status returns `OUTPUT_INVALID`.
 
 ## Alternatives considered
 
@@ -51,5 +53,5 @@ radar: bound.extend({
 
 ## Ask
 
-Approve the additive field (or an alternative shape). After approval, Radar sets it from
-`PaperSearchResult` and adds tests; no migration involved.
+Review the additive field and implementation. Radar now sets it from `PaperSearchResult`; no
+migration is involved. HTTP success with partial retrieval does not mean complete evidence.

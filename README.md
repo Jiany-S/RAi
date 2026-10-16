@@ -7,8 +7,9 @@ operations and local MCP tools**. Health/readiness, the pg-boss factory, synthet
 Docker and CI are preserved. OpenAlex live retrieval and deterministic offline paper fixtures are
 available through a shared provider interface and explicit CLI commands. Authorized manual EML import,
 deterministic triage and project matching now work through REST/local MCP with durable owner-scoped
-deduplication. Radar and drafting/review still need their implementations. Those routes return
-WORKFLOW_UNAVAILABLE; the full research/email MVP is pending. RAi has no send capability.
+deduplication. Production composition now binds deterministic Radar, durable reply drafts and
+transactional internal review. Radar preserves partial retrieval warnings. Pretrained drafting
+requires explicit Bedrock configuration; offline templates are a separate mode. RAi has no send capability.
 
 ## Launch
 
@@ -51,6 +52,23 @@ This adds a synthetic project and imports the versioned research.eml fixture. It
 category/priority/match and demonstration checks, and verifies missing authorization is rejected.
 See [EML imports](docs/email-import.md) for supported MIME, privacy, deduplication and review notes.
 
+For the joint synthetic REST/compiled MCP workflow:
+
+```sh
+pnpm demo:workflows
+# Optional separate real OpenAlex retrieval, using only the public synthetic profile:
+pnpm demo:workflows --live
+# Review the exact persisted draft using the IDs printed by the demo:
+pnpm drafts:review <project-id> <draft-id>
+# Optional explicit edit before reviewing:
+pnpm drafts:review <project-id> <draft-id> --edit reply.txt
+```
+
+The demo uses fixture papers and an offline template, then stops for human review. The terminal
+command displays the exact text/hash/version before accepting APPROVE, REJECT or CANCEL. Piped
+approval is refused. Proofs are never printed or exposed by REST/MCP. Approval records an internal
+decision only. See [workflow review](docs/workflow-review.md) for expiry, transactions and configuration.
+
 ```sh
 curl http://127.0.0.1:3000/health
 curl http://127.0.0.1:3000/ready
@@ -89,7 +107,8 @@ process environment (these commands do not automatically load `.env`). The offli
 explicitly synthetic fixtures, never network access. Exit codes: 0 complete, 2 partial, 1 failure.
 Results include source links, untrusted text, deduplication/fault counters, mode, retries and measured
 usage when available. See [provider contract and validation evidence](docs/openalex.md).
-Retrieval does not rank relevance or activate the REST/MCP Radar workflow.
+The provider CLI retrieves evidence; REST/MCP Radar additionally applies the deterministic keyword
+ranker. Both preserve incomplete retrieval status; successful transport does not mean complete evidence.
 
 ## Validation
 

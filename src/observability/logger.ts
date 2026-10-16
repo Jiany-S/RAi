@@ -41,6 +41,7 @@ const safeLogSchema = z.object({
       'offline_fixture',
       'offline_template',
       'deterministic_eml',
+      'internal_review',
     ])
     .optional(),
   modelHash: z
