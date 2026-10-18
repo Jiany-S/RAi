@@ -4,7 +4,9 @@ Review baseline: main `f1ea96a`, including reviewed/merged [PR #17](https://gith
 (Radar manifest/deduplication and model-fence handling) and [PR #18](https://github.com/Jiany-S/RAi/pull/18)
 (disposable engineering rehearsal). Jiany's closeout branch is `codex/sprint-1-closeout`.
 Development checks below ran with uncommitted closeout changes; they are not claimed as clean-main
-executions. The resulting PR/CI records identify the committed tree independently.
+executions. [Closeout PR #19](https://github.com/Jiany-S/RAi/pull/19) identifies the committed tree.
+Its initial commit `84e7fee` also passed the fresh-checkout
+[full CI and offline rehearsal](https://github.com/Jiany-S/RAi/actions/runs/39114306369).
 
 ## Audit and changes
 
@@ -95,6 +97,13 @@ the migration; it did not use the user's Compose DB or `.env`. App and disposabl
 were removed afterward. The sanitized local record is `.tools/container-rehearsal-result.json`.
 This validates image launch/workflows; it does not imply production auth/TLS or paid model access.
 
+The existing local Compose app was unhealthy because `rai-postgres-1` was stopped. After the isolated
+test, `docker start rai-postgres-1` and `docker compose up -d --build --wait` restored the preserved
+development stack. `docker compose exec -T app node dist/db/migrate.js` applied the reviewed additive
+migrations successfully. Both services were healthy and `/health` and `/ready` returned 200 at
+approximately **09:12 UTC**. The PostgreSQL volume and existing `.env` were retained. The local app
+was left running on loopback port 3000; this was a development refresh, not production deployment.
+
 ## Actual operator decision
 
 The synthetic pending draft was displayed in full, with version/hash/expiry, by the compiled review
@@ -139,6 +148,10 @@ The report, demo plan, rubric, architecture, contracts, threat/failure and evalu
 the sprint engineering review. Teammate authorship is retained. GitHub shows Jiany's submitted
 reviews on #17/#18; it does not show a teammate approval on #15. Independent Amir/Jad closeout
 inspection remains team review work and is not fabricated as complete.
+Both verified collaborators were requested as reviewers on #19. Issues #6/#7 now record their
+completed component acceptance; #2/#3 close with #19. Shared #8 remains open only for the independent
+team review/sign-off responsibility; its software, offline/live and actual user-choice evidence is
+complete. The coordinator cannot submit a teammate's review for them.
 
 Local bearer auth, an interactive TTY and owner-only bootstrap files assume a trusted workstation.
 A TTY is not biometric identity; an agent with filesystem/DB access remains trusted. The combined
