@@ -3,7 +3,7 @@
 Production composition binds Radar, EML import, draft generation and review to REST and local MCP.
 It uses PostgreSQL, with no production memory fallback. Migration 0003 depends on EML migration 0002
 from PR #14, reviewed and merged by Jiany at 0de33aa. Apply them in order with `pnpm db:migrate`.
-New migration 0003 and the integration shared-contract changes still require teammate review before merge.
+Migration 0003 and shared integration contracts were reviewed and merged in PR #15.
 
 ## Generation and configuration
 
@@ -40,7 +40,13 @@ protect local credentials and database/terminal access. Normal auth tokens canno
 from `RAI_MCP_TOKEN`. The command fails with `REVIEW_CREDENTIAL_REQUIRED` if it is missing and
 `REVIEW_CREDENTIAL_NOT_SEPARATE` if it equals the MCP token; it never falls back to the MCP token and
 never prints the value. Do not put it in any `.env` or environment given to agent, MCP or REST
-processes. `pnpm auth:init` creates both tokens for a new `.env`; for an existing `.env`, add a second
+processes. `pnpm auth:init` creates both tokens in a protected local bootstrap `.env`; that combined
+file is operator-owned and must not be exposed to an agent. Give the agent only its selected token,
+corresponding `RAI_AUTH_TOKENS` entry, database URL and required settings; omit both the review token
+and its auth-map entry. All three demos enforce this allowlist for their MCP child and never reload
+`.env` there. Direct MCP launches must use the same operator-managed environment separation.
+The bootstrap is not a production vault or protection against local filesystem/database access.
+For an existing `.env`, add a second
 `RAI_AUTH_TOKENS` entry for your subject by hand and set `RAI_REVIEW_TOKEN` to it.
 
 Terminal text is rejected if it contains C0 or C1 control characters (including CSI U+009B and NEL

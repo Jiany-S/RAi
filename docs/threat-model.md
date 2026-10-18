@@ -47,8 +47,11 @@ Trust labels alone do not stop injection; arbitrary custom log strings may leak.
 
 Platform tests exercise forged identity/project, no-send capability, untrusted source text,
 malformed provider output, private logging and timeouts using labeled doubles.
-Future connector/model tests: email exfiltration, model action fields, same-name
-collision; malicious URL/SSRF; token leak; duplicate jobs; approval replay.
+EML injection/no-network, model action-field rejection and atomic approval replay now have tests.
+All demo MCP children receive a selected-credential allowlist without a dotenv reload; regression
+tests cover review/other-owner/cloud credential exclusion. The combined local bootstrap `.env` is
+operator-owned, not safe to expose to an agent. File/database access remains a trusted boundary.
+Future tests include Scout same-name collisions, new fetch-tool SSRF and scheduled-job delivery.
 Validate outbound destinations before fetch tools; never execute external code/shell/HTML instructions.
 Use separate runtime/migration roles and rotated scoped credentials.
 

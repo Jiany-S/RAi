@@ -22,5 +22,6 @@ malformed-output/ownership/privacy tests and safe operation metadata. README pro
 project-only demo plus the joint workflow demo. Provider retry/failure tests, concurrent EML deduplication
 and transactional approval replay/invalidation now have engineering evidence. The joint compiled
 REST/MCP run separates synthetic data, fixture review and live OpenAlex; see [demo plan](demo-plan.md).
-Actual human review and real-model/expert-labeled task quality remain distinct pending evidence.
+See [latest closeout](sprint-1-closeout.md) for operator-review state and built-image validation.
+Real-model/expert-labeled task quality remains pending and distinct from engineering evidence.
 No research quality, performance improvement or bonus credit is claimed by platform checks.

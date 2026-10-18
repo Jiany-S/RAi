@@ -92,7 +92,11 @@ curl http://127.0.0.1:3000/ready
 pnpm mcp:dev
 ```
 
-MCP clients launch node --env-file=.env dist/mcp/main.js from this directory after build.
+MCP clients launch `node dist/mcp/main.js` from this directory after build with an operator-supplied
+environment containing only the selected agent credential, its auth-map entry and required settings.
+The bootstrap `.env` also holds the review credential: keep it operator-owned and strip both that
+credential and its auth-map entry before handing configuration to an agent. Demo MCP children do
+this automatically. See [credential boundaries](docs/workflow-review.md).
 stdout is protocol only; metadata goes to stderr. The process serves the subject selected by
 RAI_MCP_TOKEN. Do not share one authenticated stdio process across users.
 start/mcp:start use process environment; dev/mcp:dev/demo:projects load .env.
@@ -149,4 +153,5 @@ See [Sprint 1 audit, ownership and dependencies](docs/sprint-1.md),
 [rubric](docs/rubric-map.md), [failure matrix](docs/failure-matrix.md),
 [threat model](docs/threat-model.md), [data governance](docs/data-governance.md),
 [demo plan](docs/demo-plan.md), [ADRs](docs/adr/), [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
+Latest executed checks and remaining submission work: [Sprint 1 closeout](docs/sprint-1-closeout.md).
 Reserved directories are not implemented features.
