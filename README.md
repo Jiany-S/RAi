@@ -70,6 +70,22 @@ approval is refused, and the command authenticates only with a separate `RAI_REV
 `pnpm auth:init`; keep it away from agent processes). Proofs are never printed or exposed by REST/MCP. Approval records an internal
 decision only. See [workflow review](docs/workflow-review.md) for expiry, transactions and configuration.
 
+To rehearse the engineering chain from a clean checkout without `.env`, a running app or paid keys:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm demo:rehearsal
+# Optional separate anonymous live OpenAlex retrieval using public synthetic inputs:
+pnpm demo:rehearsal --live
+```
+
+This requires Docker with Linux containers. It creates disposable PostgreSQL 17 and temporary local
+credentials, starts the compiled REST/MCP processes, runs the workflow and negative cases, then cleans
+up. An explicitly labeled synthetic human-channel fixture tests internal rejection and replay; it is
+not a real human review. It never reads or modifies your `.env` or existing database. Output includes
+fixture hashes, runtime, commit, source links, partial status and sanitized checks. See [demo evidence](docs/demo-plan.md).
+
 ```sh
 curl http://127.0.0.1:3000/health
 curl http://127.0.0.1:3000/ready
