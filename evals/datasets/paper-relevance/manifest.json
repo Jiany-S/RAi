@@ -1,0 +1,40 @@
+{
+  "id": "paper-relevance",
+  "version": "0.1.0",
+  "task": "Research Radar paper relevance",
+  "status": "synthetic development split only; no held-out data collected",
+  "hashNote": "SHA-256 is computed over the file bytes after normalizing CRLF to LF, so checkouts with different line endings agree.",
+  "labelScale": {
+    "0": "not relevant",
+    "1": "marginal",
+    "2": "relevant",
+    "3": "highly relevant"
+  },
+  "labelProvenance": "synthetic, author-written, not expert",
+  "pairedProfile": {
+    "path": "evals/fixtures/project-profile.json",
+    "sha256": "643ddc07df56c8f4e279d6c79361e15e9afb280ff3bfe413bc8e6412196a0a91",
+    "provenance": "synthetic"
+  },
+  "splits": {
+    "development": {
+      "id": "radar-relevance-synthetic-v1",
+      "path": "evals/fixtures/radar-relevance-synthetic.json",
+      "sha256": "f8a2f96c4603368b6264320ab9d96e02a1418dabf189f0ba0d6eb7a01ba6c705",
+      "works": 10,
+      "labelledWorks": 10,
+      "provenance": "synthetic",
+      "labelProvenance": "synthetic, author-written, not expert",
+      "use": "plumbing and regression checks for ranking and metric code; not a quality benchmark"
+    },
+    "heldOut": {
+      "status": "not collected",
+      "path": null,
+      "sha256": null,
+      "labels": null,
+      "results": null
+    }
+  },
+  "metrics": ["precision@k", "ndcg@k"],
+  "results": null
+}

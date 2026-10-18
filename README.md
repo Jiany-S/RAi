@@ -126,6 +126,7 @@ Results include source links, untrusted text, deduplication/fault counters, mode
 usage when available. See [provider contract and validation evidence](docs/openalex.md).
 The provider CLI retrieves evidence; REST/MCP Radar additionally applies the deterministic keyword
 ranker. Both preserve incomplete retrieval status; successful transport does not mean complete evidence.
+See [Radar baseline](docs/radar.md) for scoring, query privacy, limits and the dataset manifest.
 
 ## Validation
 

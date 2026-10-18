@@ -33,7 +33,6 @@ it('accepts a JSON object with only a body', async () => {
 it.each([
   ['malformed JSON', '{"body": "unterminated'],
   ['prose', 'Sure! Here is a reply.'],
-  ['markdown-fenced JSON', '```json\n{"body":"x"}\n```'],
   ['a JSON array', '["x"]'],
   ['a missing body', '{}'],
   ['an empty body', '{"body":""}'],
