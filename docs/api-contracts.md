@@ -25,6 +25,7 @@ Radar keyword baseline `radar-keyword@1` is installed in `src/composition.ts`. R
 `retrieval: { status: 'complete' | 'partial', warnings: [...] }`. The additive field remains optional
 in the shared DTO for compatibility. Complete requires no warnings; partial requires at least one
 static warning code. Usable partial evidence remains available and must be displayed as partial.
+Scoring, query construction and limits are documented in [Radar baseline](radar.md).
 
 MCP additionally exposes rai_health. It passes IDs as input fields instead of route parameters.
 MCP actor comes only from RAI_MCP_TOKEN at trusted process launch. Each actor needs a separate

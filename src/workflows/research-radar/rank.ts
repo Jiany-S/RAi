@@ -135,7 +135,14 @@ export function rankPapers(
   limit: number,
 ): Recommendation[] {
   const profileTerms = buildProfileTerms(project);
-  return papers
+  // A repeated paper id is one paper: keep the first occurrence so it cannot be recommended twice.
+  const seen = new Set<string>();
+  const unique = papers.filter((paper) => {
+    if (seen.has(paper.id)) return false;
+    seen.add(paper.id);
+    return true;
+  });
+  return unique
     .map((paper) => ({ paper, ...scorePaper(paper, profileTerms) }))
     .filter((entry) => entry.score > 0)
     .sort(

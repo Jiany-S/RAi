@@ -40,13 +40,13 @@ it('removes links and control characters and cannot add new lines', () => {
   const text = renderTemplateDraft({
     email: email({
       subject: 'Hi\nBcc: evil@example.com',
-      body: 'See https://evil.example/phish?x=1 now\u0000‮\n\nsecond line',
+      body: 'See https://evil.example/phish?x=1 now\u0000\u202e\n\nsecond line',
     }),
     project: project(),
   });
   expect(text).not.toMatch(/https?:\/\//);
   expect(text).toContain('[link removed]');
-  expect(text).not.toMatch(/[\u0000‮]/);
+  expect(text).not.toMatch(/[\u0000\u202e]/);
   expect(text.split('\n').filter((l) => l.startsWith('> '))).toHaveLength(1);
   expect(text).not.toContain('\nBcc:');
 });
