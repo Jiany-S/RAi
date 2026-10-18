@@ -28,9 +28,12 @@ model decisions. Consequential actions always require explicit human approval.
 
 The platform now persists source-backed projects and exposes owned REST/local MCP operations.
 Health/readiness, the queue factory, synthetic evaluation, tests, Docker and CI are preserved.
-OpenAlex/EML are assigned to Amir; Radar/pretrained drafting/internal review are assigned to Jad.
-Their shared contracts and adapters exist, but unavailable workflows return explicit errors.
-The full end-to-end sprint objective remains pending. No send or document-edit capability exists.
+Amir's OpenAlex/EML and Jad's Radar/pretrained drafting/internal review are integrated through
+production composition. Drafts, proofs and decisions persist transactionally; review uses a separate
+authenticated interactive CLI. Offline and separately executed live OpenAlex rehearsals exercise
+actual REST/MCP with disposable PostgreSQL. Pretrained configuration is optional; templates are an
+explicit mode. See the closeout report for actual operator-review evidence and submission work.
+No real-model quality result is claimed. No send or document-edit capability exists.
 Sprint 1 excludes a dashboard, OAuth, remote MCP deployment, training and cascade optimization.
 See sprint-1.md for verified assignments, implementation order and integration evidence.
 

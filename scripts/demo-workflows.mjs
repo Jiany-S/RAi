@@ -22,6 +22,17 @@ export function demoMcpEnvironment(env) {
   );
 }
 
+/** One credential boundary for every local demo; never reload the parent's .env in the child. */
+export function createDemoMcpTransport(env = process.env) {
+  return new StdioClientTransport({
+    command: process.execPath,
+    args: [resolve('dist/mcp/main.js')],
+    cwd: process.cwd(),
+    env: demoMcpEnvironment(env),
+    stderr: 'inherit',
+  });
+}
+
 /** Real HTTP + compiled stdio MCP; intentionally stops for manual human review. */
 export async function runWorkflowDemo(env = process.env, live = false) {
   const credentials = JSON.parse(env.RAI_AUTH_TOKENS ?? '[]');
@@ -51,13 +62,7 @@ export async function runWorkflowDemo(env = process.env, live = false) {
   );
   const eml = readFileSync('evals/fixtures/eml/research.eml', 'utf8');
   const client = new Client({ name: 'rai-workflow-demo', version: '1' });
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [resolve('dist/mcp/main.js')],
-    cwd: process.cwd(),
-    env: demoMcpEnvironment(env),
-    stderr: 'inherit',
-  });
+  const transport = createDemoMcpTransport(env);
   try {
     await client.connect(transport);
     const call = async (name, args) => {

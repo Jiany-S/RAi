@@ -33,8 +33,8 @@ Jiany coordinates sequential migrations and composition after reviewed teammate 
 OpenAlex retrieval now implements the transport-independent PaperProvider in src/connectors/papers.ts,
 using the existing shared Paper and usage DTOs. The live client and offline fixture provider share
 normalization. Exact publication dates live in provider metadata because the Paper DTO exposes year.
-The connector has no database, model, scheduler or workflow binding. Jad can inject it into Radar;
-The shared composition now installs the workflow with explicit live/offline providers. See [OpenAlex](openalex.md).
+The connector has no database, model or scheduler. Shared composition injects it into Radar
+with explicit live/offline providers. See [OpenAlex](openalex.md).
 
 Authorized EML import lives in src/email and is shared by REST/local MCP through production composition.
 Bounded MIME preflight plus MailParser decoding yields untrusted subject/body; deterministic triage

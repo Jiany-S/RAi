@@ -1,5 +1,9 @@
 # Demo and sprint review
 
+Latest coordinator validation, built-image status and actual user-selected internal rejection:
+[2026-10-18 closeout](sprint-1-closeout.md). Historical runs below retain their original scope;
+the coordinator's subsequent operator decision is separate from their simulated review fixtures.
+
 ## Clean-checkout engineering rehearsal
 
 With Node 24+, pnpm 10.32.1 and Docker Linux containers running:

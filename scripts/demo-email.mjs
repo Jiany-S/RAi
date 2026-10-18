@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { createDemoMcpTransport } from './demo-workflows.mjs';
 
 async function main() {
   const credentials = JSON.parse(process.env.RAI_AUTH_TOKENS ?? '[]');
@@ -35,12 +34,7 @@ async function main() {
     eml,
   });
   const client = new Client({ name: 'rai-email-demo', version: '1' });
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: ['--env-file=' + resolve('.env'), resolve('dist/mcp/main.js')],
-    cwd: process.cwd(),
-    stderr: 'inherit',
-  });
+  const transport = createDemoMcpTransport();
   try {
     await client.connect(transport);
     const repeated = await client.callTool({

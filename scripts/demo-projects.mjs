@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { createDemoMcpTransport } from './demo-workflows.mjs';
 
 async function main() {
   const credentials = JSON.parse(process.env.RAI_AUTH_TOKENS ?? '[]');
@@ -30,12 +29,7 @@ async function main() {
     return response.json();
   }
   const created = await request('POST', '/v1/projects', profile);
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: ['--env-file=' + resolve('.env'), resolve('dist/mcp/main.js')],
-    cwd: process.cwd(),
-    stderr: 'inherit',
-  });
+  const transport = createDemoMcpTransport();
   const client = new Client({ name: 'rai-project-demo', version: '1.0.0' });
   try {
     await client.connect(transport);
@@ -60,7 +54,7 @@ async function main() {
         version: updated.version,
         checks: ['REST create', 'MCP read', 'REST update', 'REST list'],
         scope:
-          'Synthetic project-only demonstration; research/email workflows pending',
+          'Synthetic project-only CRUD demonstration; demo:workflows covers the integrated workflow',
       }) + '\n',
     );
   } finally {
