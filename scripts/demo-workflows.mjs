@@ -23,13 +23,13 @@ export function demoMcpEnvironment(env) {
 }
 
 /** One credential boundary for every local demo; never reload the parent's .env in the child. */
-export function createDemoMcpTransport(env = process.env) {
+export function createDemoMcpTransport(env = process.env, stderr = 'inherit') {
   return new StdioClientTransport({
     command: process.execPath,
     args: [resolve('dist/mcp/main.js')],
     cwd: process.cwd(),
     env: demoMcpEnvironment(env),
-    stderr: 'inherit',
+    stderr,
   });
 }
 

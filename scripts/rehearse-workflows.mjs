@@ -4,15 +4,13 @@ import { createServer } from 'node:net';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { resolve } from 'node:path';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createDatabase } from '../dist/db/client.js';
 import { createPostgresDraftRepository } from '../dist/db/repositories/drafts.js';
 import { createLogger } from '../dist/observability/logger.js';
-import { demoMcpEnvironment, runWorkflowDemo } from './demo-workflows.mjs';
+import { createDemoMcpTransport, runWorkflowDemo } from './demo-workflows.mjs';
 
 async function main() {
   if (process.argv.slice(2).some((arg) => arg !== '--live'))
@@ -95,14 +93,7 @@ async function main() {
       name: 'synthetic-human-channel-fixture',
       version: '1',
     });
-    await client.connect(
-      new StdioClientTransport({
-        command: process.execPath,
-        args: [resolve('dist/mcp/main.js')],
-        env: demoMcpEnvironment(env),
-        stderr: 'ignore',
-      }),
-    );
+    await client.connect(createDemoMcpTransport(env, 'ignore'));
     const decision = {
       ...request,
       humanReviewToken: proof,

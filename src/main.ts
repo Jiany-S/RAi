@@ -3,8 +3,13 @@ import { createDatabase } from './db/client.js';
 import { createLogger } from './observability/logger.js';
 import { ConfigurationError, loadConfig } from './security/config.js';
 import { composePlatform } from './composition.js';
+import {
+  ReviewCredentialError,
+  assertNoReviewCredential,
+} from './security/review-credential.js';
 
 async function main(): Promise<void> {
+  assertNoReviewCredential(process.env);
   const config = loadConfig(process.env);
   const logger = createLogger(config.LOG_LEVEL);
   const database = createDatabase(
@@ -58,7 +63,9 @@ main().catch((error: unknown) => {
   const safeError =
     error instanceof ConfigurationError
       ? { event: 'startup', code: error.code, fields: error.fields }
-      : { event: 'startup', code: 'STARTUP_FAILED' };
+      : error instanceof ReviewCredentialError
+        ? { event: 'startup', code: error.code, message: error.message }
+        : { event: 'startup', code: 'STARTUP_FAILED' };
   process.stderr.write(`${JSON.stringify(safeError)}\n`);
   process.exitCode = 1;
 });

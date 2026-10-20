@@ -35,3 +35,22 @@ it('launches the demo child without an env file that could restore operator cred
     ]),
   });
 });
+
+it('has every demo entry point launch its MCP child through the shared transport', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const script of [
+    'scripts/demo-email.mjs',
+    'scripts/demo-projects.mjs',
+    'scripts/demo-workflows.mjs',
+    'scripts/rehearse-workflows.mjs',
+  ]) {
+    const source = readFileSync(script, 'utf8');
+    // Only demo-workflows.mjs (which defines the shared factory) may construct the transport.
+    expect(source.includes('new StdioClientTransport')).toBe(
+      script === 'scripts/demo-workflows.mjs',
+    );
+    expect(source).not.toMatch(/--env-file/);
+  }
+  const rehearsal = readFileSync('scripts/rehearse-workflows.mjs', 'utf8');
+  expect(rehearsal).toContain('createDemoMcpTransport(env');
+});
