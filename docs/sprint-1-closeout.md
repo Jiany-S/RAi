@@ -146,8 +146,9 @@ Jiany's #2/#3 software work is implemented; reviewed teammate components and #18
 shared rehearsal. The internal operator rejection above completes its human-choice demonstration.
 The report, demo plan, rubric, architecture, contracts, threat/failure and evaluation documents form
 the sprint engineering review. Teammate authorship is retained. GitHub shows Jiany's submitted
-reviews on #17/#18; it does not show a teammate approval on #15. Independent Amir/Jad closeout
-inspection remains team review work and is not fabricated as complete.
+reviews on #17/#18; it does not show a teammate approval on #15. Amir's Codex-assisted closeout
+inspection is recorded in the [2026-10-20 review](amir-sprint-1-review.md). Jad's independent closeout
+inspection remains pending; no teammate sign-off is fabricated.
 Both verified collaborators were requested as reviewers on #19. Issues #6/#7 now record their
 completed component acceptance; #2/#3 close with #19. Shared #8 remains open only for the independent
 team review/sign-off responsibility; its software, offline/live and actual user-choice evidence is
