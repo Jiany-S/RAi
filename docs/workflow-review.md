@@ -72,6 +72,15 @@ credential. To migrate by hand instead, generate a token, put it in `.env.review
 `RAI_REVIEW_SUBJECT` and `RAI_REVIEW_TOKEN_SHA256` (the hex SHA-256 of that token) in `.env`, and delete the old line
 and entry.
 
+Setup and migration use Node's native dotenv parser, matching `node --env-file` and the review
+CLI: exported, indented, quoted, multiline and duplicate declarations cannot bypass credential
+checks. A declared review token, including an empty declaration, prevents review-only rotation.
+Migration rewrites the effective parsed server values, dropping comments and normalizing layout;
+unrelated values and other server credentials are preserved. Shadowed duplicate assignments are
+not copied back. Every serialized value is checked with the same parser before any credential
+file is written; an unrepresentable value fails without changing either file. Only run this
+command as the trusted operator; the secret remains confined to `.env.review`.
+
 **What this guards.** The review credential guards the operator command, not the database. The repository methods that
 issue and consume proofs do not check which credential was used, so any process with `DATABASE_URL` can call them or
 write the tables directly, and the REST and MCP servers must hold `DATABASE_URL` to work. Scoped database roles for

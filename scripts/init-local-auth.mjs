@@ -8,6 +8,7 @@ import {
   chmodSync,
 } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { parseEnv } from 'node:util';
 
 const path = resolve('.env');
 const reviewPath = resolve('.env.review');
@@ -57,23 +58,42 @@ const fail = (message) => {
   process.stderr.write(message + '\n');
   process.exit(1);
 };
-const lineValue = (text, name) =>
-  new RegExp(
-    '^' + name + "[ \\t]*=[ \\t]*'?([^'\\r\\n]*)'?[ \\t]*\\r?$",
-    'm',
-  ).exec(text)?.[1];
-const dropLines = (text, names) =>
-  text.replace(
-    new RegExp('^(?:' + names.join('|') + ')[ \\t]*=.*\\r?\\n?', 'gm'),
-    '',
-  );
+const credentialNames = [
+  'RAI_AUTH_TOKENS',
+  'RAI_MCP_TOKEN',
+  'RAI_REVIEW_TOKEN',
+  'RAI_REVIEW_TOKEN_SHA256',
+  'RAI_REVIEW_SUBJECT',
+];
+// Match the parser used by Node --env-file and the human review CLI, including export,
+// whitespace, quotes, multiline values and last-declaration-wins semantics.
+const hasCredentials = (text) => {
+  const parsed = parseEnv(text);
+  return credentialNames.some((name) => Object.hasOwn(parsed, name));
+};
+// Migration rewrites parsed assignments, rather than trying to remove secrets with a second
+// dotenv grammar. Verify every serialized value against the native parser before any file write.
+function serializeEnv(env) {
+  return Object.entries(env)
+    .map(([name, value]) => {
+      for (const quote of ['', "'", '"', '`']) {
+        const line = name + '=' + quote + value + quote + '\n';
+        const parsed = parseEnv(line);
+        if (Object.keys(parsed).length === 1 && parsed[name] === value)
+          return line;
+      }
+      fail(
+        'Cannot preserve a dotenv value; credential files were not changed.',
+      );
+    })
+    .join('');
+}
 const reviewHeader =
   '# Human review secret for pnpm drafts:review only. Never load this file into REST, MCP or\n' +
   '# agent processes, and never commit it. Its SHA-256 and the subject are kept in .env.\n';
 const reviewFileHasToken = () =>
   existsSync(reviewPath) &&
-  (lineValue(readFileSync(reviewPath, 'utf8'), 'RAI_REVIEW_TOKEN') ?? '') !==
-    '';
+  Object.hasOwn(parseEnv(readFileSync(reviewPath, 'utf8')), 'RAI_REVIEW_TOKEN');
 
 function prepareReviewFile() {
   if (!existsSync(reviewPath)) writeFileSync(reviewPath, '', { mode: 0o600 });
@@ -100,9 +120,9 @@ if (reviewOnly) {
     fail(
       'A review token already exists in .env.review; refusing to rotate it.',
     );
-  let env = readFileSync(path, 'utf8');
-  const authText = lineValue(env, 'RAI_AUTH_TOKENS');
-  const mcpToken = lineValue(env, 'RAI_MCP_TOKEN');
+  const env = parseEnv(readFileSync(path, 'utf8'));
+  const authText = env.RAI_AUTH_TOKENS;
+  const mcpToken = env.RAI_MCP_TOKEN;
   let entries;
   try {
     entries = JSON.parse(authText ?? '');
@@ -111,42 +131,31 @@ if (reviewOnly) {
     fail('RAI_AUTH_TOKENS in .env is missing or not in the expected form.');
   }
   const subject =
-    lineValue(env, 'RAI_REVIEW_SUBJECT') ??
+    env.RAI_REVIEW_SUBJECT ??
     entries.find((entry) => entry.token === mcpToken)?.subject;
   if (!subject)
     fail(
       'Cannot determine the subject; set RAI_MCP_TOKEN or RAI_REVIEW_SUBJECT.',
     );
-  const legacy = lineValue(env, 'RAI_REVIEW_TOKEN');
+  const legacy = env.RAI_REVIEW_TOKEN;
   if (legacy) {
     entries = entries.filter((entry) => entry.token !== legacy);
-    env = env.replace(
-      /^RAI_AUTH_TOKENS[ \t]*=.*$/m,
-      () => "RAI_AUTH_TOKENS='" + JSON.stringify(entries) + "'",
-    );
   }
-  env = dropLines(env, [
-    'RAI_REVIEW_TOKEN',
-    'RAI_REVIEW_TOKEN_SHA256',
-    'RAI_REVIEW_SUBJECT',
-  ]);
+  env.RAI_AUTH_TOKENS = JSON.stringify(entries);
+  delete env.RAI_REVIEW_TOKEN;
+  delete env.RAI_REVIEW_TOKEN_SHA256;
+  delete env.RAI_REVIEW_SUBJECT;
   const token = randomBytes(32).toString('base64url');
+  env.RAI_REVIEW_SUBJECT = subject;
+  env.RAI_REVIEW_TOKEN_SHA256 = sha256(token);
+  const serverText = serializeEnv(env);
   prepareReviewFile();
   try {
     protect(path);
   } catch {
     fail('Unable to protect .env; refusing to write secrets.');
   }
-  writeFileSync(
-    path,
-    env.replace(/\s*$/, '\n') +
-      'RAI_REVIEW_SUBJECT=' +
-      subject +
-      '\nRAI_REVIEW_TOKEN_SHA256=' +
-      sha256(token) +
-      '\n',
-    { mode: 0o600 },
-  );
+  writeFileSync(path, serverText, { mode: 0o600 });
   writeReviewToken(token);
   process.stdout.write(
     'Review credential written to .env.review; its SHA-256 and subject stored in .env for subject ' +
@@ -158,10 +167,6 @@ if (reviewOnly) {
 
 // New setup. Refuse before creating or changing anything, so a refusal never leaves a half-written
 // setup.
-const hasCredentials = (text) =>
-  /^RAI_(AUTH_TOKENS|MCP_TOKEN|REVIEW_TOKEN|REVIEW_TOKEN_SHA256|REVIEW_SUBJECT)[ \t]*=/m.test(
-    text,
-  );
 if (
   (existsSync(path) && hasCredentials(readFileSync(path, 'utf8'))) ||
   (existsSync(reviewPath) && readFileSync(reviewPath, 'utf8').trim() !== '')

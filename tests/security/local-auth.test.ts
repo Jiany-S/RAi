@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { parseEnv } from 'node:util';
 import { expect, it } from 'vitest';
 import { loadConfig } from '../../src/security/config.js';
 import {
@@ -51,16 +52,6 @@ const digest = (file: string) =>
   createHash('sha256').update(readFileSync(file)).digest('hex');
 const sha256 = (value: string) =>
   createHash('sha256').update(value).digest('hex');
-const parseEnv = (text: string) =>
-  Object.fromEntries(
-    text
-      .split(/\r?\n/)
-      .filter((line) => /^[A-Z_0-9]+=/.test(line))
-      .map((line) => {
-        const [key, ...rest] = line.split('=');
-        return [key, rest.join('=').replace(/^'|'$/g, '')];
-      }),
-  ) as Record<string, string>;
 const script = resolve('scripts/init-local-auth.mjs');
 function workspace() {
   const directory = mkdtempSync(join(tmpdir(), 'rai-auth-test-'));
@@ -162,6 +153,130 @@ const legacyToken = 'l'.repeat(43);
 const subject = '10000000-0000-4000-8000-000000000001';
 const other = '10000000-0000-4000-8000-000000000002';
 const otherToken = 'o'.repeat(43);
+
+it.each([
+  'RAI_AUTH_TOKENS',
+  'RAI_MCP_TOKEN',
+  'RAI_REVIEW_TOKEN',
+  'RAI_REVIEW_TOKEN_SHA256',
+  'RAI_REVIEW_SUBJECT',
+])('refuses a new setup with an exported %s before changing files', (name) => {
+  const w = workspace();
+  try {
+    writeFileSync(w.path, ` \texport ${name} = "existing-value" # keep\r\n`);
+    const before = digest(w.path);
+    const result = w.run();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('refusing to rotate');
+    expect(digest(w.path)).toBe(before);
+    expect(existsSync(w.reviewPath)).toBe(false);
+    expect(result.stdout + result.stderr).not.toContain('existing-value');
+  } finally {
+    w.cleanup();
+  }
+});
+
+it.each([
+  `export RAI_REVIEW_TOKEN=${legacyToken}\n`,
+  ` \tRAI_REVIEW_TOKEN = "${legacyToken}" # comment\r\n`,
+  `export RAI_REVIEW_TOKEN='${legacyToken}\ncontinued'\n`,
+  'export RAI_REVIEW_TOKEN=""\n',
+])(
+  '--review-only preserves an existing native dotenv review declaration (%#)',
+  (declaration) => {
+    const w = workspace();
+    try {
+      writeFileSync(
+        w.path,
+        `RAI_AUTH_TOKENS='${JSON.stringify([{ subject, token: serverToken }])}'\nRAI_MCP_TOKEN=${serverToken}\n`,
+      );
+      writeFileSync(w.reviewPath, declaration);
+      const before = [digest(w.path), digest(w.reviewPath)];
+      const result = w.run('--review-only');
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('refusing to rotate');
+      expect([digest(w.path), digest(w.reviewPath)]).toEqual(before);
+      expect(result.stdout + result.stderr).not.toContain(legacyToken);
+    } finally {
+      w.cleanup();
+    }
+  },
+);
+
+it.each(['export', 'whitespace', 'quoted'])(
+  '--review-only migrates %s declarations with native dotenv semantics',
+  (style) => {
+    const w = workspace();
+    try {
+      const entries = [
+        { subject, token: serverToken },
+        { subject, token: legacyToken },
+        { subject: other, token: otherToken },
+      ];
+      const assignment = (name: string, quotedValue: string) => {
+        if (style === 'export') return `export ${name} = ${quotedValue}`;
+        if (style === 'whitespace') return ` \t${name} \t= ${quotedValue}`;
+        return `${name}=${quotedValue} # comment`;
+      };
+      const original = [
+        '# Synthetic operator settings',
+        `export DATABASE_URL="${databaseUrl}"`,
+        'PRIVATE_NOTE=\'line one # data\nline two with "quotes"\'',
+        "LITERAL_SLASH='keep\\nbytes'",
+        'QUOTES=all\'"`types',
+        'export RAI_REVIEW_TOKEN=shadowed-synthetic-review-secret',
+        "RAI_AUTH_TOKENS='shadowed-invalid-json'",
+        'export RAI_REVIEW_SUBJECT=shadowed-subject',
+        assignment('RAI_AUTH_TOKENS', `'${JSON.stringify(entries, null, 2)}'`),
+        assignment('RAI_MCP_TOKEN', `"${serverToken}"`),
+        assignment('RAI_REVIEW_TOKEN', `"${legacyToken}"`),
+        assignment('RAI_REVIEW_SUBJECT', `'${subject}'`),
+        assignment('RAI_REVIEW_TOKEN_SHA256', `'${'0'.repeat(64)}'`),
+        '',
+      ].join('\r\n');
+      writeFileSync(w.path, original);
+      const originalValues = parseEnv(original);
+      const result = w.run('--review-only');
+      expect(result.status).toBe(0);
+      const text = readFileSync(w.path, 'utf8');
+      const server = parseEnv(text);
+      const review = readReviewEnv(w.reviewPath);
+      expect(server.RAI_REVIEW_TOKEN).toBeUndefined();
+      expect(text).not.toContain(legacyToken);
+      expect(text).not.toContain('shadowed-synthetic-review-secret');
+      expect(text).not.toContain('shadowed-invalid-json');
+      expect(text).not.toContain('shadowed-subject');
+      expect(JSON.parse(server.RAI_AUTH_TOKENS as string)).toEqual([
+        { subject, token: serverToken },
+        { subject: other, token: otherToken },
+      ]);
+      for (const name of [
+        'DATABASE_URL',
+        'PRIVATE_NOTE',
+        'LITERAL_SLASH',
+        'QUOTES',
+        'RAI_MCP_TOKEN',
+      ])
+        expect(server[name]).toBe(originalValues[name]);
+      const fresh = review.RAI_REVIEW_TOKEN as string;
+      expect(fresh).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(server.RAI_REVIEW_TOKEN_SHA256).toBe(sha256(fresh));
+      expect(text).not.toContain(fresh);
+      for (const secret of [fresh, legacyToken, serverToken, otherToken])
+        expect(result.stdout + result.stderr).not.toContain(secret);
+      assertOwnerOnly(w.path);
+      assertOwnerOnly(w.reviewPath);
+      expect(resolveReviewActor(loadConfig({ ...server, ...review }))).toEqual({
+        subject,
+      });
+      const before = [digest(w.path), digest(w.reviewPath)];
+      expect(w.run('--review-only').status).toBe(1);
+      expect([digest(w.path), digest(w.reviewPath)]).toEqual(before);
+    } finally {
+      w.cleanup();
+    }
+  },
+);
 
 it('--review-only migrates the earlier layout and removes the old review secret from .env', () => {
   const w = workspace();
