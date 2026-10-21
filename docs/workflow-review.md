@@ -26,7 +26,7 @@ AWS secrets. Configuration tests do not imply paid model execution.
 ## Trusted human boundary
 
 Run `pnpm drafts:review <project-id> <draft-id>` in an authenticated local operator terminal. It uses
-the subject selected by `RAI_REVIEW_TOKEN`, a credential separate from `RAI_MCP_TOKEN`, displays the owned draft's exact text, hash, version and expiry,
+the subject named by the separate, hash-verified review credential, displays the owned draft's exact text, hash, version and expiry,
 then asks for APPROVE, REJECT or CANCEL. Optional `--edit path` reads bounded UTF-8, normalizes CRLF,
 persists the edit and invalidates old proofs before displaying the edited text. Edits require pending,
 unexpired state and the current profile version.
@@ -36,18 +36,55 @@ is refused. No proof-issuance HTTP endpoint/MCP tool, automated approval flag, r
 send capability exists. A TTY is a trusted operator boundary, not biometric evidence of a human;
 protect local credentials and database/terminal access. Normal auth tokens cannot prove review.
 
-`RAI_REVIEW_TOKEN` must be an entry in `RAI_AUTH_TOKENS` for the same subject but a different value
-from `RAI_MCP_TOKEN`. The command fails with `REVIEW_CREDENTIAL_REQUIRED` if it is missing and
-`REVIEW_CREDENTIAL_NOT_SEPARATE` if it equals the MCP token; it never falls back to the MCP token and
-never prints the value. Do not put it in any `.env` or environment given to agent, MCP or REST
-processes. `pnpm auth:init` creates both tokens in a protected local bootstrap `.env`; that combined
-file is operator-owned and must not be exposed to an agent. Give the agent only its selected token,
-corresponding `RAI_AUTH_TOKENS` entry, database URL and required settings; omit both the review token
-and its auth-map entry. All three demos enforce this allowlist for their MCP child and never reload
-`.env` there. Direct MCP launches must use the same operator-managed environment separation.
-The bootstrap is not a production vault or protection against local filesystem/database access.
-For an existing `.env`, add a second
-`RAI_AUTH_TOKENS` entry for your subject by hand and set `RAI_REVIEW_TOKEN` to it.
+### Review credential setup and migration
+
+`pnpm auth:init` writes the server credential to `.env` (one `RAI_AUTH_TOKENS` entry and `RAI_MCP_TOKEN`) and splits the
+review credential in two:
+
+- `.env` gets `RAI_REVIEW_SUBJECT` and `RAI_REVIEW_TOKEN_SHA256`, the SHA-256 of the review token. Neither is secret;
+  servers may see them, and an agent that reads `.env` cannot derive the token from the hash.
+- A separate ignored, owner-only `.env.review` gets the secret `RAI_REVIEW_TOKEN`. Only `pnpm drafts:review` reads this
+  file (the command merges it in memory; it is never loaded into a server or written to the environment).
+
+`pnpm drafts:review` accepts the token only if all of these hold, and otherwise fails without printing any value:
+
+- the token, the hash and the subject are all present (`REVIEW_CREDENTIAL_REQUIRED`);
+- the token differs from `RAI_MCP_TOKEN` and from every token in `RAI_AUTH_TOKENS` (`REVIEW_CREDENTIAL_NOT_SEPARATE`);
+- the SHA-256 of the token equals `RAI_REVIEW_TOKEN_SHA256`, compared in constant time (`REVIEW_CREDENTIAL_INVALID`);
+- the subject is one of the configured local subjects (checked when configuration loads).
+
+There is no fallback to the MCP token. `pnpm auth:init` refuses to overwrite existing credentials in either file.
+
+The REST and MCP servers refuse to start (`REVIEW_CREDENTIAL_NOT_ALLOWED`) if `RAI_REVIEW_TOKEN` is present in their
+environment. They start normally with the hash and subject present. The Compose app container does not read `.env.review`.
+
+**Migrating an existing `.env`** that has `RAI_REVIEW_TOKEN` and a second `RAI_AUTH_TOKENS` entry for it (the earlier
+layout). The servers exit with `REVIEW_CREDENTIAL_NOT_ALLOWED` until this is done:
+
+```sh
+pnpm auth:init --review-only
+```
+
+This generates a new review token into `.env.review`, writes its SHA-256 and the subject to `.env`, removes the old
+`RAI_REVIEW_TOKEN` line and the `RAI_AUTH_TOKENS` entry that used it (other entries are kept), and prints no secret. It
+refuses if `.env.review` already holds a token. The old review token stops working because it is no longer an accepted
+credential. To migrate by hand instead, generate a token, put it in `.env.review` as `RAI_REVIEW_TOKEN`, put
+`RAI_REVIEW_SUBJECT` and `RAI_REVIEW_TOKEN_SHA256` (the hex SHA-256 of that token) in `.env`, and delete the old line
+and entry.
+
+Setup and migration use Node's native dotenv parser, matching `node --env-file` and the review
+CLI: exported, indented, quoted, multiline and duplicate declarations cannot bypass credential
+checks. A declared review token, including an empty declaration, prevents review-only rotation.
+Migration rewrites the effective parsed server values, dropping comments and normalizing layout;
+unrelated values and other server credentials are preserved. Shadowed duplicate assignments are
+not copied back. Every serialized value is checked with the same parser before any credential
+file is written; an unrepresentable value fails without changing either file. Only run this
+command as the trusted operator; the secret remains confined to `.env.review`.
+
+**What this guards.** The review credential guards the operator command, not the database. The repository methods that
+issue and consume proofs do not check which credential was used, so any process with `DATABASE_URL` can call them or
+write the tables directly, and the REST and MCP servers must hold `DATABASE_URL` to work. Scoped database roles for
+agent processes are the real fix and remain future work.
 
 Terminal text is rejected if it contains C0 or C1 control characters (including CSI U+009B and NEL
 U+0085), DEL, directional or zero-width marks (U+200B-U+200F, U+061C), line/paragraph separators,

@@ -37,8 +37,10 @@ command with exact-content display; no tool/HTTP issuance or token output exists
 storage and owner/project/version/hash/expiry checks are tested with races and rollback. Terminal
 content rejects control/format sequences. TTY access is a local trust boundary, not proof of identity.
 The TTY check blocks piped or scripted approval, but a pseudo-terminal can satisfy it. The review command
-therefore authenticates with a separate `RAI_REVIEW_TOKEN` that must differ from `RAI_MCP_TOKEN` and must
-not be given to agent, MCP or REST processes.
+therefore authenticates with a separate review credential kept in `.env.review` and verified against a SHA-256 in `.env`;
+servers never load it and refuse to start with it. That credential guards the operator command, not the database: any process
+with `DATABASE_URL` can call the repository or write the tables, and scoped database roles for agent processes
+are the real fix (future work).
 Missing: institutional auth, production TLS, token vault and scoped runtime DB access policy.
 Normal client/model credentials never establish human review. A human proof must be issued separately,
 bound to actor/project/draft/version/hash/expiry and consumed transactionally by the integrated repository.

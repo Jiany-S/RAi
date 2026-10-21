@@ -38,8 +38,18 @@ const schema = z
     DB_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(2000),
     RAI_AUTH_TOKENS: z.preprocess(optionalValue, credentialConfig.optional()),
     RAI_MCP_TOKEN: z.preprocess(optionalValue, tokenSchema.optional()),
-    // Used only by the local human review command; must not be given to agent processes.
+    // RAI_REVIEW_TOKEN is the secret, read only by the local review command from the separate
+    // ignored .env.review file; REST and MCP servers refuse to start when it is present. The SHA-256
+    // and the subject are not secret and live in .env so the command can verify the token.
     RAI_REVIEW_TOKEN: z.preprocess(optionalValue, tokenSchema.optional()),
+    RAI_REVIEW_TOKEN_SHA256: z.preprocess(
+      optionalValue,
+      z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
+    ),
+    RAI_REVIEW_SUBJECT: z.preprocess(optionalValue, z.uuid().optional()),
     OPENALEX_API_KEY: z.preprocess(
       optionalValue,
       z
@@ -88,11 +98,13 @@ const schema = z
   )
   .refine(
     (config) =>
-      !config.RAI_REVIEW_TOKEN ||
-      config.RAI_AUTH_TOKENS?.some((c) => c.token === config.RAI_REVIEW_TOKEN),
+      !config.RAI_REVIEW_SUBJECT ||
+      config.RAI_AUTH_TOKENS?.some(
+        (c) => c.subject === config.RAI_REVIEW_SUBJECT,
+      ),
     {
-      path: ['RAI_REVIEW_TOKEN'],
-      message: 'Unknown local credential',
+      path: ['RAI_REVIEW_SUBJECT'],
+      message: 'Unknown local subject',
     },
   );
 

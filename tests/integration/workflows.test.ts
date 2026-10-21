@@ -12,6 +12,7 @@ import { replyDrafts, humanReviewProofs } from '../../src/db/schema/drafts.js';
 import { composePlatform } from '../../src/composition.js';
 import { createLogger } from '../../src/observability/logger.js';
 import { loadConfig } from '../../src/security/config.js';
+import { resolveReviewActor } from '../../src/security/review-credential.js';
 import { createApp } from '../../src/app.js';
 import { createMcpServer } from '../../src/mcp/server.js';
 import { createOfflinePaperProvider } from '../../src/connectors/openalex/offline.js';
@@ -627,6 +628,37 @@ it('persists a pending draft and proof across a database pool restart', async ()
   await expect(
     restarted.platform.run(context(), 'reviewDraft', request),
   ).resolves.toMatchObject({ status: 'approved' });
+});
+
+it('completes a review with an actor resolved from a separate review credential', async () => {
+  const h = await setup();
+  const reviewConfig = loadConfig({
+    DATABASE_URL: container.getConnectionUri(),
+    RAI_AUTH_TOKENS: JSON.stringify([{ ...alice, token: aliceToken }]),
+    RAI_MCP_TOKEN: aliceToken,
+    RAI_REVIEW_TOKEN: 'v'.repeat(43),
+    RAI_REVIEW_TOKEN_SHA256: hashToken('v'.repeat(43)),
+    RAI_REVIEW_SUBJECT: alice.subject,
+  });
+  const operator = {
+    ...context(),
+    actor: resolveReviewActor(reviewConfig),
+  };
+  const request = {
+    projectId: h.project.id,
+    draftId: h.draft.draftId,
+    expectedProjectVersion: h.project.version,
+    contentHash: h.draft.contentHash,
+  };
+  const token = await h.drafts.issueProof(operator, request);
+  await expect(
+    h.drafts.review(operator, {
+      ...request,
+      humanReviewToken: token,
+      decisionId: randomUUID(),
+      decision: 'approve',
+    }),
+  ).resolves.toMatchObject({ status: 'approved', delivery: 'internal_only' });
 });
 
 it('reissuing a proof invalidates its predecessor without consuming the fresh proof', async () => {

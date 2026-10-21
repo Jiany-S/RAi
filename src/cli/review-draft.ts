@@ -4,8 +4,10 @@ import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
 import { z } from 'zod';
 import { loadConfig } from '../security/config.js';
+import { resolve } from 'node:path';
 import {
   ReviewCredentialError,
+  readReviewEnv,
   resolveReviewActor,
 } from '../security/review-credential.js';
 import { createDatabase } from '../db/client.js';
@@ -28,7 +30,12 @@ async function main() {
     z.tuple([z.uuid(), z.uuid()]),
     positionals,
   );
-  const config = loadConfig(process.env);
+  // Only this command reads .env.review (relative to the working directory); it is merged in
+  // memory and never written back to the process environment.
+  const config = loadConfig({
+    ...process.env,
+    ...readReviewEnv(resolve('.env.review')),
+  });
   // Review uses its own credential, never the MCP/agent token.
   const actor = resolveReviewActor(config);
   const database = createDatabase(
