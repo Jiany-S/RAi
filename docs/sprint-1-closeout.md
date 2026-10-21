@@ -1,5 +1,11 @@
 # Sprint 1 closeout — 2026-10-18
 
+Status update — 2026-10-21: the coordinator accepted the completed engineering/demo scope and
+closed [issue #8](https://github.com/Jiany-S/RAi/issues/8), superseding its administrative wait
+for all independent sign-offs. Amir's recorded review remains distinct from Jad's unrecorded
+closeout sign-off; no missing approval is implied. The historical evidence and review gaps below
+are preserved. See [Sprint 2 initialization](sprint-2.md) for the current audit and handoff.
+
 Review baseline: main `f1ea96a`, including reviewed/merged [PR #17](https://github.com/Jiany-S/RAi/pull/17)
 (Radar manifest/deduplication and model-fence handling) and [PR #18](https://github.com/Jiany-S/RAi/pull/18)
 (disposable engineering rehearsal). Jiany's closeout branch is `codex/sprint-1-closeout`.
