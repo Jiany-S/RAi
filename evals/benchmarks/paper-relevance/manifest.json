@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "id": "scholarcatalyst-core-pilot-v1",
+  "source": "https://huggingface.co/datasets/ScholarCatalyst/ScholarCatalyst",
+  "revision": "a5a73467500ada90db4e7641e0697a9591e41a4e",
+  "license": "CC-BY-NC-4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "licenseEvidence": "https://github.com/stanford-iris-lab/ScholarCatalyst/blob/56eafcf878d12fd1036a5578d9630e665329221e/LICENSE",
+  "attribution": "Sohyeon Kim et al. (2026), ScholarCatalyst: A Benchmark for Retrieving Papers that Inspire New Research, arXiv:2610.02202; benchmark contributors identified in upstream README.md and contributors.txt.",
+  "usage": "Local noncommercial academic evaluation only. No upstream text, labels or rationales are redistributed in this repository. Dataset license is separate from repository MIT license; third-party paper rights are not independently verified.",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 7556,
+      "sha256": "7303fd63cc67d05437e9adebfccf77f8cf084f51cd14cca3a143559f27c8cfcb",
+      "lfSha256": "7303fd63cc67d05437e9adebfccf77f8cf084f51cd14cca3a143559f27c8cfcb"
+    },
+    {
+      "path": "corpus.jsonl",
+      "bytes": 277604140,
+      "sha256": "2e39c3b1de07f2a5ffa3a5ce38bdea6f5d83d3f7036944715eef234594b35905",
+      "lfSha256": "2e39c3b1de07f2a5ffa3a5ce38bdea6f5d83d3f7036944715eef234594b35905"
+    },
+    {
+      "path": "queries.jsonl",
+      "bytes": 593206,
+      "sha256": "edf4995490ee2d9149c798ce43d9743727affe42748a0c73b73d155d1f4d5d5b",
+      "lfSha256": "edf4995490ee2d9149c798ce43d9743727affe42748a0c73b73d155d1f4d5d5b"
+    },
+    {
+      "path": "rels/core_query.jsonl",
+      "bytes": 437410,
+      "sha256": "d9510718d997625d6a3ea7211806d75e5ccf0436486b0211d7f2a1bb18f3255b",
+      "lfSha256": "d9510718d997625d6a3ea7211806d75e5ccf0436486b0211d7f2a1bb18f3255b"
+    },
+    {
+      "path": "rels/subfield_query.jsonl",
+      "bytes": 466962,
+      "sha256": "4a3dcf0ac88046f492a8d3faabfee5292109e7db496b92d07b8cfbde101d21e5",
+      "lfSha256": "4a3dcf0ac88046f492a8d3faabfee5292109e7db496b92d07b8cfbde101d21e5"
+    }
+  ],
+  "upstreamCounts": {
+    "documents": 190896,
+    "queries": 894,
+    "core": 207,
+    "subfield": 687
+  },
+  "splits": {
+    "development": [],
+    "validation": [],
+    "final": "Select 8 core queries by ascending SHA256('rai-s2-paper-v1:' + paper_id), after excluding the first 10 core source-paper groups in upstream query-file order. One query per source paper. Every selected and unselected record remains upstream test; no repartitioning.",
+    "unavailable": [
+      "upstream development",
+      "upstream validation",
+      "person identifiers"
+    ]
+  },
+  "protocol": {
+    "version": "1",
+    "selectionSalt": "rai-s2-paper-v1:",
+    "excludeFirstCoreGroups": 10,
+    "queryCount": 8,
+    "cutoffs": [5, 10],
+    "bm25": { "version": "okapi-bm25@1", "k1": 1.2, "b": 0.75 },
+    "keyword": "radar-keyword@1; whole question mapped to keyword facts with weight 3, title multiplier 2, abstract multiplier 1; same tokenizer and scorePaper implementation",
+    "candidatePool": "Entire deduplicated corpus with known valid publication day strictly before query.paper_published, excluding source paper and normalized-title aliases using pinned arXiv metadata plus any corpus source title; identical pool for both rankers. Deduplicate titles of at least four words by normalized title, earliest valid publication then lexicographic ID; shorter/generic titles by normalized full text hash. Canonicalize judgments to the same representative. Title aliases below four words are not inferred. Source titles are exclusion metadata only, never ranking input.",
+    "judgments": "Binary positive=1; explicit hard-negative=0; unjudged=0 for metrics but reported separately, never interpreted as verified irrelevance. Eligible positive IDs define Recall/IDCG denominators; report excluded/missing positives. No-positive queries fail and count as zero in macro all-attempt denominator.",
+    "missing": "Missing judged-document/query joins or malformed/duplicate IDs fail acquisition/run. Missing query-source documents are counted and require independent pinned arXiv title/date metadata for the selected pilot; a date disagreement fails. Unavailable/incomplete publication days are excluded and counted; failed ranking attempts get empty ranking and metric zero; fixed k denominator includes missing result slots.",
+    "uncertainty": "Per-query metrics and paired BM25-minus-keyword differences; descriptive min/max and mean. No population confidence or usefulness claim from eight non-random project groups.",
+    "freeze": "Commit this protocol and ranker implementation before the first scoring run. Do not tune on final judgments; changing scientific choices after scoring requires a new untouched evaluation source/split. Corrections to implementation faults must be disclosed."
+  }
+}
