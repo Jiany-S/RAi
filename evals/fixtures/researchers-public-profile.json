@@ -1,0 +1,34 @@
+{
+  "title": "Synthetic public graph-learning demonstration",
+  "aims": [
+    {
+      "text": "Demonstrate public metadata retrieval only",
+      "source": {
+        "kind": "fixture",
+        "reference": "researchers-public-profile-v1",
+        "recordedAt": "2026-10-21T12:00:00.000Z"
+      }
+    }
+  ],
+  "keywords": [
+    {
+      "text": "graph learning",
+      "source": {
+        "kind": "fixture",
+        "reference": "researchers-public-profile-v1",
+        "recordedAt": "2026-10-21T12:00:00.000Z"
+      }
+    }
+  ],
+  "methods": [
+    {
+      "text": "graph neural networks",
+      "source": {
+        "kind": "fixture",
+        "reference": "researchers-public-profile-v1",
+        "recordedAt": "2026-10-21T12:00:00.000Z"
+      }
+    }
+  ],
+  "context": []
+}
