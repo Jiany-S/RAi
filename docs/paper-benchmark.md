@@ -136,8 +136,8 @@ The report provides per-query numerators/denominators, macro means and descripti
 min/max, plus paired BM25-minus-keyword differences. Eight hashed project groups
 are not a representative random population sample; no confident usefulness or
 population superiority claim or pooled dev/final estimate follows from this
-pilot. Incomplete judgments make precision/nDCG conservative proxies rather
-than exhaustive relevance estimates. No trainable strategy or human usefulness
+pilot. Incomplete judgments make precision/nDCG dependent on judged coverage,
+rather than exhaustive relevance estimates. No trainable strategy or human usefulness
 study is evaluated here.
 
 ## Reproduction and CI
@@ -172,5 +172,88 @@ of retrieval quality.
 
 ## Execution evidence
 
-The final scoring result and exact pre-scoring commit will be recorded here
-after the frozen run. No quality result is claimed by this preparatory text.
+Executed locally on Node **24.19.0** with repository dependencies and shared
+evaluation contract **269ddc29568fc1cf1d1ff5750fb5ffecaa8c2d1e**. Scientific
+implementation/protocol was committed at
+**cf41f7d662f222de686cc8cf2236e8f00c43fd56 before the first scoring run**.
+No scientific code, selection, baseline parameter or policy changed after that
+run. Only this execution report was added afterwards. The exact invocation was:
+
+```sh
+pnpm exec tsx evals/runners/paper-benchmark.ts --run-final --frozen-commit cf41f7d662f222de686cc8cf2236e8f00c43fd56
+```
+
+The run validated all **894** judgment rows and their document joins. All
+**16/16 attempts completed**, **zero failed/abstained attempts**, **zero HTTP or
+model calls during evaluation**, and measured zero model tokens/cost. Dataset
+acquisition was a separate public download. Original/canonical corpus counts
+were both **190,896**: no aliases merged in this release. **25** incomplete
+publication dates were excluded. **181/207** source-paper IDs were absent from
+the corpus, including **6/8** selected groups, resolved for exclusion using the
+pinned independent metadata. No text record had the explicit title-newline
+prefix removed by the adapter.
+
+All eight core queries appear below in frozen execution order. Query IDs are
+`q_<source-id>_core_query_0`. The positive-count column is the Recall denominator
+after filtering versus all annotated positives. One positive for `2502.02770`
+was outside the fixed publication window; no positive was missing its corpus ID.
+
+| Source ID  | Eligible pool | Judged in pool | Eligible/all positives | Keyword hits @5/@10 | BM25 hits @5/@10 | Keyword nDCG@10 | BM25 nDCG@10 |
+| ---------- | ------------: | -------------: | ---------------------: | ------------------: | ---------------: | --------------: | -----------: |
+| 2503.06623 |       188,944 |             13 |                    2/2 |                 0/0 |              1/1 |               0 |     0.237198 |
+| 2505.09131 |       189,526 |             13 |                    3/3 |                 0/0 |              0/0 |               0 |            0 |
+| 2602.24014 |       190,809 |             11 |                    3/3 |                 0/0 |              0/0 |               0 |            0 |
+| 2503.08564 |       188,974 |             14 |                    3/3 |                 0/0 |              0/0 |               0 |            0 |
+| 2603.06957 |       190,819 |             12 |                    3/3 |                 2/2 |              1/2 |        0.703918 |     0.617320 |
+| 2511.03725 |       190,560 |             12 |                    2/2 |                 0/0 |              0/0 |               0 |            0 |
+| 2502.02770 |       188,539 |             13 |                    3/4 |                 0/0 |              0/1 |               0 |     0.135652 |
+| 2512.20757 |       190,669 |             14 |                    3/3 |                 0/0 |              0/0 |               0 |            0 |
+
+Every macro mean uses **all eight attempted queries**, including all zero-hit
+queries. Precision numerators are the hit counts above, divided by fixed k;
+Recall uses each row's eligible-positive count. This is macro Recall, not a
+pooled count of hits divided by all positives.
+
+| Baseline |   k | Mean precision | Mean Recall | Mean nDCG | Per-query nDCG range | Attempts |
+| -------- | --: | -------------: | ----------: | --------: | -------------------- | -------: |
+| Keyword  |   5 |       0.050000 |    0.083333 |  0.087990 | 0–0.703918           |      8/8 |
+| Keyword  |  10 |       0.025000 |    0.083333 |  0.087990 | 0–0.703918           |      8/8 |
+| BM25     |   5 |       0.050000 |    0.104167 |  0.088310 | 0–0.469279           |      8/8 |
+| BM25     |  10 |       0.050000 |    0.187500 |  0.123771 | 0–0.617320           |      8/8 |
+
+At 10, paired BM25-minus-keyword nDCG differences were **+0.237198** for
+`2503.06623`, **−0.086598** for `2603.06957`, **+0.135652** for `2502.02770`
+and **0** for the other five queries (mean **+0.035781**, range
+**−0.086598 to +0.237198**). At 5, the mean difference was only **+0.000320**;
+the two nonzero differences were +0.237198 and −0.234639. These descriptive
+differences retain BM25's negative result and do not establish superiority.
+
+Keyword had zero annotated hits@10 on **7/8** queries; BM25 on **5/8**. Of the
+80 returned top-10 slots, **75/80** keyword and **66/80** BM25 documents were
+unjudged. Only **11–14** documents are judged in each roughly 189,000-document
+pool. Sparse labels and eight project groups substantially limit interpretation.
+Both baselines remain weak on these known inspirations; there is no broad
+usefulness claim.
+
+Shared preprocessing took **29.487 s**. Per-attempt ranking durations were
+55.998–108.697 ms for keyword and 2,589.054–6,028.506 ms for BM25. Keyword
+contributions are precomputed during the shared index pass, so these durations
+**cannot compare end-to-end baseline speed** or production latency.
+
+The ignored local `final-report.json` has SHA-256
+`b9680d880792bfc34bc49a95aab2e9cfc14d435b9ae5a5f5bc4bd1cb0f3ab1c4`;
+the manifest's normalized configuration SHA-256 is
+`d78ac38e427685111f300471ecd650c2027c0e8cd9d408b9aafe3076468e6bf3`.
+Report timings/run IDs vary on reproduction; deterministic metric values and
+candidate-pool hashes should match. The report contains no questions, positive
+document IDs, rationales or ranked document IDs.
+
+Validation: **10/10 benchmark unit tests**, **74/74 benchmark/shared-contract
+tests**, repository typecheck, lint/strict formatting of owned files, build,
+unchanged **4/4 synthetic parity smoke**, and `git diff --check` passed. The
+first BM25 arithmetic test failed because a too-broad title-prefix rule removed
+a legitimate short abstract prefix; it was corrected and tested **before
+freeze/scoring**. The first metadata preparation rejected missing query-source
+IDs under the card's stated join assumption; independent metadata resolved that
+actual release discrepancy **before freeze/scoring**. No final score was
+inspected to choose either correction.
