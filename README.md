@@ -151,10 +151,12 @@ pnpm format formats sources. db:generate creates reviewed additive migration SQL
 never edit applied migrations. Coordinate migration numbering before teammate schema work.
 
 See [Sprint 1 audit, ownership and dependencies](docs/sprint-1.md),
+[Sprint 2 scope, shared contracts and execution order](docs/sprint-2.md),
 [API/contracts](docs/api-contracts.md), [architecture](docs/architecture.md),
 [charter](docs/project-charter.md), [evaluation](docs/evaluation-plan.md),
 [rubric](docs/rubric-map.md), [failure matrix](docs/failure-matrix.md),
 [threat model](docs/threat-model.md), [data governance](docs/data-governance.md),
 [demo plan](docs/demo-plan.md), [ADRs](docs/adr/), [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
-Latest executed checks and remaining submission work: [Sprint 1 closeout](docs/sprint-1-closeout.md).
+Historical validation: [Sprint 1 closeout](docs/sprint-1-closeout.md).
+Current initialization audit and checks: [Sprint 2](docs/sprint-2.md#initialization-validation).
 Reserved directories are not implemented features.
