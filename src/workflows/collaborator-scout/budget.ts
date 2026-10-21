@@ -1,0 +1,408 @@
+/**
+ * LOCAL Scout budget ledger for issue #24 (SC4). Reconcile the usage snapshot with `ScoutUsageV1`
+ * (#22) and the pricing manifest loader (`SCOUT_PRICING_FILE`, #22/#24).
+ *
+ * Pure and deterministic: time comes from an injected clock, money is integer micro-USD, and every
+ * paid or network call must be reserved before dispatch and settled afterwards. A refused reservation
+ * is a terminal condition for the run (`budget_exhausted`, `timed_out` or `failed`), never partial
+ * success. Unknown billed usage keeps its conservative reservation: unknown never frees budget.
+ */
+import {
+  SCOUT_CEILINGS,
+  type FailureState,
+  type ScoutCeilings,
+} from './contracts.js';
+
+export type Provenance = 'measured' | 'estimated' | 'unknown' | 'synthetic';
+export type HttpPurpose = 'request' | 'page' | 'retry';
+
+/** Operator-supplied rates for one pretrained model and (optionally) a metered HTTP provider. */
+export interface RateTable {
+  /** Manifest version and hash, preserved with every estimate. */
+  readonly version: string;
+  readonly sha256: string;
+  readonly model?: {
+    readonly modelId: string;
+    /** USD per million tokens equals micro-USD per token. */
+    readonly inputUsdPerMillionTokens: number;
+    readonly outputUsdPerMillionTokens: number;
+  };
+  readonly requestUsdUpperBound?: number;
+}
+
+export const REFUSALS = [
+  'HTTP_ATTEMPTS',
+  'MODEL_INVOCATIONS',
+  'COMBINED_ATTEMPTS',
+  'TOKENS',
+  'SPEND',
+  'DEADLINE',
+  'RATE_UNAVAILABLE',
+  'RETURNED_AUTHORS',
+  'INSPECTED_CANDIDATES',
+  'WORKS_PER_CANDIDATE',
+  'RECOMMENDATIONS',
+] as const;
+export type Refusal = (typeof REFUSALS)[number];
+
+/** Which persisted terminal state a refusal produces. */
+export function terminalFor(refusal: Refusal): FailureState {
+  switch (refusal) {
+    case 'DEADLINE':
+      return 'timed_out';
+    case 'RATE_UNAVAILABLE':
+      return 'failed';
+    default:
+      return 'budget_exhausted';
+  }
+}
+
+export type Reservation<T> =
+  | ({ readonly ok: true } & T)
+  | {
+      readonly ok: false;
+      readonly refusal: Refusal;
+      readonly terminal: FailureState;
+    };
+
+export interface HttpTicket {
+  readonly id: number;
+  readonly purpose: HttpPurpose;
+  /** Per-call timeout: at most 5 s, clipped to the remaining run time. */
+  readonly timeoutMs: number;
+}
+export interface ModelTicket {
+  readonly id: number;
+  readonly timeoutMs: number;
+  readonly reservedTokens: number;
+  readonly reservedMicroUsd: number;
+}
+export interface HttpSettlement {
+  readonly outcome: 'success' | 'failure' | 'cancelled';
+  readonly billedMicroUsd?: number;
+}
+export interface ModelSettlement {
+  readonly outcome: 'success' | 'failure' | 'cancelled' | 'invalid_output';
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly billedMicroUsd?: number;
+}
+
+export interface LedgerOptions {
+  /** Tighter requested ceilings. A request can lower a ceiling, never raise it. */
+  readonly requested?: Partial<
+    Pick<
+      ScoutCeilings,
+      | 'returnedAuthors'
+      | 'inspectedCandidates'
+      | 'worksPerCandidate'
+      | 'recommendations'
+      | 'httpAttempts'
+      | 'modelInvocations'
+      | 'combinedAttempts'
+      | 'tokens'
+      | 'spendMicroUsd'
+    >
+  >;
+  /** Injected clock in epoch milliseconds, and the absolute run deadline on that clock. */
+  readonly now: () => number;
+  readonly deadlineAtMs: number;
+  readonly rates?: RateTable;
+  /** True when the HTTP provider charges per request (a rate is then required). */
+  readonly meteredHttp?: boolean;
+}
+
+export interface UsageSnapshot {
+  readonly http: {
+    attempts: number;
+    retries: number;
+    pages: number;
+    failed: number;
+  };
+  readonly model: { attempts: number; retries: number; failed: number };
+  readonly combinedAttempts: number;
+  readonly tokens: {
+    knownInput: number;
+    knownOutput: number;
+    knownTotal: number;
+    /** Reserved for calls still in flight. */
+    pendingReserved: number;
+    /** Conservative reservations kept for calls whose usage was never observed. */
+    unknownReserved: number;
+  };
+  readonly spendMicroUsd: {
+    measured: number;
+    estimated: number;
+    pendingReserved: number;
+    unknownReserved: number;
+  };
+  readonly unknownObservations: number;
+  readonly discoveredAuthors: number;
+  readonly inspectedCandidates: number;
+  readonly ratesVersion: string | null;
+  readonly ratesSha256: string | null;
+  readonly firstRefusal: Refusal | null;
+}
+
+const microUsd = (usd: number): number => Math.ceil(usd * 1_000_000 - 1e-6);
+const cost = (
+  inputTokens: number,
+  outputTokens: number,
+  model: NonNullable<RateTable['model']>,
+): number =>
+  Math.ceil(
+    inputTokens * model.inputUsdPerMillionTokens +
+      outputTokens * model.outputUsdPerMillionTokens -
+      1e-6,
+  );
+const lower = (server: number, requested: number | undefined): number =>
+  requested === undefined ? server : Math.max(0, Math.min(server, requested));
+
+export function createBudgetLedger(options: LedgerOptions) {
+  const c = SCOUT_CEILINGS;
+  const r = options.requested ?? {};
+  const limits = {
+    returnedAuthors: lower(c.returnedAuthors, r.returnedAuthors),
+    inspectedCandidates: lower(c.inspectedCandidates, r.inspectedCandidates),
+    worksPerCandidate: lower(c.worksPerCandidate, r.worksPerCandidate),
+    recommendations: lower(c.recommendations, r.recommendations),
+    httpAttempts: lower(c.httpAttempts, r.httpAttempts),
+    modelInvocations: lower(c.modelInvocations, r.modelInvocations),
+    combinedAttempts: lower(c.combinedAttempts, r.combinedAttempts),
+    tokens: lower(c.tokens, r.tokens),
+    spendMicroUsd: lower(c.spendMicroUsd, r.spendMicroUsd),
+  };
+  let nextId = 0;
+  let firstRefusal: Refusal | null = null;
+  const http = { attempts: 0, retries: 0, pages: 0, failed: 0 };
+  const model = { attempts: 0, retries: 0, failed: 0 };
+  const tokens = { knownInput: 0, knownOutput: 0, pending: 0, unknown: 0 };
+  const spend = { measured: 0, estimated: 0, pending: 0, unknown: 0 };
+  let unknownObservations = 0;
+  let discovered = 0;
+  const inspected = new Set<string>();
+  const worksFor = new Map<string, number>();
+  const openHttp = new Map<number, number>();
+  const openModel = new Map<number, { tokens: number; microUsd: number }>();
+
+  const refuse = (
+    refusal: Refusal,
+  ): { ok: false; refusal: Refusal; terminal: FailureState } => {
+    firstRefusal ??= refusal;
+    return { ok: false, refusal, terminal: terminalFor(refusal) };
+  };
+  const remainingMs = () => options.deadlineAtMs - options.now();
+  const combined = () => http.attempts + model.attempts;
+  const tokensUsed = () =>
+    tokens.knownInput + tokens.knownOutput + tokens.pending + tokens.unknown;
+  const spendUsed = () =>
+    spend.measured + spend.estimated + spend.pending + spend.unknown;
+
+  const ledger = {
+    limits,
+    remainingMs,
+    /** Outbound HTTP: reserve before the request, including every page and retry. */
+    reserveHttp(
+      purpose: HttpPurpose = 'request',
+    ): Reservation<{ ticket: HttpTicket }> {
+      if (remainingMs() <= 0) return refuse('DEADLINE');
+      if (http.attempts >= limits.httpAttempts) return refuse('HTTP_ATTEMPTS');
+      if (combined() >= limits.combinedAttempts)
+        return refuse('COMBINED_ATTEMPTS');
+      let reserved = 0;
+      if (options.meteredHttp) {
+        if (options.rates?.requestUsdUpperBound === undefined)
+          return refuse('RATE_UNAVAILABLE');
+        reserved = microUsd(options.rates.requestUsdUpperBound);
+        if (spendUsed() + reserved > limits.spendMicroUsd)
+          return refuse('SPEND');
+      }
+      const id = ++nextId;
+      http.attempts += 1;
+      if (purpose === 'retry') http.retries += 1;
+      if (purpose === 'page') http.pages += 1;
+      spend.pending += reserved;
+      openHttp.set(id, reserved);
+      return {
+        ok: true,
+        ticket: {
+          id,
+          purpose,
+          timeoutMs: Math.min(c.httpCallTimeoutMs, remainingMs()),
+        },
+      };
+    },
+    settleHttp(ticket: HttpTicket, settlement: HttpSettlement): void {
+      const reserved = openHttp.get(ticket.id);
+      if (reserved === undefined)
+        throw new Error('unknown or already settled HTTP ticket');
+      openHttp.delete(ticket.id);
+      spend.pending -= reserved;
+      if (settlement.outcome !== 'success') http.failed += 1;
+      if (!options.meteredHttp) return;
+      if (settlement.billedMicroUsd !== undefined)
+        spend.measured += settlement.billedMicroUsd;
+      else {
+        // Billing unknown: keep the conservative reservation so unknown cannot free the budget.
+        spend.unknown += reserved;
+        unknownObservations += 1;
+      }
+    },
+    /** The gate handed to a provider so it reserves an attempt before every outbound request. */
+    httpGate() {
+      return {
+        reserve: (purpose: HttpPurpose = 'request') => {
+          const reservation = ledger.reserveHttp(purpose);
+          return reservation.ok ? reservation.ticket : null;
+        },
+        settle: (ticket: HttpTicket, settlement: HttpSettlement) =>
+          ledger.settleHttp(ticket, settlement),
+        remaining: () => limits.httpAttempts - http.attempts,
+      };
+    },
+    /**
+     * Model invocation: reserve the clipped input plus maximum output tokens, and a cost upper bound
+     * when the call is paid. A paid call without an applicable rate is refused.
+     */
+    reserveModel(input: {
+      inputTokensUpperBound: number;
+      maxOutputTokens: number;
+      paid: boolean;
+      retry?: boolean;
+    }): Reservation<{ ticket: ModelTicket }> {
+      if (remainingMs() <= 0) return refuse('DEADLINE');
+      if (model.attempts >= limits.modelInvocations)
+        return refuse('MODEL_INVOCATIONS');
+      if (combined() >= limits.combinedAttempts)
+        return refuse('COMBINED_ATTEMPTS');
+      const reservedTokens =
+        input.inputTokensUpperBound + input.maxOutputTokens;
+      if (!Number.isInteger(reservedTokens) || reservedTokens <= 0)
+        return refuse('TOKENS');
+      if (tokensUsed() + reservedTokens > limits.tokens)
+        return refuse('TOKENS');
+      let reservedMicroUsd = 0;
+      if (input.paid) {
+        const rate = options.rates?.model;
+        if (!rate) return refuse('RATE_UNAVAILABLE');
+        reservedMicroUsd = cost(
+          input.inputTokensUpperBound,
+          input.maxOutputTokens,
+          rate,
+        );
+        if (spendUsed() + reservedMicroUsd > limits.spendMicroUsd)
+          return refuse('SPEND');
+      }
+      const id = ++nextId;
+      model.attempts += 1;
+      if (input.retry) model.retries += 1;
+      tokens.pending += reservedTokens;
+      spend.pending += reservedMicroUsd;
+      openModel.set(id, { tokens: reservedTokens, microUsd: reservedMicroUsd });
+      return {
+        ok: true,
+        ticket: {
+          id,
+          timeoutMs: Math.min(c.modelCallTimeoutMs, remainingMs()),
+          reservedTokens,
+          reservedMicroUsd,
+        },
+      };
+    },
+    settleModel(
+      ticket: ModelTicket,
+      settlement: ModelSettlement,
+      provenance: Provenance = 'measured',
+    ): void {
+      const open = openModel.get(ticket.id);
+      if (!open) throw new Error('unknown or already settled model ticket');
+      openModel.delete(ticket.id);
+      tokens.pending -= open.tokens;
+      spend.pending -= open.microUsd;
+      if (settlement.outcome !== 'success') model.failed += 1;
+      const known =
+        settlement.inputTokens !== undefined &&
+        settlement.outputTokens !== undefined;
+      if (known) {
+        tokens.knownInput += settlement.inputTokens!;
+        tokens.knownOutput += settlement.outputTokens!;
+      } else {
+        tokens.unknown += open.tokens;
+        unknownObservations += 1;
+      }
+      if (open.microUsd === 0 && settlement.billedMicroUsd === undefined)
+        return; // unpaid or replay call
+      if (settlement.billedMicroUsd !== undefined)
+        spend.measured += settlement.billedMicroUsd;
+      else if (known && options.rates?.model && provenance !== 'synthetic')
+        spend.estimated += cost(
+          settlement.inputTokens!,
+          settlement.outputTokens!,
+          options.rates.model,
+        );
+      else spend.unknown += open.microUsd;
+    },
+    /** Discovery caps. */
+    admitAuthors(count: number): number {
+      const admitted = Math.max(
+        0,
+        Math.min(count, limits.returnedAuthors - discovered),
+      );
+      discovered += admitted;
+      return admitted;
+    },
+    reserveInspection(authorId: string): Reservation<object> {
+      if (inspected.has(authorId)) return { ok: true };
+      if (inspected.size >= limits.inspectedCandidates)
+        return refuse('INSPECTED_CANDIDATES');
+      inspected.add(authorId);
+      return { ok: true };
+    },
+    reserveWorks(authorId: string, count: number): Reservation<object> {
+      const next = (worksFor.get(authorId) ?? 0) + count;
+      if (count < 1 || next > limits.worksPerCandidate)
+        return refuse('WORKS_PER_CANDIDATE');
+      worksFor.set(authorId, next);
+      return { ok: true };
+    },
+    recommendationLimit(requested?: number): number {
+      return Math.max(
+        0,
+        Math.min(requested ?? limits.recommendations, limits.recommendations),
+      );
+    },
+    checkRecommendations(count: number): Reservation<object> {
+      return count > limits.recommendations
+        ? refuse('RECOMMENDATIONS')
+        : { ok: true };
+    },
+    snapshot(): UsageSnapshot {
+      return {
+        http: { ...http },
+        model: { ...model },
+        combinedAttempts: combined(),
+        tokens: {
+          knownInput: tokens.knownInput,
+          knownOutput: tokens.knownOutput,
+          knownTotal: tokens.knownInput + tokens.knownOutput,
+          pendingReserved: tokens.pending,
+          unknownReserved: tokens.unknown,
+        },
+        spendMicroUsd: {
+          measured: spend.measured,
+          estimated: spend.estimated,
+          pendingReserved: spend.pending,
+          unknownReserved: spend.unknown,
+        },
+        unknownObservations,
+        discoveredAuthors: discovered,
+        inspectedCandidates: inspected.size,
+        ratesVersion: options.rates?.version ?? null,
+        ratesSha256: options.rates?.sha256 ?? null,
+        firstRefusal,
+      };
+    },
+  };
+  return ledger;
+}
+export type BudgetLedger = ReturnType<typeof createBudgetLedger>;
