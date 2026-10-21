@@ -376,24 +376,22 @@ it('does not erase a conflicting identity when same-name evidence is later found
 });
 
 it('marks contradictory byline ORCIDs for one canonical ID as conflicting during discovery', async () => {
-  const request = vi
-    .fn()
-    .mockResolvedValue(
-      page([
-        work(),
-        work('W102', authorId, {
-          authorships: [
-            {
-              author: {
-                id: authorId,
-                display_name: 'Mira Haddad',
-                orcid: '0000-0001-5109-3700',
-              },
+  const request = vi.fn().mockResolvedValue(
+    page([
+      work(),
+      work('W102', authorId, {
+        authorships: [
+          {
+            author: {
+              id: authorId,
+              display_name: 'Mira Haddad',
+              orcid: '0000-0001-5109-3700',
             },
-          ],
-        }),
-      ]),
-    );
+          },
+        ],
+      }),
+    ]),
+  );
   const result = await createOpenAlexResearcherProvider(
     {},
     { fetch: request },
@@ -403,4 +401,21 @@ it('marks contradictory byline ORCIDs for one canonical ID as conflicting during
   expect(result.researchers[0]?.identity.reasons).toContain(
     'conflicting_author_record',
   );
+});
+
+it('bounds the canonical URL length before constructing author provenance', async () => {
+  const prefix = 'https://openalex.org/A';
+  const allowed = 'A' + '1'.repeat(256 - prefix.length);
+  const overlong = allowed + '1';
+  expect(canonicalAuthorId(allowed)).toHaveLength(256);
+  expect(canonicalAuthorId(overlong)).toBeUndefined();
+  const request = vi
+    .fn()
+    .mockResolvedValue(page([work('W101', overlong), work('W102')]));
+  const result = await createOpenAlexResearcherProvider(
+    {},
+    { fetch: request },
+  ).searchAuthors(context(), { query: query() });
+  expect(result.researchers.map((item) => item.id)).toEqual([authorId]);
+  expect(result.retrieval.warnings).toContain('INVALID_RECORDS');
 });

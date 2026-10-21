@@ -189,15 +189,34 @@ example ORCIDs attached to invented people. They establish engineering behavior 
 are not real identity assertions, independent annotations or evidence of recommendation quality.
 
 Executed **2026-10-22** on Node **24.15.0**: typecheck, focused ESLint and formatting
-passed. The command above passed **141 tests in six files** (77 new researcher tests,
+passed. The command above passed **142 tests in six files** (78 new researcher tests,
 64 existing OpenAlex regressions). The offline CLI passed its process-level checks with
 seven logical attempts, zero network requests and the expected partial exit 2. `git diff
 --check` passed. Tool entry points were invoked directly through the locked `node_modules`
 because the shell's `npx --offline pnpm@10.32.1` cache entry was unavailable; no install,
 dependency mutation, actual credential file or database was used.
 
-An explicitly anonymous live CLI probe with the committed public synthetic profile and
-one requested author returned sanitized `PROVIDER_UNAVAILABLE` after **one consumed HTTP
-attempt**. It did not retrieve usable authors/works. No key, `.env`, account or payment
-was used. This is a recorded live-access failure, not a successful live demonstration;
-transport/access diagnosis remains separate from the passing injected-transport checks.
+The first anonymous live CLI probe failed with sanitized `PROVIDER_UNAVAILABLE` after
+one consumed attempt; an isolated diagnostic identified local sandbox `EACCES`. After
+approved network escalation, the same CLI/profile successfully retrieved one author and
+five works in **three HTTP attempts**, without retries, pagination, key, `.env`, account
+or payment. The frozen UTC `asOf` was **2026-10-21** (the local Beirut date was October 22).
+The final result was honestly labeled **partial**, with `INCOMPLETE_METADATA`; the
+researcher remained **unverified**, rather than treating retrieval as identity proof.
+
+Fetched author: [Kangkang Zhao / A5100911674](https://openalex.org/A5100911674).
+The returned exact publication dates were:
+
+| Work                                            | Provider publication date |
+| ----------------------------------------------- | ------------------------- |
+| [W7208816214](https://openalex.org/W7208816214) | 2026-09-01                |
+| [W7162301786](https://openalex.org/W7162301786) | 2026-05-25                |
+| [W7156110577](https://openalex.org/W7156110577) | 2026-04-27                |
+| [W7125949471](https://openalex.org/W7125949471) | 2026-01-28                |
+| [W4416594721](https://openalex.org/W4416594721) | 2025-11-24                |
+
+The CLI retained source/hash-linked evidence for those records. These are provider
+metadata observations at probe time, not independent person/publication verification.
+The fixed anonymous allocation ceiling stayed $0.007 (actual three-call conservative
+upper bound $0.003); missing measured cost fields stayed unknown. Sanitized local CLI
+output was retained outside Git; the initial failure is recorded rather than omitted.

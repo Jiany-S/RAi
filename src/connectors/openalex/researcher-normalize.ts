@@ -26,7 +26,9 @@ export function canonicalAuthorId(value: unknown): string | undefined {
   const match = /^(?:https?:\/\/openalex\.org\/)?(A[1-9][0-9]*)\/?$/i.exec(
     value.trim(),
   );
-  return match ? `https://openalex.org/${match[1]!.toUpperCase()}` : undefined;
+  if (!match) return undefined;
+  const canonical = `https://openalex.org/${match[1]!.toUpperCase()}`;
+  return canonical.length <= 256 ? canonical : undefined;
 }
 /** ISO 7064 MOD 11-2 validation, not just ORCID-shaped text. */
 export function canonicalOrcid(value: unknown): string | undefined {
