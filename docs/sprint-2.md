@@ -26,10 +26,13 @@ benchmarking and model optimization. Three students should finish one bounded co
   requirement to wait for all independent sign-offs is superseded for this closeout. GitHub
   records Amir's `COMMENTED` review on #19, not an approval; Jad's independent closeout sign-off
   is not recorded. Closing #8 does not invent that review or establish scientific quality.
-- Jad's [PR #21](https://github.com/Jiany-S/RAi/pull/21), head `4f124b5`, is **open/unmerged**:
-  review-secret isolation and related documentation/rehearsal hardening. It is an outstanding
-  security handoff, not part of audited main and not merged by this initialization. Jiany should
-  review it before changing review/auth composition; #25/#28 must recheck the accepted behavior.
+- At the initial `5b5d6a1` audit, Jad's [PR #21](https://github.com/Jiany-S/RAi/pull/21)
+  was unmerged. The coordinator-authorized follow-up reviewed its credential boundaries and
+  fixed Amir's native-dotenv parsing finding in personal commit `1c7543f`, preserving Jad's
+  original history. It is now merged as `ea6c5d6` after exact-head CI passed all 439 tests.
+  The planning branch incorporates that main. Review secrets live in `.env.review`; legacy
+  setups need the documented operator migration, not a server fallback. #25/#28 must preserve
+  this accepted behavior. No actual operator credential file was migrated by this follow-up.
 - `PaperProvider` currently searches works, not author identities. `MetricsRecorder` emits
   sanitized Pino metadata; there is no durable run/recommendation/exposure/feedback store.
   `DecisionStrategy` is injectable; `DraftModel` is drafting-specific, not a Scout decision loop.
@@ -431,3 +434,17 @@ multi-provider usage and pricing, code-built public queries, fixed pilot repetit
 strict development-only replays. #22–#28 now link those implementation requirements. Shared
 evaluation edits have one owner and review order. These changes specify future implementation;
 they do not introduce Scout runtime code or assert an unrecorded reviewer approval.
+
+Credential review follow-up — 2026-10-21: [PR #21's exact-head CI](https://github.com/Jiany-S/RAi/actions/runs/39619447335)
+passed locked installation, static/format checks, **439 tests** (254 unit, 8 e2e, 40 security,
+91 failures, 46 PostgreSQL), smoke, build and offline rehearsal. This includes twelve new CLI
+regressions for native dotenv credential detection/migration; local-auth coverage is 19 cases.
+Local typecheck/lint/strict formatting passed. The initial targeted Windows run had 17/19
+passes and two child-start timeouts; the standard full default run had 391/393 passes and two
+existing server-startup child timeouts. A subsequent `pnpm test --maxWorkers 1` passed all 393
+default cases with unchanged deadlines, and `pnpm test:integration` passed all 46 PostgreSQL
+cases. Smoke, synthetic Radar, build and the compiled offline rehearsal also passed locally.
+This is not represented as a clean full local `pnpm verify` pass. CI used its normal concurrency.
+Sanitized local evidence is ignored under `.tools/pr21-*`; actual credentials, database contents
+and paid providers were not used for the fix. The final planning head is checked by fresh CI
+after incorporating `ea6c5d6`; no Scout implementation is included.

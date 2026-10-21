@@ -59,15 +59,16 @@ pnpm demo:workflows
 # Optional separate real OpenAlex retrieval, using only the public synthetic profile:
 pnpm demo:workflows --live
 # Review the exact persisted draft using the IDs printed by the demo:
-pnpm drafts:review <project-id> <draft-id>   # needs RAI_REVIEW_TOKEN, not the MCP token
+pnpm drafts:review <project-id> <draft-id>   # reads the review credential from .env.review
 # Optional explicit edit before reviewing:
 pnpm drafts:review <project-id> <draft-id> --edit reply.txt
 ```
 
 The demo uses fixture papers and an offline template, then stops for human review. The terminal
 command displays the exact text/hash/version before accepting APPROVE, REJECT or CANCEL. Piped
-approval is refused, and the command authenticates only with a separate `RAI_REVIEW_TOKEN` (created by
-`pnpm auth:init`; keep it away from agent processes). Proofs are never printed or exposed by REST/MCP. Approval records an internal
+approval is refused, and the command authenticates only with a separate review credential that
+`pnpm auth:init` writes to the ignored `.env.review` file (read only by `pnpm drafts:review` and checked against a
+SHA-256 kept in `.env`; the REST and MCP servers refuse to start if the secret is in their environment). Proofs are never printed or exposed by REST/MCP. Approval records an internal
 decision only. See [workflow review](docs/workflow-review.md) for expiry, transactions and configuration.
 
 To rehearse the engineering chain from a clean checkout without `.env`, a running app or paid keys:
@@ -94,12 +95,14 @@ pnpm mcp:dev
 
 MCP clients launch `node dist/mcp/main.js` from this directory after build with an operator-supplied
 environment containing only the selected agent credential, its auth-map entry and required settings.
-The bootstrap `.env` also holds the review credential: keep it operator-owned and strip both that
-credential and its auth-map entry before handing configuration to an agent. Demo MCP children do
-this automatically. See [credential boundaries](docs/workflow-review.md).
+The review secret is not in `.env`: it lives in the separate `.env.review`, which servers and agents never load,
+and both servers refuse to start if it appears in their environment. `.env` only holds its SHA-256, which cannot be
+inverted. Keep `.env` operator-owned too, since it holds the agent credential and the database URL. If your `.env`
+predates this change, run `pnpm auth:init --review-only` (see
+[migrating an existing .env](docs/workflow-review.md#review-credential-setup-and-migration)).
 stdout is protocol only; metadata goes to stderr. The process serves the subject selected by
 RAI_MCP_TOKEN. Do not share one authenticated stdio process across users.
-start/mcp:start use process environment; dev/mcp:dev/demo:projects load .env.
+start/mcp:start use process environment; dev/mcp:dev/demo:projects load .env (never .env.review).
 For compiled REST: node --env-file=.env dist/main.js.
 
 For the whole Compose stack:

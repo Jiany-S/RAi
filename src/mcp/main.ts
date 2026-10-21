@@ -1,6 +1,10 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpServer } from './server.js';
 import { loadConfig } from '../security/config.js';
+import {
+  ReviewCredentialError,
+  assertNoReviewCredential,
+} from '../security/review-credential.js';
 import { createDatabase } from '../db/client.js';
 import { composePlatform } from '../composition.js';
 import { createLogger } from '../observability/logger.js';
@@ -8,6 +12,7 @@ import { destination } from 'pino';
 
 // Config is validated before serving. stdout belongs exclusively to MCP.
 async function main(): Promise<void> {
+  assertNoReviewCredential(process.env);
   const config = loadConfig(process.env);
   const logger = createLogger(config.LOG_LEVEL, destination(2));
   const database = createDatabase(
@@ -48,9 +53,17 @@ async function main(): Promise<void> {
   await server.connect(new StdioServerTransport());
 }
 
-main().catch(() => {
+main().catch((error: unknown) => {
   process.stderr.write(
-    '{"event":"mcp_startup_failed","code":"STARTUP_FAILED"}\n',
+    JSON.stringify(
+      error instanceof ReviewCredentialError
+        ? {
+            event: 'mcp_startup_failed',
+            code: error.code,
+            message: error.message,
+          }
+        : { event: 'mcp_startup_failed', code: 'STARTUP_FAILED' },
+    ) + '\n',
   );
   process.exitCode = 1;
 });

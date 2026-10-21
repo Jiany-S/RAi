@@ -50,6 +50,7 @@ missing/foreign projects share PROJECT_NOT_FOUND. No inbox OAuth, model or send 
 | Draft edit/profile change/proof reissue | Invalidate earlier proof; refuse stale/hash/version mismatch                           | tests/integration/workflows.test.ts                             |
 | Review write/race failure               | Fixed lock order, rollback, single-use decision/proof constraints                      | tests/integration/workflows.test.ts                             |
 | Demo child credential leakage           | Selected agent entry only; no dotenv reload or operator/model credentials              | tests/security/demo-environment.test.ts; demo-transport.test.ts |
+| Dotenv credential syntax                | Native parser refuses overwrite; migration preserves unrelated values                  | tests/security/local-auth.test.ts                               |
 
 Provider writes must enforce their own transactional invariants. A cancelled write can already have
 committed; inspect state before retry. Platform post-run checks cannot roll back a committed review.

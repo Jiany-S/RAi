@@ -115,7 +115,8 @@ was left running on loopback port 3000; this was a development refresh, not prod
 The synthetic pending draft was displayed in full, with version/hash/expiry, by the compiled review
 CLI in a TTY. Its exact content and hash were also shown in this chat. Jiany explicitly selected
 **Reject internally**; the assistant relayed `REJECT` to that waiting CLI. This is an assisted user
-choice, not an autonomous decision or an independent expert review.
+choice, not an autonomous decision or an independent expert review. The relayed CLI choice demonstrates the
+end-to-end review path and is not evidence that the TTY check resists an automated driver.
 
 - Project: `5b15c221-27fb-4f8d-b6f1-3b3df2c6f0aa`; draft: `2338ecad-0349-47c7-babb-acf491ade267`.
 - Content SHA-256: `10eeca8cee690a384a76769cb426654c158f397527d5042d1362cd2691acb3b9`.
