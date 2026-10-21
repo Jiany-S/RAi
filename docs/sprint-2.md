@@ -43,15 +43,15 @@ benchmarking and model optimization. Three students should finish one bounded co
 
 ## Work allocation and execution order
 
-| Issue                                                                                              | Accountable contributor   | Priority | Completion dependencies                                                     |
-| -------------------------------------------------------------------------------------------------- | ------------------------- | -------- | --------------------------------------------------------------------------- |
-| [S2-01 / #22: persistent execution and learning records](https://github.com/Jiany-S/RAi/issues/22) | Jiany — @Jiany-S          | P0       | Contract review                                                             |
-| [S2-02 / #23: researcher discovery](https://github.com/Jiany-S/RAi/issues/23)                      | Amir — @AmzBG             | P0       | Contract review                                                             |
-| [S2-03 / #24: bounded Scout and deterministic baseline](https://github.com/Jiany-S/RAi/issues/24)  | Jad — @Jadjnm             | P0       | #23; #22 for final persisted execution                                      |
-| [S2-04 / #25: REST/MCP Scout integration](https://github.com/Jiany-S/RAi/issues/25)                | Jiany — @Jiany-S          | P1       | #22, #24                                                                    |
-| [S2-05 / #26: paper-relevance evaluation foundations](https://github.com/Jiany-S/RAi/issues/26)    | Amir — @AmzBG             | P1       | Dataset access/annotation/license verification; shared manifest conventions |
-| [S2-06 / #27: RAi-Lab end-to-end evaluation](https://github.com/Jiany-S/RAi/issues/27)             | Jad — @Jadjnm             | P1       | Design early; #24 for runner, #22 for durable exports                       |
-| [S2-07 / #28: integrated demo and regression evidence](https://github.com/Jiany-S/RAi/issues/28)   | Shared; Jiany coordinates | P1       | #22–#25 for demo; #26/#27 for final sprint acceptance                       |
+| Issue                                                                                              | Accountable contributor   | Priority | Completion dependencies                                                                  |
+| -------------------------------------------------------------------------------------------------- | ------------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| [S2-01 / #22: persistent execution and learning records](https://github.com/Jiany-S/RAi/issues/22) | Jiany — @Jiany-S          | P0       | Contract review                                                                          |
+| [S2-02 / #23: researcher discovery](https://github.com/Jiany-S/RAi/issues/23)                      | Amir — @AmzBG             | P0       | Contract review                                                                          |
+| [S2-03 / #24: bounded Scout and deterministic baseline](https://github.com/Jiany-S/RAi/issues/24)  | Jad — @Jadjnm             | P0       | #23; #22 for final persisted execution                                                   |
+| [S2-04 / #25: REST/MCP Scout integration](https://github.com/Jiany-S/RAi/issues/25)                | Jiany — @Jiany-S          | P1       | #22, #24                                                                                 |
+| [S2-05 / #26: paper-relevance evaluation foundations](https://github.com/Jiany-S/RAi/issues/26)    | Amir — @AmzBG             | P1       | Dataset access/annotation/license verification; shared manifest conventions              |
+| [S2-06 / #27: RAi-Lab end-to-end evaluation](https://github.com/Jiany-S/RAi/issues/27)             | Jad — @Jadjnm             | P1       | Design early; #24 for runner, #22 for durable exports; shared evaluation contract in #26 |
+| [S2-07 / #28: integrated demo and regression evidence](https://github.com/Jiany-S/RAi/issues/28)   | Shared; Jiany coordinates | P1       | #22–#25 for demo; #26/#27 for final sprint acceptance                                    |
 
 P0 means critical-path foundation; P1 is still required for sprint completion.
 Critical path: **review contracts → #23 → #24 → #25 → #28**, with **#22 → #25** as a
@@ -59,6 +59,8 @@ parallel prerequisite. Dataset inspection (#26) and case/rubric design (#27) sta
 Amir completes #26 after #23, Jad completes #27 after #24. Use fixtures while live access is
 pending. Dataset access must not block the fixture workflow, but a missing real annotated
 benchmark remains an explicit unmet #26 acceptance item. No dates or effort claims are invented.
+The shared evaluation-contract change in #26 is independent of dataset acquisition; land it
+before #27's runner so a dataset access delay cannot block fixture Scout evaluation.
 
 ## Shared contract for implementation review
 
@@ -71,7 +73,8 @@ schemas in their assigned issues, rather than adding speculative runtime scaffol
 ### DTOs and provenance
 
 - Reuse `Project`, `SourceReference`, `paperSchema`, `untrustedTextSchema`, retrieval warnings
-  and optional measured usage in the existing contracts. Keep external text untrusted. Bound
+  and the existing optional measured per-call usage fields. Scout needs the aggregate usage
+  extension below; the single-provider `usageSchema` is not a multi-provider run record. Keep external text untrusted. Bound
   collections/strings; strict inputs reject unknown keys. Do not add a second publication DTO.
 - `Researcher`: canonical provider author ID, untrusted display name, optional ORCID, source
   references, identity status (`unverified`, `supported`, `ambiguous`, `conflicting`), candidate
@@ -95,15 +98,23 @@ schemas in their assigned issues, rather than adding speculative runtime scaffol
 
 `ResearcherProvider` supports `searchAuthors(context, query/limit)`,
 `getAuthor(context, authorId)` and `listAuthorWorks(context, authorId/since/limit)`.
-Each receives cancellation and validated limits; providers own bounded retries within the
-shared deadline. Same interfaces serve offline fixtures and explicitly selected live retrieval.
+Each receives cancellation, the remaining request-attempt allowance and validated limits;
+providers reserve an attempt through the shared budget before every outbound HTTP request,
+including pagination and retries, and report consumed attempts even on failure. SDK retries
+must be disabled or exposed to that same gate. Same interfaces serve offline fixtures and
+explicitly selected live retrieval. A provider method invocation is not necessarily one request.
 No arbitrary URL fetcher, email sender, external editor or scheduler is a Scout tool.
 
 Extend existing `WorkflowBindings` with `scout(context, project, input)` and strict output.
 Input: `projectId`, `expectedProjectVersion`, discovery `mode: offline|live`,
 `strategy: deterministic|pretrained`, recommendation limit and optional tighter budgets.
-Actor comes from `RequestContext`, never request/model fields. Prior-contact constraints come
-only from authorized project-associated evidence or explicit user facts, not guessed history.
+Actor comes from `RequestContext`, never request/model fields. A candidate's prior-contact
+constraint is `contacted`, `excluded_by_user` or `unknown`, with authorized source references
+for the first two. Explicit user exclusion wins; excluded candidates cannot be recommended.
+Contacted candidates require a visible prior-contact warning/handoff before any optional draft.
+Existing EML imports do not retain structured sender/recipient fields: neither an imported email
+nor absence of a matching email establishes correspondence with an OpenAlex person. Only an
+explicit user fact or verified project/person association can change `unknown`.
 
 Reuse `DecisionStrategy` semantics with one injected Scout model adapter returning a strictly
 validated discriminated next action: `search_authors`, `inspect_author`, `inspect_works`,
@@ -112,6 +123,27 @@ the tool allowlist, actor, budget or policy. Keep concise observable decision re
 chain of thought. Reuse the existing pretrained transport where practical without coupling core
 logic to a provider SDK or stretching the drafting-only `DraftModel` interface.
 
+| Action           | Validated arguments and operation                                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_authors` | Keyword/method fact indexes from the owned profile and `limit: 1..10`; core builds the public query and calls `searchAuthors`. No model-authored query string.                      |
+| `inspect_author` | `authorId` must occur in this run's prior discovery results; calls `getAuthor`. At most three distinct candidates can be investigated.                                              |
+| `inspect_works`  | Previously discovered and inspected `authorId`, `limit: 1..5`, `since` as an ISO date between the run's configured lower bound and its frozen `asOf` date; calls `listAuthorWorks`. |
+| `finish`         | References validated inspected candidates/evidence; cannot bypass identity/fit checks or return uninspected candidates.                                                             |
+| `abstain`        | Closed reason: `NO_CANDIDATES`, `INSUFFICIENT_EVIDENCE` or `NO_SUPPORTED_FIT`.                                                                                                      |
+| `escalate`       | Closed reason: `AMBIGUOUS_IDENTITY`, `CONFLICTING_EVIDENCE`, `STALE_EVIDENCE` or `CONTACT_CONSTRAINT`.                                                                              |
+
+The works window defaults to the five years ending on frozen `asOf` (UTC run start, or fixture
+date), bounded to at most ten years. No future date, arbitrary URL or author ID from model text
+is accepted. Provider pagination stays within the same request allowance; default inspection
+requests one page with at most five works. Missing dates stay unknown and cannot prove recency.
+
+Public-query privacy is enforced in code, as in `buildRadarQuery`: normalize terms from only
+the selected project keywords/methods, bound the query to 200 characters, and reject empty or
+out-of-scope selections. Do not expose a free-text query field to the model. Project title,
+aims, context, emails, prior-contact evidence and model-generated strings cannot enter a public
+query. #23/#24 add a privacy regression with distinct private-field sentinels and assert exact
+transport query bytes, including an injected model attempt to submit an arbitrary query.
+
 The deterministic strategy uses fixed investigation/ranking and stable ties; it shares task
 inputs and evidence with Scout. A fixed single-pass model comparator uses the same candidate
 evidence and a documented budget. Store strategy ID/version, model/provider revision, prompt
@@ -119,22 +151,86 @@ template version/hash, tool/fixture versions and sanitized configuration. Offlin
 are labeled replays; they do not demonstrate a real pretrained model's quality.
 
 Output: `runId`, project/version, mode, strategy/version, terminal state
-(`completed`, `partial`, `abstained`, `escalated`), stopping reason, ranked recommendations,
-retrieval/evidence warnings and measured/unknown usage. Existing typed errors cover invalid
-input/output, auth/ownership, stale project, cancellation, timeout and provider failure; add only
-necessary reviewed codes for budget exhaustion or durable storage failure. Failed/cancelled runs
-persist terminal status separately and must never become successful recommendations.
+(`completed`, `partial`, `abstained`, `escalated`), closed stopping reason, ranked recommendations,
+retrieval/evidence warnings and aggregate usage below. Persist these four terminal states plus
+`failed`, `cancelled`, `timed_out`, `budget_exhausted` and `stale_project`, following an initial
+`running` state. No transition can overwrite a terminal run. Budget exhaustion is a terminal
+failure with a typed `BUDGET_EXHAUSTED` error, not successful partial completion. Keep any
+investigated candidates for audit but do not return them as a fresh successful result.
+Ordinary partial output is allowed only when independently supported recommendations remain
+after incomplete retrieval; uncertainty and source warnings must remain visible.
 
-Initial server ceilings: 6 model decisions, 8 total external tool attempts including retries,
-20 discovered authors, 5 works inspected per author, 5 final recommendations, 8,000 total model
-tokens and USD 0.10 estimated model/provider spend per run. Enforce the smaller of the requested,
-server and remaining platform deadline (currently default 10 s, configured maximum 30 s).
-Bound per-call time within remaining time. Check reserved worst-case next-call usage before
-dispatch and actual usage after; if cost cannot be bounded from a configured versioned rate,
-refuse budgeted live inference. These are initial engineering limits, not calibrated quality
-thresholds. Any change belongs in the implementing PR and benchmark manifest. Stop on repeated
-no-new-evidence, adequate support, ambiguity, invalid output, cancellation or exhausted budget.
-Abstention/partial output must not present unsupported identity/fit as verified.
+Existing typed errors cover invalid input/output, auth/ownership, stale project, cancellation,
+timeout and provider failure; #22/#25 add reviewed budget/storage codes where needed. Check the
+project version atomically when committing final records and again before response dispatch.
+A change before commit produces `stale_project` with no successful recommendations. A later
+profile edit does not rewrite history: an owned historical run retains its generating version,
+but reads expose `stale: true`, no fresh recommendations/exposure/feedback can be attributed to
+the new version, and the user must rerun Scout for a current recommendation. In-flight response
+checks still reject `STALE_PROJECT`; they cannot retract an already committed historical run.
+
+### Deadlines, attempts and usage
+
+The current global default 10 s / maximum 30 s is unsuitable for a full live Scout loop.
+In #25, add a per-workflow timeout override to `createPlatform` and a validated
+`SCOUT_TIMEOUT_MS` (default 60,000, maximum 120,000). Existing operations keep their existing
+timeouts. Use synchronous REST/local MCP in Sprint 2; no background start/poll service is needed.
+Configure Scout transport/client deadlines to at least the effective run deadline plus 5 s,
+and propagate cancellation to every provider and persistence wait. Do not start Scout under
+the old global deadline. The 60 s default is a best-effort bound, not an expectation that all
+live pretrained runs complete: slow providers may exhaust it, and 120 s may be selected within
+the server cap. Report those timeouts as failures in comparisons rather than successful tasks.
+
+| Budget            | Initial server ceiling and accounting                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Discovery         | 10 returned authors; inspect at most 3 distinct candidates; at most 5 works per candidate; default/max 3 final recommendations, possibly fewer or none |
+| HTTP              | 10 outbound request attempts across all researcher tools, pages and retries                                                                            |
+| Model             | 8 invocation attempts including retries; each successful decision selects one action                                                                   |
+| Combined attempts | 18 total: one outbound HTTP request or one model invocation is one attempt, counted once in its category and the combined total                        |
+| Tokens            | 8,000 input plus output tokens summed across all model invocations, including repeated context and retries                                             |
+| Spend             | USD 0.10 per run across model and metered provider requests; reserve a conservative next-call upper bound before dispatch                              |
+
+One search plus author/works inspection of three candidates requires seven one-page HTTP
+requests. Seven action decisions plus a final `finish` fit eight model invocations. The three
+remaining HTTP attempts permit limited pagination/retries; model retries consume the model
+ceiling and may prevent full inspection. Ten discoveries are a shortlist, not ten fully
+investigated people. Ceilings are maxima, not a promise to consume every allowance or return
+three candidates. The deterministic comparator uses the same discovery/inspection limits.
+Offline tools/replays consume equivalent logical budget units while recording zero real
+network requests; neither replay latency nor synthetic usage is reported as live inference.
+
+Enforce the smallest requested/server/remaining bound before each attempt. Bound each HTTP
+request to at most 5 s and each model invocation to at most 15 s, always clipped to remaining
+run time; provider-wide retries cannot restart these clocks. A slow worst-case sequence may
+hit the run deadline before other ceilings. Clip prompt context and reserve input plus maximum
+output tokens for each invocation. Failed attempts with unknown billed usage retain their
+conservative token/cost reservation; unknown must not free the budget for another paid call.
+If reliable token/cost bounds cannot be established, refuse that live invocation. Stop on
+repeated no-new-evidence, adequate support, ambiguity, invalid output, cancellation or budget
+exhaustion. These are engineering limits; changes require a versioned contract/benchmark update.
+
+#22 owns a strict `ScoutUsageV1` extension in the shared workflow contracts, reviewed with #23/
+#24/#25. Preserve existing single-provider workflow outputs. Add `offline_replay` to the provider
+vocabulary so model replays cannot be mislabeled `pretrained`. Each attempt record has kind,
+provider/model ID where applicable, outcome, duration, retry ordinal, observed optional token/
+cost fields and provenance (`measured`, `estimated`, `unknown`, `synthetic`). A run exposes an
+array of provider/model aggregates plus totals for HTTP/model attempts and retries, known input/
+output tokens, known spend, unknown-observation counts and conservative reserved budget. Total
+retries are nonnegative and bounded by the run ceilings, not the existing per-call cap of five.
+Mixed-provider usage must never be reduced to a fictional single provider. Aggregate cost/tokens
+remain unknown when any required component is unknown; known subtotals are labeled as such.
+Keep provider-reported cost distinct from estimates and avoid double-counting the same charge.
+
+In #22/#24, load an operator-supplied JSON pricing manifest through `SCOUT_PRICING_FILE`, outside
+Git when deployment-specific. Its strict shape is `schemaVersion: 1`, `version`, `recordedAt`,
+`currency: USD`, and `rates[]`. Every rate identifies `provider`, `sourceUrl`, `effectiveAt` and
+`verifiedAt`; a pretrained rate also requires exact `modelId`, `inputUsdPerMillionTokens` and
+`outputUsdPerMillionTokens`, while a metered HTTP provider requires `requestUsdUpperBound`.
+Rates must be finite/nonnegative, unique by provider/model, applicable to the selected service
+and explicitly verified by the operator; absent, ambiguous or inapplicable rates disable paid
+live calls. Preserve manifest version/hash with every estimate and run. Bedrock's token counts
+are measured usage, not measured USD; derive the estimate from the pinned rates, and reserve
+worst-case tokens before each invocation. Actual source prices are not invented in this plan.
 
 Internal outreach drafts are optional and may be omitted to protect scope. Existing
 `reply_drafts` requires a real authorized project/email association; do not create fake emails
@@ -223,6 +319,43 @@ Report all attempts, failures, negative results and small-sample limits. Synthet
 labels do not establish research-quality usefulness. No held-out label/rationale in prompts,
 tuning, strategy fixtures or ordinary CI; changes after inspection invalidate that final test.
 
+For this twelve-case pilot, lead with per-case outcomes and counts by split/category (for example,
+supported tasks out of four holdout cases), plus factual-error and fit-rubric counts. Do not
+promote tiny-sample percentages to evidence of quality or pool development and final-test scores.
+If identity precision or ranking metrics are included, show their numerator/denominator and
+all failed/abstained attempts beside them. Freeze exactly **three independent runs per case**
+for each non-deterministic pretrained strategy before inspecting results, and one run per case
+for the deterministic baseline/replay checks. Record every run, model sampling configuration,
+seed if supported and fixed execution order; report per-case variability rather than choosing
+the best run. Missing paid-model access leaves those comparisons unmeasured, not replaced by
+replays. Extra runs or protocol changes after final-test inspection require a new evaluation
+version and a new untouched final split.
+
+CI model replays use versioned JSON Lines for **development cases only**. Each line contains
+`schemaVersion`, `caseId`, `step` (zero-based), `observationSha256`, strategy/model/prompt
+versions, the strict next-action `decision` and explicitly synthetic usage. Key by the unique
+tuple `(caseId, step, observationSha256)`; reject duplicate keys, unknown fields, missing steps,
+unused trailing decisions and version mismatches. Hash the complete model-visible observation
+with recursively sorted JSON keys, UTF-8 encoding and LF-normalized fixture strings; never
+include expected answers/rubric labels in that observation. A changed observation or missing
+key fails loudly with `OUTPUT_INVALID`; no closest-match replay or live-model fallback.
+Replay records use provider `offline_replay`, cannot claim live quality, and consume the same
+logical model/tool budgets while exposing real network requests as zero. Final-test decisions/
+labels are not committed as ordinary CI replays or provided to strategy development.
+
+### Shared evaluation-interface ownership
+
+Before either dataset or Scout runner changes shared code, Amir (#26) proposes the small common
+change to `evals/types.ts` and `evals/runners/evaluate.ts`, Jad (#27) reviews it for Scout and
+Jiany checks compatibility. Land that focused contract change first; Amir owns those shared
+edits, Jad consumes them rather than editing a conflicting copy. Remove the real-strategy
+assumption of numeric zero usage: carry optional observed usage/provenance and unknown counts,
+typed failure codes, terminal state and attempt accounting. Synthetic parity may retain
+explicitly synthetic zero usage and its existing 4/4 behavior. Preserve sanitized typed
+`ApplicationError` codes; map genuinely unknown exceptions to a safe generic code without
+leaking messages. Both runners share the agreed contract and all-attempt denominator; dataset
+annotations never become model inputs. This is planned work in #26/#27, not implemented here.
+
 ## Sprint definition of done
 
 - Reproducible fixture Scout completes Project Profile → discovery → adaptive investigation →
@@ -291,3 +424,10 @@ paid pretrained inference and a new app-image build were not rerun for this docu
 the separate historical Sprint 1 evidence remains explicitly historical. No course-specific
 submission policy was supplied. Development/planning was AI-assisted. The feature issues above
 define future acceptance; this initialization does not claim Scout or research-quality results.
+
+Review revision — 2026-10-21: addressed Jad's requested contract changes with a separate Scout
+deadline, compatible candidate/request/model ceilings, explicit action/contact/status semantics,
+multi-provider usage and pricing, code-built public queries, fixed pilot repetitions/counts and
+strict development-only replays. #22–#28 now link those implementation requirements. Shared
+evaluation edits have one owner and review order. These changes specify future implementation;
+they do not introduce Scout runtime code or assert an unrecorded reviewer approval.
