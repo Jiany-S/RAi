@@ -504,6 +504,15 @@ export function createResearcherProvider(
               warnings.add('INCOMPLETE_METADATA');
               continue;
             }
+            if (
+              !publicationDate &&
+              paper.year !== undefined &&
+              (paper.year < Number(input.since.slice(0, 4)) ||
+                paper.year > Number(input.asOf.slice(0, 4)))
+            ) {
+              warnings.add('INCOMPLETE_METADATA');
+              continue;
+            }
             if (seenIds.has(paper.id) || (paper.doi && seenDois.has(paper.doi)))
               continue;
             if (!context.budget.admitWork(input.authorId, paper.id, paper.doi))

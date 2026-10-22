@@ -113,7 +113,9 @@ timeouts and exhausted budgets always throw.
   employment. No contact details or correspondence are inferred.
 - Exact publication dates and source dates remain exact. Missing dates stay absent and
   cannot prove recency. Future/out-of-window records are excluded and warned about; they
-  cannot establish identity support. Core owns stale-evidence escalation policy.
+  cannot establish identity support. A known year strictly outside the window also
+  excludes a year-only record; boundary-year dates remain unknown. Core owns stale-evidence
+  escalation policy.
 - Expertise is an **untrusted publication-topic signal** backed by a fetched accepted
   authorship and the fetched work's topic metadata. Author profile topic lists/counts are
   unused. It is not an independently verified capability or inferred fit assessment.
@@ -189,7 +191,7 @@ example ORCIDs attached to invented people. They establish engineering behavior 
 are not real identity assertions, independent annotations or evidence of recommendation quality.
 
 Executed **2026-10-22** on Node **24.15.0**: typecheck, focused ESLint and formatting
-passed. The command above passed **142 tests in six files** (78 new researcher tests,
+passed. The command above passed **147 tests in six files** (83 new researcher tests,
 64 existing OpenAlex regressions). The offline CLI passed its process-level checks with
 seven logical attempts, zero network requests and the expected partial exit 2. `git diff
 --check` passed. Tool entry points were invoked directly through the locked `node_modules`

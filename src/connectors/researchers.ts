@@ -342,8 +342,53 @@ export class ResearcherBudget {
     return structuredClone([...this.discovered.values()]);
   }
   updateDiscovered(researcher: Researcher): void {
-    if (this.discovered.has(researcher.id))
-      this.discovered.set(researcher.id, structuredClone(researcher));
+    const previous = this.discovered.get(researcher.id);
+    if (!previous) return;
+    const inspected = this.inspected.get(researcher.id);
+    const priority = {
+      unverified: 0,
+      supported: 1,
+      ambiguous: 2,
+      conflicting: 3,
+    } as const;
+    const merge = (
+      left: Researcher['identity'],
+      right: Researcher['identity'],
+    ): Researcher['identity'] => {
+      const [stronger, other] =
+        priority[left.status] > priority[right.status]
+          ? [left, right]
+          : [right, left];
+      const candidateIds = [
+        ...new Set([
+          ...(stronger.candidateIds ?? []),
+          ...(other.candidateIds ?? []),
+        ]),
+      ].slice(0, 10);
+      return {
+        status: stronger.status,
+        reasons: [...new Set([...stronger.reasons, ...other.reasons])],
+        evidenceIds: [
+          ...new Set([...stronger.evidenceIds, ...other.evidenceIds]),
+        ].slice(0, 10),
+        ...(candidateIds.length ? { candidateIds } : {}),
+      };
+    };
+    const identity = merge(
+      inspected?.identity ?? previous.identity,
+      merge(previous.identity, researcher.identity),
+    );
+    researcher.identity = structuredClone(identity);
+    this.discovered.set(
+      researcher.id,
+      structuredClone({ ...(inspected ?? researcher), identity }),
+    );
+    // Discovery adds identity evidence, but must not replace fetched profile fields.
+    if (inspected)
+      this.inspected.set(
+        researcher.id,
+        structuredClone({ ...inspected, identity }),
+      );
   }
   inspect(id: string): void {
     this.requireDiscovered(id);

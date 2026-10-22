@@ -419,3 +419,164 @@ it('bounds the canonical URL length before constructing author provenance', asyn
   expect(result.researchers.map((item) => item.id)).toEqual([authorId]);
   expect(result.retrieval.warnings).toContain('INVALID_RECORDS');
 });
+
+it('keeps a newly discovered same-name ambiguity through works and profile refetches', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(page([work()]))
+    .mockResolvedValueOnce(Response.json(author()))
+    .mockResolvedValueOnce(page([work()]))
+    .mockResolvedValueOnce(
+      page([
+        work('W102', 'https://openalex.org/A102', {
+          authorships: [
+            {
+              author: {
+                id: 'A102',
+                display_name: 'Mira Haddad',
+                orcid: '0000-0001-5109-3700',
+              },
+            },
+          ],
+        }),
+      ]),
+    )
+    .mockResolvedValueOnce(page([work('W103')]))
+    .mockResolvedValueOnce(Response.json(author()));
+  const provider = createOpenAlexResearcherProvider({}, { fetch: request });
+  const ctx = context();
+  await provider.searchAuthors(ctx, { query: query() });
+  await provider.getAuthor(ctx, { authorId });
+  expect(
+    (await provider.listAuthorWorks(ctx, { authorId, since, asOf })).identity
+      .status,
+  ).toBe('supported');
+  const discovered = await provider.searchAuthors(ctx, { query: query() });
+  expect(discovered.researchers[0]?.identity.status).toBe('ambiguous');
+  const works = await provider.listAuthorWorks(ctx, { authorId, since, asOf });
+  expect(works.identity.status).toBe('ambiguous');
+  expect(works.identity.reasons).toContain('same_display_name');
+  expect(
+    works.identity.evidenceIds.every((id) =>
+      works.evidence.some((item) => item.id === id),
+    ),
+  ).toBe(true);
+  expect(ctx.budget.inspectedAuthor(authorId).affiliations[0]?.years).toEqual([
+    2021, 2022,
+  ]);
+  const refetched = await provider.getAuthor(ctx, { authorId });
+  expect(refetched.researcher.identity.status).toBe('ambiguous');
+});
+
+it('keeps same-ID ORCID conflict discovered after inspection through later works and profile fetches', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(page([work()]))
+    .mockResolvedValueOnce(Response.json(author()))
+    .mockResolvedValueOnce(page([work()]))
+    .mockResolvedValueOnce(
+      page([
+        work('W102', authorId, {
+          authorships: [
+            {
+              author: {
+                id: authorId,
+                display_name: 'Mira Haddad',
+                orcid: '0000-0001-5109-3700',
+              },
+            },
+          ],
+        }),
+      ]),
+    )
+    .mockResolvedValueOnce(page([work('W103')]))
+    .mockResolvedValueOnce(Response.json(author()));
+  const provider = createOpenAlexResearcherProvider({}, { fetch: request });
+  const ctx = context();
+  await provider.searchAuthors(ctx, { query: query() });
+  await provider.getAuthor(ctx, { authorId });
+  await provider.listAuthorWorks(ctx, { authorId, since, asOf });
+  const discovered = await provider.searchAuthors(ctx, { query: query() });
+  expect(discovered.researchers[0]?.identity.status).toBe('conflicting');
+  const works = await provider.listAuthorWorks(ctx, { authorId, since, asOf });
+  expect(works.identity.status).toBe('conflicting');
+  expect(works.identity.reasons).toContain('conflicting_author_record');
+  expect(ctx.budget.inspectedAuthor(authorId).affiliations[0]?.years).toEqual([
+    2021, 2022,
+  ]);
+  expect(
+    (await provider.getAuthor(ctx, { authorId })).researcher.identity.status,
+  ).toBe('conflicting');
+});
+
+it.each([2030, 2010])(
+  'does not admit or corroborate a certainly out-of-window year-only work (%d)',
+  async (year) => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(page([work()]))
+      .mockResolvedValueOnce(Response.json(author()))
+      .mockResolvedValueOnce(
+        page([
+          work('W303', authorId, {
+            publication_date: null,
+            publication_year: year,
+          }),
+        ]),
+      );
+    const provider = createOpenAlexResearcherProvider({}, { fetch: request });
+    const ctx = context();
+    await provider.searchAuthors(ctx, { query: query() });
+    await provider.getAuthor(ctx, { authorId });
+    const result = await provider.listAuthorWorks(ctx, {
+      authorId,
+      since,
+      asOf,
+    });
+    expect(result.works).toEqual([]);
+    expect(result.publicationDates).toEqual({});
+    expect(result.identity.status).toBe('unverified');
+    expect(result.retrieval.warnings).toContain('INCOMPLETE_METADATA');
+  },
+);
+
+it('retains fetched ORCID after an identifier-poor rediscovery and detects later contradictory byline', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(page([work()]))
+    .mockResolvedValueOnce(Response.json(author()))
+    .mockResolvedValueOnce(
+      page([
+        work('W102', authorId, {
+          authorships: [
+            { author: { id: authorId, display_name: 'Mira Haddad' } },
+          ],
+        }),
+      ]),
+    )
+    .mockResolvedValueOnce(
+      page([
+        work('W103', authorId, {
+          authorships: [
+            {
+              author: {
+                id: authorId,
+                display_name: 'Mira Haddad',
+                orcid: '0000-0001-5109-3700',
+              },
+            },
+          ],
+        }),
+      ]),
+    );
+  const provider = createOpenAlexResearcherProvider({}, { fetch: request });
+  const ctx = context();
+  await provider.searchAuthors(ctx, { query: query() });
+  await provider.getAuthor(ctx, { authorId });
+  await provider.searchAuthors(ctx, { query: query() });
+  expect(ctx.budget.discoveredAuthor(authorId).orcid).toBe(
+    '0000-0002-1825-0097',
+  );
+  const result = await provider.searchAuthors(ctx, { query: query() });
+  expect(result.researchers[0]?.identity.status).toBe('conflicting');
+});
