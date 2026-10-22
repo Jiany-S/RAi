@@ -1,9 +1,15 @@
-import type { DecisionStrategy } from '../../src/decisioning/types.js';
+import type { EvaluationStrategy } from '../types.js';
 
 /** Tests evaluation plumbing only; not a paper/email/collaborator baseline. */
-export const syntheticParity: DecisionStrategy<number, 'even' | 'odd'> = {
+export const syntheticParity: EvaluationStrategy<number, 'even' | 'odd'> = {
   id: 'synthetic-parity',
   version: '1',
+  observeEvaluation: () => ({
+    schemaVersion: 1,
+    mode: 'synthetic',
+    attemptsComplete: true,
+    attempts: [],
+  }),
   async decide(input, context) {
     context.signal.throwIfAborted();
     if (!Number.isSafeInteger(input))
