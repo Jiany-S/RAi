@@ -82,7 +82,10 @@ it.each([
 });
 
 it('accepts a minimal researcher and rejects unknown keys and bad IDs', () => {
-  const base = researcher('A9000000000001', 'Synthetic Researcher One');
+  const base = researcher(
+    'https://openalex.org/A9000000000001',
+    'Synthetic Researcher One',
+  );
   expect(researcherSchema.safeParse(base).success).toBe(true);
   expect(researcherSchema.safeParse({ ...base, email: 'x@y.z' }).success).toBe(
     false,
@@ -108,7 +111,7 @@ it('accepts a minimal researcher and rejects unknown keys and bad IDs', () => {
 });
 
 it('bounds researcher collections', () => {
-  const base = researcher('A1', 'x');
+  const base = researcher('https://openalex.org/A1', 'x');
   expect(
     researcherSchema.safeParse({
       ...base,
@@ -130,7 +133,7 @@ it('bounds researcher collections', () => {
 });
 
 it('keeps display names untrusted', () => {
-  const base = researcher('A1', 'x');
+  const base = researcher('https://openalex.org/A1', 'x');
   expect(
     researcherSchema.safeParse({
       ...base,
@@ -140,10 +143,12 @@ it('keeps display names untrusted', () => {
 });
 
 it('validates author works, including the five-work bound and counters', () => {
-  const works = authorWorks('A1', [{ id: 'W1', title: 'a' }]);
+  const works = authorWorks('https://openalex.org/A1', [
+    { id: 'W1', title: 'a' },
+  ]);
   expect(authorWorksSchema.safeParse(works).success).toBe(true);
   const six = authorWorks(
-    'A1',
+    'https://openalex.org/A1',
     Array.from({ length: 6 }, (_, i) => ({ id: `W${i}`, title: 't' })),
   );
   expect(authorWorksSchema.safeParse(six).success).toBe(false);
@@ -168,7 +173,7 @@ const evidence = {
   id: 'EV-1',
   kind: 'retrieved_claim',
   claim: { trust: 'untrusted', text: 'claim', source: 'test' },
-  authorIds: ['A1'],
+  authorIds: ['https://openalex.org/A1'],
   workIds: ['W1'],
   source,
   observedAt: '2026-10-21T00:00:00Z',
@@ -196,7 +201,7 @@ it('validates evidence and rejects unknown kinds, bad hashes and trusted claims'
 
 const recommendation = {
   id: 'R-1',
-  researcherId: 'A1',
+  researcherId: 'https://openalex.org/A1',
   rank: 1,
   score: 1.5,
   fit: { class: 'complementary', topicSimilarity: 0.5, complementarity: 1 },
@@ -234,5 +239,41 @@ it('validates recommendations: at most three ranks, evidence required, closed un
   expect(
     recommendationSchema.safeParse({ ...recommendation, score: Infinity })
       .success,
+  ).toBe(false);
+});
+
+it('keeps affiliation source dates and bounded source years distinct from observation', () => {
+  const affiliation = {
+    name: {
+      trust: 'untrusted' as const,
+      text: 'Synthetic Lab',
+      source: 'test',
+    },
+    observedOn: '2026-10-21',
+    evidenceId: 'E1',
+    years: [2010, 2025],
+  };
+  const base = researcher('https://openalex.org/A1', 'Synthetic One', {
+    affiliations: [affiliation],
+  });
+  expect(researcherSchema.safeParse(base).success).toBe(true);
+  expect(
+    researcherSchema.safeParse({
+      ...base,
+      affiliations: [{ ...affiliation, sourceDate: '2010-02-01' }],
+    }).success,
+  ).toBe(true);
+  for (const years of [[-1], [0], [1.5], [10000], Array(101).fill(2025)])
+    expect(
+      researcherSchema.safeParse({
+        ...base,
+        affiliations: [{ ...affiliation, years }],
+      }).success,
+    ).toBe(false);
+  expect(
+    researcherSchema.safeParse({
+      ...base,
+      affiliations: [{ ...affiliation, sourceDate: '2025-02-30' }],
+    }).success,
   ).toBe(false);
 });

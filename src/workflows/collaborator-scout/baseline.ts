@@ -7,23 +7,22 @@
  * It makes no model calls, takes time only from the injected clock inside the ledger, and checks the
  * abort signal between every step. It is a comparator, not an "agentic" strategy.
  */
+import {
+  ResearcherBudgetError,
+  type ResearcherProvider,
+} from '../../connectors/researchers.js';
+import { createResearcherScoutTools, mergeResearcher } from './provider.js';
+import { searchResult, detailResult, worksResult } from './results.js';
+import { withRunDeadline, raceSignal, abortError } from './runtime.js';
 import { ApplicationError } from '../../domain/errors.js';
 import type { Project } from '../../domain/project-profile/contracts.js';
-import {
-  assessFit,
-  assessIdentity,
-  assessStaleness,
-  resolvePriorContact,
-  type UserContactFact,
-} from './assess.js';
+import type { UserContactFact } from './assess.js';
 import {
   terminalFor,
   type BudgetLedger,
   type UsageSnapshot,
 } from './budget.js';
 import {
-  authorWorksSchema,
-  researcherSchema,
   type AbstainReason,
   type AuthorWorks,
   type ConsideredCandidate,
@@ -34,11 +33,12 @@ import {
   type RunStatus,
   type StopReason,
 } from './contracts.js';
+import { buildInspectedCandidate } from './candidate.js';
 import { workWindow } from './dates.js';
 import { decide, type InspectedCandidate } from './decide.js';
 import { createEvidenceStore } from './evidence.js';
 import { buildAuthorQuery } from './query.js';
-import { AttemptRefused, type ScoutTools } from './tools.js';
+import { AttemptRefused, boundScoutTools, type ScoutTools } from './tools.js';
 
 export const DETERMINISTIC_STRATEGY = {
   id: 'scout-deterministic',
@@ -59,11 +59,13 @@ export interface ScoutRunResult {
   readonly evidence: readonly Evidence[];
   readonly warnings: readonly string[];
   readonly usage: UsageSnapshot;
+  readonly providerCalls?: ScoutTools['providerCalls'];
 }
 
 export interface BaselineInput {
   readonly project: Project;
-  readonly tools: ScoutTools;
+  readonly tools?: ScoutTools;
+  readonly provider?: ResearcherProvider;
   readonly ledger: BudgetLedger;
   /** Frozen run date (UTC run start or fixture date) as YYYY-MM-DD, and its ISO timestamp. */
   readonly asOf: string;
@@ -78,22 +80,7 @@ export function raceAbort<T>(
   promise: Promise<T>,
   signal: AbortSignal,
 ): Promise<T> {
-  if (signal.aborted)
-    return Promise.reject(new ApplicationError('OPERATION_CANCELLED'));
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(new ApplicationError('OPERATION_CANCELLED'));
-    signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(error);
-      },
-    );
-  });
+  return raceSignal(promise, signal);
 }
 
 type StepFailure =
@@ -112,6 +99,16 @@ export function classifyFailure(
   signal: AbortSignal,
 ): StepFailure {
   if (
+    (signal.aborted && abortError(signal).code === 'OPERATION_TIMEOUT') ||
+    (error instanceof ApplicationError && error.code === 'OPERATION_TIMEOUT')
+  )
+    return {
+      kind: 'terminal',
+      status: 'timed_out',
+      stopReason: 'timed_out',
+      errorCode: 'OPERATION_TIMEOUT',
+    };
+  if (
     signal.aborted ||
     (error instanceof ApplicationError && error.code === 'OPERATION_CANCELLED')
   )
@@ -122,7 +119,11 @@ export function classifyFailure(
       errorCode: 'OPERATION_CANCELLED',
     };
   const refusal = ledger.snapshot().firstRefusal;
-  if (error instanceof AttemptRefused || refusal) {
+  if (
+    error instanceof AttemptRefused ||
+    error instanceof ResearcherBudgetError ||
+    refusal
+  ) {
     const status = terminalFor(refusal ?? 'HTTP_ATTEMPTS');
     return {
       kind: 'terminal',
@@ -141,6 +142,13 @@ export function classifyFailure(
             : 'BUDGET_EXHAUSTED',
     };
   }
+  if (error instanceof ApplicationError && error.code === 'OUTPUT_INVALID')
+    return {
+      kind: 'terminal',
+      status: 'failed',
+      stopReason: 'tool_failure',
+      errorCode: 'OUTPUT_INVALID',
+    };
   if (error instanceof ApplicationError && error.code === 'OPERATION_TIMEOUT')
     return {
       kind: 'terminal',
@@ -158,11 +166,46 @@ export function classifyFailure(
 export function runDeterministicBaseline(
   input: BaselineInput,
 ): Promise<ScoutRunResult> {
-  return runBaseline(input);
+  return withRunDeadline(input.signal, input.ledger, async (signal) => {
+    try {
+      return await runBaseline({ ...input, signal });
+    } catch (error) {
+      const failure = classifyFailure(error, input.ledger, signal);
+      return {
+        strategy: DETERMINISTIC_STRATEGY,
+        status: failure.kind === 'terminal' ? failure.status : 'failed',
+        stopReason:
+          failure.kind === 'terminal' ? failure.stopReason : 'tool_failure',
+        errorCode:
+          failure.kind === 'terminal' ? failure.errorCode : failure.code,
+        recommendations: [],
+        considered: [],
+        evidence: [],
+        warnings: [],
+        usage: input.ledger.snapshot(),
+      };
+    }
+  });
 }
 
 async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
-  const { project, tools, ledger, signal } = input;
+  const { project, ledger, signal } = input;
+  if (Boolean(input.tools) === Boolean(input.provider))
+    throw new ApplicationError('INVALID_INPUT');
+  const tools = boundScoutTools(
+    input.tools ??
+      createResearcherScoutTools({
+        provider: input.provider!,
+        project,
+        ledger,
+        asOf: input.asOf,
+        since: workWindow(input.asOf).start,
+        signal,
+      }),
+    ledger,
+  );
+  const warnings = new Set<string>();
+  let incomplete = false;
   const store = createEvidenceStore();
   const window = workWindow(input.asOf);
   const discovered: Researcher[] = [];
@@ -171,6 +214,25 @@ async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
   const contact = input.userContactFacts ?? [];
   const toolContext = { signal };
   const gate = ledger.httpGate();
+
+  const buildCandidate = (
+    researcher: Researcher,
+    works: AuthorWorks | undefined,
+    isIncomplete: boolean,
+    toolFailed: boolean,
+  ): InspectedCandidate =>
+    buildInspectedCandidate({
+      project,
+      researcher,
+      works,
+      others: discovered,
+      store,
+      window,
+      contact,
+      observedAt: input.observedAt,
+      incomplete: isIncomplete,
+      toolFailed,
+    });
 
   const finish = (
     status: Exclude<RunStatus, 'running'>,
@@ -195,8 +257,11 @@ async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
         : [],
     considered: extra.considered ?? considered,
     evidence: store.list(),
-    warnings: extra.warnings ?? [],
+    warnings: [...new Set([...warnings, ...(extra.warnings ?? [])])],
     usage: ledger.snapshot(),
+    ...(tools.providerCalls
+      ? { providerCalls: structuredClone(tools.providerCalls) }
+      : {}),
   });
   const failed = (failure: StepFailure & { kind: 'terminal' }) =>
     finish(failure.status, failure.stopReason, {
@@ -224,9 +289,11 @@ async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
   try {
     signal.throwIfAborted();
   } catch {
-    return finish('cancelled', 'cancelled', {
-      errorCode: 'OPERATION_CANCELLED',
-    });
+    return failed(
+      classifyFailure(abortError(signal), ledger, signal) as StepFailure & {
+        kind: 'terminal';
+      },
+    );
   }
 
   // 1. One search using every keyword and method (the query builder bounds and normalizes it).
@@ -242,16 +309,15 @@ async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
         query: query.query,
         limit: ledger.limits.returnedAuthors,
         gate,
+        keywordIndexes: project.keywords.map((_, i) => i),
+        methodIndexes: project.methods.map((_, i) => i),
       }),
       signal,
     );
-    const seen = new Set<string>();
-    for (const raw of found.authors) {
-      const parsed = researcherSchema.safeParse(raw);
-      if (!parsed.success || seen.has(parsed.data.id)) continue;
-      seen.add(parsed.data.id);
-      discovered.push(parsed.data);
-    }
+    const checked = searchResult(found, store);
+    incomplete ||= checked.retrieval.status === 'partial';
+    checked.retrieval.warnings.forEach((warning) => warnings.add(warning));
+    discovered.push(...checked.authors);
     discovered.splice(ledger.admitAuthors(discovered.length));
   } catch (error) {
     const failure = classifyFailure(error, ledger, signal);
@@ -261,7 +327,6 @@ async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
   }
 
   // 2. Fixed investigation: author detail and one page of works for the first three authors.
-  let incomplete = false;
   for (const candidate of discovered.slice(
     0,
     ledger.limits.inspectedCandidates,
@@ -276,10 +341,10 @@ async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
         tools.getAuthor(toolContext, { authorId: candidate.id, gate }),
         signal,
       );
-      const parsed = researcherSchema.safeParse(detail.author);
-      if (parsed.success && parsed.data.id === candidate.id)
-        researcher = parsed.data;
-      else throw new ApplicationError('OUTPUT_INVALID');
+      const parsed = detailResult(detail, candidate.id, store);
+      researcher = mergeResearcher(candidate, parsed.author);
+      incomplete ||= parsed.retrieval.status === 'partial';
+      parsed.retrieval.warnings.forEach((warning) => warnings.add(warning));
       signal.throwIfAborted();
       const result = await raceAbort(
         tools.listAuthorWorks(toolContext, {
@@ -290,21 +355,27 @@ async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
         }),
         signal,
       );
-      const checked = authorWorksSchema.safeParse(result);
-      if (!checked.success || checked.data.authorId !== candidate.id)
-        throw new ApplicationError('OUTPUT_INVALID');
-      works = checked.data;
-      if (!ledger.reserveWorks(candidate.id, works.works.length).ok)
-        works = {
-          ...works,
-          works: works.works.slice(0, ledger.limits.worksPerCandidate),
-        };
+      const checked = worksResult(result, researcher, store);
+      works = checked.works;
+      researcher = checked.researcher;
+      checked.works.retrieval.warnings.forEach((warning) =>
+        warnings.add(warning),
+      );
+      if (
+        works.works.length &&
+        !ledger.reserveWorks(candidate.id, works.works.length).ok
+      )
+        throw new AttemptRefused();
     } catch (error) {
       const failure = classifyFailure(error, ledger, signal);
       if (failure.kind === 'terminal') {
         inspected.push(buildCandidate(researcher, works, true, true));
         return failed(failure);
       }
+      if (failure.code === 'OUTPUT_INVALID')
+        return finish('failed', 'tool_failure', {
+          errorCode: 'OUTPUT_INVALID',
+        });
       toolFailed = true;
     }
     if (works?.retrieval.status === 'partial') incomplete = true;
@@ -317,87 +388,6 @@ async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
         toolFailed,
       ),
     );
-  }
-
-  function buildCandidate(
-    researcher: Researcher,
-    works: AuthorWorks | undefined,
-    isIncomplete: boolean,
-    toolFailed: boolean,
-  ): InspectedCandidate {
-    const identity = assessIdentity({ researcher, works, others: discovered });
-    const owned = (works?.works ?? []).filter((w) =>
-      w.authorIds.includes(researcher.id),
-    );
-    const workEvidence = owned.map((w) =>
-      store.add({
-        kind: 'retrieved_claim',
-        claim: `Work ${w.paper.id} is listed with authorship ${w.authorIds.join(', ')}.`,
-        authorIds: w.authorIds,
-        workIds: [w.paper.id],
-        source: w.paper.sources[0]!,
-        observedAt: input.observedAt,
-        ...(w.publicationDate ? { sourceDate: w.publicationDate } : {}),
-      }),
-    );
-    for (const a of researcher.affiliations)
-      store.add({
-        kind: 'retrieved_claim',
-        claim: `${researcher.displayName.text} was recorded at ${a.name.text} on ${a.observedOn}.`,
-        authorIds: [researcher.id],
-        source: researcher.sources[0]!,
-        observedAt: input.observedAt,
-        sourceDate: a.observedOn,
-        subject: {
-          key: `affiliation:${researcher.id}:${a.observedOn.slice(0, 7)}`,
-          value: a.name.text,
-        },
-      });
-    const base = workEvidence.map((e) => e.id);
-    const identityEvidence = store.add({
-      kind: 'identity_assessment',
-      claim: `Identity ${identity.status} for ${researcher.id}: ${identity.reasons.join(', ') || 'no flags'}.`,
-      authorIds: [researcher.id],
-      source: researcher.sources[0]!,
-      observedAt: input.observedAt,
-      derivedFrom: base,
-    });
-    const fit = assessFit({ project, works: owned });
-    const fitEvidence =
-      base.length > 0 && fit.class !== 'unsupported'
-        ? store.add({
-            kind: 'inferred_fit',
-            claim: `Fit ${fit.class} for ${researcher.id}: topic ${fit.matchedTopicTerms.join(' ') || '-'}; capability ${fit.matchedCapabilityTerms.join(' ') || '-'}.`,
-            authorIds: [researcher.id],
-            source: researcher.sources[0]!,
-            observedAt: input.observedAt,
-            derivedFrom: base,
-          })
-        : undefined;
-    const contradicted = store
-      .contradictions()
-      .some((group) =>
-        group.evidenceIds.some((id) => store.concerns(id, researcher.id)),
-      );
-    return {
-      researcher,
-      identity,
-      fit,
-      staleness: assessStaleness({
-        affiliations: researcher.affiliations,
-        works: owned.map((w) =>
-          w.publicationDate ? { publicationDate: w.publicationDate } : {},
-        ),
-        window,
-      }),
-      prior: resolvePriorContact(contact, researcher),
-      incomplete: isIncomplete,
-      toolFailed,
-      identityEvidenceId: identityEvidence.id,
-      ...(fitEvidence ? { fitEvidenceId: fitEvidence.id } : {}),
-      workEvidenceIds: base,
-      contradicted,
-    };
   }
 
   // 3. Rank and choose the terminal outcome with the shared logic.

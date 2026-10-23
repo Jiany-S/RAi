@@ -1,10 +1,10 @@
 /**
  * LOCAL Scout types for issue #24 (S2-03).
  *
- * These schemas are provisional. They will be reconciled with:
- *  - #23 (Amir): the `ResearcherProvider` interface and the `Researcher` / `AuthorWorks` / `Evidence`
- *    shapes it returns, and the offline fixtures;
- *  - #22 (Jiany): `ScoutUsageV1`, the `offline_replay` provider value and the persisted run record.
+ * The strict public researcher boundary is consumed by `provider.ts`. This local projection also
+ * accepts run-local evidence references and optional exact source dates for injected development
+ * tools; it preserves every provider field used by the core. Canonical author IDs are shared.
+ * Reconcile the aggregate usage snapshot with #22's `ScoutUsageV1` and persisted run record.
  * Nothing here edits `src/workflows/contracts.ts`; shared names are imported from it unchanged.
  * Vocabulary follows `docs/sprint-2.md`.
  */
@@ -13,8 +13,10 @@ import {
   paperSchema,
   retrievalStatusSchema,
   untrustedTextSchema,
+  usageSchema,
 } from '../contracts.js';
 import { sourceSchema } from '../../domain/project-profile/contracts.js';
+import { authorIdSchema as canonicalAuthorIdSchema } from '../../connectors/researchers.js';
 
 /** Initial server ceilings from docs/sprint-2.md ("Deadlines, attempts and usage"). */
 export const SCOUT_CEILINGS = {
@@ -125,8 +127,7 @@ export const priorContactSchema = z
 export type PriorContact = z.infer<typeof priorContactSchema>;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const idText = z.string().regex(/^[A-Za-z0-9_.:-]{1,64}$/);
-export const authorIdSchema = idText;
+export const authorIdSchema = canonicalAuthorIdSchema;
 export const evidenceIdSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/);
 export const orcidSchema = z.string().regex(/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/);
 
@@ -144,6 +145,7 @@ export const IDENTITY_REASONS = [
   'orcid_mismatch_between_record_and_works',
   'overlapping_affiliations',
   'author_work_mismatch',
+  'conflicting_author_record',
 ] as const;
 export const identityReasonSchema = z.enum(IDENTITY_REASONS);
 export type IdentityReason = z.infer<typeof identityReasonSchema>;
@@ -164,7 +166,12 @@ export const researcherSchema = z.strictObject({
     .array(
       z.strictObject({
         name: untrustedTextSchema,
+        /** Retrieval date; never used as the affiliation's source date. */
         observedOn: isoDate,
+        institutionId: z.string().max(256).optional(),
+        sourceDate: z.iso.date().optional(),
+        /** Provider source years, retained without inventing exact dates. */
+        years: z.array(z.number().int().min(1).max(9999)).max(100).optional(),
         evidenceId: evidenceIdSchema,
       }),
     )
@@ -173,7 +180,7 @@ export const researcherSchema = z.strictObject({
   expertise: z
     .array(
       z.strictObject({
-        topic: z.string().trim().min(1).max(100),
+        topic: untrustedTextSchema,
         evidenceIds: z.array(evidenceIdSchema).max(10),
       }),
     )
@@ -190,7 +197,7 @@ export const authorWorksSchema = z.strictObject({
     .array(
       z.strictObject({
         paper: paperSchema,
-        authorIds: z.array(authorIdSchema).min(1).max(100),
+        authorIds: z.array(authorIdSchema).min(1).max(1000),
         publicationDate: isoDate.optional(),
         /** Optional ORCIDs the provider reports for authors of this work, keyed by author ID. */
         authorOrcids: z.record(authorIdSchema, orcidSchema).optional(),
@@ -200,9 +207,23 @@ export const authorWorksSchema = z.strictObject({
   retrieval: retrievalStatusSchema,
   attempts: z.strictObject({
     http: z.number().int().min(0).max(SCOUT_CEILINGS.httpAttempts),
+    networkRequests: z
+      .number()
+      .int()
+      .min(0)
+      .max(SCOUT_CEILINGS.httpAttempts)
+      .optional(),
     retries: z.number().int().min(0).max(SCOUT_CEILINGS.httpAttempts),
     pages: z.number().int().min(0).max(SCOUT_CEILINGS.httpAttempts),
   }),
+  evidence: z
+    .array(z.lazy(() => evidenceSchema))
+    .max(100)
+    .optional(),
+  identity: researcherSchema.shape.identity.optional(),
+  expertise: researcherSchema.shape.expertise.optional(),
+  publicationDates: z.record(z.string(), z.iso.date()).optional(),
+  usage: usageSchema.optional(),
 });
 export type AuthorWorks = z.infer<typeof authorWorksSchema>;
 

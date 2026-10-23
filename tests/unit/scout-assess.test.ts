@@ -22,10 +22,12 @@ const orcid2 = '0000-0000-9000-0002';
 const window = workWindow('2026-10-21');
 
 it('supports an identity only with an ORCID and works that list the author', () => {
-  const r = researcher('A1', 'Synthetic Researcher One', { orcid: orcid1 });
+  const r = researcher('https://openalex.org/A1', 'Synthetic Researcher One', {
+    orcid: orcid1,
+  });
   const result = assessIdentity({
     researcher: r,
-    works: authorWorks('A1', [
+    works: authorWorks('https://openalex.org/A1', [
       { id: 'W1', title: 'a' },
       { id: 'W2', title: 'b' },
     ]),
@@ -40,36 +42,49 @@ it('supports an identity only with an ORCID and works that list the author', () 
 });
 
 it('stays unverified without an ORCID or without matched works, whatever the name says', () => {
-  const noOrcid = researcher('A1', 'Synthetic Researcher One');
+  const noOrcid = researcher(
+    'https://openalex.org/A1',
+    'Synthetic Researcher One',
+  );
   expect(
     assessIdentity({
       researcher: noOrcid,
-      works: authorWorks('A1', [{ id: 'W1', title: 'a' }]),
+      works: authorWorks('https://openalex.org/A1', [{ id: 'W1', title: 'a' }]),
       others: [],
     }).status,
   ).toBe('unverified');
-  const noWorks = researcher('A1', 'Synthetic Researcher One', {
-    orcid: orcid1,
-  });
+  const noWorks = researcher(
+    'https://openalex.org/A1',
+    'Synthetic Researcher One',
+    {
+      orcid: orcid1,
+    },
+  );
   expect(assessIdentity({ researcher: noWorks, others: [] }).status).toBe(
     'unverified',
   );
   expect(
     assessIdentity({
       researcher: noWorks,
-      works: authorWorks('A1', []),
+      works: authorWorks('https://openalex.org/A1', []),
       others: [],
     }).status,
   ).toBe('unverified');
 });
 
 it('excludes works that do not list the author and reports the mismatch', () => {
-  const r = researcher('A1', 'Synthetic Researcher One', { orcid: orcid1 });
+  const r = researcher('https://openalex.org/A1', 'Synthetic Researcher One', {
+    orcid: orcid1,
+  });
   const result = assessIdentity({
     researcher: r,
-    works: authorWorks('A1', [
+    works: authorWorks('https://openalex.org/A1', [
       { id: 'W1', title: 'mine' },
-      { id: 'W2', title: 'someone else', authorIds: ['A2'] },
+      {
+        id: 'W2',
+        title: 'someone else',
+        authorIds: ['https://openalex.org/A2'],
+      },
     ]),
     others: [],
   });
@@ -80,25 +95,39 @@ it('excludes works that do not list the author and reports the mismatch', () => 
 });
 
 it('never merges same-name people: it flags them and leaves each to its own ORCID and works', () => {
-  const a = researcher('A1', 'Synthetic Researcher Jun Calder', {
-    orcid: orcid1,
-  });
-  const b = researcher('A2', 'synthetic researcher JUN  calder', {
-    orcid: orcid2,
-  });
-  const c = researcher('A3', 'Synthetic Researcher Jun Calder');
+  const a = researcher(
+    'https://openalex.org/A1',
+    'Synthetic Researcher Jun Calder',
+    {
+      orcid: orcid1,
+    },
+  );
+  const b = researcher(
+    'https://openalex.org/A2',
+    'synthetic researcher JUN  calder',
+    {
+      orcid: orcid2,
+    },
+  );
+  const c = researcher(
+    'https://openalex.org/A3',
+    'Synthetic Researcher Jun Calder',
+  );
   const withWorks = assessIdentity({
     researcher: a,
-    works: authorWorks('A1', [{ id: 'W1', title: 'x' }]),
+    works: authorWorks('https://openalex.org/A1', [{ id: 'W1', title: 'x' }]),
     others: [a, b, c],
   });
   expect(withWorks.status).toBe('supported');
-  expect([...withWorks.sameNameIds].sort()).toEqual(['A2', 'A3']);
+  expect([...withWorks.sameNameIds].sort()).toEqual([
+    'https://openalex.org/A2',
+    'https://openalex.org/A3',
+  ]);
   expect(withWorks.uncertainty).toEqual(['same_display_name_ambiguity']);
   // The record with no ORCID cannot be verified by its name and is ambiguous, not merged into A1.
   const unverifiable = assessIdentity({
     researcher: c,
-    works: authorWorks('A3', [{ id: 'W9', title: 'y' }]),
+    works: authorWorks('https://openalex.org/A3', [{ id: 'W9', title: 'y' }]),
     others: [a, b, c],
   });
   expect(unverifiable.status).toBe('ambiguous');
@@ -109,11 +138,17 @@ it('never merges same-name people: it flags them and leaves each to its own ORCI
 });
 
 it('reports a conflict when the provider lists another ORCID for the author on a work', () => {
-  const r = researcher('A1', 'Synthetic Researcher One', { orcid: orcid1 });
+  const r = researcher('https://openalex.org/A1', 'Synthetic Researcher One', {
+    orcid: orcid1,
+  });
   const result = assessIdentity({
     researcher: r,
-    works: authorWorks('A1', [
-      { id: 'W1', title: 'a', authorOrcids: { A1: orcid2 } },
+    works: authorWorks('https://openalex.org/A1', [
+      {
+        id: 'W1',
+        title: 'a',
+        authorOrcids: { 'https://openalex.org/A1': orcid2 },
+      },
     ]),
     others: [],
   });
@@ -121,30 +156,58 @@ it('reports a conflict when the provider lists another ORCID for the author on a
   expect(result.reasons).toContain('orcid_mismatch_between_record_and_works');
 });
 
-it('reports a conflict when a work also lists a same-name record with a different ORCID', () => {
-  const a = researcher('A1', 'Synthetic Researcher Sana Whitlow', {
-    orcid: orcid1,
-  });
-  const b = researcher('A2', 'Synthetic Researcher Sana Whitlow', {
-    orcid: orcid2,
-  });
+it('supports distinct same-name coauthors with their own ORCIDs and keeps name uncertainty', () => {
+  const a = researcher(
+    'https://openalex.org/A1',
+    'Synthetic Researcher Sana Whitlow',
+    {
+      orcid: orcid1,
+    },
+  );
+  const b = researcher(
+    'https://openalex.org/A2',
+    'Synthetic Researcher Sana Whitlow',
+    {
+      orcid: orcid2,
+    },
+  );
   const result = assessIdentity({
     researcher: a,
-    works: authorWorks('A1', [
-      { id: 'W1', title: 'shared', authorIds: ['A1', 'A2'] },
+    works: authorWorks('https://openalex.org/A1', [
+      {
+        id: 'W1',
+        title: 'shared',
+        authorIds: ['https://openalex.org/A1', 'https://openalex.org/A2'],
+        authorOrcids: {
+          'https://openalex.org/A1': orcid1,
+          'https://openalex.org/A2': orcid2,
+        },
+      },
     ]),
     others: [a, b],
   });
-  expect(result.status).toBe('conflicting');
+  expect(result.status).toBe('supported');
+  expect(result.uncertainty).toEqual(['same_display_name_ambiguity']);
+  expect(result.reasons).not.toContain(
+    'orcid_mismatch_between_record_and_works',
+  );
   // A different person with a different name on the same work is not a conflict.
-  const co = researcher('A3', 'Synthetic Researcher Other Person', {
-    orcid: orcid2,
-  });
+  const co = researcher(
+    'https://openalex.org/A3',
+    'Synthetic Researcher Other Person',
+    {
+      orcid: orcid2,
+    },
+  );
   expect(
     assessIdentity({
       researcher: a,
-      works: authorWorks('A1', [
-        { id: 'W1', title: 't', authorIds: ['A1', 'A3'] },
+      works: authorWorks('https://openalex.org/A1', [
+        {
+          id: 'W1',
+          title: 't',
+          authorIds: ['https://openalex.org/A1', 'https://openalex.org/A3'],
+        },
       ]),
       others: [a, co],
     }).status,
@@ -152,25 +215,27 @@ it('reports a conflict when a work also lists a same-name record with a differen
 });
 
 it('honours a provider-reported conflict and flags overlapping affiliations', () => {
-  const r = researcher('A1', 'x', {
+  const r = researcher('https://openalex.org/A1', 'x', {
     orcid: orcid1,
     identity: { status: 'conflicting', evidenceIds: [] },
     affiliations: [
       {
         name: { trust: 'untrusted', text: 'Inst X', source: 't' },
-        observedOn: '2025-08-01',
+        observedOn: '2026-10-21',
+        sourceDate: '2025-08-01',
         evidenceId: 'E1',
       },
       {
         name: { trust: 'untrusted', text: 'Inst Y', source: 't' },
-        observedOn: '2025-08-15',
+        observedOn: '2026-10-21',
+        sourceDate: '2025-08-15',
         evidenceId: 'E2',
       },
     ],
   });
   const result = assessIdentity({
     researcher: r,
-    works: authorWorks('A1', [{ id: 'W1', title: 'a' }]),
+    works: authorWorks('https://openalex.org/A1', [{ id: 'W1', title: 'a' }]),
     others: [],
   });
   expect(result.status).toBe('conflicting');
@@ -293,7 +358,7 @@ it('treats a lone commentary work as weak topical evidence', () => {
 
 it('finds stale-only evidence when everything dated is before the window', () => {
   const result = assessStaleness({
-    affiliations: [{ observedOn: '2012-10-01' }],
+    affiliations: [{ observedOn: '2026-10-21', years: [2012] }],
     works: [
       { publicationDate: '2012-05-05' },
       { publicationDate: '2011-09-09' },
@@ -332,7 +397,7 @@ it('is not stale-only when any dated evidence is inside the window, including th
   ).toBe(true);
   expect(
     assessStaleness({
-      affiliations: [{ observedOn: '2013-01-01' }],
+      affiliations: [{ observedOn: '2026-10-21', years: [2013] }],
       works: [{ publicationDate: '2025-01-01' }],
       window,
     }).staleOnly,
@@ -383,27 +448,47 @@ const contacted: UserContactFact = {
 };
 
 it('defaults prior contact to unknown and never invents "not contacted"', () => {
-  expect(resolvePriorContact([], { id: 'A1', orcid: orcid1 })).toEqual({
+  expect(
+    resolvePriorContact([], { id: 'https://openalex.org/A1', orcid: orcid1 }),
+  ).toEqual({
     value: 'unknown',
   });
-  expect(resolvePriorContact([excluded], { id: 'A9' })).toEqual({
+  expect(
+    resolvePriorContact([excluded], { id: 'https://openalex.org/A9' }),
+  ).toEqual({
     value: 'unknown',
   });
 });
 
 it('applies a fact only through ORCID or author ID, never through a display name', () => {
-  expect(resolvePriorContact([excluded], { id: 'A1', orcid: orcid1 })).toEqual({
+  expect(
+    resolvePriorContact([excluded], {
+      id: 'https://openalex.org/A1',
+      orcid: orcid1,
+    }),
+  ).toEqual({
     value: 'excluded_by_user',
     source,
   });
   expect(
     resolvePriorContact(
-      [{ value: 'excluded_by_user', source, authorId: 'A5' }],
-      { id: 'A5' },
+      [
+        {
+          value: 'excluded_by_user',
+          source,
+          authorId: 'https://openalex.org/A5',
+        },
+      ],
+      { id: 'https://openalex.org/A5' },
     ),
   ).toMatchObject({ value: 'excluded_by_user' });
   // Same display name, different ORCID: still unknown.
-  expect(resolvePriorContact([excluded], { id: 'A2', orcid: orcid2 })).toEqual({
+  expect(
+    resolvePriorContact([excluded], {
+      id: 'https://openalex.org/A2',
+      orcid: orcid2,
+    }),
+  ).toEqual({
     value: 'unknown',
   });
   // A name-only fact matches nobody.
@@ -412,18 +497,125 @@ it('applies a fact only through ORCID or author ID, never through a display name
     source,
     displayName: 'Synthetic Researcher Mats Orrin',
   };
-  expect(resolvePriorContact([nameOnly], { id: 'A1', orcid: orcid1 })).toEqual({
+  expect(
+    resolvePriorContact([nameOnly], {
+      id: 'https://openalex.org/A1',
+      orcid: orcid1,
+    }),
+  ).toEqual({
     value: 'unknown',
   });
 });
 
 it('lets an explicit exclusion win over contacted and keeps the source reference', () => {
   const both = [contacted, { ...excluded, orcid: orcid2 }];
-  expect(resolvePriorContact(both, { id: 'A2', orcid: orcid2 })).toEqual({
+  expect(
+    resolvePriorContact(both, { id: 'https://openalex.org/A2', orcid: orcid2 }),
+  ).toEqual({
     value: 'excluded_by_user',
     source,
   });
-  expect(resolvePriorContact([contacted], { id: 'A2', orcid: orcid2 })).toEqual(
-    { value: 'contacted', source },
-  );
+  expect(
+    resolvePriorContact([contacted], {
+      id: 'https://openalex.org/A2',
+      orcid: orcid2,
+    }),
+  ).toEqual({ value: 'contacted', source });
+});
+
+it.each(['ambiguous', 'conflicting'] as const)(
+  'preserves provider identity %s despite matching ORCID and works',
+  (status) => {
+    const result = assessIdentity({
+      researcher: researcher('https://openalex.org/A1', 'Synthetic One', {
+        orcid: orcid1,
+        identity: { status, reasons: ['same_display_name'], evidenceIds: [] },
+      }),
+      works: authorWorks('https://openalex.org/A1', [
+        {
+          id: 'W1',
+          title: 'Own work',
+          authorOrcids: { 'https://openalex.org/A1': orcid1 },
+        },
+      ]),
+      others: [],
+    });
+    expect(result.status).toBe(status);
+    expect(result.reasons).toContain('same_display_name');
+    expect(result.reasons).not.toContain(
+      'orcid_mismatch_between_record_and_works',
+    );
+  },
+);
+
+it('does not refresh old affiliation evidence when it is retrieved today', () => {
+  const result = assessStaleness({
+    affiliations: [{ observedOn: '2026-10-21', years: [2010] }],
+    works: [{ publicationDate: '2010-02-01' }],
+    window,
+  });
+  expect(result).toMatchObject({
+    recentItems: 0,
+    staleItems: 2,
+    staleOnly: true,
+  });
+});
+
+it.each([undefined, []])(
+  'keeps affiliation recency unknown without source dates or years %j',
+  (years) => {
+    expect(
+      assessStaleness({
+        affiliations: [{ observedOn: '2026-10-21', years }],
+        works: [],
+        window,
+      }),
+    ).toMatchObject({ recentItems: 0, undatedItems: 1, recencyUnknown: true });
+  },
+);
+
+it('uses exact affiliation source dates while preserving retrieval dates separately', () => {
+  expect(
+    assessStaleness({
+      affiliations: [{ observedOn: '2026-10-21', sourceDate: '2010-02-01' }],
+      works: [],
+      window,
+    }),
+  ).toMatchObject({ recentItems: 0, staleItems: 1, staleOnly: true });
+  expect(
+    assessStaleness({
+      affiliations: [{ observedOn: '2026-10-21', sourceDate: window.start }],
+      works: [],
+      window,
+    }),
+  ).toMatchObject({ recentItems: 1, staleOnly: false });
+});
+
+it('does not invent exact dates for affiliation source years at window boundaries', () => {
+  for (const year of [2021, 2026])
+    expect(
+      assessStaleness({
+        affiliations: [{ observedOn: '2026-10-21', years: [year] }],
+        works: [],
+        window,
+      }),
+    ).toMatchObject({ recentItems: 0, undatedItems: 1, recencyUnknown: true });
+  expect(
+    assessStaleness({
+      affiliations: [{ observedOn: '2026-10-21', years: [2025] }],
+      works: [],
+      window,
+    }),
+  ).toMatchObject({ recentItems: 1, undatedItems: 0 });
+  expect(
+    assessStaleness({
+      affiliations: [{ observedOn: '2026-10-21', years: [2027] }],
+      works: [],
+      window,
+    }),
+  ).toMatchObject({
+    recentItems: 0,
+    futureDatedItems: 1,
+    recencyUnknown: true,
+  });
 });

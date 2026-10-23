@@ -12,7 +12,7 @@ const input = (overrides: Partial<EvidenceInput> = {}): EvidenceInput => ({
   kind: 'retrieved_claim',
   claim:
     'Synthetic Researcher One was recorded at Synthetic Institute on 2025-03-01.',
-  authorIds: ['A1'],
+  authorIds: ['https://openalex.org/A1'],
   workIds: [],
   source,
   observedAt,
@@ -23,7 +23,9 @@ const input = (overrides: Partial<EvidenceInput> = {}): EvidenceInput => ({
 it('assigns deterministic run-local IDs and a SHA-256 content hash of the claim', () => {
   const store = createEvidenceStore();
   const a = store.add(input());
-  const b = store.add(input({ claim: 'Another claim.', authorIds: ['A2'] }));
+  const b = store.add(
+    input({ claim: 'Another claim.', authorIds: ['https://openalex.org/A2'] }),
+  );
   expect([a.id, b.id]).toEqual(['EV-1', 'EV-2']);
   expect(a.contentHash).toBe(
     createHash('sha256').update(input().claim).digest('hex'),
@@ -46,7 +48,7 @@ it('returns the same item for a repeated identical claim and does not grow the s
   expect(again).toBe(a);
   expect(store.size()).toBe(1);
   // A different author or source is a different item.
-  store.add(input({ authorIds: ['A2'] }));
+  store.add(input({ authorIds: ['https://openalex.org/A2'] }));
   store.add(input({ source: { ...source, reference: 'other' } }));
   expect(store.size()).toBe(3);
 });
@@ -64,8 +66,8 @@ it('resolves IDs and reports the ones that do not exist', () => {
     expect.objectContaining({ code: 'OUTPUT_INVALID' }),
   );
   expect(store.idSet().has(a.id)).toBe(true);
-  expect(store.concerns(a.id, 'A1')).toBe(true);
-  expect(store.concerns(a.id, 'A2')).toBe(false);
+  expect(store.concerns(a.id, 'https://openalex.org/A1')).toBe(true);
+  expect(store.concerns(a.id, 'https://openalex.org/A2')).toBe(false);
 });
 
 it('distinguishes retrieved claims from assessments and inferred fit', () => {
@@ -125,27 +127,36 @@ it('flags contradictory claims about the same subject without resolving them', (
   const a = store.add(
     input({
       claim: 'Affiliation recorded as Institute X.',
-      subject: { key: 'affiliation:A1:2025-08', value: 'Institute X' },
+      subject: {
+        key: 'affiliation:https://openalex.org/A1:2025-08',
+        value: 'Institute X',
+      },
     }),
   );
   const b = store.add(
     input({
       claim: 'Affiliation recorded as Institute Y.',
-      subject: { key: 'affiliation:A1:2025-08', value: 'Institute Y' },
+      subject: {
+        key: 'affiliation:https://openalex.org/A1:2025-08',
+        value: 'Institute Y',
+      },
       source: { ...source, reference: 'second' },
     }),
   );
   const c = store.add(
     input({
       claim: 'Affiliation recorded as Institute X again.',
-      subject: { key: 'affiliation:A1:2025-08', value: 'Institute X' },
+      subject: {
+        key: 'affiliation:https://openalex.org/A1:2025-08',
+        value: 'Institute X',
+      },
       source: { ...source, reference: 'third' },
     }),
   );
   const other = store.add(
     input({
       claim: 'Different subject.',
-      authorIds: ['A2'],
+      authorIds: ['https://openalex.org/A2'],
       subject: { key: 'orcid:A2', value: '1' },
     }),
   );
@@ -155,7 +166,7 @@ it('flags contradictory claims about the same subject without resolving them', (
   expect(store.flags(other.id).contradicted).toBe(false);
   expect(store.contradictions()).toEqual([
     {
-      subject: 'affiliation:A1:2025-08',
+      subject: 'affiliation:https://openalex.org/A1:2025-08',
       evidenceIds: [a.id, b.id, c.id],
       values: ['Institute X', 'Institute Y'],
     },

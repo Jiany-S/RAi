@@ -15,8 +15,16 @@ import {
 
 const rationale = 'need uncertainty expertise';
 const view: ActionRunView = {
-  discoveredAuthorIds: new Set(['A1', 'A2', 'A3', 'A4']),
-  inspectedAuthorIds: new Set(['A1', 'A2']),
+  discoveredAuthorIds: new Set([
+    'https://openalex.org/A1',
+    'https://openalex.org/A2',
+    'https://openalex.org/A3',
+    'https://openalex.org/A4',
+  ]),
+  inspectedAuthorIds: new Set([
+    'https://openalex.org/A1',
+    'https://openalex.org/A2',
+  ]),
   evidenceIds: new Set(['E1', 'E2']),
   keywordCount: 3,
   methodCount: 2,
@@ -31,17 +39,23 @@ const search = {
   limit: 10,
   rationale,
 };
-const inspectAuthor = { action: 'inspect_author', authorId: 'A3', rationale };
+const inspectAuthor = {
+  action: 'inspect_author',
+  authorId: 'https://openalex.org/A3',
+  rationale,
+};
 const inspectWorks = {
   action: 'inspect_works',
-  authorId: 'A1',
+  authorId: 'https://openalex.org/A1',
   limit: 5,
   since: '2022-01-01',
   rationale,
 };
 const finish = {
   action: 'finish',
-  recommendations: [{ authorId: 'A1', evidenceIds: ['E1'] }],
+  recommendations: [
+    { authorId: 'https://openalex.org/A1', evidenceIds: ['E1'] },
+  ],
   rationale,
 };
 
@@ -105,7 +119,7 @@ it.each([
     {
       ...finish,
       recommendations: Array.from({ length: 4 }, (_, i) => ({
-        authorId: `A${i}`,
+        authorId: `https://openalex.org/A${i + 1}`,
         evidenceIds: ['E1'],
       })),
     },
@@ -113,7 +127,12 @@ it.each([
   ['finish without recommendations', { ...finish, recommendations: [] }],
   [
     'a recommendation without evidence',
-    { ...finish, recommendations: [{ authorId: 'A1', evidenceIds: [] }] },
+    {
+      ...finish,
+      recommendations: [
+        { authorId: 'https://openalex.org/A1', evidenceIds: [] },
+      ],
+    },
   ],
   [
     'an unknown abstain reason',
@@ -183,22 +202,22 @@ it.each([
   ],
   [
     'an author that was never discovered',
-    { ...inspectAuthor, authorId: 'A9' },
+    { ...inspectAuthor, authorId: 'https://openalex.org/A9' },
     'unknown_author',
   ],
   [
     'an author already inspected',
-    { ...inspectAuthor, authorId: 'A1' },
+    { ...inspectAuthor, authorId: 'https://openalex.org/A1' },
     'author_already_inspected',
   ],
   [
     'works for an author not inspected',
-    { ...inspectWorks, authorId: 'A3' },
+    { ...inspectWorks, authorId: 'https://openalex.org/A3' },
     'author_not_inspected',
   ],
   [
     'works for an undiscovered author',
-    { ...inspectWorks, authorId: 'A9' },
+    { ...inspectWorks, authorId: 'https://openalex.org/A9' },
     'unknown_author',
   ],
   [
@@ -218,12 +237,22 @@ it.each([
   ],
   [
     'a recommendation with unknown evidence',
-    { ...finish, recommendations: [{ authorId: 'A1', evidenceIds: ['E404'] }] },
+    {
+      ...finish,
+      recommendations: [
+        { authorId: 'https://openalex.org/A1', evidenceIds: ['E404'] },
+      ],
+    },
     'unknown_evidence',
   ],
   [
     'a recommendation for an uninspected author',
-    { ...finish, recommendations: [{ authorId: 'A3', evidenceIds: ['E1'] }] },
+    {
+      ...finish,
+      recommendations: [
+        { authorId: 'https://openalex.org/A3', evidenceIds: ['E1'] },
+      ],
+    },
     'uninspected_recommendation',
   ],
   [
@@ -231,8 +260,8 @@ it.each([
     {
       ...finish,
       recommendations: [
-        { authorId: 'A1', evidenceIds: ['E1'] },
-        { authorId: 'A1', evidenceIds: ['E2'] },
+        { authorId: 'https://openalex.org/A1', evidenceIds: ['E1'] },
+        { authorId: 'https://openalex.org/A1', evidenceIds: ['E2'] },
       ],
     },
     'duplicate_recommendation',
@@ -242,7 +271,7 @@ it.each([
     {
       action: 'escalate',
       reason: 'AMBIGUOUS_IDENTITY',
-      authorIds: ['A9'],
+      authorIds: ['https://openalex.org/A9'],
       rationale,
     },
     'unknown_author',
@@ -260,10 +289,21 @@ it('allows the since boundary dates and refuses a fourth inspected candidate', (
   });
   const full: ActionRunView = {
     ...view,
-    inspectedAuthorIds: new Set(['A1', 'A2', 'A3']),
-    discoveredAuthorIds: new Set(['A1', 'A2', 'A3', 'A4']),
+    inspectedAuthorIds: new Set([
+      'https://openalex.org/A1',
+      'https://openalex.org/A2',
+      'https://openalex.org/A3',
+    ]),
+    discoveredAuthorIds: new Set([
+      'https://openalex.org/A1',
+      'https://openalex.org/A2',
+      'https://openalex.org/A3',
+      'https://openalex.org/A4',
+    ]),
   };
-  expect(check({ ...inspectAuthor, authorId: 'A4' }, full)).toEqual({
+  expect(
+    check({ ...inspectAuthor, authorId: 'https://openalex.org/A4' }, full),
+  ).toEqual({
     ok: false,
     reason: 'inspection_limit',
   });
@@ -275,8 +315,8 @@ it('limits the number of recommendations to the run maximum', () => {
     {
       ...finish,
       recommendations: [
-        { authorId: 'A1', evidenceIds: ['E1'] },
-        { authorId: 'A2', evidenceIds: ['E2'] },
+        { authorId: 'https://openalex.org/A1', evidenceIds: ['E1'] },
+        { authorId: 'https://openalex.org/A2', evidenceIds: ['E2'] },
       ],
     },
     two,

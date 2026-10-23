@@ -53,6 +53,22 @@ export function createEvidenceStore(options: { prefix?: string } = {}) {
   const subjectOf = new Map<string, string>();
 
   const store = {
+    /** Preserve source IDs and payloads supplied by the validated researcher boundary. */
+    ingest(raw: unknown): Evidence {
+      const parsed = evidenceSchema.safeParse(raw);
+      if (!parsed.success) throw new ApplicationError('OUTPUT_INVALID');
+      const item = parsed.data;
+      const existing = items.get(item.id);
+      if (existing) {
+        if (JSON.stringify(existing) !== JSON.stringify(item))
+          throw new ApplicationError('OUTPUT_INVALID');
+        return existing;
+      }
+      if (items.size >= MAX_EVIDENCE_ITEMS)
+        throw new ApplicationError('OUTPUT_INVALID');
+      items.set(item.id, item);
+      return item;
+    },
     add(input: EvidenceInput): Evidence {
       if (input.claim.length === 0 || input.claim.length > MAX_CLAIM_CHARS)
         throw new ApplicationError('OUTPUT_INVALID');

@@ -1,7 +1,9 @@
 import type {
   AuthorWorks,
   Researcher,
+  Evidence,
 } from '../../src/workflows/collaborator-scout/contracts.js';
+import { createHash } from 'node:crypto';
 import type { Project } from '../../src/domain/project-profile/contracts.js';
 import { ApplicationError } from '../../src/domain/errors.js';
 import {
@@ -79,7 +81,14 @@ export function authorWorks(
       paper: paper(w.id, w.title, w.abstract),
       authorIds: w.authorIds ?? [authorId],
       ...(w.date ? { publicationDate: w.date } : {}),
-      ...(w.authorOrcids ? { authorOrcids: w.authorOrcids } : {}),
+      authorOrcids:
+        w.authorOrcids ??
+        Object.fromEntries(
+          (w.authorIds ?? [authorId]).map((id) => [
+            id,
+            `0000-0000-9000-${(id.match(/A([0-9]+)$/)?.[1] ?? '1').slice(-4).padStart(4, '0')}`,
+          ]),
+        ),
     })),
     retrieval: { status: 'complete', warnings: [] },
     attempts: { http: 1, retries: 0, pages: 1 },
@@ -109,6 +118,34 @@ export interface FakeProviderOptions {
 
 /** A recording provider that reserves an attempt through the gate before every outbound request. */
 export function fakeTools(options: FakeProviderOptions) {
+  function references(researchers: readonly Researcher[]): Evidence[] {
+    return [
+      ...new Map(
+        researchers.flatMap((researcher) =>
+          [
+            ...researcher.identity.evidenceIds,
+            ...researcher.affiliations.map((item) => item.evidenceId),
+            ...researcher.expertise.flatMap((item) => item.evidenceIds),
+          ].map((id): [string, Evidence] => {
+            const claim = `Synthetic fetched reference ${id}.`;
+            return [
+              id,
+              {
+                id,
+                kind: 'retrieved_claim',
+                claim: { trust: 'untrusted', text: claim, source: 'test' },
+                authorIds: [researcher.id],
+                workIds: [],
+                source,
+                observedAt: source.recordedAt,
+                contentHash: createHash('sha256').update(claim).digest('hex'),
+              },
+            ];
+          }),
+        ),
+      ).values(),
+    ];
+  }
   const calls: {
     tool: string;
     authorId?: string;
@@ -162,17 +199,22 @@ export function fakeTools(options: FakeProviderOptions) {
       });
       return request('searchAuthors', undefined, input.gate, () => ({
         authors: options.search.slice(0, input.limit),
+        evidence: references(options.search.slice(0, input.limit)),
         retrieval: { status: 'complete' as const, warnings: [] },
       }));
     },
     getAuthor(_ctx: ToolContext, input) {
       calls.push({ tool: 'getAuthor', authorId: input.authorId });
-      return request('getAuthor', input.authorId, input.gate, () => ({
-        author:
+      return request('getAuthor', input.authorId, input.gate, () => {
+        const author =
           options.details?.[input.authorId] ??
-          options.search.find((a) => a.id === input.authorId)!,
-        retrieval: { status: 'complete' as const, warnings: [] },
-      }));
+          options.search.find((a) => a.id === input.authorId)!;
+        return {
+          author,
+          evidence: references([author]),
+          retrieval: { status: 'complete' as const, warnings: [] },
+        };
+      });
     },
     listAuthorWorks(_ctx: ToolContext, input) {
       calls.push({

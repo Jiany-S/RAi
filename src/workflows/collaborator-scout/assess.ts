@@ -59,40 +59,46 @@ export function assessIdentity(input: {
   const works = input.works?.works ?? [];
   const matched = works.filter((w) => w.authorIds.includes(researcher.id));
   const mismatched = works.filter((w) => !w.authorIds.includes(researcher.id));
-  const reasons = new Set<IdentityReason>();
+  const reasons = new Set<IdentityReason>(researcher.identity.reasons ?? []);
   if (mismatched.length > 0) reasons.add('author_work_mismatch');
   if (!researcher.orcid) reasons.add('no_orcid');
   if (researcher.affiliations.length === 0) reasons.add('no_affiliation');
   if (sameName.length > 0) reasons.add('same_display_name');
 
   const sameNameIds = new Set(sameName.map((other) => other.id));
-  const sameNameOrcid = new Map(
-    sameName.map((other) => [other.id, other.orcid]),
-  );
+  const orcidMismatch =
+    researcher.orcid !== undefined &&
+    matched.some(
+      (work) =>
+        work.authorOrcids?.[researcher.id] !== undefined &&
+        work.authorOrcids[researcher.id] !== researcher.orcid,
+    );
   const conflicting =
     researcher.identity.status === 'conflicting' ||
-    (researcher.orcid !== undefined &&
-      matched.some(
-        (work) =>
-          // The provider reports a different ORCID for this author ID on a work...
-          (work.authorOrcids?.[researcher.id] !== undefined &&
-            work.authorOrcids[researcher.id] !== researcher.orcid) ||
-          // ...or the work also lists a same-name record whose ORCID differs.
-          work.authorIds.some(
-            (id) =>
-              sameNameIds.has(id) && sameNameOrcid.get(id) !== researcher.orcid,
-          ),
-      ));
-  if (conflicting) reasons.add('orcid_mismatch_between_record_and_works');
-  const overlapping = new Set(
-    researcher.affiliations.map((a) => a.observedOn.slice(0, 7)),
+    input.works?.identity?.status === 'conflicting' ||
+    orcidMismatch;
+  if (orcidMismatch) reasons.add('orcid_mismatch_between_record_and_works');
+  if (researcher.identity.status === 'conflicting')
+    reasons.add('conflicting_author_record');
+  const affiliationDates = researcher.affiliations.flatMap((a) =>
+    a.sourceDate && isIsoDate(a.sourceDate) ? [a.sourceDate.slice(0, 7)] : [],
   );
-  if (researcher.affiliations.length > overlapping.size)
+  if (affiliationDates.length > new Set(affiliationDates).size)
     reasons.add('overlapping_affiliations');
 
   let status: IdentityStatus;
   if (conflicting) status = 'conflicting';
-  else if (researcher.orcid !== undefined && matched.length > 0)
+  else if (
+    researcher.identity.status === 'ambiguous' ||
+    input.works?.identity?.status === 'ambiguous'
+  )
+    status = 'ambiguous';
+  else if (
+    researcher.orcid !== undefined &&
+    matched.some(
+      (work) => work.authorOrcids?.[researcher.id] === researcher.orcid,
+    )
+  )
     status = 'supported';
   else if (sameName.length > 0) status = 'ambiguous';
   else status = 'unverified';
@@ -194,12 +200,45 @@ export interface StalenessAssessment {
 }
 
 export function assessStaleness(input: {
-  affiliations: readonly { observedOn: string }[];
+  affiliations: readonly {
+    observedOn: string;
+    sourceDate?: string | undefined;
+    years?: readonly number[] | undefined;
+  }[];
   works: readonly { publicationDate?: string | undefined }[];
   window: { start: string; end: string };
 }): StalenessAssessment {
+  // A source year denotes an interval, not an invented day. Boundary-year
+  // intervals cannot establish recency at the frozen start/end dates.
+  const affiliations = input.affiliations.map((affiliation) => {
+    if (affiliation.sourceDate !== undefined) return affiliation.sourceDate;
+    const years = affiliation.years ?? [];
+    if (
+      !years.length ||
+      years.some((year) => !Number.isInteger(year) || year < 1 || year > 9999)
+    )
+      return undefined;
+    const intervals = years.map((year) => ({
+      start: String(year).padStart(4, '0') + '-01-01',
+      end: String(year).padStart(4, '0') + '-12-31',
+    }));
+    const recent = intervals.find(
+      (period) =>
+        period.start >= input.window.start && period.end <= input.window.end,
+    );
+    if (recent) return recent.start;
+    if (
+      intervals.some(
+        (period) =>
+          period.end >= input.window.start && period.start <= input.window.end,
+      )
+    )
+      return undefined;
+    const stale = intervals.find((period) => period.end < input.window.start);
+    return stale?.end ?? intervals[0]!.start;
+  });
   const dates: (string | undefined)[] = [
-    ...input.affiliations.map((a) => a.observedOn),
+    ...affiliations,
     ...input.works.map((w) => w.publicationDate),
   ];
   let recent = 0;

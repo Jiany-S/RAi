@@ -379,29 +379,74 @@ it('keeps a metered request reservation when the charge is unknown', () => {
   expect(l.snapshot().unknownObservations).toBe(1);
 });
 
+it.each([1001, 2500])(
+  'retains an observed HTTP charge of %i and flags any conservative reservation overrun',
+  (billedMicroUsd) => {
+    const { ledger: l } = ledger({
+      meteredHttp: true,
+      rates,
+      requested: { spendMicroUsd: 2000 },
+    });
+    const reservation = l.reserveHttp();
+    if (!reservation.ok) throw new Error('unexpected');
+    l.settleHttp(reservation.ticket, { outcome: 'success', billedMicroUsd });
+    expect(l.snapshot()).toMatchObject({
+      firstRefusal: 'SPEND',
+      http: { attempts: 1, failed: 0 },
+      spendMicroUsd: { measured: billedMicroUsd, pendingReserved: 0 },
+    });
+    expect(terminalFor(l.snapshot().firstRefusal!)).toBe('budget_exhausted');
+  },
+);
+
+it.each(['page', 'retry'] as const)(
+  'refuses an in-method %s after an HTTP reservation overrun even below the total spend ceiling',
+  (purpose) => {
+    const { ledger: l } = ledger({
+      meteredHttp: true,
+      rates,
+      requested: { spendMicroUsd: 10000 },
+    });
+    const gate = l.httpGate();
+    const first = gate.reserve('request');
+    if (!first) throw new Error('unexpected');
+    gate.settle(first, { outcome: 'success', billedMicroUsd: 1001 });
+    expect(gate.reserve(purpose)).toBeNull();
+    expect(l.snapshot()).toMatchObject({
+      firstRefusal: 'SPEND',
+      http: { attempts: 1, pages: 0, retries: 0 },
+      spendMicroUsd: { measured: 1001, pendingReserved: 0 },
+    });
+  },
+);
+
 it('caps discovery: ten authors, three inspected candidates, five works each, three recommendations', () => {
   const { ledger: l } = ledger();
   expect(l.admitAuthors(7)).toBe(7);
   expect(l.admitAuthors(5)).toBe(3);
   expect(l.admitAuthors(1)).toBe(0);
   expect(l.snapshot().discoveredAuthors).toBe(10);
-  for (const id of ['A1', 'A2', 'A3'])
+  for (const id of [
+    'https://openalex.org/A1',
+    'https://openalex.org/A2',
+    'https://openalex.org/A3',
+  ])
     expect(l.reserveInspection(id).ok).toBe(true);
-  expect(l.reserveInspection('A2').ok).toBe(true); // already inspected
-  expect(l.reserveInspection('A4')).toMatchObject({
+  expect(l.reserveInspection('https://openalex.org/A2').ok).toBe(true); // already inspected
+  expect(l.reserveInspection('https://openalex.org/A4')).toMatchObject({
     ok: false,
     refusal: 'INSPECTED_CANDIDATES',
     terminal: 'budget_exhausted',
   });
-  expect(l.reserveWorks('A1', 5).ok).toBe(true);
-  expect(l.reserveWorks('A1', 1)).toMatchObject({
+  expect(l.reserveWorks('https://openalex.org/A1', 5).ok).toBe(true);
+  expect(l.reserveWorks('https://openalex.org/A1', 1)).toMatchObject({
     ok: false,
     refusal: 'WORKS_PER_CANDIDATE',
   });
-  expect(l.reserveWorks('A2', 3).ok).toBe(true);
-  expect(l.reserveWorks('A2', 2).ok).toBe(true);
-  expect(l.reserveWorks('A2', 1).ok).toBe(false);
-  expect(l.reserveWorks('A3', 0).ok).toBe(false);
+  expect(l.reserveWorks('https://openalex.org/A2', 3).ok).toBe(true);
+  expect(l.reserveWorks('https://openalex.org/A2', 2).ok).toBe(true);
+  expect(l.reserveWorks('https://openalex.org/A2', 1).ok).toBe(false);
+  expect(l.reserveWorks('https://openalex.org/A3', 0).ok).toBe(false);
   expect(l.recommendationLimit()).toBe(3);
   expect(l.recommendationLimit(5)).toBe(3);
   expect(l.recommendationLimit(2)).toBe(2);
@@ -473,3 +518,191 @@ it('uses integer micro-USD so the 0.10 ceiling is exact', () => {
   expect(SCOUT_CEILINGS.spendMicroUsd).toBe(100_000);
   expect(Number.isInteger(SCOUT_CEILINGS.spendMicroUsd)).toBe(true);
 });
+
+it.each(['inputTokensUpperBound', 'maxOutputTokens'] as const)(
+  'rejects invalid individual %s before reserving a model attempt',
+  (field) => {
+    for (const value of [
+      -100,
+      NaN,
+      Infinity,
+      -Infinity,
+      0.5,
+      Number.MAX_SAFE_INTEGER + 1,
+    ]) {
+      const { ledger: l } = ledger({
+        rates,
+        requested: { spendMicroUsd: 150 },
+      });
+      expect(
+        l.reserveModel({
+          inputTokensUpperBound: 200,
+          maxOutputTokens: 200,
+          paid: true,
+          [field]: value,
+        }),
+      ).toMatchObject({ ok: false, refusal: 'TOKENS' });
+      expect(l.snapshot()).toMatchObject({
+        model: { attempts: 0 },
+        tokens: { pendingReserved: 0 },
+        spendMicroUsd: { pendingReserved: 0 },
+      });
+    }
+  },
+);
+
+it('rejects cancelling negative token components even when their sum and discounted spend fit', () => {
+  const { ledger: l } = ledger({
+    rates: {
+      ...rates,
+      model: {
+        ...rates.model!,
+        inputUsdPerMillionTokens: 1,
+        outputUsdPerMillionTokens: 1,
+      },
+    },
+    requested: { spendMicroUsd: 150 },
+  });
+  expect(
+    l.reserveModel({
+      inputTokensUpperBound: -100,
+      maxOutputTokens: 200,
+      paid: true,
+    }),
+  ).toMatchObject({ ok: false, refusal: 'TOKENS' });
+  expect(l.snapshot().model.attempts).toBe(0);
+});
+
+it.each(['inputUsdPerMillionTokens', 'outputUsdPerMillionTokens'] as const)(
+  'rejects invalid model pricing %s before dispatch',
+  (field) => {
+    for (const value of [-1, NaN, Infinity, -Infinity, Number.MAX_VALUE]) {
+      const { ledger: l } = ledger({
+        rates: { ...rates, model: { ...rates.model!, [field]: value } },
+      });
+      expect(l.reserveModel({ ...call, paid: true })).toMatchObject({
+        ok: false,
+        refusal: 'RATE_UNAVAILABLE',
+        terminal: 'failed',
+      });
+      expect(l.snapshot().model.attempts).toBe(0);
+      expect(l.snapshot().tokens.pendingReserved).toBe(0);
+    }
+  },
+);
+
+it('reserves positive fractional pricing conservatively, including fractions below one micro-USD', () => {
+  const { ledger: l } = ledger({
+    rates: {
+      ...rates,
+      model: {
+        ...rates.model!,
+        inputUsdPerMillionTokens: 1e-10,
+        outputUsdPerMillionTokens: 0,
+      },
+    },
+  });
+  const result = l.reserveModel({
+    inputTokensUpperBound: 1,
+    maxOutputTokens: 0,
+    paid: true,
+  });
+  expect(result.ok && result.ticket.reservedMicroUsd).toBe(1);
+});
+
+it('rejects invalid metered HTTP rates without corrupting attempt or spend counters', () => {
+  for (const requestUsdUpperBound of [-1, NaN, Infinity, Number.MAX_VALUE]) {
+    const { ledger: l } = ledger({
+      rates: { ...rates, requestUsdUpperBound },
+      meteredHttp: true,
+    });
+    expect(l.reserveHttp()).toMatchObject({
+      ok: false,
+      refusal: 'RATE_UNAVAILABLE',
+    });
+    expect(l.snapshot()).toMatchObject({
+      http: { attempts: 0 },
+      spendMicroUsd: { pendingReserved: 0 },
+    });
+  }
+});
+
+it('fails closed on noninteger or nonfinite requested ceilings', () => {
+  for (const value of [-1, 0.5, NaN, Infinity]) {
+    const { ledger: l } = ledger({
+      requested: { tokens: value, spendMicroUsd: value },
+    });
+    expect(l.limits).toMatchObject({ tokens: 0, spendMicroUsd: 0 });
+    expect(l.reserveModel(call).ok).toBe(false);
+  }
+});
+
+it('keeps pending reservations intact when invalid settlement data would reduce accounted usage', () => {
+  for (const value of [-1, NaN, Infinity, 0.5]) {
+    const { ledger: l } = ledger({ rates, meteredHttp: true });
+    const model = l.reserveModel({ ...call, paid: true });
+    const http = l.reserveHttp();
+    if (!model.ok || !http.ok) throw new Error('unexpected');
+    for (const field of ['inputTokens', 'outputTokens', 'billedMicroUsd']) {
+      expect(() =>
+        l.settleModel(model.ticket, {
+          outcome: 'success',
+          inputTokens: 1,
+          outputTokens: 1,
+          [field]: value,
+        }),
+      ).toThrow('invalid model settlement');
+      expect(l.snapshot().tokens.pendingReserved).toBe(1000);
+    }
+    expect(() =>
+      l.settleHttp(http.ticket, { outcome: 'success', billedMicroUsd: value }),
+    ).toThrow('invalid HTTP settlement');
+    expect(l.snapshot().spendMicroUsd.pendingReserved).toBe(10000);
+    l.settleModel(model.ticket, { outcome: 'failure' });
+    l.settleHttp(http.ticket, { outcome: 'failure' });
+    expect(l.snapshot().tokens.unknownReserved).toBe(1000);
+  }
+});
+it.each(['inputTokens', 'outputTokens'] as const)(
+  'retains a partial %s overrun and the unknown component conservatively',
+  (field) => {
+    const { ledger: l } = ledger({ rates });
+    const reservation = l.reserveModel({
+      inputTokensUpperBound: 100,
+      maxOutputTokens: 100,
+      paid: true,
+    });
+    if (!reservation.ok) throw new Error('unexpected refusal');
+    l.settleModel(reservation.ticket, { outcome: 'success', [field]: 200 });
+    expect(l.snapshot()).toMatchObject({
+      firstRefusal: 'TOKENS',
+      tokens: { knownTotal: 0, pendingReserved: 0, unknownReserved: 300 },
+      unknownObservations: 1,
+    });
+    expect(l.snapshot().spendMicroUsd.unknownReserved).toBeGreaterThan(
+      reservation.ticket.reservedMicroUsd,
+    );
+  },
+);
+it.each(['inputTokens', 'outputTokens'] as const)(
+  'does not release tokens or spend for a partial %s report below its bound',
+  (field) => {
+    const { ledger: l } = ledger({ rates });
+    const reservation = l.reserveModel({
+      inputTokensUpperBound: 100,
+      maxOutputTokens: 100,
+      paid: true,
+    });
+    if (!reservation.ok) throw new Error('unexpected refusal');
+    l.settleModel(reservation.ticket, { outcome: 'success', [field]: 1 });
+    expect(l.snapshot()).toMatchObject({
+      firstRefusal: null,
+      tokens: { knownTotal: 0, pendingReserved: 0, unknownReserved: 200 },
+      spendMicroUsd: {
+        pendingReserved: 0,
+        unknownReserved: reservation.ticket.reservedMicroUsd,
+      },
+      unknownObservations: 1,
+    });
+  },
+);

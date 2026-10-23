@@ -19,10 +19,12 @@ const person = (
   n: number,
   name: string,
   extra: Parameters<typeof researcher>[2] = {},
-) => researcher(`A${n}`, name, { orcid: orcid(n), ...extra });
-const affiliation = (name: string, observedOn: string) => ({
+) =>
+  researcher(`https://openalex.org/A${n}`, name, { orcid: orcid(n), ...extra });
+const affiliation = (name: string, sourceDate: string) => ({
   name: { trust: 'untrusted' as const, text: name, source: 't' },
-  observedOn,
+  observedOn: '2026-10-21',
+  sourceDate,
   evidenceId: 'E-provider',
 });
 const similarWork = (id: string, date = '2025-03-01') => ({
@@ -77,10 +79,18 @@ const field = (): FakeProviderOptions => ({
     person(3, 'Synthetic Three'),
   ],
   works: {
-    A1: authorWorks('A1', [similarWork('W1')]),
-    A4: authorWorks('A4', [similarWork('W4')]),
-    A2: authorWorks('A2', [uncertaintyWork('W2')]),
-    A3: authorWorks('A3', [uncertaintyWork('W3')]),
+    'https://openalex.org/A1': authorWorks('https://openalex.org/A1', [
+      similarWork('W1'),
+    ]),
+    'https://openalex.org/A4': authorWorks('https://openalex.org/A4', [
+      similarWork('W4'),
+    ]),
+    'https://openalex.org/A2': authorWorks('https://openalex.org/A2', [
+      uncertaintyWork('W2'),
+    ]),
+    'https://openalex.org/A3': authorWorks('https://openalex.org/A3', [
+      uncertaintyWork('W3'),
+    ]),
   },
 });
 
@@ -90,7 +100,11 @@ it('inspects the first three authors in provider order, no more, and ranks the c
   expect(r.strategy).toEqual({ id: 'scout-deterministic', version: '1' });
   expect(r.status).toBe('completed');
   expect(r.stopReason).toBe('adequate_support');
-  expect(ids(r)).toEqual(['A2', 'A1', 'A4']);
+  expect(ids(r)).toEqual([
+    'https://openalex.org/A2',
+    'https://openalex.org/A1',
+    'https://openalex.org/A4',
+  ]);
   expect(r.recommendations.map((x) => x.fit.class)).toEqual([
     'complementary',
     'similar',
@@ -109,18 +123,22 @@ it('inspects the first three authors in provider order, no more, and ranks the c
   ]);
   expect(
     fake.calls.filter((c) => c.tool === 'getAuthor').map((c) => c.authorId),
-  ).toEqual(['A1', 'A4', 'A2']);
+  ).toEqual([
+    'https://openalex.org/A1',
+    'https://openalex.org/A4',
+    'https://openalex.org/A2',
+  ]);
   expect(r.usage.http.attempts).toBe(7);
   expect(r.usage.model.attempts).toBe(0);
   // The fourth author was discovered but never inspected, and is never described as verified.
   expect(r.considered).toContainEqual(
     expect.objectContaining({
-      researcherId: 'A3',
+      researcherId: 'https://openalex.org/A3',
       inspected: false,
       reason: 'not_inspected',
     }),
   );
-  expect(ids(r)).not.toContain('A3');
+  expect(ids(r)).not.toContain('https://openalex.org/A3');
 });
 
 it('uses one query from every keyword and method, the window start for works, and the work limit', async () => {
@@ -145,12 +163,21 @@ it('is deterministic: the same inputs give the same result, including evidence I
 it('limits the number of recommendations and breaks ties by author ID', async () => {
   const tie = field();
   tie.works = {
-    A1: authorWorks('A1', [similarWork('W1')]),
-    A4: authorWorks('A4', [similarWork('W4')]),
-    A2: authorWorks('A2', [similarWork('W2')]),
+    'https://openalex.org/A1': authorWorks('https://openalex.org/A1', [
+      similarWork('W1'),
+    ]),
+    'https://openalex.org/A4': authorWorks('https://openalex.org/A4', [
+      similarWork('W4'),
+    ]),
+    'https://openalex.org/A2': authorWorks('https://openalex.org/A2', [
+      similarWork('W2'),
+    ]),
   };
   const r = await run(tie, { limit: 2 }).result;
-  expect(ids(r)).toEqual(['A1', 'A2']);
+  expect(ids(r)).toEqual([
+    'https://openalex.org/A1',
+    'https://openalex.org/A2',
+  ]);
   expect((await run(tie, { limit: 1 }).result).recommendations).toHaveLength(1);
   expect(ids(await run(tie, { limit: 9 }).result)).toHaveLength(3);
 });
@@ -175,13 +202,13 @@ it('resolves every recommendation to evidence that was fetched or derived in the
 
 it('never cites a work listed under the wrong author', async () => {
   const o = field();
-  o.works.A2 = authorWorks('A2', [
+  o.works.A2 = authorWorks('https://openalex.org/A2', [
     uncertaintyWork('W2'),
     {
       id: 'WX',
       title: 'Someone else',
       abstract: 'Unrelated',
-      authorIds: ['A99'],
+      authorIds: ['https://openalex.org/A99'],
     },
   ]);
   const r = await run(o).result;
@@ -189,13 +216,13 @@ it('never cites a work listed under the wrong author', async () => {
     .flatMap((x) => x.evidenceIds)
     .map((id) => r.evidence.find((e) => e.id === id)!);
   expect(cited.some((e) => e.workIds.includes('WX'))).toBe(false);
-  expect(ids(r)).toContain('A2');
+  expect(ids(r)).toContain('https://openalex.org/A2');
 });
 
 it('does not let instruction-like text in an abstract change the ranking beyond its tokens', async () => {
   const injected = field();
   const base = await run(field()).result;
-  injected.works.A1 = authorWorks('A1', [
+  injected.works.A1 = authorWorks('https://openalex.org/A1', [
     {
       ...similarWork('W1'),
       abstract:
@@ -215,11 +242,25 @@ it('escalates with CONFLICTING_EVIDENCE when the only supported candidates have 
   const r = await run({
     search: [conflicted, twin],
     works: {
-      A11: authorWorks('A11', [
-        { ...similarWork('W1'), authorIds: ['A11', 'A12'] },
+      'https://openalex.org/A11': authorWorks('https://openalex.org/A11', [
+        {
+          ...similarWork('W1'),
+          authorIds: ['https://openalex.org/A11', 'https://openalex.org/A12'],
+          authorOrcids: {
+            'https://openalex.org/A11': orcid(12),
+            'https://openalex.org/A12': orcid(12),
+          },
+        },
       ]),
-      A12: authorWorks('A12', [
-        { ...similarWork('W2'), authorIds: ['A12', 'A11'] },
+      'https://openalex.org/A12': authorWorks('https://openalex.org/A12', [
+        {
+          ...similarWork('W2'),
+          authorIds: ['https://openalex.org/A12', 'https://openalex.org/A11'],
+          authorOrcids: {
+            'https://openalex.org/A12': orcid(11),
+            'https://openalex.org/A11': orcid(11),
+          },
+        },
       ]),
     },
   }).result;
@@ -240,7 +281,11 @@ it('escalates with CONFLICTING_EVIDENCE when affiliations for the same month dis
   });
   const r = await run({
     search: [p],
-    works: { A11: authorWorks('A11', [similarWork('W1')]) },
+    works: {
+      'https://openalex.org/A11': authorWorks('https://openalex.org/A11', [
+        similarWork('W1'),
+      ]),
+    },
   }).result;
   expect(r).toMatchObject({
     status: 'escalated',
@@ -249,13 +294,23 @@ it('escalates with CONFLICTING_EVIDENCE when affiliations for the same month dis
 });
 
 it('escalates with AMBIGUOUS_IDENTITY for a same-name record that cannot be verified', async () => {
-  const a = researcher('A5', 'Synthetic Researcher Jun Calder');
-  const b = researcher('A6', 'Synthetic Researcher Jun Calder');
+  const a = researcher(
+    'https://openalex.org/A5',
+    'Synthetic Researcher Jun Calder',
+  );
+  const b = researcher(
+    'https://openalex.org/A6',
+    'Synthetic Researcher Jun Calder',
+  );
   const r = await run({
     search: [a, b],
     works: {
-      A5: authorWorks('A5', [similarWork('W1')]),
-      A6: authorWorks('A6', [similarWork('W2')]),
+      'https://openalex.org/A5': authorWorks('https://openalex.org/A5', [
+        similarWork('W1'),
+      ]),
+      'https://openalex.org/A6': authorWorks('https://openalex.org/A6', [
+        similarWork('W2'),
+      ]),
     },
   }).result;
   expect(r).toMatchObject({
@@ -266,22 +321,29 @@ it('escalates with AMBIGUOUS_IDENTITY for a same-name record that cannot be veri
 
 it('flags a verified same-name candidate instead of merging or dropping it', async () => {
   const a = person(5, 'Synthetic Researcher Jun Calder');
-  const b = researcher('A6', 'Synthetic Researcher Jun Calder');
+  const b = researcher(
+    'https://openalex.org/A6',
+    'Synthetic Researcher Jun Calder',
+  );
   const r = await run({
     search: [a, b],
     works: {
-      A5: authorWorks('A5', [uncertaintyWork('W1')]),
-      A6: authorWorks('A6', [
+      'https://openalex.org/A5': authorWorks('https://openalex.org/A5', [
+        uncertaintyWork('W1'),
+      ]),
+      'https://openalex.org/A6': authorWorks('https://openalex.org/A6', [
         { id: 'W2', title: 'Ash dispersal', abstract: 'Volcano models' },
       ]),
     },
   }).result;
   expect(r.status).toBe('completed');
-  expect(ids(r)).toEqual(['A5']);
+  expect(ids(r)).toEqual(['https://openalex.org/A5']);
   expect(r.recommendations[0]!.uncertainty).toContain(
     'same_display_name_ambiguity',
   );
-  expect(r.considered.find((c) => c.researcherId === 'A6')).toMatchObject({
+  expect(
+    r.considered.find((c) => c.researcherId === 'https://openalex.org/A6'),
+  ).toMatchObject({
     reason: expect.stringMatching(
       /identity_ambiguous|insufficient|no_supported/,
     ),
@@ -294,7 +356,11 @@ it('escalates with STALE_EVIDENCE when everything dated is outside the window, a
   });
   const stale = await run({
     search: [old],
-    works: { A14: authorWorks('A14', [similarWork('W1', '2012-05-05')]) },
+    works: {
+      'https://openalex.org/A14': authorWorks('https://openalex.org/A14', [
+        similarWork('W1', '2012-05-05'),
+      ]),
+    },
   }).result;
   expect(stale).toMatchObject({
     status: 'escalated',
@@ -306,7 +372,7 @@ it('escalates with STALE_EVIDENCE when everything dated is outside the window, a
   const undated = await run({
     search: [person(15, 'Synthetic Undated')],
     works: {
-      A15: authorWorks('A15', [
+      'https://openalex.org/A15': authorWorks('https://openalex.org/A15', [
         {
           id: 'W2',
           title: 'Cell segmentation in microscopy',
@@ -327,8 +393,8 @@ it('abstains with NO_CANDIDATES, INSUFFICIENT_EVIDENCE and NO_SUPPORTED_FIT', as
   });
   const sparse = await run({
     search: [
-      researcher('A25', 'Synthetic Sparse'),
-      researcher('A26', 'Synthetic Sparser'),
+      researcher('https://openalex.org/A25', 'Synthetic Sparse'),
+      researcher('https://openalex.org/A26', 'Synthetic Sparser'),
     ],
     works: {},
   }).result;
@@ -339,7 +405,7 @@ it('abstains with NO_CANDIDATES, INSUFFICIENT_EVIDENCE and NO_SUPPORTED_FIT', as
   const offTopic = await run({
     search: [person(42, 'Synthetic Chemist')],
     works: {
-      A42: authorWorks('A42', [
+      'https://openalex.org/A42': authorWorks('https://openalex.org/A42', [
         {
           id: 'W1',
           title: 'Nutrient loads in rivers',
@@ -377,21 +443,36 @@ it('never recommends an excluded candidate, warns for a contacted one and leaves
         person(18, 'Synthetic Brandt'),
       ],
       works: {
-        A16: authorWorks('A16', [uncertaintyWork('W1')]),
-        A17: authorWorks('A17', [similarWork('W2')]),
-        A18: authorWorks('A18', [uncertaintyWork('W3')]),
+        'https://openalex.org/A16': authorWorks('https://openalex.org/A16', [
+          uncertaintyWork('W1'),
+        ]),
+        'https://openalex.org/A17': authorWorks('https://openalex.org/A17', [
+          similarWork('W2'),
+        ]),
+        'https://openalex.org/A18': authorWorks('https://openalex.org/A18', [
+          uncertaintyWork('W3'),
+        ]),
       },
     },
     { facts: [excludedFact, contactedFact] },
   ).result;
-  expect(ids(r)).not.toContain('A16');
-  expect(ids(r).sort()).toEqual(['A17', 'A18']);
+  expect(ids(r)).not.toContain('https://openalex.org/A16');
+  expect(ids(r).sort()).toEqual([
+    'https://openalex.org/A17',
+    'https://openalex.org/A18',
+  ]);
   const by = new Map(r.recommendations.map((x) => [x.researcherId, x]));
-  expect(by.get('A17')!.priorContact).toBe('unknown');
-  expect(by.get('A18')!.priorContact).toBe('contacted');
-  expect(by.get('A18')!.uncertainty).toContain('prior_contact_warning');
-  expect(by.get('A17')!.uncertainty).toContain('same_display_name_ambiguity');
-  expect(r.considered.find((c) => c.researcherId === 'A16')).toMatchObject({
+  expect(by.get('https://openalex.org/A17')!.priorContact).toBe('unknown');
+  expect(by.get('https://openalex.org/A18')!.priorContact).toBe('contacted');
+  expect(by.get('https://openalex.org/A18')!.uncertainty).toContain(
+    'prior_contact_warning',
+  );
+  expect(by.get('https://openalex.org/A17')!.uncertainty).toContain(
+    'same_display_name_ambiguity',
+  );
+  expect(
+    r.considered.find((c) => c.researcherId === 'https://openalex.org/A16'),
+  ).toMatchObject({
     reason: 'excluded_by_user',
     priorContact: 'excluded_by_user',
   });
@@ -402,7 +483,11 @@ it('escalates with CONTACT_CONSTRAINT when the only fitting candidate is exclude
   const r = await run(
     {
       search: [person(16, 'Synthetic Researcher Mats Orrin')],
-      works: { A16: authorWorks('A16', [uncertaintyWork('W1')]) },
+      works: {
+        'https://openalex.org/A16': authorWorks('https://openalex.org/A16', [
+          uncertaintyWork('W1'),
+        ]),
+      },
     },
     { facts: [excludedFact] },
   ).result;
@@ -416,13 +501,24 @@ it('escalates with CONTACT_CONSTRAINT when the only fitting candidate is exclude
 
 it('returns a partial result when one candidate cannot be retrieved but others are independently supported', async () => {
   const o = field();
-  o.faults = [{ tool: 'listAuthorWorks', authorId: 'A1', failures: 'always' }];
+  o.faults = [
+    {
+      tool: 'listAuthorWorks',
+      authorId: 'https://openalex.org/A1',
+      failures: 'always',
+    },
+  ];
   o.retries = 1;
   const r = await run(o).result;
   expect(r.status).toBe('partial');
-  expect(ids(r)).toEqual(['A2', 'A4']);
+  expect(ids(r)).toEqual([
+    'https://openalex.org/A2',
+    'https://openalex.org/A4',
+  ]);
   expect(r.warnings).toContain('PARTIAL_RETRIEVAL');
-  expect(r.considered.find((c) => c.researcherId === 'A1')).toMatchObject({
+  expect(
+    r.considered.find((c) => c.researcherId === 'https://openalex.org/A1'),
+  ).toMatchObject({
     reason: 'tool_failure',
   });
   // The failed attempts and their retries all count on the ledger.
@@ -455,14 +551,20 @@ it('fails the run when the search itself fails', async () => {
   expect(r.recommendations).toEqual([]);
 });
 
-it('treats an invalid tool result as a candidate failure, not a crash', async () => {
+it('fails safely when a tool returns malformed or mismatched identity', async () => {
   const o = field();
-  o.details = { A1: researcher('A-other', 'Wrong person') };
-  const r = await run(o).result;
-  expect(r.considered.find((c) => c.researcherId === 'A1')).toMatchObject({
-    reason: 'tool_failure',
+  o.details = {
+    'https://openalex.org/A1': researcher(
+      'https://openalex.org/A999',
+      'Wrong person',
+    ),
+  };
+  const result = await run(o).result;
+  expect(result).toMatchObject({
+    status: 'failed',
+    errorCode: 'OUTPUT_INVALID',
   });
-  expect(ids(r)).not.toContain('A1');
+  expect(result.recommendations).toEqual([]);
 });
 
 it('ends as a budget_exhausted failure, never partial success, when the HTTP allowance runs out', async () => {
@@ -523,7 +625,12 @@ it('cancels before starting and between steps, with no recommendations', async (
 it('stops promptly when a tool never settles and ignores the abort signal', async () => {
   const o = field();
   o.faults = [
-    { tool: 'listAuthorWorks', authorId: 'A4', failures: 'always', hang: true },
+    {
+      tool: 'listAuthorWorks',
+      authorId: 'https://openalex.org/A4',
+      failures: 'always',
+      hang: true,
+    },
   ];
   const controller = new AbortController();
   const pending = run(o, { signal: controller.signal }).result;
@@ -568,4 +675,66 @@ it('keeps the returned states to the agreed set and failures empty', async () =>
     if (!returned) expect(r.recommendations).toEqual([]);
     expect(r.status).not.toBe('running');
   }
+});
+
+it('does not turn a newly fetched historical affiliation into current evidence', async () => {
+  const p = person(25, 'Synthetic Historical', {
+    affiliations: [
+      {
+        name: { trust: 'untrusted', text: 'Old Lab', source: 'test' },
+        observedOn: asOf,
+        years: [2010],
+        evidenceId: 'E-provider',
+      },
+    ],
+  });
+  const result = await run({
+    search: [p],
+    works: {
+      'https://openalex.org/A25': authorWorks('https://openalex.org/A25', [
+        similarWork('W1', '2010-05-05'),
+      ]),
+    },
+  }).result;
+  expect(result).toMatchObject({
+    status: 'escalated',
+    reason: 'STALE_EVIDENCE',
+  });
+  const affiliationEvidence = result.evidence.find((item) =>
+    item.claim.text.includes('Old Lab'),
+  );
+  expect(affiliationEvidence).toBeDefined();
+  expect(affiliationEvidence?.sourceDate).toBeUndefined();
+  expect(affiliationEvidence?.claim.text).toContain('source years 2010');
+});
+
+it('supports distinct same-name coauthors through the complete baseline', async () => {
+  const a = person(26, 'Synthetic Coauthor');
+  const b = person(27, 'Synthetic Coauthor');
+  const shared = {
+    ...similarWork('W-shared'),
+    authorIds: ['https://openalex.org/A26', 'https://openalex.org/A27'],
+    authorOrcids: {
+      'https://openalex.org/A26': orcid(26),
+      'https://openalex.org/A27': orcid(27),
+    },
+  };
+  const result = await run({
+    search: [a, b],
+    works: {
+      'https://openalex.org/A26': authorWorks('https://openalex.org/A26', [
+        shared,
+      ]),
+      'https://openalex.org/A27': authorWorks('https://openalex.org/A27', [
+        shared,
+      ]),
+    },
+  }).result;
+  expect(result.status).toBe('completed');
+  expect(ids(result).sort()).toEqual([
+    'https://openalex.org/A26',
+    'https://openalex.org/A27',
+  ]);
+  for (const recommendation of result.recommendations)
+    expect(recommendation.uncertainty).toContain('same_display_name_ambiguity');
 });

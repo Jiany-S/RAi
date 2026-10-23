@@ -23,6 +23,7 @@ export interface RateTable {
   readonly sha256: string;
   readonly model?: {
     readonly modelId: string;
+    readonly inputTokenBound?: 'utf8-bytes-plus-128@1';
     /** USD per million tokens equals micro-USD per token. */
     readonly inputUsdPerMillionTokens: number;
     readonly outputUsdPerMillionTokens: number;
@@ -115,6 +116,7 @@ export interface LedgerOptions {
 export interface UsageSnapshot {
   readonly http: {
     attempts: number;
+    networkRequests: number;
     retries: number;
     pages: number;
     failed: number;
@@ -144,7 +146,11 @@ export interface UsageSnapshot {
   readonly firstRefusal: Refusal | null;
 }
 
-const microUsd = (usd: number): number => Math.ceil(usd * 1_000_000 - 1e-6);
+const nonnegativeInteger = (value: number): boolean =>
+  Number.isSafeInteger(value) && value >= 0;
+const validRate = (value: number): boolean =>
+  Number.isFinite(value) && value >= 0;
+const microUsd = (usd: number): number => Math.ceil(usd * 1_000_000);
 const cost = (
   inputTokens: number,
   outputTokens: number,
@@ -152,11 +158,14 @@ const cost = (
 ): number =>
   Math.ceil(
     inputTokens * model.inputUsdPerMillionTokens +
-      outputTokens * model.outputUsdPerMillionTokens -
-      1e-6,
+      outputTokens * model.outputUsdPerMillionTokens,
   );
 const lower = (server: number, requested: number | undefined): number =>
-  requested === undefined ? server : Math.max(0, Math.min(server, requested));
+  requested === undefined
+    ? server
+    : nonnegativeInteger(requested)
+      ? Math.min(server, requested)
+      : 0;
 
 export function createBudgetLedger(options: LedgerOptions) {
   const c = SCOUT_CEILINGS;
@@ -174,7 +183,13 @@ export function createBudgetLedger(options: LedgerOptions) {
   };
   let nextId = 0;
   let firstRefusal: Refusal | null = null;
-  const http = { attempts: 0, retries: 0, pages: 0, failed: 0 };
+  const http = {
+    attempts: 0,
+    networkRequests: 0,
+    retries: 0,
+    pages: 0,
+    failed: 0,
+  };
   const model = { attempts: 0, retries: 0, failed: 0 };
   const tokens = { knownInput: 0, knownOutput: 0, pending: 0, unknown: 0 };
   const spend = { measured: 0, estimated: 0, pending: 0, unknown: 0 };
@@ -183,7 +198,10 @@ export function createBudgetLedger(options: LedgerOptions) {
   const inspected = new Set<string>();
   const worksFor = new Map<string, number>();
   const openHttp = new Map<number, number>();
-  const openModel = new Map<number, { tokens: number; microUsd: number }>();
+  const openModel = new Map<
+    number,
+    { tokens: number; microUsd: number; input: number; output: number }
+  >();
 
   const refuse = (
     refusal: Refusal,
@@ -201,6 +219,13 @@ export function createBudgetLedger(options: LedgerOptions) {
   const ledger = {
     limits,
     remainingMs,
+    deadlineAtMs: options.deadlineAtMs,
+    ratesModelId: options.rates?.model?.modelId,
+    ratesInputTokenBound: options.rates?.model?.inputTokenBound,
+    recordNetworkRequests(count: number): void {
+      if (!nonnegativeInteger(count)) throw new Error('invalid network count');
+      http.networkRequests += count;
+    },
     /** Outbound HTTP: reserve before the request, including every page and retry. */
     reserveHttp(
       purpose: HttpPurpose = 'request',
@@ -211,9 +236,11 @@ export function createBudgetLedger(options: LedgerOptions) {
         return refuse('COMBINED_ATTEMPTS');
       let reserved = 0;
       if (options.meteredHttp) {
-        if (options.rates?.requestUsdUpperBound === undefined)
+        const rate = options.rates?.requestUsdUpperBound;
+        if (rate === undefined || !validRate(rate))
           return refuse('RATE_UNAVAILABLE');
-        reserved = microUsd(options.rates.requestUsdUpperBound);
+        reserved = microUsd(rate);
+        if (!nonnegativeInteger(reserved)) return refuse('RATE_UNAVAILABLE');
         if (spendUsed() + reserved > limits.spendMicroUsd)
           return refuse('SPEND');
       }
@@ -236,6 +263,11 @@ export function createBudgetLedger(options: LedgerOptions) {
       const reserved = openHttp.get(ticket.id);
       if (reserved === undefined)
         throw new Error('unknown or already settled HTTP ticket');
+      if (
+        settlement.billedMicroUsd !== undefined &&
+        !nonnegativeInteger(settlement.billedMicroUsd)
+      )
+        throw new Error('invalid HTTP settlement');
       openHttp.delete(ticket.id);
       spend.pending -= reserved;
       if (settlement.outcome !== 'success') http.failed += 1;
@@ -247,11 +279,18 @@ export function createBudgetLedger(options: LedgerOptions) {
         spend.unknown += reserved;
         unknownObservations += 1;
       }
+      if (
+        spendUsed() > limits.spendMicroUsd ||
+        (settlement.billedMicroUsd !== undefined &&
+          settlement.billedMicroUsd > reserved)
+      )
+        refuse('SPEND');
     },
     /** The gate handed to a provider so it reserves an attempt before every outbound request. */
     httpGate() {
       return {
         reserve: (purpose: HttpPurpose = 'request') => {
+          if (firstRefusal) return null;
           const reservation = ledger.reserveHttp(purpose);
           return reservation.ok ? reservation.ticket : null;
         },
@@ -275,21 +314,34 @@ export function createBudgetLedger(options: LedgerOptions) {
         return refuse('MODEL_INVOCATIONS');
       if (combined() >= limits.combinedAttempts)
         return refuse('COMBINED_ATTEMPTS');
+      if (
+        !nonnegativeInteger(input.inputTokensUpperBound) ||
+        !nonnegativeInteger(input.maxOutputTokens)
+      )
+        return refuse('TOKENS');
       const reservedTokens =
         input.inputTokensUpperBound + input.maxOutputTokens;
-      if (!Number.isInteger(reservedTokens) || reservedTokens <= 0)
+      if (!nonnegativeInteger(reservedTokens) || reservedTokens === 0)
         return refuse('TOKENS');
       if (tokensUsed() + reservedTokens > limits.tokens)
         return refuse('TOKENS');
       let reservedMicroUsd = 0;
       if (input.paid) {
         const rate = options.rates?.model;
-        if (!rate) return refuse('RATE_UNAVAILABLE');
+        if (
+          !rate ||
+          !rate.modelId.trim() ||
+          !validRate(rate.inputUsdPerMillionTokens) ||
+          !validRate(rate.outputUsdPerMillionTokens)
+        )
+          return refuse('RATE_UNAVAILABLE');
         reservedMicroUsd = cost(
           input.inputTokensUpperBound,
           input.maxOutputTokens,
           rate,
         );
+        if (!nonnegativeInteger(reservedMicroUsd))
+          return refuse('RATE_UNAVAILABLE');
         if (spendUsed() + reservedMicroUsd > limits.spendMicroUsd)
           return refuse('SPEND');
       }
@@ -298,7 +350,12 @@ export function createBudgetLedger(options: LedgerOptions) {
       if (input.retry) model.retries += 1;
       tokens.pending += reservedTokens;
       spend.pending += reservedMicroUsd;
-      openModel.set(id, { tokens: reservedTokens, microUsd: reservedMicroUsd });
+      openModel.set(id, {
+        tokens: reservedTokens,
+        microUsd: reservedMicroUsd,
+        input: input.inputTokensUpperBound,
+        output: input.maxOutputTokens,
+      });
       return {
         ok: true,
         ticket: {
@@ -316,6 +373,15 @@ export function createBudgetLedger(options: LedgerOptions) {
     ): void {
       const open = openModel.get(ticket.id);
       if (!open) throw new Error('unknown or already settled model ticket');
+      if (
+        (settlement.inputTokens !== undefined &&
+          !nonnegativeInteger(settlement.inputTokens)) ||
+        (settlement.outputTokens !== undefined &&
+          !nonnegativeInteger(settlement.outputTokens)) ||
+        (settlement.billedMicroUsd !== undefined &&
+          !nonnegativeInteger(settlement.billedMicroUsd))
+      )
+        throw new Error('invalid model settlement');
       openModel.delete(ticket.id);
       tokens.pending -= open.tokens;
       spend.pending -= open.microUsd;
@@ -323,13 +389,30 @@ export function createBudgetLedger(options: LedgerOptions) {
       const known =
         settlement.inputTokens !== undefined &&
         settlement.outputTokens !== undefined;
+      const conservativeInput = Math.max(
+        open.input,
+        settlement.inputTokens ?? 0,
+      );
+      const conservativeOutput = Math.max(
+        open.output,
+        settlement.outputTokens ?? 0,
+      );
       if (known) {
         tokens.knownInput += settlement.inputTokens!;
         tokens.knownOutput += settlement.outputTokens!;
       } else {
-        tokens.unknown += open.tokens;
+        // A partial report cannot release a reservation, but an observed overrun must increase it.
+        tokens.unknown += conservativeInput + conservativeOutput;
         unknownObservations += 1;
       }
+      if (
+        (settlement.inputTokens !== undefined &&
+          settlement.inputTokens > open.input) ||
+        (settlement.outputTokens !== undefined &&
+          settlement.outputTokens > open.output) ||
+        tokensUsed() > limits.tokens
+      )
+        refuse('TOKENS');
       if (open.microUsd === 0 && settlement.billedMicroUsd === undefined)
         return; // unpaid or replay call
       if (settlement.billedMicroUsd !== undefined)
@@ -340,7 +423,24 @@ export function createBudgetLedger(options: LedgerOptions) {
           settlement.outputTokens!,
           options.rates.model,
         );
-      else spend.unknown += open.microUsd;
+      else
+        spend.unknown +=
+          options.rates?.model && provenance !== 'synthetic'
+            ? Math.max(
+                open.microUsd,
+                cost(
+                  conservativeInput,
+                  conservativeOutput,
+                  options.rates.model,
+                ),
+              )
+            : open.microUsd;
+      if (
+        spendUsed() > limits.spendMicroUsd ||
+        (settlement.billedMicroUsd !== undefined &&
+          settlement.billedMicroUsd > open.microUsd)
+      )
+        refuse('SPEND');
     },
     /** Discovery caps. */
     admitAuthors(count: number): number {
