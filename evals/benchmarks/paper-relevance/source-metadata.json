@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "source": "https://export.arxiv.org/api/query?id_list=2503.06623,2505.09131,2602.24014,2503.08564,2603.06957,2511.03725,2502.02770,2512.20757&max_results=8",
+  "retrievedAt": "2026-10-21T22:19:33Z",
+  "rawResponseSha256": "e86d340ff09ea54d9b3002359a704cc39309af9b93a2b768adcbd0aae68e54a5",
+  "license": "CC0-1.0",
+  "licenseEvidence": "https://github.com/arXiv/arxiv-docs/blob/a178aa13259fe14543206ae148957654be7e3b49/source/help/api/tou.md",
+  "transformation": "Atom entry ID stripped to base arXiv ID, title whitespace collapsed, first-version publication timestamp reduced to UTC day, metadata URL retained with retrieved version. No abstracts/authors or benchmark annotations retained. Titles are used only for source-paper exclusion, never ranking.",
+  "papers": [
+    {
+      "paper_id": "arxiv_2502.02770",
+      "title": "Twilight: Adaptive Attention Sparsity with Hierarchical Top-$p$ Pruning",
+      "published": "2025-02-04",
+      "url": "https://arxiv.org/abs/2502.02770v5"
+    },
+    {
+      "paper_id": "arxiv_2503.06623",
+      "title": "Transforming Weather Data from Pixel to Latent Space",
+      "published": "2025-03-09",
+      "url": "https://arxiv.org/abs/2503.06623v1"
+    },
+    {
+      "paper_id": "arxiv_2503.08564",
+      "title": "MoE-Loco: Mixture of Experts for Multitask Locomotion",
+      "published": "2025-03-11",
+      "url": "https://arxiv.org/abs/2503.08564v2"
+    },
+    {
+      "paper_id": "arxiv_2505.09131",
+      "title": "Fair Clustering via Alignment",
+      "published": "2025-05-14",
+      "url": "https://arxiv.org/abs/2505.09131v3"
+    },
+    {
+      "paper_id": "arxiv_2511.03725",
+      "title": "Disentangled Concepts Speak Louder Than Words: Explainable Video Action Recognition",
+      "published": "2025-11-05",
+      "url": "https://arxiv.org/abs/2511.03725v2"
+    },
+    {
+      "paper_id": "arxiv_2512.20757",
+      "title": "TokSuite: Measuring the Impact of Tokenizer Choice on Language Model Behavior",
+      "published": "2025-12-23",
+      "url": "https://arxiv.org/abs/2512.20757v2"
+    },
+    {
+      "paper_id": "arxiv_2602.24014",
+      "title": "Interpretable Debiasing of Vision-Language Models for Social Fairness",
+      "published": "2026-02-27",
+      "url": "https://arxiv.org/abs/2602.24014v1"
+    },
+    {
+      "paper_id": "arxiv_2603.06957",
+      "title": "Post-Training with Policy Gradients: Optimality and the Base Model Barrier",
+      "published": "2026-03-07",
+      "url": "https://arxiv.org/abs/2603.06957v2"
+    }
+  ]
+}

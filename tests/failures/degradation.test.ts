@@ -41,7 +41,10 @@ it('records cancelled decisions as failures with sanitized error codes', async (
   expect(results).toHaveLength(4);
   expect(
     results.every(
-      (result) => !result.passed && result.errorCode === 'DECISION_FAILED',
+      (result) =>
+        !result.passed &&
+        result.errorCode === 'OPERATION_CANCELLED' &&
+        result.terminalState === 'cancelled',
     ),
   ).toBe(true);
   expect(JSON.stringify(results)).not.toContain('synthetic-secret');

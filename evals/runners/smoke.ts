@@ -12,6 +12,6 @@ const results = await evaluate(
 );
 const metric = accuracy(results);
 process.stdout.write(
-  `${JSON.stringify({ strategy: syntheticParity.id, version: syntheticParity.version, fixture: 'synthetic-smoke-v1', metric, inputTokens: 0, outputTokens: 0, costUsd: 0 })}\n`,
+  `${JSON.stringify({ strategy: syntheticParity.id, version: syntheticParity.version, fixture: 'synthetic-smoke-v1', metric, usageProvenance: 'synthetic', inputTokens: 0, outputTokens: 0, costUsd: 0 })}\n`,
 );
 if (metric.value !== 1) process.exitCode = 1;
