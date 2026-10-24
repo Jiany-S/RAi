@@ -61,7 +61,7 @@
                 "author": {
                   "id": "https://openalex.org/A8100",
                   "display_name": "Synthetic d1 Researcher",
-                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "orcid": "https://orcid.org/9000-0000-0000-0018",
                   "affiliations": [
                     {
                       "institution": {
@@ -80,7 +80,7 @@
           "https://openalex.org/A8100": {
             "id": "https://openalex.org/A8100",
             "display_name": "Synthetic d1 Researcher",
-            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "orcid": "https://orcid.org/9000-0000-0000-0018",
             "affiliations": [
               {
                 "institution": {
@@ -105,7 +105,7 @@
                   "author": {
                     "id": "https://openalex.org/A8100",
                     "display_name": "Synthetic d1 Researcher",
-                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "orcid": "https://orcid.org/9000-0000-0000-0018",
                     "affiliations": [
                       {
                         "institution": {
@@ -183,7 +183,7 @@
                 "author": {
                   "id": "https://openalex.org/A8110",
                   "display_name": "Synthetic d2 Researcher",
-                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "orcid": "https://orcid.org/9000-0000-0000-0034",
                   "affiliations": [
                     {
                       "institution": {
@@ -202,7 +202,7 @@
           "https://openalex.org/A8110": {
             "id": "https://openalex.org/A8110",
             "display_name": "Synthetic d2 Researcher",
-            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "orcid": "https://orcid.org/9000-0000-0000-0034",
             "affiliations": [
               {
                 "institution": {
@@ -227,7 +227,7 @@
                   "author": {
                     "id": "https://openalex.org/A8110",
                     "display_name": "Synthetic d2 Researcher",
-                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "orcid": "https://orcid.org/9000-0000-0000-0034",
                     "affiliations": [
                       {
                         "institution": {
@@ -305,7 +305,7 @@
                 "author": {
                   "id": "https://openalex.org/A8120",
                   "display_name": "Synthetic d3 Researcher",
-                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "orcid": "https://orcid.org/9000-0000-0000-0050",
                   "affiliations": [
                     {
                       "institution": {
@@ -324,7 +324,7 @@
           "https://openalex.org/A8120": {
             "id": "https://openalex.org/A8120",
             "display_name": "Synthetic d3 Researcher",
-            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "orcid": "https://orcid.org/9000-0000-0000-0050",
             "affiliations": [
               {
                 "institution": {
@@ -349,7 +349,7 @@
                   "author": {
                     "id": "https://openalex.org/A8120",
                     "display_name": "Synthetic d3 Researcher",
-                    "orcid": "https://orcid.org/0000-0001-5109-3700",
+                    "orcid": "https://orcid.org/9000-0000-0000-0069",
                     "affiliations": [
                       {
                         "institution": {
@@ -728,7 +728,7 @@
                 "author": {
                   "id": "https://openalex.org/A8150",
                   "display_name": "Synthetic d6 Researcher",
-                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "orcid": "https://orcid.org/9000-0000-0000-0114",
                   "affiliations": [
                     {
                       "institution": {
@@ -747,7 +747,7 @@
           "https://openalex.org/A8150": {
             "id": "https://openalex.org/A8150",
             "display_name": "Synthetic d6 Researcher",
-            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "orcid": "https://orcid.org/9000-0000-0000-0114",
             "affiliations": [
               {
                 "institution": {
@@ -772,7 +772,7 @@
                   "author": {
                     "id": "https://openalex.org/A8150",
                     "display_name": "Synthetic d6 Researcher",
-                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "orcid": "https://orcid.org/9000-0000-0000-0114",
                     "affiliations": [
                       {
                         "institution": {
@@ -850,7 +850,7 @@
                 "author": {
                   "id": "https://openalex.org/A8160",
                   "display_name": "Synthetic d7 Researcher",
-                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "orcid": "https://orcid.org/9000-0000-0000-0130",
                   "affiliations": [
                     {
                       "institution": {
@@ -869,7 +869,7 @@
           "https://openalex.org/A8160": {
             "id": "https://openalex.org/A8160",
             "display_name": "Synthetic d7 Researcher",
-            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "orcid": "https://orcid.org/9000-0000-0000-0130",
             "affiliations": [
               {
                 "institution": {
@@ -894,7 +894,7 @@
                   "author": {
                     "id": "https://openalex.org/A8160",
                     "display_name": "Synthetic d7 Researcher",
-                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "orcid": "https://orcid.org/9000-0000-0000-0130",
                     "affiliations": [
                       {
                         "institution": {
@@ -982,7 +982,7 @@
                 "author": {
                   "id": "https://openalex.org/A8170",
                   "display_name": "Synthetic d8 Researcher",
-                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "orcid": "https://orcid.org/9000-0000-0000-0157",
                   "affiliations": [
                     {
                       "institution": {
@@ -1001,7 +1001,7 @@
           "https://openalex.org/A8170": {
             "id": "https://openalex.org/A8170",
             "display_name": "Synthetic d8 Researcher",
-            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "orcid": "https://orcid.org/9000-0000-0000-0157",
             "affiliations": [
               {
                 "institution": {
@@ -1026,7 +1026,7 @@
                   "author": {
                     "id": "https://openalex.org/A8170",
                     "display_name": "Synthetic d8 Researcher",
-                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "orcid": "https://orcid.org/9000-0000-0000-0157",
                     "affiliations": [
                       {
                         "institution": {
