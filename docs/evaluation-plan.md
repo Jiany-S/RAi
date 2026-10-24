@@ -1,5 +1,35 @@
 # Evaluation plan
 
+## Sprint 2 Scout pilot
+
+The frozen twelve-case [RAi-Lab protocol](rai-lab-protocol.md) and
+`evals/benchmarks/rai-lab/manifest.json` define eight development and four isolated
+held-out synthetic cases. `pnpm eval:scout` compares deterministic, fixed single-pass
+and adaptive development replay arms; `pnpm eval:scout --held-out-final --offline`
+is an explicit final deterministic run. CI never loads final labels or runs paid AI.
+Per-case records retain typed failures, stopping reasons, guarded source/identity/fit
+scores, all attempts, token/cost provenance, remaining reservations and version hashes.
+Prepared/presented/feedback/verified outcome persistence is separately exercised by
+the compiled REST/MCP rehearsal and PostgreSQL tests; fixture judgments are not humans.
+
+Real model comparisons remain unmeasured unless explicitly selected with
+`pnpm eval:scout --real-model --model-id <id> --revision <operator-attested-revision>
+--pricing <operator-rate-file> --output <report.json>`. Add `--held-out-final` only
+after all development choices are frozen. This command can incur paid inference;
+it enforces the shared per-run ceilings and schedules three independent repetitions
+for each pretrained arm. The existing Bedrock adapter uses temperature 0 and no
+supported seed. Model access failures stay in the denominator. No real-model run
+was made to complete this infrastructure. See [Scout pricing](scout-platform.md).
+
+`scripts/freeze-rai-lab-replays.ts` is an explicit maintainer-only development
+authoring command, never CI. It imports no labels or held-out cases. It captures
+scripted decisions, not pretrained output, and pins separate replay hashes. Missing,
+changed or unused decisions fail loudly; held-out replay is forbidden. The shared
+evaluation contract remains unchanged. Scout's richer usage stream preserves unknown
+network dispatch; shared v1 projections omit those uncertain attempts and mark telemetry
+incomplete rather than inventing zero network calls. The full Scout stream remains in
+the exported report.
+
 ## Current evidence
 
 pnpm eval:smoke runs four synthetic integer parity cases (synthetic-parity v1) and requires 4/4.

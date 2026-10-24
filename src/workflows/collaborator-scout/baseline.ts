@@ -168,7 +168,7 @@ export function runDeterministicBaseline(
 ): Promise<ScoutRunResult> {
   return withRunDeadline(input.signal, input.ledger, async (signal) => {
     try {
-      const outcome = await runBaseline({ ...input, signal });
+      const outcome = await runFixedInvestigation({ ...input, signal });
       input.ledger.finalizePending(
         outcome.status === 'cancelled' ? 'cancelled' : 'failure',
       );
@@ -193,7 +193,11 @@ export function runDeterministicBaseline(
   });
 }
 
-async function runBaseline(input: BaselineInput): Promise<ScoutRunResult> {
+/** Fixed retrieval and guarded ranking, without sealing the ledger. Evaluation's single-pass
+ * comparator adds one model selection on this same ledger, then seals it. Callers enforce deadline. */
+export async function runFixedInvestigation(
+  input: BaselineInput,
+): Promise<ScoutRunResult> {
   const { project, ledger, signal } = input;
   if (Boolean(input.tools) === Boolean(input.provider))
     throw new ApplicationError('INVALID_INPUT');
