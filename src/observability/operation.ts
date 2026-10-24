@@ -19,6 +19,10 @@ export async function runOperation<T>(
   work: (context: RequestContext) => Promise<T>,
 ): Promise<T> {
   const started = performance.now();
+  const deadlineAt = Math.min(
+    Date.now() + timeoutMs,
+    context.deadlineAt ?? Infinity,
+  );
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cancel: (() => void) | undefined;
@@ -35,18 +39,23 @@ export async function runOperation<T>(
         return;
       }
       context.signal.addEventListener('abort', cancel, { once: true });
-      timer = setTimeout(() => {
-        const error = new ApplicationError('OPERATION_TIMEOUT');
-        controller.abort(error);
-        reject(error);
-      }, timeoutMs);
+      timer = setTimeout(
+        () => {
+          const error = new ApplicationError('OPERATION_TIMEOUT');
+          controller.abort(error);
+          reject(error);
+        },
+        Math.max(0, deadlineAt - Date.now()),
+      );
     });
     // Both branches are observed, including late rejections from noncooperative providers.
     return await Promise.race([
       interrupted,
       Promise.resolve().then(() => {
         controller.signal.throwIfAborted();
-        return work({ ...context, signal: controller.signal });
+        if (Date.now() >= deadlineAt)
+          throw new ApplicationError('OPERATION_TIMEOUT');
+        return work({ ...context, signal: controller.signal, deadlineAt });
       }),
     ]);
   } catch (error) {

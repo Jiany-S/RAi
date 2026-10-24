@@ -1,5 +1,10 @@
 # RAi — AI Chief of Staff for Research
 
+Collaborator Scout now has owned REST/MCP execution and durable run, step, ranking,
+response, presentation and feedback records. See [Scout platform](docs/scout-platform.md)
+for configuration and the disposable synthetic replay demonstration (`pnpm demo:rehearsal`).
+Replay demonstrates engineering behavior; live pretrained quality remains unmeasured.
+
 EECE 503P / 798S Agentic Systems, Path A. RAi connects research projects to papers and academic email.
 
 The working portion provides **source-backed Project Profiles persisted in PostgreSQL, owned REST

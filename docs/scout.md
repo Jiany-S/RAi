@@ -8,8 +8,9 @@ Scout investigates public researcher records for an already authorized Project P
 The transport-independent core offers a deterministic comparator (`scout-deterministic@1`)
 and an adaptive strategy (`scout-adaptive@1`). The caller supplies the owned project,
 frozen UTC `asOf`, observation timestamp, cancellation signal and budget ledger. Authorization,
-project-version checks, durable lifecycle records and REST/MCP installation belong to #22/#25.
-This module does not claim those integrations are complete.
+project-version checks and durable lifecycle records are supplied by the installed
+[Scout platform](scout-platform.md). Direct core callers still supply their own recorder;
+the installed binding awaits the owned PostgreSQL lifecycle store.
 
 ## Actions and evidence
 
@@ -93,8 +94,10 @@ If that projection cannot fit the configured cap, the run fails closed; it never
 drops required reference IDs. Hashes cover the complete actual model-visible projection.
 
 Paid calls require a selected-model pricing table with explicit
-`inputTokenBound: "utf8-bytes-plus-128@1"`. `loadScoutPricingFile` reads a caller-supplied
-`SCOUT_PRICING_FILE` path with a 64 KiB ceiling and strict schema. A manifest looks like:
+`inputTokenBound: "utf8-bytes-plus-128@1"`. The installed `SCOUT_PRICING_FILE`
+uses the reviewed operator `rates[]` manifest with source/date/currency metadata in
+[Scout platform](scout-platform.md). The following smaller shape belongs only to the
+standalone core test helper `loadScoutPricingFile`, not installed platform configuration:
 
 ```json
 {
@@ -153,13 +156,13 @@ uses only a small synthetic observation and does not install Scout in REST/MCP:
 ```powershell
 @'
 import { createBedrockScoutModelFromEnv } from './src/workflows/collaborator-scout/model.ts';
-import { loadScoutPricingFile } from './src/workflows/collaborator-scout/pricing.ts';
+import { loadOperatorPricing } from './src/scout/pricing.ts';
 import { createBudgetLedger } from './src/workflows/collaborator-scout/budget.ts';
 const id=process.env.BEDROCK_SCOUT_MODEL_ID;
 const file=process.env.SCOUT_PRICING_FILE;
 if(!id || !file) throw new Error('Configure separate Scout model and verified pricing file');
 const now=Date.now;
-const ledger=createBudgetLedger({now,deadlineAtMs:now()+60000,rates:loadScoutPricingFile(file,id)});
+const ledger=createBudgetLedger({now,deadlineAtMs:now()+60000,rates:loadOperatorPricing(file,id)});
 const observation={schemaVersion:1,step:0,need:{keywords:[{i:0,t:'cell segmentation'}],methods:[],aims:['uncertainty']},window:{start:'2021-10-21',end:'2026-10-21'},budget:{httpLeft:10,modelLeft:8,tokensLeft:8000,inspectedLeft:3},authors:[],inspected:[],evidence:[],history:[]};
 const result=await createBedrockScoutModelFromEnv().decide({signal:AbortSignal.timeout(60000)},observation,ledger);
 console.log(JSON.stringify({action:result.action.action,usage:result.usage}));
@@ -167,7 +170,7 @@ console.log(JSON.stringify({action:result.action.action,usage:result.usage}));
 ```
 
 Keep actual smoke results separate from replay/fixture outcomes. Missing paid access leaves
-real-model comparison unmeasured. The step recorder is explicitly in-memory/non-durable;
-its failure fails the run safely. Required durable run/step/recommendation writes and
-owner/version-checked REST/MCP behavior must be integrated and verified by #22/#25 before
-claiming end-to-end Scout completion.
+real-model comparison unmeasured. The standalone in-memory recorder is a test helper.
+The installed binding uses the durable owner/version-checked store; see the compiled
+synthetic development replay chain in [Scout platform](scout-platform.md). That chain
+does not establish real-model or research-quality outcomes.

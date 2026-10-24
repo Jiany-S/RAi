@@ -1,5 +1,11 @@
 # Architecture
 
+Scout is installed through the same workflow registry, composition and REST/MCP
+adapters. The core remains transport independent. Migration 0004 adds the owned durable
+lifecycle store; `src/scout/service.ts` awaits its required writes separately from the
+best-effort Pino sink. Atomic final version checks, historical stale reads, per-attempt
+usage and explicit display/feedback semantics are specified in [Scout platform](scout-platform.md).
+
 RAi is a TypeScript/Node 24 modular monolith with PostgreSQL and an explicit pg-boss factory.
 No queue worker or schedule starts automatically. MCP is an adapter.
 

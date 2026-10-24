@@ -11,6 +11,7 @@ import { createDatabase } from '../dist/db/client.js';
 import { createPostgresDraftRepository } from '../dist/db/repositories/drafts.js';
 import { createLogger } from '../dist/observability/logger.js';
 import { createDemoMcpTransport, runWorkflowDemo } from './demo-workflows.mjs';
+import { runScoutRehearsal } from './demo-scout.mjs';
 
 async function main() {
   if (process.argv.slice(2).some((arg) => arg !== '--live'))
@@ -55,6 +56,8 @@ async function main() {
       LOG_LEVEL: 'silent',
       NODE_ENV: 'test',
       OPERATION_TIMEOUT_MS: '30000',
+      SCOUT_REPLAY_FILE: 'evals/fixtures/scout-demo-replay.jsonl',
+      SCOUT_REPLAY_CASE: 'scout-demo',
     };
     await migrate(database.db, { migrationsFolder: 'src/db/migrations' });
     child = spawn(process.execPath, ['dist/main.js'], {
@@ -131,7 +134,10 @@ async function main() {
       (await drafts.getOwned(context, demo.projectId, demo.draftId)).status,
       'rejected',
     );
-    const http = async (path, { method = 'POST', body, key = token } = {}) => {
+    const http = async (
+      path,
+      { method = 'POST', body, key = token, timeoutMs = 10000 } = {},
+    ) => {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, {
         method,
         headers: {
@@ -139,7 +145,7 @@ async function main() {
           'content-type': 'application/json',
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       return { status: response.status, body: await response.json() };
     };
@@ -208,10 +214,24 @@ async function main() {
     );
     const noSend = await http('/send', { body: {} });
     assert.equal(noSend.status, 404);
+    const scout = await runScoutRehearsal({
+      http,
+      client,
+      otherToken: other.token,
+      reconnect: async () => {
+        await client.close();
+        client = new Client({ name: 'scout-reconnect-fixture', version: '1' });
+        await client.connect(createDemoMcpTransport(env, 'ignore'));
+        return client;
+      },
+    });
     const fixtures = [
       'evals/fixtures/project-profile.json',
       'evals/fixtures/openalex-synthetic.json',
       'evals/fixtures/eml/research.eml',
+      'evals/fixtures/scout-demo-profile.json',
+      'evals/fixtures/scout-demo-researchers.json',
+      'evals/fixtures/scout-demo-replay.jsonl',
     ].map((path) => ({
       path,
       sha256LfNormalized: createHash('sha256')
@@ -243,6 +263,7 @@ async function main() {
       transport:
         'Actual compiled REST TCP and MCP stdio processes; disposable PostgreSQL 17',
       ...demo,
+      scout,
       humanReview:
         'Normal demo stopped pending human review; rehearsal then used a synthetic trusted-human fixture',
       next: 'Disposable records are deleted on exit; run demo:workflows on your local development DB for manual review',

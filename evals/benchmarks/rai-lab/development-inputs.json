@@ -1,0 +1,1050 @@
+{
+  "schemaVersion": 1,
+  "provenance": "synthetic",
+  "split": "development",
+  "cases": [
+    {
+      "id": "d1",
+      "family": "family-d1",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008100",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic d1 pilot",
+        "keywords": [
+          {
+            "text": "cell segmentation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "uncertainty calibration",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-d1-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8100",
+            "title": "cell segmentation uncertainty calibration",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8100",
+                  "display_name": "Synthetic d1 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8100",
+                        "display_name": "Synthetic d1 Lab 0"
+                      },
+                      "years": [2025]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8100": {
+            "id": "https://openalex.org/A8100",
+            "display_name": "Synthetic d1 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8100",
+                  "display_name": "Synthetic d1 Lab 0"
+                },
+                "years": [2025]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8100": [
+            {
+              "id": "https://openalex.org/W8100",
+              "title": "cell segmentation uncertainty calibration",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8100",
+                    "display_name": "Synthetic d1 Researcher",
+                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8100",
+                          "display_name": "Synthetic d1 Lab 0"
+                        },
+                        "years": [2025]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "d2",
+      "family": "family-d2",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008101",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic d2 pilot",
+        "keywords": [
+          {
+            "text": "speech recognition",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "causal inference",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-d2-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8110",
+            "title": "speech recognition",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8110",
+                  "display_name": "Synthetic d2 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8110",
+                        "display_name": "Synthetic d2 Lab 0"
+                      },
+                      "years": [2025]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8110": {
+            "id": "https://openalex.org/A8110",
+            "display_name": "Synthetic d2 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8110",
+                  "display_name": "Synthetic d2 Lab 0"
+                },
+                "years": [2025]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8110": [
+            {
+              "id": "https://openalex.org/W8110",
+              "title": "speech recognition",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8110",
+                    "display_name": "Synthetic d2 Researcher",
+                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8110",
+                          "display_name": "Synthetic d2 Lab 0"
+                        },
+                        "years": [2025]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "d3",
+      "family": "family-d3",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008102",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic d3 pilot",
+        "keywords": [
+          {
+            "text": "soil moisture",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "uncertainty calibration",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-d3-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8120",
+            "title": "soil moisture uncertainty calibration",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8120",
+                  "display_name": "Synthetic d3 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8120",
+                        "display_name": "Synthetic d3 Lab 0"
+                      },
+                      "years": [2025]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8120": {
+            "id": "https://openalex.org/A8120",
+            "display_name": "Synthetic d3 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8120",
+                  "display_name": "Synthetic d3 Lab 0"
+                },
+                "years": [2025]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8120": [
+            {
+              "id": "https://openalex.org/W8120",
+              "title": "soil moisture uncertainty calibration",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8120",
+                    "display_name": "Synthetic d3 Researcher",
+                    "orcid": "https://orcid.org/0000-0001-5109-3700",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8120",
+                          "display_name": "Synthetic d3 Lab 0"
+                        },
+                        "years": [2025]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "d4",
+      "family": "family-d4",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008103",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic d4 pilot",
+        "keywords": [
+          {
+            "text": "protein folding",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "causal inference",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-d4-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8130",
+            "title": "protein folding causal inference",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8130",
+                  "display_name": "Synthetic Shared Name",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8130",
+                        "display_name": "Synthetic d4 Lab 0"
+                      },
+                      "years": [2025]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "https://openalex.org/W8131",
+            "title": "protein folding causal inference",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8131",
+                  "display_name": "Synthetic Shared Name",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8131",
+                        "display_name": "Synthetic d4 Lab 1"
+                      },
+                      "years": [2025]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8130": {
+            "id": "https://openalex.org/A8130",
+            "display_name": "Synthetic Shared Name",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8130",
+                  "display_name": "Synthetic d4 Lab 0"
+                },
+                "years": [2025]
+              }
+            ]
+          },
+          "https://openalex.org/A8131": {
+            "id": "https://openalex.org/A8131",
+            "display_name": "Synthetic Shared Name",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8131",
+                  "display_name": "Synthetic d4 Lab 1"
+                },
+                "years": [2025]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8130": [
+            {
+              "id": "https://openalex.org/W8130",
+              "title": "protein folding causal inference",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8130",
+                    "display_name": "Synthetic Shared Name",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8130",
+                          "display_name": "Synthetic d4 Lab 0"
+                        },
+                        "years": [2025]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "https://openalex.org/A8131": [
+            {
+              "id": "https://openalex.org/W8131",
+              "title": "protein folding causal inference",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8131",
+                    "display_name": "Synthetic Shared Name",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8131",
+                          "display_name": "Synthetic d4 Lab 1"
+                        },
+                        "years": [2025]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "d5",
+      "family": "family-d5",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008104",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic d5 pilot",
+        "keywords": [
+          {
+            "text": "ocean currents",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "uncertainty calibration",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-d5-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8140",
+            "title": "ocean currents uncertainty calibration",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8140",
+                  "display_name": "Synthetic d5 Researcher",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8140",
+                        "display_name": "Synthetic d5 Lab 0"
+                      },
+                      "years": [2025]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8140": {
+            "id": "https://openalex.org/A8140",
+            "display_name": "Synthetic d5 Researcher",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8140",
+                  "display_name": "Synthetic d5 Lab 0"
+                },
+                "years": [2025]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8140": [
+            {
+              "id": "https://openalex.org/W8140",
+              "title": "ocean currents uncertainty calibration",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8140",
+                    "display_name": "Synthetic d5 Researcher",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8140",
+                          "display_name": "Synthetic d5 Lab 0"
+                        },
+                        "years": [2025]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "d6",
+      "family": "family-d6",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008105",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic d6 pilot",
+        "keywords": [
+          {
+            "text": "battery aging",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "causal inference",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-d6-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8150",
+            "title": "battery aging causal inference",
+            "publication_date": "2015-03-14",
+            "publication_year": 2015,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8150",
+                  "display_name": "Synthetic d6 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8150",
+                        "display_name": "Synthetic d6 Lab 0"
+                      },
+                      "years": [2015]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8150": {
+            "id": "https://openalex.org/A8150",
+            "display_name": "Synthetic d6 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8150",
+                  "display_name": "Synthetic d6 Lab 0"
+                },
+                "years": [2015]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8150": [
+            {
+              "id": "https://openalex.org/W8150",
+              "title": "battery aging causal inference",
+              "publication_date": "2015-03-14",
+              "publication_year": 2015,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8150",
+                    "display_name": "Synthetic d6 Researcher",
+                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8150",
+                          "display_name": "Synthetic d6 Lab 0"
+                        },
+                        "years": [2015]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "d7",
+      "family": "family-d7",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008106",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic d7 pilot",
+        "keywords": [
+          {
+            "text": "crop disease",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "uncertainty calibration",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-d7-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8160",
+            "title": "crop disease uncertainty calibration",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8160",
+                  "display_name": "Synthetic d7 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8160",
+                        "display_name": "Synthetic d7 Lab 0"
+                      },
+                      "years": [2025]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8160": {
+            "id": "https://openalex.org/A8160",
+            "display_name": "Synthetic d7 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8160",
+                  "display_name": "Synthetic d7 Lab 0"
+                },
+                "years": [2025]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8160": [
+            {
+              "id": "https://openalex.org/W8160",
+              "title": "crop disease uncertainty calibration",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8160",
+                    "display_name": "Synthetic d7 Researcher",
+                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8160",
+                          "display_name": "Synthetic d7 Lab 0"
+                        },
+                        "years": [2025]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [
+        {
+          "value": "excluded_by_user",
+          "authorId": "https://openalex.org/A8160",
+          "source": {
+            "kind": "fixture",
+            "reference": "synthetic:rai-lab-v1",
+            "recordedAt": "2026-10-24T10:00:00.000Z"
+          }
+        }
+      ],
+      "fault": "none"
+    },
+    {
+      "id": "d8",
+      "family": "family-d8",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008107",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic d8 pilot",
+        "keywords": [
+          {
+            "text": "traffic prediction",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "causal inference",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-d8-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8170",
+            "title": "traffic prediction causal inference",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8170",
+                  "display_name": "Synthetic d8 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8170",
+                        "display_name": "Synthetic d8 Lab 0"
+                      },
+                      "years": [2025]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8170": {
+            "id": "https://openalex.org/A8170",
+            "display_name": "Synthetic d8 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8170",
+                  "display_name": "Synthetic d8 Lab 0"
+                },
+                "years": [2025]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8170": [
+            {
+              "id": "https://openalex.org/W8170",
+              "title": "traffic prediction causal inference",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8170",
+                    "display_name": "Synthetic d8 Researcher",
+                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8170",
+                          "display_name": "Synthetic d8 Lab 0"
+                        },
+                        "years": [2025]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "first_search_outage"
+    }
+  ]
+}

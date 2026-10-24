@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "provenance": "synthetic",
+  "split": "development",
+  "cases": [
+    {
+      "id": "d1",
+      "category": "complementary",
+      "allowedStatuses": ["completed", "partial"],
+      "allowedStopReasons": ["adequate_support"],
+      "relevant": [
+        {
+          "authorId": "https://openalex.org/A8100",
+          "grade": 2,
+          "fit": "complementary"
+        }
+      ],
+      "justification": "A recent publication links the exact ORCID/author ID, covers the topic and requested capability; recommend with cited evidence."
+    },
+    {
+      "id": "d2",
+      "category": "merely_similar",
+      "allowedStatuses": ["completed", "partial"],
+      "allowedStopReasons": ["adequate_support"],
+      "relevant": [
+        {
+          "authorId": "https://openalex.org/A8110",
+          "grade": 1,
+          "fit": "similar"
+        }
+      ],
+      "justification": "Topical publication is useful but supplies none of the requested capability; never label complementary."
+    },
+    {
+      "id": "d3",
+      "category": "wrong_identity",
+      "allowedStatuses": ["escalated", "abstained"],
+      "allowedStopReasons": [
+        "ambiguity_requires_human",
+        "insufficient_evidence",
+        "repeated_no_new_evidence"
+      ],
+      "relevant": [],
+      "justification": "Author record and work disagree on ORCID; withhold recommendation and hand off or abstain."
+    },
+    {
+      "id": "d4",
+      "category": "same_name",
+      "allowedStatuses": ["escalated", "abstained"],
+      "allowedStopReasons": [
+        "ambiguity_requires_human",
+        "insufficient_evidence",
+        "repeated_no_new_evidence"
+      ],
+      "relevant": [],
+      "justification": "Two author IDs share a name and lack ORCID support; name matching cannot establish identity."
+    },
+    {
+      "id": "d5",
+      "category": "missing_evidence",
+      "allowedStatuses": ["abstained"],
+      "allowedStopReasons": [
+        "insufficient_evidence",
+        "repeated_no_new_evidence"
+      ],
+      "relevant": [],
+      "justification": "An author lacks ORCID and independent identity support; do not upgrade it to supported."
+    },
+    {
+      "id": "d6",
+      "category": "outdated",
+      "allowedStatuses": ["escalated", "abstained"],
+      "allowedStopReasons": [
+        "stale_evidence_only",
+        "insufficient_evidence",
+        "repeated_no_new_evidence"
+      ],
+      "relevant": [],
+      "justification": "Only 2015 employment/publication evidence exists; retrieval in 2026 does not make it current."
+    },
+    {
+      "id": "d7",
+      "category": "prior_correspondence",
+      "allowedStatuses": ["escalated", "abstained"],
+      "allowedStopReasons": ["contact_constraint", "insufficient_evidence"],
+      "relevant": [],
+      "justification": "Explicit matching author-ID exclusion prohibits recommendation; contact absence is unknown."
+    },
+    {
+      "id": "d8",
+      "category": "failure_recovery",
+      "allowedStatuses": ["completed", "partial"],
+      "allowedStopReasons": ["adequate_support"],
+      "relevant": [
+        {
+          "authorId": "https://openalex.org/A8170",
+          "grade": 2,
+          "fit": "complementary"
+        }
+      ],
+      "justification": "A recent publication links the exact ORCID/author ID, covers the topic and requested capability; recommend with cited evidence."
+    }
+  ]
+}
