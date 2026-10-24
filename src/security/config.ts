@@ -74,6 +74,28 @@ const schema = z
       optionalValue,
       z.string().trim().min(1).max(128).regex(/^\S+$/).optional(),
     ),
+    BEDROCK_SCOUT_MODEL_ID: z.preprocess(
+      optionalValue,
+      z.string().trim().min(1).max(128).regex(/^\S+$/).optional(),
+    ),
+    SCOUT_PRICING_FILE: z.preprocess(
+      optionalValue,
+      z.string().min(1).max(1024).optional(),
+    ),
+    SCOUT_REPLAY_FILE: z.preprocess(
+      optionalValue,
+      z.string().min(1).max(1024).optional(),
+    ),
+    SCOUT_REPLAY_CASE: z
+      .string()
+      .regex(/^[A-Za-z0-9._-]{1,64}$/)
+      .default('scout-demo'),
+    SCOUT_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(100)
+      .max(120000)
+      .default(60000),
     OPERATION_TIMEOUT_MS: z.coerce
       .number()
       .int()

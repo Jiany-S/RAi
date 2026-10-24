@@ -34,6 +34,7 @@ export function registerPlatformRoutes(
       const context = {
         ...createRunContext(reply.getHeader('x-correlation-id') as string),
         actor,
+        transport: 'rest' as const,
         signal: controller.signal,
       };
       contexts.set(request, context);
@@ -60,6 +61,7 @@ export function registerPlatformRoutes(
       platform.update(context(request), request.params, request.body),
     );
     const routes: [string, WorkflowName][] = [
+      ['scout', 'scout'],
       ['radar', 'radar'],
       ['emails/import', 'importEmail'],
       ['drafts', 'draftReply'],
@@ -80,6 +82,33 @@ export function registerPlatformRoutes(
           if (key in body) throw new ApplicationError('INVALID_INPUT');
         return platform.run(context(request), name, { ...body, ...params });
       });
+    }
+    scope.get('/v1/projects/:projectId/scout/runs/:runId', async (request) =>
+      platform.scoutGet(context(request), request.params),
+    );
+    scope.delete('/v1/projects/:projectId/scout/runs/:runId', async (request) =>
+      platform.scoutDelete(context(request), request.params),
+    );
+    for (const [path, action] of [
+      ['presentations', platform.scoutPresent],
+      ['feedback', platform.scoutFeedback],
+    ] as const) {
+      scope.post(
+        '/v1/projects/:projectId/scout/runs/:runId/' + path,
+        async (request) => {
+          if (
+            !request.body ||
+            typeof request.body !== 'object' ||
+            Array.isArray(request.body)
+          )
+            throw new ApplicationError('INVALID_INPUT');
+          const body = request.body as Record<string, unknown>,
+            params = request.params as Record<string, string>;
+          if (Object.keys(params).some((k) => k in body))
+            throw new ApplicationError('INVALID_INPUT');
+          return action(context(request), { ...body, ...params });
+        },
+      );
     }
   });
 }

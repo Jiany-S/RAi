@@ -1,5 +1,9 @@
 # API and interface contracts
 
+The installed Scout workflow and owned run/presentation/feedback/delete operations are
+specified in [Scout platform](scout-platform.md). Scout uses a versioned multi-provider
+usage ledger; existing workflows retain their per-call usage DTOs and operation limits.
+
 Health/readiness remain public: GET /health returns 200 {"status":"ok","service":"rai"}.
 GET /ready performs bounded SELECT 1 and returns 200 {"status":"ready"} or
 503 {"status":"not_ready","code":"DB_UNAVAILABLE"}. It does not verify migrations or providers.

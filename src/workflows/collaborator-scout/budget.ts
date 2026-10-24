@@ -12,6 +12,7 @@ import {
   type FailureState,
   type ScoutCeilings,
 } from './contracts.js';
+import type { ScoutAttempt } from '../../observability/scout-usage.js';
 
 export type Provenance = 'measured' | 'estimated' | 'unknown' | 'synthetic';
 export type HttpPurpose = 'request' | 'page' | 'retry';
@@ -90,6 +91,8 @@ export interface ModelSettlement {
 }
 
 export interface LedgerOptions {
+  readonly httpProvider?: 'openalex' | 'offline_fixture';
+  readonly modelProvider?: 'pretrained' | 'offline_replay';
   /** Tighter requested ceilings. A request can lower a ceiling, never raise it. */
   readonly requested?: Partial<
     Pick<
@@ -182,6 +185,11 @@ export function createBudgetLedger(options: LedgerOptions) {
     spendMicroUsd: lower(c.spendMicroUsd, r.spendMicroUsd),
   };
   let nextId = 0;
+  const observations = new Map<number, ScoutAttempt & { started: number }>();
+  let httpOperation = 0,
+    httpRetry = 0,
+    modelOperation = 0,
+    modelRetry = 0;
   let finalized = false;
   const finalizedTickets = new Set<number>();
   let firstRefusal: Refusal | null = null;
@@ -219,6 +227,14 @@ export function createBudgetLedger(options: LedgerOptions) {
     spend.measured + spend.estimated + spend.pending + spend.unknown;
 
   const ledger = {
+    observations(): ScoutAttempt[] {
+      return [...observations.values()].map(
+        ({ started: _started, ...record }) => {
+          void _started;
+          return structuredClone(record);
+        },
+      );
+    },
     limits,
     remainingMs,
     deadlineAtMs: options.deadlineAtMs,
@@ -248,6 +264,26 @@ export function createBudgetLedger(options: LedgerOptions) {
       }
       const id = ++nextId;
       http.attempts += 1;
+      if (purpose === 'retry') httpRetry++;
+      else {
+        httpOperation++;
+        httpRetry = 0;
+      }
+      observations.set(id, {
+        id,
+        operationId: `http-${httpOperation}`,
+        kind: 'http',
+        provider: options.httpProvider ?? 'unknown',
+        retryOrdinal: httpRetry,
+        networkRequests: options.httpProvider === 'openalex' ? 1 : 0,
+        outcome: 'pending',
+        durationMs: 0,
+        started: options.now(),
+        tokenProvenance: 'unknown',
+        costProvenance:
+          options.httpProvider === 'offline_fixture' ? 'synthetic' : 'unknown',
+        ...(options.httpProvider === 'offline_fixture' ? { costUsd: 0 } : {}),
+      });
       if (purpose === 'retry') http.retries += 1;
       if (purpose === 'page') http.pages += 1;
       spend.pending += reserved;
@@ -272,6 +308,14 @@ export function createBudgetLedger(options: LedgerOptions) {
       )
         throw new Error('invalid HTTP settlement');
       openHttp.delete(ticket.id);
+      const observation = observations.get(ticket.id)!;
+      observation.outcome = settlement.outcome;
+      observation.durationMs = Math.max(0, options.now() - observation.started);
+      if (settlement.billedMicroUsd !== undefined) {
+        observation.costUsd = settlement.billedMicroUsd / 1_000_000;
+        observation.costProvenance =
+          options.httpProvider === 'offline_fixture' ? 'synthetic' : 'measured';
+      }
       spend.pending -= reserved;
       if (settlement.outcome !== 'success') http.failed += 1;
       if (!options.meteredHttp) return;
@@ -350,6 +394,31 @@ export function createBudgetLedger(options: LedgerOptions) {
       }
       const id = ++nextId;
       model.attempts += 1;
+      if (input.retry) modelRetry++;
+      else {
+        modelOperation++;
+        modelRetry = 0;
+      }
+      const provider =
+        options.modelProvider ?? (input.paid ? 'pretrained' : 'offline_replay');
+      observations.set(id, {
+        id,
+        operationId: `model-${modelOperation}`,
+        kind: 'model',
+        provider,
+        ...(options.rates?.model?.modelId
+          ? { modelId: options.rates.model.modelId }
+          : {}),
+        retryOrdinal: modelRetry,
+        // A failed SDK invocation may stop before network dispatch (for example credential lookup).
+        networkRequests: provider === 'pretrained' ? null : 0,
+        outcome: 'pending',
+        durationMs: 0,
+        started: options.now(),
+        tokenProvenance: 'unknown',
+        costProvenance: provider === 'offline_replay' ? 'synthetic' : 'unknown',
+        ...(provider === 'offline_replay' ? { costUsd: 0 } : {}),
+      });
       if (input.retry) model.retries += 1;
       tokens.pending += reservedTokens;
       spend.pending += reservedMicroUsd;
@@ -387,6 +456,39 @@ export function createBudgetLedger(options: LedgerOptions) {
       )
         throw new Error('invalid model settlement');
       openModel.delete(ticket.id);
+      const observation = observations.get(ticket.id)!;
+      observation.outcome = settlement.outcome;
+      if (
+        observation.provider === 'pretrained' &&
+        (settlement.outcome === 'success' ||
+          settlement.inputTokens !== undefined ||
+          settlement.outputTokens !== undefined)
+      )
+        observation.networkRequests = 1;
+      observation.durationMs = Math.max(0, options.now() - observation.started);
+      observation.tokenProvenance = provenance;
+      if (settlement.inputTokens !== undefined)
+        observation.inputTokens = settlement.inputTokens;
+      if (settlement.outputTokens !== undefined)
+        observation.outputTokens = settlement.outputTokens;
+      if (settlement.billedMicroUsd !== undefined) {
+        observation.costUsd = settlement.billedMicroUsd / 1_000_000;
+        observation.costProvenance =
+          provenance === 'synthetic' ? 'synthetic' : 'measured';
+      } else if (
+        settlement.inputTokens !== undefined &&
+        settlement.outputTokens !== undefined &&
+        options.rates?.model &&
+        provenance !== 'synthetic'
+      ) {
+        observation.costUsd =
+          cost(
+            settlement.inputTokens,
+            settlement.outputTokens,
+            options.rates.model,
+          ) / 1_000_000;
+        observation.costProvenance = 'estimated';
+      }
       tokens.pending -= open.tokens;
       spend.pending -= open.microUsd;
       if (settlement.outcome !== 'success') model.failed += 1;

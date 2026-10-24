@@ -15,6 +15,14 @@ import {
 } from '../domain/project-profile/contracts.js';
 import { workflowInputs, workflowOutputs } from '../workflows/contracts.js';
 import type { WorkflowName } from '../workflows/contracts.js';
+import {
+  scoutRefSchema,
+  scoutRunViewSchema,
+  presentationSchema,
+  feedbackSchema,
+  eventReceiptSchema,
+  deleteReceiptSchema,
+} from '../scout/contracts.js';
 
 export function createMcpServer(dependencies?: {
   platform: Platform;
@@ -65,18 +73,27 @@ export function createMcpServer(dependencies?: {
           annotations: {
             readOnlyHint: readOnly,
             destructiveHint:
-              name === 'rai_project_update' || name === 'rai_draft_review',
+              name === 'rai_project_update' ||
+              name === 'rai_draft_review' ||
+              name === 'rai_scout_delete',
             idempotentHint: readOnly,
-            openWorldHint: name === 'rai_research_radar',
+            openWorldHint:
+              name === 'rai_research_radar' ||
+              name === 'rai_collaborator_scout',
           },
         },
         async (input, extra) => {
+          let runId: string | undefined;
           try {
             if (!actor) throw new ApplicationError('UNAUTHORIZED');
-            const output = await action(
-              { ...createRunContext(), actor, signal: extra.signal },
-              input,
-            );
+            const context = {
+              ...createRunContext(),
+              actor,
+              signal: extra.signal,
+              transport: 'mcp' as const,
+            };
+            runId = context.runId;
+            const output = await action(context, input);
             const parsed = outputSchema.safeParse(output);
             if (!parsed.success) throw new ApplicationError('OUTPUT_INVALID');
             const result = parsed.data;
@@ -93,6 +110,9 @@ export function createMcpServer(dependencies?: {
                   text: JSON.stringify({
                     status: 'error',
                     code: safeError(error).code,
+                    ...(name === 'rai_collaborator_scout' && runId
+                      ? { runId }
+                      : {}),
                   }),
                 },
               ],
@@ -133,11 +153,40 @@ export function createMcpServer(dependencies?: {
       },
     );
     const names: [string, WorkflowName][] = [
+      ['rai_collaborator_scout', 'scout'],
       ['rai_research_radar', 'radar'],
       ['rai_email_import', 'importEmail'],
       ['rai_reply_draft', 'draftReply'],
       ['rai_draft_review', 'reviewDraft'],
     ];
+    register(
+      'rai_scout_get',
+      scoutRefSchema,
+      scoutRunViewSchema,
+      true,
+      (ctx, input) => platform.scoutGet(ctx, input),
+    );
+    register(
+      'rai_scout_present',
+      presentationSchema,
+      eventReceiptSchema,
+      false,
+      (ctx, input) => platform.scoutPresent(ctx, input),
+    );
+    register(
+      'rai_scout_feedback',
+      feedbackSchema,
+      eventReceiptSchema,
+      false,
+      (ctx, input) => platform.scoutFeedback(ctx, input),
+    );
+    register(
+      'rai_scout_delete',
+      scoutRefSchema,
+      deleteReceiptSchema,
+      false,
+      (ctx, input) => platform.scoutDelete(ctx, input),
+    );
     for (const [name, workflow] of names)
       register(
         name,

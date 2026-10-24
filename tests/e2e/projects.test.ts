@@ -84,10 +84,12 @@ it('creates through REST, reads and updates through MCP, then reads the same sta
         ?.destructiveHint,
     ).toBe(false);
     const tools = toolDefinitions.map((t) => t.name);
-    expect(tools).toHaveLength(9);
-    expect(tools.some((name) => /send|delete|document_edit/.test(name))).toBe(
-      false,
-    );
+    expect(tools).toHaveLength(14);
+    expect(
+      toolDefinitions.find((t) => t.name === 'rai_scout_delete')?.annotations
+        ?.destructiveHint,
+    ).toBe(true);
+    expect(tools.some((name) => /send|document_edit/.test(name))).toBe(false);
     expect(
       (
         await client.callTool({

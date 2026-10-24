@@ -7,6 +7,13 @@ import { validated } from './domain/project-profile/service.js';
 import type { MetricsRecorder } from './observability/metrics.js';
 import { runOperation } from './observability/operation.js';
 import { workflowInputs, workflowOutputs } from './workflows/contracts.js';
+import { usageSchema } from './workflows/common.js';
+import type { ScoutRepository } from './scout/repository.js';
+import {
+  scoutRefSchema,
+  presentationSchema,
+  feedbackSchema,
+} from './scout/contracts.js';
 import type {
   WorkflowBindings,
   WorkflowName,
@@ -20,6 +27,8 @@ export function createPlatform(
     metrics: MetricsRecorder;
     timeoutMs: number;
     workflows?: WorkflowBindings;
+    workflowTimeoutMs?: Partial<Record<WorkflowName, number>>;
+    scoutRepository?: ScoutRepository;
   },
 ) {
   function execute<T>(
@@ -31,12 +40,44 @@ export function createPlatform(
     return runOperation(
       context,
       name,
-      options.timeoutMs,
+      options.workflowTimeoutMs?.[name as WorkflowName] ?? options.timeoutMs,
       options.metrics,
       work,
     );
   }
   return {
+    scoutGet: (context: RequestContext, raw: unknown) =>
+      execute(context, 'scout_get', (ctx) => {
+        if (!options.scoutRepository)
+          throw new ApplicationError('WORKFLOW_UNAVAILABLE');
+        return options.scoutRepository.get(ctx, validated(scoutRefSchema, raw));
+      }),
+    scoutPresent: (context: RequestContext, raw: unknown) =>
+      execute(context, 'scout_present', async (ctx) => {
+        if (!options.scoutRepository)
+          throw new ApplicationError('WORKFLOW_UNAVAILABLE');
+        const input = validated(presentationSchema, raw);
+        await options.scoutRepository.present(ctx, input);
+        return { eventId: input.eventId, recorded: true as const };
+      }),
+    scoutFeedback: (context: RequestContext, raw: unknown) =>
+      execute(context, 'scout_feedback', async (ctx) => {
+        if (!options.scoutRepository)
+          throw new ApplicationError('WORKFLOW_UNAVAILABLE');
+        const input = validated(feedbackSchema, raw);
+        await options.scoutRepository.feedback(ctx, input);
+        return { eventId: input.eventId, recorded: true as const };
+      }),
+    scoutDelete: (context: RequestContext, raw: unknown) =>
+      execute(context, 'scout_delete', async (ctx) => {
+        if (!options.scoutRepository)
+          throw new ApplicationError('WORKFLOW_UNAVAILABLE');
+        await options.scoutRepository.delete(
+          ctx,
+          validated(scoutRefSchema, raw),
+        );
+        return { deleted: true as const };
+      }),
     create: (context: RequestContext, input: unknown) =>
       execute(context, 'project_create', (ctx) => projects.create(ctx, input)),
     get: (context: RequestContext, input: unknown) =>
@@ -72,6 +113,8 @@ export function createPlatform(
         const parsed = workflowOutputs[name].safeParse(rawOutput);
         if (!parsed.success) throw new ApplicationError('OUTPUT_INVALID');
         const output = parsed.data;
+        const provider =
+          'provider' in output.usage ? output.usage.provider : undefined;
         if (
           output.projectId !== project.id ||
           output.projectVersion !== project.version
@@ -82,14 +125,13 @@ export function createPlatform(
         if (
           name === 'radar' &&
           'mode' in output &&
-          output.usage.provider !==
-            (output.mode === 'live' ? 'openalex' : 'offline_fixture')
+          provider !== (output.mode === 'live' ? 'openalex' : 'offline_fixture')
         )
           throw new ApplicationError('OUTPUT_INVALID');
         if (
           name === 'draftReply' &&
           'mode' in output &&
-          output.usage.provider !==
+          provider !==
             (output.mode === 'pretrained' ? 'pretrained' : 'offline_template')
         )
           throw new ApplicationError('OUTPUT_INVALID');
@@ -118,8 +160,11 @@ export function createPlatform(
         const current = await projects.get(ctx, { projectId: project.id });
         if (current.version !== project.version)
           throw new ApplicationError('STALE_PROJECT');
+        // Scout's multi-provider ledger is persisted by its awaited lifecycle store. Pino's
+        // runOperation record remains best effort; no fictional single provider is logged.
+        if (name === 'scout') return output as WorkflowOutput<K>;
         // Validated usage only; never infer absent token counts or cost.
-        const usage = output.usage;
+        const usage = usageSchema.parse(output.usage);
         try {
           options.metrics.record({
             runId: ctx.runId,
@@ -157,6 +202,10 @@ export function createPlatform(
 export type Platform = ReturnType<typeof createPlatform>;
 
 function createSourceHashes(output: WorkflowOutput<WorkflowName>): string[] {
+  if ('executionMode' in output)
+    return output.evidence.map((e) =>
+      createHash('sha256').update(JSON.stringify(e.source)).digest('hex'),
+    );
   const sources =
     'recommendations' in output
       ? output.recommendations.flatMap((r) => r.evidence)

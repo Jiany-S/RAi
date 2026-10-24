@@ -1,5 +1,14 @@
 # Data governance
 
+Scout's development run store has a 90-day local retention window, owner-scoped read/export,
+explicit cascade deletion and bounded owner-scoped expiry cleanup. Its step projection excludes
+raw prompts, model rationale, private profile/email bodies and raw exception text. Source and
+content hashes identify records; they are not anonymization. Presentation is explicitly asserted,
+feedback is not truth, and verified outcomes require a separate trusted verifier path. Use
+synthetic fixtures until real-data consent/provider/backup-retention requirements are resolved;
+this policy does not clear real research data or erase external backups/provider copies.
+See [Scout platform](scout-platform.md).
+
 Development fixtures and tests are synthetic. The current platform also accepts and persists
 user-submitted project facts under a local authenticated owner. .env is ignored and contains
 generated local credentials; its example has placeholders. No mailbox connection is implemented.

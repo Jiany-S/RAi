@@ -14,7 +14,7 @@ import {
   retrievalStatusSchema,
   untrustedTextSchema,
   usageSchema,
-} from '../contracts.js';
+} from '../common.js';
 import { sourceSchema } from '../../domain/project-profile/contracts.js';
 import { authorIdSchema as canonicalAuthorIdSchema } from '../../connectors/researchers.js';
 
@@ -89,6 +89,7 @@ export const BUDGET_EXHAUSTED_CODE = 'BUDGET_EXHAUSTED' as const;
 
 /** Closed stopping reasons; free text never appears here. */
 export const stopReasonSchema = z.enum([
+  'stale_project',
   'adequate_support',
   'repeated_no_new_evidence',
   'ambiguity_requires_human',

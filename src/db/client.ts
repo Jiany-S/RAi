@@ -6,6 +6,7 @@ import * as foundation from './schema/foundation.js';
 import * as projectTables from './schema/projects.js';
 import * as emailTables from './schema/emails.js';
 import * as draftTables from './schema/drafts.js';
+import * as scoutTables from './schema/scout.js';
 
 export function createDatabase(
   connectionString: string,
@@ -25,7 +26,13 @@ export function createDatabase(
     logger.error({ event: 'db_unavailable', errorCode: 'DB_UNAVAILABLE' });
   });
   const db = drizzle(pool, {
-    schema: { ...foundation, ...projectTables, ...emailTables, ...draftTables },
+    schema: {
+      ...foundation,
+      ...projectTables,
+      ...emailTables,
+      ...draftTables,
+      ...scoutTables,
+    },
   });
   return {
     db,

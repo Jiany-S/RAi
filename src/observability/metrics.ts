@@ -15,6 +15,7 @@ export interface OperationRecord extends RunContext {
     | 'openalex'
     | 'pretrained'
     | 'offline_fixture'
+    | 'offline_replay'
     | 'offline_template'
     | 'deterministic_eml'
     | 'internal_review';

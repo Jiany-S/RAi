@@ -5,6 +5,8 @@ import { ApplicationError } from './errors.js';
 export const actorSchema = z.strictObject({ subject: z.uuid() });
 export type Actor = z.infer<typeof actorSchema>;
 export interface RequestContext extends RunContext {
+  readonly deadlineAt?: number;
+  readonly transport?: 'rest' | 'mcp' | 'internal';
   readonly actor: Actor;
   readonly signal: AbortSignal;
 }

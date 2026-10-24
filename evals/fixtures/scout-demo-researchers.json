@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "synthetic:scout-integration-v1",
+  "recordedAt": "2026-10-21T12:00:00.000Z",
+  "discoveryWorks": [
+    {
+      "id": "https://openalex.org/W701",
+      "title": "Cell segmentation uncertainty in microscopy",
+      "publication_date": "2025-03-14",
+      "publication_year": 2025,
+      "authorships": [
+        {
+          "author": {
+            "id": "https://openalex.org/A701",
+            "display_name": "Synthetic Dana Field",
+            "orcid": "https://orcid.org/0000-0002-1825-0097"
+          }
+        }
+      ]
+    }
+  ],
+  "authors": {
+    "https://openalex.org/A701": {
+      "id": "https://openalex.org/A701",
+      "display_name": "Synthetic Dana Field",
+      "orcid": "https://orcid.org/0000-0002-1825-0097",
+      "affiliations": [
+        {
+          "institution": {
+            "id": "https://openalex.org/I701",
+            "display_name": "Synthetic Fixture Laboratory"
+          },
+          "years": [2025]
+        }
+      ]
+    }
+  },
+  "authorWorks": {
+    "https://openalex.org/A701": [
+      {
+        "id": "https://openalex.org/W701",
+        "title": "Cell segmentation uncertainty in microscopy",
+        "publication_date": "2025-03-14",
+        "publication_year": 2025,
+        "authorships": [
+          {
+            "author": {
+              "id": "https://openalex.org/A701",
+              "display_name": "Synthetic Dana Field",
+              "orcid": "https://orcid.org/0000-0002-1825-0097"
+            }
+          }
+        ],
+        "topics": [
+          { "display_name": "Microscopy and uncertainty quantification" }
+        ]
+      }
+    ]
+  }
+}

@@ -18,6 +18,9 @@ export function demoMcpEnvironment(env) {
       LOG_LEVEL: 'silent',
       DB_TIMEOUT_MS: env.DB_TIMEOUT_MS,
       OPERATION_TIMEOUT_MS: env.OPERATION_TIMEOUT_MS,
+      SCOUT_REPLAY_FILE: env.SCOUT_REPLAY_FILE,
+      SCOUT_REPLAY_CASE: env.SCOUT_REPLAY_CASE,
+      SCOUT_TIMEOUT_MS: env.SCOUT_TIMEOUT_MS,
     }).filter(([, value]) => typeof value === 'string'),
   );
 }

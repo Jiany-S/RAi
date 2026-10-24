@@ -1,5 +1,13 @@
 # Application Failure Matrix
 
+Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
+compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
+isolation, forged/widened input, event retry/conflict races, atomic pre-commit version
+changes and historical staleness, cancellation with retained unknown usage, missing models,
+budget exhaustion, storage writer errors, crash reconciliation, reconnect and cascade
+deletion/retention. `tests/unit/scout-platform.test.ts` covers strict rate attribution,
+unknown multi-provider totals, feedback schemas and inherited absolute deadlines.
+
 Current config/HTTP/DB/project authorization and generic workflow deadline/output controls are implemented.
 OpenAlex now implements bounded retries, rate-limit handling, cancellation and partial results;
 its dedicated tests exercise the actual connector with a controlled HTTP transport. Durable EML

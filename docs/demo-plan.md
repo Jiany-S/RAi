@@ -1,5 +1,22 @@
 # Demo and sprint review
 
+## Scout integration — 2026-10-24
+
+`pnpm demo:rehearsal` now also runs Project Profile → researcher discovery → three
+adaptive investigations → source-backed ranking → durable run → explicit synthetic
+presentation → feedback. It compares REST/MCP and deterministic scientific results,
+reconnects to PostgreSQL, rejects foreign ownership and stale presentation, and checks
+that a rating never creates a verified task outcome. The frozen demo model is a strict
+development replay: three logical decisions, three fixture HTTP attempts, zero real
+network requests. This is engineering evidence; no real model or human quality score
+is implied. Scout records include hashes, versions, bounded steps and unknown usage.
+
+The compiled rehearsal passed locally with Node 24.21.0 and disposable PostgreSQL 17.
+The full verification suite passed 842 default and 58 PostgreSQL tests, plus static
+checks, four synthetic smoke cases and build. The working tree was under development;
+PR CI provides the committed revision check. Run this command again for fresh runtime,
+fixture hashes, source revision and individual assertion evidence.
+
 Latest coordinator validation, built-image status and actual user-selected internal rejection:
 [2026-10-18 closeout](sprint-1-closeout.md). Historical runs below retain their original scope;
 the coordinator's subsequent operator decision is separate from their simulated review fixtures.

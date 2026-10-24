@@ -8,7 +8,7 @@ import {
   retrievalStatusSchema,
   untrustedTextSchema,
   usageSchema,
-} from '../workflows/contracts.js';
+} from '../workflows/common.js';
 import { normalizeTerms } from '../workflows/research-radar/text.js';
 
 export const RESEARCHER_LIMITS = {

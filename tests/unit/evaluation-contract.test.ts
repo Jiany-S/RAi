@@ -400,7 +400,9 @@ describe('shared evaluation contract v1', () => {
             ? 'timed_out'
             : code === 'STALE_PROJECT'
               ? 'stale_project'
-              : 'failed';
+              : code === 'BUDGET_EXHAUSTED'
+                ? 'budget_exhausted'
+                : 'failed';
       expect(result?.terminalState).toBe(state);
       expect(result?.accounting.modelAttempts).toBe(1);
     },
