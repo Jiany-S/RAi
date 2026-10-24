@@ -1,5 +1,13 @@
 # Frozen RAi-Lab protocol v1
 
+Dataset `rai-lab@2` supersedes the initial `rai-lab@1` input freeze before final
+evaluation. Review found two valid-format synthetic ORCID keys reused across
+scenario families. Version 2 assigns unique checksum-valid synthetic keys to each
+family and retains the exact labels, rubric, memberships and budgets. The earlier
+freeze remains available in Git history. These identifiers are fixture keys only;
+no live lookup or real-person identity is asserted. Development replays are
+recaptured for the changed observations; final cases are never replayed.
+
 Issue #27 uses twelve fictional scenarios: eight development and four final held-out
 cases, with disjoint project/person families and separately stored input and label files.
 The manifest freezes LF-normalized SHA-256 hashes and membership before scoring. All

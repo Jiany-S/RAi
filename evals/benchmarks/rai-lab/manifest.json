@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "id": "rai-lab@1",
+  "id": "rai-lab@2",
   "provenance": "synthetic",
-  "frozenAt": "2026-10-24T10:00:00.000Z",
+  "frozenAt": "2026-10-24T10:14:47.692Z",
   "asOf": "2026-10-24",
   "license": "CC0-1.0",
   "origin": "Author-written fictional scenarios; numeric OpenAlex and valid-format ORCID identifiers are synthetic fixture keys and do not assert real identities.",
   "files": [
     {
       "path": "development-inputs.json",
-      "sha256": "f43fb8695df24499ea800143f1ac63e316b848c125c2c6f99605b6d47defb866"
+      "sha256": "35249d526585f960a497831e529d1c558f52ed27c3fef8702feba63652719284"
     },
     {
       "path": "development-labels.json",
@@ -17,7 +17,7 @@
     },
     {
       "path": "held-out-inputs.json",
-      "sha256": "747451dfd49180f099dad32a02e33dae1c7be95583835f8845714e570c2ea7d3"
+      "sha256": "4e06b863bde31f2a229f92f43bf09e70075d336c44bd1d1ddc9c4cfd83b004dc"
     },
     {
       "path": "held-out-labels.json",
@@ -110,5 +110,6 @@
     "spendMicroUsd": 100000,
     "limit": 3,
     "modelComparisons": "Explicitly unmeasured until separately selected real model access and operator-verified rates are available; never substitute replay quality."
-  }
+  },
+  "supersedes": "rai-lab@1"
 }
