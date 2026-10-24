@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "status": "proposal-awaiting-coordinator-decision",
+  "auditDate": "2026-10-23",
+  "upstreamRepositoryRevision": "68b98a56d93e0f9da0d2aab4e6c3294699a0f72e",
+  "license": {
+    "url": "https://raw.githubusercontent.com/allenai/scifact/68b98a56d93e0f9da0d2aab4e6c3294699a0f72e/LICENSE.md",
+    "sha256": "56ee69bc639cbab8f0b2e4b67091ec5e9390aa99a1d65f0a35e4274686c9a806",
+    "claimsAndEvidence": "CC-BY-4.0",
+    "corpusDatabase": "ODC-By-1.0",
+    "code": "Apache-2.0",
+    "individualContentRightsIndependentlyCleared": false
+  },
+  "objects": [
+    {
+      "url": "https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz?versionId=8LiW3OUBLBvhehDzrRdGD1ibIaXL.6PQ",
+      "bytes": 3115079,
+      "sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+      "lastModified": "2021-01-26T02:28:59Z",
+      "openedMembersOnly": [
+        "data/claims_train.jsonl",
+        "data/claims_dev.jsonl",
+        "data/corpus.jsonl"
+      ]
+    },
+    {
+      "url": "https://scifact.s3-us-west-2.amazonaws.com/release/latest/claims_with_citances.jsonl?versionId=pO9kCbCt2t5gk73miRgKYqIenKfXpUuJ",
+      "bytes": 4053606,
+      "sha256": "a12af8640b5079dc6ceccbf1a31e755b28158643ddd1928f91b92caa0c388704",
+      "lastModified": "2021-01-26T02:28:59Z",
+      "usedFields": ["s2orc_id", "claims[].text"],
+      "policy": "Only exact known train/dev claim-text matches contribute origin IDs. Negation flags and unmatched-claim annotations are unused."
+    }
+  ],
+  "inspectedMembers": [
+    {
+      "path": "data/claims_train.jsonl",
+      "rows": 809,
+      "bytes": 175616,
+      "sha256": "f4c8fa82d8bd0653a9cc8d61a6ea48c25eacea64e90af5dbf390ebb1b74372f0",
+      "lfSha256": "f4c8fa82d8bd0653a9cc8d61a6ea48c25eacea64e90af5dbf390ebb1b74372f0"
+    },
+    {
+      "path": "data/claims_dev.jsonl",
+      "rows": 300,
+      "bytes": 65007,
+      "sha256": "86f0435d08fdb65d1aa41d1472684f57e6e71930626497bdf4d7a9ec1a632217",
+      "lfSha256": "86f0435d08fdb65d1aa41d1472684f57e6e71930626497bdf4d7a9ec1a632217"
+    },
+    {
+      "path": "data/corpus.jsonl",
+      "rows": 5183,
+      "bytes": 8307875,
+      "sha256": "b8d6c89624cb2ed74dee8938effc4f5d8bd2086887880af8110d64be4ceade62",
+      "lfSha256": "b8d6c89624cb2ed74dee8938effc4f5d8bd2086887880af8110d64be4ceade62"
+    }
+  ],
+  "originJoin": {
+    "normalization": "NFKC plus whitespace collapse; exact case-sensitive claim text",
+    "trainUniqueTexts": 807,
+    "trainMappedUniqueTexts": 529,
+    "trainUnmappedUniqueTexts": 278,
+    "devUniqueTexts": 300,
+    "devMappedUniqueTexts": 207,
+    "devUnmappedUniqueTexts": 93,
+    "ambiguousOriginMappings": 0
+  },
+  "fullSplitOverlap": {
+    "claimIds": 0,
+    "normalizedClaimTexts": 2,
+    "originPapers": 105,
+    "citedTargetPapers": 181,
+    "evidencePapers": 110,
+    "trainRecordsOnSharedOrigins": 146,
+    "devRecordsOnSharedOrigins": 119
+  },
+  "corpusChecks": {
+    "uniqueIds": 5183,
+    "missingTargetJoins": 0,
+    "missingEvidenceJoins": 0,
+    "normalizedLongTitleDuplicateGroups": 0,
+    "normalizedTitleAndAbstractDuplicateGroups": 0
+  },
+  "proposedGuardFeasibility": {
+    "rule": "Connected components over exact normalized claim text, origin paper and cited target IDs across all train/dev records. Quarantine every cross-split component; exclude unknown/ambiguous origin records. Preserve upstream membership. Not approved benchmark membership.",
+    "components": 568,
+    "crossSplitComponents": 165,
+    "train": {
+      "records": 356,
+      "origins": 226,
+      "targets": 250,
+      "withEvidence": 209,
+      "withoutEvidence": 147
+    },
+    "dev": {
+      "records": 76,
+      "origins": 58,
+      "targets": 64,
+      "withEvidence": 45,
+      "withoutEvidence": 31
+    },
+    "retainedOverlap": {
+      "originPapers": 0,
+      "targetIds": 0,
+      "normalizedClaimTexts": 0
+    }
+  },
+  "unavailableGuarantees": [
+    "verified research-project identity",
+    "person/author-disjointness",
+    "publication chronology",
+    "semantic query independence",
+    "new untouched final-test comparison"
+  ],
+  "testPolicy": "claims_test.jsonl and cross-validation archive members were not extracted or opened. No final labels or rationales were inspected. ScholarCatalyst frozen protocol and result unchanged.",
+  "rankingOrModelCampaignRun": false,
+  "upstreamTextOrJudgmentsRedistributed": false
+}
