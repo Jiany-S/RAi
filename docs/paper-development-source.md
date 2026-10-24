@@ -1,5 +1,11 @@
 # Proposed development source for issue #26
 
+**Decision recorded, 2026-10-24:** the coordinator explicitly requested completion
+of the SciFact adapter with the documented split limitations. See the [decision
+record](https://github.com/Jiany-S/RAi/issues/26#issuecomment-6383004531) and
+[implemented supplement protocol](scifact-supplement.md). The proposal below and
+its audit remain historical evidence; no person-level or temporal guarantee is added.
+
 **Decision requested, 2026-10-23:** approve a bounded, separately reported
 **original SciFact train/dev supplement**, subject to the grouping exclusions
 below, or retain #26's development/validation gap while requiring another source.

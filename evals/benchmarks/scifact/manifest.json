@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "id": "scifact-supplement@1",
+  "coordinatorDecision": "User approved original SciFact adapter with documented origin/target isolation and unavailable person/temporal guarantees on 2026-10-24; issue 26 comment 6383004531.",
+  "task": "Biomedical claim-to-evidence-paper retrieval; supporting and refuting evidence both relevant. Separate from ScholarCatalyst inspiration retrieval and Scout fit.",
+  "sourceAuditSha256": "bdb712c722e1f8f4faf3fe126b5e3a028f27a422c00d28897e04f29a1a76a888",
+  "upstreamRevision": "68b98a56d93e0f9da0d2aab4e6c3294699a0f72e",
+  "license": {
+    "url": "https://raw.githubusercontent.com/allenai/scifact/68b98a56d93e0f9da0d2aab4e6c3294699a0f72e/LICENSE.md",
+    "sha256": "56ee69bc639cbab8f0b2e4b67091ec5e9390aa99a1d65f0a35e4274686c9a806",
+    "claimsAndEvidence": "CC-BY-4.0",
+    "corpusDatabase": "ODC-By-1.0",
+    "code": "Apache-2.0",
+    "individualContentRightsIndependentlyCleared": false
+  },
+  "objects": [
+    {
+      "url": "https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz?versionId=8LiW3OUBLBvhehDzrRdGD1ibIaXL.6PQ",
+      "bytes": 3115079,
+      "sha256": "11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be",
+      "lastModified": "2021-01-26T02:28:59Z",
+      "openedMembersOnly": [
+        "data/claims_train.jsonl",
+        "data/claims_dev.jsonl",
+        "data/corpus.jsonl"
+      ]
+    },
+    {
+      "url": "https://scifact.s3-us-west-2.amazonaws.com/release/latest/claims_with_citances.jsonl?versionId=pO9kCbCt2t5gk73miRgKYqIenKfXpUuJ",
+      "bytes": 4053606,
+      "sha256": "a12af8640b5079dc6ceccbf1a31e755b28158643ddd1928f91b92caa0c388704",
+      "lastModified": "2021-01-26T02:28:59Z",
+      "usedFields": ["s2orc_id", "claims[].text"],
+      "policy": "Only exact known train/dev claim-text matches contribute origin IDs. Negation flags and unmatched-claim annotations are unused."
+    }
+  ],
+  "members": [
+    {
+      "path": "data/claims_train.jsonl",
+      "rows": 809,
+      "bytes": 175616,
+      "sha256": "f4c8fa82d8bd0653a9cc8d61a6ea48c25eacea64e90af5dbf390ebb1b74372f0",
+      "lfSha256": "f4c8fa82d8bd0653a9cc8d61a6ea48c25eacea64e90af5dbf390ebb1b74372f0"
+    },
+    {
+      "path": "data/claims_dev.jsonl",
+      "rows": 300,
+      "bytes": 65007,
+      "sha256": "86f0435d08fdb65d1aa41d1472684f57e6e71930626497bdf4d7a9ec1a632217",
+      "lfSha256": "86f0435d08fdb65d1aa41d1472684f57e6e71930626497bdf4d7a9ec1a632217"
+    },
+    {
+      "path": "data/corpus.jsonl",
+      "rows": 5183,
+      "bytes": 8307875,
+      "sha256": "b8d6c89624cb2ed74dee8938effc4f5d8bd2086887880af8110d64be4ceade62",
+      "lfSha256": "b8d6c89624cb2ed74dee8938effc4f5d8bd2086887880af8110d64be4ceade62"
+    }
+  ],
+  "protocol": {
+    "version": "scifact-isolated-pilot@1",
+    "selectionSalt": "rai-scifact-eight-origins-2026-10-24-v1",
+    "originsPerSplit": 8,
+    "cutoffs": [5, 10],
+    "bm25": {
+      "k1": 1.2,
+      "b": 0.75
+    },
+    "guard": "Connected components on exact NFKC/whitespace normalized claim text, verified origin IDs and cited/evidence target IDs; quarantine cross-split components, then unknown or ambiguous origins. Preserve train/development and dev/validation membership.",
+    "selection": "SHA256(salt + origin ID) chooses eight origins per retained split, then SHA256(salt + claim ID) chooses one claim per origin, independent of annotation or ranking score.",
+    "missingJudgments": "Unjudged are not known negatives. Binary annotated-evidence retrieval metrics use unjudged-as-zero; report unjudged counts. No-evidence queries retain zero metrics and a separate count; annotated-positive-only macro averages reported separately. No evidence relation/rationale is passed to a ranker.",
+    "candidatePool": "Same public corpus for both baselines; exclude a verified origin document if its ID occurs. No invented publication cutoff or person guarantee.",
+    "finalPolicy": "Original SciFact test/CV members are never opened; ScholarCatalyst final protocol/results unchanged.",
+    "unavailableGuarantees": [
+      "verified research-project identity",
+      "person/author-disjointness",
+      "publication chronology",
+      "semantic query independence",
+      "new untouched final-test comparison"
+    ]
+  },
+  "selection": {
+    "membershipSha256": "800d3b70a742b7ed4e8cccd5c4ddf3d13a16ce1f2f40e761d8a7c516984885a8",
+    "retained": {
+      "development": 356,
+      "validation": 76
+    },
+    "selected": {
+      "development": 8,
+      "validation": 8
+    },
+    "components": 568,
+    "crossSplitComponents": 165,
+    "excluded": {
+      "crossSplit": 478,
+      "unknownOrAmbiguousOrigin": 199
+    }
+  }
+}
