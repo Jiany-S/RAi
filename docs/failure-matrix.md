@@ -26,6 +26,19 @@ fault tests still use clearly labeled provider doubles; real-model quality remai
 
 Platform evidence added in Sprint 1:
 
+Scout core evidence (transport and durable-record integration remains #22/#25):
+
+| Failure                                                                   | Safe behavior                                                                                              | Executable evidence                                           |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Same-name or contradictory researcher identity                            | Preserve ambiguity; compare ORCIDs only for the same canonical author ID; escalate without recommendations | `scout-assess`, `scout-provider`, `scout-workflow` unit tests |
+| Old affiliation fetched today / unknown source date                       | Use source dates/years; keep unknown and boundary-year recency unknown                                     | `scout-assess`, `scout-provider` unit tests                   |
+| Malformed/dangling evidence or unrelated finish citation                  | Fail `OUTPUT_INVALID`; never silently discard invalid records or use another candidate's evidence          | `scout-provider`, `scout-workflow` unit tests                 |
+| Token-bound cancellation, invalid rates or complete/partial usage overrun | Reserve before dispatch, retain observed/unknown accounting, return terminal budget failure                | `scout-budget`, `scout-model`, `scout-pricing` unit tests     |
+| Missing/mismatched/reused/trailing replay decisions                       | Strict development-only record loading and exact complete-observation hash; no fallback                    | `scout-replay`, `scout-workflow` unit tests                   |
+| Partial/failed discovery, provider retry or repeated empty page           | Preserve partial status/warnings, count attempts once, retain stable earlier works and stop boundedly      | `scout-provider`, `scout-workflow` unit tests                 |
+| Hung model/tool, cancellation or recorder failure                         | Fixed deadline/cancellation races; sanitized terminal failure and no recommendations                       | `scout-model`, `scout-workflow` unit tests                    |
+| Source-text instructions or excluded prior contact                        | Treat text as data, reject widened action fields, enforce contact restriction and closed tool set          | `scout-privacy` security and `scout-workflow` unit tests      |
+
 Authorized EML import now has executable malformed/oversized MIME, unsupported/binary content,
 owner/project/attestation, duplicate-race, stale transaction, injection/no-network and log privacy
 evidence. See [EML imports](email-import.md). Unsupported input fails with INVALID_INPUT;
