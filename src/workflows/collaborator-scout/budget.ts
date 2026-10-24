@@ -182,6 +182,8 @@ export function createBudgetLedger(options: LedgerOptions) {
     spendMicroUsd: lower(c.spendMicroUsd, r.spendMicroUsd),
   };
   let nextId = 0;
+  let finalized = false;
+  const finalizedTickets = new Set<number>();
   let firstRefusal: Refusal | null = null;
   const http = {
     attempts: 0,
@@ -230,7 +232,7 @@ export function createBudgetLedger(options: LedgerOptions) {
     reserveHttp(
       purpose: HttpPurpose = 'request',
     ): Reservation<{ ticket: HttpTicket }> {
-      if (remainingMs() <= 0) return refuse('DEADLINE');
+      if (finalized || remainingMs() <= 0) return refuse('DEADLINE');
       if (http.attempts >= limits.httpAttempts) return refuse('HTTP_ATTEMPTS');
       if (combined() >= limits.combinedAttempts)
         return refuse('COMBINED_ATTEMPTS');
@@ -260,6 +262,7 @@ export function createBudgetLedger(options: LedgerOptions) {
       };
     },
     settleHttp(ticket: HttpTicket, settlement: HttpSettlement): void {
+      if (finalizedTickets.has(ticket.id)) return;
       const reserved = openHttp.get(ticket.id);
       if (reserved === undefined)
         throw new Error('unknown or already settled HTTP ticket');
@@ -309,7 +312,7 @@ export function createBudgetLedger(options: LedgerOptions) {
       paid: boolean;
       retry?: boolean;
     }): Reservation<{ ticket: ModelTicket }> {
-      if (remainingMs() <= 0) return refuse('DEADLINE');
+      if (finalized || remainingMs() <= 0) return refuse('DEADLINE');
       if (model.attempts >= limits.modelInvocations)
         return refuse('MODEL_INVOCATIONS');
       if (combined() >= limits.combinedAttempts)
@@ -371,6 +374,7 @@ export function createBudgetLedger(options: LedgerOptions) {
       settlement: ModelSettlement,
       provenance: Provenance = 'measured',
     ): void {
+      if (finalizedTickets.has(ticket.id)) return;
       const open = openModel.get(ticket.id);
       if (!open) throw new Error('unknown or already settled model ticket');
       if (
@@ -441,6 +445,30 @@ export function createBudgetLedger(options: LedgerOptions) {
           settlement.billedMicroUsd > open.microUsd)
       )
         refuse('SPEND');
+    },
+    /** Settle abandoned calls synchronously before publishing terminal usage. Late adapters are inert. */
+    finalizePending(outcome: 'cancelled' | 'failure' = 'failure'): void {
+      if (finalized) return;
+      finalized = true;
+      for (const id of [...openHttp.keys()]) {
+        ledger.settleHttp(
+          { id, purpose: 'request', timeoutMs: 0 },
+          { outcome },
+        );
+        finalizedTickets.add(id);
+      }
+      for (const [id, open] of [...openModel]) {
+        ledger.settleModel(
+          {
+            id,
+            timeoutMs: 0,
+            reservedTokens: open.tokens,
+            reservedMicroUsd: open.microUsd,
+          },
+          { outcome },
+        );
+        finalizedTickets.add(id);
+      }
     },
     /** Discovery caps. */
     admitAuthors(count: number): number {

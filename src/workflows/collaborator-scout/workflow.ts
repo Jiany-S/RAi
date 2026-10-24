@@ -128,9 +128,13 @@ export async function runScout(
         )
       )
         input.model.assertFullyConsumed?.();
-      return outcome;
+      input.ledger.finalizePending(
+        outcome.status === 'cancelled' ? 'cancelled' : 'failure',
+      );
+      return { ...outcome, usage: input.ledger.snapshot() };
     } catch (error) {
       const failure = classifyFailure(error, input.ledger, signal);
+      input.ledger.finalizePending(signal.aborted ? 'cancelled' : 'failure');
       const code =
         error instanceof ApplicationError ? error.code : 'INTERNAL_ERROR';
       return {

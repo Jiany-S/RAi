@@ -168,9 +168,14 @@ export function runDeterministicBaseline(
 ): Promise<ScoutRunResult> {
   return withRunDeadline(input.signal, input.ledger, async (signal) => {
     try {
-      return await runBaseline({ ...input, signal });
+      const outcome = await runBaseline({ ...input, signal });
+      input.ledger.finalizePending(
+        outcome.status === 'cancelled' ? 'cancelled' : 'failure',
+      );
+      return { ...outcome, usage: input.ledger.snapshot() };
     } catch (error) {
       const failure = classifyFailure(error, input.ledger, signal);
+      input.ledger.finalizePending(signal.aborted ? 'cancelled' : 'failure');
       return {
         strategy: DETERMINISTIC_STRATEGY,
         status: failure.kind === 'terminal' ? failure.status : 'failed',

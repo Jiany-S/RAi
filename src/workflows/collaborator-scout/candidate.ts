@@ -84,7 +84,12 @@ export function buildInspectedCandidate(input: {
     base.length > 0 && fit.class !== 'unsupported'
       ? store.add({
           kind: 'inferred_fit',
-          claim: `Fit ${fit.class} for ${researcher.id}: topic ${fit.matchedTopicTerms.join(' ') || '-'}; capability ${fit.matchedCapabilityTerms.join(' ') || '-'}.`,
+          // The complete term sets remain in the assessment. Evidence prose is a bounded summary.
+          claim:
+            `Fit ${fit.class} for ${researcher.id}: ${fit.matchedTopicTerms.length} topic and ${fit.matchedCapabilityTerms.length} capability terms; topic ${fit.matchedTopicTerms.join(' ') || '-'}; capability ${fit.matchedCapabilityTerms.join(' ') || '-'}.`.slice(
+              0,
+              1000,
+            ),
           authorIds: [researcher.id],
           source: researcher.sources[0]!,
           observedAt,

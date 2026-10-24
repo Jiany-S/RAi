@@ -1,5 +1,9 @@
 # Collaborator Scout core
 
+Derived fit evidence is a bounded summary of the complete assessment. Terminal returns
+synchronously settle abandoned HTTP/model reservations as unknown usage before taking
+the immutable usage snapshot; late transport completions cannot release those reservations.
+
 Scout investigates public researcher records for an already authorized Project Profile.
 The transport-independent core offers a deterministic comparator (`scout-deterministic@1`)
 and an adaptive strategy (`scout-adaptive@1`). The caller supplies the owned project,
