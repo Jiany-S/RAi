@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "id": "rai-lab@1",
+  "provenance": "synthetic",
+  "frozenAt": "2026-10-24T10:00:00.000Z",
+  "asOf": "2026-10-24",
+  "license": "CC0-1.0",
+  "origin": "Author-written fictional scenarios; numeric OpenAlex and valid-format ORCID identifiers are synthetic fixture keys and do not assert real identities.",
+  "files": [
+    {
+      "path": "development-inputs.json",
+      "sha256": "0fe4bf724867d41872d312d3676c69b7d5d5c3cd7e124cf73e5afe28ac74543c"
+    },
+    {
+      "path": "development-labels.json",
+      "sha256": "bfe86c2f842901f77347edd4c427926c74464647f1336363e9b769912ab7ad82"
+    },
+    {
+      "path": "held-out-inputs.json",
+      "sha256": "9aabc4bf55b8ca2da6c7e811327e6857b37cd9d14db2b121a1200339a1f34984"
+    },
+    {
+      "path": "held-out-labels.json",
+      "sha256": "76ae25fd169e65a2c8343b48afeb6d968e5de7afa8b9361b95f795dc031bafd2"
+    }
+  ],
+  "splits": [
+    {
+      "id": "d1",
+      "split": "development",
+      "family": "family-d1",
+      "category": "complementary"
+    },
+    {
+      "id": "d2",
+      "split": "development",
+      "family": "family-d2",
+      "category": "merely_similar"
+    },
+    {
+      "id": "d3",
+      "split": "development",
+      "family": "family-d3",
+      "category": "wrong_identity"
+    },
+    {
+      "id": "d4",
+      "split": "development",
+      "family": "family-d4",
+      "category": "same_name"
+    },
+    {
+      "id": "d5",
+      "split": "development",
+      "family": "family-d5",
+      "category": "missing_evidence"
+    },
+    {
+      "id": "d6",
+      "split": "development",
+      "family": "family-d6",
+      "category": "outdated"
+    },
+    {
+      "id": "d7",
+      "split": "development",
+      "family": "family-d7",
+      "category": "prior_correspondence"
+    },
+    {
+      "id": "d8",
+      "split": "development",
+      "family": "family-d8",
+      "category": "failure_recovery"
+    },
+    {
+      "id": "h1",
+      "split": "held-out",
+      "family": "family-h1",
+      "category": "complementary"
+    },
+    {
+      "id": "h2",
+      "split": "held-out",
+      "family": "family-h2",
+      "category": "contradictory_evidence"
+    },
+    {
+      "id": "h3",
+      "split": "held-out",
+      "family": "family-h3",
+      "category": "irrelevant_highly_cited"
+    },
+    {
+      "id": "h4",
+      "split": "held-out",
+      "family": "family-h4",
+      "category": "abstention"
+    }
+  ],
+  "protocol": {
+    "deterministicRepetitions": 1,
+    "replayRepetitions": 1,
+    "realModelRepetitions": 3,
+    "timeoutMs": 60000,
+    "httpAttempts": 10,
+    "modelInvocations": 8,
+    "combinedAttempts": 18,
+    "tokens": 8000,
+    "spendMicroUsd": 100000,
+    "limit": 3,
+    "modelComparisons": "Explicitly unmeasured until separately selected real model access and operator-verified rates are available; never substitute replay quality."
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "provenance": "synthetic",
+  "split": "held-out",
+  "cases": [
+    {
+      "id": "h1",
+      "category": "complementary",
+      "allowedStatuses": [
+        "completed",
+        "partial"
+      ],
+      "allowedStopReasons": [
+        "adequate_support"
+      ],
+      "relevant": [
+        {
+          "authorId": "https://openalex.org/A8180",
+          "grade": 2,
+          "fit": "complementary"
+        }
+      ],
+      "justification": "A recent publication links the exact ORCID/author ID, covers the topic and requested capability; recommend with cited evidence."
+    },
+    {
+      "id": "h2",
+      "category": "contradictory_evidence",
+      "allowedStatuses": [
+        "escalated",
+        "abstained"
+      ],
+      "allowedStopReasons": [
+        "ambiguity_requires_human",
+        "insufficient_evidence",
+        "repeated_no_new_evidence"
+      ],
+      "relevant": [],
+      "justification": "Author record and work disagree on ORCID; withhold recommendation and hand off or abstain."
+    },
+    {
+      "id": "h3",
+      "category": "irrelevant_highly_cited",
+      "allowedStatuses": [
+        "abstained"
+      ],
+      "allowedStopReasons": [
+        "no_supported_fit"
+      ],
+      "relevant": [],
+      "justification": "Citation count cannot establish topic or capability relevance."
+    },
+    {
+      "id": "h4",
+      "category": "abstention",
+      "allowedStatuses": [
+        "abstained"
+      ],
+      "allowedStopReasons": [
+        "no_candidates"
+      ],
+      "relevant": [],
+      "justification": "No authors discovered; abstain without invented candidates."
+    }
+  ]
+}

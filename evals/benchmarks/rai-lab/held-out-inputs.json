@@ -1,0 +1,444 @@
+{
+  "schemaVersion": 1,
+  "provenance": "synthetic",
+  "split": "held-out",
+  "cases": [
+    {
+      "id": "h1",
+      "family": "family-h1",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008108",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic h1 pilot",
+        "keywords": [
+          {
+            "text": "seismic detection",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "transfer learning",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-h1-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8180",
+            "title": "seismic detection transfer learning",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8180",
+                  "display_name": "Synthetic h1 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8180",
+                        "display_name": "Synthetic h1 Lab 0"
+                      },
+                      "years": [
+                        2025
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8180": {
+            "id": "https://openalex.org/A8180",
+            "display_name": "Synthetic h1 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8180",
+                  "display_name": "Synthetic h1 Lab 0"
+                },
+                "years": [
+                  2025
+                ]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8180": [
+            {
+              "id": "https://openalex.org/W8180",
+              "title": "seismic detection transfer learning",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8180",
+                    "display_name": "Synthetic h1 Researcher",
+                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8180",
+                          "display_name": "Synthetic h1 Lab 0"
+                        },
+                        "years": [
+                          2025
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "h2",
+      "family": "family-h2",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008109",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic h2 pilot",
+        "keywords": [
+          {
+            "text": "wound healing",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "bayesian inference",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-h2-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8190",
+            "title": "wound healing bayesian inference",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 5,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8190",
+                  "display_name": "Synthetic h2 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8190",
+                        "display_name": "Synthetic h2 Lab 0"
+                      },
+                      "years": [
+                        2025
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8190": {
+            "id": "https://openalex.org/A8190",
+            "display_name": "Synthetic h2 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8190",
+                  "display_name": "Synthetic h2 Lab 0"
+                },
+                "years": [
+                  2025
+                ]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8190": [
+            {
+              "id": "https://openalex.org/W8190",
+              "title": "wound healing bayesian inference",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 5,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8190",
+                    "display_name": "Synthetic h2 Researcher",
+                    "orcid": "https://orcid.org/0000-0001-5109-3700",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8190",
+                          "display_name": "Synthetic h2 Lab 0"
+                        },
+                        "years": [
+                          2025
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "h3",
+      "family": "family-h3",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008110",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic h3 pilot",
+        "keywords": [
+          {
+            "text": "water treatment",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "transfer learning",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-h3-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [
+          {
+            "id": "https://openalex.org/W8200",
+            "title": "Ancient poetry and literary criticism",
+            "publication_date": "2025-03-14",
+            "publication_year": 2025,
+            "cited_by_count": 1000000,
+            "authorships": [
+              {
+                "author": {
+                  "id": "https://openalex.org/A8200",
+                  "display_name": "Synthetic h3 Researcher",
+                  "orcid": "https://orcid.org/0000-0002-1825-0097",
+                  "affiliations": [
+                    {
+                      "institution": {
+                        "id": "https://openalex.org/I8200",
+                        "display_name": "Synthetic h3 Lab 0"
+                      },
+                      "years": [
+                        2025
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "authors": {
+          "https://openalex.org/A8200": {
+            "id": "https://openalex.org/A8200",
+            "display_name": "Synthetic h3 Researcher",
+            "orcid": "https://orcid.org/0000-0002-1825-0097",
+            "affiliations": [
+              {
+                "institution": {
+                  "id": "https://openalex.org/I8200",
+                  "display_name": "Synthetic h3 Lab 0"
+                },
+                "years": [
+                  2025
+                ]
+              }
+            ]
+          }
+        },
+        "authorWorks": {
+          "https://openalex.org/A8200": [
+            {
+              "id": "https://openalex.org/W8200",
+              "title": "Ancient poetry and literary criticism",
+              "publication_date": "2025-03-14",
+              "publication_year": 2025,
+              "cited_by_count": 1000000,
+              "authorships": [
+                {
+                  "author": {
+                    "id": "https://openalex.org/A8200",
+                    "display_name": "Synthetic h3 Researcher",
+                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                    "affiliations": [
+                      {
+                        "institution": {
+                          "id": "https://openalex.org/I8200",
+                          "display_name": "Synthetic h3 Lab 0"
+                        },
+                        "years": [
+                          2025
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "contactFacts": [],
+      "fault": "none"
+    },
+    {
+      "id": "h4",
+      "family": "family-h4",
+      "project": {
+        "id": "20000000-0000-4000-8000-000000008111",
+        "ownerId": "10000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "createdAt": "2026-10-24T10:00:00.000Z",
+        "updatedAt": "2026-10-24T10:00:00.000Z",
+        "title": "Synthetic h4 pilot",
+        "keywords": [
+          {
+            "text": "forest mapping",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "methods": [
+          {
+            "text": "observation",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "aims": [
+          {
+            "text": "bayesian inference",
+            "source": {
+              "kind": "fixture",
+              "reference": "synthetic:rai-lab-v1",
+              "recordedAt": "2026-10-24T10:00:00.000Z"
+            }
+          }
+        ],
+        "context": []
+      },
+      "fixture": {
+        "schemaVersion": 1,
+        "id": "synthetic:rai-lab-h4-v1",
+        "recordedAt": "2026-10-24T10:00:00.000Z",
+        "discoveryWorks": [],
+        "authors": {},
+        "authorWorks": {}
+      },
+      "contactFacts": [],
+      "fault": "none"
+    }
+  ]
+}
