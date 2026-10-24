@@ -5,6 +5,7 @@ import {
   scoreLab,
   LAB_ROOT,
   sha256,
+  assertLabIsolation,
 } from '../../evals/benchmarks/rai-lab/benchmark.js';
 import {
   createLabStrategy,
@@ -37,6 +38,10 @@ it('checks committed development hashes, twelve isolated families and coverage w
   expect(new Set(d.inputs.map((i) => i.project.id)).size).toBe(8);
   const authors = d.inputs.flatMap((i) => Object.keys(i.fixture.authors));
   expect(new Set(authors).size).toBe(authors.length);
+  expect(() => assertLabIsolation(d.inputs)).not.toThrow();
+  expect(() =>
+    assertLabIsolation([d.inputs[0]!, { ...d.inputs[0]!, id: 'd2' }]),
+  ).toThrow('LAB_FAMILY_LEAKAGE');
   expect(d.manifest.splits.map((s) => s.category)).toEqual(
     expect.arrayContaining([
       'wrong_identity',

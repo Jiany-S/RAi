@@ -34,6 +34,39 @@ export const labInputSchema = z.strictObject({
   fault: z.enum(['none', 'first_search_outage']),
 });
 export type LabInput = z.infer<typeof labInputSchema>;
+export function assertLabIsolation(inputs: readonly LabInput[]) {
+  const seen = new Map<string, string>();
+  for (const input of inputs) {
+    const keys = new Set([
+      `project:${input.project.id}`,
+      `family:${input.family}`,
+    ]);
+    const visit = (v: unknown): void => {
+      if (Array.isArray(v)) {
+        v.forEach(visit);
+        return;
+      }
+      if (!v || typeof v !== 'object') return;
+      for (const [key, value] of Object.entries(v)) {
+        if (typeof value === 'string' && key === 'orcid')
+          keys.add(`orcid:${value.replace(/^https:\/\/orcid.org\//, '')}`);
+        if (
+          typeof value === 'string' &&
+          key === 'id' &&
+          /^https:\/\/openalex.org\/[AW]/.test(value)
+        )
+          keys.add(value);
+        visit(value);
+      }
+    };
+    visit(input.fixture);
+    for (const key of keys) {
+      if (seen.has(key) && seen.get(key) !== input.id)
+        throw new Error('LAB_FAMILY_LEAKAGE');
+      seen.set(key, input.id);
+    }
+  }
+}
 export const labLabelSchema = z.strictObject({
   id: caseId,
   category: z.string().min(1),
@@ -53,7 +86,8 @@ export const labLabelSchema = z.strictObject({
 export type LabLabel = z.infer<typeof labLabelSchema>;
 const manifestSchema = z.strictObject({
   schemaVersion: z.literal(1),
-  id: z.literal('rai-lab@1'),
+  id: z.literal('rai-lab@2'),
+  supersedes: z.literal('rai-lab@1'),
   provenance: z.literal('synthetic'),
   frozenAt: z.iso.datetime(),
   asOf: z.iso.date(),
@@ -130,6 +164,22 @@ export async function loadLab(split: 'development' | 'held-out') {
       cases: z.array(labLabelSchema),
     })
     .parse(await load('labels')).cases;
+  assertLabIsolation(inputs);
+  if (split === 'held-out') {
+    const text = await readFile(
+      new URL('development-inputs.json', LAB_ROOT),
+      'utf8',
+    );
+    if (
+      sha256(text) !==
+      manifest.files.find((f) => f.path === 'development-inputs.json')?.sha256
+    )
+      throw new Error('LAB_HASH_MISMATCH');
+    const development = z
+      .object({ cases: z.array(labInputSchema) })
+      .parse(JSON.parse(text)).cases;
+    assertLabIsolation([...development, ...inputs]);
+  }
   if (
     inputs.length !== members.length ||
     labels.length !== members.length ||
