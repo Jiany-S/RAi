@@ -9,11 +9,36 @@ import {
   feedbackSchema,
   presentationSchema,
   hashRecord,
+  storedStepSchema,
 } from '../../src/scout/contracts.js';
 import { loadConfig } from '../../src/security/config.js';
 import { createPlatform } from '../../src/platform.js';
 import { createProjectService } from '../../src/domain/project-profile/service.js';
 import { context, memoryRepository, profile } from '../helpers/platform.js';
+
+it('accepts all references from a three-candidate finish without dropping audit evidence', () => {
+  const step = {
+    schemaVersion: 1,
+    sequence: 7,
+    parentSequence: 6,
+    recordedAt: '2026-10-24T09:00:00.000Z',
+    action: 'finish',
+    outcome: 'ok',
+    evidenceIds: Array.from({ length: 60 }, (_, i) => `E-${i + 1}`),
+    httpAttempts: 0,
+    modelAttempts: 1,
+    durationMs: 1,
+    selectionPropensity: null,
+    selectionPolicy: null,
+  };
+  expect(storedStepSchema.safeParse(step).success).toBe(true);
+  expect(
+    storedStepSchema.safeParse({
+      ...step,
+      evidenceIds: [...step.evidenceIds, 'E-61'],
+    }).success,
+  ).toBe(false);
+});
 
 const rates = {
   version: 'fixture-v1',

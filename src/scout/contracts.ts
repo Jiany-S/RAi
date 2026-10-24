@@ -215,7 +215,9 @@ export const storedStepSchema = z
       'timed_out',
       'failed',
     ]),
-    evidenceIds: z.array(z.string().min(1).max(80)).max(20),
+    evidenceIds: z
+      .array(z.string().min(1).max(80))
+      .max(20 * SCOUT_CEILINGS.recommendations),
     httpAttempts: z.number().int().min(0).max(10),
     modelAttempts: z.number().int().min(0).max(8),
     durationMs: z.number().finite().nonnegative(),
