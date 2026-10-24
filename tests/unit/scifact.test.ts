@@ -132,15 +132,13 @@ it('selects deterministic origin groups and one claim per origin independently o
   ]).retained;
   const selected = selectSciFact(retained, protocol);
   const reordered = selectSciFact(
-    [...retained]
-      .reverse()
-      .map((c) => ({
-        ...c,
-        claim: {
-          ...c.claim,
-          evidence: { '999': [{ sentences: [0], label: 'SUPPORT' as const }] },
-        },
-      })),
+    [...retained].reverse().map((c) => ({
+      ...c,
+      claim: {
+        ...c.claim,
+        evidence: { '999': [{ sentences: [0], label: 'SUPPORT' as const }] },
+      },
+    })),
     protocol,
   );
   expect(membershipDigest(selected)).toBe(membershipDigest(reordered));
