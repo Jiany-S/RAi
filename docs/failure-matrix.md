@@ -14,23 +14,24 @@ its dedicated tests exercise the actual connector with a controlled HTTP transpo
 deduplication, explicit template selection and transactional review are implemented. Generic platform
 fault tests still use clearly labeled provider doubles; real-model quality remains unmeasured.
 
-| Failure                                      | Detection / safe behavior                               | Recovery / escalation                                 | Evidence needed                               |
-| -------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------- |
-| Email OAuth denied                           | Recognize denial; no inbox/consent loop                 | PI chooses reconnection                               | Denial fixture, no ingestion                  |
-| Token expiry                                 | Auth error; token never logged                          | One authorized bounded refresh, then pause            | Refresh/revocation test                       |
-| Paper API rate limit                         | 429/Retry-After, explicit partial/failure               | Bounded wait; refuse excessive delay; no silent cache | tests/failures/openalex.test.ts implemented   |
-| External API timeout                         | Deadline/cancellation                                   | Bounded idempotent retry or partial evidence          | Hung-tool fixture                             |
-| Ambiguous collaborator identity              | Multiple/conflicting identities                         | Preserve uncertainty; PI clarification; no outreach   | Same-name test                                |
-| Malicious email prompt injection             | Untrusted content cannot set policy/tools               | Treat as data, validate/escalate output               | Exfiltration/send instruction test            |
-| Malicious paper/abstract prompt injection    | Source text cannot overwrite policy/project             | Validate evidence; quarantine unsafe output           | Embedded instruction test                     |
-| Invalid model JSON                           | Strict schema rejection                                 | Safe error; caller may explicitly select template     | tests/unit/inbox-model.test.ts                |
-| Low-confidence decision requiring escalation | Below calibrated task threshold                         | Human review; no forced action                        | Threshold/handoff test                        |
-| Model provider unavailable                   | Typed provider failure; no silent template              | Defer or explicitly request offline_template          | tests/failures/draft.test.ts; quality pending |
-| Duplicate scheduled job                      | Durable idempotency key/state                           | Reuse result; transactionally deduplicate effects     | Concurrent/restart delivery                   |
-| Replayed approval                            | Actor/project/draft/hash/version/expiry/consumed checks | Atomic rejection; safe error code                     | tests/integration/workflows.test.ts           |
-| PostgreSQL unavailable                       | Bounded /ready returns 503 DB_UNAVAILABLE               | Keep /health; recover readiness                       | failure/integration tests implemented         |
-| Invalid configuration                        | Startup Zod check                                       | Fail fast; field names only                           | unit/security tests implemented               |
-| Shutdown hung                                | Signal handler/deadline                                 | Close HTTP/pool; timeout exits nonzero                | Deadline implemented; container evidence      |
+| Failure                                      | Detection / safe behavior                                   | Recovery / escalation                                        | Evidence needed                                  |
+| -------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------ |
+| Evidence scope or version drift              | Bind claims to source revision, dataset/mode and actual run | Keep historical counts separate; disclose unmeasured quality | docs/sprint-2-closeout.md; docs/sprint-2-demo.md |
+| Email OAuth denied                           | Recognize denial; no inbox/consent loop                     | PI chooses reconnection                                      | Denial fixture, no ingestion                     |
+| Token expiry                                 | Auth error; token never logged                              | One authorized bounded refresh, then pause                   | Refresh/revocation test                          |
+| Paper API rate limit                         | 429/Retry-After, explicit partial/failure                   | Bounded wait; refuse excessive delay; no silent cache        | tests/failures/openalex.test.ts implemented      |
+| External API timeout                         | Deadline/cancellation                                       | Bounded idempotent retry or partial evidence                 | Hung-tool fixture                                |
+| Ambiguous collaborator identity              | Multiple/conflicting identities                             | Preserve uncertainty; PI clarification; no outreach          | Same-name test                                   |
+| Malicious email prompt injection             | Untrusted content cannot set policy/tools                   | Treat as data, validate/escalate output                      | Exfiltration/send instruction test               |
+| Malicious paper/abstract prompt injection    | Source text cannot overwrite policy/project                 | Validate evidence; quarantine unsafe output                  | Embedded instruction test                        |
+| Invalid model JSON                           | Strict schema rejection                                     | Safe error; caller may explicitly select template            | tests/unit/inbox-model.test.ts                   |
+| Low-confidence decision requiring escalation | Below calibrated task threshold                             | Human review; no forced action                               | Threshold/handoff test                           |
+| Model provider unavailable                   | Typed provider failure; no silent template                  | Defer or explicitly request offline_template                 | tests/failures/draft.test.ts; quality pending    |
+| Duplicate scheduled job                      | Durable idempotency key/state                               | Reuse result; transactionally deduplicate effects            | Concurrent/restart delivery                      |
+| Replayed approval                            | Actor/project/draft/hash/version/expiry/consumed checks     | Atomic rejection; safe error code                            | tests/integration/workflows.test.ts              |
+| PostgreSQL unavailable                       | Bounded /ready returns 503 DB_UNAVAILABLE                   | Keep /health; recover readiness                              | failure/integration tests implemented            |
+| Invalid configuration                        | Startup Zod check                                           | Fail fast; field names only                                  | unit/security tests implemented                  |
+| Shutdown hung                                | Signal handler/deadline                                     | Close HTTP/pool; timeout exits nonzero                       | Deadline implemented; container evidence         |
 
 Platform evidence added in Sprint 1:
 

@@ -1,27 +1,29 @@
 # Rubric map
 
-Interfaces are not evidence of production security, agent quality, or earned bonus credit.
+Current evidence is consolidated in the [Sprint 2 closeout](sprint-2-closeout.md).
+Engineering checks, controlled synthetic judgments and real-paper retrieval scores
+support different claims. None establishes earned credit, production security or
+independent expert usefulness by itself.
 
-| Grading area                       | Repository evidence now                                                   | Later evidence                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Idea/problem/agentic justification | charter, architecture, ADR-0008                                           | PI scenarios, adaptive Scout benefit                                |
-| Agent performance/evaluation       | strategy/evaluation contracts, synthetic smoke, evaluation plan           | Held-out keyword/embedding/Jev/LLM/cascade comparisons, uncertainty |
-| AgentOps/observability             | IDs, Pino privacy, telemetry contracts                                    | Traces, latency/tokens/cost/retries, tool/agent errors, handoff     |
-| Reliability/QA/security            | unit/integration/e2e/failure/security tests, failure matrix, threat model | Provider fault/injection/ambiguity/replay and fallback tests        |
-| Software engineering               | strict TS, DI, Drizzle, official MCP, ADRs, lint/format, CI               | Reviewed contracts/features and regression evidence                 |
-| Demo/poster                        | demo plan                                                                 | Source-backed agentic run, approval, quality/cost metrics           |
-| Documentation/reproducibility      | README/CONTRIBUTING/SECURITY, data/API docs, lockfile, Docker             | Dataset manifests and clean-machine experiment reproduction         |
-| Possible engineering bonus         | job/strategy/adapter foundation                                           | Measured durable idempotency, useful MCP, cost-aware cascade        |
+| Grading area                       | Repository evidence now                                                                                                                                                                                                                 | Remaining evidence                                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Idea/problem/agentic justification | [Charter](project-charter.md), [ADR-0008](adr/ADR-0008-primary-agentic-workflow.md), bounded evidence-dependent Scout                                                                                                                   | Independent PI scenarios and measured benefit from adaptive investigation                                                  |
+| Agent performance/evaluation       | [Frozen RAi-Lab protocol](rai-lab-protocol.md), deterministic/single-pass/adaptive development replays, guarded identity/source/fit scoring; separate [paper pilot](paper-benchmark.md) and [SciFact supplement](scifact-supplement.md) | Real-model Scout comparisons, independent expert labels and larger samples; embedding/Jev/cascade remain future candidates |
+| AgentOps/observability             | [Scout usage and durable records](scout-platform.md), attempt/step/terminal accounting, bounded budgets, explicit unknown usage and safe hashes                                                                                         | Measured real-model latency/token/cost distributions and deployment monitoring                                             |
+| Reliability/QA/security            | [Failure matrix](failure-matrix.md), owner/version checks, PostgreSQL concurrency/reconnect tests, strict replay, cancellation, outage, injection and no-send checks                                                                    | Deployment-specific hardening and live-provider reliability evidence                                                       |
+| Software engineering               | Strict TS, dependency injection, Drizzle migration metadata, REST/MCP parity, reviewed feature PRs and locked CI                                                                                                                        | Continued regression coverage and operational review as scope expands                                                      |
+| Demo/poster                        | [Presenter walkthrough](sprint-2-demo.md), compiled REST/MCP chain, durable presentation/feedback and explicit synthetic review                                                                                                         | Actual presenter delivery, course-required artifacts and any new human/expert assessment                                   |
+| Documentation/reproducibility      | [Closeout](sprint-2-closeout.md), runtime/revision/hash evidence, acquisition protocols, lockfile and disposable rehearsal                                                                                                              | Independent clean-machine reproduction and any course-specific disclosure/submission requirements                          |
+| Possible engineering bonus         | Durable idempotency, actual MCP process, bounded investigation and conservative usage accounting                                                                                                                                        | Any credit decision and measured usefulness/cost benefit; no cascade or training result is claimed                         |
 
-CI runs locked install/typecheck/lint/format/all test categories/smoke/build.
-pnpm verify reproduces checks; future results must name versions and include failures.
+Exact-main CI at `963e7c1` passed **915 tests** (857 default, 58 PostgreSQL), static
+checks, strict formatting, synthetic smoke, build and compiled rehearsal. The clean
+local rehearsal and development comparison reproduced the documented engineering
+behavior. See the closeout for commands, dates and the distinction between baseline
+evidence and validation of a later documentation-only head.
 
-Sprint 1 platform evidence adds owned source-backed profile persistence, REST/MCP parity and
-real stdio process checks, PostgreSQL restart/concurrency tests, bounded workflow dispatch,
-malformed-output/ownership/privacy tests and safe operation metadata. README provides a synthetic
-project-only demo plus the joint workflow demo. Provider retry/failure tests, concurrent EML deduplication
-and transactional approval replay/invalidation now have engineering evidence. The joint compiled
-REST/MCP run separates synthetic data, fixture review and live OpenAlex; see [demo plan](demo-plan.md).
-See [latest closeout](sprint-1-closeout.md) for operator-review state and built-image validation.
-Real-model/expert-labeled task quality remains pending and distinct from engineering evidence.
-No research quality, performance improvement or bonus credit is claimed by platform checks.
+The [Sprint 1 closeout](sprint-1-closeout.md) retains its actual operator-review and
+built-image evidence. Sprint 2's simulated presentation, feedback and trusted-human
+fixture do not add a new real human approval or verified research outcome. Real-model
+and expert-labeled Scout quality remain unmeasured; prepared responses and ratings
+are recorded separately from verified outcomes.

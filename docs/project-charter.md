@@ -5,10 +5,13 @@
 PIs need to connect incoming papers, academic email, and potential collaborators to active projects,
 with grounded relevance and follow-up decisions. RAi is a Path A application-oriented course project.
 
-Sprint 1 target: Research Radar ranks papers against source-backed Project Profiles; Academic Inbox
+Research Radar ranks papers against source-backed Project Profiles; Academic Inbox
 classifies/prioritizes authorized manual EML, maps projects, and drafts replies for internal review.
-Collaborator Scout is later work: it researches
-candidates, resolves identity, checks recent work/prior contact, ranks fit, explains, and drafts outreach.
+Sprint 2 adds Collaborator Scout: it discovers candidates, assesses identity, inspects recent
+work and supplied prior-contact evidence, ranks fit, and explains recommendations with source
+references and uncertainty. Bounded deterministic and adaptive strategies share guardrails;
+durable execution, presentation and feedback records are available through owned REST/local MCP.
+The [Sprint 2 closeout](sprint-2-closeout.md) distinguishes shipped behavior from measured quality.
 
 Scout is the primary agentic workflow: evidence gaps inform the next allowed tool; ambiguous identity
 or uncertainty triggers bounded iteration/handoff. Radar/Inbox may combine fixed pipelines and
@@ -35,7 +38,11 @@ actual REST/MCP with disposable PostgreSQL. Pretrained configuration is optional
 explicit mode. See the closeout report for actual operator-review evidence and submission work.
 No real-model quality result is claimed. No send or document-edit capability exists.
 Sprint 1 excludes a dashboard, OAuth, remote MCP deployment, training and cascade optimization.
-See sprint-1.md for verified assignments, implementation order and integration evidence.
+See [Sprint 1 closeout](sprint-1-closeout.md) for its verified integration/operator evidence
+and [Sprint 2 closeout](sprint-2-closeout.md) for the current Scout deliverables and validation.
 
-Later success needs baseline/held-out comparisons and adversarial/failure evidence. Report quality,
-latency, tokens/cost, retries, tool/agent errors, and escalation. Set thresholds before held-out testing.
+Sprint 2 supplies controlled synthetic Scout comparisons, real-paper keyword/BM25 pilots and
+adversarial/failure coverage. Those task scopes and label limitations stay separate. Real-model
+Scout quality and independent expert usefulness remain unmeasured. Later comparisons must report
+quality, latency, tokens/cost, retries, errors and escalation, with development choices frozen
+before held-out testing; prepared responses and user ratings alone are not verified task outcomes.

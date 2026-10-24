@@ -1,5 +1,9 @@
 # RAi — AI Chief of Staff for Research
 
+Sprint 2 is complete. Start with the [closeout and validation evidence](docs/sprint-2-closeout.md)
+or the [five-minute demo walkthrough](docs/sprint-2-demo.md). The original sprint plan
+is retained as a historical design record; replay results do not establish real-model quality.
+
 Collaborator Scout now has owned REST/MCP execution and durable run, step, ranking,
 response, presentation and feedback records. See [Scout platform](docs/scout-platform.md)
 for configuration and the disposable synthetic replay demonstration (`pnpm demo:rehearsal`).
