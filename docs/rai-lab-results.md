@@ -1,5 +1,11 @@
 # RAi-Lab execution — 2026-10-24
 
+Subsequent technical review tightened the single-pass comparator to reject identity-only
+citations unless the selected references include work or inferred-fit evidence, matching
+adaptive Scout. The frozen development replays already cite that evidence and their
+outcomes remain unchanged. This fixes comparator guard parity; no held-out deterministic
+algorithm, data, labels or rubric changed and no final-case tuning occurred.
+
 Dataset `rai-lab@2`, manifest SHA-256 `e96ca823b1b01e2da95fe05a60f2aabaab729c18ab56c31d9d0409b2f695b5b4`. The first final execution used source `aaee012dfeb47b00a5c3a080dece0e8b5683fac4`, Node v24.21.0 and lockfile SHA-256 `9ec58465ba8da5fdedc4cd016cc1e89332711c1c00aefe946fd5ed31697c8628`. The export correctly reports `dirty: true`; the frozen inputs, labels and evaluation code were committed before execution. No choices changed after observing final results.
 
 | Split       | Strategy / mode               | Successes / scheduled | Factual errors | Identity precision | Source support |   p50 / p95 ms |

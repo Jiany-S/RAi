@@ -261,3 +261,61 @@ it('single-pass cannot introduce an uninspected identity or request additional r
     expect(output.errorCode).toBe('OUTPUT_INVALID');
   }
 });
+
+it('rejects identity-only model citations under the same work-or-fit evidence guard as adaptive Scout', async () => {
+  const { inputs } = await loadLab('development');
+  const { strategy } = createLabStrategy({
+    arm: 'single-pass',
+    mode: 'replay',
+    asOf: '2026-10-24',
+    modelFactory: () => ({
+      id: 'synthetic-identity-only',
+      version: '1',
+      promptVersion: SCOUT_PROMPT_VERSION,
+      promptSha256: SCOUT_PROMPT_SHA256,
+      async decide(_ctx, observation, budget) {
+        const candidate = observation.inspected.find(
+          (c) => c.fit === 'complementary',
+        )!;
+        const identity = observation.evidence.find(
+          (e) =>
+            e.kind === 'identity_assessment' &&
+            candidate.evidence.includes(e.id),
+        )!;
+        const ticket = budget.reserveModel({
+          inputTokensUpperBound: 100,
+          maxOutputTokens: 20,
+          paid: false,
+        });
+        if (!ticket.ok) throw new Error('Fixture budget refused');
+        budget.settleModel(
+          ticket.ticket,
+          { outcome: 'success', inputTokens: 100, outputTokens: 20 },
+          'synthetic',
+        );
+        return {
+          action: parseAction({
+            action: 'finish',
+            recommendations: [
+              { authorId: candidate.id, evidenceIds: [identity.id] },
+            ],
+            rationale: 'Identity alone does not support scientific fit',
+          }),
+          usage: {
+            provider: 'offline_replay',
+            retries: 0,
+            provenance: 'synthetic',
+            inputTokens: 100,
+            outputTokens: 20,
+          },
+        };
+      },
+    }),
+  });
+  const run = (await strategy.decide(inputs[0]!, context())).value.run!;
+  expect(run).toMatchObject({
+    status: 'failed',
+    errorCode: 'OUTPUT_INVALID',
+    recommendations: [],
+  });
+});

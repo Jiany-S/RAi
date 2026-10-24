@@ -111,7 +111,20 @@ export async function runSinglePass(
               );
               return (
                 !allowed ||
-                choice.evidenceIds.some((e) => !allowed.evidenceIds.includes(e))
+                choice.evidenceIds.some(
+                  (id) =>
+                    !allowed.evidenceIds.includes(id) ||
+                    !fixed!.evidence
+                      .find((e) => e.id === id)
+                      ?.authorIds.includes(choice.authorId),
+                ) ||
+                !choice.evidenceIds.some((id) => {
+                  const evidence = fixed!.evidence.find((e) => e.id === id);
+                  return (
+                    (evidence?.workIds.length ?? 0) > 0 ||
+                    evidence?.kind === 'inferred_fit'
+                  );
+                })
               );
             })
           )
