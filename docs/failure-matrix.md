@@ -1,5 +1,14 @@
 # Application Failure Matrix
 
+Identity/connection additions (#40/#41): `tests/security/hosted-identity.test.ts` covers
+cookie/session rotation, replay, CSRF, hosted/local separation and two-user REST ownership.
+`tests/unit/auth0-provider.test.ts` uses the official SDKs and synthetic signed responses
+for PKCE, nonce/state and issuer/audience/signature/expiry failures; no live sign-in is inferred.
+`tests/unit/secret-box.test.ts` covers tampering, cross-owner AAD and key rotation.
+`tests/integration/identity-connections.test.ts` requires real PostgreSQL for first-login races,
+callback owner/session binding, leased refresh versus disconnect, revoke outage/retry and deletion.
+Actual provider/staging verification remains an open acceptance gate.
+
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
 isolation, forged/widened input, event retry/conflict races, atomic pre-commit version

@@ -17,10 +17,18 @@ async function main(): Promise<void> {
     config.DB_TIMEOUT_MS,
     logger,
   );
+  const hosted =
+    config.RAI_AUTH_MODE === 'oidc'
+      ? (await import('./identity/composition.js')).composeHosted(
+          database,
+          config,
+        )
+      : undefined;
   const app = createApp({
     logger,
     readiness: database,
     ...composePlatform(database, config, logger),
+    hosted,
   });
   let shuttingDown = false;
 

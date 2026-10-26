@@ -22,6 +22,27 @@ const schema = z
     NODE_ENV: z
       .enum(['development', 'test', 'production'])
       .default('development'),
+    RAI_AUTH_MODE: z.enum(['local', 'oidc']).default('local'),
+    RAI_DEPLOYMENT: z.enum(['local', 'staging', 'production']).optional(),
+    RAI_PUBLIC_ORIGIN: z.url().optional(),
+    RAI_OIDC_ISSUER: z.url().optional(),
+    RAI_OIDC_CLIENT_ID: z.string().min(1).max(512).optional(),
+    RAI_OIDC_CLIENT_SECRET: z
+      .string()
+      .min(16)
+      .max(4096)
+      .refine(
+        (value) =>
+          !value.includes('MASKED') &&
+          !value.startsWith('REPLACE_') &&
+          !/^\*+$/.test(value),
+      )
+      .optional(),
+    RAI_ACTIVE_KEY_ID: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/)
+      .optional(),
+    RAI_ENCRYPTION_KEYS: z.string().max(4096).optional(),
     HOST: z.string().min(1).default('127.0.0.1'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     LOG_LEVEL: z
@@ -109,6 +130,83 @@ const schema = z
       .max(60_000)
       .default(10_000),
   })
+  .superRefine((config, ctx) => {
+    const invalid = (field: string) =>
+      ctx.addIssue({
+        code: 'custom',
+        path: [field],
+        message: 'Invalid hosted authentication configuration',
+      });
+    if (config.RAI_AUTH_MODE === 'local') {
+      if (config.RAI_DEPLOYMENT && config.RAI_DEPLOYMENT !== 'local')
+        invalid('RAI_AUTH_MODE');
+      if (
+        config.RAI_DEPLOYMENT !== 'local' &&
+        (config.NODE_ENV === 'production' ||
+          !['127.0.0.1', 'localhost', '::1'].includes(config.HOST))
+      )
+        invalid('RAI_DEPLOYMENT');
+    } else {
+      for (const field of [
+        'RAI_PUBLIC_ORIGIN',
+        'RAI_OIDC_ISSUER',
+        'RAI_OIDC_CLIENT_ID',
+        'RAI_OIDC_CLIENT_SECRET',
+        'RAI_ACTIVE_KEY_ID',
+        'RAI_ENCRYPTION_KEYS',
+      ] as const)
+        if (!config[field]) invalid(field);
+      for (const field of ['RAI_PUBLIC_ORIGIN', 'RAI_OIDC_ISSUER'] as const) {
+        const value = config[field];
+        if (value) {
+          const url = new URL(value);
+          const localBrowser =
+            field === 'RAI_PUBLIC_ORIGIN' &&
+            config.RAI_DEPLOYMENT === 'local' &&
+            config.NODE_ENV !== 'production' &&
+            ['127.0.0.1', 'localhost', '::1'].includes(config.HOST) &&
+            url.origin === 'http://localhost:3000';
+          if (
+            (url.protocol !== 'https:' && !localBrowser) ||
+            url.username ||
+            url.password ||
+            url.search ||
+            url.hash ||
+            (field === 'RAI_PUBLIC_ORIGIN' && value !== url.origin)
+          )
+            invalid(field);
+          if (field === 'RAI_OIDC_ISSUER' && value !== url.origin + '/')
+            invalid(field);
+        }
+      }
+      if (
+        config.RAI_AUTH_TOKENS ||
+        config.RAI_MCP_TOKEN ||
+        config.RAI_REVIEW_SUBJECT ||
+        config.RAI_REVIEW_TOKEN_SHA256
+      )
+        invalid('RAI_AUTH_TOKENS');
+      try {
+        const keys = z
+          .record(z.string(), z.string())
+          .parse(JSON.parse(config.RAI_ENCRYPTION_KEYS ?? ''));
+        if (
+          !config.RAI_ACTIVE_KEY_ID ||
+          !keys[config.RAI_ACTIVE_KEY_ID] ||
+          Object.keys(keys).length > 4 ||
+          Object.entries(keys).some(
+            ([id, value]) =>
+              !/^[A-Za-z0-9_-]{1,64}$/.test(id) ||
+              Buffer.from(value, 'base64').length !== 32 ||
+              Buffer.from(value, 'base64').toString('base64') !== value,
+          )
+        )
+          invalid('RAI_ENCRYPTION_KEYS');
+      } catch {
+        invalid('RAI_ENCRYPTION_KEYS');
+      }
+    }
+  })
   .refine(
     (config) =>
       !config.RAI_MCP_TOKEN ||
@@ -142,7 +240,26 @@ export class ConfigurationError extends Error {
 
 /** Deliberately reports field names only; Zod issues can otherwise expose inputs. */
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const result = schema.safeParse(env);
+  // Quickstart aliases are consumed only by the application, never returned to clients/logs.
+  const result = schema.safeParse({
+    ...env,
+    RAI_PUBLIC_ORIGIN: env.RAI_PUBLIC_ORIGIN ?? env.APP_BASE_URL,
+    RAI_OIDC_ISSUER:
+      env.RAI_OIDC_ISSUER ??
+      (env.AUTH0_DOMAIN ? `https://${env.AUTH0_DOMAIN}/` : undefined),
+    RAI_OIDC_CLIENT_ID: env.RAI_OIDC_CLIENT_ID ?? env.AUTH0_CLIENT_ID,
+    RAI_OIDC_CLIENT_SECRET:
+      env.RAI_OIDC_CLIENT_SECRET ?? env.AUTH0_CLIENT_SECRET,
+    RAI_ACTIVE_KEY_ID:
+      env.RAI_ACTIVE_KEY_ID ?? (env.AUTH0_SECRET ? 'v1' : undefined),
+    RAI_ENCRYPTION_KEYS:
+      env.RAI_ENCRYPTION_KEYS ??
+      (env.AUTH0_SECRET && /^[a-f0-9]{64}$/i.test(env.AUTH0_SECRET)
+        ? JSON.stringify({
+            v1: Buffer.from(env.AUTH0_SECRET, 'hex').toString('base64'),
+          })
+        : undefined),
+  });
   if (!result.success) {
     throw new ConfigurationError([
       ...new Set(result.error.issues.map((issue) => issue.path.join('.'))),

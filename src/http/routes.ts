@@ -3,6 +3,8 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Logger } from 'pino';
 import type { Platform } from '../platform.js';
 import type { Authenticator } from '../security/auth.js';
+import type { IdentityService } from '../identity/service.js';
+import { browserCredentials } from '../identity/http.js';
 import type { RequestContext } from '../domain/context.js';
 import { createRunContext } from '../observability/context.js';
 import { ApplicationError } from '../domain/errors.js';
@@ -12,11 +14,16 @@ export function registerPlatformRoutes(
   app: FastifyInstance<Server, IncomingMessage, ServerResponse, Logger>,
   platform: Platform,
   auth: Authenticator,
+  identity?: IdentityService,
 ) {
   app.register(async (scope) => {
     const contexts = new WeakMap<FastifyRequest, RequestContext>();
     scope.addHook('onRequest', async (request, reply) => {
-      const actor = auth.authenticate(request.headers.authorization);
+      const actor = identity
+        ? await identity.authenticate(
+            browserCredentials(request, identity.sessionCookieName),
+          )
+        : auth.authenticate(request.headers.authorization);
       const controller = new AbortController();
       const abort = () => controller.abort();
       const cleanup = () => {

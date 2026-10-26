@@ -8,12 +8,26 @@ import { ApplicationError, errorStatus } from './domain/errors.js';
 import type { Platform } from './platform.js';
 import type { Authenticator } from './security/auth.js';
 import { registerPlatformRoutes } from './http/routes.js';
+import cookie from '@fastify/cookie';
+import rateLimit from '@fastify/rate-limit';
+import { ZodError } from 'zod';
+import type { IdentityService } from './identity/service.js';
+import { registerIdentityRoutes } from './identity/http.js';
+import type { ConnectionService } from './connections/service.js';
+import { registerConnectionRoutes } from './connections/http.js';
 
 export interface AppDependencies {
   readonly logger: Logger;
   readonly readiness: ReadinessProbe;
   readonly platform?: Platform;
   readonly authenticator?: Authenticator;
+  readonly hosted?:
+    | {
+        identity: IdentityService;
+        origin: string;
+        connections?: ConnectionService;
+      }
+    | undefined;
 }
 
 export function createApp({
@@ -21,6 +35,7 @@ export function createApp({
   readiness,
   platform,
   authenticator,
+  hosted,
 }: AppDependencies) {
   const app = Fastify({
     loggerInstance: logger,
@@ -37,6 +52,11 @@ export function createApp({
   });
 
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ZodError) {
+      request.log.warn({ event: 'request_error', errorCode: 'INVALID_INPUT' });
+      void reply.code(400).send({ status: 'error', code: 'INVALID_INPUT' });
+      return;
+    }
     if (error instanceof ApplicationError) {
       request.log.warn({ event: 'request_error', errorCode: error.code });
       if (error.code === 'UNAUTHORIZED')
@@ -118,7 +138,19 @@ export function createApp({
     },
   );
 
+  if (hosted) {
+    app.register(cookie);
+    app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
+    registerIdentityRoutes(app, hosted.identity, hosted.origin);
+    if (hosted.connections)
+      registerConnectionRoutes(
+        app,
+        hosted.identity,
+        hosted.connections,
+        hosted.origin,
+      );
+  }
   if (platform && authenticator)
-    registerPlatformRoutes(app, platform, authenticator);
+    registerPlatformRoutes(app, platform, authenticator, hosted?.identity);
   return app;
 }

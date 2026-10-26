@@ -1,5 +1,11 @@
 # Architecture
 
+Sprint 3 adds opt-in Auth0 browser identity and encrypted connected-account infrastructure;
+see [ADR-0009](adr/ADR-0009-managed-identity-connections.md) and [local setup](auth0-setup.md).
+Hosted browser authentication uses PostgreSQL sessions and internal UUIDs. Explicit local mode
+preserves the existing bearer-token and stdio development paths. Real provider acceptance and
+remote Streamable HTTP MCP remain separately gated; the default live connector registry is empty.
+
 Scout is installed through the same workflow registry, composition and REST/MCP
 adapters. The core remains transport independent. Migration 0004 adds the owned durable
 lifecycle store; `src/scout/service.ts` awaits its required writes separately from the

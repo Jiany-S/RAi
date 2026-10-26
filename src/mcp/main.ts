@@ -14,6 +14,8 @@ import { destination } from 'pino';
 async function main(): Promise<void> {
   assertNoReviewCredential(process.env);
   const config = loadConfig(process.env);
+  // Remote OAuth is a separate transport (#42); never reuse a browser identity in stdio.
+  if (config.RAI_AUTH_MODE !== 'local') throw new Error('LOCAL_STDIO_ONLY');
   const logger = createLogger(config.LOG_LEVEL, destination(2));
   const database = createDatabase(
     config.DATABASE_URL,

@@ -3,6 +3,8 @@ services:
     build: .
     environment:
       NODE_ENV: production
+      RAI_DEPLOYMENT: local
+      RAI_AUTH_MODE: local
       HOST: 0.0.0.0
       PORT: 3000
       LOG_LEVEL: ${LOG_LEVEL:-info}

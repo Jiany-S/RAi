@@ -7,6 +7,8 @@ import * as projectTables from './schema/projects.js';
 import * as emailTables from './schema/emails.js';
 import * as draftTables from './schema/drafts.js';
 import * as scoutTables from './schema/scout.js';
+import * as identityTables from './schema/identity.js';
+import * as connectionTables from './schema/connections.js';
 
 export function createDatabase(
   connectionString: string,
@@ -32,6 +34,8 @@ export function createDatabase(
       ...emailTables,
       ...draftTables,
       ...scoutTables,
+      ...identityTables,
+      ...connectionTables,
     },
   });
   return {

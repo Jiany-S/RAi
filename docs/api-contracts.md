@@ -1,5 +1,28 @@
 # API and interface contracts
 
+## Optional Auth0 browser mode
+
+`RAI_AUTH_MODE=oidc` uses server-side sessions for all private REST routes, never local bearer
+fallback. Actor is the persisted internal UUID mapped from validated issuer/subject. Mutations
+require the session's CSRF token in `x-csrf-token` and exact Origin. Auth routes are GET
+`/auth/login` (optional `signup=1`), GET `/auth/callback`, GET `/auth/session`, POST `/auth/logout`.
+Auth0 Universal Login owns registration, social/email authentication and account recovery.
+Logout invalidates RAi's session and returns the provider logout URL when available. No token
+issuance or review-proof endpoint is added. See [setup](auth0-setup.md) and [identity ADR](adr/ADR-0009-managed-identity-connections.md).
+
+Browser-only connection routes: GET/POST `/v1/connections`, GET `/v1/connections/:id`, POST
+`/v1/connections/:id/disconnect`, DELETE `/v1/connections/:id`, and the authenticated GET OAuth
+callback `/v1/connections/callback/:provider`. POST begin requires provider, explicit
+`consentVersion: research-connections-v1` and optional owned connectionId for reconnect.
+Safe responses omit credentials/ciphertext; status distinguishes expired, reconnect_required,
+revoking and revoked. Disconnect disables local access first; `providerRevocation: pending`
+means remote revocation needs a retry. `not_attested` is no assertion of provider-side success.
+Deletion requires local revocation with no pending provider retry material. No live adapters
+are registered until #43–45; unsupported begin returns WORKFLOW_UNAVAILABLE, not mock success.
+Credential decryption and rotation remain server-only methods, never model tools.
+
+## Existing local development mode
+
 The installed Scout workflow and owned run/presentation/feedback/delete operations are
 specified in [Scout platform](scout-platform.md). Scout uses a versioned multi-provider
 usage ledger; existing workflows retain their per-call usage DTOs and operation limits.
