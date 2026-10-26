@@ -4,6 +4,13 @@ Project-memory review, stale-source/owner isolation, concurrent revocation and a
 rollback evidence is in `tests/unit/project-memory.test.ts` and
 `tests/integration/project-memory.test.ts`. See [storage integration gates](project-memory.md).
 
+Workspace/memory evidence: `tests/unit/project-memory.test.ts`, `tests/unit/workspace.test.ts`,
+`tests/integration/project-memory.test.ts` and `tests/browser/workspace.spec.ts` cover
+source hashes/authority, explicit review/idempotency/rollback, stale edits, cross-user
+retrieval, session/CSRF/logout, XSS-safe text, mobile/keyboard and revocation handling.
+See [integration gates](research-workspace.md#production-installation-gates): fixtures
+and the storage proposal do not establish hosted/provider/migration readiness.
+
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
 isolation, forged/widened input, event retry/conflict races, atomic pre-commit version

@@ -1,0 +1,289 @@
+import { test, expect, type Page } from '@playwright/test';
+
+test('readable results retain partial retrieval and never execute unsafe titles or links', async ({
+  page,
+}) => {
+  let dialogs = 0;
+  page.on('dialog', (dialog) => {
+    dialogs++;
+    void dialog.dismiss();
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'Open project' }).click();
+  await page.route('**/workspace-api/projects/*/run/radar', (route) =>
+    route.fulfill({
+      json: {
+        mode: 'offline',
+        status: 'partial',
+        retrieval: { status: 'partial', warnings: ['PARTIAL_RETRIEVAL'] },
+        recommendations: [
+          {
+            paper: {
+              title: '<img src=x onerror=alert(1)>',
+              url: 'javascript:alert(1)',
+            },
+            explanation: {
+              text: 'A source-backed explanation with incomplete retrieval',
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await page.getByRole('button', { name: 'Run Research Radar' }).click();
+  await expect(
+    page.getByText('Retrieval: partial', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('PARTIAL_RETRIEVAL', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: '<img src=x onerror=alert(1)>' }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /View source/ })).toHaveCount(0);
+  expect(dialogs).toBe(0);
+});
+
+test('late responses cannot repopulate a prior account after logout and account switch', async ({
+  page,
+}) => {
+  await login(page);
+  let release!: () => void, started!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const pending = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let first = true;
+  await page.route('**/workspace-api/projects', async (route) => {
+    if (!first) {
+      await route.continue();
+      return;
+    }
+    first = false;
+    const response = await route.fetch();
+    started();
+    await held;
+    await route.fulfill({ response }).catch(() => undefined);
+  });
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await pending;
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Use synthetic Bob' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Bob microscopy study' }),
+  ).toBeVisible();
+  release();
+  await expect(
+    page.getByRole('heading', { name: 'Alice microscopy study' }),
+  ).toHaveCount(0);
+  expect((await page.context().storageState()).origins).toEqual([]);
+});
+
+async function login(page: Page, user = 'Alice') {
+  await page.goto('/workspace');
+  await page.getByRole('button', { name: 'Use synthetic ' + user }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Projects', exact: true }),
+  ).toBeVisible();
+}
+test('selected source → explicit review → authorized memory → workflows and feedback', async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Connect / reconnect' })
+    .first()
+    .click();
+  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await page.getByRole('button', { name: 'Open project' }).click();
+  await page
+    .getByRole('checkbox', { name: 'Select Synthetic research notes' })
+    .check();
+  await expect(
+    page.getByRole('button', { name: 'Extract suggestions' }),
+  ).toBeEnabled();
+  await page.getByRole('button', { name: 'Extract suggestions' }).click();
+  await expect(
+    page.getByText('Map microscopy changes', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Accept fact' }).first().click();
+  await expect(
+    page.getByText(
+      'Version 2 · Review sources before they become project context.',
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole('textbox', { name: 'Search accepted, available facts' })
+    .fill('microscopy');
+  await page.getByRole('button', { name: 'Search memory' }).click();
+  await expect(
+    page.getByText('Map microscopy changes · L2', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Run Research Radar' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'radar results' }),
+  ).toBeVisible();
+  await page
+    .getByRole('textbox', { name: 'Authorized manual EML for Inbox' })
+    .fill('Subject: synthetic\n\nA permitted fixture message');
+  await page
+    .getByRole('checkbox', { name: 'I am authorized to import this EML.' })
+    .check();
+  await page.getByRole('button', { name: 'Run Academic Inbox' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'inbox results' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Run Collaborator Scout' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'scout results' }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', {
+      name: 'Acknowledge these recommendations are shown',
+    })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Display acknowledged' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Save rating' }).click();
+  await expect(
+    page.getByText(
+      'Feedback recorded. A rating is not a verified research outcome.',
+    ),
+  ).toBeVisible();
+  await page.screenshot({
+    path: 'results/workspace-desktop.png',
+    fullPage: true,
+  });
+});
+test('two browser contexts cannot read another user’s projects and logout clears private UI', async ({
+  browser,
+}) => {
+  const a = await browser.newContext(),
+    b = await browser.newContext();
+  try {
+    const alice = await a.newPage(),
+      bob = await b.newPage();
+    await login(alice);
+    await login(bob, 'Bob');
+    await expect(
+      bob.getByRole('heading', { name: 'Alice microscopy study' }),
+    ).toHaveCount(0);
+    const projects = (await (
+      await a.request.get('/workspace-api/projects')
+    ).json()) as { id: string }[];
+    expect(
+      (
+        await b.request.get('/workspace-api/projects/' + projects[0]!.id)
+      ).status(),
+    ).toBe(404);
+    await alice.getByRole('button', { name: 'Sign out' }).click();
+    await expect(
+      alice.getByRole('button', { name: 'Use synthetic Alice' }),
+    ).toBeVisible();
+    await expect(
+      alice.getByRole('heading', { name: 'Alice microscopy study' }),
+    ).toHaveCount(0);
+    await expect
+      .poll(async () =>
+        (await a.request.get('/workspace-api/projects')).status(),
+      )
+      .toBe(401);
+    expect((await a.storageState()).origins).toEqual([]);
+  } finally {
+    await a.close();
+    await b.close();
+  }
+});
+test('mobile navigation, valid project creation and deletion are usable with keyboard', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page
+    .getByRole('textbox', { name: 'Project title' })
+    .fill('Mobile fixture project');
+  await page
+    .getByRole('textbox', { name: 'Aims — one per line' })
+    .fill('Track cells');
+  await page
+    .getByRole('textbox', { name: 'Methods — one per line' })
+    .fill('Microscopy');
+  await page
+    .getByRole('textbox', { name: 'Keywords — one per line' })
+    .fill('cells');
+  await page.getByRole('button', { name: 'Create project' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: 'Mobile fixture project', exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: 'results/workspace-mobile.png',
+    fullPage: true,
+  });
+  await page.getByText('Delete project', { exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Type DELETE to confirm' })
+    .fill('DELETE');
+  await page.getByRole('button', { name: 'Delete this project' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Projects', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Mobile fixture project' }),
+  ).toHaveCount(0);
+});
+test('source instructions stay text and disconnect blocks derived context and workflows', async ({
+  page,
+}) => {
+  let dialogs = 0;
+  page.on('dialog', (dialog) => {
+    dialogs++;
+    void dialog.dismiss();
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Connect / reconnect' })
+    .first()
+    .click();
+  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await page.getByRole('button', { name: 'Open project' }).click();
+  await page
+    .getByRole('checkbox', { name: 'Select Synthetic research notes' })
+    .check();
+  await expect(
+    page.getByRole('button', { name: 'Extract suggestions' }),
+  ).toBeEnabled();
+  await page.getByRole('button', { name: 'Extract suggestions' }).click();
+  await expect(
+    page.getByText('<img src=x onerror=alert(1)> is untrusted source text', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(dialogs).toBe(0);
+  await page.getByRole('button', { name: 'Accept fact' }).first().click();
+  await expect(
+    page.getByText(
+      'Version 2 · Review sources before they become project context.',
+    ),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Disconnect', exact: true })
+    .first()
+    .click();
+  await expect(page.getByText('revoked', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await page.getByRole('button', { name: 'Open project' }).click();
+  await page.getByRole('button', { name: 'Run Collaborator Scout' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'Accepted context has an unavailable source',
+  );
+  expect(dialogs).toBe(0);
+});

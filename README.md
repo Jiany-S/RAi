@@ -1,5 +1,9 @@
 # RAi — AI Chief of Staff for Research
 
+The [browser workspace and reviewed project memory](docs/research-workspace.md) have an
+explicit local fixture: `pnpm build` then `pnpm demo:workspace`. Hosted identity,
+connected sources and migration integration remain required before production installation.
+
 Collaborator Scout now has owned REST/MCP execution and durable run, step, ranking,
 response, presentation and feedback records. See [Scout platform](docs/scout-platform.md)
 for configuration and the disposable synthetic replay demonstration (`pnpm demo:rehearsal`).

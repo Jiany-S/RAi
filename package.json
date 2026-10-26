@@ -14,11 +14,11 @@
     "papers:offline": "tsx src/connectors/openalex/cli.ts --offline",
     "papers:live": "tsx src/connectors/openalex/cli.ts --live",
     "dev": "tsx watch --env-file=.env src/main.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node scripts/build.mjs",
     "start": "node dist/main.js",
     "mcp:dev": "tsx --env-file=.env src/mcp/main.ts",
     "mcp:start": "node dist/mcp/main.js",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node scripts/build.mjs --check",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -40,7 +40,9 @@
     "demo:workflows": "node --env-file=.env scripts/demo-workflows.mjs",
     "demo:rehearsal": "node scripts/rehearse-workflows.mjs",
     "drafts:review": "tsx --env-file=.env src/cli/review-draft.ts",
-    "verify": "node scripts/validate.mjs"
+    "verify": "node scripts/validate.mjs",
+    "demo:workspace": "node dist/workspace/fixture-main.js --fixture",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1149.0",
@@ -54,6 +56,7 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
     "@testcontainers/postgresql": "12.2.0",
     "@types/mailparser": "3.9.0",
     "@types/node": "24.19.1",

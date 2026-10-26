@@ -31,3 +31,5 @@ jobs:
       - run: pnpm eval:smoke
       - run: pnpm build
       - run: pnpm demo:rehearsal
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:browser
