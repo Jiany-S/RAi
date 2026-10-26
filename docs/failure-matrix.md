@@ -1,5 +1,9 @@
 # Application Failure Matrix
 
+Project-memory review, stale-source/owner isolation, concurrent revocation and atomic
+rollback evidence is in `tests/unit/project-memory.test.ts` and
+`tests/integration/project-memory.test.ts`. See [storage integration gates](project-memory.md).
+
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
 isolation, forged/widened input, event retry/conflict races, atomic pre-commit version
