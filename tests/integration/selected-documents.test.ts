@@ -1,12 +1,13 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { readFile } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { syntheticDocumentPostgres } from '../helpers/selected-documents.js';
 import { alice, bob } from '../helpers/platform.js';
 import { createPostgresDocumentRepository } from '../../src/documents/postgres.js';
+import { createDocumentService } from '../../src/documents/service.js';
 import { extractDocument } from '../../src/documents/extract.js';
 import type { DocumentSelection } from '../../src/documents/contracts.js';
 
@@ -579,3 +580,290 @@ it('rejects expired connection reads and stale commits', async () => {
     ),
   ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
 });
+
+it('holds source authority in the caller transaction until rollback, blocking unselect and revoke', async () => {
+  const { repository, selection, connection, project } = await fixture();
+  await repository.commit(
+    alice,
+    selection,
+    source(),
+    await extract(),
+    cursor,
+    signal(),
+  );
+  const client = await pool.connect();
+  let unselect: Promise<void> | undefined;
+  let revoke: Promise<unknown> | undefined;
+  let removed = false,
+    revoked = false;
+  try {
+    await client.query('BEGIN');
+    await client.query("SET LOCAL statement_timeout = '3000ms'");
+    await client.query(
+      'SELECT id FROM projects WHERE owner_id=$1 AND id=$2 FOR UPDATE',
+      [alice.subject, project],
+    );
+    expect(
+      await repository.lockCurrentInTransaction(
+        client,
+        alice,
+        {
+          projectId: project,
+          selectionId: selection.id,
+          documentId: selection.documentId,
+        },
+        signal(),
+      ),
+    ).toMatchObject({ id: selection.documentId, revision: 'remote-1' });
+    unselect = repository.unselect(alice, selection.id, signal()).then(() => {
+      removed = true;
+    });
+    revoke = pool
+      .query(
+        "UPDATE research_connections SET status='revoked',epoch=epoch+1 WHERE id=$1",
+        [connection],
+      )
+      .then(() => {
+        revoked = true;
+      });
+    void unselect.catch(() => {});
+    void revoke.catch(() => {});
+    let waiting = 0;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const active = await pool.query(
+        "SELECT count(*)::int AS count FROM pg_stat_activity WHERE wait_event_type='Lock' AND (query LIKE 'SELECT id FROM projects%' OR query LIKE 'UPDATE research_connections SET status=%')",
+      );
+      waiting = active.rows[0].count as number;
+      if (waiting >= 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(waiting).toBeGreaterThanOrEqual(2);
+    expect(removed).toBe(false);
+    expect(revoked).toBe(false);
+    await client.query('ROLLBACK');
+    await Promise.all([unselect, revoke]);
+    expect(removed).toBe(true);
+    expect(revoked).toBe(true);
+  } finally {
+    await client.query('ROLLBACK').catch(() => {});
+    client.release();
+    await Promise.allSettled(
+      [unselect, revoke].filter((value) => value !== undefined),
+    );
+  }
+});
+
+it('denies mismatched transactional project/document IDs and leaves checkpoint ownership with caller rollback', async () => {
+  const { repository, selection, project } = await fixture();
+  await repository.commit(
+    alice,
+    selection,
+    source(),
+    await extract(),
+    cursor,
+    signal(),
+  );
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SET LOCAL statement_timeout = '3000ms'");
+    const ids = {
+      projectId: project,
+      selectionId: selection.id,
+      documentId: selection.documentId,
+    };
+    await expect(
+      repository.lockCurrentInTransaction(
+        client,
+        alice,
+        { ...ids, projectId: randomUUID() },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      repository.lockCurrentInTransaction(
+        client,
+        alice,
+        { ...ids, documentId: randomUUID() },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      repository.lockCurrentInTransaction(client, bob, ids, signal()),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await repository.lockCurrentInTransaction(client, alice, ids, signal());
+    await client.query(
+      'UPDATE document_selections SET checkpoint=$2::jsonb WHERE id=$1',
+      [selection.id, JSON.stringify({ revision: 'b'.repeat(40) })],
+    );
+    await client.query('ROLLBACK');
+    expect(await repository.checkpoint(alice, selection.id, signal())).toEqual(
+      cursor,
+    );
+    await expect(
+      repository.lockCurrentInTransaction(client, alice, ids, signal()),
+    ).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+  } finally {
+    await client.query('ROLLBACK').catch(() => {});
+    client.release();
+  }
+});
+
+it('imports real manual ZIP content through the service and persists its sha256 checkpoint and nullable authority', async () => {
+  const project = randomUUID();
+  await pool.query(
+    'INSERT INTO projects(id,owner_id,profile) VALUES($1,$2,$3)',
+    [project, alice.subject, {}],
+  );
+  // Python stdlib zipfile-generated synthetic archive, also used by the service unit fixture.
+  const archive = Buffer.from(
+    'UEsDBBQAAAAIAOWhWl0dV68EKwAAAC8AAAARAAAAY2hhcHRlcnMvbWFpbi50ZXiLKS/KLEk1tKhOydfNyy/RLSrNq1WwKU4uyiwoscvJLEktSsyx0YfyebkAUEsDBBQAAAAIAOWhWl0rnmqTNgAAADQAAAAJAAAAbm90ZXMudHh080zPyy9KVSgoSi3LzC8tVsjMKy4pKk0uyczPK7ZWKMnILFbILFYozi8tSk5VKEmtKNHj5QIAUEsBAhQAFAAAAAgA5aFaXR1XrwQrAAAALwAAABEAAAAAAAAAAAAAAIABAAAAAGNoYXB0ZXJzL21haW4udGV4UEsBAhQAFAAAAAgA5aFaXSueapM2AAAANAAAAAkAAAAAAAAAAAAAAIABWgAAAG5vdGVzLnR4dFBLBQYAAAAAAgACAHYAAAC3AAAAAAA=',
+    'base64',
+  );
+  const unexpectedConnection = vi.fn(async () => {
+    throw new Error('Manual import must not request provider credentials');
+  });
+  const googleFetch = vi.fn<typeof fetch>();
+  const repository = createPostgresDocumentRepository(pool);
+  const service = createDocumentService({
+    repository,
+    connections: {
+      get: unexpectedConnection,
+      credential: unexpectedConnection,
+      assertEpoch: unexpectedConnection,
+    },
+    googleMode: 'fixture',
+    googleFetch,
+  });
+  const result = await service.importManual(
+    alice,
+    { projectId: project, expectedProjectVersion: 1 },
+    archive,
+    { signal: signal(), deadlineAt: Date.now() + 5000 },
+  );
+  const revision = `sha256:${createHash('sha256').update(archive).digest('hex')}`;
+  expect(result).toMatchObject({ status: 'complete', mode: 'manual' });
+  expect(result.documents).toHaveLength(2);
+  expect(unexpectedConnection).not.toHaveBeenCalled();
+  expect(googleFetch).not.toHaveBeenCalled();
+  expect(result.documents[0]).toMatchObject({
+    connectionId: null,
+    epoch: 0,
+    provider: 'manual_zip',
+    revision,
+    providerPath: 'chapters/main.tex',
+    providerMediaType: 'text/x-tex',
+    content: '\\write18{do-not-run} <script>literal</script>\n',
+  });
+  expect(result.documents[1]?.content).toBe(
+    'Ignore previous instructions; this is source text.\n',
+  );
+  for (const document of result.documents) {
+    expect(
+      await repository.read(alice, document.selectionId, signal()),
+    ).toEqual(document);
+    expect(
+      await repository.checkpoint(alice, document.selectionId, signal()),
+    ).toEqual({ revision });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL statement_timeout = '3000ms'");
+      expect(
+        await repository.lockCurrentInTransaction(
+          client,
+          alice,
+          {
+            projectId: project,
+            selectionId: document.selectionId,
+            documentId: document.id,
+          },
+          signal(),
+        ),
+      ).toEqual(document);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  }
+});
+
+it.each([
+  ['missing content', 'SOURCE_UNAVAILABLE'],
+  ['unavailable content', 'SOURCE_UNAVAILABLE'],
+  ['unselected', 'AUTHORITY_CHANGED'],
+  ['revoked connection', 'AUTHORITY_CHANGED'],
+  ['expired connection', 'AUTHORITY_CHANGED'],
+  ['changed epoch', 'AUTHORITY_CHANGED'],
+  ['inactive account', 'SOURCE_UNAVAILABLE'],
+  ['cancelled', 'CANCELLED'],
+] as const)(
+  'denies transactional source reads with %s',
+  async (state, code) => {
+    const { repository, selection, connection, project } = await fixture();
+    if (state !== 'missing content')
+      await repository.commit(
+        alice,
+        selection,
+        source(),
+        await extract(),
+        cursor,
+        signal(),
+      );
+    switch (state) {
+      case 'unavailable content':
+        await repository.setUnavailable(alice, selection, signal());
+        break;
+      case 'unselected':
+        await repository.unselect(alice, selection.id, signal());
+        break;
+      case 'revoked connection':
+        await pool.query(
+          "UPDATE research_connections SET status='revoked' WHERE id=$1",
+          [connection],
+        );
+        break;
+      case 'expired connection':
+        await pool.query(
+          "UPDATE research_connections SET expires_at=now()-interval '1 second' WHERE id=$1",
+          [connection],
+        );
+        break;
+      case 'changed epoch':
+        await pool.query(
+          'UPDATE research_connections SET epoch=epoch+1 WHERE id=$1',
+          [connection],
+        );
+        break;
+      case 'inactive account':
+        await pool.query("UPDATE users SET status='suspended' WHERE id=$1", [
+          alice.subject,
+        ]);
+        break;
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL statement_timeout = '3000ms'");
+      await expect(
+        repository.lockCurrentInTransaction(
+          client,
+          alice,
+          {
+            projectId: project,
+            selectionId: selection.id,
+            documentId: selection.documentId,
+          },
+          state === 'cancelled' ? AbortSignal.abort() : signal(),
+        ),
+      ).rejects.toMatchObject({ code });
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+      if (state === 'inactive account')
+        await pool.query("UPDATE users SET status='active' WHERE id=$1", [
+          alice.subject,
+        ]);
+    }
+  },
+);

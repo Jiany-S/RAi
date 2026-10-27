@@ -80,7 +80,9 @@ function checkpointValue(value: unknown): unknown {
     }
   }
   const cursor = z.strictObject({
-    revision: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
+    revision: z
+      .string()
+      .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64}|sha256:[a-f0-9]{64})$/),
   });
   const parsed = cursor.safeParse(value);
   if (parsed.success && Buffer.byteLength(JSON.stringify(parsed.data)) <= 16384)
@@ -88,9 +90,18 @@ function checkpointValue(value: unknown): unknown {
   throw new DocumentError('INVALID_INPUT');
 }
 
+export type PostgresDocumentRepository = DocumentRepository & {
+  lockCurrentInTransaction(
+    client: PoolClient,
+    actor: Actor,
+    input: { projectId: string; selectionId: string; documentId: string },
+    signal: AbortSignal,
+  ): Promise<StoredDocument>;
+};
+
 export function createPostgresDocumentRepository(
   pool: Pool,
-): DocumentRepository {
+): PostgresDocumentRepository {
   async function transaction<T>(
     signal: AbortSignal,
     run: (client: PoolClient) => Promise<T>,
@@ -287,6 +298,61 @@ export function createPostgresDocumentRepository(
     };
   }
   return {
+    /**
+     * PR #52 bridge: caller owns the active transaction, statement/lock deadlines,
+     * rollback and commit. This method never acquires a client or ends a transaction.
+     * Project-first locks stay held for the caller's subsequent review writes.
+     * manual_zip has nullable connectionId; #52 must review its DTO before installing
+     * this bridge. Exporting it does not install a production memory integration.
+     */
+    async lockCurrentInTransaction(client, actor, input, signal) {
+      cancelled(signal);
+      const owner = parseDocument(actorSchema, actor).subject;
+      const ids = parseDocument(
+        z.strictObject({
+          projectId: z.uuid(),
+          selectionId: z.uuid(),
+          documentId: z.uuid(),
+        }),
+        input,
+      );
+      try {
+        // Fail closed if a caller forgot BEGIN: row locks in autocommit would not
+        // survive to its review write. Explicit transactions retain one xid.
+        const first = await client.query(
+          'SELECT pg_current_xact_id()::text AS transaction_id',
+        );
+        const second = await client.query(
+          'SELECT pg_current_xact_id()::text AS transaction_id',
+        );
+        if (first.rows[0]?.transaction_id !== second.rows[0]?.transaction_id)
+          throw new DocumentError('STORAGE_UNAVAILABLE');
+        const discovered = await client.query(
+          'SELECT project_id,document_id FROM document_selections WHERE owner_id=$1 AND id=$2',
+          [owner, ids.selectionId],
+        );
+        if (
+          discovered.rows[0]?.project_id !== ids.projectId ||
+          discovered.rows[0]?.document_id !== ids.documentId
+        )
+          return notFound();
+        const selected = await owned(client, actor, ids.selectionId);
+        if (
+          selected.projectId !== ids.projectId ||
+          selected.documentId !== ids.documentId
+        )
+          return notFound();
+        const current = await stored(client, selected);
+        cancelled(signal);
+        if (!current) throw new DocumentError('SOURCE_UNAVAILABLE');
+        return current;
+      } catch (error) {
+        cancelled(signal);
+        throw error instanceof DocumentError
+          ? error
+          : new DocumentError('STORAGE_UNAVAILABLE');
+      }
+    },
     async list(actor, input, signal) {
       const data = parseDocument(listDocumentsSchema, input);
       return transaction(signal, async (client) => {
