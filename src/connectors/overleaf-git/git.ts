@@ -61,9 +61,26 @@ export async function readSelectedOverleaf(
     AbortSignal.timeout(OVERLEAF_LIMITS.deadlineMs),
     ...(request.signal ? [request.signal] : []),
   ]);
+  // Authority/credential ports do not own the resource host's process deadline.
+  // Bound their result even if the implementation never settles on cancellation.
+  const interruptible = async <T>(work: () => Promise<T>): Promise<T> => {
+    if (signal.aborted) throw new OverleafFailure('cancelled');
+    let abort: (() => void) | undefined;
+    const stopped = new Promise<never>((_, reject) => {
+      abort = () => reject(new OverleafFailure('cancelled'));
+      signal.addEventListener('abort', abort, { once: true });
+    });
+    try {
+      const result = await Promise.race([work(), stopped]);
+      if (signal.aborted) throw new OverleafFailure('cancelled');
+      return result;
+    } finally {
+      if (abort) signal.removeEventListener('abort', abort);
+    }
+  };
   const check = async () => {
     if (signal.aborted) throw new OverleafFailure('cancelled');
-    await request.assertAuthorized();
+    await interruptible(() => request.assertAuthorized());
     if (signal.aborted) throw new OverleafFailure('cancelled');
   };
   let session: Awaited<ReturnType<IsolatedGitHost['open']>> | undefined;
@@ -132,7 +149,7 @@ export async function readSelectedOverleaf(
     };
     await run(['init', '--bare', '--template=', session.directory], 4096);
     await check();
-    const token = await request.token();
+    const token = await interruptible(() => request.token());
     if (!token || token.length > 4096 || /[\r\n\0]/.test(token)) {
       throw new OverleafFailure('reconnect_required');
     }

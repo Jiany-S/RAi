@@ -29,6 +29,35 @@ function fixture() {
 }
 
 describe('Overleaf bounded failure and revocation', () => {
+  it('cancels a noncooperating authority callback before opening a session', async () => {
+    const f = fixture();
+    const controller = new AbortController();
+    f.request.assertAuthorized.mockImplementation(() => new Promise(() => {}));
+    const open = vi.fn(f.host.open);
+    const read = readSelectedOverleaf(
+      { ...f.request, signal: controller.signal },
+      { ...f.host, open },
+    );
+    controller.abort();
+    await expect(read).rejects.toMatchObject({ code: 'cancelled' });
+    expect(open).not.toHaveBeenCalled();
+    expect(f.request.token).not.toHaveBeenCalled();
+  });
+
+  it('cancels a noncooperating token callback and disposes the opened session', async () => {
+    const f = fixture();
+    const controller = new AbortController();
+    f.request.token.mockImplementation(() => {
+      controller.abort();
+      return new Promise(() => {});
+    });
+    await expect(
+      readSelectedOverleaf({ ...f.request, signal: controller.signal }, f.host),
+    ).rejects.toMatchObject({ code: 'cancelled' });
+    expect(f.run).toHaveBeenCalledOnce();
+    expect(f.dispose).toHaveBeenCalledOnce();
+  });
+
   it('redacts cleanup failures as well as command failures', async () => {
     const f = fixture();
     f.dispose.mockRejectedValue(new Error('fixture-secret private path'));
