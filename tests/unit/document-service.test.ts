@@ -466,6 +466,88 @@ describe('document service with real Google and extraction boundaries', () => {
     expect(f.repository.commit).toHaveBeenCalledOnce();
   });
 
+  it('rescans only the owned selected file when its stored checkpoint is invalid', async () => {
+    const f = fixture();
+    f.enqueue(metadata(), 'revision three', metadata());
+    await f.service.syncGoogle(owner, selectionId, context());
+    f.checkpoints.set(selectionId, 'malformed-stored-checkpoint');
+    f.enqueue(
+      metadata({ version: '4' }),
+      'revision four',
+      metadata({ version: '4' }),
+    );
+    const result = await f.service.syncGoogle(owner, selectionId, context());
+    expect(result).toMatchObject({
+      status: 'updated',
+      document: { revision: '4', content: 'revision four' },
+    });
+    expect(f.checkpoints.get(selectionId)).not.toBe(
+      'malformed-stored-checkpoint',
+    );
+    const cursor = JSON.parse(
+      Buffer.from(
+        f.checkpoints.get(selectionId) as string,
+        'base64url',
+      ).toString('utf8'),
+    );
+    expect(cursor).toMatchObject({ v: 1, revision: '4' });
+    expect(f.fetcher).toHaveBeenCalledTimes(6);
+    for (const [url] of f.fetcher.mock.calls)
+      expect(new URL(String(url)).pathname).toBe(
+        '/drive/v3/files/selected_file_1',
+      );
+  });
+
+  it('retains the old checkpoint and content when authority changes during a checkpoint rescan', async () => {
+    const f = fixture();
+    f.enqueue(metadata(), 'revision three', metadata());
+    await f.service.syncGoogle(owner, selectionId, context());
+    f.checkpoints.set(selectionId, 'malformed-stored-checkpoint');
+    f.enqueue(
+      metadata({ version: '4' }),
+      'revision four',
+      metadata({ version: '4' }),
+    );
+    f.beforeCommit(() => f.revoke());
+    await expect(
+      f.service.syncGoogle(owner, selectionId, context()),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+    expect(f.checkpoints.get(selectionId)).toBe('malformed-stored-checkpoint');
+    expect(f.documents.get(selectionId)?.revision).toBe('3');
+  });
+
+  it.each(['metadata', 'media'])(
+    'makes stored content unavailable after a %s 404',
+    async (stage) => {
+      const f = fixture();
+      f.enqueue(metadata(), 'revision three', metadata());
+      await f.service.syncGoogle(owner, selectionId, context());
+      if (stage === 'media') f.enqueue(metadata({ version: '4' }));
+      f.enqueue(
+        () => new Response('private provider details', { status: 404 }),
+      );
+      await expect(
+        f.service.syncGoogle(owner, selectionId, context()),
+      ).rejects.toMatchObject({ code: 'not_found' });
+      expect(f.repository.setUnavailable).toHaveBeenCalledOnce();
+      expect(f.documents.get(selectionId)?.available).toBe(false);
+      expect(f.repository.commit).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps the stored source available during a transient provider outage', async () => {
+    const f = fixture();
+    f.enqueue(metadata(), 'revision three', metadata());
+    await f.service.syncGoogle(owner, selectionId, context());
+    f.enqueue(() => new Response('private provider details', { status: 500 }));
+    await expect(
+      f.service.syncGoogle(owner, selectionId, context()),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    expect(f.repository.setUnavailable).not.toHaveBeenCalled();
+    expect(f.documents.get(selectionId)?.available).toBe(true);
+    expect(f.repository.commit).toHaveBeenCalledOnce();
+  });
+
   it('does not commit malformed UTF8 or advance its checkpoint', async () => {
     const f = fixture();
     f.enqueue(metadata(), Uint8Array.of(0xff), metadata());
