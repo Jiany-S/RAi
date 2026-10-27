@@ -867,3 +867,79 @@ it.each([
     }
   },
 );
+
+it.each([
+  [false, '3', '4'],
+  [true, '3', '4'],
+  [true, '9007199254740992', '9007199254740993'],
+] as const)(
+  'rejects delayed Drive writes (shared project: %s, older: %s, newer: %s)',
+  async (sharedProject, olderRevision, newerRevision) => {
+    const { repository, selection, connection, project } = await fixture();
+    let staleSelection = selection;
+    if (sharedProject) {
+      const otherProject = randomUUID();
+      await pool.query(
+        'INSERT INTO projects(id,owner_id,profile) VALUES($1,$2,$3)',
+        [otherProject, alice.subject, {}],
+      );
+      staleSelection = await repository.select(
+        alice,
+        {
+          projectId: otherProject,
+          expectedProjectVersion: 1,
+          connectionId: connection,
+          provider: 'google_drive',
+          providerItemId: selection.providerItemId,
+          epoch: selection.epoch,
+        },
+        signal(),
+      );
+      expect(staleSelection.documentId).toBe(selection.documentId);
+      expect(staleSelection.projectId).not.toBe(project);
+    }
+    const latestCursor = { revision: '4'.repeat(40) };
+    await repository.commit(
+      alice,
+      selection,
+      { ...source(newerRevision), observedAt: '2026-10-26T00:00:02Z' },
+      await extract('Newer Drive content'),
+      latestCursor,
+      signal(),
+    );
+    // Selection authority remains current while the earlier provider read finishes.
+    expect(
+      (await repository.loadSelection(alice, staleSelection.id, signal()))
+        .revision,
+    ).toBe(staleSelection.revision);
+    await expect(
+      repository.commit(
+        alice,
+        staleSelection,
+        { ...source(olderRevision), observedAt: '2026-10-26T00:00:01Z' },
+        await extract('Stale Drive content'),
+        { revision: '3'.repeat(40) },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVISION_CONFLICT' });
+    expect(await repository.read(alice, selection.id, signal())).toMatchObject({
+      revision: newerRevision,
+      content: 'Newer Drive content',
+    });
+    expect(await repository.checkpoint(alice, selection.id, signal())).toEqual(
+      latestCursor,
+    );
+    if (sharedProject)
+      expect(
+        await repository.checkpoint(alice, staleSelection.id, signal()),
+      ).toBeNull();
+    expect(
+      (
+        await pool.query(
+          'SELECT count(*)::int AS count FROM selected_document_versions WHERE document_id=$1 AND remote_revision=$2',
+          [selection.documentId, olderRevision],
+        )
+      ).rows[0].count,
+    ).toBe(0);
+  },
+);

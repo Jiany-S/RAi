@@ -449,6 +449,27 @@ export function createPostgresDocumentRepository(
         return Promise.reject(new DocumentError('NOT_FOUND'));
       return transaction(signal, async (client) => {
         const current = await owned(client, actor, selection.id, selection);
+        if (
+          current.provider === 'google_drive' &&
+          /^\d+$/.test(version.revision)
+        ) {
+          // Drive versions are monotonic decimals. The document lock is shared
+          // across project selections, so a delayed provider read cannot roll
+          // the global current pointer back. Git hashes have no such ordering.
+          const latest = await client.query<{
+            current_revision: string | null;
+          }>(
+            'SELECT current_revision FROM selected_documents WHERE owner_id=$1 AND id=$2',
+            [actor.subject, current.documentId],
+          );
+          const revision = latest.rows[0]?.current_revision;
+          if (
+            revision &&
+            /^\d+$/.test(revision) &&
+            BigInt(version.revision) < BigInt(revision)
+          )
+            throw new DocumentError('REVISION_CONFLICT');
+        }
         const prior = await client.query(
           'SELECT content_hash,raw_content_hash FROM selected_document_versions WHERE owner_id=$1 AND document_id=$2 AND remote_revision=$3',
           [actor.subject, current.documentId, version.revision],
