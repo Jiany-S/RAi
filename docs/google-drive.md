@@ -129,8 +129,10 @@ current selection and permissions allow it.
 Observed `trashed` returns `deleted` without content. Folder, shortcut and other
 MIME types return explicit `unsupported` reasons without traversal or payload.
 401 reports `reconnect_required`; 403 reports `permission_denied`; 404 reports
-`unavailable`, since it cannot prove deletion rather than loss of access. 410
-reports `cursor_invalid`. The parent must mark denied/unavailable/deleted sources
+`not_found`, since it cannot prove deletion rather than loss of access. This is
+separate from transient network/5xx `unavailable` failures so a source that is no
+longer accessible can be invalidated without treating an outage as revocation. 410
+reports `cursor_invalid`. The parent must mark denied/not-found/deleted sources
 unretrievable and invalidate or quarantine derived content under the reviewed
 deletion policy. Never preserve retrievability merely because an earlier version
 was downloaded. Reconnect changes epoch and invalidates old checkpoints/jobs.

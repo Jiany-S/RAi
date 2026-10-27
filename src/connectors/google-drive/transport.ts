@@ -5,6 +5,7 @@ export type DriveFailure =
   | 'deadline'
   | 'budget_exceeded'
   | 'permission_denied'
+  | 'not_found'
   | 'reconnect_required'
   | 'unavailable'
   | 'rate_limited'
@@ -168,7 +169,7 @@ export class GoogleOperation {
             : response.status === 403
               ? 'permission_denied'
               : response.status === 404
-                ? 'unavailable'
+                ? 'not_found'
                 : response.status === 410
                   ? 'cursor_invalid'
                   : 'unavailable',

@@ -25,7 +25,7 @@ const meta = {
 it.each([
   [401, 'reconnect_required'],
   [403, 'permission_denied'],
-  [404, 'unavailable'],
+  [404, 'not_found'],
   [410, 'cursor_invalid'],
   [500, 'unavailable'],
 ])(
