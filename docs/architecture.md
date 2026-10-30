@@ -1,5 +1,12 @@
 # Architecture
 
+Hosted delivery adds an explicitly enabled Streamable HTTP `/mcp` boundary with one server
+and transport per request, OAuth resource discovery, validated access-token scopes and a
+durable local authorization floor. It shares the existing owned platform services and never
+fixes a remote actor at process startup. Browser sessions remain separate from MCP tokens;
+stdio stays local. Schema/runtime-role readiness and separate migration/web/worker/review
+capabilities support deployment. See [hosted MCP operations](hosted-mcp.md).
+
 Sprint 3 adds opt-in Auth0 browser identity and encrypted connected-account infrastructure;
 see [ADR-0009](adr/ADR-0009-managed-identity-connections.md) and [local setup](auth0-setup.md).
 Hosted browser authentication uses PostgreSQL sessions and internal UUIDs. Explicit local mode

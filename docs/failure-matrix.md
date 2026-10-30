@@ -1,5 +1,13 @@
 # Application Failure Matrix
 
+Remote MCP (#42): `tests/security/mcp-oauth.test.ts` covers issuer/audience/client/signature,
+time/scope, retired signing keys, machine/ID-token rejection and fail-closed configuration.
+`tests/e2e/mcp-http.test.ts` uses the official client over real TCP and a synthetic hosting
+proxy for two-user isolation, discovery/scopes, revocation, host/session forgery and cancellation.
+The PostgreSQL identity/connection suite also verifies durable MCP revocation, fresh issuance
+after reauthorization and separate proof-issuance DB roles. These are offline tests, not a
+real ChatGPT OAuth or hosted-provider acceptance claim.
+
 Identity/connection additions (#40/#41): `tests/security/hosted-identity.test.ts` covers
 cookie/session rotation, replay, CSRF, hosted/local separation and two-user REST ownership.
 `tests/unit/auth0-provider.test.ts` uses the official SDKs and synthetic signed responses

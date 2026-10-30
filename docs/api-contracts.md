@@ -1,5 +1,14 @@
 # API and interface contracts
 
+## Remote MCP OAuth mode
+
+Opt-in `RAI_MCP_ENABLED=true` adds stateless Streamable HTTP `POST /mcp`, protected-resource
+metadata at `/.well-known/oauth-protected-resource[/mcp]`, and browser-owned authorization
+listing/revocation at `/auth/mcp-authorizations`. The exact resource audience is the HTTPS
+origin plus `/mcp`; a separate client allowlist, short-lived signed access tokens and local
+account/grant checks protect every private call. Discovery and liveness stay anonymous.
+Read/write scopes and challenges are declared per tool. See [hosted MCP](hosted-mcp.md).
+
 ## Optional Auth0 browser mode
 
 `RAI_AUTH_MODE=oidc` uses server-side sessions for all private REST routes, never local bearer

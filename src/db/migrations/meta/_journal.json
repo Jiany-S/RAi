@@ -50,6 +50,13 @@
       "when": 1793024119962,
       "tag": "0006_connected_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793354485093,
+      "tag": "0007_mcp_authorizations",
+      "breakpoints": true
     }
   ]
 }

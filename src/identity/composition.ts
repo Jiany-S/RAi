@@ -7,6 +7,8 @@ import { createIdentityService } from './service.js';
 import { createOidcProvider } from './oidc.js';
 import { createConnectionStore } from '../db/repositories/connections.js';
 import { createConnectionService } from '../connections/service.js';
+import { createMcpAuthorization } from '../mcp/oauth.js';
+import { createMcpAuthorizationStore } from '../db/repositories/mcp-authorizations.js';
 
 export function composeHosted(
   database: ReturnType<typeof createDatabase>,
@@ -22,6 +24,17 @@ export function composeHosted(
   const origin = config.RAI_PUBLIC_ORIGIN!;
   return {
     origin,
+    trustProxyHops: config.RAI_TRUST_PROXY_HOPS,
+    mcp: config.RAI_MCP_ENABLED
+      ? createMcpAuthorization({
+          issuer: config.RAI_OIDC_ISSUER!,
+          resource: origin + '/mcp',
+          clientIds: z
+            .array(z.string())
+            .parse(JSON.parse(config.RAI_MCP_CLIENT_IDS!)),
+          store: createMcpAuthorizationStore(database.db),
+        })
+      : undefined,
     identity: createIdentityService({
       store: createIdentityStore(database.db),
       box,

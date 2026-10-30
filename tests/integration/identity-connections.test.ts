@@ -32,6 +32,7 @@ import { createPostgresProjectRepository } from '../../src/db/repositories/proje
 import { profile } from '../helpers/platform.js';
 import type { ConnectionAdapter } from '../../src/connections/contracts.js';
 import { adoptLegacyOwner } from '../../src/identity/adopt-legacy.js';
+import { createMcpAuthorizationStore } from '../../src/db/repositories/mcp-authorizations.js';
 
 let container: StartedPostgreSqlContainer,
   db: ReturnType<typeof createDatabase>;
@@ -485,4 +486,75 @@ it('invalidates reconnects on a repeated disconnect of an already revoked connec
   expect((await h.service.get(h.actor, original.id)).localAccessEnabled).toBe(
     false,
   );
+});
+it('persists MCP revocation across requests, keeps owners isolated, and requires new token issuance on reauthorization', async () => {
+  const identities = createIdentityStore(db.db),
+    store = createMcpAuthorizationStore(db.db);
+  const identity = {
+    issuer: 'https://synthetic.auth0.com/',
+    subject: randomUUID(),
+  };
+  const actor = await identities.resolveIdentity(identity);
+  const other = await identities.resolveIdentity({
+    ...identity,
+    subject: randomUUID(),
+  });
+  const issuedAt = new Date(Date.now() - 5000);
+  const results = await Promise.all(
+    Array.from({ length: 4 }, () =>
+      store.authorize(identity, 'mcp-test', issuedAt),
+    ),
+  );
+  expect(results).toEqual([actor, actor, actor, actor]);
+  expect(await store.list(other)).toEqual([]);
+  await store.setEnabled(actor, 'mcp-test', false);
+  expect(await store.authorize(identity, 'mcp-test', issuedAt)).toBeUndefined();
+  await store.setEnabled(actor, 'mcp-test', true);
+  expect(await store.authorize(identity, 'mcp-test', issuedAt)).toBeUndefined();
+  expect(
+    await store.authorize(identity, 'mcp-test', new Date(Date.now() + 2000)),
+  ).toEqual(actor);
+  await db.db
+    .update(users)
+    .set({ status: 'disabled' })
+    .where(eq(users.id, actor.subject));
+  expect(
+    await store.authorize(identity, 'mcp-test', new Date(Date.now() + 2000)),
+  ).toBeUndefined();
+});
+it('keeps web/worker roles from issuing review proofs or schema changes, with a separate reviewer role', async () => {
+  const policy = await readFile('deploy/database-roles.sql', 'utf8');
+  await db.pool.query(policy);
+  await db.pool.query(policy);
+  for (const role of ['rai_web_runtime', 'rai_sync_runtime']) {
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE ' + role);
+      const result = await client.query(
+        "select has_table_privilege(current_user,'public.human_review_proofs','INSERT') as mint, has_schema_privilege(current_user,'public','CREATE') as ddl",
+      );
+      expect(result.rows[0]).toEqual({ mint: false, ddl: false });
+      await expect(
+        client.query('INSERT INTO human_review_proofs DEFAULT VALUES'),
+      ).rejects.toMatchObject({ code: '42501' });
+      await client.query('ROLLBACK');
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  }
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE rai_review_runtime');
+    const result = await client.query(
+      "select has_table_privilege(current_user,'public.human_review_proofs','INSERT') as mint",
+    );
+    expect(result.rows[0]?.mint).toBe(true);
+    await client.query('ROLLBACK');
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
 });

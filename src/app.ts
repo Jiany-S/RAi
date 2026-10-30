@@ -15,6 +15,7 @@ import type { IdentityService } from './identity/service.js';
 import { registerIdentityRoutes } from './identity/http.js';
 import type { ConnectionService } from './connections/service.js';
 import { registerConnectionRoutes } from './connections/http.js';
+import type { McpAuthorization } from './mcp/oauth.js';
 
 export interface AppDependencies {
   readonly logger: Logger;
@@ -26,6 +27,8 @@ export interface AppDependencies {
         identity: IdentityService;
         origin: string;
         connections?: ConnectionService;
+        mcp?: McpAuthorization | undefined;
+        trustProxyHops?: number;
       }
     | undefined;
 }
@@ -43,6 +46,7 @@ export function createApp({
     bodyLimit: 16_384,
     requestTimeout: 5000,
     forceCloseConnections: true,
+    trustProxy: (_address, hop) => hop < (hosted?.trustProxyHops ?? 0),
   });
 
   app.addHook('onRequest', async (request, reply) => {
@@ -142,6 +146,18 @@ export function createApp({
     app.register(cookie);
     app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
     registerIdentityRoutes(app, hosted.identity, hosted.origin);
+    if (hosted.mcp && platform) {
+      const authorization = hosted.mcp;
+      app.register(async (scope) => {
+        const { registerRemoteMcpRoutes } = await import('./mcp/http.js');
+        registerRemoteMcpRoutes(scope, {
+          authorization,
+          identity: hosted.identity,
+          platform,
+          origin: hosted.origin,
+        });
+      });
+    }
     if (hosted.connections)
       registerConnectionRoutes(
         app,

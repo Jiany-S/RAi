@@ -26,7 +26,25 @@ async function main(): Promise<void> {
       : undefined;
   const app = createApp({
     logger,
-    readiness: database,
+    readiness: hosted
+      ? {
+          check: async () => {
+            await database.checkSchema(
+              [
+                'users',
+                'user_identities',
+                'browser_sessions',
+                'login_transactions',
+                'research_connections',
+                ...(config.RAI_MCP_ENABLED ? ['mcp_authorizations'] : []),
+              ],
+              config.RAI_MCP_ENABLED ? 8 : 7,
+            );
+            if (config.RAI_DEPLOYMENT !== 'local')
+              await database.checkRuntimeRole();
+          },
+        }
+      : database,
     ...composePlatform(database, config, logger),
     hosted,
   });

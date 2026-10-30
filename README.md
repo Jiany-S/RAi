@@ -169,3 +169,6 @@ See [Sprint 1 audit, ownership and dependencies](docs/sprint-1.md),
 Historical validation: [Sprint 1 closeout](docs/sprint-1-closeout.md).
 Current initialization audit and checks: [Sprint 2](docs/sprint-2.md#initialization-validation).
 Reserved directories are not implemented features.
+
+Managed login: [Auth0 setup](docs/auth0-setup.md). Remote MCP and budget-aware staging:
+[hosted deployment and OAuth](docs/hosted-mcp.md).

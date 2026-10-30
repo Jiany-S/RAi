@@ -23,6 +23,12 @@ const schema = z
       .enum(['development', 'test', 'production'])
       .default('development'),
     RAI_AUTH_MODE: z.enum(['local', 'oidc']).default('local'),
+    RAI_MCP_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    RAI_MCP_CLIENT_IDS: z.string().max(4096).optional(),
+    RAI_TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(2).default(0),
     RAI_DEPLOYMENT: z.enum(['local', 'staging', 'production']).optional(),
     RAI_PUBLIC_ORIGIN: z.url().optional(),
     RAI_OIDC_ISSUER: z.url().optional(),
@@ -137,6 +143,27 @@ const schema = z
         path: [field],
         message: 'Invalid hosted authentication configuration',
       });
+    if (config.RAI_MCP_ENABLED) {
+      if (
+        config.RAI_AUTH_MODE !== 'oidc' ||
+        !config.RAI_PUBLIC_ORIGIN?.startsWith('https://')
+      )
+        invalid('RAI_MCP_ENABLED');
+      try {
+        const ids = z
+          .array(z.string().min(1).max(512))
+          .min(1)
+          .max(20)
+          .parse(JSON.parse(config.RAI_MCP_CLIENT_IDS ?? ''));
+        if (
+          new Set(ids).size !== ids.length ||
+          ids.includes(config.RAI_OIDC_CLIENT_ID ?? '')
+        )
+          invalid('RAI_MCP_CLIENT_IDS');
+      } catch {
+        invalid('RAI_MCP_CLIENT_IDS');
+      }
+    }
     if (config.RAI_AUTH_MODE === 'local') {
       if (config.RAI_DEPLOYMENT && config.RAI_DEPLOYMENT !== 'local')
         invalid('RAI_AUTH_MODE');
