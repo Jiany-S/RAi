@@ -1,5 +1,6 @@
 # Application Failure Matrix
 
+<<<<<<< HEAD
 Remote MCP (#42): `tests/security/mcp-oauth.test.ts` covers issuer/audience/client/signature,
 time/scope, retired signing keys, machine/ID-token rejection and fail-closed configuration.
 `tests/e2e/mcp-http.test.ts` uses the official client over real TCP and a synthetic hosting
@@ -16,6 +17,18 @@ for PKCE, nonce/state and issuer/audience/signature/expiry failures; no live sig
 `tests/integration/identity-connections.test.ts` requires real PostgreSQL for first-login races,
 callback owner/session binding, leased refresh versus disconnect, revoke outage/retry and deletion.
 Actual provider/staging verification remains an open acceptance gate.
+=======
+Project-memory review, stale-source/owner isolation, concurrent revocation and atomic
+rollback evidence is in `tests/unit/project-memory.test.ts` and
+`tests/integration/project-memory.test.ts`. See [storage integration gates](project-memory.md).
+
+Workspace/memory evidence: `tests/unit/project-memory.test.ts`, `tests/unit/workspace.test.ts`,
+`tests/integration/project-memory.test.ts` and `tests/browser/workspace.spec.ts` cover
+source hashes/authority, explicit review/idempotency/rollback, stale edits, cross-user
+retrieval, session/CSRF/logout, XSS-safe text, mobile/keyboard and revocation handling.
+See [integration gates](research-workspace.md#production-installation-gates): fixtures
+and the storage proposal do not establish hosted/provider/migration readiness.
+>>>>>>> origin/feat/research-workspace
 
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
