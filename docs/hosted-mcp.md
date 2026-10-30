@@ -38,18 +38,12 @@ new authorization floor. Provider refresh-token revocation is a separate provide
 
 ## Concrete staging setup
 
-1. Use Railway for the user-approved maximum of $5/month. This replaces the initial Render
-   proposal after the budget became known on October 30. Railway's trial provides $5 credit
-   for 30 days; Hobby has a $5 minimum including $5 resource usage, with metered overage.
-   The live account UI and CLI reject a $5 compute limit: the minimum positive hard limit is
-   $10. Do not silently substitute that for the approved $5 budget. Deployment is blocked under
-   the current strict ceiling unless the user approves another arrangement. Railway Agent's
-   separate limit has been set to $0. Measure actual web/DB/worker consumption only after an
-   authorized deployment arrangement exists. Confirm the final billing
-   total, taxes and storage treatment before any paid upgrade. Do not promise three always-on
-   services will stay below $5: stopping at the limit may interrupt staging availability.
-   Render's free tier excludes workers and its free DB expires after 30 days, so it is a poorer
-   fit for this budget. No paid subscription or resource has been purchased by this change.
+1. The user initially limited staging to $5/month and subscribed to Railway Hobby themselves.
+   The live CLI rejected a $5 compute cutoff. On October 30 the user explicitly authorized a
+   $10 compute cutoff and staging provisioning; read-back confirmed hardLimit=10 and the separate
+   Railway Agent limit remains $0. This cutoff is not a guaranteed all-in bill cap. Measure actual
+   web/DB/worker consumption, including storage/taxes; keep paid inference off and the idle sync
+   service undeployed until approved source access exists. Stopping at the cutoff interrupts staging.
 2. Configure a separate Auth0 browser application for the staging origin and exact
    `/auth/callback` and `/` logout URLs. Enable the approved Google/Microsoft/email connections.
    Keep localhost credentials separate. Never put a secret in Git, chat, a URL or browser storage.
@@ -63,11 +57,19 @@ new authorization floor. Provider refresh-token revocation is a separate provide
 4. Copy the exact redirect URI from ChatGPT's MCP management UI into the Auth0 allowlist.
    Use a stable callback only if actual authorization responses echo the correct issuer;
    discovery advertising issuer identification alone is insufficient. Do not add wildcards.
-5. Create one private PostgreSQL 17 service and one web service using `deploy/railway.web.json`
-   as its config-file path, with one replica and no automatic deploys. Keep the database's TCP
+5. Create one private PostgreSQL 17 service and one web service with one replica and no automatic
+   deploys. The current Railway API rejects legacy railway.json/railway.toml configuration paths;
+   `deploy/railway.service-settings.json` records the service-instance settings applied through the
+   official CLI/API. Dockerfiles are detected automatically; the API's old DOCKERFILE builder enum
+   is no longer accepted. Region placement uses `multiRegionConfig`, not the legacy `region` field.
+   Keep the database's TCP
    proxy disabled; use internal networking and a small bounded volume. Apply migrations from
    the reviewed image as the migration owner in a private operator command:
-   `node dist/db/migrate.js`. Run `deploy/database-roles.sql` on the dedicated DB. Privately create
+   `node dist/db/migrate.js`. Alternatively the private, one-shot
+   `node dist/cli/provision-staging.js` validates the exact Railway project ID and empty `rai`
+   database, applies migrations, initializes queues, installs `deploy/database-roles.sql` and creates
+   the three capability logins using private provisioning variables. It refuses populated targets.
+   Run `deploy/database-roles.sql` on the dedicated DB. Privately create
    separate web/worker/review logins with one capability role each; do not give a runtime process
    the migration owner URL. There is deliberately no web-process migration hook.
 6. Enter secrets directly in Railway. Use a fresh 32-byte wrapping key represented by the existing

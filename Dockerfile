@@ -24,6 +24,7 @@ COPY --from=production-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./
 COPY --chown=node:node src/db/migrations ./src/db/migrations
+COPY --chown=node:node deploy/database-roles.sql ./deploy/database-roles.sql
 COPY --chown=node:node evals/fixtures ./evals/fixtures
 USER node
 EXPOSE 3000

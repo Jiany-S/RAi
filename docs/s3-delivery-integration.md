@@ -114,17 +114,17 @@ retention still need an approved operator policy; source access stays off until 
 
 ## Release gates and acceptance evidence
 
-| Gate                            | Evidence/status on this branch                                                                                                                 |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identity and connection core    | #51; local real Auth0 login observed earlier; two-user provider/browser staged tests still required                                            |
-| Remote MCP                      | #57; JOSE, discovery, official-client HTTP, isolation and role tests; actual ChatGPT OAuth connection pending                                  |
-| Source and memory integration   | Actual generated migrations and shared locked adapter; synthetic ZIP → proposals → explicit review → offline workflow → owned deletion covered |
-| Sync                            | Actual PostgreSQL/pg-boss duplicate/restart/lease/pause/quota/dead-letter and runtime-role tests; real Google sync pending                     |
-| Workspace                       | Responsive fixture browser tests plus live-adapter/database HTTP tests; deployed browser/provider journey pending                              |
-| Hosting                         | Railway account/CLI authorized; **no projects or workloads provisioned**; $5 ceiling conflicts with Railway's minimum positive $10 compute cap |
-| Independent review              | PRs remain open; CODEOWNERS names contributors; main branch protection API-verified October 30 (details below)                                 |
-| Privacy and real data           | Consent, retention, backup expiry, model egress and approved accounts require team decisions; default source gate off                          |
-| Eligible Overleaf and Microsoft | Live resource host/subscription or tenant approval absent; no simulated production success                                                     |
+| Gate                            | Evidence/status on this branch                                                                                                                             |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity and connection core    | #51; local real Auth0 login observed earlier; two-user provider/browser staged tests still required                                                        |
+| Remote MCP                      | #57; JOSE, discovery, official-client HTTP, isolation and role tests; actual ChatGPT OAuth connection pending                                              |
+| Source and memory integration   | Actual generated migrations and shared locked adapter; synthetic ZIP → proposals → explicit review → offline workflow → owned deletion covered             |
+| Sync                            | Actual PostgreSQL/pg-boss duplicate/restart/lease/pause/quota/dead-letter and runtime-role tests; real Google sync pending                                 |
+| Workspace                       | Responsive fixture browser tests plus live-adapter/database HTTP tests; deployed browser/provider journey pending                                          |
+| Hosting                         | User authorized the $10 compute cutoff; applied with Agent limit $0. Project rai-staging and private PostgreSQL provisioned; Auth0 client setup is pending |
+| Independent review              | PRs remain open; CODEOWNERS names contributors; main branch protection API-verified October 30 (details below)                                             |
+| Privacy and real data           | Consent, retention, backup expiry, model egress and approved accounts require team decisions; default source gate off                                      |
+| Eligible Overleaf and Microsoft | Live resource host/subscription or tenant approval absent; no simulated production success                                                                 |
 
 October 30 review-gate update: main protection was enabled and API-verified with
 strict GitHub Actions `validate`, at least one approval, code-owner reviews,
@@ -132,8 +132,11 @@ stale-review dismissal, resolved conversations and admin enforcement. Force push
 and branch deletion are disabled. This branch's CODEOWNERS takes effect after an
 approved merge; its provider/workspace paths have independent domain owners.
 
-The Railway Agent hard limit is zero. Compute has not been raised to $10. The user's
-existing Hobby subscription is not permission to exceed the stated $5 ceiling.
+The user subsequently authorized the $10 compute cutoff and staging provisioning on October 30.
+CLI read-back confirmed compute hardLimit=10 and Agent hardLimit=0. The staging project is
+`rai-staging`; its default Railway environment is named production, while RAi runs with
+`RAI_DEPLOYMENT=staging`. Only the web service has a public domain. The database has no TCP
+proxy. Web/worker credentials stay separate from the one-shot migration owner.
 See [hosting runbook](hosted-mcp.md) for exact configuration and Auth0 MCP client
 requirements. A public HTTPS URL, two approved users, real selected Drive document,
 eligible Overleaf link, revocation/expiry cases and an actual ChatGPT tool call must

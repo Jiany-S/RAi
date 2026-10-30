@@ -1,0 +1,30 @@
+{
+  "web": {
+    "dockerfilePath": "Dockerfile",
+    "startCommand": "node dist/main.js",
+    "healthcheckPath": "/ready",
+    "healthcheckTimeout": 300,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 3,
+    "multiRegionConfig": { "europe-west4-drams3a": { "numReplicas": 1 } }
+  },
+  "operator": {
+    "dockerfilePath": "Dockerfile",
+    "startCommand": "node dist/cli/provision-staging.js",
+    "restartPolicyType": "NEVER",
+    "multiRegionConfig": { "europe-west4-drams3a": { "numReplicas": 1 } }
+  },
+  "sync": {
+    "dockerfilePath": "Dockerfile",
+    "startCommand": "node dist/sync/main.js",
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 3,
+    "multiRegionConfig": { "europe-west4-drams3a": { "numReplicas": 1 } }
+  },
+  "postgres": {
+    "startCommand": "docker-entrypoint.sh postgres -c shared_buffers=32MB -c max_connections=30 -c work_mem=2MB -c maintenance_work_mem=32MB",
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 3,
+    "multiRegionConfig": { "europe-west4-drams3a": { "numReplicas": 1 } }
+  }
+}
