@@ -252,3 +252,66 @@ it('does no work after cancellation or an expired deadline', async () => {
     [],
   );
 });
+it('allows an explicitly re-reviewed unchanged source after reconnect while retaining its history', async () => {
+  const f = memoryFixture();
+  const first = (await f.service.ingest(f.context, f.ingest)).proposals[0]!;
+  await f.service.review(f.context, {
+    projectId: f.project.id,
+    proposalId: first.id,
+    decisionId: randomUUID(),
+    expectedProjectVersion: 1,
+    decision: 'accept',
+  });
+  await f.fixture.setDocument({ ...f.document, epoch: 2 });
+  await expect(
+    f.service.workflowProject(f.context, f.fixture.project(f.project.id)!),
+  ).rejects.toMatchObject({ code: 'REVIEW_REQUIRED' });
+  const next = (
+    await f.service.ingest(f.context, {
+      ...f.ingest,
+      expectedProjectVersion: 2,
+    })
+  ).proposals[0]!;
+  await f.service.review(f.context, {
+    projectId: f.project.id,
+    proposalId: next.id,
+    decisionId: randomUUID(),
+    expectedProjectVersion: 2,
+    decision: 'accept',
+  });
+  expect(
+    await f.service.workflowProject(
+      f.context,
+      f.fixture.project(f.project.id)!,
+    ),
+  ).toMatchObject({ version: 3 });
+});
+it('re-reviewing one fact does not revive another stale fact from the same document', async () => {
+  const f = memoryFixture();
+  const proposals = (await f.service.ingest(f.context, f.ingest)).proposals;
+  for (let index = 0; index < 2; index++)
+    await f.service.review(f.context, {
+      projectId: f.project.id,
+      proposalId: proposals[index]!.id,
+      decisionId: randomUUID(),
+      expectedProjectVersion: index + 1,
+      decision: 'accept',
+    });
+  await f.fixture.setDocument({ ...f.document, epoch: 2 });
+  const next = (
+    await f.service.ingest(f.context, {
+      ...f.ingest,
+      expectedProjectVersion: 3,
+    })
+  ).proposals.find((p) => p.field === proposals[0]!.field)!;
+  await f.service.review(f.context, {
+    projectId: f.project.id,
+    proposalId: next.id,
+    decisionId: randomUUID(),
+    expectedProjectVersion: 3,
+    decision: 'accept',
+  });
+  await expect(
+    f.service.workflowProject(f.context, f.fixture.project(f.project.id)!),
+  ).rejects.toMatchObject({ code: 'REVIEW_REQUIRED' });
+});

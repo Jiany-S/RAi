@@ -1,4 +1,8 @@
-# Placeholder: replace @YOUR_GITHUB_TEAM with an actual owner before enabling required reviews.
-# * @YOUR_GITHUB_TEAM
-# /src/security/ @YOUR_GITHUB_TEAM
-# /docs/data-governance.md @YOUR_GITHUB_TEAM
+# Review ownership; branch protection must also be configured in GitHub.
+* @Jiany-S @AmzBG @Jadjnm
+/src/connectors/google-drive/ @AmzBG @Jiany-S
+/src/connectors/overleaf-git/ @AmzBG @Jiany-S
+/src/documents/ @AmzBG @Jiany-S
+/src/domain/project-memory/ @Jadjnm @Jiany-S
+/src/workspace/ @Jadjnm @Jiany-S
+/web/ @Jadjnm @Jiany-S

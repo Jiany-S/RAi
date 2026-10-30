@@ -116,7 +116,11 @@ export function createIdentityStore(
           )
           .returning({ digest: browserSessions.digest });
         return updated
-          ? { subject: session.subject, csrfDigest: session.csrfDigest }
+          ? {
+              subject: session.subject,
+              csrfDigest: session.csrfDigest,
+              expiresAt: session.expiresAt,
+            }
           : undefined;
       });
     },

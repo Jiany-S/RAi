@@ -1,8 +1,4 @@
-import { createApp } from './app.js';
-import { createDatabase } from './db/client.js';
-import { createLogger } from './observability/logger.js';
 import { ConfigurationError, loadConfig } from './security/config.js';
-import { composePlatform } from './composition.js';
 import {
   ReviewCredentialError,
   assertNoReviewCredential,
@@ -11,6 +7,22 @@ import {
 async function main(): Promise<void> {
   assertNoReviewCredential(process.env);
   const config = loadConfig(process.env);
+  // Refuse a misplaced review secret before loading any server/provider runtime.
+  const [
+    { createApp },
+    { createDatabase },
+    { createLogger },
+    { composePlatform },
+    { composeConnected },
+    { createLiveWorkspace },
+  ] = await Promise.all([
+    import('./app.js'),
+    import('./db/client.js'),
+    import('./observability/logger.js'),
+    import('./composition.js'),
+    import('./connected.js'),
+    import('./workspace/live.js'),
+  ]);
   const logger = createLogger(config.LOG_LEVEL);
   const database = createDatabase(
     config.DATABASE_URL,
@@ -24,6 +36,29 @@ async function main(): Promise<void> {
           config,
         )
       : undefined;
+  const connected = hosted
+    ? composeConnected(database, config, hosted)
+    : undefined;
+  const platform = composePlatform(
+    database,
+    config,
+    logger,
+    connected ? { memory: connected.memory } : {},
+  );
+  const workspace =
+    hosted && connected && config.RAI_WORKSPACE_ENABLED
+      ? createLiveWorkspace({
+          pool: database.pool,
+          platform: platform.platform,
+          identity: hosted.identity,
+          connections: hosted.connections,
+          memory: connected.memory,
+          documents: connected.documents,
+          sync: connected.sync,
+          origin: hosted.origin,
+          sourceAccess: config.RAI_SOURCE_ACCESS_ENABLED,
+        })
+      : undefined;
   const app = createApp({
     logger,
     readiness: hosted
@@ -36,17 +71,28 @@ async function main(): Promise<void> {
                 'browser_sessions',
                 'login_transactions',
                 'research_connections',
+                'selected_documents',
+                'document_selections',
+                'memory_proposals',
+                'memory_decisions',
+                'sync_preferences',
+                'sync_attempts',
+                'sync_daily_budgets',
                 ...(config.RAI_MCP_ENABLED ? ['mcp_authorizations'] : []),
               ],
-              config.RAI_MCP_ENABLED ? 8 : 7,
+              11,
             );
             if (config.RAI_DEPLOYMENT !== 'local')
               await database.checkRuntimeRole();
           },
         }
       : database,
-    ...composePlatform(database, config, logger),
+    ...platform,
     hosted,
+    workspace,
+    sources: connected
+      ? { ...connected, enabled: config.RAI_SOURCE_ACCESS_ENABLED }
+      : undefined,
   });
   let shuttingDown = false;
 

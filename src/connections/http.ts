@@ -13,6 +13,7 @@ export function registerConnectionRoutes(
   identity: IdentityService,
   connections: ConnectionService,
   origin: string,
+  workspace = false,
 ) {
   app.register(async (scope) => {
     scope.addHook('onRequest', async (_request, reply) => {
@@ -34,18 +35,19 @@ export function registerConnectionRoutes(
         actor = await identity.authenticate(input);
       return connections.begin(actor, input.session as string, request.body);
     });
-    scope.get('/v1/connections/callback/:provider', async (request) => {
+    scope.get('/v1/connections/callback/:provider', async (request, reply) => {
       const input = browserCredentials(request, identity.sessionCookieName),
         actor = await identity.authenticate(input);
       const params = z
         .strictObject({ provider: providerSchema })
         .parse(request.params);
-      return connections.complete(
+      const result = await connections.complete(
         actor,
         input.session as string,
         params.provider,
         new URL(request.raw.url!, origin),
       );
+      return workspace ? reply.redirect('/workspace') : result;
     });
     scope.get('/v1/connections/:id', async (request) => {
       const actor = await identity.authenticate(

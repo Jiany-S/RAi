@@ -10,6 +10,9 @@ import * as scoutTables from './schema/scout.js';
 import * as identityTables from './schema/identity.js';
 import * as connectionTables from './schema/connections.js';
 import * as mcpTables from './schema/mcp-authorizations.js';
+import * as documentTables from './schema/documents.js';
+import * as memoryTables from './schema/memory.js';
+import * as syncTables from './schema/sync.js';
 
 export function createDatabase(
   connectionString: string,
@@ -38,6 +41,9 @@ export function createDatabase(
       ...identityTables,
       ...connectionTables,
       ...mcpTables,
+      ...documentTables,
+      ...memoryTables,
+      ...syncTables,
     },
   });
   return {

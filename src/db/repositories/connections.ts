@@ -257,17 +257,48 @@ export function createConnectionStore(
       return !!row;
     },
     async remove(owner, id) {
-      const [row] = await db
-        .delete(connections)
-        .where(
-          and(
-            own(owner, id),
-            eq(connections.status, 'revoked'),
-            eq(connections.revokePending, false),
-          ),
+      return db.transaction(async (tx) => {
+        await tx.execute(
+          sql`select p.id from projects p where p.owner_id=${owner} and exists(select 1 from document_selections s join selected_documents d on d.owner_id=s.owner_id and d.id=s.document_id where s.owner_id=p.owner_id and s.project_id=p.id and d.connection_id=${id}) order by p.id for update`,
+        );
+        await tx.execute(
+          sql`select id from users where id=${owner} for update`,
+        );
+        const [connection] = await tx
+          .select()
+          .from(connections)
+          .where(own(owner, id))
+          .for('update');
+        if (
+          !connection ||
+          connection.status !== 'revoked' ||
+          connection.revokePending
         )
-        .returning();
-      return !!row;
+          return false;
+        await tx.execute(
+          sql`delete from document_selections s using selected_documents d where s.owner_id=${owner} and d.owner_id=s.owner_id and s.document_id=d.id and d.connection_id=${id}`,
+        );
+        await tx.execute(
+          sql`update selected_documents set current_revision=null,available=false where owner_id=${owner} and connection_id=${id}`,
+        );
+        await tx.execute(
+          sql`delete from selected_document_versions v using selected_documents d where v.owner_id=${owner} and d.owner_id=v.owner_id and d.id=v.document_id and d.connection_id=${id}`,
+        );
+        await tx.execute(
+          sql`delete from selected_documents where owner_id=${owner} and connection_id=${id}`,
+        );
+        const [row] = await tx
+          .delete(connections)
+          .where(
+            and(
+              own(owner, id),
+              eq(connections.status, 'revoked'),
+              eq(connections.revokePending, false),
+            ),
+          )
+          .returning();
+        return !!row;
+      });
     },
   };
 }

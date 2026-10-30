@@ -9,6 +9,10 @@ import { createConnectionStore } from '../db/repositories/connections.js';
 import { createConnectionService } from '../connections/service.js';
 import { createMcpAuthorization } from '../mcp/oauth.js';
 import { createMcpAuthorizationStore } from '../db/repositories/mcp-authorizations.js';
+import {
+  GoogleDriveConnectionAdapter,
+  DRIVE_FILE_SCOPE,
+} from '../connectors/google-drive/index.js';
 
 export function composeHosted(
   database: ReturnType<typeof createDatabase>,
@@ -24,6 +28,10 @@ export function composeHosted(
   const origin = config.RAI_PUBLIC_ORIGIN!;
   return {
     origin,
+    localDevelopment:
+      config.RAI_DEPLOYMENT === 'local' &&
+      config.NODE_ENV !== 'production' &&
+      origin === 'http://localhost:3000',
     trustProxyHops: config.RAI_TRUST_PROXY_HOPS,
     mcp: config.RAI_MCP_ENABLED
       ? createMcpAuthorization({
@@ -46,12 +54,26 @@ export function composeHosted(
         origin,
       }),
     }),
-    // Provider adapters land in #43–45. Empty registry never manufactures a successful connection.
     connections: createConnectionService({
       store: createConnectionStore(database.db),
       box,
       origin,
-      adapters: {},
+      adapters:
+        config.RAI_SOURCE_ACCESS_ENABLED &&
+        config.RAI_GOOGLE_CLIENT_ID &&
+        config.RAI_GOOGLE_CLIENT_SECRET
+          ? {
+              google_drive: {
+                adapter: new GoogleDriveConnectionAdapter({
+                  clientId: config.RAI_GOOGLE_CLIENT_ID,
+                  clientSecret: config.RAI_GOOGLE_CLIENT_SECRET,
+                  redirectUri: origin + '/v1/connections/callback/google_drive',
+                }),
+                allowedScopes: new Set([DRIVE_FILE_SCOPE]),
+                authorizationOrigin: 'https://accounts.google.com',
+              },
+            }
+          : {},
     }),
   };
 }

@@ -90,6 +90,7 @@ export function createWorkspaceFixture(origin: string, assetsRoot?: URL) {
         errorCode: null,
       })),
     );
+  const initialConnections = structuredClone(connections);
   function source(project: Project): SelectedDocument {
     const content =
       '# Aims\n- Map microscopy changes\n# Methods\n- Compare segmentation methods\n# Keywords\n- microscopy\n# Context\n- <img src=x onerror=alert(1)> is untrusted source text';
@@ -338,6 +339,23 @@ export function createWorkspaceFixture(origin: string, assetsRoot?: URL) {
     bodyLimit: 524288,
     forceCloseConnections: true,
   });
+  // Explicit disposable fixture only. Never registered by main or live composition.
+  if (process.env.NODE_ENV === 'test')
+    app.post('/fixture/reset', async (request, reply) => {
+      if (request.headers.origin !== origin)
+        return reply.code(403).send({ code: 'FORBIDDEN' });
+      if (!z.strictObject({}).safeParse(request.body).success)
+        return reply.code(400).send({ code: 'INVALID_INPUT' });
+      await fixture.reset();
+      connections.clear();
+      for (const [owner, rows] of initialConnections)
+        connections.set(owner, structuredClone(rows));
+      sessions.clear();
+      runs.clear();
+      exposures.clear();
+      events.clear();
+      return { mode: 'fixture', reset: true };
+    });
   app.post('/fixture/session', async (request, reply) => {
     if (request.headers.origin !== origin)
       return reply.code(403).send({ code: 'FORBIDDEN' });

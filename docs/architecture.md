@@ -1,5 +1,11 @@
 # Architecture
 
+The [Sprint 3 delivery integration](s3-delivery-integration.md) adds the live OIDC
+workspace backend, shared locked document-to-memory authority and a separately
+started opt-in sync worker. Source access defaults off; a configured Google adapter
+is registered only behind that gate. Generating proposals never accepts facts, and
+REST/MCP workflows recheck current accepted source bindings before and after work.
+
 Hosted delivery adds an explicitly enabled Streamable HTTP `/mcp` boundary with one server
 and transport per request, OAuth resource discovery, validated access-token scopes and a
 durable local authorization floor. It shares the existing owned platform services and never

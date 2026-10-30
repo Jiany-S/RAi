@@ -1,5 +1,11 @@
 # Application Failure Matrix
 
+The [Sprint 3 delivery runbook](s3-delivery-integration.md) covers outbox replay,
+lease expiry/duplicate delivery, pause before commit, stale worker completion,
+daily quotas, queue dead letters, current fact re-review and source deletion.
+Disposable PostgreSQL tests exercise these boundaries. Real staged provider failure
+and ChatGPT OAuth checks remain release gates.
+
 Remote MCP (#42): `tests/security/mcp-oauth.test.ts` covers issuer/audience/client/signature,
 time/scope, retired signing keys, machine/ID-token rejection and fail-closed configuration.
 `tests/e2e/mcp-http.test.ts` uses the official client over real TCP and a synthetic hosting

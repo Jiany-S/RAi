@@ -35,6 +35,8 @@ import {
 } from './workflows/collaborator-scout/replay.js';
 import { statSync } from 'node:fs';
 import { ApplicationError } from './domain/errors.js';
+import type { MemoryService } from './domain/project-memory/service.js';
+import { MemoryError } from './domain/project-memory/contracts.js';
 
 export function composePlatform(
   database: ReturnType<typeof createDatabase>,
@@ -47,6 +49,7 @@ export function composePlatform(
     researchers?: { offline: ResearcherProvider; live: ResearcherProvider };
     scoutModel?: () => ScoutModel;
     scoutModelExecutionMode?: 'offline_replay' | 'live';
+    memory?: MemoryService;
   } = {},
 ) {
   const projects = createProjectService(
@@ -142,6 +145,29 @@ export function composePlatform(
       timeoutMs: config.OPERATION_TIMEOUT_MS,
       workflowTimeoutMs: { scout: config.SCOUT_TIMEOUT_MS },
       scoutRepository,
+      ...(overrides.memory
+        ? {
+            projectAuthority: async (
+              ...args: Parameters<MemoryService['workflowProject']>
+            ) => {
+              try {
+                return await overrides.memory!.workflowProject(...args);
+              } catch (error) {
+                if (error instanceof MemoryError)
+                  throw new ApplicationError(
+                    error.code === 'REVIEW_REQUIRED'
+                      ? 'REVIEW_REQUIRED'
+                      : error.code === 'VERSION_CONFLICT'
+                        ? 'STALE_PROJECT'
+                        : error.code === 'SOURCE_UNAVAILABLE'
+                          ? 'SOURCE_UNAVAILABLE'
+                          : 'STORAGE_UNAVAILABLE',
+                  );
+                throw error;
+              }
+            },
+          }
+        : {}),
       workflows: {
         scout: scoutWorkflow,
         radar: createRadarWorkflow(papers),

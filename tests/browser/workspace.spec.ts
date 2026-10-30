@@ -1,5 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 
+test.beforeEach(async ({ request }) => {
+  const reset = await request.post('/fixture/reset', {
+    headers: { origin: 'http://127.0.0.1:4317' },
+    data: {},
+  });
+  expect(reset.ok()).toBe(true);
+});
+
 test('readable results retain partial retrieval and never execute unsafe titles or links', async ({
   page,
 }) => {
@@ -88,6 +96,59 @@ async function login(page: Page, user = 'Alice') {
     page.getByRole('heading', { name: 'Projects', exact: true }),
   ).toBeVisible();
 }
+test('removing unavailable source-backed Context restores workflow access', async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Connect / reconnect' })
+    .first()
+    .click();
+  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await page.getByRole('button', { name: 'Open project' }).click();
+  await page
+    .getByRole('checkbox', { name: 'Select Synthetic research notes' })
+    .check();
+  await page.getByRole('button', { name: 'Extract suggestions' }).click();
+  await page
+    .locator('article.proposal')
+    .filter({
+      hasText: '<img src=x onerror=alert(1)> is untrusted source text',
+    })
+    .getByRole('button', { name: 'Accept fact' })
+    .click();
+  await expect(
+    page.getByText(
+      'Version 2 · Review sources before they become project context.',
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole('checkbox', { name: 'Select Synthetic research notes' })
+    .uncheck();
+  await expect(
+    page.getByRole('checkbox', { name: 'Select Synthetic research notes' }),
+  ).not.toBeChecked();
+  await page.getByRole('button', { name: 'Run Research Radar' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'Accepted context has an unavailable source',
+  );
+  await page.getByText('Edit project profile', { exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Context — optional, one fact per line' })
+    .fill('');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(
+    page.getByText(
+      'Version 3 · Review sources before they become project context.',
+    ),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Run Research Radar' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'radar results' }),
+  ).toBeVisible();
+});
 test('selected source → explicit review → authorized memory → workflows and feedback', async ({
   page,
 }) => {

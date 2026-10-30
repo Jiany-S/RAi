@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import {
@@ -28,10 +27,10 @@ beforeAll(async () => {
     createLogger('silent'),
   );
   await migrate(database.db, { migrationsFolder: 'src/db/migrations' });
-  // Proposed tables only in a disposable test DB; not an application migration.
-  await database.pool.query(
-    await readFile('docs/proposals/project-memory-storage.sql', 'utf8'),
-  );
+  await database.pool.query('INSERT INTO users(id) VALUES($1),($2)', [
+    alice.subject,
+    bob.subject,
+  ]);
   await database.pool.query(
     'CREATE TABLE test_selected_sources (id uuid PRIMARY KEY,owner_id uuid,project_id uuid,body jsonb)',
   );
@@ -133,6 +132,14 @@ async function setup() {
     profile,
   );
   const document = { ...memoryFixture().document, projectId: project.id };
+  await database.pool.query(
+    "INSERT INTO selected_documents(id,owner_id,provider,provider_item_id) VALUES($1,$2,'manual_zip',$3)",
+    [document.id, alice.subject, document.id],
+  );
+  await database.pool.query(
+    'INSERT INTO document_selections(id,owner_id,project_id,document_id,epoch) VALUES($1,$2,$3,$4,0)',
+    [document.selectionId, alice.subject, project.id, document.id],
+  );
   await database.pool.query(
     'INSERT INTO test_selected_sources VALUES ($1,$2,$3,$4::jsonb)',
     [document.id, alice.subject, project.id, JSON.stringify(document)],

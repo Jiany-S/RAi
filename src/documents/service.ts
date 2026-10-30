@@ -38,6 +38,8 @@ export interface DocumentConnections {
 export interface DocumentOperation {
   readonly signal: AbortSignal;
   readonly deadlineAt: number;
+  /** Trusted worker's dispatch-time revision; never taken from provider data. */
+  readonly selectionRevision?: number;
 }
 const selectionIdSchema = z.uuid();
 const selectGoogleSchema = z.strictObject({
@@ -209,6 +211,11 @@ export function createDocumentService(options: {
         selectionId,
         context.signal,
       );
+      if (
+        context.selectionRevision !== undefined &&
+        expected.revision !== context.selectionRevision
+      )
+        throw new DocumentError('AUTHORITY_CHANGED');
       if (expected.provider !== 'google_drive' || !expected.connectionId)
         throw new DocumentError('INVALID_INPUT');
       const provider = new GoogleDriveProvider(

@@ -1,5 +1,12 @@
 # Data governance
 
+The [Sprint 3 integration](s3-delivery-integration.md) defaults source collection to
+off. Its database deletion covers selected content and dependent memory/sync records;
+project deletion preserves documents still selected by another owned project. This
+does not erase provider or backup copies. Queue transport/dead-letter metadata has
+a 24-hour TTL; application-record and backup retention still require an approved
+policy. Passing synthetic tests does not authorize private-source collection.
+
 Scout's development run store has a 90-day local retention window, owner-scoped read/export,
 explicit cascade deletion and bounded owner-scoped expiry cleanup. Its step projection excludes
 raw prompts, model rationale, private profile/email bodies and raw exception text. Source and

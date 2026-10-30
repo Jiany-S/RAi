@@ -21,11 +21,17 @@ GRANT UPDATE(id) ON public.users, public.projects TO rai_sync_runtime;
 GRANT UPDATE(encrypted, revision, status, scopes, lease_id, lease_until, expires_at, updated_at)
   ON public.research_connections TO rai_sync_runtime;
 DO $$ DECLARE item text; BEGIN
-  FOREACH item IN ARRAY ARRAY['selected_documents','document_selections','selected_document_versions','sync_checkpoints','sync_preferences','sync_attempts'] LOOP
+  FOREACH item IN ARRAY ARRAY['selected_documents','document_selections','sync_preferences','sync_attempts','sync_daily_budgets'] LOOP
     IF to_regclass('public.'||item) IS NOT NULL THEN
       EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO rai_sync_runtime',item);
     END IF;
   END LOOP;
+  IF to_regclass('public.selected_document_versions') IS NOT NULL THEN
+    REVOKE ALL ON public.selected_document_versions FROM rai_sync_runtime;
+    GRANT SELECT,INSERT ON public.selected_document_versions TO rai_sync_runtime;
+    -- Web deletes only through the controlled owned-source deletion transaction.
+    REVOKE UPDATE ON public.selected_document_versions FROM rai_web_runtime;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname='pgboss') THEN
     GRANT USAGE ON SCHEMA pgboss TO rai_sync_runtime;
     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO rai_sync_runtime;

@@ -21,6 +21,7 @@ export interface IdentityProvider {
 export interface SessionRecord {
   subject: string;
   csrfDigest: string;
+  expiresAt: Date;
 }
 export interface IdentityStore {
   saveLogin(

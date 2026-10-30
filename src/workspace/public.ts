@@ -10,6 +10,7 @@ import { workflowOutputs } from '../workflows/contracts.js';
 
 const connection = z.strictObject({
   id: z.uuid(),
+  epoch: z.number().int().positive().optional(),
   provider: z.enum(['google-drive', 'overleaf', 'onedrive']),
   status: z.enum([
     'pending',
@@ -39,7 +40,7 @@ const connection = z.strictObject({
 });
 const document = z.strictObject({
   id: z.uuid(),
-  connectionId: z.uuid(),
+  connectionId: z.uuid().nullable(),
   title: z.string().max(256),
   revision: z.string().max(128),
   selected: z.boolean(),

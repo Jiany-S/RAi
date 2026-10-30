@@ -28,6 +28,7 @@ export function registerIdentityRoutes(
   app: FastifyInstance<Server, IncomingMessage, ServerResponse, Logger>,
   identity: IdentityService,
   origin: string,
+  workspace = false,
 ) {
   const secure = origin.startsWith('https:');
   const names = secure
@@ -77,7 +78,7 @@ export function registerIdentityRoutes(
         sameSite: 'strict',
         maxAge: 8 * 3600,
       });
-      return reply.redirect('/auth/session');
+      return reply.redirect(workspace ? '/workspace' : '/auth/session');
     });
     scope.get('/auth/session', async (request) => {
       const actor = await identity.authenticate(

@@ -69,7 +69,7 @@ export function identityHarness(origin = 'https://rai.example') {
       )
         return undefined;
       row.idle = idle < row.expires ? idle : row.expires;
-      return row;
+      return { ...row, expiresAt: row.expires };
     },
     async revokeSession(id) {
       sessions.delete(id);

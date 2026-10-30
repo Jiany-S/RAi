@@ -1,5 +1,10 @@
 # Reviewed project memory — #47
 
+October 30 integration update: the [delivery integration](s3-delivery-integration.md)
+installs the PostgreSQL source-authority adapter and generated migration behind the
+explicit source policy gate. The original slice's pending integration notes below
+are superseded by that runbook. Real provider/deployed acceptance remains pending.
+
 The independent domain and PostgreSQL repository are implemented. Production installation
 is gated on the shared identity/connection/selected-document contracts, migration integration
 and real-source acceptance. This change does not close #47 or install a runtime fallback.

@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { syntheticDocumentPostgres } from '../helpers/selected-documents.js';
 import { alice, bob } from '../helpers/platform.js';
@@ -33,7 +32,7 @@ async function fixture(owner = alice) {
     [project, owner.subject, {}],
   );
   await pool.query(
-    "INSERT INTO research_connections(id,owner_id,provider,status,epoch) VALUES($1,$2,'google_drive','active',1)",
+    "INSERT INTO research_connections(id,owner_id,provider,status,epoch,scopes,consent_version,consent_at) VALUES($1,$2,'google_drive','active',1,ARRAY['https://www.googleapis.com/auth/drive.file'],'research-connections-v1',now())",
     [connection, owner.subject],
   );
   const repository = createPostgresDocumentRepository(pool);
@@ -60,17 +59,11 @@ beforeAll(async () => {
     query_timeout: 5000,
   });
   await migrate(drizzle(pool), { migrationsFolder: 'src/db/migrations' });
-  // CLEARLY SYNTHETIC minimal fixtures mirroring only required PR #51 names.
-  // Not a migration, identity implementation, real account or compatibility claim.
-  await pool.query(`CREATE TABLE users(id uuid PRIMARY KEY,status text NOT NULL DEFAULT 'active');
-    CREATE TABLE research_connections(id uuid PRIMARY KEY,owner_id uuid NOT NULL REFERENCES users(id),provider text NOT NULL,status text NOT NULL,epoch integer NOT NULL,expires_at timestamptz,UNIQUE(owner_id,id));`);
+  // Synthetic users and grants exercise the actual coordinated migrations.
   await pool.query('INSERT INTO users(id) VALUES($1),($2)', [
     alice.subject,
     bob.subject,
   ]);
-  await pool.query(
-    await readFile('docs/proposals/selected-documents-storage.sql', 'utf8'),
-  );
 });
 afterAll(async () => {
   await pool?.end();
@@ -836,7 +829,7 @@ it.each([
         );
         break;
       case 'inactive account':
-        await pool.query("UPDATE users SET status='suspended' WHERE id=$1", [
+        await pool.query("UPDATE users SET status='disabled' WHERE id=$1", [
           alice.subject,
         ]);
         break;

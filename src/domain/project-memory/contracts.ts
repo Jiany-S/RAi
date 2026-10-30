@@ -20,7 +20,7 @@ export const selectedDocumentSchema = z.strictObject({
   id: z.uuid(),
   ownerId: z.uuid(),
   projectId: z.uuid(),
-  connectionId: z.uuid(),
+  connectionId: z.uuid().nullable(),
   selectionId: z.uuid(),
   revision: z.string().min(1).max(128),
   epoch: z.number().int().nonnegative(),

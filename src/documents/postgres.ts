@@ -178,7 +178,7 @@ export function createPostgresDocumentRepository(
       return;
     }
     const result = await client.query(
-      'SELECT provider,status,epoch,expires_at FROM research_connections WHERE owner_id=$1 AND id=$2 FOR UPDATE',
+      'SELECT provider,status,epoch,expires_at,scopes FROM research_connections WHERE owner_id=$1 AND id=$2 FOR UPDATE',
       [owner, id],
     );
     const row = result.rows[0];
@@ -187,6 +187,9 @@ export function createPostgresDocumentRepository(
       row.provider !== provider ||
       row.status !== 'active' ||
       row.epoch !== epoch ||
+      (provider === 'google_drive' &&
+        (row.scopes?.length !== 1 ||
+          row.scopes[0] !== 'https://www.googleapis.com/auth/drive.file')) ||
       (row.expires_at && new Date(row.expires_at) <= new Date())
     )
       throw new DocumentError('AUTHORITY_CHANGED');

@@ -9,6 +9,8 @@ COPY package.json pnpm-lock.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY tsconfig*.json ./
 COPY src ./src
+COPY scripts ./scripts
+COPY web ./web
 RUN pnpm build
 
 FROM base AS production-deps

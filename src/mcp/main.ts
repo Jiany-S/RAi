@@ -1,14 +1,8 @@
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { createMcpServer } from './server.js';
 import { loadConfig } from '../security/config.js';
 import {
   ReviewCredentialError,
   assertNoReviewCredential,
 } from '../security/review-credential.js';
-import { createDatabase } from '../db/client.js';
-import { composePlatform } from '../composition.js';
-import { createLogger } from '../observability/logger.js';
-import { destination } from 'pino';
 
 // Config is validated before serving. stdout belongs exclusively to MCP.
 async function main(): Promise<void> {
@@ -16,6 +10,21 @@ async function main(): Promise<void> {
   const config = loadConfig(process.env);
   // Remote OAuth is a separate transport (#42); never reuse a browser identity in stdio.
   if (config.RAI_AUTH_MODE !== 'local') throw new Error('LOCAL_STDIO_ONLY');
+  const [
+    { StdioServerTransport },
+    { createMcpServer },
+    { createDatabase },
+    { composePlatform },
+    { createLogger },
+    { destination },
+  ] = await Promise.all([
+    import('@modelcontextprotocol/sdk/server/stdio.js'),
+    import('./server.js'),
+    import('../db/client.js'),
+    import('../composition.js'),
+    import('../observability/logger.js'),
+    import('pino'),
+  ]);
   const logger = createLogger(config.LOG_LEVEL, destination(2));
   const database = createDatabase(
     config.DATABASE_URL,

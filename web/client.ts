@@ -110,8 +110,9 @@ async function api<T>(
         ? String(payload.code)
         : 'WORKSPACE_UNAVAILABLE';
     if (response.status === 401) {
+      const expired = Boolean(session);
       clearPrivate();
-      status = errors.UNAUTHORIZED!;
+      status = expired ? errors.UNAUTHORIZED! : '';
       render();
     }
     throw new Error(code in errors ? code : 'WORKSPACE_UNAVAILABLE');
@@ -320,8 +321,15 @@ function profileForm(main: HTMLElement, existing?: Project) {
       'Keywords — one per line',
       existing?.keywords.map((f) => f.text).join('\n'),
       true,
+    ),
+    context = field(
+      'Context — optional, one fact per line',
+      existing?.context.map((f) => f.text).join('\n'),
+      true,
     );
-  for (const f of [title, aims, methods, keywords]) form.append(f.wrapper);
+  context.input.required = false;
+  for (const f of [title, aims, methods, keywords, context])
+    form.append(f.wrapper);
   form.append(
     element(
       'p',
@@ -340,7 +348,10 @@ function profileForm(main: HTMLElement, existing?: Project) {
     event.preventDefault();
     void perform(async () => {
       const now = new Date().toISOString();
-      const facts = (value: string, key: 'aims' | 'methods' | 'keywords') =>
+      const facts = (
+        value: string,
+        key: 'aims' | 'methods' | 'keywords' | 'context',
+      ) =>
         value
           .split('\n')
           .map((v) => v.trim())
@@ -361,7 +372,7 @@ function profileForm(main: HTMLElement, existing?: Project) {
         aims: facts(aims.input.value, 'aims'),
         methods: facts(methods.input.value, 'methods'),
         keywords: facts(keywords.input.value, 'keywords'),
-        context: existing?.context ?? [],
+        context: facts(context.input.value, 'context'),
       };
       project = await api<Project>(
         existing ? '/projects/' + existing.id : '/projects',
@@ -410,6 +421,105 @@ function projectList(main: HTMLElement) {
     );
   profileForm(main);
 }
+function sourceImport(section: HTMLElement, p: Project) {
+  const form = element('form'),
+    file = element('input'),
+    label = element('label', 'Upload an authorized project ZIP (up to 10 MiB)');
+  file.type = 'file';
+  file.accept = '.zip,application/zip';
+  file.required = true;
+  label.append(file);
+  const submit = element('button', 'Import project ZIP', 'button secondary');
+  submit.type = 'submit';
+  form.append(
+    element(
+      'p',
+      'Manual uploads are stored as manual sources. They do not connect to Overleaf or enable background synchronization.',
+      'muted',
+    ),
+    label,
+    submit,
+  );
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void perform(async () => {
+      const upload = file.files?.[0];
+      if (!upload || upload.size > 10 * 1024 * 1024) {
+        status = 'Choose a project ZIP up to 10 MiB.';
+        render();
+        return;
+      }
+      const bytes = new Uint8Array(await upload.arrayBuffer());
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 16384)
+        binary += String.fromCharCode(
+          ...bytes.subarray(offset, offset + 16384),
+        );
+      const result = await api<{ status: string; failedFiles?: number }>(
+        '/projects/' + p.id + '/sources/manual',
+        'POST',
+        { expectedProjectVersion: p.version, archive: btoa(binary) },
+      );
+      await reload();
+      status =
+        result.status === 'partial'
+          ? `Imported some documents; ${result.failedFiles ?? 0} files were not imported.`
+          : 'Project ZIP imported. Review suggestions before using source facts.';
+      render();
+    });
+  });
+  section.append(form);
+  const google = connections.filter(
+    (c) =>
+      c.provider === 'google-drive' &&
+      c.status === 'active' &&
+      c.epoch !== undefined,
+  );
+  if (google.length) {
+    const selectForm = element('form'),
+      connection = element('select'),
+      candidate = field('Permitted Google Drive file ID');
+    connection.setAttribute('aria-label', 'Google Drive connection');
+    for (const c of google) {
+      const option = element('option', c.provider + ' · ' + c.id.slice(0, 8));
+      option.value = c.id;
+      connection.append(option);
+    }
+    const select = element(
+      'button',
+      'Select permitted Drive file',
+      'button secondary',
+    );
+    select.type = 'submit';
+    selectForm.append(
+      element(
+        'p',
+        'Only files already permitted to this app by drive.file can be selected. Picker setup and real provider verification are pending.',
+        'muted',
+      ),
+      connection,
+      candidate.wrapper,
+      select,
+    );
+    selectForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void perform(async () => {
+        const c = google.find((c) => c.id === connection.value)!;
+        await api('/projects/' + p.id + '/sources/google', 'POST', {
+          expectedProjectVersion: p.version,
+          connectionId: c.id,
+          expectedEpoch: c.epoch,
+          candidateFileId: candidate.input.value.trim(),
+        });
+        await reload();
+        status =
+          'File selected. Enable sync on Connections to fetch its permitted content.';
+        render();
+      });
+    });
+    section.append(selectForm);
+  }
+}
 function projectView(main: HTMLElement) {
   const p = project!;
   heading(
@@ -457,7 +567,7 @@ function projectView(main: HTMLElement) {
       check = element('input');
     check.type = 'checkbox';
     check.checked = doc.selected;
-    check.disabled = !doc.available;
+    check.disabled = !doc.selected && !doc.available;
     check.setAttribute('aria-label', 'Select ' + doc.title);
     check.addEventListener(
       'change',
@@ -495,6 +605,7 @@ function projectView(main: HTMLElement) {
     row.append(ingest);
     sources.append(row);
   }
+  if (mode !== 'fixture') sourceImport(sources, p);
   main.append(sources);
   const review = element('section', undefined, 'card');
   review.append(
@@ -885,6 +996,30 @@ function connectionPage(main: HTMLElement) {
     'Connections',
     'Choose what RAi can read. Connecting a service is separate from signing in.',
   );
+  const begin = async (connectionId?: string) => {
+    const result = await api<{ authorizationUrl: string }>(
+      '/connections/begin',
+      'POST',
+      { provider: 'google_drive', ...(connectionId ? { connectionId } : {}) },
+    );
+    const url = new URL(result.authorizationUrl);
+    if (
+      url.origin !== 'https://accounts.google.com' ||
+      url.username ||
+      url.password
+    )
+      throw new Error('WORKSPACE_UNAVAILABLE');
+    window.location.assign(url.href);
+  };
+  if (mode !== 'fixture')
+    main.append(
+      element(
+        'p',
+        'Connecting permits access only to files authorized for this app. Sync remains off until you enable it.',
+        'muted',
+      ),
+      button('Connect Google Drive', () => void perform(() => begin())),
+    );
   for (const c of connections) {
     const card = element('section', undefined, 'card');
     card.append(
@@ -912,6 +1047,10 @@ function connectionPage(main: HTMLElement) {
         label,
         () =>
           void perform(async () => {
+            if (mode !== 'fixture' && action === 'reconnect') {
+              await begin(c.id);
+              return;
+            }
             await api('/connections/' + c.id, 'POST', { action });
             await reload();
           }),
@@ -937,7 +1076,7 @@ function chatgptPage(main: HTMLElement) {
     element('h2', 'Setup is not yet verified'),
     element(
       'p',
-      'The local stdio server and this fixture workspace do not establish a hosted ChatGPT connection. The coordinator must supply the approved HTTPS endpoint, supported account/workspace requirements, exact OAuth flow and a successful owned tool-call record.',
+      'ChatGPT linking is awaiting verification on the hosted RAi service. Your administrator will provide its HTTPS address and supported account requirements after a successful authorized tool call.',
     ),
     element(
       'p',

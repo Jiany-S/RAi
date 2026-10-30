@@ -1,5 +1,10 @@
 # Browser workspace and reviewed project memory
 
+October 30 integration update: the [delivery integration](s3-delivery-integration.md)
+adds the OIDC/database backend, owned deletion, source uploads, current memory
+authority and opt-in queue status. Read that runbook for runtime flags and remaining
+release gates; the fixture/proposal sections below describe the original slice.
+
 Implementation slices for #46/#47 and Jad's #48/#49 contributions. The independent
 browser/domain/repository code is present; the P0 issues remain open for shared
 foundation integration and real staged acceptance. See [ADR-0010](adr/ADR-0010-research-workspace-boundaries.md).

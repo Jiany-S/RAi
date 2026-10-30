@@ -23,6 +23,20 @@ const schema = z
       .enum(['development', 'test', 'production'])
       .default('development'),
     RAI_AUTH_MODE: z.enum(['local', 'oidc']).default('local'),
+    RAI_WORKSPACE_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    RAI_SOURCE_ACCESS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    RAI_WORKER_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    RAI_GOOGLE_CLIENT_ID: z.string().min(1).max(512).optional(),
+    RAI_GOOGLE_CLIENT_SECRET: z.string().min(16).max(8192).optional(),
     RAI_MCP_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
@@ -143,6 +157,26 @@ const schema = z
         path: [field],
         message: 'Invalid hosted authentication configuration',
       });
+    if (
+      (config.RAI_WORKSPACE_ENABLED ||
+        config.RAI_SOURCE_ACCESS_ENABLED ||
+        config.RAI_WORKER_ENABLED) &&
+      config.RAI_AUTH_MODE !== 'oidc'
+    )
+      invalid('RAI_AUTH_MODE');
+    if (config.RAI_WORKER_ENABLED && !config.RAI_SOURCE_ACCESS_ENABLED)
+      invalid('RAI_WORKER_ENABLED');
+    if (
+      Boolean(config.RAI_GOOGLE_CLIENT_ID) !==
+      Boolean(config.RAI_GOOGLE_CLIENT_SECRET)
+    )
+      invalid('RAI_GOOGLE_CLIENT_ID');
+    if (
+      config.RAI_GOOGLE_CLIENT_ID &&
+      (!config.RAI_SOURCE_ACCESS_ENABLED ||
+        !config.RAI_PUBLIC_ORIGIN?.startsWith('https://'))
+    )
+      invalid('RAI_GOOGLE_CLIENT_ID');
     if (config.RAI_MCP_ENABLED) {
       if (
         config.RAI_AUTH_MODE !== 'oidc' ||

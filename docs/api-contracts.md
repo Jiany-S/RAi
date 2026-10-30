@@ -1,5 +1,27 @@
 # API and interface contracts
 
+## Connected workspace integration
+
+`RAI_WORKSPACE_ENABLED=true` installs the OIDC-backed `/workspace` and its strict
+owner/session/CSRF-protected `/workspace-api` operations. See the [delivery
+integration](s3-delivery-integration.md) for policy flags, storage/deletion semantics,
+sync quotas, runtime roles and unverified provider gates. New browser-only POSTs:
+
+| Route                                               | Bounded request                                         | Result                                                                      |
+| --------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `/workspace-api/connections/begin`                  | `provider:google_drive`, optional owned `connectionId`  | Fixed-provider authorization URL; existing PKCE/consent/session transaction |
+| `/workspace-api/projects/:projectId/sources/google` | Project version, connection ID/epoch, candidate file ID | Server-verified permitted selection; no automatic recurring sync            |
+| `/workspace-api/projects/:projectId/sources/manual` | Project version, canonical base64 ZIP up to 10 MiB      | Truthful complete/partial manual import; IDs/status only                    |
+
+These source routes require `RAI_SOURCE_ACCESS_ENABLED=true`. Session identity and
+stored connection authority determine ownership; the browser cannot submit an owner,
+source body, arbitrary provider URL or credential. Existing connection callback URLs
+remain fixed. In workspace mode, successful login and provider callbacks return to
+`/workspace`. Provider scope is exactly Drive `drive.file`; Picker/live acceptance
+is pending. Manual uploads have nullable connection identity, distinct manual mode
+and no provider sync. Source-backed workflow rejection is a typed 409
+`REVIEW_REQUIRED` or `SOURCE_UNAVAILABLE`, including on the ordinary REST boundary.
+
 ## Remote MCP OAuth mode
 
 Opt-in `RAI_MCP_ENABLED=true` adds stateless Streamable HTTP `POST /mcp`, protected-resource

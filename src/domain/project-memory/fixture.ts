@@ -120,6 +120,20 @@ export function createFixtureMemoryRepository(input: {
   };
   return {
     mode: 'fixture' as const,
+    async reset() {
+      await exclusive(async () => {
+        state = {
+          projects: new Map(
+            input.projects.map((p) => [p.id, structuredClone(p)]),
+          ),
+          documents: new Map(
+            input.documents.map((d) => [d.id, structuredClone(d)]),
+          ),
+          proposals: new Map(),
+          decisions: new Map(),
+        };
+      });
+    },
     repository,
     project(id: string) {
       return structuredClone(state.projects.get(id));

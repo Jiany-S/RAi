@@ -262,24 +262,53 @@ export function createMemoryService(
         if (tx.project.version !== project.version)
           throw new MemoryError('VERSION_CONFLICT');
         const unavailable = new Set<string>();
+        const currentReviewed = new Set<string>();
+        const binding = (
+          field: FactProposal['field'],
+          text: string,
+          reference: string,
+        ) => JSON.stringify([field, text, reference]);
         for (const row of await tx.list())
           if (row.state === 'accepted') {
             try {
-              if (!sameSource(row, await source(tx, context, row.documentId)))
-                unavailable.add(row.source.reference);
+              if (sameSource(row, await source(tx, context, row.documentId)))
+                currentReviewed.add(
+                  binding(row.field, row.text, row.source.reference),
+                );
+              else
+                unavailable.add(
+                  binding(row.field, row.text, row.source.reference),
+                );
             } catch (error) {
               if (
                 !(error instanceof MemoryError) ||
                 error.code !== 'SOURCE_UNAVAILABLE'
               )
                 throw error;
-              unavailable.add(row.source.reference);
+              unavailable.add(
+                binding(row.field, row.text, row.source.reference),
+              );
             }
           }
         if (
           ['aims', 'methods', 'keywords', 'context'].some((field) =>
-            tx.project[field as FactProposal['field']].some((fact) =>
-              unavailable.has(fact.source.reference),
+            tx.project[field as FactProposal['field']].some(
+              (fact) =>
+                (fact.source.kind === 'document' ||
+                  unavailable.has(
+                    binding(
+                      field as FactProposal['field'],
+                      fact.text,
+                      fact.source.reference,
+                    ),
+                  )) &&
+                !currentReviewed.has(
+                  binding(
+                    field as FactProposal['field'],
+                    fact.text,
+                    fact.source.reference,
+                  ),
+                ),
             ),
           )
         )

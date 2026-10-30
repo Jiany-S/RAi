@@ -10,9 +10,6 @@ import {
   readReviewEnv,
   resolveReviewActor,
 } from '../security/review-credential.js';
-import { createDatabase } from '../db/client.js';
-import { createPostgresDraftRepository } from '../db/repositories/drafts.js';
-import { createLogger } from '../observability/logger.js';
 import { createRunContext } from '../observability/context.js';
 import { draftContentSchema } from '../domain/approvals/content.js';
 import { validated } from '../domain/project-profile/service.js';
@@ -22,6 +19,15 @@ async function main() {
   // No piped/scripted approval mode: proof issuance is absent from REST and MCP tools.
   if (!process.stdin.isTTY || !process.stdout.isTTY)
     throw new ApplicationError('APPROVAL_INVALID');
+  const [
+    { createDatabase },
+    { createPostgresDraftRepository },
+    { createLogger },
+  ] = await Promise.all([
+    import('../db/client.js'),
+    import('../db/repositories/drafts.js'),
+    import('../observability/logger.js'),
+  ]);
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: { edit: { type: 'string' } },

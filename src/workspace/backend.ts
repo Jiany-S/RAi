@@ -13,6 +13,7 @@ export interface WorkspaceSession {
 }
 export interface ConnectionView {
   id: string;
+  epoch?: number;
   provider: 'google-drive' | 'overleaf' | 'onedrive';
   status:
     | 'pending'
@@ -37,7 +38,7 @@ export interface ConnectionView {
 }
 export interface DocumentView {
   id: string;
-  connectionId: string;
+  connectionId: string | null;
   title: string;
   revision: string;
   selected: boolean;

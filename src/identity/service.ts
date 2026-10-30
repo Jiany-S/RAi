@@ -104,6 +104,30 @@ export function createIdentityService(options: {
       }
       return { subject: session.subject };
     },
+    async sessionView(sessionInput: unknown, csrfInput: unknown) {
+      const token = handle.safeParse(sessionInput),
+        csrf = handle.safeParse(csrfInput);
+      if (!token.success || !csrf.success) return undefined;
+      const session = await store.session(
+        digest(token.data),
+        now(),
+        later(30 * 60_000),
+      );
+      if (
+        !session ||
+        !timingSafeEqual(
+          Buffer.from(digest(csrf.data)),
+          Buffer.from(session.csrfDigest),
+        )
+      )
+        return undefined;
+      return {
+        actor: { subject: session.subject },
+        csrfToken: csrf.data,
+        name: 'Researcher',
+        expiresAt: session.expiresAt.toISOString(),
+      };
+    },
     async logout(input: BrowserCredentials) {
       await this.authenticate({ ...input, method: 'POST' });
       await store.revokeSession(digest(input.session as string));

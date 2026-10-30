@@ -1,5 +1,10 @@
 # Selected-source ingestion boundary
 
+October 30 integration update: generated migrations 0008–0010, the live runtime
+adapter and opt-in worker are described in [delivery integration](s3-delivery-integration.md).
+The independent-slice/proposal notes below record the original boundary; deployment
+and real provider acceptance remain unverified.
+
 This is the server-side implementation and integration proposal for Amir's
 Sprint 3 work: #43, #44, the #45 investigation, and provider contributions to
 #48/#49. It is not installed in the production application. The approved test

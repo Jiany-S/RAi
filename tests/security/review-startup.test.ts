@@ -26,7 +26,7 @@ const run = (entry: string, extra: Record<string, string>) =>
     windowsHide: true,
   });
 
-it.each(['src/main.ts', 'src/mcp/main.ts'])(
+it.each(['src/main.ts', 'src/mcp/main.ts', 'src/sync/main.ts'])(
   '%s refuses to start when the raw review secret is present',
   (entry) => {
     for (const extra of [

@@ -52,7 +52,8 @@ export function registerWorkspaceRoutes<L extends FastifyBaseLogger>(
   app: FastifyInstance<Server, IncomingMessage, ServerResponse, L>,
   backend: WorkspaceBackend,
   origin: string,
-  assetsRoot = new URL('./public/', import.meta.url),
+  assetsRoot = new URL('../../dist/workspace/public/', import.meta.url),
+  localDevelopment = false,
 ) {
   const base = new URL(origin);
   if (
@@ -64,7 +65,8 @@ export function registerWorkspaceRoutes<L extends FastifyBaseLogger>(
         new URL(backend.loginPath, base).origin !== origin)) ||
     (base.protocol !== 'https:' &&
       !(
-        backend.mode === 'fixture' &&
+        (backend.mode === 'fixture' ||
+          (localDevelopment && origin === 'http://localhost:3000')) &&
         ['127.0.0.1', 'localhost'].includes(base.hostname)
       ))
   )

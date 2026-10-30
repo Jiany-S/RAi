@@ -47,13 +47,15 @@
     "identity:adopt": "tsx --env-file=.env.auth src/cli/adopt-legacy-owner.ts",
     "staging:check": "node scripts/check-staging.mjs",
     "demo:workspace": "node dist/workspace/fixture-main.js --fixture",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "sync:init": "node --env-file=.env dist/sync/main.js --initialize",
+    "sync:start": "node dist/sync/main.js"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1149.0",
     "@modelcontextprotocol/sdk": "1.32.0",
     "drizzle-orm": "0.45.3",
-    "fastify": "5.12.5",
+    "fastify": "5.12.6",
     "mailparser": "3.9.38",
     "pg": "8.23.1",
     "pg-boss": "12.36.0",
@@ -84,6 +86,12 @@
     "nock": "15.0.5"
   },
   "pnpm": {
+    "overrides": {
+      "mailparser>nodemailer": "10.1.4",
+      "fast-uri@4": "4.2.3",
+      "fast-uri@3": "3.1.9",
+      "qs": "6.16.1"
+    },
     "onlyBuiltDependencies": [
       "esbuild"
     ],

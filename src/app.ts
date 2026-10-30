@@ -16,12 +16,19 @@ import { registerIdentityRoutes } from './identity/http.js';
 import type { ConnectionService } from './connections/service.js';
 import { registerConnectionRoutes } from './connections/http.js';
 import type { McpAuthorization } from './mcp/oauth.js';
+import type { WorkspaceBackend } from './workspace/backend.js';
+import { registerWorkspaceRoutes } from './workspace/routes.js';
+import { registerSourceRoutes } from './documents/http.js';
+import type { composeConnected } from './connected.js';
 
 export interface AppDependencies {
   readonly logger: Logger;
   readonly readiness: ReadinessProbe;
   readonly platform?: Platform;
   readonly authenticator?: Authenticator;
+  readonly workspace?: WorkspaceBackend | undefined;
+  readonly sources?:
+    (ReturnType<typeof composeConnected> & { enabled: boolean }) | undefined;
   readonly hosted?:
     | {
         identity: IdentityService;
@@ -29,6 +36,7 @@ export interface AppDependencies {
         connections?: ConnectionService;
         mcp?: McpAuthorization | undefined;
         trustProxyHops?: number;
+        localDevelopment?: boolean;
       }
     | undefined;
 }
@@ -39,6 +47,8 @@ export function createApp({
   platform,
   authenticator,
   hosted,
+  workspace,
+  sources,
 }: AppDependencies) {
   const app = Fastify({
     loggerInstance: logger,
@@ -145,7 +155,26 @@ export function createApp({
   if (hosted) {
     app.register(cookie);
     app.register(rateLimit, { global: true, max: 120, timeWindow: '1 minute' });
-    registerIdentityRoutes(app, hosted.identity, hosted.origin);
+    registerIdentityRoutes(
+      app,
+      hosted.identity,
+      hosted.origin,
+      Boolean(workspace),
+    );
+    if (workspace)
+      registerWorkspaceRoutes(
+        app,
+        workspace,
+        hosted.origin,
+        undefined,
+        hosted.localDevelopment,
+      );
+    if (sources && hosted.connections)
+      registerSourceRoutes(app, {
+        ...sources,
+        identity: hosted.identity,
+        connections: hosted.connections,
+      });
     if (hosted.mcp && platform) {
       const authorization = hosted.mcp;
       app.register(async (scope) => {
@@ -164,6 +193,7 @@ export function createApp({
         hosted.identity,
         hosted.connections,
         hosted.origin,
+        Boolean(workspace),
       );
   }
   if (platform && authenticator)

@@ -3,6 +3,7 @@ import { ApplicationError } from './domain/errors.js';
 import type { RequestContext } from './domain/context.js';
 import { requireActor } from './domain/context.js';
 import type { ProjectService } from './domain/project-profile/service.js';
+import type { Project } from './domain/project-profile/contracts.js';
 import { validated } from './domain/project-profile/service.js';
 import type { MetricsRecorder } from './observability/metrics.js';
 import { runOperation } from './observability/operation.js';
@@ -29,6 +30,10 @@ export function createPlatform(
     workflows?: WorkflowBindings;
     workflowTimeoutMs?: Partial<Record<WorkflowName, number>>;
     scoutRepository?: ScoutRepository;
+    projectAuthority?: (
+      context: RequestContext,
+      project: Project,
+    ) => Promise<Project>;
   },
 ) {
   function execute<T>(
@@ -104,6 +109,8 @@ export function createPlatform(
           input.expectedProjectVersion !== project.version
         )
           throw new ApplicationError('STALE_PROJECT');
+        if (options.projectAuthority)
+          await options.projectAuthority(ctx, project);
         const binding = options.workflows?.[name];
         if (!binding) throw new ApplicationError('WORKFLOW_UNAVAILABLE');
         ctx.signal.throwIfAborted();
@@ -160,6 +167,8 @@ export function createPlatform(
         const current = await projects.get(ctx, { projectId: project.id });
         if (current.version !== project.version)
           throw new ApplicationError('STALE_PROJECT');
+        if (options.projectAuthority)
+          await options.projectAuthority(ctx, current);
         // Scout's multi-provider ledger is persisted by its awaited lifecycle store. Pino's
         // runOperation record remains best effort; no fictional single provider is logged.
         if (name === 'scout') return output as WorkflowOutput<K>;
