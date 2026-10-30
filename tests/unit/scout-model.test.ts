@@ -498,6 +498,41 @@ it('bounds each call by the remaining run time', async () => {
   ).rejects.toMatchObject({ code: 'OPERATION_TIMEOUT' });
   expect(observed!.aborted).toBe(true);
 });
+it('classifies an exhausted call timeout even when the wall clock still has run budget', async () => {
+  const timeout = new AbortController();
+  const clock = Date.now(),
+    ledger = createBudgetLedger({
+      now: () => clock,
+      deadlineAtMs: clock + 60000,
+      rates,
+    });
+  const timer = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockReturnValue(timeout.signal);
+  const send = vi.fn().mockImplementation(
+    (_command: unknown, options: { abortSignal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        options.abortSignal.addEventListener('abort', () =>
+          reject(failure('AbortError')),
+        );
+        queueMicrotask(() =>
+          timeout.abort(new DOMException('Timed out', 'TimeoutError')),
+        );
+      }),
+  );
+  try {
+    await expect(
+      modelWith(send, { maxRetries: 0 }).decide(
+        { signal: signal() },
+        observation(),
+        ledger,
+      ),
+    ).rejects.toMatchObject({ code: 'OPERATION_TIMEOUT' });
+    expect(ledger.remainingMs()).toBe(60000);
+  } finally {
+    timer.mockRestore();
+  }
+});
 
 it('requires a model ID and a sane output cap, and builds from the environment without network access', () => {
   expect(() =>

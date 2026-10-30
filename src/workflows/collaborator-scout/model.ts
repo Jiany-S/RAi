@@ -206,7 +206,9 @@ export function createBedrockScoutModel(options: {
           const name = error instanceof Error ? error.name : '';
           const retryable = RETRYABLE.has(name) || callSignal.aborted;
           if (!retryable || retries >= maxRetries)
-            throw new ApplicationError('PROVIDER_UNAVAILABLE');
+            throw new ApplicationError(
+              callSignal.aborted ? 'OPERATION_TIMEOUT' : 'PROVIDER_UNAVAILABLE',
+            );
           await raceSignal(
             sleep(
               Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** retries),
