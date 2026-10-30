@@ -457,3 +457,32 @@ it('rejects provider scope escalation without activating or persisting the grant
   expect(row?.status).toBe('pending');
   expect(row?.encrypted).toBeNull();
 });
+it('invalidates reconnects on a repeated disconnect of an already revoked connection', async () => {
+  const h = await connectionFixture();
+  const original = await h.service.complete(
+    h.actor,
+    h.session,
+    'google_drive',
+    h.callback,
+  );
+  await h.service.disconnect(h.actor, original.id);
+  const before = await h.service.get(h.actor, original.id);
+  const reconnect = await h.service.begin(h.actor, h.session, {
+    provider: 'google_drive',
+    connectionId: original.id,
+    consentVersion: 'research-connections-v1',
+  });
+  const callback = new URL(h.callback);
+  callback.searchParams.set(
+    'state',
+    new URL(reconnect.authorizationUrl).searchParams.get('state')!,
+  );
+  const disconnected = await h.service.disconnect(h.actor, original.id);
+  expect(disconnected.epoch).toBeGreaterThan(before.epoch);
+  await expect(
+    h.service.complete(h.actor, h.session, 'google_drive', callback),
+  ).rejects.toThrow('UNAUTHORIZED');
+  expect((await h.service.get(h.actor, original.id)).localAccessEnabled).toBe(
+    false,
+  );
+});

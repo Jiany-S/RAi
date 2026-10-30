@@ -190,7 +190,6 @@ export function createConnectionStore(
           .where(own(owner, id))
           .for('update');
         if (!row) return undefined;
-        if (['revoking', 'revoked'].includes(row.status)) return record(row);
         const [updated] = await tx
           .update(connections)
           .set({
