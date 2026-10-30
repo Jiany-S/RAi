@@ -1,7 +1,10 @@
 # Hosted RAi and authenticated MCP
 
-Implementation for #42, with shared delivery controls for #49. The code is testable locally;
-no hosting account, deployed endpoint or successful ChatGPT connection is implied.
+Implementation for #42, with shared delivery controls for #49. The integration branch
+has a deployed [HTTPS staging workspace](https://web-production-95553.up.railway.app/workspace)
+and private PostgreSQL. Health/readiness and the Auth0 login redirect are verified;
+human browser login and an authenticated ChatGPT connection remain acceptance gates.
+Remote MCP is disabled until its separate Auth0 resource/client setup is approved and tested.
 
 ## Runtime and OAuth contract
 

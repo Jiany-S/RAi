@@ -128,6 +128,10 @@ export function workspaceResponseSchema(
           verifiedOutcomes: z.literal(0),
         })
       : eventReceiptSchema;
-  if (path === '/logout') return z.strictObject({ loggedOut: z.literal(true) });
+  if (path === '/logout')
+    return z.strictObject({
+      loggedOut: z.literal(true),
+      redirect: z.url({ protocol: /^https$/ }).optional(),
+    });
   return z.strictObject({ updated: z.literal(true) });
 }

@@ -101,7 +101,7 @@ async function setup(sourceAccess = true) {
         return { issuer: 'https://id.example/', subject };
       },
       async logoutUrl() {
-        return undefined;
+        return 'https://id.example/logout';
       },
     },
   });
@@ -295,15 +295,29 @@ it('authenticates two real stored sessions, imports an owned ZIP, reviews facts,
     expect((await f.app.inject({ url: path, headers: alice })).statusCode).toBe(
       404,
     );
-    expect(
-      (
-        await f.app.inject({
-          method: 'POST',
-          url: '/workspace-api/logout',
-          headers: alice,
-        })
-      ).statusCode,
-    ).toBe(200);
+    const logout = await f.app.inject({
+      method: 'POST',
+      url: '/workspace-api/logout',
+      headers: alice,
+    });
+    expect(logout.statusCode).toBe(200);
+    expect(logout.json()).toEqual({
+      loggedOut: true,
+      redirect: 'https://id.example/logout',
+    });
+    expect(logout.headers['set-cookie']).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(
+          /^__Host-rai_session=;.*Expires=.*HttpOnly; Secure; SameSite=Lax/,
+        ),
+        expect.stringMatching(
+          /^__Host-rai_csrf=;.*Expires=.*Secure; SameSite=Strict/,
+        ),
+      ]),
+    );
+    const returned = await f.app.inject({ url: '/' });
+    expect(returned.statusCode).toBe(302);
+    expect(returned.headers.location).toBe('/workspace');
     expect(
       (await f.app.inject({ url: '/workspace-api/projects', headers: alice }))
         .statusCode,

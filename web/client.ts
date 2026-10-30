@@ -209,6 +209,7 @@ function shell() {
       button('Sign out', () => {
         const token = session!.csrfToken;
         clearPrivate();
+        const logoutGeneration = generation;
         render();
         void fetch('/workspace-api/logout', {
           method: 'POST',
@@ -220,14 +221,30 @@ function shell() {
           body: '{}',
           signal: AbortSignal.timeout(5000),
         })
-          .then((response) => {
+          .then(async (response) => {
+            if (generation !== logoutGeneration) return;
             if (!response.ok) {
               status =
                 'Private UI cleared, but server logout failed. Retry before leaving a shared device.';
               render();
+              return;
+            }
+            const result: unknown = await response.json();
+            if (generation !== logoutGeneration) return;
+            if (
+              result &&
+              typeof result === 'object' &&
+              'redirect' in result &&
+              typeof result.redirect === 'string'
+            ) {
+              const url = new URL(result.redirect);
+              if (url.protocol !== 'https:' || url.username || url.password)
+                throw new Error('INVALID_LOGOUT_REDIRECT');
+              window.location.assign(url.href);
             }
           })
           .catch(() => {
+            if (generation !== logoutGeneration) return;
             status =
               'Private UI cleared, but server logout could not be confirmed.';
             render();

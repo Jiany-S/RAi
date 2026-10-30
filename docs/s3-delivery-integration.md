@@ -1,6 +1,6 @@
 # Sprint 3 delivery integration
 
-Status: implementation and synthetic validation, **not a deployed release**. The
+Status: staging web and private database deployed; **release acceptance remains pending**. The
 integration branch combines the source boundary (#54/#56), memory (#52), workspace
 (#53), identity/connections (#51) and hosted MCP (#57) without merging their GitHub
 PRs or claiming independent human approval. Original author commits are preserved.
@@ -114,17 +114,17 @@ retention still need an approved operator policy; source access stays off until 
 
 ## Release gates and acceptance evidence
 
-| Gate                            | Evidence/status on this branch                                                                                                                             |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identity and connection core    | #51; local real Auth0 login observed earlier; two-user provider/browser staged tests still required                                                        |
-| Remote MCP                      | #57; JOSE, discovery, official-client HTTP, isolation and role tests; actual ChatGPT OAuth connection pending                                              |
-| Source and memory integration   | Actual generated migrations and shared locked adapter; synthetic ZIP → proposals → explicit review → offline workflow → owned deletion covered             |
-| Sync                            | Actual PostgreSQL/pg-boss duplicate/restart/lease/pause/quota/dead-letter and runtime-role tests; real Google sync pending                                 |
-| Workspace                       | Responsive fixture browser tests plus live-adapter/database HTTP tests; deployed browser/provider journey pending                                          |
-| Hosting                         | User authorized the $10 compute cutoff; applied with Agent limit $0. Project rai-staging and private PostgreSQL provisioned; Auth0 client setup is pending |
-| Independent review              | PRs remain open; CODEOWNERS names contributors; main branch protection API-verified October 30 (details below)                                             |
-| Privacy and real data           | Consent, retention, backup expiry, model egress and approved accounts require team decisions; default source gate off                                      |
-| Eligible Overleaf and Microsoft | Live resource host/subscription or tenant approval absent; no simulated production success                                                                 |
+| Gate                            | Evidence/status on this branch                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Identity and connection core    | #51; local real Auth0 login observed earlier; two-user provider/browser staged tests still required                                                                |
+| Remote MCP                      | #57; JOSE, discovery, official-client HTTP, isolation and role tests; actual ChatGPT OAuth connection pending                                                      |
+| Source and memory integration   | Actual generated migrations and shared locked adapter; synthetic ZIP → proposals → explicit review → offline workflow → owned deletion covered                     |
+| Sync                            | Actual PostgreSQL/pg-boss duplicate/restart/lease/pause/quota/dead-letter and runtime-role tests; real Google sync pending                                         |
+| Workspace                       | Responsive fixture browser tests plus live-adapter/database HTTP tests; deployed browser/provider journey pending                                                  |
+| Hosting                         | HTTPS web and private PostgreSQL deployed in Amsterdam; /health and /ready passed. Separate staging Auth0 browser client configured. Real browser callback pending |
+| Independent review              | PRs remain open; CODEOWNERS names contributors; main branch protection API-verified October 30 (details below)                                                     |
+| Privacy and real data           | Consent, retention, backup expiry, model egress and approved accounts require team decisions; default source gate off                                              |
+| Eligible Overleaf and Microsoft | Live resource host/subscription or tenant approval absent; no simulated production success                                                                         |
 
 October 30 review-gate update: main protection was enabled and API-verified with
 strict GitHub Actions `validate`, at least one approval, code-owner reviews,
@@ -141,6 +141,32 @@ See [hosting runbook](hosted-mcp.md) for exact configuration and Auth0 MCP clien
 requirements. A public HTTPS URL, two approved users, real selected Drive document,
 eligible Overleaf link, revocation/expiry cases and an actual ChatGPT tool call must
 all be recorded against the same deployed commit before #42/#49 or Sprint 3 closes.
+
+October 30 deployment evidence: the public workspace is
+<https://web-production-95553.up.railway.app/workspace>. Public `/health`, `/ready`
+and `/workspace` returned 200, and `/auth/login` redirected to the separate Auth0
+staging browser application. Its callback and logout allowlists use this exact
+origin; localhost keeps its own application and credentials. This proves routing
+and readiness, not a completed human login. The private provisioning job completed
+all 11 migrations, queue initialization and three capability logins, then stopped;
+its provisioning variables were cleared. PostgreSQL has no public TCP proxy.
+The sync service remains undeployed, and source access and remote MCP remain off
+pending their respective configuration and acceptance gates.
+
+CI run [41093477854](https://github.com/Jiany-S/RAi/actions/runs/41093477854)
+passed static checks, offline suites, 120 PostgreSQL integration tests and seven
+synthetic browser journeys on `2ae7872`. Subsequent logout changes need their own
+validation. GitGuardian incident 39321356 was triaged with the check's documented
+false-positive action: the earlier `21cafa8` provisioning SQL contained the literal
+`${password}` interpolation placeholder, not a credential. Current code uses
+PostgreSQL identifier/literal formatting with bound parameters. Secret scanning
+remains enabled; the check is recorded as skipped, not as a clean scan.
+
+Workspace sign-out revokes the local session, clears browser cookies and returns
+the identity provider's HTTPS logout URL for top-level browser navigation. The
+configured root logout return redirects to the workspace when it is enabled.
+Provider logout failure still leaves the local session revoked; global Google or
+Microsoft sign-out is not asserted.
 
 Run `pnpm verify`, `pnpm test:browser`, `pnpm demo:rehearsal` and `pnpm audit --prod`.
 Record exact results and failures in the PR. The browser fixture and test identity

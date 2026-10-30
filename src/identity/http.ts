@@ -98,16 +98,20 @@ export function registerIdentityRoutes(
       return { loggedOut: true, ...result };
     });
     scope.get('/auth/logged-out', async () => ({ loggedOut: true }));
-    scope.get('/', async () => ({
-      service: 'rai',
-      login: '/auth/login',
-      signup: '/auth/login?signup=1',
-      session: '/auth/session',
-      logout: {
-        method: 'POST',
-        path: '/auth/logout',
-        csrfHeader: 'x-csrf-token',
-      },
-    }));
+    scope.get('/', async (_request, reply) =>
+      workspace
+        ? reply.redirect('/workspace')
+        : {
+            service: 'rai',
+            login: '/auth/login',
+            signup: '/auth/login?signup=1',
+            session: '/auth/session',
+            logout: {
+              method: 'POST',
+              path: '/auth/logout',
+              csrfHeader: 'x-csrf-token',
+            },
+          },
+    );
   });
 }

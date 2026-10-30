@@ -8,6 +8,31 @@ test.beforeEach(async ({ request }) => {
   expect(reset.ok()).toBe(true);
 });
 
+test('sign-out follows the server-provided HTTPS identity-provider logout', async ({
+  page,
+}) => {
+  await login(page);
+  await page.route('**/workspace-api/logout', async (route) => {
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.fulfill({
+      response,
+      json: { loggedOut: true, redirect: 'https://id.example/logout' },
+    });
+  });
+  await page.route('https://id.example/logout', async (route) => {
+    await route.fulfill({
+      contentType: 'text/html',
+      body: '<h1>Identity-provider logout fixture</h1>',
+    });
+  });
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('https://id.example/logout');
+  await expect(page.getByRole('heading')).toHaveText(
+    'Identity-provider logout fixture',
+  );
+});
+
 test('readable results retain partial retrieval and never execute unsafe titles or links', async ({
   page,
 }) => {

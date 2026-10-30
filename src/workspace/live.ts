@@ -62,7 +62,7 @@ export function createLiveWorkspace(options: {
         cookie,
         options.origin.startsWith('https:'),
       );
-      await options.identity.logout({
+      return options.identity.logout({
         ...input,
         method: 'POST',
         origin: options.origin,

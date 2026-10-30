@@ -52,7 +52,10 @@ export interface WorkspaceBackend {
     cookie: string | undefined,
     signal: AbortSignal,
   ): Promise<WorkspaceSession | undefined>;
-  logout(cookie: string | undefined, signal: AbortSignal): Promise<void>;
+  logout(
+    cookie: string | undefined,
+    signal: AbortSignal,
+  ): Promise<{ redirect?: string | undefined }>;
   projects(context: RequestContext): Promise<Project[]>;
   project(context: RequestContext, projectId: string): Promise<Project>;
   createProject(

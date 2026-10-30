@@ -194,8 +194,30 @@ export function registerWorkspaceRoutes<L extends FastifyBaseLogger>(
                 mode: backend.mode,
               };
             if (path === '/logout') {
-              await backend.logout(request.headers.cookie, controller.signal);
-              return { loggedOut: true };
+              const result = await backend.logout(
+                request.headers.cookie,
+                controller.signal,
+              );
+              if (backend.mode === 'live') {
+                const secure = base.protocol === 'https:';
+                const names = secure
+                  ? ['__Host-rai_session', '__Host-rai_csrf']
+                  : ['rai_local_session', 'rai_local_csrf'];
+                reply
+                  .clearCookie(names[0]!, {
+                    path: '/',
+                    secure,
+                    httpOnly: true,
+                    sameSite: 'lax',
+                  })
+                  .clearCookie(names[1]!, {
+                    path: '/',
+                    secure,
+                    httpOnly: false,
+                    sameSite: 'strict',
+                  });
+              }
+              return { loggedOut: true, ...result };
             }
             if (path === '/projects')
               return await (method === 'GET'

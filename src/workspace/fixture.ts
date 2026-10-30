@@ -137,6 +137,7 @@ export function createWorkspaceFixture(origin: string, assetsRoot?: URL) {
     },
     async logout(cookie) {
       sessions.delete(token(cookie) ?? '');
+      return {};
     },
     async projects(ctx) {
       return fixture.projects(ctx.actor.subject);
