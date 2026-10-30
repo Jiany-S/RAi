@@ -62,9 +62,11 @@ export async function provisionStaging(raw: unknown) {
         await client.query(
           `DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='${name}') THEN CREATE ROLE ${name}; END IF; END $$`,
         );
-        await client.query(
-          `ALTER ROLE ${name} LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '${password}'`,
+        const statement = await client.query<{ statement: string }>(
+          "SELECT format('ALTER ROLE %I LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L', $1::text, $2::text) AS statement",
+          [name, password],
         );
+        await client.query(statement.rows[0]!.statement);
         await client.query(
           `REVOKE rai_web_runtime,rai_sync_runtime,rai_review_runtime FROM ${name}`,
         );
