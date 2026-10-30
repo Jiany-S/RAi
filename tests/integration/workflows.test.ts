@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createPostgresDraftRepository } from '../../src/db/repositories/drafts.js';
 import { spawnSync } from 'node:child_process';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
@@ -96,6 +98,49 @@ async function proof(
     humanReviewToken: token,
   };
 }
+
+it('supports readiness and the complete edited human-review flow under separated database capabilities', async () => {
+  await database.pool.query(
+    await readFile('deploy/database-roles.sql', 'utf8'),
+  );
+  const h = await setup();
+  const url = new URL(container.getConnectionUri());
+  url.searchParams.set('options', '-c role=rai_web_runtime');
+  const web = createDatabase(url.href, 2000, logger);
+  url.searchParams.set('options', '-c role=rai_review_runtime');
+  const reviewer = createDatabase(url.href, 2000, logger);
+  try {
+    await expect(
+      web.checkSchema(['users', 'mcp_authorizations'], 8),
+    ).resolves.toBeUndefined();
+    await expect(web.checkRuntimeRole()).resolves.toBeUndefined();
+    const drafts = createPostgresDraftRepository(reviewer.db, () => now);
+    const edited = await drafts.edit(context(), {
+      projectId: h.project.id,
+      draftId: h.draft.draftId,
+      contentHash: h.draft.contentHash,
+      content: 'Synthetic text explicitly edited by the human review fixture.',
+    });
+    const input = {
+      projectId: h.project.id,
+      draftId: edited.id,
+      expectedProjectVersion: 1,
+      contentHash: edited.contentHash,
+    };
+    const token = await drafts.issueProof(context(), input);
+    expect(
+      await drafts.review(context(), {
+        ...input,
+        decision: 'reject',
+        decisionId: randomUUID(),
+        humanReviewToken: token,
+      }),
+    ).toMatchObject({ status: 'rejected', delivery: 'internal_only' });
+  } finally {
+    await web.close();
+    await reviewer.close();
+  }
+});
 
 it('runs the joint synthetic REST/MCP flow with explicit offline evidence and internal decisions', async () => {
   const composed = composition();
