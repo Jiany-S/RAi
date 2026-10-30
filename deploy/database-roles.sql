@@ -9,6 +9,8 @@ DO $$ BEGIN
 END $$;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO rai_web_runtime, rai_sync_runtime, rai_review_runtime;
+GRANT USAGE ON SCHEMA drizzle TO rai_web_runtime, rai_sync_runtime;
+GRANT SELECT ON drizzle.__drizzle_migrations TO rai_web_runtime, rai_sync_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rai_web_runtime;
 REVOKE ALL ON public.human_review_proofs FROM rai_web_runtime, rai_sync_runtime;
 GRANT SELECT, UPDATE(consumed_at, decision_id) ON public.human_review_proofs TO rai_web_runtime;
@@ -34,4 +36,6 @@ END $$;
 GRANT SELECT ON public.projects, public.reply_drafts, public.human_review_proofs TO rai_review_runtime;
 GRANT UPDATE(id) ON public.projects, public.reply_drafts TO rai_review_runtime;
 GRANT INSERT, DELETE ON public.human_review_proofs TO rai_review_runtime;
+GRANT UPDATE(consumed_at, decision_id) ON public.human_review_proofs TO rai_review_runtime;
+GRANT UPDATE(content, content_hash, status, decision_id, decided_at) ON public.reply_drafts TO rai_review_runtime;
 COMMIT;
