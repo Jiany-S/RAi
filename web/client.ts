@@ -584,7 +584,13 @@ function projectView(main: HTMLElement) {
       check = element('input');
     check.type = 'checkbox';
     check.checked = doc.selected;
-    check.disabled = !doc.selected && !doc.available;
+    const canReselect = connections.some(
+      (connection) =>
+        connection.id === doc.connectionId &&
+        connection.provider === 'google-drive' &&
+        connection.status === 'active',
+    );
+    check.disabled = !doc.selected && !doc.available && !canReselect;
     check.setAttribute('aria-label', 'Select ' + doc.title);
     check.addEventListener(
       'change',
@@ -668,6 +674,34 @@ function projectView(main: HTMLElement) {
       proposal.available &&
       ['proposed', 'conflicting'].includes(proposal.state)
     ) {
+      const replaces = new Set<string>();
+      const older = proposals.filter(
+        (row) =>
+          row.state === 'accepted' &&
+          !row.available &&
+          row.documentId === proposal.documentId &&
+          row.field === proposal.field &&
+          row.text !== proposal.text,
+      );
+      if (older.length) {
+        const choices = element('fieldset');
+        choices.append(
+          element('legend', 'Replace older accepted facts (optional)'),
+        );
+        for (const previous of older) {
+          const label = element('label'),
+            replace = element('input');
+          replace.type = 'checkbox';
+          replace.setAttribute('aria-label', 'Replace ' + previous.text);
+          replace.addEventListener('change', () => {
+            if (replace.checked) replaces.add(previous.id);
+            else replaces.delete(previous.id);
+          });
+          label.append(replace, document.createTextNode(previous.text));
+          choices.append(label);
+        }
+        card.append(choices);
+      }
       for (const decision of ['accept', 'reject'] as const)
         card.append(
           button(
@@ -679,6 +713,9 @@ function projectView(main: HTMLElement) {
                   decisionId: crypto.randomUUID(),
                   expectedProjectVersion: p.version,
                   decision,
+                  ...(decision === 'accept' && replaces.size
+                    ? { replaces: [...replaces] }
+                    : {}),
                 });
                 await reload();
               }),

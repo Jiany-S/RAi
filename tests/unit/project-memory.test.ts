@@ -315,3 +315,167 @@ it('re-reviewing one fact does not revive another stale fact from the same docum
     f.service.workflowProject(f.context, f.fixture.project(f.project.id)!),
   ).rejects.toMatchObject({ code: 'REVIEW_REQUIRED' });
 });
+
+it('rebinds an explicitly accepted unchanged fact to a new source revision while preserving history', async () => {
+  const f = memoryFixture();
+  const first = (await f.service.ingest(f.context, f.ingest)).proposals[0]!;
+  await f.service.review(f.context, {
+    projectId: f.project.id,
+    proposalId: first.id,
+    expectedProjectVersion: 1,
+    decisionId: randomUUID(),
+    decision: 'accept',
+  });
+  await f.fixture.setDocument({ ...f.document, revision: 'r2' });
+  const next = (
+    await f.service.ingest(f.context, {
+      ...f.ingest,
+      expectedProjectVersion: 2,
+    })
+  ).proposals[0]!;
+  await f.service.review(f.context, {
+    projectId: f.project.id,
+    proposalId: next.id,
+    decisionId: randomUUID(),
+    expectedProjectVersion: 2,
+    decision: 'accept',
+  });
+  const project = f.fixture.project(f.project.id)!;
+  expect(
+    project.aims.filter((fact) => fact.source.kind === 'document'),
+  ).toEqual([{ text: next.text, source: next.source }]);
+  await expect(
+    f.service.workflowProject(f.context, project),
+  ).resolves.toMatchObject({ version: 3 });
+  const history = await f.service.list(f.context, { projectId: f.project.id });
+  expect(history.find((row) => row.id === first.id)).toMatchObject({
+    state: 'superseded',
+  });
+});
+
+it('replaces changed source facts only with an explicit, owned and stale replacement choice', async () => {
+  const f = memoryFixture();
+  const first = (await f.service.ingest(f.context, f.ingest)).proposals[0]!;
+  await f.service.review(f.context, {
+    projectId: f.project.id,
+    proposalId: first.id,
+    expectedProjectVersion: 1,
+    decisionId: randomUUID(),
+    decision: 'accept',
+  });
+  const content = f.document.content.replace(
+    'Map microscopy changes',
+    'Measure new microscopy changes',
+  );
+  await f.fixture.setDocument({
+    ...f.document,
+    revision: 'r2',
+    content,
+    contentHash: hashMemory(content),
+  });
+  const next = (
+    await f.service.ingest(f.context, {
+      ...f.ingest,
+      expectedProjectVersion: 2,
+    })
+  ).proposals[0]!;
+  const request = {
+    projectId: f.project.id,
+    proposalId: next.id,
+    expectedProjectVersion: 2,
+    decisionId: randomUUID(),
+    decision: 'accept',
+    replaces: [first.id],
+  };
+  const before = f.fixture.project(f.project.id);
+  for (const [changes, code] of [
+    [{ replaces: [randomUUID()] }, 'NOT_FOUND'],
+    [{ replaces: [next.id] }, 'REVIEW_CONFLICT'],
+    [{ replaces: [first.id, first.id] }, 'INVALID_INPUT'],
+    [{ decision: 'reject' }, 'INVALID_INPUT'],
+  ] as const) {
+    await expect(
+      f.service.review(f.context, { ...request, ...changes }),
+    ).rejects.toMatchObject({ code });
+    expect(f.fixture.project(f.project.id)).toEqual(before);
+  }
+  await f.service.review(f.context, request);
+  const project = f.fixture.project(f.project.id)!;
+  expect(project.aims).not.toContainEqual({
+    text: first.text,
+    source: first.source,
+  });
+  expect(project.aims).toContainEqual({ text: next.text, source: next.source });
+  expect(project.aims).toEqual(expect.arrayContaining(f.project.aims));
+  await expect(
+    f.service.workflowProject(f.context, project),
+  ).resolves.toMatchObject({ version: 3 });
+  await expect(f.service.review(f.context, request)).resolves.toMatchObject({
+    projectVersion: 3,
+  });
+});
+
+it('does not silently replace changed facts or facts from another document', async () => {
+  const f = memoryFixture();
+  const first = (await f.service.ingest(f.context, f.ingest)).proposals[0]!;
+  await f.service.review(f.context, {
+    projectId: f.project.id,
+    proposalId: first.id,
+    expectedProjectVersion: 1,
+    decisionId: randomUUID(),
+    decision: 'accept',
+  });
+  const other = { ...f.document, id: randomUUID(), selectionId: randomUUID() };
+  await f.fixture.setDocument(other);
+  const another = (
+    await f.service.ingest(f.context, {
+      ...f.ingest,
+      documentId: other.id,
+      expectedProjectVersion: 2,
+    })
+  ).proposals[0]!;
+  await f.service.review(f.context, {
+    projectId: f.project.id,
+    proposalId: another.id,
+    expectedProjectVersion: 2,
+    decisionId: randomUUID(),
+    decision: 'accept',
+  });
+  const content = f.document.content.replace(
+    'Map microscopy changes',
+    'Measure updated microscopy',
+  );
+  await f.fixture.setDocument({
+    ...f.document,
+    revision: 'r2',
+    content,
+    contentHash: hashMemory(content),
+  });
+  const next = (
+    await f.service.ingest(f.context, {
+      ...f.ingest,
+      expectedProjectVersion: 3,
+    })
+  ).proposals[0]!;
+  const request = {
+    projectId: f.project.id,
+    proposalId: next.id,
+    expectedProjectVersion: 3,
+    decisionId: randomUUID(),
+    decision: 'accept',
+  };
+  await expect(
+    f.service.review(f.context, { ...request, replaces: [another.id] }),
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await f.service.review(f.context, request);
+  const project = f.fixture.project(f.project.id)!;
+  expect(project.aims).toEqual(
+    expect.arrayContaining([
+      { text: first.text, source: first.source },
+      { text: another.text, source: another.source },
+    ]),
+  );
+  await expect(
+    f.service.workflowProject(f.context, project),
+  ).rejects.toMatchObject({ code: 'REVIEW_REQUIRED' });
+});

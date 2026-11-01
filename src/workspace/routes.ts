@@ -10,6 +10,7 @@ import {
 import {
   MemoryError,
   parseMemory,
+  reviewSchema,
 } from '../domain/project-memory/contracts.js';
 import { ApplicationError, errorStatus } from '../domain/errors.js';
 import type { RequestContext } from '../domain/context.js';
@@ -297,12 +298,7 @@ export function registerWorkspaceRoutes<L extends FastifyBaseLogger>(
             }
             if (path === '/projects/:projectId/reviews') {
               const input = parseMemory(
-                z.strictObject({
-                  proposalId: z.uuid(),
-                  decisionId: z.uuid(),
-                  expectedProjectVersion: z.number().int().positive(),
-                  decision: z.enum(['accept', 'reject']),
-                }),
+                reviewSchema.omit({ projectId: true }),
                 body,
               );
               return await backend.memory.review(ctx, { ...input, projectId });

@@ -26,6 +26,7 @@ export interface DocumentConnections {
     id: string,
   ): Promise<{
     provider: string;
+    status: string;
     scopes: string[];
     localAccessEnabled: boolean;
   }>;
@@ -93,7 +94,7 @@ export function createDocumentService(options: {
     const current = await connections.get(actor, connectionId);
     if (
       current.provider !== 'google_drive' ||
-      !current.localAccessEnabled ||
+      current.status !== 'active' ||
       current.scopes.length !== 1 ||
       current.scopes[0] !== DRIVE_FILE_SCOPE
     )
@@ -101,6 +102,15 @@ export function createDocumentService(options: {
     const grant = await connections.credential(actor, connectionId);
     if (grant.epoch !== epoch) throw new DocumentError('AUTHORITY_CHANGED');
     await connections.assertEpoch(actor, connectionId, epoch);
+    const refreshed = await connections.get(actor, connectionId);
+    if (
+      refreshed.provider !== 'google_drive' ||
+      refreshed.status !== 'active' ||
+      !refreshed.localAccessEnabled ||
+      refreshed.scopes.length !== 1 ||
+      refreshed.scopes[0] !== DRIVE_FILE_SCOPE
+    )
+      throw new DocumentError('SOURCE_UNAVAILABLE');
     if (signal.aborted) throw new DocumentError('CANCELLED');
     return { epoch: grant.epoch, accessToken: grant.credentials.accessToken };
   };

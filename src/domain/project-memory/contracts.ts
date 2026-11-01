@@ -65,6 +65,12 @@ export const reviewSchema = z.strictObject({
   decisionId: z.uuid(),
   expectedProjectVersion: z.number().int().positive(),
   decision: z.enum(['accept', 'reject']),
+  replaces: z
+    .array(z.uuid())
+    .min(1)
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .optional(),
 });
 export type ReviewInput = z.infer<typeof reviewSchema>;
 export const reviewResultSchema = z.strictObject({

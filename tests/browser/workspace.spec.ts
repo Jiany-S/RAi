@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import type { FactProposal } from '../../src/domain/project-memory/contracts.js';
 
 test.beforeEach(async ({ request }) => {
   const reset = await request.post('/fixture/reset', {
@@ -121,6 +122,102 @@ async function login(page: Page, user = 'Alice') {
     page.getByRole('heading', { name: 'Projects', exact: true }),
   ).toBeVisible();
 }
+
+test('changed facts offer an unchecked replacement choice and submit only the chosen older fact', async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Connect / reconnect' })
+    .first()
+    .click();
+  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  const olderId = '00000000-0000-4000-8000-000000000042';
+  await page.route('**/workspace-api/projects/*/proposals', async (route) => {
+    const response = await route.fetch();
+    const rows: FactProposal[] = await response.json();
+    const aim = rows.find((row) => row.field === 'aims');
+    await route.fulfill({
+      response,
+      json: aim
+        ? [
+            ...rows,
+            {
+              ...aim,
+              id: olderId,
+              text: 'Earlier microscopy aim',
+              state: 'accepted',
+              available: false,
+            },
+          ]
+        : rows,
+    });
+  });
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await page.getByRole('button', { name: 'Open project' }).click();
+  await page
+    .getByRole('checkbox', { name: 'Select Synthetic research notes' })
+    .check();
+  await page.getByRole('button', { name: 'Extract suggestions' }).click();
+  const choice = page.getByRole('checkbox', {
+    name: 'Replace Earlier microscopy aim',
+  });
+  await expect(choice).not.toBeChecked();
+  await choice.check();
+  // UI intent only; the service/route/PostgreSQL tests exercise actual replacement.
+  await page.route('**/workspace-api/projects/*/reviews', (route) =>
+    route.fulfill({ status: 409, json: { code: 'VERSION_CONFLICT' } }),
+  );
+  const request = page.waitForRequest('**/workspace-api/projects/*/reviews');
+  await page
+    .locator('article.proposal')
+    .filter({ hasText: 'Map microscopy changes' })
+    .getByRole('button', { name: 'Accept fact' })
+    .click();
+  expect((await request).postDataJSON()).toMatchObject({
+    decision: 'accept',
+    replaces: [olderId],
+  });
+});
+
+test('an active Google source can be selected again when deselection reports it unavailable', async ({
+  page,
+}) => {
+  await login(page);
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Connect / reconnect' })
+    .first()
+    .click();
+  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await page.route('**/workspace-api/projects/*/documents', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({
+      response,
+      json: body.map((doc: { selected: boolean }) => ({
+        ...doc,
+        ...(!doc.selected ? { available: false } : {}),
+      })),
+    });
+  });
+  await page.getByRole('button', { name: 'Projects', exact: true }).click();
+  await page.getByRole('button', { name: 'Open project' }).click();
+  const select = page.getByRole('checkbox', {
+    name: 'Select Synthetic research notes',
+  });
+  const extract = page.getByRole('button', { name: 'Extract suggestions' });
+  await expect(select).toBeEnabled();
+  await select.check();
+  await expect(extract).toBeEnabled();
+  await select.uncheck();
+  await expect(extract).toBeDisabled();
+  await expect(select).not.toBeChecked();
+  await expect(select).toBeEnabled();
+  await select.check();
+  await expect(extract).toBeEnabled();
+});
 test('removing unavailable source-backed Context restores workflow access', async ({
   page,
 }) => {

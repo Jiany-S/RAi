@@ -126,6 +126,8 @@ export function createMemoryService(
     async review(context: RequestContext, input: unknown) {
       check(context);
       const request = parseMemory(reviewSchema, input);
+      if (request.decision !== 'accept' && request.replaces?.length)
+        throw new MemoryError('INVALID_INPUT');
       return repository.transaction(context, request.projectId, async (tx) => {
         const proposal = await tx.get(request.proposalId);
         if (
@@ -150,6 +152,31 @@ export function createMemoryService(
           throw new MemoryError('REVIEW_CONFLICT');
         let version = tx.project.version;
         if (request.decision === 'accept') {
+          const history = await tx.list();
+          const requested = new Set(request.replaces ?? []);
+          for (const id of requested) {
+            const previous = history.find((row) => row.id === id);
+            if (
+              !previous ||
+              previous.ownerId !== context.actor.subject ||
+              previous.projectId !== tx.project.id ||
+              previous.documentId !== proposal.documentId ||
+              previous.field !== proposal.field
+            )
+              throw new MemoryError('NOT_FOUND');
+            if (previous.state !== 'accepted' || sameSource(previous, doc))
+              throw new MemoryError('REVIEW_CONFLICT');
+          }
+          // Identical facts can move to the reviewed current source binding. A
+          // changed fact replaces older content only when the user names it.
+          const superseded = history.filter(
+            (row) =>
+              row.state === 'accepted' &&
+              row.documentId === proposal.documentId &&
+              row.field === proposal.field &&
+              !sameSource(row, doc) &&
+              (row.text === proposal.text || requested.has(row.id)),
+          );
           const {
             id: _id,
             ownerId: _owner,
@@ -165,6 +192,16 @@ export function createMemoryService(
           void _updated;
           const cloned = structuredClone(profile);
           const facts = cloned[proposal.field];
+          for (let index = facts.length - 1; index >= 0; index--)
+            if (
+              superseded.some(
+                (row) =>
+                  facts[index]!.source.kind === row.source.kind &&
+                  facts[index]!.text === row.text &&
+                  facts[index]!.source.reference === row.source.reference,
+              )
+            )
+              facts.splice(index, 1);
           if (
             !facts.some(
               (fact) =>
@@ -174,6 +211,8 @@ export function createMemoryService(
           )
             facts.push({ text: proposal.text, source: proposal.source });
           version = await tx.updateProfile(parseMemory(profileSchema, cloned));
+          for (const previous of superseded)
+            await tx.save({ ...previous, state: 'superseded' });
         }
         const state =
           request.decision === 'accept'

@@ -2,7 +2,80 @@ import { expect, it } from 'vitest';
 import { createWorkspaceFixture } from '../../src/workspace/fixture.js';
 import { registerWorkspaceRoutes } from '../../src/workspace/routes.js';
 import Fastify from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { hashMemory } from '../../src/domain/project-memory/extract.js';
+import type { FactProposal } from '../../src/domain/project-memory/contracts.js';
 const origin = 'http://127.0.0.1:4317';
+it('accepts an explicit stale-fact replacement through the strict workspace review route', async () => {
+  const f = await signedIn();
+  try {
+    const owner = '10000000-0000-4000-8000-000000000001';
+    const project = f.fixture.projects(owner)[0]!;
+    const document = f.fixture.documents(owner, project.id)[0]!;
+    await f.fixture.setDocument({
+      ...document,
+      selected: true,
+      available: true,
+    });
+    const base = '/workspace-api/projects/' + project.id;
+    const post = (path: string, payload: Record<string, unknown>) =>
+      f.app.inject({
+        method: 'POST',
+        url: base + path,
+        headers: f.headers,
+        payload,
+      });
+    const first = (
+      await post('/ingest', {
+        documentId: document.id,
+        expectedProjectVersion: 1,
+      })
+    ).json<{ proposals: FactProposal[] }>().proposals[0]!;
+    expect(
+      (
+        await post('/reviews', {
+          proposalId: first.id,
+          decisionId: randomUUID(),
+          expectedProjectVersion: 1,
+          decision: 'accept',
+        })
+      ).statusCode,
+    ).toBe(200);
+    const content = document.content.replace(
+      'Map microscopy changes',
+      'Measure updated microscopy',
+    );
+    await f.fixture.setDocument({
+      ...document,
+      selected: true,
+      available: true,
+      revision: 'r2',
+      content,
+      contentHash: hashMemory(content),
+    });
+    const next = (
+      await post('/ingest', {
+        documentId: document.id,
+        expectedProjectVersion: 2,
+      })
+    ).json<{ proposals: FactProposal[] }>().proposals[0]!;
+    const response = await post('/reviews', {
+      proposalId: next.id,
+      decisionId: randomUUID(),
+      expectedProjectVersion: 2,
+      decision: 'accept',
+      replaces: [first.id],
+    });
+    expect(response.statusCode).toBe(200);
+    expect(
+      f.fixture
+        .project(project.id)!
+        .aims.filter((fact) => fact.source.kind === 'document'),
+    ).toEqual([{ text: next.text, source: next.source }]);
+  } finally {
+    await f.app.close();
+  }
+});
 it('does not serialize accidental secret fields from an injected backend adapter', async () => {
   const f = await signedIn();
   try {

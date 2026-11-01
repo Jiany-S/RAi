@@ -196,7 +196,12 @@ function fixture() {
     get: vi.fn(async (actor, id) => {
       owned(actor);
       if (id !== connectionId) throw new DocumentError('NOT_FOUND');
-      return { provider: 'google_drive', scopes, localAccessEnabled: true };
+      return {
+        provider: 'google_drive',
+        status: 'active',
+        scopes,
+        localAccessEnabled: true,
+      };
     }),
     credential: vi.fn(async (actor) => {
       owned(actor);
@@ -305,6 +310,79 @@ describe('document service with real Google and extraction boundaries', () => {
       expect.any(AbortSignal),
     );
   });
+
+  it('refreshes an active expired grant before verifying a selected file', async () => {
+    const f = fixture();
+    let refreshed = false;
+    vi.mocked(f.connections.get).mockImplementation(async () => ({
+      provider: 'google_drive',
+      status: 'active',
+      scopes: [DRIVE_FILE_SCOPE],
+      localAccessEnabled: refreshed,
+    }));
+    vi.mocked(f.connections.credential).mockImplementation(async () => {
+      refreshed = true;
+      return {
+        credentials: { accessToken: 'synthetic-refreshed-token' },
+        epoch: 2,
+      };
+    });
+    f.enqueue(metadata());
+    await expect(
+      f.service.selectGoogle(owner, candidate, context()),
+    ).resolves.toMatchObject(selection);
+    expect(refreshed).toBe(true);
+    expect(f.repository.select).toHaveBeenCalledOnce();
+  });
+
+  it('does not refresh a revoked connection even if an adapter reports local access', async () => {
+    const f = fixture();
+    vi.mocked(f.connections.get).mockResolvedValue({
+      provider: 'google_drive',
+      status: 'revoked',
+      scopes: [DRIVE_FILE_SCOPE],
+      localAccessEnabled: true,
+    });
+    await expect(
+      f.service.selectGoogle(owner, candidate, context()),
+    ).rejects.toMatchObject({ code: 'permission_denied' });
+    expect(f.connections.credential).not.toHaveBeenCalled();
+    expect(f.fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each(['revoked', 'broader_scope', 'refresh_failure'])(
+    'rechecks authority after credential refresh (%s)',
+    async (failure) => {
+      const f = fixture();
+      let refreshed = false;
+      vi.mocked(f.connections.get).mockImplementation(async () => ({
+        provider: 'google_drive',
+        status: refreshed && failure === 'revoked' ? 'revoked' : 'active',
+        scopes:
+          refreshed && failure === 'broader_scope'
+            ? [
+                DRIVE_FILE_SCOPE,
+                'https://www.googleapis.com/auth/drive.readonly',
+              ]
+            : [DRIVE_FILE_SCOPE],
+        localAccessEnabled: refreshed,
+      }));
+      vi.mocked(f.connections.credential).mockImplementation(async () => {
+        if (failure === 'refresh_failure')
+          throw new Error('SYNTHETIC_REFRESH_FAILURE');
+        refreshed = true;
+        return {
+          credentials: { accessToken: 'synthetic-refreshed-token' },
+          epoch: 2,
+        };
+      });
+      await expect(
+        f.service.selectGoogle(owner, candidate, context()),
+      ).rejects.toMatchObject({ code: 'permission_denied' });
+      expect(f.fetcher).not.toHaveBeenCalled();
+      expect(f.repository.select).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([false, undefined])(
     'never persists candidate without isAppAuthorized=true (%s)',

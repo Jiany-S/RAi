@@ -13,6 +13,7 @@ import {
   type LockedSourceAuthority,
 } from '../../src/domain/project-memory/postgres.js';
 import { createMemoryService } from '../../src/domain/project-memory/service.js';
+import { hashMemory } from '../../src/domain/project-memory/extract.js';
 import { selectedDocumentSchema } from '../../src/domain/project-memory/contracts.js';
 import { memoryFixture } from '../helpers/memory.js';
 import { alice, bob, context, profile } from '../helpers/platform.js';
@@ -312,3 +313,85 @@ it('does not write after cancellation or an already-expired deadline', async () 
     )?.version,
   ).toBe(1);
 });
+
+it.each([false, true])(
+  'persists reviewed revision recovery and original decisions (changed=%s)',
+  async (changed) => {
+    const f = await setup();
+    const original = f.proposals[0]!;
+    await f.service.review(context(), f.request(original.id));
+    const content = changed
+      ? f.document.content.replace(
+          'Map microscopy changes',
+          'Measure new microscopy changes',
+        )
+      : f.document.content;
+    await database.pool.query(
+      'UPDATE test_selected_sources SET body=$2::jsonb WHERE id=$1',
+      [
+        f.document.id,
+        JSON.stringify({
+          ...f.document,
+          revision: 'r2',
+          content,
+          contentHash: hashMemory(content),
+        }),
+      ],
+    );
+    const next = (
+      await f.service.ingest(context(), {
+        projectId: f.project.id,
+        documentId: f.document.id,
+        expectedProjectVersion: 2,
+      })
+    ).proposals[0]!;
+    const request = {
+      ...f.request(next.id),
+      expectedProjectVersion: 2,
+      ...(changed ? { replaces: [original.id] } : {}),
+    };
+    await expect(
+      f.service.review(context(), { ...request, replaces: [randomUUID()] }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(
+      (
+        await database.pool.query(
+          'SELECT * FROM memory_decisions WHERE project_id=$1',
+          [f.project.id],
+        )
+      ).rowCount,
+    ).toBe(1);
+    await f.service.review(context(), request);
+    const fresh = createMemoryService(
+      createPostgresMemoryRepository(database.pool, authority),
+    );
+    const project = await createPostgresProjectRepository(database.db).get(
+      alice.subject,
+      f.project.id,
+    );
+    expect(
+      project!.aims.filter((fact) => fact.source.kind === 'document'),
+    ).toEqual([{ text: next.text, source: next.source }]);
+    await expect(
+      fresh.workflowProject(context(), project!),
+    ).resolves.toMatchObject({ version: 3 });
+    await expect(fresh.review(context(), request)).resolves.toMatchObject({
+      projectVersion: 3,
+    });
+    const history = await fresh.list(context(), { projectId: f.project.id });
+    expect(history.find((row) => row.id === original.id)).toMatchObject({
+      state: 'superseded',
+    });
+    expect(history.find((row) => row.id === next.id)).toMatchObject({
+      state: 'accepted',
+    });
+    expect(
+      (
+        await database.pool.query(
+          'SELECT * FROM memory_decisions WHERE project_id=$1',
+          [f.project.id],
+        )
+      ).rowCount,
+    ).toBe(2);
+  },
+);

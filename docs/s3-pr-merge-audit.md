@@ -28,6 +28,14 @@ review. Preserve the original discussions and author identities.
 
 ## Resolution evidence to review
 
+- The integration review also found revision recovery, expired-token refresh and
+  source reselection defects. Current acceptance now supersedes identical stale
+  bindings; replacing changed text requires the owner's explicit choice in the
+  workspace. Unit, workspace-route and PostgreSQL regressions cover recovery,
+  isolation, preserved decisions and invalid replacement rollback. Active Google
+  grants can refresh before the local-access check, with authority and exact
+  scope rechecked afterward. A browser regression covers selecting, deselecting
+  and reselecting a source whose deselected DTO reports it unavailable.
 - Reconnect/reaccept: `src/domain/project-memory/service.ts` binds current review
   authority to field, text and source reference. An explicit current acceptance
   recovers its own fact without reviving a different stale fact. The two targeted

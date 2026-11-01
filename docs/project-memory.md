@@ -23,6 +23,16 @@ cannot resurrect unchanged rejected content. Concurrent accepted updates advance
 once; remaining pending proposals become conflicting and need another explicit decision.
 Review, profile and decision writes share one transaction and roll back together.
 
+When an owner accepts an unchanged fact from the current source revision, the
+service replaces its stale profile binding and marks the older accepted proposal
+superseded while retaining both decisions. Changed text requires an explicit
+replacement choice: the review request may name up to 50 distinct old proposal
+IDs in `replaces`. Each must be an accepted stale fact from the same owned project,
+document and field. The workspace offers unchecked replacement choices; accepting
+without choosing them preserves the old facts and their workflow review guard.
+Replacement and the new acceptance commit atomically. Reject requests cannot
+replace facts, and a choice never revives unrelated stale source material.
+
 The PostgreSQL implementation uses parameterized owned predicates, project row locking,
 bounded reads and statement/lock deadlines. It requires a `LockedSourceAuthority` adapter
 that verifies and locks account/connection/selection/document authority in that same
