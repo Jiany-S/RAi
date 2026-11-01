@@ -1,5 +1,9 @@
 # RAi — AI Chief of Staff for Research
 
+[Sprint 3: connected research workspace plan](docs/sprint-3.md) targets October 26–November 15, 2026.
+It specifies managed identity, selected sources, browser onboarding and authenticated hosted MCP;
+these are planned deliverables, not verified integrations or a public launch.
+
 Collaborator Scout now has owned REST/MCP execution and durable run, step, ranking,
 response, presentation and feedback records. See [Scout platform](docs/scout-platform.md)
 for configuration and the disposable synthetic replay demonstration (`pnpm demo:rehearsal`).
