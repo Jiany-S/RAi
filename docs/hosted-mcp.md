@@ -2,9 +2,50 @@
 
 Implementation for #42, with shared delivery controls for #49. The integration branch
 has a deployed [HTTPS staging workspace](https://web-production-95553.up.railway.app/workspace)
-and private PostgreSQL. Health/readiness and the Auth0 login redirect are verified;
-human browser login and an authenticated ChatGPT connection remain acceptance gates.
-Remote MCP is disabled until its separate Auth0 resource/client setup is approved and tested.
+and private PostgreSQL. The user confirmed browser sign-in on October 31 and a
+successful authenticated ChatGPT project-list call on November 1. The connected
+RAi Staging plugin independently returned process status `ok` and an empty owned
+project list. Remote MCP is enabled for the separate approved OAuth client.
+This verifies one account's read path; two-user staged isolation, write operations,
+revocation/reconnect and the full connected-source journey remain acceptance gates.
+
+## Recorded staging acceptance
+
+At `2026-11-01T14:38:31Z`, Railway reported deployment
+`ed7668ef-5c0a-473d-b4c0-bacb86ac6ae3` successful. It reuses the tested image from
+`9ce9940394ecb9cbce0bb340f4d4c77cf89a0ec6`, with remote MCP enabled. The user
+completed ChatGPT setup manually in their existing Firefox session; Windows
+Firefox automation was unavailable because its URL safety policy was unsupported.
+The authenticated `rai_project_list` response was `{ "projects": [] }`, confirmed
+again through the connected RAi Staging plugin. No account identifiers, tokens,
+private documents or project contents are included in this evidence. Empty results
+are a successful query for this account, not proof of isolation against another
+account or ownership of a populated project.
+
+The separate Native client is third-party, uses public token authentication
+(`none`) and authorization code with S256 PKCE. Its exact ChatGPT-generated
+callback is allowlisted. Refresh-token and client-credentials grants are off.
+The API uses RS256, 300-second tokens, explicit consent and only `rai:read` and
+`rai:write`; its delegated grant is restricted to the approved client. Resource
+parameter compatibility is on; DCR and dynamic CIMD registration are off.
+With separate user approval, the Google sign-in connection was promoted to domain
+level. It is consequently available to future third-party clients registered in
+this tenant as well. Its only Google scopes remain `email` and `profile`, with no
+Drive/Gmail or offline access. New third-party registrations require a fresh
+access review; this configuration is not blanket approval for future clients.
+
+In ChatGPT's custom MCP form, choose the predefined/provided client, leave its
+secret and registration URL blank, select token authentication `none`, enable
+S256 PKCE and use `rai:read`/`rai:write` as default scopes. Base scopes are empty
+and OIDC is disabled for this tested setup. Copy the exact callback shown by that
+connection into Auth0; do not reuse a callback from another connection or add a
+wildcard. Public authorization metadata supplies the issuer, authorization and
+token endpoints. An authenticated tool call, not discovery alone, is required
+after any reconnection or configuration change.
+
+Source access remains off, sync is undeployed and paid inference is unconfigured.
+The local synthetic suites do not replace the outstanding live provider,
+multi-user, policy and human-review release gates.
 
 ## Runtime and OAuth contract
 

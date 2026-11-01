@@ -114,17 +114,17 @@ retention still need an approved operator policy; source access stays off until 
 
 ## Release gates and acceptance evidence
 
-| Gate                            | Evidence/status on this branch                                                                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Identity and connection core    | #51; local real Auth0 login observed earlier; two-user provider/browser staged tests still required                                                                |
-| Remote MCP                      | #57; JOSE, discovery, official-client HTTP, isolation and role tests; actual ChatGPT OAuth connection pending                                                      |
-| Source and memory integration   | Actual generated migrations and shared locked adapter; synthetic ZIP → proposals → explicit review → offline workflow → owned deletion covered                     |
-| Sync                            | Actual PostgreSQL/pg-boss duplicate/restart/lease/pause/quota/dead-letter and runtime-role tests; real Google sync pending                                         |
-| Workspace                       | Responsive fixture browser tests plus live-adapter/database HTTP tests; deployed browser/provider journey pending                                                  |
-| Hosting                         | HTTPS web and private PostgreSQL deployed in Amsterdam; /health and /ready passed. Separate staging Auth0 browser client configured. Real browser callback pending |
-| Independent review              | PRs remain open; CODEOWNERS names contributors; main branch protection API-verified October 30 (details below)                                                     |
-| Privacy and real data           | Consent, retention, backup expiry, model egress and approved accounts require team decisions; default source gate off                                              |
-| Eligible Overleaf and Microsoft | Live resource host/subscription or tenant approval absent; no simulated production success                                                                         |
+| Gate                            | Evidence/status on this branch                                                                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity and connection core    | #51; user confirmed real staging login opens Projects; two-user provider/browser staged tests still required                                       |
+| Remote MCP                      | #57; actual ChatGPT OAuth connection and authenticated empty project list confirmed November 1; staged write/revocation/two-user cases remain      |
+| Source and memory integration   | Actual generated migrations and shared locked adapter; synthetic ZIP → proposals → explicit review → offline workflow → owned deletion covered     |
+| Sync                            | Actual PostgreSQL/pg-boss duplicate/restart/lease/pause/quota/dead-letter and runtime-role tests; real Google sync pending                         |
+| Workspace                       | Responsive fixture browser tests plus live-adapter/database HTTP tests; real one-user login confirmed; complete connected-provider journey pending |
+| Hosting                         | HTTPS web and private PostgreSQL deployed in Amsterdam; /health and /ready passed. Separate staging Auth0 browser client and real login confirmed  |
+| Independent review              | PRs remain open; CODEOWNERS names contributors; main branch protection API-verified October 30 (details below)                                     |
+| Privacy and real data           | Consent, retention, backup expiry, model egress and approved accounts require team decisions; default source gate off                              |
+| Eligible Overleaf and Microsoft | Live resource host/subscription or tenant approval absent; no simulated production success                                                         |
 
 October 30 review-gate update: main protection was enabled and API-verified with
 strict GitHub Actions `validate`, at least one approval, code-owner reviews,
@@ -150,8 +150,21 @@ origin; localhost keeps its own application and credentials. This proves routing
 and readiness, not a completed human login. The private provisioning job completed
 all 11 migrations, queue initialization and three capability logins, then stopped;
 its provisioning variables were cleared. PostgreSQL has no public TCP proxy.
-The sync service remains undeployed, and source access and remote MCP remain off
-pending their respective configuration and acceptance gates.
+At that initial deployment, sync was undeployed and source access and remote MCP
+were off. Remote MCP was subsequently enabled after the user approved the scoped
+Auth0 setup; source access remains off and sync remains undeployed.
+
+November 1 MCP acceptance: the user completed the real ChatGPT connection and
+reported a successful project-list response with zero projects. The connected
+RAi Staging plugin independently returned liveness `ok` and `{ "projects": [] }`.
+At `2026-11-01T14:38:31Z`, Railway reported deployment
+`ed7668ef-5c0a-473d-b4c0-bacb86ac6ae3` successful, using the tested `9ce9940` image
+with the approved separate MCP client enabled. This confirms one account's
+authenticated read path. It does not verify a populated project, write scope,
+two-user staged isolation, staged revocation/reconnect or real provider access.
+See [the recorded OAuth configuration](hosted-mcp.md#recorded-staging-acceptance)
+for the exact boundaries and remaining gates. Issues #42/#49 and Sprint 3 remain
+open until their remaining criteria and independent review are satisfied.
 
 CI run [41093477854](https://github.com/Jiany-S/RAi/actions/runs/41093477854)
 passed static checks, offline suites, 120 PostgreSQL integration tests and seven
