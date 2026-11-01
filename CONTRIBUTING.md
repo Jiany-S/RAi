@@ -21,4 +21,5 @@ before submission. No course-specific disclosure policy has been supplied in thi
 Never commit private datasets or .env. Log only static messages and sanitized metadata, never raw
 inputs/prompts/provider errors/credentials. Evaluation changes need provenance/version/split,
 baseline/metrics/thresholds/budgets/commands; never tune on held-out cases or run paid AI in PR CI.
-CODEOWNERS is commented: set actual owners and branch protection before relying on enforcement.
+CODEOWNERS names the delivery reviewers. Main protection requires current CI, an approval,
+code-owner review and resolved conversations; automated tests do not replace those reviews.

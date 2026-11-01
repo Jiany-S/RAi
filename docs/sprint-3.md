@@ -6,6 +6,14 @@ This is a three-week student sprint and the final major platform-development spr
 scientific evaluation, optimization and training. This document specifies future work;
 initialization deploys no service and verifies no live integration.
 
+November 1 delivery ownership update, following Jad's review on #50: Jiany owns
+S3-08 core persistence, review/retrieval contracts and integration, with Amir owning
+the source/extraction boundary. Jad owns the frontend, visuals, browser/end-to-end
+tests and the UX portions of S3-09/S3-10. Existing commit authorship is preserved.
+Current implementation and staging evidence are in
+[the delivery runbook](s3-delivery-integration.md); the audit below records the
+initialization snapshot rather than current release acceptance.
+
 ## Audit and Sprint 2 reconciliation
 
 - All repository issues and open PRs were enumerated through GitHub. Planned Sprint 1
@@ -137,7 +145,7 @@ workflow, usage, run, presentation and feedback contracts. Actors never come fro
 | Browser session | Opaque high-entropy session handle in Secure, HttpOnly, SameSite cookie; server stores only a digest and owned expiry/revocation state. Rotate at login/privilege change, bounded idle/absolute expiry, logout invalidation. Provider code/tokens stay server-side. OIDC state/nonce and S256 PKCE bind callbacks; CSRF token and Origin checks protect state changes; exact callback/return allowlists prevent redirects.                                                                  | Jiany / S3-01                        |
 | Connection      | UUID, owner, provider/account identity, granted scopes, consent policy/version/time, status, credential key/version, expiry, refresh revision and revocation epoch. Status: pending, active, expired, reconnect_required, revoking, revoked, error. Credentials use authenticated encryption bound to owner/connection/provider; only the connector service decrypts. Serialize refresh with compare-and-swap; reject old credentials after reconnect. Safe DTOs exclude ciphertext/tokens. | Jiany / S3-02; Amir adapters         |
 | Document        | Owned connection + canonical provider item identity, selected project association, remote revision/etag/commit, content hash, MIME/path, extraction version/status, source observation/modified times, deletion marker. Composite ownership keys and unique owner/connection/item/revision prevent cross-user joins and duplicates. Selection is an explicit allowlist checked on every read/sync. Shortcuts and folder traversal cannot expand grants.                                     | Amir / S3-04–06; Jad consumes        |
-| Fact proposal   | Owned project/document/revision/locator, quoted source fact versus inferred conclusion, extractor/model/strategy versions, observed/source dates, expected profile version and state: proposed, accepted, rejected, superseded, conflicting. User review atomically updates an owned current profile; keep temporal history. Inaccessible/deleted sources are marked unavailable; derived content is excluded/quarantined until reviewed under the deletion policy.                         | Jad / S3-08                          |
+| Fact proposal   | Owned project/document/revision/locator, quoted source fact versus inferred conclusion, extractor/model/strategy versions, observed/source dates, expected profile version and state: proposed, accepted, rejected, superseded, conflicting. User review atomically updates an owned current profile; keep temporal history. Inaccessible/deleted sources are marked unavailable; derived content is excluded/quarantined until reviewed under the deletion policy.                         | Jiany / S3-08; Jad browser review    |
 | Sync job        | Owner/connection/selection IDs, revocation epoch, enabled consent, cursor/checkpoint, idempotency key, attempt/deadline/rate/budget ceilings and safe state: queued, running, succeeded, partial, paused, failed, cancelled. Payload contains references, never credentials/content. Worker reloads current authority before fetch and before commit; deletion/revocation wins races.                                                                                                       | Jiany / S3-09; Amir provider cursors |
 | MCP auth        | Trusted issuer/JWKS or approved introspection, canonical resource/audience, scope set, external subject mapped to the same internal UUID, token expiry and local account status checked per request. Never accept browser cookies or provider tokens as MCP authorization, nor forward MCP access tokens to providers. HTTP transport/session IDs do not establish identity.                                                                                                                | Jiany / S3-03                        |
 
@@ -173,7 +181,8 @@ callbacks or enabling wildcard redirects. Browser and MCP tokens have separate i
 ## Migration ownership and dependency order
 
 Jiany is the sole migration integrator, consistent with CONTRIBUTING. Amir owns provider DTOs,
-selection/provenance/cursors; Jad owns fact/review/retrieval DTOs and browser consumption.
+selection/provenance/cursors and bounded extraction; Jiany owns fact/review/retrieval
+DTOs and persistence integration. Jad owns browser consumption, visuals and journey tests.
 Proposed sequence after applied **0000–0004**: next migration for users/identities/sessions;
 then connections/consent/credentials; then document selections/versions/sync state; then proposed
 facts/review history/retrieval support as justified. Reserve actual numbers only with Jiany on
@@ -213,7 +222,7 @@ can land before #48's scheduler integration, avoiding a circular connector/sync 
 | [S3-05 / #44](https://github.com/Jiany-S/RAi/issues/44) | @AmzBG            | P0       | #40, #41                                         |
 | [S3-06 / #45](https://github.com/Jiany-S/RAi/issues/45) | @AmzBG            | P1       | #40, #41, #43; #48 for sync                      |
 | [S3-07 / #46](https://github.com/Jiany-S/RAi/issues/46) | @Jadjnm           | P0       | #40, #41, #42, #43, #44, #47, #48                |
-| [S3-08 / #47](https://github.com/Jiany-S/RAi/issues/47) | @Jadjnm           | P0       | #40, #41, #43 or #44                             |
+| [S3-08 / #47](https://github.com/Jiany-S/RAi/issues/47) | @Jiany-S          | P0       | #40, #41, #43 or #44                             |
 | [S3-09 / #48](https://github.com/Jiany-S/RAi/issues/48) | @Jiany-S          | P0       | #41, working provider, #47 invalidation contract |
 | [S3-10 / #49](https://github.com/Jiany-S/RAi/issues/49) | @Jiany-S          | P0       | #40–#44, #46–#48; #45 only if enabled            |
 
@@ -428,7 +437,9 @@ display/feedback semantics and no review-secret exposure; actual staging journey
 
 ### S3-08: Source-backed ingestion, reviewed facts and project memory
 
-Owner: **Jad — @Jadjnm**. Priority: **P0**. Issue: [S3-08 / #47](https://github.com/Jiany-S/RAi/issues/47).
+Owner: **Jiany — @Jiany-S** for core storage, review/retrieval contracts and integration;
+Amir owns source/extraction, and Jad owns browser review/display and journey tests.
+Priority: **P0**. Issue: [S3-08 / #47](https://github.com/Jiany-S/RAi/issues/47).
 Dependencies: S3-01/02 ownership and S3-04 or S3-05 approved source contract; extraction/review mocks start early.
 
 Technical specification and deliverables:
