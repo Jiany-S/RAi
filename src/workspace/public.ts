@@ -69,12 +69,20 @@ const fixtureRun = z.strictObject({
     .optional(),
   verifiedOutcomes: z.literal(0).optional(),
 });
+/** Radar in the explicit live fixture: real retrieval output, labelled live or recorded. */
+const liveRadarRun = workflowOutputs.radar.extend({
+  mode: z.enum(['live', 'recorded']),
+  durable: z.literal(false),
+  status: z.enum(['complete', 'partial']),
+  summary: z.string().max(1000),
+});
 /** Runtime allowlists prevent an adapter's accidental credential fields reaching the client. */
 export function workspaceResponseSchema(
   path: string,
   method: string,
   mode: 'live' | 'fixture',
   kind: unknown,
+  liveRadar = false,
 ): z.ZodType {
   if (path === '/session')
     return z.strictObject({
@@ -111,7 +119,9 @@ export function workspaceResponseSchema(
       .max(20);
   if (path === '/projects/:projectId/run/:kind')
     return mode === 'fixture'
-      ? fixtureRun
+      ? liveRadar && kind === 'radar'
+        ? liveRadarRun
+        : fixtureRun
       : kind === 'radar'
         ? workflowOutputs.radar
         : kind === 'scout'

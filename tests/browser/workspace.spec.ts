@@ -382,43 +382,49 @@ test('two browser contexts cannot read another user’s projects and logout clea
     await b.close();
   }
 });
-test('mobile navigation, valid project creation and deletion are usable with keyboard', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await login(page);
-  await page
-    .getByRole('textbox', { name: 'Project title' })
-    .fill('Mobile fixture project');
-  await page
-    .getByRole('textbox', { name: 'Aims — one per line' })
-    .fill('Track cells');
-  await page
-    .getByRole('textbox', { name: 'Methods — one per line' })
-    .fill('Microscopy');
-  await page
-    .getByRole('textbox', { name: 'Keywords — one per line' })
-    .fill('cells');
-  await page.getByRole('button', { name: 'Create project' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(
-    page.getByRole('heading', { name: 'Mobile fixture project', exact: true }),
-  ).toBeVisible();
-  await page.screenshot({
-    path: 'results/workspace-mobile.png',
-    fullPage: true,
+test.describe('mobile viewport', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('mobile navigation, valid project creation and deletion are usable with keyboard', async ({
+    page,
+  }) => {
+    await login(page);
+    await page
+      .getByRole('textbox', { name: 'Project title' })
+      .fill('Mobile fixture project');
+    await page
+      .getByRole('textbox', { name: 'Aims — one per line' })
+      .fill('Track cells');
+    await page
+      .getByRole('textbox', { name: 'Methods — one per line' })
+      .fill('Microscopy');
+    await page
+      .getByRole('textbox', { name: 'Keywords — one per line' })
+      .fill('cells');
+    await page.getByRole('button', { name: 'Create project' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('heading', {
+        name: 'Mobile fixture project',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: 'results/workspace-mobile.png',
+      fullPage: true,
+    });
+    await page.getByText('Delete project', { exact: true }).click();
+    await page
+      .getByRole('textbox', { name: 'Type DELETE to confirm' })
+      .fill('DELETE');
+    await page.getByRole('button', { name: 'Delete this project' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Projects', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Mobile fixture project' }),
+    ).toHaveCount(0);
   });
-  await page.getByText('Delete project', { exact: true }).click();
-  await page
-    .getByRole('textbox', { name: 'Type DELETE to confirm' })
-    .fill('DELETE');
-  await page.getByRole('button', { name: 'Delete this project' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Mobile fixture project' }),
-  ).toHaveCount(0);
 });
 test('source instructions stay text and disconnect blocks derived context and workflows', async ({
   page,

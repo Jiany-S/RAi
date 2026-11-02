@@ -47,7 +47,9 @@
     "identity:adopt": "tsx --env-file=.env.auth src/cli/adopt-legacy-owner.ts",
     "staging:check": "node scripts/check-staging.mjs",
     "demo:workspace": "node dist/workspace/fixture-main.js --fixture",
-    "test:browser": "playwright test",
+    "demo:workspace:live": "node dist/workspace/fixture-main.js --fixture --live-radar",
+    "test:browser": "playwright test --project=chromium",
+    "test:browser:all": "playwright test",
     "sync:init": "node --env-file=.env dist/sync/main.js --initialize",
     "sync:start": "node dist/sync/main.js"
   },

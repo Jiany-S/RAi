@@ -91,7 +91,11 @@ export function registerWorkspaceRoutes<L extends FastifyBaseLogger>(
     });
   app.get('/workspace-api/bootstrap', async (_request, reply) => {
     reply.header('cache-control', 'no-store');
-    return { mode: backend.mode, loginPath: backend.loginPath };
+    return {
+      mode: backend.mode,
+      loginPath: backend.loginPath,
+      ...(backend.liveRadar ? { liveRadar: true } : {}),
+    };
   });
   const definitions = [
     ['GET', '/session'],
@@ -124,6 +128,7 @@ export function registerWorkspaceRoutes<L extends FastifyBaseLogger>(
           method,
           backend.mode,
           (request.params as Record<string, unknown>)?.kind,
+          backend.liveRadar === true,
         ).safeParse(payload);
         if (!result.success) {
           reply.code(502);

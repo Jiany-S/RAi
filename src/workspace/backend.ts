@@ -47,6 +47,8 @@ export interface DocumentView {
 /** Required production adapters: no development bearer token or fixture fallback. */
 export interface WorkspaceBackend {
   mode: 'fixture' | 'live';
+  /** True only in the explicit live-Radar fixture, where Radar makes a real public paper search. */
+  liveRadar?: boolean;
   loginPath: string | null;
   session(
     cookie: string | undefined,

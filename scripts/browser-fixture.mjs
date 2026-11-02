@@ -7,9 +7,11 @@ const env = Object.fromEntries(
     ),
   ),
 );
+// Optional: `node scripts/browser-fixture.mjs 4318 --live-radar` starts the live-Radar demo fixture.
+const [port = '4317', ...flags] = process.argv.slice(2);
 const child = spawn(
   process.execPath,
-  ['dist/workspace/fixture-main.js', '--fixture', '4317'],
+  ['dist/workspace/fixture-main.js', '--fixture', port, ...flags],
   { env: { ...env, NODE_ENV: 'test' }, stdio: 'inherit', windowsHide: true },
 );
 for (const signal of ['SIGINT', 'SIGTERM'])

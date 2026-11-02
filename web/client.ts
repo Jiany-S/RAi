@@ -15,8 +15,9 @@ type Proposal = FactProposal & { available: boolean };
 const root = document.querySelector<HTMLDivElement>('#app')!;
 let session: Session | undefined,
   mode = 'live',
+  liveRadar = false,
   loginPath: string | null = null;
-let page: 'projects' | 'connections' | 'chatgpt' = 'projects',
+let page: 'projects' | 'connections' | 'chatgpt' | 'evaluation' = 'projects',
   project: Project | undefined,
   projects: Project[] = [],
   connections: ConnectionView[] = [],
@@ -193,6 +194,7 @@ function shell() {
     ['projects', 'Projects'],
     ['connections', 'Connections'],
     ['chatgpt', 'ChatGPT setup'],
+    ...(liveRadar ? ([['evaluation', 'Evaluation']] as const) : []),
   ] as const) {
     const b = button(
       label,
@@ -258,7 +260,9 @@ function shell() {
   if (mode === 'fixture') {
     const banner = element(
       'div',
-      'LOCAL FIXTURE · Fictional users and documents. Connections, jobs and workflow outputs are simulated. Nothing is synced, sent or persisted to a real account.',
+      liveRadar
+        ? 'Live research data. Papers from Research Radar are real and come from OpenAlex. Users, projects and documents are fictional, and nothing is saved or sent.'
+        : 'Local fixture. Fictional users and documents. Connections, jobs and workflow outputs are simulated. Nothing is synced, sent or persisted to a real account.',
       'fixture-banner',
     );
     main.append(banner);
@@ -273,13 +277,15 @@ function shell() {
   return main;
 }
 function heading(main: HTMLElement, title: string, description: string) {
-  main.append(
-    element('p', 'RESEARCH WORKSPACE', 'eyebrow'),
-    element('h1', title),
-    element('p', description, 'lead'),
-  );
+  main.append(element('h1', title), element('p', description, 'lead'));
 }
-function signedOut(main: HTMLElement) {
+function signedOut(page: HTMLElement) {
+  const main = element('div', undefined, 'landing-copy');
+  const art = element('div', undefined, 'field-view');
+  art.setAttribute('aria-hidden', 'true');
+  const landing = element('div', undefined, 'landing');
+  landing.append(main, art);
+  page.append(landing);
   heading(
     main,
     'Make room for your research.',
@@ -407,24 +413,63 @@ function projectList(main: HTMLElement) {
     'Projects',
     'A focused workspace for your questions, sources and next decisions.',
   );
+  const attention = connections.filter((c) =>
+      ['expired', 'reconnect_required', 'error'].includes(c.status),
+    ).length,
+    connected = connections.filter((c) => c.status === 'active').length;
+  const plural = (n: number, one: string) =>
+    n + ' ' + one + (n === 1 ? '' : 's');
+  if (projects.length) {
+    const summary = element('ul', undefined, 'summary-row');
+    const stat = (value: number, one: string, many: string, badge?: string) => {
+      const item = element('li', undefined, 'summary-item');
+      item.append(
+        element('span', String(value), 'summary-value'),
+        element('span', value === 1 ? one : many, 'summary-label'),
+      );
+      if (badge) item.append(element('span', badge, 'badge badge-warn'));
+      summary.append(item);
+    };
+    stat(projects.length, 'project', 'projects');
+    stat(connected, 'source connected', 'sources connected');
+    stat(
+      attention,
+      'source unavailable',
+      'sources unavailable',
+      attention ? 'Needs reconnecting' : undefined,
+    );
+    main.append(summary);
+  }
   const grid = element('div', undefined, 'project-grid');
   for (const p of projects) {
-    const card = element('article', undefined, 'card');
-    card.append(
-      element('p', 'PROJECT · VERSION ' + p.version, 'eyebrow'),
-      element('h2', p.title),
-      element('p', p.aims[0]?.text ?? '', 'muted'),
-      button(
-        'Open project',
-        () => {
-          resetView();
-          project = p;
-          render();
-          void perform(reload);
-        },
-        'button primary',
-      ),
+    const card = element('article', undefined, 'card project-card');
+    const open = () => {
+      resetView();
+      project = p;
+      render();
+      void perform(reload);
+    };
+    const keywords = p.keywords
+      .slice(0, 3)
+      .map((k) => k.text)
+      .join(', ');
+    const counts = element('div', undefined, 'badge-row');
+    counts.append(
+      element('span', plural(p.aims.length, 'aim'), 'badge'),
+      element('span', plural(p.methods.length, 'method'), 'badge'),
+      element('span', plural(p.keywords.length, 'keyword'), 'badge'),
     );
+    card.append(
+      element('h2', p.title),
+      element('p', 'Version ' + p.version, 'card-version'),
+      element('p', p.aims[0]?.text ?? 'No aims recorded yet.', 'muted'),
+    );
+    if (keywords)
+      card.append(element('p', 'Keywords: ' + keywords, 'card-keywords'));
+    card.append(counts, button('Open project', open, 'button primary'));
+    card.addEventListener('click', (event) => {
+      if (!(event.target as HTMLElement).closest('button, a, input')) open();
+    });
     grid.append(card);
   }
   main.append(grid);
@@ -553,7 +598,11 @@ function projectView(main: HTMLElement) {
       void perform(reload);
     }),
   );
-  const overview = element('section', undefined, 'card');
+  const workspace = element('div', undefined, 'project-workspace'),
+    mainCol = element('div', undefined, 'project-main'),
+    asideCol = element('div', undefined, 'project-aside');
+  const overview = element('section', undefined, 'card quiet');
+  overview.id = 'project-profile';
   overview.append(element('h2', 'Project profile'));
   for (const key of ['aims', 'methods', 'keywords', 'context'] as const) {
     overview.append(element('h3', key[0]!.toUpperCase() + key.slice(1)));
@@ -561,8 +610,9 @@ function projectView(main: HTMLElement) {
     for (const fact of p[key]) list.append(element('li', fact.text));
     overview.append(list);
   }
-  main.append(overview);
+  asideCol.append(overview);
   const sources = element('section', undefined, 'card');
+  sources.id = 'project-sources';
   sources.append(
     element('h2', 'Selected sources'),
     element(
@@ -629,8 +679,9 @@ function projectView(main: HTMLElement) {
     sources.append(row);
   }
   if (mode !== 'fixture') sourceImport(sources, p);
-  main.append(sources);
-  const review = element('section', undefined, 'card');
+  mainCol.append(sources);
+  const review = element('section', undefined, 'card lead-panel');
+  review.id = 'project-review';
   review.append(
     element('h2', 'Review suggested facts'),
     element(
@@ -725,9 +776,10 @@ function projectView(main: HTMLElement) {
     }
     review.append(card);
   }
-  main.append(review);
-  const memory = element('section', undefined, 'card'),
+  mainCol.append(review);
+  const memory = element('section', undefined, 'card quiet'),
     search = element('form');
+  memory.id = 'project-memory';
   memory.append(element('h2', 'Reviewed project memory'));
   const query = field('Search accepted, available facts');
   const searchButton = element('button', 'Search memory', 'button secondary');
@@ -750,12 +802,14 @@ function projectView(main: HTMLElement) {
     });
   });
   memory.append(search, found);
-  main.append(memory);
-  workflowPanel(main, p);
+  asideCol.append(memory);
+  workflowPanel(mainCol, p);
+  const manage = element('div', undefined, 'project-manage');
+  manage.id = 'project-manage';
   const edit = element('details');
   edit.append(element('summary', 'Edit project profile'));
   profileForm(edit, p);
-  main.append(edit);
+  manage.append(edit);
   const danger = element('details', undefined, 'card danger');
   danger.append(element('summary', 'Delete project'));
   const confirm = field('Type DELETE to confirm');
@@ -778,7 +832,82 @@ function projectView(main: HTMLElement) {
         }),
     ),
   );
-  main.append(danger);
+  manage.append(danger);
+  asideCol.append(manage);
+  workspace.append(mainCol, asideCol);
+  main.append(projectSummary(p), projectSections(), workspace);
+}
+function projectSummary(p: Project) {
+  const strip = element('ul', undefined, 'glance');
+  strip.setAttribute('aria-label', 'Project summary');
+  const add = (count: number, text: string, attention = false) => {
+    const item = element('li', undefined, attention ? 'attention' : '');
+    item.append(
+      element('strong', String(count)),
+      document.createTextNode(' ' + text),
+    );
+    strip.append(item);
+  };
+  add(
+    documents.filter((d) => d.selected).length,
+    'of ' + documents.length + ' sources selected',
+  );
+  const waiting = proposals.filter(
+    (x) => x.available && ['proposed', 'conflicting'].includes(x.state),
+  ).length;
+  add(
+    waiting,
+    waiting === 1 ? 'suggestion to review' : 'suggestions to review',
+    waiting > 0,
+  );
+  add(
+    proposals.filter((x) => x.state === 'accepted').length,
+    'accepted in project memory',
+  );
+  add(
+    p.aims.length + p.methods.length + p.keywords.length + p.context.length,
+    'profile facts',
+  );
+  const missing = documents.filter((d) => !d.available).length;
+  if (missing)
+    add(
+      missing,
+      missing === 1 ? 'source unavailable' : 'sources unavailable',
+      true,
+    );
+  return strip;
+}
+function projectSections() {
+  const nav = element('nav', undefined, 'section-nav');
+  nav.setAttribute('aria-label', 'Project sections');
+  const list = element('ul');
+  for (const [id, label] of [
+    ['project-sources', 'Sources'],
+    ['project-review', 'Review'],
+    ['project-workflows', 'Workflows'],
+    ['project-profile', 'Profile'],
+    ['project-memory', 'Memory'],
+    ['project-manage', 'Manage project'],
+  ] as const) {
+    const item = element('li'),
+      link = element('a', label);
+    link.href = '#' + id;
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = document.getElementById(id);
+      if (!target) return;
+      target.scrollIntoView({ block: 'start' });
+      const focusable = target.querySelector<HTMLElement>('h2, summary');
+      if (focusable) {
+        focusable.tabIndex = -1;
+        focusable.focus({ preventScroll: true });
+      }
+    });
+    item.append(link);
+    list.append(item);
+  }
+  nav.append(list);
+  return nav;
 }
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -798,7 +927,9 @@ function resultCards(output: HTMLElement, data: Record<string, unknown>) {
       ? 'Simulated result'
       : data.mode === 'live'
         ? 'Live provider evidence'
-        : 'Offline evidence';
+        : data.mode === 'recorded'
+          ? 'Recorded live evidence'
+          : 'Offline evidence';
   output.append(
     element('p', modeLabel + ' · ' + readable(data.status), 'badge'),
   );
@@ -838,8 +969,32 @@ function resultCards(output: HTMLElement, data: Record<string, unknown>) {
           'Recommendation',
       ),
     );
+    const byline = [
+      Array.isArray(paper.authors)
+        ? paper.authors
+            .slice(0, 3)
+            .map((a) => readable(a))
+            .filter(Boolean)
+            .join(', ') + (paper.authors.length > 3 ? ' et al.' : '')
+        : '',
+      typeof paper.year === 'number' ? String(paper.year) : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    if (byline) card.append(element('p', byline, 'muted'));
     const explanation = readable(item.explanation);
-    if (explanation) card.append(element('p', explanation));
+    if (explanation)
+      card.append(element('p', 'Why this was suggested: ' + explanation));
+    if (typeof item.score === 'number')
+      card.append(element('p', 'Match score: ' + item.score, 'muted'));
+    if (Array.isArray(item.evidence) && item.evidence.length) {
+      const refs = item.evidence
+        .slice(0, 5)
+        .map((e) => readable(record(e).reference))
+        .filter(Boolean);
+      if (refs.length)
+        card.append(element('small', 'Evidence: ' + refs.join(', ')));
+    }
     const fit = readable(item.fit) || readable(record(item.fit).class);
     if (fit) card.append(element('p', 'Assessed fit: ' + fit));
     if (Array.isArray(item.uncertainty))
@@ -916,6 +1071,7 @@ function resultCards(output: HTMLElement, data: Record<string, unknown>) {
 }
 function workflowPanel(main: HTMLElement, p: Project) {
   const panel = element('section', undefined, 'card');
+  panel.id = 'project-workflows';
   panel.append(
     element('h2', 'Research workflows'),
     element(
@@ -954,8 +1110,19 @@ function workflowPanel(main: HTMLElement, p: Project) {
               },
             );
             if (epoch !== generation) return;
-            output.replaceChildren(element('h3', kind + ' results'));
+            const resultsHeading = element(
+              'h3',
+              (kind === 'radar'
+                ? 'Research Radar'
+                : kind === 'inbox'
+                  ? 'Academic Inbox'
+                  : 'Collaborator Scout') + ' results',
+            );
+            resultsHeading.tabIndex = -1;
+            output.replaceChildren(resultsHeading);
             resultCards(output, data);
+            resultsHeading.scrollIntoView({ block: 'start' });
+            resultsHeading.focus({ preventScroll: true });
             if (
               kind === 'scout' &&
               typeof data.runId === 'string' &&
@@ -1139,6 +1306,81 @@ function chatgptPage(main: HTMLElement) {
   );
   main.append(card);
 }
+/**
+ * Figures from docs/scifact-results.md (frozen protocol, executed 2026-10-24). Shown only in the
+ * live-Radar demo. Update this table from that document, never from a new run, so the page stays
+ * a faithful copy of the reviewed record.
+ */
+const evaluationRows = [
+  ['Development', 'Keyword baseline', '0.3761', '0.1500', '0.5000', '4 of 8'],
+  ['Development', 'BM25', '0.4959', '0.1500', '0.5000', '4 of 8'],
+  ['Validation', 'Keyword baseline', '0.7500', '0.1500', '0.7500', '6 of 8'],
+  ['Validation', 'BM25', '0.7500', '0.1500', '0.7500', '6 of 8'],
+] as const;
+function evaluationPage(main: HTMLElement) {
+  heading(
+    main,
+    'How well does Research Radar rank papers?',
+    'A small frozen test, reported as it was measured, including what it cannot show.',
+  );
+  const card = element('section', undefined, 'card');
+  card.append(
+    element('h2', 'Ranking results on the SciFact pilot'),
+    element(
+      'p',
+      'Each split has eight scientific claims. The keyword method Radar uses and a second method (BM25) each ranked a fixed pool of 5,183 papers, and the top five were scored against the known supporting or refuting papers.',
+      'muted',
+    ),
+  );
+  const table = element('table', undefined, 'data-table');
+  table.append(
+    element(
+      'caption',
+      'Ranking quality at the top five results, all eight claims per split',
+    ),
+  );
+  const head = element('tr');
+  for (const label of [
+    'Split',
+    'Method',
+    'nDCG@5',
+    'Precision@5',
+    'Recall@5',
+    'Claims with known evidence',
+  ]) {
+    const th = element('th', label);
+    th.scope = 'col';
+    head.append(th);
+  }
+  const thead = element('thead');
+  thead.append(head);
+  const body = element('tbody');
+  for (const row of evaluationRows) {
+    const tr = element('tr');
+    row.forEach((value, i) => {
+      const cell = element(i < 2 ? 'th' : 'td', value);
+      if (i < 2) cell.scope = 'row';
+      tr.append(cell);
+    });
+    body.append(tr);
+  }
+  table.append(thead, body);
+  card.append(table);
+  main.append(card);
+  const limits = element('section', undefined, 'card quiet');
+  limits.append(
+    element('h2', 'What this does and does not show'),
+    element(
+      'p',
+      'BM25 ranks better on the development claims and ties on validation. With eight claims per split, this cannot establish general relevance or how inspiring a recommendation is.',
+    ),
+    element(
+      'p',
+      'A paper without a label is not known to be irrelevant, and six of the sixteen claims have no recorded evidence at all, so they count as zero. No settings were tuned after the validation run. The live demo uses the keyword baseline.',
+    ),
+  );
+  main.append(limits);
+}
 function render() {
   const main = shell();
   if (!session) {
@@ -1147,6 +1389,7 @@ function render() {
   }
   if (page === 'connections') connectionPage(main);
   else if (page === 'chatgpt') chatgptPage(main);
+  else if (page === 'evaluation') evaluationPage(main);
   else if (project) projectView(main);
   else projectList(main);
 }
@@ -1158,10 +1401,13 @@ async function startSession() {
 }
 async function boot() {
   try {
-    const bootstrap = await api<{ mode: string; loginPath: string | null }>(
-      '/bootstrap',
-    );
+    const bootstrap = await api<{
+      mode: string;
+      loginPath: string | null;
+      liveRadar?: boolean;
+    }>('/bootstrap');
     mode = bootstrap.mode;
+    liveRadar = bootstrap.liveRadar === true;
     loginPath = bootstrap.loginPath;
     await startSession();
   } catch {

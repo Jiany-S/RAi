@@ -19,6 +19,10 @@ import {
   hashRecord,
 } from '../scout/contracts.js';
 import { z } from 'zod';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { PaperProvider } from '../connectors/papers.js';
+import { createRadarWorkflow } from '../workflows/research-radar/workflow.js';
 import type {
   ConnectionView,
   WorkspaceBackend,
@@ -30,21 +34,38 @@ const users = {
   alice: '10000000-0000-4000-8000-000000000001',
   bob: '10000000-0000-4000-8000-000000000002',
 } as const;
+export interface LiveRadarOptions {
+  /** The only outside request this mode makes: a read-only public paper search. */
+  provider: PaperProvider;
+  /** Where the last successful live result is kept so a failed search can show a recorded one. */
+  cachePath?: string;
+}
 /** Loopback-only fixture harness; never imported by main/composition or used as auth fallback. */
-export function createWorkspaceFixture(origin: string, assetsRoot?: URL) {
+export function createWorkspaceFixture(
+  origin: string,
+  assetsRoot?: URL,
+  options: { liveRadar?: LiveRadarOptions } = {},
+) {
   if (!['127.0.0.1', 'localhost'].includes(new URL(origin).hostname))
     throw new Error('FIXTURE_LOOPBACK_REQUIRED');
   const now = () => new Date().toISOString();
+  const liveProfile = options.liveRadar !== undefined;
   const seed = (ownerId: string, name: string): Project => ({
     id: randomUUID(),
     ownerId,
     version: 1,
     createdAt: now(),
     updatedAt: now(),
-    title: name + ' microscopy study',
+    title:
+      liveProfile && name === 'Alice'
+        ? 'RAG faithfulness study'
+        : name + ' microscopy study',
     aims: [
       {
-        text: 'Understand cell morphology',
+        text:
+          liveProfile && name === 'Alice'
+            ? 'Measure how faithful retrieval-augmented answers are to their sources'
+            : 'Understand cell morphology',
         source: {
           kind: 'fixture',
           reference: 'synthetic:aim',
@@ -54,7 +75,7 @@ export function createWorkspaceFixture(origin: string, assetsRoot?: URL) {
     ],
     methods: [
       {
-        text: 'Microscopy',
+        text: liveProfile && name === 'Alice' ? 'evaluation' : 'Microscopy',
         source: {
           kind: 'fixture',
           reference: 'synthetic:method',
@@ -62,16 +83,17 @@ export function createWorkspaceFixture(origin: string, assetsRoot?: URL) {
         },
       },
     ],
-    keywords: [
-      {
-        text: 'cells',
-        source: {
-          kind: 'fixture',
-          reference: 'synthetic:keyword',
-          recordedAt: now(),
-        },
+    keywords: (liveProfile && name === 'Alice'
+      ? ['RAG faithfulness', 'citation faithfulness', 'attribution']
+      : ['cells']
+    ).map((text) => ({
+      text,
+      source: {
+        kind: 'fixture' as const,
+        reference: 'synthetic:keyword',
+        recordedAt: now(),
       },
-    ],
+    })),
     context: [],
   });
   const projects = [seed(users.alice, 'Alice'), seed(users.bob, 'Bob')];
@@ -128,8 +150,19 @@ export function createWorkspaceFixture(origin: string, assetsRoot?: URL) {
   >();
   const exposures = new Map<string, string>(),
     events = new Map<string, string>();
+  const liveRadar = options.liveRadar;
+  const radar = liveRadar
+    ? createRadarWorkflow({
+        live: liveRadar.provider,
+        offline: {
+          mode: 'offline',
+          search: () => Promise.reject(new MemoryError('INVALID_INPUT')),
+        },
+      })
+    : undefined;
   const backend: WorkspaceBackend = {
     mode: 'fixture',
+    liveRadar: liveRadar !== undefined,
     loginPath: null,
     memory,
     async session(cookie) {
@@ -248,6 +281,51 @@ export function createWorkspaceFixture(origin: string, assetsRoot?: URL) {
         throw new MemoryError('VERSION_CONFLICT');
       if (kind === 'inbox' && (!input.eml || !input.authorized))
         throw new MemoryError('INVALID_INPUT');
+      if (kind === 'radar' && radar && liveRadar) {
+        const recorded = () => {
+          try {
+            const saved = JSON.parse(
+              readFileSync(liveRadar.cachePath ?? '', 'utf8'),
+            ) as { recordedAt: string; output: Record<string, unknown> };
+            return saved;
+          } catch {
+            return undefined;
+          }
+        };
+        try {
+          const output = await radar(ctx, p, {
+            projectId: id,
+            mode: 'live',
+            limit: 5,
+          });
+          const result = {
+            ...output,
+            durable: false,
+            status: output.retrieval?.status ?? 'complete',
+            summary:
+              'Real papers retrieved live from OpenAlex and ranked by a keyword baseline. The user and project profile are synthetic.',
+          };
+          if (liveRadar.cachePath) {
+            mkdirSync(dirname(liveRadar.cachePath), { recursive: true });
+            writeFileSync(
+              liveRadar.cachePath,
+              JSON.stringify({ recordedAt: now(), output: result }),
+            );
+          }
+          return result;
+        } catch (error) {
+          const saved = recorded();
+          if (!saved) throw error;
+          return {
+            ...saved.output,
+            mode: 'recorded',
+            summary:
+              'The live search failed, so this is the last successful live result, recorded at ' +
+              saved.recordedAt +
+              '.',
+          };
+        }
+      }
       if (kind !== 'scout')
         return {
           mode: 'synthetic_fixture',
