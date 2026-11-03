@@ -1,7 +1,8 @@
 # Research redirection: discovery and feasibility proposal
 
 Status: **proposed, planning only; no research contribution or implementation approved**.
-Prepared November 2, 2026 (Asia/Beirut). Scope issue: [RD-01 #59](https://github.com/Jiany-S/RAi/issues/59).
+Prepared November 2; substantively reviewed November 4, 2026 (Asia/Beirut).
+Scope issue: [RD-01 #59](https://github.com/Jiany-S/RAi/issues/59).
 Milestone: [Research Redirection — Discovery & Feasibility](https://github.com/Jiany-S/RAi/milestone/4).
 
 ## 1. Decision context and evidence boundary
@@ -25,9 +26,12 @@ owners and reviews remain untouched. See the separate
 | Hypotheses                         | Project constraints, maintained history and explicit verification may improve worthwhile leads, evidence quality or review effort. None has comparative RAi evidence.                                                      |
 | Unresolved                         | Real professor demand, eligible historical-case yield, defensible labels, residual leakage, model pretraining exposure, deployment costs and benefit over a strong baseline.                                               |
 
-No expert annotations, professor interviews, hidden-section audits, new model
-comparisons or historical method-difference experiments were performed in this
-planning pass. Public metadata reconnaissance below is not a benchmark result.
+The November 4 contribution critically reviews this proposal, verifies competitor
+documentation and supplies the [RD-05 experimental protocol](research-watch-evaluation-protocol.md)
+and [versioned prompt/configuration artifact](research-watch-study-config.json).
+No expert annotations, professor interviews, hidden-section audits, model
+comparisons or historical method-difference experiments have been performed.
+Public metadata reconnaissance below is not a benchmark result.
 
 ## 2. Researcher problem, workflow and minimum useful capability
 
@@ -58,26 +62,75 @@ There may be no worthwhile lead in a monitoring period.
 
 ## 3. Existing alternatives and hypotheses
 
-Public documentation reviewed November 2, 2026 describes capabilities, not
-independent evidence of their quality. Product versions/access must be rechecked
-when freezing a future comparison.
+The November 4 review uses official sources below. Verified means that the
+vendor documents a capability or limitation, not that we tested its accuracy.
+No paid competitor trial was run. Features and access can change; absence from
+documentation is unknown capability, not proof that a competitor lacks it.
 
-| Alternative                                                                                                                                                                                                                                                              | Existing provision                                                                            | Implication for RAi                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Google Scholar](https://scholar.google.com/intl/en-jp/scholar/help.html)                                                                                                                                                                                                | Query, author and citation alerts support ongoing awareness.                                  | New-paper alerts alone are an established capability. Compare against a professor's actual alert workflow.                                          |
-| [Semantic Scholar feeds](https://webflow.semanticscholar.org/faq/research-feed-alert)                                                                                                                                                                                    | Research-feed email preferences support personalized new-paper monitoring.                    | Personalization and feed delivery cannot be claimed as unique.                                                                                      |
-| [OpenAlex saved searches and alerts](https://help.openalex.org/api/alerts/)                                                                                                                                                                                              | Scheduled new-work email alerts and an official management API.                               | Even programmable monitoring has a direct alternative; prefer configuration/integration if sufficient.                                              |
-| [Claude Research](https://support.claude.com/en/articles/11095361-when-should-i-use-web-search-extended-thinking-and-research) and [Gemini Deep Research](https://blog.google/innovation-and-ai/models-and-research/gemini-models/next-generation-gemini-deep-research/) | Multi-source research and report synthesis are already offered by frontier research products. | Give a strong baseline good prompts, allowed context, search access and comparable resources. A sourced report is insufficient novelty.             |
-| [ScholarCatalyst](https://ohmyksh.github.io/project/ScholarCatalyst/)                                                                                                                                                                                                    | Author-annotated inspiration retrieval for reconstructed research questions.                  | External retrieval evidence is valuable but does not establish live usefulness or persistent-context value.                                         |
-| [INSPIRE](https://arxiv.org/abs/2609.33233)                                                                                                                                                                                                                              | Literature search for solution-redacted research problems.                                    | Hidden-method tasks are not automatically a novel benchmark contribution; audit overlap, access and rights before proposing reuse or a new dataset. |
+| Alternative / primary source                                                                                                                                                                            | Verified documented provision                                                                                   | Limitation or unresolved comparison                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Google Scholar help](https://scholar.google.co.uk/intl/en/scholar/help.html)                                                                                                                           | Query/author/citation alerts and literature search.                                                             | Coverage can lapse; bulk access is unavailable. Compare the professor's actual workflow without scraping.                                                                            |
+| [Semantic Scholar FAQ](https://webflow.semanticscholar.org/faq)                                                                                                                                         | Daily feeds use saved-paper/not-relevant feedback; author, paper and topic alerts exist.                        | Feeds recommend recent corpus papers; authorship corrections are documented. Feedback personalization is already available; method-transfer quality is unmeasured here.              |
+| [OpenAlex alerts](https://help.openalex.org/api/alerts/)                                                                                                                                                | API-managed daily/weekly/monthly new-work alerts and author-collection filters.                                 | Semantic-search alerts are explicitly unsupported. Indexed additions do not guarantee every manuscript revision is detected.                                                         |
+| [Elicit Research Agent](https://support.elicit.com/en/articles/14756886-elicit-s-research-agent) and [Systematic Reviews](https://support.elicit.com/en/articles/14759154-systematic-reviews-in-elicit) | Iterative source-based investigation, screening/extraction and user-supplied research context.                  | Plan/usage constraints apply. Vendor groundedness assertions are not independent accuracy results.                                                                                   |
+| [Elicit Routines](https://support.elicit.com/en/articles/17220392-routines-in-elicit)                                                                                                                   | Scheduled research, artifact updates, source-linked sessions and run history on eligible plans.                 | A direct alternative to recurring briefings; assess configuring it before custom implementation.                                                                                     |
+| [Elicit limitations](https://support.elicit.com/en/articles/14757928-elicit-s-limitations)                                                                                                              | Acknowledges missed nuance, difficulties judging study trustworthiness and a stronger empirical-research focus. | A possible RAi advantage on technical method transfer is a hypothesis; no competitor failure rate is established.                                                                    |
+| [OpenAI research](https://developers.openai.com/api/docs/guides/deep-research) and [web-search guides](https://developers.openai.com/api/docs/guides/tools-web-search)                                  | Source-backed research tools and citation output are documented.                                                | The research page retains examples for models its notice says were shut down. Freeze a supported model/revision, not an old example. Cache-only search is not a historical snapshot. |
+| [Claude Research](https://support.claude.com/en/articles/11088861-use-research-on-claude) and [Projects](https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects)           | Web/connected-tool investigation, project knowledge and project memory.                                         | Research can select/fall back between models irrespective of chat selection; product comparisons cannot assume model equivalence. Memory already exists.                             |
+| [Gemini Apps Deep Research](https://support.google.com/gemini/answer/15719111?hl=en)                                                                                                                    | Search, uploaded files and other permitted sources can inform research.                                         | Relevant practical comparator, but equal model/evidence/spend is unverified. API documentation redirected unsuccessfully, so API-specific limits remain unverified here.             |
 
-Potential differentiators are **hypotheses**: H1, explicit technical connection
-verification produces more worthwhile, defensible leads than summaries; H2,
-maintained project constraints and dismissal history reduce irrelevant/repeated
-briefings beyond a current context snapshot; H3, provenance across recommendation,
-investigation and output makes usefulness assessable without overstating impact.
-Each can fail independently. ORCID linkage or a larger agent count is not itself
-a scientific contribution.
+Related benchmark scope remains [ScholarCatalyst](https://ohmyksh.github.io/project/ScholarCatalyst/)
+for author-annotated inspiration retrieval and [INSPIRE](https://arxiv.org/abs/2609.33233)
+for solution-redacted problems. Neither establishes RAi's live usefulness;
+similar task construction is insufficient novelty.
+
+**Negative evidence:** the first proposal omitted Elicit and understated
+competitors' feedback, memory and scheduled investigation. Alerts plus persistent
+context are not a defensible novelty claim. The remaining proposition must earn
+value through technical applicability, verification, review effort or reliable
+integration with the owned project workflow.
+
+### Precise proposition and falsifiers
+
+Working scope assumption, **not professor approval**: one technical CS project,
+public-safe objectives/constraints, followed topics/researchers, and weekly
+literature decisions. Domain and categories remain undecided. An opportunity
+connects a versioned scientific method to a current project limitation, identifies
+prerequisites/mismatches, and suggests a concrete next investigation.
+
+**P1, primary value hypothesis:** with the same model, source access and total
+resource ceiling, maintained project decisions plus evidence verification improve
+expert-validated worthwhile leads by at least **0.5 per five-slot scheduled
+briefing**, against the strongest eligible A/B/C/E comparator chosen on development
+cases. Empty/failed slots earn zero. A worthwhile lead requires usefulness >=2/3,
+correct supporting evidence and no unacknowledged duplicate or violated known
+constraint. This fixes the old variable-output denominator; the threshold remains
+proposed rather than experimentally established.
+
+**P2, mechanism hypothesis:** verification improves identical-evidence performance
+(C versus B), and maintained state/monitoring helps over time when all baselines
+receive the same raw project/history events. A gain disappearing with equivalent
+history indicates an information advantage, not a special memory architecture.
+A no-context arm is diagnostic and cannot be the sole comparator.
+
+**P3, efficiency alternative:** if selected before test, at least 20% less professor
+review time with a quality-loss margin no greater than 0.25 worthwhile leads per
+briefing (5 percentage points across five slots), without evidence/safety regression.
+Do not switch to this route after P1 fails. It requires timed human assessment;
+model latency does not measure researcher effort.
+
+The [detailed protocol](research-watch-evaluation-protocol.md) fixes endpoints,
+contracts, prompts, history controls and analysis. A sufficiently precise result
+below the chosen meaningful gain falsifies that claim within the tested scope;
+a wide interval is inconclusive. If simple summaries match, narrow to monitoring;
+if only source checking helps, narrow to verification. If interviews reveal no
+recurring pain or configured existing tools already satisfy it, stop custom
+discovery work. Invalid historical labels invalidate that benchmark separately.
+
+**Assumptions:** maintainable public-safe profiles, eligible literature, qualified
+reviewers and feasible access/budgets. **Unknowns:** demand, eligible-case yield,
+comparative accuracy, pretraining exposure and real resource requirements.
+No positive research result follows from this documentation review.
 
 Three candidate research questions:
 
@@ -289,22 +342,24 @@ report them as supplementary product comparisons, not controlled causal ablation
 | F4  | Full RAi configuration with maintained project context, monitoring and feedback history. Does persistence add anything beyond F3?                                                                          |
 | S   | Simple retrieval-and-summary with the same model/current context and a competitive retriever; keep the existing deterministic lexical/BM25 results as separate anchors. Is opportunity analysis necessary? |
 
-**Same-evidence reasoning:** give applicable arms an identical versioned evidence
-packet in identical ordering, model settings and inference ceilings; disable
-additional retrieval. F2/F3 receive the same project snapshot. Compare F3/F4 both
-with and without an equivalent compact history packet supplied to F3. A gap from
-adding history is a context-content effect; a benefit of maintaining that history
-must also account for setup effort and be demonstrated across time. F1's omission
-of project context is the deliberate ablation, not an end-to-end competitor handicap.
+The [RD-05 protocol](research-watch-evaluation-protocol.md) is the detailed
+specification for these new experiments; F1/F2/F3/F4/S map to A/B/C/D/E. Existing
+frozen benchmark protocols retain their own unchanged authority.
 
-**Same-access end-to-end:** identical dated corpus snapshot, tools/credentials,
-allowed network scope, query access and total resource caps; each arm may select
-its evidence. Give the strongest comparator current context and, in a separate
-history-equated control, the information available to F4. Initialize longitudinal
-arms from the same public history/events, prevent cross-trial state contamination,
-and charge maintenance runs as well as the final answer. A current-web study
-requires contemporaneous interleaved execution and complete evidence records;
-it is reported separately from historical restricted-access trials.
+**Same-evidence reasoning:** every primary arm gets the identical scientific
+evidence, project facts and raw history. Representation and verification steps
+may differ, but no fact is withheld to weaken the baseline. A separate optional
+no-context A diagnostic is explicitly outside the equal-information comparison.
+The original text allowed that ablation inside this comparison; that confound
+is corrected here. Maintenance and retrieval effects require longitudinal study.
+
+**Same-access end-to-end:** identical dated corpus, tools, raw project/history
+events and total caps; evidence selection can differ. Every arm can maintain
+notes within the same allocation. Compare D with the development-selected
+strongest baseline and an explicit C history/state-equated control. Charge
+initialization, monitoring, context construction and final briefing; do not give
+D free background calls. Current-web products are supplementary and never pooled
+with historical snapshot trials. The protocol specifies carry-over controls.
 
 Tune baseline prompts/retrieval as seriously as RAi on development cases only;
 freeze all arms before held-out evaluation. Record exact model deployment/revision,
@@ -486,12 +541,13 @@ never leave the workspace. Participants can decline every answer/recording.
 - A product pilot is justified only if at least 2/3 interviewed professors identify
   the same recurring pain and agree to a concrete minimum benefit and consent
   terms. This is recruitment evidence, not a population demand estimate.
-- Proposed later primary practical gain: >=0.10 absolute improvement in paired
-  expert-rated worthwhile-lead proportion over the strongest frontier/context
-  comparator; alternatively >=20% lower review time/cost at a predeclared quality
-  noninferiority margin of 0.05. The professor must choose one primary route before
-  testing. Recall gains alone cannot satisfy usefulness. A later adequately sized
-  held-out study must quantify uncertainty; five cases cannot establish this claim.
+- Proposed later primary practical gain: >=0.5 additional evidence-valid worthwhile
+  leads per fixed five-slot briefing over the strongest development-selected
+  baseline; alternatively >=20% lower professor review time with a 0.25-lead
+  quality-loss margin, chosen before testing. Fixed slots prevent selective
+  abstention inflating the proportion. Recall gains alone cannot satisfy usefulness.
+  A later adequately sized held-out study must quantify uncertainty; five cases
+  cannot establish this claim. Detailed decision rules are in the RD-05 protocol.
 - Proposed evidence gate for a later pilot: >=95% jointly correct citations and
   supported material claims, with **zero fabricated source identities or critical
   unsupported recommendations**, zero unauthorized access/egress and no material
@@ -518,8 +574,9 @@ never leave the workspace. Participants can decline every answer/recording.
    and are both same-evidence and same-access protocols with history-equated
    controls acceptable? No model/version is chosen by this document.
 5. Choose the primary practical gain, acceptable quality/false-lead margin,
-   reliability floor and resource ceiling; approve or revise the proposed 0.10,
-   20%, 0.05 and 95% thresholds before results are observed.
+   reliability floor and resource ceiling; approve or revise the proposed
+   0.5-lead gain, 20% time saving, 0.25-lead loss margin and 95% evidence gates
+   before results are observed.
 6. May the team recruit three professor interviewees, and what institutional ethics,
    consent, model-egress, retention, withdrawal and optional outcome-linkage rules
    apply? Initial materials should be public-safe. This proposal is not consent.
@@ -546,3 +603,54 @@ Jiany-S account with the existing Git identity. It supplies no teammate approval
 course disclosure waiver, research outcome or release acceptance. Existing review
 and release rules apply to its planning PR. No experiment files, runtime code,
 schemas, frozen labels, benchmark outputs or Sprint 3 work are changed.
+
+## 11. November 4 acceptance review and remaining responsibilities
+
+The initial proposal covered the product boundary, candidate experiments,
+contamination categories, complementary evaluation tracks and roadmap. Its main
+gaps were omitted competitors, unmeasured assumptions about differentiation,
+ambiguous same-evidence context parity, variable output denominators and the
+absence of concrete prompts/contracts/execution details. This revision addresses
+those document gaps, not the unperformed research trials or human reviews.
+
+| Issue / exact acceptance area                                            | Artifact or evidence now supplied                                                                                                                                         | Remaining gap / owner boundary                                                                                                         |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| RD-01 #59: audit main/all open PRs/Sprint 3/evaluation boundaries        | [Audit refresh](research-redirection-audit.md), including #68; checked unchanged main, issue states, PR checks, protections and frozen protocols.                         | Snapshot is time-dependent; no Sprint 3 acceptance or review is performed.                                                             |
+| RD-01 #59: evidence/hypotheses/unknowns, professor decisions, checkpoint | Sections 1-4 and 8-9; precise P1-P3 falsifiers and negative competitive evidence.                                                                                         | Professor scope/threshold choices, demand interviews and feasibility results remain pending.                                           |
+| RD-01 #59: official monitoring/research-agent capability review          | Section 3 now includes Elicit Agent/Routines/limitations, daily feedback-based Semantic Scholar feeds, Scholar/OpenAlex limits and frontier product/API controls.         | Documentation review is complete for these stated claims; comparative product quality and availability for team accounts are untested. |
+| RD-05 #63: five arms and actual prompt/configuration versioning          | [Protocol sections 2/5](research-watch-evaluation-protocol.md) and [configuration](research-watch-study-config.json), with decoded-string SHA-256 for common/arm prompts. | Model, supported settings, data/tools/pricing, future implementation and approval pins intentionally unresolved.                       |
+| RD-05 #63: resource/source parity and all-attempt records                | Protocol sections 3/4/6: common raw events, caps, charged initialization/maintenance, telemetry and input/output contracts.                                               | No run has demonstrated access, budget sufficiency or telemetry; no evaluator is implemented.                                          |
+| RD-05 #63: SE/SA and history-content/persistence separation              | Protocol sections 2/3: equivalent information in SE, same released sources/history in SA, C/D state-equated control and optional no-context diagnostic.                   | Actual controlled timelines/case packets depend on RD-02/03/04.                                                                        |
+| RD-05 #63: fair tuning, blinded paired review, failures, minimum benefit | Protocol sections 5-8: equal development effort, development-selected champion, rubric, missingness, fixed-slot utility and statistical/decision rules.                   | Independent reviewer calibration, untouched test selection and agreed primary route/margins remain pending; no comparative evidence.   |
+| Shared RD-03 #61                                                         | Protocol section 9 supplies Jiany's cutoff/exposure/pretraining/fairness threat requirements and required audit evidence.                                                 | Amir/shared reviewers still need real candidate packets, three independent audits and chronology/technical labels.                     |
+| Shared RD-07 #65                                                         | Protocol section 10 gives event-by-event outcome evidence and causality/identity limits, complementing section 7 here.                                                    | Jad's lifecycle/feedback/consent/deduplication UX review and joint schema decision remain open.                                        |
+| Shared RD-08 #66                                                         | Protocol section 11 specifies the minimum interviews, four-window pilot, carry-over control, follow-up and decision gates.                                                | No recruitment/consent, interviews, labels, pilot, funded runs or professor decision yet.                                              |
+
+The RD-01 documentation acceptance areas and RD-05 design requirements are
+addressed in the submitted artifacts, **pending required contributor review**.
+Their evidence-to-implementation gates remain unmet. Issues stay open and
+unassigned; this does not claim teammate agreement, scientific acceptance or
+completion of Amir's/Jad's deliverables. The project charter and accepted ADRs
+retain their current authority; a research proposition is not a silent change
+of the existing primary Scout workflow or release scope.
+
+Questions to record for **Amir**, without changing his ownership: which two
+categories/time window and exact versions permit credible public-cutoff evidence;
+which case families overlap existing exposed projects; who can independently
+validate technical connections; and can the actual index/redaction audit retain
+three meaningful tasks without residual answers? Request candidate/exclusion and
+rights/date evidence, not a presumed positive label.
+
+Questions to record for **Jad**: what does each feedback action assert; how is
+actual presentation acknowledged; what material change permits resurfacing; how
+can a five-card comparison capture review effort without duplicate-exposure bias;
+and what withdrawal/deletion expectations should be agreed with pilot users?
+No teammate messages were sent, assignments changed or approval inferred.
+
+**Exact next issue for Jiany:** [RD-03 #61](https://github.com/Jiany-S/RAi/issues/61),
+applying the supplied threat model to Amir's first RD-02 candidate packet in a
+joint review. Without a packet, the dependent action is to resolve the existing
+RD-02/#60 scope/reviewer questions; do not fabricate labels or start implementation.
+RD-05 then returns for a real model/source/budget freeze after RD-04 annotations
+and Dr. Mohanna's decisions. The three-person team need not implement all five
+arms before the feasibility/demand checkpoint succeeds.

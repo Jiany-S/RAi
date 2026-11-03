@@ -1,6 +1,7 @@
 # Research redirection: repository and Sprint 3 audit
 
-Snapshot: November 2, 2026 (Asia/Beirut), before creating the planning issues/PR.
+Initial snapshot: November 2, 2026 (Asia/Beirut), before creating the planning issues/PR.
+Latest read-only refresh: November 4, 2026; see the final section for current states.
 Read-only audit of repository state; CI/review results can change after this snapshot.
 The redirection proposal is in [research-redirection.md](research-redirection.md).
 
@@ -124,3 +125,44 @@ gh api 'repos/Jiany-S/RAi/milestones?state=all'
 
 The new milestone #4 and RD-01–08 (#59–#66) are planning-only and intentionally
 unassigned pending contributor agreement. They do not reuse unfinished Sprint 3.
+
+## November 4 refresh for RD-01 and RD-05
+
+The initial snapshot above is preserved as history. Fresh fetch/API reads show:
+
+- Main remains `b39bd55c6d5080f15acc8ad7d2035d984e2828d5`. Existing #51–#58 heads,
+  draft/review states and check conclusions remain as recorded above. #58 is open,
+  review required, `validate` success and GitGuardian failure. No new merge occurred.
+- There are ten open PRs: the eight delivery slices above,
+  [#67](https://github.com/Jiany-S/RAi/pull/67) and
+  [#68](https://github.com/Jiany-S/RAi/pull/68). The research branch was clean at
+  `f61d7ef540a327937c8ece370729159fd5059b70`, matching origin; it can be reused
+  without overwriting newer teammate commits. This revision adds research only.
+- #67 is still draft/review-required, with no human reviews. Its original
+  [CI 41460815274](https://github.com/Jiany-S/RAi/actions/runs/41460815274) and
+  GitGuardian checks completed successfully. The earlier local Docker/startup
+  failures remain historical local evidence, not a failed remote CI result.
+  CodeRabbit's draft-skip comment supplies no scientific or contributor review.
+- #68 is Jad's workspace UI/browser-coverage contribution, head `88ede2f`, based
+  on `codex/s3-delivery-integration` (#58), open and non-draft. Its `validate`
+  and GitGuardian checks passed; no aggregate review decision is recorded.
+  Its body reports broader browser testing and remaining UX/clock-skew limits.
+  These are contributor-reported observations, not newly reproduced here; no
+  UI/test fixture or frozen result displayed there was edited by this task.
+- Every Sprint 3 issue #40–#49 is still open in milestone #3 with its existing
+  assignments. No reassignment, acceptance closure or PR mutation is authorized
+  by the research task. Milestone #4 has eight open RD issues and zero closed.
+- Complete issue bodies #59–#66 were read. Primary #59/#63 and shared #61/#65/#66
+  remain open/unassigned, proposed owners pending agreement. Dependencies and
+  acceptance gaps are recorded in proposal section 11 and the RD-05 protocol.
+- Current GitHub identity remains Jiany-S and the local author configuration is
+  unchanged. Main protection still requires strict validate, one approval,
+  code-owner review, resolved conversations and administrator enforcement;
+  main's CODEOWNERS remains the commented placeholder. No rule is bypassed.
+
+Read main's charter, evaluation plan/contract, ScholarCatalyst, SciFact and RAi-Lab
+protocols and accepted ADRs 0001/0002/0004/0005/0007/0008. Main describes earlier
+platform boundaries; unmerged delivery claims stay attributed to the PRs. This
+task does not amend the charter, ADR decisions, existing evaluation runner,
+frozen cases/labels/manifests or benchmark results. A proposed discovery study
+does not supersede the accepted Scout workflow or authorize training.
