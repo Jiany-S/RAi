@@ -226,6 +226,24 @@ a model halfway through a paired block; quarantine the block and re-freeze a new
 version or report a separate stratum. A rolling alias without attested revision
 limits claims even when request settings match.
 
+**Concrete candidate/access review, November 4:** official model pages list
+[GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) and
+[GPT-6.1 Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol) with Responses,
+function calling and structured output support. These are candidate API models,
+not measured rankings or confirmed team access. The inspected snapshot listings
+show aliases rather than an attested deployment revision suitable for this freeze;
+resolve revision/availability before a controlled run. The config records the
+shortlist separately from the still-unselected execution model.
+
+There is already **negative budget evidence**: Astra's documented standard rates
+are USD 10/million input and USD 50/million output tokens. Our illustrative
+60,000 input plus 8,000 billed output tokens would cost USD 1 in model tokens
+alone, before tool/cache-write fees or other overhead. Thus the proposed USD 1 cap
+has no headroom at both token ceilings. This arithmetic is not a paid trial.
+Revise the common allowance or demonstrate a credible baseline within it on
+development before selecting the study; do not silently weaken the frontier
+model to preserve an arbitrary cap. Recheck rates at authorization/freeze.
+
 Use RD-02 public version inventory and RD-04 labels only after independent
 rights/chronology/technical checks. Group manuscript versions, near-duplicates,
 related project families and known connected authors before splitting. Record

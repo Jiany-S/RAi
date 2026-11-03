@@ -168,5 +168,22 @@
       "rendered_prompt_sha256": "03d2ca239bc277da11c7861e03813934d5e88e2ccc92a95b7dad12cd1079eb1d"
     }
   ],
-  "hash_rule": "SHA-256 of decoded UTF-8 prompt strings; rendered prompt = common_prompt + two LF characters + arm prompt. At execution freeze, separately hash the full LF-normalized config and all rendered case inputs."
+  "hash_rule": "SHA-256 of decoded UTF-8 prompt strings; rendered prompt = common_prompt + two LF characters + arm prompt. At execution freeze, separately hash the full LF-normalized config and all rendered case inputs.",
+  "candidate_models": [
+    {
+      "model_id": "gpt-6-astra",
+      "official_source": "https://developers.openai.com/api/docs/models/gpt-6-astra",
+      "reviewed_date": "2026-11-04",
+      "team_access": "unverified",
+      "deployment_revision": null
+    },
+    {
+      "model_id": "gpt-6.1-sol",
+      "official_source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+      "reviewed_date": "2026-11-04",
+      "team_access": "unverified",
+      "deployment_revision": null
+    }
+  ],
+  "budget_feasibility_note": "At reviewed Astra standard text rates, 60000 uncached input plus 8000 billed output tokens already cost USD 1 before tool/cache-write overhead. The common cap needs development sufficiency review and separate authorization; no paid run was performed."
 }
