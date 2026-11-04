@@ -654,3 +654,11 @@ RD-02/#60 scope/reviewer questions; do not fabricate labels or start implementat
 RD-05 then returns for a real model/source/budget freeze after RD-04 annotations
 and Dr. Mohanna's decisions. The three-person team need not implement all five
 arms before the feasibility/demand checkpoint succeeds.
+
+Continuation artifacts for RD-03 and joint watch review:
+[observed leakage probe/intake gates](rd03-leakage-audit.md),
+[four-layer ResearchWatch contract](research-watch-interface.md),
+[memory technology decision review](research-watch-memory-review.md), and
+[bounded memory/search ablation](research-watch-memory-ablation.md). The probe
+is partial and not a benchmark label; the interface and ablation need Jad/Amir
+review. No main-system implementation or experimental authorization is added.

@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "probe_id": "rd03-exposed-metadata-probe-1",
+  "role": "Previously exposed convenience pair; diagnostic only, not an RD-02 selected case, label or held-out record",
+  "review_date": "2026-11-04",
+  "acquired_at_utc": "2026-11-04T12:55:44.740449+00:00",
+  "hypothetical_hidden_target": "LoRA / low-rank adaptation",
+  "paid_model_calls": 0,
+  "historical_public_cutoff_verified": false,
+  "pretraining_exposure": "unknown",
+  "full_case_audit_completed": false,
+  "decision": "Reject section-only hiding of this target; no benchmark eligibility decision",
+  "not_run": [
+    "manuscript bibliography",
+    "equations",
+    "figures/captions",
+    "neighboring sections",
+    "supplements/code",
+    "mounted index/chunk/cache audit",
+    "model recognition controls",
+    "expert problem-validity review",
+    "precursor annotation"
+  ],
+  "sources": [
+    {
+      "version_id": "2106.09685v1",
+      "requested_url": "https://arxiv.org/abs/2106.09685v1",
+      "resolved_url": "https://arxiv.org/abs/2106.09685v1",
+      "http_status": 200,
+      "filename": "2106.09685v1.html",
+      "expected": {
+        "raw_sha256": "2c17cdd7e2d18cfd9ed9fb6c8f872e21ba16262562d12646bf425e8fac3e7290",
+        "bytes": 43450,
+        "citation_date": "2021/06/17",
+        "citation_online_date": "2021/06/17",
+        "title_lora": true,
+        "title_low_rank": true,
+        "abstract_lora": true,
+        "abstract_rank_decomposition": true,
+        "abstract_text_sha256": "01744639bef13b7ca10112707cd937ed6b6647213552ecc53ab7e765c95f5f4f"
+      }
+    },
+    {
+      "version_id": "2106.09685v2",
+      "requested_url": "https://arxiv.org/abs/2106.09685v2",
+      "resolved_url": "https://arxiv.org/abs/2106.09685v2",
+      "http_status": 200,
+      "filename": "2106.09685v2.html",
+      "expected": {
+        "raw_sha256": "f3815f3e8770d2b76ccc59d9d9eda8027a2a3a5713cd54f6fa7dced05ca0877f",
+        "bytes": 44260,
+        "citation_date": "2021/06/17",
+        "citation_online_date": "2021/10/16",
+        "title_lora": true,
+        "title_low_rank": true,
+        "abstract_lora": true,
+        "abstract_rank_decomposition": true,
+        "abstract_text_sha256": "46b052c9ec99d32e26fb6da713bd0a626a7f5eb47931f394eea1f09f9e1fe899"
+      }
+    }
+  ]
+}

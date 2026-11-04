@@ -542,3 +542,9 @@ independent calibration, contributor/professor approval and real comparisons are
 pending. RD-03 still needs Amir's real packets/audits; RD-07 needs Jad's lifecycle
 review; RD-08 needs consented users and the completed feasibility evidence. No
 issue is marked complete, assigned to a teammate or represented as reviewed.
+
+Candidate longitudinal amendment: [ResearchWatch memory/search ablation](research-watch-memory-ablation.md).
+It separates fixed queries, structured history/dedup, bounded strategy adaptation
+and an equivalent-context frontier baseline. It is a separate review proposal;
+the A-E configuration, execution locks, budgets and protected benchmark protocols
+above are unchanged. No amendment is approved or executed by this cross-reference.
