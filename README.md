@@ -4,6 +4,11 @@
 It specifies managed identity, selected sources, browser onboarding and authenticated hosted MCP;
 these are planned deliverables, not verified integrations or a public launch.
 
+Sprint 2 implementation issues #22–#28 are closed. Its [closeout record](docs/sprint-2-closeout.md)
+and [five-minute presenter walkthrough](docs/sprint-2-demo.md) record the merged baseline at
+`963e7c1`; the original [Sprint 2 plan](docs/sprint-2.md) is retained as a historical design record.
+Replay results do not establish real-model quality.
+
 Collaborator Scout now has owned REST/MCP execution and durable run, step, ranking,
 response, presentation and feedback records. See [Scout platform](docs/scout-platform.md)
 for configuration and the disposable synthetic replay demonstration (`pnpm demo:rehearsal`).

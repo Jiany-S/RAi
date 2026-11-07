@@ -1,5 +1,9 @@
 # Demo and sprint review
 
+Use the [Sprint 2 presenter walkthrough](sprint-2-demo.md) for the short demonstration
+and the [closeout](sprint-2-closeout.md) for current scope, validation and limitations.
+The sections below retain earlier execution records with their original dates and totals.
+
 ## Scout integration — 2026-10-24
 
 `pnpm demo:rehearsal` now also runs Project Profile → researcher discovery → three
@@ -11,11 +15,12 @@ development replay: three logical decisions, three fixture HTTP attempts, zero r
 network requests. This is engineering evidence; no real model or human quality score
 is implied. Scout records include hashes, versions, bounded steps and unknown usage.
 
-The compiled rehearsal passed locally with Node 24.21.0 and disposable PostgreSQL 17.
-The full verification suite passed 842 default and 58 PostgreSQL tests, plus static
-checks, four synthetic smoke cases and build. The working tree was under development;
-PR CI provides the committed revision check. Run this command again for fresh runtime,
-fixture hashes, source revision and individual assertion evidence.
+The initial integration branch passed 842 default and 58 PostgreSQL tests. Subsequent
+exact-main CI on `963e7c1` passed 857 default and 58 PostgreSQL tests, static checks,
+four synthetic smoke cases, build and the compiled rehearsal; that CI rehearsal reported
+`2026-10-24T13:56:11.961Z`, Node v24.21.0, a clean working tree and disposable
+PostgreSQL 17. See the closeout for provenance. Run the command again for fresh runtime,
+fixture hashes, source revision and individual assertion evidence; a new run has new IDs/times.
 
 Latest coordinator validation, built-image status and actual user-selected internal rejection:
 [2026-10-18 closeout](sprint-1-closeout.md). Historical runs below retain their original scope;

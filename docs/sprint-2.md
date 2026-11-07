@@ -1,6 +1,26 @@
 # Sprint 2 — Agentic Research Intelligence
 
-[Milestone](https://github.com/Jiany-S/RAi/milestone/2). Initialization audit: **2026-10-21**,
+## Completion — 2026-10-24
+
+Implementation issues #22–#28 are closed, and researcher discovery, bounded Scout,
+durable records, owned REST/MCP, frozen evaluation infrastructure and the integrated
+rehearsal are merged at `963e7c1`. [Milestone 2](https://github.com/Jiany-S/RAi/milestone/2)
+remains open only for documentation follow-up [#38](https://github.com/Jiany-S/RAi/issues/38).
+The [closeout](sprint-2-closeout.md) maps each issue to its merged PRs and evidence;
+the [presenter walkthrough](sprint-2-demo.md) demonstrates the shipped workflow.
+[Exact-main CI](https://github.com/Jiany-S/RAi/actions/runs/40100164437) on `963e7c1`
+passed 857 default and 58 PostgreSQL tests and the compiled REST/MCP rehearsal. The
+development comparison is recorded in [RAi-Lab results](rai-lab-results.md).
+Real-model comparisons and expert usefulness remain unmeasured. Current work is in the
+[Sprint 3 plan](sprint-3.md).
+
+## Historical initialization and contract
+
+The remainder records the original allocation, proposed contract and initialization
+checks. Statements below about missing Scout features, pending PRs, future deliverables
+and earlier test totals describe that audit, not current implementation status.
+
+Initialization audit: **2026-10-21**,
 clean `main` **5b5d6a1** (fast-forward pull confirmed current). This is a planning pass;
 Scout and the records/evaluations below are deliverables, not implemented features.
 Sprint 3 integrates, hardens and feature-freezes; Sprint 4 onward prioritizes scientific
