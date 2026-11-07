@@ -175,14 +175,15 @@ export function createSyncRepository(pool: Pool) {
               row.selection_id,
               true,
             );
+            // Re-check due-ness on the locked row with the database clock, the
+            // same clock that selected it; an app clock behind it skips due work.
             const pref = (
               await client.query(
-                'SELECT * FROM sync_preferences WHERE owner_id=$1 AND selection_id=$2 FOR UPDATE',
+                'SELECT *,next_run_at<=clock_timestamp() AS due FROM sync_preferences WHERE owner_id=$1 AND selection_id=$2 FOR UPDATE',
                 [row.owner_id, row.selection_id],
               )
             ).rows[0];
-            if (!pref?.enabled || new Date(pref.next_run_at) > new Date())
-              return 0;
+            if (!pref?.enabled || !pref.due) return 0;
             if (
               pref.epoch !== current.epoch ||
               pref.connection_id !== current.connection_id

@@ -574,6 +574,51 @@ it('rejects expired connection reads and stale commits', async () => {
   ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
 });
 
+// Pins the application clock relative to the database clock, so skew is
+// simulated deterministically regardless of the host and container clocks.
+async function skewAppClock(offsetMs: number) {
+  const { now } = (
+    await pool.query<{ now: Date }>('SELECT clock_timestamp() AS now')
+  ).rows[0]!;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now.getTime() + offsetMs);
+}
+it('decides connection expiry by the database clock under application clock skew', async () => {
+  const { repository, selection, connection } = await fixture();
+  await repository.commit(
+    alice,
+    selection,
+    source(),
+    await extract(),
+    cursor,
+    signal(),
+  );
+  // Expired for the database, still in the future for an app clock 60 s behind.
+  await pool.query(
+    "UPDATE research_connections SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+    [connection],
+  );
+  await skewAppClock(-60_000);
+  try {
+    await expect(
+      repository.read(alice, selection.id, signal()),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+  } finally {
+    vi.useRealTimers();
+  }
+  // Valid for the database, already past for an app clock 120 s ahead.
+  await pool.query(
+    "UPDATE research_connections SET expires_at=clock_timestamp()+interval '60 seconds' WHERE id=$1",
+    [connection],
+  );
+  await skewAppClock(120_000);
+  try {
+    expect(await repository.read(alice, selection.id, signal())).toBeDefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('holds source authority in the caller transaction until rollback, blocking unselect and revoke', async () => {
   const { repository, selection, connection, project } = await fixture();
   await repository.commit(
