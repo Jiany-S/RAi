@@ -1,13 +1,52 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import {
+  createProject,
   extraViews,
   navigation,
   resetFixture,
   viewports,
   views,
+  writeHeaders,
 } from './support.js';
+
+async function expectNoOverflow(page: Page) {
+  const overflow = await page.evaluate(() => {
+    const scrolls = (el: Element): boolean => {
+      for (let p = el.parentElement; p; p = p.parentElement)
+        if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true;
+      return false;
+    };
+    return {
+      document:
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+      body: document.body.scrollWidth - document.documentElement.clientWidth,
+      wide: [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.width > 0 &&
+            r.right > document.documentElement.clientWidth + 1 &&
+            getComputedStyle(el).position !== 'fixed' &&
+            // Content inside a deliberate horizontal scroller is not page overflow.
+            !scrolls(el)
+          );
+        })
+        .map((el) => el.tagName.toLowerCase() + '.' + el.className)
+        .slice(0, 5),
+    };
+  });
+  expect(
+    overflow.document,
+    'document scrolls horizontally',
+  ).toBeLessThanOrEqual(0);
+  expect(overflow.body, 'body is wider than the viewport').toBeLessThanOrEqual(
+    0,
+  );
+  expect(overflow.wide, 'elements extend past the right edge').toEqual([]);
+}
 
 // Characterization of the current layout: these assertions describe what the workspace does today at
 // three viewport sizes. Known UX issues are listed in the report and are NOT encoded as failing tests.
@@ -24,46 +63,7 @@ for (const viewport of viewports) {
       test.describe(view.name, () => {
         test('has no horizontal overflow', async ({ page }) => {
           await view.open(page);
-          const overflow = await page.evaluate(() => {
-            const scrolls = (el: Element): boolean => {
-              for (let p = el.parentElement; p; p = p.parentElement)
-                if (/(auto|scroll)/.test(getComputedStyle(p).overflowX))
-                  return true;
-              return false;
-            };
-            return {
-              document:
-                document.documentElement.scrollWidth -
-                document.documentElement.clientWidth,
-              body:
-                document.body.scrollWidth -
-                document.documentElement.clientWidth,
-              wide: [...document.querySelectorAll<HTMLElement>('body *')]
-                .filter((el) => {
-                  const r = el.getBoundingClientRect();
-                  return (
-                    r.width > 0 &&
-                    r.right > document.documentElement.clientWidth + 1 &&
-                    getComputedStyle(el).position !== 'fixed' &&
-                    // Content inside a deliberate horizontal scroller is not page overflow.
-                    !scrolls(el)
-                  );
-                })
-                .map((el) => el.tagName.toLowerCase() + '.' + el.className)
-                .slice(0, 5),
-            };
-          });
-          expect(
-            overflow.document,
-            'document scrolls horizontally',
-          ).toBeLessThanOrEqual(0);
-          expect(
-            overflow.body,
-            'body is wider than the viewport',
-          ).toBeLessThanOrEqual(0);
-          expect(overflow.wide, 'elements extend past the right edge').toEqual(
-            [],
-          );
+          await expectNoOverflow(page);
         });
 
         test('has exactly one visible h1 with the expected text', async ({
@@ -165,3 +165,194 @@ test('the page declares its language and has a single main landmark', async ({
     page.getByRole('navigation', { name: 'Main navigation' }),
   ).toHaveCount(1);
 });
+
+for (const size of [
+  { name: 'phone', width: 375, height: 812 },
+  { name: 'desktop', width: 1280, height: 800 },
+])
+  test.describe(`long unbroken text at ${size.name} width`, () => {
+    test.use({ viewport: { width: size.width, height: size.height } });
+    const long = (n: number) => 'x'.repeat(n);
+
+    /** The account name is bounded at 200 by the session schema, and the fixture cannot set it. */
+    async function longAccountName(page: Page) {
+      await page.route('**/workspace-api/session', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), name: long(200) },
+        });
+      });
+    }
+    async function setup(page: Page, baseURL: string) {
+      await longAccountName(page);
+      await page.goto('/workspace');
+      await page.getByRole('button', { name: 'Use synthetic Alice' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Projects', exact: true }),
+      ).toBeVisible();
+      return createProject(page, baseURL, {
+        title: long(200),
+        aims: [long(4000)],
+        methods: [long(4000)],
+        keywords: [long(100), long(100), long(100)],
+        context: [long(4000)],
+      });
+    }
+
+    test('in the project list', async ({ page, baseURL }) => {
+      await setup(page, baseURL!);
+      await page.reload();
+      await expect(page.locator('.project-card')).toHaveCount(2);
+      await expectNoOverflow(page);
+    });
+
+    test('in sources, facts, memory, evidence, papers and drafts', async ({
+      page,
+      baseURL,
+    }) => {
+      const id = await setup(page, baseURL!);
+      // The fixture's own document and extractor produce short text, so their responses are
+      // lengthened on the way to the browser; the rows themselves are real.
+      const headers = await writeHeaders(page, baseURL!);
+      const connections = (await (
+        await page.request.get('/workspace-api/connections')
+      ).json()) as { id: string; provider: string }[];
+      const drive = connections.find((c) => c.provider === 'google-drive')!;
+      await page.request.post('/workspace-api/connections/' + drive.id, {
+        headers,
+        data: { action: 'reconnect' },
+      });
+      const documents = (await (
+        await page.request.get(`/workspace-api/projects/${id}/documents`)
+      ).json()) as { id: string }[];
+      await page.request.post(`/workspace-api/projects/${id}/selections`, {
+        headers,
+        data: { documentId: documents[0]!.id, selected: true },
+      });
+      const ingest = await page.request.post(
+        `/workspace-api/projects/${id}/ingest`,
+        {
+          headers,
+          data: { documentId: documents[0]!.id, expectedProjectVersion: 1 },
+        },
+      );
+      expect(ingest.ok()).toBe(true);
+      await page.route(
+        '**/workspace-api/projects/*/documents',
+        async (route) => {
+          const response = await route.fetch();
+          const rows = (await response.json()) as object[];
+          await route.fulfill({
+            response,
+            json: rows.map((row) => ({
+              ...row,
+              title: long(256),
+              revision: long(128),
+            })),
+          });
+        },
+      );
+      const lengthen = (row: { source: Record<string, unknown> }) => ({
+        ...row,
+        text: long(4000),
+        extractorVersion: long(100),
+        source: { ...row.source, reference: long(512), locator: long(256) },
+      });
+      await page.route(
+        '**/workspace-api/projects/*/proposals',
+        async (route) => {
+          const response = await route.fetch();
+          const rows = (await response.json()) as {
+            source: Record<string, unknown>;
+            state: string;
+          }[];
+          await route.fulfill({ response, json: rows.map(lengthen) });
+        },
+      );
+      await page.route('**/workspace-api/projects/*/search', (route) =>
+        route.fulfill({
+          json: [
+            {
+              text: long(4000),
+              source: { reference: long(512), locator: long(256) },
+            },
+          ],
+        }),
+      );
+      await page.route('**/workspace-api/projects/*/run/radar', (route) =>
+        route.fulfill({
+          json: {
+            mode: 'offline',
+            status: 'partial',
+            summary: long(1000),
+            retrieval: {
+              status: long(100),
+              warnings: [long(500)],
+            },
+            recommendations: [
+              {
+                paper: {
+                  title: long(4000),
+                  authors: [long(500), long(500)],
+                  year: 2026,
+                  url: 'https://example.org/' + long(500),
+                },
+                explanation: long(4000),
+                score: 1,
+                fit: long(100),
+                evidence: [{ reference: long(500) }],
+                uncertainty: [long(500)],
+              },
+            ],
+            draft: { content: long(4000) },
+            evidence: [
+              {
+                id: long(200),
+                source: { reference: long(512), locator: long(256) },
+              },
+            ],
+          },
+        }),
+      );
+      await page.goto('/workspace/projects/' + id);
+      await expect(page.locator('article.proposal').first()).toBeVisible();
+      await expect(page.locator('.source-title')).toContainText('xxx');
+      await page
+        .getByRole('textbox', { name: 'Search accepted, available facts' })
+        .fill('x');
+      await page.getByRole('button', { name: 'Search memory' }).click();
+      await expect(page.locator('#project-memory bdi').first()).toBeVisible();
+      await page.getByRole('button', { name: 'Run Research Radar' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Internal draft' }),
+      ).toBeVisible();
+      await page.evaluate(() => {
+        for (const details of document.querySelectorAll('details'))
+          details.open = true;
+      });
+      await expectNoOverflow(page);
+    });
+
+    test('on connection cards', async ({ page, baseURL }) => {
+      await setup(page, baseURL!);
+      await page.route('**/workspace-api/connections', async (route) => {
+        const response = await route.fetch();
+        const rows = (await response.json()) as object[];
+        await route.fulfill({
+          response,
+          json: rows.map((row) => ({
+            ...row,
+            status: 'active',
+            syncEnabled: true,
+            jobState: 'partial',
+            scopes: [long(128)],
+            errorCode: 'X'.repeat(64),
+          })),
+        });
+      });
+      await page.goto('/workspace/connections');
+      await expect(page.locator('.connection-card')).toHaveCount(2);
+      await expectNoOverflow(page);
+    });
+  });

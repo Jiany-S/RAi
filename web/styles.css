@@ -949,3 +949,32 @@ label.check input[type='checkbox'] {
 .sync-status .badge-row {
   margin: 4px 0 8px;
 }
+
+/*
+  Untrusted text can be one long token with no break opportunity. overflow-wrap inherits, so setting
+  it here covers every view; `anywhere` also lowers min-content, so flex and grid children can
+  shrink instead of pushing the page wider.
+*/
+body {
+  overflow-wrap: anywhere;
+}
+/* Fixed labels and numbers only: columns should scroll on a phone, not break mid-word. */
+.data-table {
+  overflow-wrap: normal;
+}
+.project-grid .card > *,
+.connection-card > *,
+.connection-actions .action,
+.source-actions > *,
+label.check > *,
+.summary-item > *,
+.glance li,
+.landing-copy,
+details,
+fieldset {
+  min-width: 0;
+  max-width: 100%;
+}
+bdi {
+  unicode-bidi: isolate;
+}

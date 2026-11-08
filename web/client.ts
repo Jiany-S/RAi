@@ -85,6 +85,29 @@ function field(label: string, value = '', multiline = false) {
   wrapper.append(caption, input);
   return { wrapper, input };
 }
+/**
+ * An untrusted inline value. <bdi> isolates it, so a direction override inside one value cannot
+ * reorder the fixed text or the other values on the same line.
+ */
+function bdi(text: string) {
+  return element('bdi', text);
+}
+/** Builds a line from fixed strings and isolated values. Strings become text nodes, never HTML. */
+function line<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls: string | undefined,
+  ...parts: (string | Node)[]
+) {
+  const n = element(tag, undefined, cls);
+  n.append(...parts);
+  return n;
+}
+/** Isolated values with a fixed separator between them. */
+function isolatedList(values: string[], separator: string): (string | Node)[] {
+  return values.flatMap((value, i) =>
+    i ? [separator, bdi(value)] : [bdi(value)],
+  );
+}
 function badge(text: string, tone: Tone) {
   return element('span', text, 'badge badge-' + tone);
 }
@@ -152,8 +175,7 @@ async function api<T>(
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     payload = undefined;
   }
-  if (epoch !== generation)
-    throw new DOMException('Navigation changed', 'AbortError');
+  if (epoch !== generation) throw superseded();
   if (!response.ok) {
     const raw =
       payload && typeof payload === 'object' && 'code' in payload
@@ -190,6 +212,14 @@ async function perform(work: () => Promise<void>, progress?: string) {
     await work();
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return;
+    // A refused write or a missing item can mean this tab's session is no longer the browser's.
+    if (
+      epoch === generation &&
+      error instanceof WorkspaceFailure &&
+      (error.kind === 'forbidden' || error.kind === 'not_found') &&
+      (await verifySession()) === 'changed'
+    )
+      return;
     if (epoch === generation) {
       setNotice(
         error instanceof WorkspaceFailure
@@ -209,13 +239,84 @@ async function perform(work: () => Promise<void>, progress?: string) {
     }
   }
 }
+function superseded() {
+  return new DOMException('Navigation changed', 'AbortError');
+}
+/** Replaces everything private held for the old session: the tab now belongs to `next`, or nobody. */
+function adoptSession(next: Session | undefined) {
+  clearPrivate();
+  if (!next) {
+    // Same outcome as a 401 from any other request.
+    setNotice(failureMessages.session, 'error');
+    render();
+    return;
+  }
+  session = next;
+  mode = next.mode;
+  // The old address may name the previous account's project; it means nothing to this one.
+  route = { view: 'projects' };
+  window.history.replaceState(null, '', routePath(route));
+  setNotice('The signed-in account changed. Showing its projects.');
+  render();
+  void perform(reload);
+}
+let sessionCheck: Promise<'same' | 'changed' | 'unknown'> | undefined;
+/**
+ * Asks the server whose session this browser now holds, because another tab can sign out or switch
+ * account while this one still shows the old account's data. The CSRF token is per session, so an
+ * equal token means the same session. Only a definite answer changes anything: a network error,
+ * timeout, or server failure is 'unknown' and leaves the view and the sign-in alone. Concurrent
+ * callers share one request, and callers never re-check on 'same', so this cannot loop.
+ */
+function verifySession(): Promise<'same' | 'changed' | 'unknown'> {
+  if (!session) return Promise.resolve('unknown');
+  sessionCheck ??= (async () => {
+    const expected = session?.csrfToken;
+    let next: Session | undefined;
+    try {
+      const response = await fetch('/workspace-api/session', {
+        credentials: 'same-origin',
+        signal: AbortSignal.timeout(5000),
+      });
+      if (response.status !== 401) {
+        if (!response.ok) return 'unknown';
+        const payload = (await response.json()) as Partial<Session> | null;
+        if (typeof payload?.csrfToken !== 'string') return 'unknown';
+        next = payload as Session;
+      }
+    } catch {
+      return 'unknown';
+    }
+    // This tab signed in or out while the check was running: the answer is about an older state.
+    if (session?.csrfToken !== expected) return 'unknown';
+    if (next?.csrfToken === expected) return 'same';
+    adoptSession(next);
+    return 'changed';
+  })().finally(() => {
+    sessionCheck = undefined;
+  });
+  return sessionCheck;
+}
+let sessionCheckTimer: ReturnType<typeof setTimeout> | undefined;
+/** Showing a tab can raise several events at once; together they make one request. */
+function scheduleSessionCheck() {
+  clearTimeout(sessionCheckTimer);
+  sessionCheckTimer = setTimeout(() => void verifySession(), 200);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') scheduleSessionCheck();
+});
+// `persisted` means a page restored from the back/forward cache; a normal load already boots fresh.
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) scheduleSessionCheck();
+});
 async function reload() {
   const epoch = generation;
   const [nextProjects, nextConnections] = await Promise.all([
     api<Project[]>('/projects'),
     api<ConnectionView[]>('/connections'),
   ]);
-  if (epoch !== generation) return;
+  if (epoch !== generation) throw superseded();
   projects = nextProjects;
   connections = nextConnections;
   if (route.view === 'project') {
@@ -226,7 +327,7 @@ async function reload() {
         api<DocumentView[]>('/projects/' + id + '/documents'),
         api<Proposal[]>('/projects/' + id + '/proposals'),
       ]);
-      if (epoch !== generation) return;
+      if (epoch !== generation) throw superseded();
       project = p;
       documents = d;
       proposals = f;
@@ -234,7 +335,10 @@ async function reload() {
     } catch (error) {
       if (!(error instanceof WorkspaceFailure) || error.kind !== 'not_found')
         throw error;
-      if (epoch !== generation) return;
+      if (epoch !== generation) throw superseded();
+      // The ID may be fine and the session be someone else's now; that case replaces the whole view.
+      if ((await verifySession()) === 'changed' || epoch !== generation)
+        throw superseded();
       // Unknown, deleted or another account's project: show nothing but the not-found state.
       project = undefined;
       documents = [];
@@ -607,10 +711,7 @@ function projectList(main: HTMLElement) {
       project = p;
       go({ view: 'project', id: p.id });
     };
-    const keywords = p.keywords
-      .slice(0, 3)
-      .map((k) => k.text)
-      .join(', ');
+    const keywords = p.keywords.slice(0, 3).map((k) => k.text);
     const counts = element('div', undefined, 'badge-row');
     counts.append(
       element('span', plural(p.aims.length, 'aim'), 'badge'),
@@ -622,8 +723,15 @@ function projectList(main: HTMLElement) {
       element('p', 'Version ' + p.version, 'card-version'),
       element('p', p.aims[0]?.text ?? 'No aims recorded yet.', 'muted'),
     );
-    if (keywords)
-      card.append(element('p', 'Keywords: ' + keywords, 'card-keywords'));
+    if (keywords.length)
+      card.append(
+        line(
+          'p',
+          'card-keywords',
+          'Keywords: ',
+          ...isolatedList(keywords, ', '),
+        ),
+      );
     card.append(counts, button('Open project', open, 'button primary'));
     card.addEventListener('click', (event) => {
       if (!(event.target as HTMLElement).closest('button, a, input')) open();
@@ -795,19 +903,15 @@ function sourceRow(doc: DocumentView, p: Project) {
         check.checked ? 'Selecting source' : 'Deselecting source',
       ),
   );
-  label.append(check, element('span', doc.title, 'source-title'));
+  label.append(check, line('span', 'source-title', bdi(doc.title)));
   row.append(label);
   const meta = element('p', undefined, 'source-meta');
   meta.append(
     doc.available
       ? badge('Available', 'ok')
       : badge('Unavailable', c && c.status === 'active' ? 'warn' : 'error'),
-    document.createTextNode(
-      ' ' +
-        (c ? providerName(c.provider) : 'Manual upload') +
-        ' · revision ' +
-        doc.revision,
-    ),
+    ' ' + (c ? providerName(c.provider) : 'Manual upload') + ' · revision ',
+    bdi(doc.revision),
   );
   row.append(meta);
   if (c) {
@@ -962,13 +1066,17 @@ function projectView(main: HTMLElement) {
       );
     card.append(
       element('p', proposal.text),
-      element(
+      line(
         'small',
-        proposal.source.reference +
-          ' · ' +
-          (proposal.source.locator ?? '') +
-          ' · ' +
-          proposal.extractorVersion,
+        undefined,
+        ...isolatedList(
+          [
+            proposal.source.reference,
+            proposal.source.locator ?? '',
+            proposal.extractorVersion,
+          ],
+          ' · ',
+        ),
       ),
     );
     if (
@@ -998,7 +1106,7 @@ function projectView(main: HTMLElement) {
             if (replace.checked) replaces.add(previous.id);
             else replaces.delete(previous.id);
           });
-          label.append(replace, element('span', previous.text));
+          label.append(replace, line('span', undefined, bdi(previous.text)));
           choices.append(label);
         }
         card.append(choices);
@@ -1056,7 +1164,13 @@ function projectView(main: HTMLElement) {
       );
       found.replaceChildren();
       for (const row of rows)
-        found.append(element('p', row.text + ' · ' + row.source.locator));
+        found.append(
+          line(
+            'p',
+            undefined,
+            ...isolatedList([row.text, row.source.locator ?? ''], ' · '),
+          ),
+        );
       if (!rows.length)
         found.append(element('p', 'No matching reviewed and available facts.'));
       announce(
@@ -1228,10 +1342,11 @@ function resultCards(output: HTMLElement, data: Record<string, unknown>) {
   const retrieval = record(data.retrieval);
   if (readable(retrieval.status))
     output.append(
-      element(
+      line(
         'p',
-        'Retrieval: ' + readable(retrieval.status),
         retrieval.status === 'partial' ? 'notice' : 'muted',
+        'Retrieval: ',
+        bdi(readable(retrieval.status)),
       ),
     );
   if (Array.isArray(retrieval.warnings))
@@ -1259,22 +1374,31 @@ function resultCards(output: HTMLElement, data: Record<string, unknown>) {
           'Recommendation',
       ),
     );
-    const byline = [
-      Array.isArray(paper.authors)
-        ? paper.authors
-            .slice(0, 3)
-            .map((a) => readable(a))
-            .filter(Boolean)
-            .join(', ') + (paper.authors.length > 3 ? ' et al.' : '')
-        : '',
-      typeof paper.year === 'number' ? String(paper.year) : '',
-    ]
-      .filter(Boolean)
-      .join(', ');
-    if (byline) card.append(element('p', byline, 'muted'));
+    const authors = Array.isArray(paper.authors)
+      ? paper.authors
+          .slice(0, 3)
+          .map((a) => readable(a))
+          .filter(Boolean)
+      : [];
+    const year = typeof paper.year === 'number' ? String(paper.year) : '';
+    if (authors.length || year)
+      card.append(
+        line(
+          'p',
+          'muted',
+          ...isolatedList(authors, ', '),
+          (Array.isArray(paper.authors) && paper.authors.length > 3
+            ? ' et al.'
+            : '') +
+            (authors.length && year ? ', ' : '') +
+            year,
+        ),
+      );
     const explanation = readable(item.explanation);
     if (explanation)
-      card.append(element('p', 'Why this was suggested: ' + explanation));
+      card.append(
+        line('p', undefined, 'Why this was suggested: ', bdi(explanation)),
+      );
     if (typeof item.score === 'number')
       card.append(element('p', 'Match score: ' + item.score, 'muted'));
     if (Array.isArray(item.evidence) && item.evidence.length) {
@@ -1283,10 +1407,12 @@ function resultCards(output: HTMLElement, data: Record<string, unknown>) {
         .map((e) => readable(record(e).reference))
         .filter(Boolean);
       if (refs.length)
-        card.append(element('small', 'Evidence: ' + refs.join(', ')));
+        card.append(
+          line('small', undefined, 'Evidence: ', ...isolatedList(refs, ', ')),
+        );
     }
     const fit = readable(item.fit) || readable(record(item.fit).class);
-    if (fit) card.append(element('p', 'Assessed fit: ' + fit));
+    if (fit) card.append(line('p', undefined, 'Assessed fit: ', bdi(fit)));
     if (Array.isArray(item.uncertainty))
       for (const warning of item.uncertainty.slice(0, 10))
         card.append(element('p', readable(warning), 'notice'));
@@ -1338,15 +1464,17 @@ function resultCards(output: HTMLElement, data: Record<string, unknown>) {
       const evidence = record(value),
         source = record(evidence.source);
       references.append(
-        element(
+        line(
           'p',
-          [
-            readable(evidence.id),
-            readable(source.reference),
-            readable(source.locator),
-          ]
-            .filter(Boolean)
-            .join(' · '),
+          undefined,
+          ...isolatedList(
+            [
+              readable(evidence.id),
+              readable(source.reference),
+              readable(source.locator),
+            ].filter(Boolean),
+            ' · ',
+          ),
         ),
       );
     }

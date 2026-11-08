@@ -135,3 +135,45 @@ export const viewports = [
 ] as const;
 
 export const navigation = nav;
+
+/** The API headers a same-origin browser request carries, for setting up data through the fixture. */
+export async function writeHeaders(page: Page, baseURL: string) {
+  const response = await page.request.get('/workspace-api/session');
+  expect(response.ok()).toBe(true);
+  const { csrfToken } = (await response.json()) as { csrfToken: string };
+  return { origin: baseURL, 'x-csrf-token': csrfToken };
+}
+
+/** Creates a project through the fixture's real API and returns its ID. */
+export async function createProject(
+  page: Page,
+  baseURL: string,
+  profile: {
+    title: string;
+    aims: string[];
+    methods: string[];
+    keywords: string[];
+    context?: string[];
+  },
+): Promise<string> {
+  const fact = (text: string) => ({
+    text,
+    source: {
+      kind: 'manual',
+      reference: 'browser:test-setup',
+      recordedAt: new Date().toISOString(),
+    },
+  });
+  const response = await page.request.post('/workspace-api/projects', {
+    headers: await writeHeaders(page, baseURL),
+    data: {
+      title: profile.title,
+      aims: profile.aims.map(fact),
+      methods: profile.methods.map(fact),
+      keywords: profile.keywords.map(fact),
+      context: (profile.context ?? []).map(fact),
+    },
+  });
+  expect(response.ok()).toBe(true);
+  return ((await response.json()) as { id: string }).id;
+}

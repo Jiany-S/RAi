@@ -1,6 +1,13 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import {
+  test,
+  expect,
+  type BrowserContext,
+  type Page,
+  type Route,
+} from '@playwright/test';
 import type { ConnectionView } from '../../src/workspace/backend.js';
 import {
+  createProject,
   login,
   navigation,
   resetFixture,
@@ -348,7 +355,9 @@ test.describe('error mapping', () => {
       .getByRole('button', { name: 'Reconnect Google Drive' })
       .click();
     const message = 'Your session expired. Sign in again to continue.';
-    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(
+      page.locator('main').getByText(message, { exact: true }),
+    ).toBeVisible();
     await expect(alertRegion(page)).toHaveText(message);
     await expect(
       page.getByRole('button', { name: 'Use synthetic Alice' }),
@@ -614,5 +623,281 @@ test.describe('small fixes', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('main#content')).toBeFocused();
     await expect(page.locator('h1')).toHaveText('Projects');
+  });
+});
+
+test.describe('a stale tab after the session changes elsewhere', () => {
+  // The seeded projects share an aim, so Alice's private text must be unique to prove it is gone.
+  const privateTitle = 'Alice private title',
+    privateAim = 'Alice private aim';
+  const aliceData = [
+    privateTitle,
+    privateAim,
+    'Alice microscopy study',
+    'Synthetic Alice',
+  ];
+  async function expectNoAliceData(page: Page) {
+    const html = await page.content();
+    for (const text of aliceData) expect(html).not.toContain(text);
+  }
+  /** Tab B shows Alice's project; tab A is the tab used to change the session. */
+  async function twoTabs(context: BrowserContext, baseURL: string) {
+    const tabA = await context.newPage();
+    await login(tabA);
+    const id = await createProject(tabA, baseURL, {
+      title: privateTitle,
+      aims: [privateAim],
+      methods: ['A method'],
+      keywords: ['a keyword'],
+    });
+    const tabB = await context.newPage();
+    await tabB.goto('/workspace/projects/' + id);
+    await expect(tabB.locator('h1')).toHaveText(privateTitle);
+    await expect(tabB.getByText(privateAim, { exact: true })).toBeVisible();
+    return { tabA, tabB };
+  }
+  async function switchToBob(tabA: Page) {
+    await tabA.getByRole('button', { name: 'Sign out' }).click();
+    await tabA.getByRole('button', { name: 'Use synthetic Bob' }).click();
+    await expect(
+      tabA.getByRole('heading', { name: 'Bob microscopy study' }),
+    ).toBeVisible();
+  }
+  async function expectShowsBob(tabB: Page) {
+    await expect(
+      tabB.getByRole('heading', { name: 'Bob microscopy study' }),
+    ).toBeVisible();
+    await expect(
+      tabB.getByText('Synthetic Bob', { exact: true }),
+    ).toBeVisible();
+    await expect(tabB).toHaveURL(/\/workspace$/);
+    await expect(tabB).toHaveTitle('Projects · RAi');
+    await expectNoAliceData(tabB);
+  }
+  const showTab = (page: Page) =>
+    page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+  test('reloading the open project clears the old account and shows the current one', async ({
+    context,
+    baseURL,
+  }) => {
+    const { tabA, tabB } = await twoTabs(context, baseURL!);
+    await switchToBob(tabA);
+    await tabB.getByRole('button', { name: 'Reload current version' }).click();
+    await expectShowsBob(tabB);
+    await expect(tabB.locator('#status-region')).toHaveText(
+      'The signed-in account changed. Showing its projects.',
+    );
+    await expect(tabB.locator('#alert-region')).toHaveText('');
+  });
+
+  test('a refused write clears the old account', async ({
+    context,
+    baseURL,
+  }) => {
+    const { tabA, tabB } = await twoTabs(context, baseURL!);
+    await switchToBob(tabA);
+    await tabB.getByRole('button', { name: 'Run Research Radar' }).click();
+    await expectShowsBob(tabB);
+  });
+
+  test('showing the tab clears the old account with no click, using one request', async ({
+    context,
+    baseURL,
+  }) => {
+    const { tabA, tabB } = await twoTabs(context, baseURL!);
+    await switchToBob(tabA);
+    let checks = 0;
+    tabB.on('request', (request) => {
+      if (request.url().endsWith('/workspace-api/session')) checks++;
+    });
+    await tabB.evaluate(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true }),
+      );
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expectShowsBob(tabB);
+    expect(checks).toBe(1);
+  });
+
+  test('a back/forward cache restore clears a tab whose session ended', async ({
+    context,
+    baseURL,
+  }) => {
+    const { tabA, tabB } = await twoTabs(context, baseURL!);
+    await tabA.getByRole('button', { name: 'Sign out' }).click();
+    await expect(
+      tabA.getByRole('button', { name: 'Use synthetic Alice' }),
+    ).toBeVisible();
+    await tabB.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true }),
+      ),
+    );
+    await expect(
+      tabB.getByRole('button', { name: 'Use synthetic Alice' }),
+    ).toBeVisible();
+    await expect(
+      tabB.getByRole('navigation', { name: 'Main navigation' }),
+    ).toHaveCount(0);
+    await expect(
+      tabB
+        .locator('main')
+        .getByText('Your session expired. Sign in again to continue.', {
+          exact: true,
+        }),
+    ).toBeVisible();
+    await expectNoAliceData(tabB);
+  });
+
+  test('a normal page load does not trigger an extra check', async ({
+    page,
+  }) => {
+    await login(page);
+    let checks = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/workspace-api/session')) checks++;
+    });
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: false }),
+      ),
+    );
+    await page.waitForTimeout(500);
+    expect(checks).toBe(0);
+  });
+
+  test('a project deleted elsewhere by the same user shows not-found and stays signed in', async ({
+    context,
+    baseURL,
+  }) => {
+    const { tabA, tabB } = await twoTabs(context, baseURL!);
+    const id = tabB.url().split('/').at(-1)!;
+    const session = (await (
+      await tabA.request.get('/workspace-api/session')
+    ).json()) as { csrfToken: string };
+    const deleted = await tabA.request.delete('/workspace-api/projects/' + id, {
+      headers: { origin: baseURL!, 'x-csrf-token': session.csrfToken },
+      data: { expectedVersion: 1 },
+    });
+    expect(deleted.ok()).toBe(true);
+    await tabB.getByRole('button', { name: 'Reload current version' }).click();
+    await expect(tabB.locator('h1')).toHaveText('Project not found');
+    await expect(tabB.getByText(privateAim)).toHaveCount(0);
+    await expect(tabB.getByText(privateTitle)).toHaveCount(0);
+    await expect(
+      tabB.getByText('Synthetic Alice', { exact: true }),
+    ).toBeVisible();
+    await expect(tabB.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(tabB.locator('#alert-region')).toHaveText('');
+  });
+
+  for (const failure of [
+    {
+      name: 'network error',
+      fail: (route: Route) => route.abort('failed'),
+    },
+    {
+      name: 'server error',
+      fail: (route: Route) => route.fulfill({ status: 503, json: {} }),
+    },
+  ])
+    test(`a session check that fails with a ${failure.name} keeps the view and the sign-in`, async ({
+      page,
+    }) => {
+      await login(page);
+      await openProject(page);
+      let checks = 0;
+      await page.route('**/workspace-api/session', (route) => {
+        checks++;
+        return failure.fail(route);
+      });
+      await showTab(page);
+      await expect.poll(() => checks).toBe(1);
+      await page.waitForTimeout(300);
+      expect(checks).toBe(1);
+      await expect(page.locator('h1')).toHaveText('Alice microscopy study');
+      await expect(
+        page.getByRole('button', { name: 'Sign out' }),
+      ).toBeVisible();
+      await expect(page.locator('#alert-region')).toHaveText('');
+    });
+});
+
+test.describe('direction isolation of untrusted text', () => {
+  test('a right-to-left override in one keyword cannot reorder the rest of the line', async ({
+    page,
+    baseURL,
+  }) => {
+    await login(page);
+    await createProject(page, baseURL!, {
+      title: 'Isolation check',
+      aims: ['An aim'],
+      methods: ['A method'],
+      keywords: ['first\u202Eoverride', 'second', 'third'],
+    });
+    await page.reload();
+    const line = page
+      .locator('.project-card')
+      .filter({ hasText: 'Isolation check' })
+      .locator('.card-keywords');
+    await expect(line).toHaveText(
+      'Keywords: first\u202Eoverride, second, third',
+    );
+    const values = line.locator('bdi');
+    await expect(values).toHaveCount(3);
+    const layout = await values.evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        bidi: getComputedStyle(node).unicodeBidi,
+        left: node.getBoundingClientRect().left,
+        top: node.getBoundingClientRect().top,
+      })),
+    );
+    for (const value of layout) expect(value.bidi).toBe('isolate');
+    // The values keep their reading order on the line: an override would have flipped it.
+    const [first, second, third] = layout;
+    expect(second!.top).toBe(first!.top);
+    expect(third!.top).toBe(first!.top);
+    expect(first!.left).toBeLessThan(second!.left);
+    expect(second!.left).toBeLessThan(third!.left);
+  });
+
+  test('labels and joined lists isolate each source and result value', async ({
+    page,
+  }) => {
+    await login(page);
+    await openProject(page);
+    await page.route('**/workspace-api/projects/*/run/radar', (route) =>
+      route.fulfill({
+        json: {
+          mode: 'offline',
+          status: 'partial',
+          retrieval: { status: 'partial' },
+          recommendations: [
+            {
+              paper: { title: 'A paper', authors: ['One', 'Two'], year: 2026 },
+              explanation: 'A reason',
+              fit: 'close',
+              evidence: [{ reference: 'ref-a' }, { reference: 'ref-b' }],
+            },
+          ],
+          evidence: [{ id: 'E1', source: { reference: 'ref-a' } }],
+        },
+      }),
+    );
+    await expect(page.locator('.source-title bdi')).toHaveText(
+      'Synthetic research notes',
+    );
+    await expect(page.locator('.source-meta bdi')).toHaveText('fixture-r1');
+    await page.getByRole('button', { name: 'Run Research Radar' }).click();
+    const output = page.locator('#project-workflows');
+    await expect(output.getByText('Retrieval: partial')).toHaveCount(1);
+    for (const value of ['One', 'Two', 'A reason', 'close', 'ref-a', 'ref-b'])
+      await expect(
+        output.locator('article bdi').filter({ hasText: value }),
+      ).toHaveCount(1);
+    await expect(output.locator('details bdi').first()).toHaveText('E1');
   });
 });
