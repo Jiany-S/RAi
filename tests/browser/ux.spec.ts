@@ -13,6 +13,7 @@ import {
   resetFixture,
   unknownProjectId,
   views,
+  writeHeaders,
 } from './support.js';
 
 // Workspace UX states: display names, state-aware actions, disabled reasons, error mapping,
@@ -719,7 +720,8 @@ test.describe('a stale tab after the session changes elsewhere', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await expectShowsBob(tabB);
-    expect(checks).toBe(1);
+    // The events together made one check; the load it started verifies once more after its reads.
+    expect(checks).toBe(2);
   });
 
   test('a back/forward cache restore clears a tab whose session ended', async ({
@@ -899,5 +901,488 @@ test.describe('direction isolation of untrusted text', () => {
         output.locator('article bdi').filter({ hasText: value }),
       ).toHaveCount(1);
     await expect(output.locator('details bdi').first()).toHaveText('E1');
+  });
+});
+
+test.describe('a tab confirms whose session it holds before showing a load', () => {
+  const unverified =
+    'We could not confirm who is signed in, so this page was not updated. Try again in a moment.';
+  const sessionPath = '**/workspace-api/session';
+  async function staleOnConnections(context: BrowserContext) {
+    const tabA = await context.newPage();
+    await login(tabA);
+    const tabB = await context.newPage();
+    await tabB.goto('/workspace/connections');
+    await expect(tabB.locator('h1')).toHaveText('Connections');
+    await expect(tabB.locator('.connection-card')).toHaveCount(2);
+    return { tabA, tabB };
+  }
+  async function switchToBob(tabA: Page) {
+    await tabA.getByRole('button', { name: 'Sign out' }).click();
+    await tabA.getByRole('button', { name: 'Use synthetic Bob' }).click();
+    await expect(
+      tabA.getByRole('heading', { name: 'Bob microscopy study' }),
+    ).toBeVisible();
+  }
+  async function expectBobOnly(tab: Page) {
+    await expect(
+      tab.getByRole('heading', { name: 'Bob microscopy study' }),
+    ).toBeVisible();
+    await expect(tab.locator('.account')).toHaveText('Synthetic Bob');
+    const html = await tab.content();
+    expect(html).not.toContain('Alice microscopy study');
+    expect(html).not.toContain('Synthetic Alice');
+  }
+  /** Fails if the page ever renders the given text under the given account name. */
+  async function watchForMismatch(tab: Page) {
+    await tab.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { seen: string[] }).seen = seen;
+      new MutationObserver(() => {
+        const name = document.querySelector('.account')?.textContent;
+        const text = document.querySelector('main')?.textContent ?? '';
+        if (name === 'Synthetic Alice' && text.includes('Bob microscopy study'))
+          seen.push('Bob data under Alice');
+        if (name === 'Synthetic Bob' && text.includes('Alice microscopy study'))
+          seen.push('Alice data under Bob');
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  }
+  const mismatches = (tab: Page) =>
+    tab.evaluate(() => (window as unknown as { seen: string[] }).seen);
+
+  test('the navigation in a stale tab shows the current account under its own name', async ({
+    context,
+  }) => {
+    const { tabA, tabB } = await staleOnConnections(context);
+    await switchToBob(tabA);
+    await watchForMismatch(tabB);
+    await navigation(tabB, 'Projects').click();
+    await expectBobOnly(tabB);
+    await expect(tabB.locator('main .notice')).toHaveText(
+      'The signed-in account changed. Showing its projects.',
+    );
+    await tabB.getByRole('button', { name: 'Open project' }).click();
+    await expect(tabB.locator('h1')).toHaveText('Bob microscopy study');
+    await expect(tabB.locator('.account')).toHaveText('Synthetic Bob');
+    expect(await mismatches(tabB)).toEqual([]);
+  });
+
+  test('Back in a stale tab shows the current account under its own name', async ({
+    context,
+  }) => {
+    const tabA = await context.newPage();
+    await login(tabA);
+    const tabB = await context.newPage();
+    await tabB.goto('/workspace');
+    await expect(tabB.locator('.project-card')).toHaveCount(1);
+    await navigation(tabB, 'Connections').click();
+    await expect(tabB.locator('.connection-card')).toHaveCount(2);
+    await switchToBob(tabA);
+    await watchForMismatch(tabB);
+    await tabB.goBack();
+    await expectBobOnly(tabB);
+    expect(await mismatches(tabB)).toEqual([]);
+  });
+
+  test('held data is not shown again while a navigation is confirming the session', async ({
+    context,
+  }) => {
+    const { tabA, tabB } = await staleOnConnections(context);
+    await switchToBob(tabA);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await tabB.route('**/workspace-api/projects', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await navigation(tabB, 'Projects').click();
+    await expect(tabB.locator('h1')).toHaveText('Projects');
+    await expect(tabB.getByText('Loading projects…')).toBeVisible();
+    expect(await tabB.content()).not.toContain('Alice microscopy study');
+    release();
+    await expectBobOnly(tabB);
+  });
+
+  test('reads are verified afterwards, so a switch during the read is caught', async ({
+    context,
+  }) => {
+    const { tabA, tabB } = await staleOnConnections(context);
+    const order: string[] = [];
+    tabB.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith('/workspace-api/')) order.push(path.slice(14));
+    });
+    // Alice's list is read, and held back until the account has changed.
+    let release!: () => void, started!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    await tabB.route('**/workspace-api/projects', async (route) => {
+      const response = await route.fetch();
+      started();
+      await held;
+      await route.fulfill({ response });
+    });
+    await navigation(tabB, 'Projects').click();
+    await reading;
+    await switchToBob(tabA);
+    release();
+    await expectBobOnly(tabB);
+    expect(order.indexOf('/session')).toBeGreaterThan(
+      order.indexOf('/projects'),
+    );
+    expect(order.indexOf('/session')).toBeGreaterThan(
+      order.indexOf('/connections'),
+    );
+  });
+
+  test('a load never relies on a check already in flight from before its read', async ({
+    context,
+  }) => {
+    const { tabA, tabB } = await staleOnConnections(context);
+    // A shown-again check is answered for Alice, and that answer arrives late.
+    let release!: () => void, started!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answered = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let calls = 0;
+    await tabB.route(sessionPath, async (route) => {
+      if (++calls > 1) {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      started();
+      await held;
+      await route.fulfill({ response });
+    });
+    await tabB.evaluate(() =>
+      document.dispatchEvent(new Event('visibilitychange')),
+    );
+    await answered;
+    await switchToBob(tabA);
+    await navigation(tabB, 'Projects').click();
+    await expectBobOnly(tabB);
+    release();
+    await tabB.waitForTimeout(300);
+    await expectBobOnly(tabB);
+  });
+
+  test('with no answer about the session, fresh reads are not shown and a retry works', async ({
+    context,
+  }) => {
+    const { tabA, tabB } = await staleOnConnections(context);
+    await switchToBob(tabA);
+    await tabB.route(sessionPath, (route) => route.abort('failed'));
+    await navigation(tabB, 'Projects').click();
+    await expect(tabB.locator('#alert-region')).toHaveText(unverified);
+    await expect(tabB.locator('main .notice')).toHaveText(unverified);
+    // Not signed out, and neither account's project is on screen.
+    await expect(tabB.locator('.account')).toHaveText('Synthetic Alice');
+    await expect(tabB.locator('.project-card')).toHaveCount(0);
+    const html = await tabB.content();
+    expect(html).not.toContain('Bob microscopy study');
+    expect(html).not.toContain('Alice microscopy study');
+    expect(html).not.toContain('Your workspace is empty');
+    await tabB.unroute(sessionPath);
+    await tabB.getByRole('button', { name: 'Try again' }).click();
+    await expectBobOnly(tabB);
+  });
+
+  test('with no answer on a reload, the current view stays as it was', async ({
+    page,
+  }) => {
+    await login(page);
+    await openProject(page);
+    await page.route(sessionPath, (route) =>
+      route.fulfill({ status: 503, json: {} }),
+    );
+    await page.getByRole('button', { name: 'Reload current version' }).click();
+    await expect(page.locator('#alert-region')).toHaveText(unverified);
+    await expect(page.locator('h1')).toHaveText('Alice microscopy study');
+    await expect(page.locator('.account')).toHaveText('Synthetic Alice');
+  });
+
+  test('a signed-in load adds one session check, and a signed-out load adds none', async ({
+    page,
+  }) => {
+    const paths: string[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith('/workspace-api/')) paths.push(path.slice(14));
+    });
+    await page.goto('/workspace');
+    await expect(
+      page.getByRole('button', { name: 'Use synthetic Alice' }),
+    ).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(paths).toEqual(['/bootstrap', '/session']);
+    await page.getByRole('button', { name: 'Use synthetic Alice' }).click();
+    await expect(page.locator('.project-card')).toHaveCount(1);
+    paths.length = 0;
+    await navigation(page, 'Connections').click();
+    await expect(page.locator('.connection-card')).toHaveCount(2);
+    await page.waitForTimeout(300);
+    expect(paths.sort()).toEqual(['/connections', '/projects', '/session']);
+  });
+});
+
+test.describe('project IDs the API rejects', () => {
+  const invalid = '12345678-1234-1234-1234-123456789012';
+  test('an ID of the right shape looks exactly like a missing project', async ({
+    page,
+  }) => {
+    await login(page);
+    const view = async (id: string) => {
+      await page.goto('/workspace/projects/' + id);
+      await expect(page.locator('h1')).toHaveText('Project not found');
+      await expect(page.locator('#alert-region')).toHaveText('');
+      await expect(page.locator('main .notice')).toHaveCount(0);
+      return {
+        title: await page.title(),
+        main: await page.locator('main').innerText(),
+        account: await page.locator('.account').innerText(),
+      };
+    };
+    expect(await view(invalid)).toEqual(await view(unknownProjectId));
+  });
+});
+
+test.describe('signing out of a stale tab', () => {
+  async function staleProject(context: BrowserContext) {
+    const tabA = await context.newPage();
+    await login(tabA);
+    const tabB = await context.newPage();
+    await tabB.goto('/workspace');
+    await tabB.getByRole('button', { name: 'Open project' }).click();
+    await expect(tabB.locator('h1')).toHaveText('Alice microscopy study');
+    await tabA.getByRole('button', { name: 'Sign out' }).click();
+    await tabA.getByRole('button', { name: 'Use synthetic Bob' }).click();
+    await expect(
+      tabA.getByRole('heading', { name: 'Bob microscopy study' }),
+    ).toBeVisible();
+    return { tabA, tabB };
+  }
+  const stillBob =
+    'This tab was out of date, so nothing was signed out. Synthetic Bob is still signed in. Use Sign out to end that session.';
+
+  test('shows who is still signed in, ends nothing, and the next sign-out works', async ({
+    context,
+  }) => {
+    const { tabB } = await staleProject(context);
+    const tokens: (string | undefined)[] = [];
+    tabB.on('request', (request) => {
+      if (request.url().endsWith('/workspace-api/logout'))
+        tokens.push(request.headers()['x-csrf-token']);
+    });
+    await tabB.getByRole('button', { name: 'Sign out' }).click();
+    await expect(tabB.locator('main .notice')).toHaveText(stillBob);
+    await expect(tabB.locator('#alert-region')).toHaveText(stillBob);
+    await expect(tabB.locator('.account')).toHaveText('Synthetic Bob');
+    await expect(
+      tabB.getByRole('heading', { name: 'Bob microscopy study' }),
+    ).toBeVisible();
+    expect(await tabB.content()).not.toContain('Alice microscopy study');
+    expect((await tabB.request.get('/workspace-api/session')).status()).toBe(
+      200,
+    );
+    await tabB.getByRole('button', { name: 'Sign out' }).click();
+    await expect(
+      tabB.getByRole('button', { name: 'Use synthetic Alice' }),
+    ).toBeVisible();
+    await expect(tabB.locator('#status-region')).toHaveText('Signed out');
+    await expect
+      .poll(async () =>
+        (await tabB.request.get('/workspace-api/session')).status(),
+      )
+      .toBe(401);
+    expect(tokens).toHaveLength(2);
+    expect(tokens[0]).not.toBe(tokens[1]);
+  });
+
+  test('if the session cannot be checked, says so and offers a retry that works', async ({
+    context,
+  }) => {
+    const { tabB } = await staleProject(context);
+    await tabB.route('**/workspace-api/session', (route) =>
+      route.abort('failed'),
+    );
+    await tabB.getByRole('button', { name: 'Sign out' }).click();
+    await expect(tabB.locator('main .notice')).toHaveText(
+      'Private UI cleared, but the server refused to sign out and we could not check who is signed in. Retry before leaving a shared device.',
+    );
+    expect(await tabB.content()).not.toContain('Alice microscopy study');
+    await tabB.unroute('**/workspace-api/session');
+    await tabB.getByRole('button', { name: 'Retry sign-out' }).click();
+    await expect(tabB.locator('main .notice')).toHaveText(stillBob);
+    await expect(tabB.locator('.account')).toHaveText('Synthetic Bob');
+  });
+
+  test('a failed sign-out of the current session can be retried', async ({
+    page,
+  }) => {
+    await login(page);
+    let fail = true;
+    await page.route('**/workspace-api/logout', (route) => {
+      if (!fail) return route.continue();
+      fail = false;
+      return route.fulfill({ status: 503, json: {} });
+    });
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.locator('main .notice')).toHaveText(
+      'Private UI cleared, but server logout failed. Retry before leaving a shared device.',
+    );
+    expect((await page.request.get('/workspace-api/session')).status()).toBe(
+      200,
+    );
+    await page.getByRole('button', { name: 'Retry sign-out' }).click();
+    await expect(page.locator('main .notice')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Retry sign-out' }),
+    ).toHaveCount(0);
+    await expect(page.locator('#status-region')).toHaveText('Signed out');
+    await expect
+      .poll(async () =>
+        (await page.request.get('/workspace-api/session')).status(),
+      )
+      .toBe(401);
+  });
+
+  test('a session already gone counts as signed out, with no error', async ({
+    context,
+  }) => {
+    const tabA = await context.newPage();
+    await login(tabA);
+    const tabB = await context.newPage();
+    await tabB.goto('/workspace');
+    await expect(tabB.locator('.project-card')).toHaveCount(1);
+    await tabA.getByRole('button', { name: 'Sign out' }).click();
+    await expect(
+      tabA.getByRole('button', { name: 'Use synthetic Alice' }),
+    ).toBeVisible();
+    await tabB.getByRole('button', { name: 'Sign out' }).click();
+    await expect(
+      tabB.getByRole('button', { name: 'Use synthetic Alice' }),
+    ).toBeVisible();
+    await expect(tabB.locator('#status-region')).toHaveText('Signed out');
+    await expect(tabB.locator('#alert-region')).toHaveText('');
+    await expect(tabB.locator('main .notice')).toHaveCount(0);
+  });
+});
+
+test.describe('announcement accuracy', () => {
+  test('signing in clears a lingering session-expired alert', async ({
+    page,
+  }) => {
+    await login(page);
+    await openConnections(page);
+    await page.route('**/workspace-api/connections/*', (route) =>
+      route.fulfill({ status: 401, json: { code: 'UNAUTHORIZED' } }),
+    );
+    await card(page, 'Google Drive')
+      .getByRole('button', { name: 'Reconnect Google Drive' })
+      .click();
+    await expect(alertRegion(page)).toHaveText(
+      'Your session expired. Sign in again to continue.',
+    );
+    await page.getByRole('button', { name: 'Use synthetic Bob' }).click();
+    await expect(page.locator('.account')).toHaveText('Synthetic Bob');
+    await expect(alertRegion(page)).toHaveText('');
+  });
+
+  test('a project that is gone is not announced as reloaded or loaded', async ({
+    context,
+    baseURL,
+  }) => {
+    const page = await context.newPage();
+    await login(page);
+    const id = await createProject(page, baseURL!, {
+      title: 'Soon deleted',
+      aims: ['An aim'],
+      methods: ['A method'],
+      keywords: ['a keyword'],
+    });
+    await page.goto('/workspace/projects/' + id);
+    await expect(page.locator('h1')).toHaveText('Soon deleted');
+    await expect(statusRegion(page)).toHaveCount(1);
+    const seen: string[] = [];
+    await page.exposeFunction('reportStatus', (text: string) => {
+      seen.push(text);
+    });
+    await page.evaluate(() => {
+      const region = document.getElementById('status-region')!;
+      new MutationObserver(() => {
+        if (region.textContent)
+          (window as unknown as { reportStatus(t: string): void }).reportStatus(
+            region.textContent,
+          );
+      }).observe(region, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    const remove = async () => {
+      const headers = await writeHeaders(page, baseURL!);
+      const deleted = await page.request.delete(
+        '/workspace-api/projects/' + id,
+        { headers, data: { expectedVersion: 1 } },
+      );
+      expect(deleted.ok()).toBe(true);
+    };
+    await navigation(page, 'Connections').click();
+    await expect(page.locator('.connection-card')).toHaveCount(2);
+    await remove();
+    await page.goBack();
+    await expect(page.locator('h1')).toHaveText('Project not found');
+    await page.waitForTimeout(200);
+    await page.goto('/workspace/projects/' + unknownProjectId);
+    await expect(page.locator('h1')).toHaveText('Project not found');
+    expect(seen.join('|')).not.toContain('Project not found loaded');
+    // The reload path: the same project, deleted while it is open.
+    const second = await createProject(page, baseURL!, {
+      title: 'Also deleted',
+      aims: ['An aim'],
+      methods: ['A method'],
+      keywords: ['a keyword'],
+    });
+    await page.goto('/workspace/projects/' + second);
+    await expect(page.locator('h1')).toHaveText('Also deleted');
+    const headers = await writeHeaders(page, baseURL!);
+    await page.request.delete('/workspace-api/projects/' + second, {
+      headers,
+      data: { expectedVersion: 1 },
+    });
+    await page.getByRole('button', { name: 'Reload current version' }).click();
+    await expect(page.locator('h1')).toHaveText('Project not found');
+    await expect(statusRegion(page)).toHaveText('Reloading project');
+  });
+
+  test('the same name signing in again elsewhere is not called an account change', async ({
+    context,
+  }) => {
+    const tabA = await context.newPage();
+    await login(tabA);
+    const tabB = await context.newPage();
+    await tabB.goto('/workspace');
+    await tabB.getByRole('button', { name: 'Open project' }).click();
+    await expect(tabB.locator('h1')).toHaveText('Alice microscopy study');
+    await tabA.getByRole('button', { name: 'Sign out' }).click();
+    await tabA.getByRole('button', { name: 'Use synthetic Alice' }).click();
+    await expect(tabA.locator('.project-card')).toHaveCount(1);
+    await tabB.getByRole('button', { name: 'Run Research Radar' }).click();
+    await expect(tabB.locator('main .notice')).toHaveText(
+      'This tab was updated to the current session. Showing its projects.',
+    );
+    await expect(tabB.locator('.account')).toHaveText('Synthetic Alice');
   });
 });

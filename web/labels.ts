@@ -233,6 +233,7 @@ export type FailureKind =
   | 'timeout'
   | 'invalid'
   | 'conflict'
+  | 'unverified'
   | 'unavailable';
 export const failureMessages: Record<FailureKind, string> = {
   session: 'Your session expired. Sign in again to continue.',
@@ -244,6 +245,8 @@ export const failureMessages: Record<FailureKind, string> = {
   invalid: 'Some details were not accepted. Check them and try again.',
   conflict:
     'Something changed since this page loaded. Reload and review the current version.',
+  unverified:
+    'We could not confirm who is signed in, so this page was not updated. Try again in a moment.',
   unavailable:
     'The workspace service is unavailable. Check your connection and try again in a moment.',
 };
@@ -271,6 +274,7 @@ const codeKinds: Record<string, FailureKind> = {
   OPERATION_TIMEOUT: 'timeout',
   OPERATION_CANCELLED: 'timeout',
   INVALID_INPUT: 'invalid',
+  SESSION_UNVERIFIED: 'unverified',
 };
 export function failureKind(
   status: number | undefined,

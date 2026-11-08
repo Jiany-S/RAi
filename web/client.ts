@@ -44,7 +44,10 @@ let controller = new AbortController(),
   generation = 0,
   notice: Notice | undefined,
   busy = false,
-  focusHeading = false;
+  focusHeading = false,
+  listsLoaded = false,
+  loadFailed = false,
+  logoutRetry: string | undefined;
 
 /** A failed workspace request. Its message is always one of our own sentences, never server text. */
 class WorkspaceFailure extends Error {
@@ -130,12 +133,15 @@ function resetView() {
   generation++;
   busy = false;
   notice = undefined;
+  loadFailed = false;
 }
 function clearPrivate() {
   resetView();
   session = undefined;
   project = undefined;
   projectMissing = false;
+  listsLoaded = false;
+  logoutRetry = undefined;
   projects = [];
   connections = [];
   documents = [];
@@ -221,6 +227,7 @@ async function perform(work: () => Promise<void>, progress?: string) {
     )
       return;
     if (epoch === generation) {
+      loadFailed = true;
       setNotice(
         error instanceof WorkspaceFailure
           ? error.message
@@ -243,7 +250,8 @@ function superseded() {
   return new DOMException('Navigation changed', 'AbortError');
 }
 /** Replaces everything private held for the old session: the tab now belongs to `next`, or nobody. */
-function adoptSession(next: Session | undefined) {
+function adoptSession(next: Session | undefined, message?: Notice) {
+  const previousName = session?.name;
   clearPrivate();
   if (!next) {
     // Same outcome as a 401 from any other request.
@@ -256,52 +264,67 @@ function adoptSession(next: Session | undefined) {
   // The old address may name the previous account's project; it means nothing to this one.
   route = { view: 'projects' };
   window.history.replaceState(null, '', routePath(route));
-  setNotice('The signed-in account changed. Showing its projects.');
+  // Without a subject in the session data, an equal name is all that can be told apart.
+  const text =
+    message?.text ??
+    (next.name === previousName
+      ? 'This tab was updated to the current session. Showing its projects.'
+      : 'The signed-in account changed. Showing its projects.');
+  setNotice(text, message?.tone);
   render();
   void perform(reload);
 }
-let sessionCheck: Promise<'same' | 'changed' | 'unknown'> | undefined;
+/** Whose session the browser holds now. `undefined` means no answer, which is never a sign-out. */
+async function readSession(): Promise<Session | 'none' | undefined> {
+  try {
+    const response = await fetch('/workspace-api/session', {
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (response.status === 401) return 'none';
+    if (!response.ok) return undefined;
+    const payload = (await response.json()) as Partial<Session> | null;
+    return typeof payload?.csrfToken === 'string'
+      ? (payload as Session)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+let sessionChecks = 0;
 /**
  * Asks the server whose session this browser now holds, because another tab can sign out or switch
  * account while this one still shows the old account's data. The CSRF token is per session, so an
  * equal token means the same session. Only a definite answer changes anything: a network error,
- * timeout, or server failure is 'unknown' and leaves the view and the sign-in alone. Concurrent
- * callers share one request, and callers never re-check on 'same', so this cannot loop.
+ * timeout, or server failure is 'unknown' and never signs the user out.
+ *
+ * Each call makes its own request, because a caller is asking about the moment after its read or
+ * write, and a request already in flight may have been answered before that. Only the shown-again
+ * trigger shares one. Callers never re-check on 'same', so this cannot loop.
  */
-function verifySession(): Promise<'same' | 'changed' | 'unknown'> {
-  if (!session) return Promise.resolve('unknown');
-  sessionCheck ??= (async () => {
-    const expected = session?.csrfToken;
-    let next: Session | undefined;
-    try {
-      const response = await fetch('/workspace-api/session', {
-        credentials: 'same-origin',
-        signal: AbortSignal.timeout(5000),
-      });
-      if (response.status !== 401) {
-        if (!response.ok) return 'unknown';
-        const payload = (await response.json()) as Partial<Session> | null;
-        if (typeof payload?.csrfToken !== 'string') return 'unknown';
-        next = payload as Session;
-      }
-    } catch {
-      return 'unknown';
-    }
+async function verifySession(): Promise<'same' | 'changed' | 'unknown'> {
+  if (!session) return 'unknown';
+  const expected = session.csrfToken;
+  sessionChecks++;
+  try {
+    const next = await readSession();
+    if (next === undefined) return 'unknown';
     // This tab signed in or out while the check was running: the answer is about an older state.
     if (session?.csrfToken !== expected) return 'unknown';
-    if (next?.csrfToken === expected) return 'same';
-    adoptSession(next);
+    if (next !== 'none' && next.csrfToken === expected) return 'same';
+    adoptSession(next === 'none' ? undefined : next);
     return 'changed';
-  })().finally(() => {
-    sessionCheck = undefined;
-  });
-  return sessionCheck;
+  } finally {
+    sessionChecks--;
+  }
 }
 let sessionCheckTimer: ReturnType<typeof setTimeout> | undefined;
 /** Showing a tab can raise several events at once; together they make one request. */
 function scheduleSessionCheck() {
   clearTimeout(sessionCheckTimer);
-  sessionCheckTimer = setTimeout(() => void verifySession(), 200);
+  sessionCheckTimer = setTimeout(() => {
+    if (!sessionChecks) void verifySession();
+  }, 200);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') scheduleSessionCheck();
@@ -310,47 +333,82 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) scheduleSessionCheck();
 });
+/**
+ * Loads the current view in the order read, verify, then show. The check starts after the reads
+ * finish, so it is about a moment later than they are, and nothing read is kept until it answers:
+ * a tab never shows one account's data under another account's name. If the check gives no answer
+ * the reads are discarded and the view stays as it is, with an error and a way to try again.
+ */
 async function reload() {
-  const epoch = generation;
+  const epoch = generation,
+    current = route;
   const [nextProjects, nextConnections] = await Promise.all([
     api<Project[]>('/projects'),
     api<ConnectionView[]>('/connections'),
   ]);
   if (epoch !== generation) throw superseded();
-  projects = nextProjects;
-  connections = nextConnections;
-  if (route.view === 'project') {
-    const id = route.id;
+  let loaded: [Project, DocumentView[], Proposal[]] | undefined;
+  let missing = false;
+  if (current.view === 'project') {
+    const id = current.id;
     try {
-      const [p, d, f] = await Promise.all([
+      loaded = await Promise.all([
         api<Project>('/projects/' + id),
         api<DocumentView[]>('/projects/' + id + '/documents'),
         api<Proposal[]>('/projects/' + id + '/proposals'),
       ]);
-      if (epoch !== generation) throw superseded();
-      project = p;
-      documents = d;
-      proposals = f;
-      projectMissing = false;
     } catch (error) {
-      if (!(error instanceof WorkspaceFailure) || error.kind !== 'not_found')
+      // These requests carry only the ID, so 'invalid' means the API rejected its form. Missing,
+      // another account's and rejected IDs must all look the same.
+      if (
+        !(error instanceof WorkspaceFailure) ||
+        (error.kind !== 'not_found' && error.kind !== 'invalid')
+      )
         throw error;
-      if (epoch !== generation) throw superseded();
-      // The ID may be fine and the session be someone else's now; that case replaces the whole view.
-      if ((await verifySession()) === 'changed' || epoch !== generation)
-        throw superseded();
-      // Unknown, deleted or another account's project: show nothing but the not-found state.
-      project = undefined;
-      documents = [];
-      proposals = [];
-      projectMissing = true;
+      missing = true;
     }
-  } else {
+    if (epoch !== generation) throw superseded();
+  }
+  const identity = await verifySession();
+  if (identity === 'changed' || epoch !== generation) throw superseded();
+  if (missing || current.view !== 'project') {
+    // Nothing of a missing project may stay on screen, whoever the session belongs to.
     project = undefined;
     documents = [];
     proposals = [];
+    projectMissing = missing;
+  }
+  if (identity === 'unknown') {
+    if (!missing) throw new WorkspaceFailure(undefined, 'SESSION_UNVERIFIED');
+    render();
+    return;
+  }
+  projects = nextProjects;
+  connections = nextConnections;
+  listsLoaded = true;
+  if (loaded) {
+    [project, documents, proposals] = loaded;
+    projectMissing = false;
   }
   render();
+}
+/** The body of a view whose private data has not arrived: progress, or a failure with a retry. */
+function notLoaded(main: HTMLElement, what: string) {
+  if (!loadFailed) {
+    main.append(element('p', 'Loading ' + what + '\u2026', 'muted'));
+    return;
+  }
+  main.append(
+    button(
+      'Try again',
+      () => {
+        resetView();
+        render();
+        void perform(reload);
+      },
+      'button primary',
+    ),
+  );
 }
 function viewName(): string {
   if (route.view === 'project')
@@ -381,6 +439,10 @@ function go(
   resetView();
   route = next;
   projectMissing = false;
+  // Data held from earlier is not shown again until this load has confirmed the session.
+  projects = [];
+  connections = [];
+  listsLoaded = false;
   if (next.view !== 'project' || project?.id !== next.id) {
     project = undefined;
     documents = [];
@@ -391,7 +453,10 @@ function go(
   window.scrollTo(0, 0);
   void perform(async () => {
     await reload();
-    announce(done ?? viewName() + ' loaded');
+    // A not-found page is announced by moving focus to its heading, not as something loaded.
+    if (done) announce(done);
+    else if (!projectMissing && route.view !== 'not_found')
+      announce(viewName() + ' loaded');
   });
 }
 window.addEventListener('popstate', () => {
@@ -409,9 +474,48 @@ function signOut() {
   clearPrivate();
   route = { view: 'projects' };
   window.history.replaceState(null, '', routePath(route));
-  const logoutGeneration = generation;
   render();
-  announce('Signed out');
+  attemptLogout(token);
+}
+/** Keeps the token this tab held for a retry, and says plainly that sign-out is not confirmed. */
+function logoutUnconfirmed(token: string, text: string) {
+  logoutRetry = token;
+  setNotice(text, 'error');
+  render();
+}
+/**
+ * A refused sign-out is usually a stale tab: its token belongs to a session that has ended, while
+ * the browser holds another. That session is not this tab's to end, so it is never sent any token
+ * but the one the tab already held. The tab shows it instead, where the user can sign out properly.
+ */
+async function logoutRefused(token: string, logoutGeneration: number) {
+  const current = await readSession();
+  if (generation !== logoutGeneration) return;
+  if (current === undefined)
+    logoutUnconfirmed(
+      token,
+      'Private UI cleared, but the server refused to sign out and we could not check who is signed in. Retry before leaving a shared device.',
+    );
+  else if (current === 'none') {
+    setNotice('You are signed out.');
+    render();
+  } else
+    adoptSession(current, {
+      tone: 'error',
+      text:
+        current.csrfToken === token
+          ? 'Sign-out was refused. You are still signed in as ' +
+            current.name +
+            '. Use Sign out to try again.'
+          : 'This tab was out of date, so nothing was signed out. ' +
+            current.name +
+            ' is still signed in. Use Sign out to end that session.',
+    });
+}
+function attemptLogout(token: string) {
+  logoutRetry = undefined;
+  notice = undefined;
+  const logoutGeneration = generation;
   void fetch('/workspace-api/logout', {
     method: 'POST',
     credentials: 'same-origin',
@@ -424,14 +528,21 @@ function signOut() {
   })
     .then(async (response) => {
       if (generation !== logoutGeneration) return;
-      if (!response.ok) {
-        setNotice(
-          'Private UI cleared, but server logout failed. Retry before leaving a shared device.',
-          'error',
-        );
-        render();
+      if (response.status === 403)
+        return logoutRefused(token, logoutGeneration);
+      // A 401 says there is no session left to end, which is what signing out asks for.
+      if (response.status === 401) {
+        announce('Signed out');
         return;
       }
+      if (!response.ok) {
+        logoutUnconfirmed(
+          token,
+          'Private UI cleared, but server logout failed. Retry before leaving a shared device.',
+        );
+        return;
+      }
+      announce('Signed out');
       const result: unknown = await response.json();
       if (generation !== logoutGeneration) return;
       if (
@@ -448,11 +559,10 @@ function signOut() {
     })
     .catch(() => {
       if (generation !== logoutGeneration) return;
-      setNotice(
+      logoutUnconfirmed(
+        token,
         'Private UI cleared, but server logout could not be confirmed.',
-        'error',
       );
-      render();
     });
 }
 function currentNav(): string | undefined {
@@ -537,6 +647,19 @@ function signedOut(page: HTMLElement) {
     'Make room for your research.',
     'Connect selected sources, review what they say, and keep every decision traceable.',
   );
+  if (logoutRetry) {
+    const token = logoutRetry;
+    main.append(
+      button(
+        'Retry sign-out',
+        () => {
+          attemptLogout(token);
+          render();
+        },
+        'button primary',
+      ),
+    );
+  }
   if (mode === 'fixture') {
     for (const name of ['Alice', 'Bob'])
       main.append(
@@ -707,10 +830,7 @@ function projectList(main: HTMLElement) {
   const grid = element('div', undefined, 'project-grid');
   for (const p of projects) {
     const card = element('article', undefined, 'card project-card');
-    const open = () => {
-      project = p;
-      go({ view: 'project', id: p.id });
-    };
+    const open = () => go({ view: 'project', id: p.id });
     const keywords = p.keywords.slice(0, 3).map((k) => k.text);
     const counts = element('div', undefined, 'badge-row');
     counts.append(
@@ -739,7 +859,8 @@ function projectList(main: HTMLElement) {
     grid.append(card);
   }
   main.append(grid);
-  if (!projects.length)
+  if (!listsLoaded) notLoaded(main, 'projects');
+  else if (!projects.length)
     main.append(
       element(
         'p',
@@ -990,7 +1111,7 @@ function projectView(main: HTMLElement) {
       resetView();
       void perform(async () => {
         await reload();
-        announce('Project reloaded at version ' + (project?.version ?? ''));
+        if (project) announce('Project reloaded at version ' + project.version);
       }, 'Reloading project');
     }),
   );
@@ -1795,7 +1916,8 @@ function connectionPage(main: HTMLElement) {
         () => void perform(() => begin(), 'Connecting Google Drive'),
       ),
     );
-  if (!connections.length)
+  if (!listsLoaded) notLoaded(main, 'connections');
+  else if (!connections.length)
     main.append(element('p', 'No services are connected yet.', 'empty'));
   for (const c of connections) main.append(connectionCard(c, begin));
 }
@@ -1932,7 +2054,10 @@ function render() {
   else if (route.view === 'project') {
     if (project && project.id === route.id) projectView(main);
     else if (projectMissing) notFound(main, 'project');
-    else heading(main, 'Loading project', 'Fetching the current version.');
+    else if (loadFailed) {
+      heading(main, 'Project not loaded', 'The current version did not load.');
+      notLoaded(main, 'project');
+    } else heading(main, 'Loading project', 'Fetching the current version.');
   } else if (route.view === 'projects') projectList(main);
   else notFound(main, 'page');
   if (session) document.title = viewName() + ' · RAi';
@@ -1947,6 +2072,8 @@ function render() {
 }
 async function startSession() {
   resetView();
+  logoutRetry = undefined;
+  clearAnnouncements();
   session = await api<Session>('/session');
   mode = session.mode;
   await reload();

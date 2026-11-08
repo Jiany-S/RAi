@@ -7,8 +7,10 @@
  * change the view. Real paths also give clean deep links. The server serves the same static,
  * data-free index.html for the fixed set of paths in src/workspace/routes.ts with the same
  * headers as /workspace; every data request is still authorized by the API, so a path never
- * grants access by itself. Project IDs in the path are only a lookup key: an unknown, malformed
- * or another user's ID renders the same not-found state.
+ * grants access by itself. Project IDs in the path are only a lookup key: an unknown ID, another
+ * user's ID, and an ID of the right shape that the API rejects all render the same "Project not
+ * found" state. A path that is not ID-shaped at all makes no request and is "Page not found", which
+ * depends only on the text of the address.
  */
 export type Route =
   | { view: 'projects' }
