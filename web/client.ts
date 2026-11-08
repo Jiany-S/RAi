@@ -4,6 +4,21 @@ import type {
 } from '../src/domain/project-profile/contracts.js';
 import type { FactProposal } from '../src/domain/project-memory/contracts.js';
 import type { ConnectionView, DocumentView } from '../src/workspace/backend.js';
+import {
+  connectionActions,
+  connectionStatus,
+  failureKind,
+  failureMessage,
+  failureMessages,
+  proposalLabel,
+  providerName,
+  syncSummary,
+  type ConnectionAction,
+  type FailureKind,
+  type Tone,
+} from './labels.js';
+import { parseRoute, routePath, sameRoute, type Route } from './router.js';
+import { alertError, announce, clearAnnouncements } from './announce.js';
 
 type Session = {
   name: string;
@@ -12,35 +27,38 @@ type Session = {
   mode: 'fixture' | 'live';
 };
 type Proposal = FactProposal & { available: boolean };
+type Notice = { text: string; tone: 'info' | 'error' };
 const root = document.querySelector<HTMLDivElement>('#app')!;
 let session: Session | undefined,
   mode = 'live',
   liveRadar = false,
   loginPath: string | null = null;
-let page: 'projects' | 'connections' | 'chatgpt' | 'evaluation' = 'projects',
+let route: Route = parseRoute(location.pathname),
   project: Project | undefined,
+  projectMissing = false,
   projects: Project[] = [],
   connections: ConnectionView[] = [],
   documents: DocumentView[] = [],
   proposals: Proposal[] = [];
 let controller = new AbortController(),
   generation = 0,
-  status = '',
-  busy = false;
-const errors: Record<string, string> = {
-  UNAUTHORIZED: 'Your session expired. Sign in again.',
-  FORBIDDEN: 'The request could not be verified. Reload and try again.',
-  VERSION_CONFLICT:
-    'The project or source changed. Reload and review the current version.',
-  SOURCE_UNAVAILABLE: 'This source is disconnected, unselected or unavailable.',
-  REVIEW_REQUIRED:
-    'Accepted context has an unavailable source. Review it before running a workflow.',
-  REVIEW_CONFLICT:
-    'This decision was already recorded or changed. Reload to see its current state.',
-  NOT_FOUND: 'This resource is not available to your account.',
-  WORKSPACE_UNAVAILABLE:
-    'The workspace service is unavailable. Please try again.',
-};
+  notice: Notice | undefined,
+  busy = false,
+  focusHeading = false;
+
+/** A failed workspace request. Its message is always one of our own sentences, never server text. */
+class WorkspaceFailure extends Error {
+  readonly kind: FailureKind;
+  constructor(status?: number, code?: string) {
+    super(failureMessage(status, code));
+    this.kind = failureKind(status, code);
+  }
+}
+function setNotice(text: string, tone: Notice['tone'] = 'info') {
+  notice = { text, tone };
+  if (tone === 'error') alertError(text);
+  else announce(text);
+}
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   text?: string,
@@ -67,63 +85,103 @@ function field(label: string, value = '', multiline = false) {
   wrapper.append(caption, input);
   return { wrapper, input };
 }
+function badge(text: string, tone: Tone) {
+  return element('span', text, 'badge badge-' + tone);
+}
+let reasonCount = 0;
+/** Disables a control and ties a visible reason to it, so the reason is read with the control. */
+function disableWithReason(
+  control: HTMLButtonElement | HTMLInputElement,
+  reason: string,
+  existing?: HTMLElement,
+): HTMLElement {
+  control.disabled = true;
+  const note = existing ?? element('p', reason, 'reason');
+  if (!note.id) note.id = 'reason-' + ++reasonCount;
+  control.setAttribute('aria-describedby', note.id);
+  return note;
+}
 function resetView() {
   controller.abort();
   controller = new AbortController();
   generation++;
   busy = false;
-  status = '';
+  notice = undefined;
 }
 function clearPrivate() {
   resetView();
   session = undefined;
-  page = 'projects';
   project = undefined;
+  projectMissing = false;
   projects = [];
   connections = [];
   documents = [];
   proposals = [];
+  clearAnnouncements();
 }
 async function api<T>(
   path: string,
   method = 'GET',
   body?: unknown,
 ): Promise<T> {
-  const epoch = generation;
-  const response = await fetch('/workspace-api' + path, {
-    method,
-    credentials: 'same-origin',
-    signal: controller.signal,
-    headers: {
-      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
-      ...(method !== 'GET' && session
-        ? { 'x-csrf-token': session.csrfToken }
-        : {}),
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
-  const payload: unknown = await response.json();
+  const epoch = generation,
+    signal = controller.signal;
+  let response: Response;
+  try {
+    response = await fetch('/workspace-api' + path, {
+      method,
+      credentials: 'same-origin',
+      signal,
+      headers: {
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(method !== 'GET' && session
+          ? { 'x-csrf-token': session.csrfToken }
+          : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    // A network failure: report it as unavailable, never the browser's own message.
+    throw new WorkspaceFailure();
+  }
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    payload = undefined;
+  }
   if (epoch !== generation)
     throw new DOMException('Navigation changed', 'AbortError');
   if (!response.ok) {
-    const code =
+    const raw =
       payload && typeof payload === 'object' && 'code' in payload
-        ? String(payload.code)
-        : 'WORKSPACE_UNAVAILABLE';
-    if (response.status === 401) {
+        ? payload.code
+        : undefined;
+    const code =
+      typeof raw === 'string' && /^[A-Z_]{1,64}$/.test(raw) ? raw : undefined;
+    const failure = new WorkspaceFailure(response.status, code);
+    if (failure.kind === 'session') {
       const expired = Boolean(session);
       clearPrivate();
-      status = expired ? errors.UNAUTHORIZED! : '';
+      if (expired) setNotice(failure.message, 'error');
       render();
     }
-    throw new Error(code in errors ? code : 'WORKSPACE_UNAVAILABLE');
+    throw failure;
   }
+  if (payload === undefined) throw new WorkspaceFailure(502);
   return payload as T;
 }
-async function perform(work: () => Promise<void>) {
+/**
+ * Runs one user action. `progress` is announced politely when it starts; a failure is shown on the
+ * page and announced assertively.
+ */
+async function perform(work: () => Promise<void>, progress?: string) {
   if (busy) return;
   busy = true;
   const epoch = generation;
+  if (progress) announce(progress);
   for (const b of root.querySelectorAll<HTMLButtonElement>(
     'button[type=submit]',
   ))
@@ -133,9 +191,12 @@ async function perform(work: () => Promise<void>) {
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return;
     if (epoch === generation) {
-      status =
-        errors[error instanceof Error ? error.message : ''] ??
-        'The request failed. Please try again.';
+      setNotice(
+        error instanceof WorkspaceFailure
+          ? error.message
+          : failureMessages.unavailable,
+        'error',
+      );
       render();
     }
   } finally {
@@ -157,28 +218,144 @@ async function reload() {
   if (epoch !== generation) return;
   projects = nextProjects;
   connections = nextConnections;
-  if (project) {
-    const id = project.id;
-    const [p, d, f] = await Promise.all([
-      api<Project>('/projects/' + id),
-      api<DocumentView[]>('/projects/' + id + '/documents'),
-      api<Proposal[]>('/projects/' + id + '/proposals'),
-    ]);
-    if (epoch !== generation) return;
-    project = p;
-    documents = d;
-    proposals = f;
+  if (route.view === 'project') {
+    const id = route.id;
+    try {
+      const [p, d, f] = await Promise.all([
+        api<Project>('/projects/' + id),
+        api<DocumentView[]>('/projects/' + id + '/documents'),
+        api<Proposal[]>('/projects/' + id + '/proposals'),
+      ]);
+      if (epoch !== generation) return;
+      project = p;
+      documents = d;
+      proposals = f;
+      projectMissing = false;
+    } catch (error) {
+      if (!(error instanceof WorkspaceFailure) || error.kind !== 'not_found')
+        throw error;
+      if (epoch !== generation) return;
+      // Unknown, deleted or another account's project: show nothing but the not-found state.
+      project = undefined;
+      documents = [];
+      proposals = [];
+      projectMissing = true;
+    }
+  } else {
+    project = undefined;
+    documents = [];
+    proposals = [];
   }
   render();
 }
-function navigate(next: typeof page) {
+function viewName(): string {
+  if (route.view === 'project')
+    return project
+      ? project.title
+      : projectMissing
+        ? 'Project not found'
+        : 'Project';
+  if (route.view === 'connections') return 'Connections';
+  if (route.view === 'chatgpt') return 'ChatGPT setup';
+  if (route.view === 'evaluation' && liveRadar) return 'Evaluation';
+  if (route.view === 'projects') return 'Projects';
+  return 'Page not found';
+}
+/**
+ * Changes the view. `history` is 'push' for a user navigation, 'replace' when the current entry is
+ * no longer valid (e.g. a deleted project) and 'none' for Back/Forward, which already moved.
+ */
+function go(
+  next: Route,
+  history: 'push' | 'replace' | 'none' = 'push',
+  done?: string,
+) {
+  if (history === 'push' && !sameRoute(next, route))
+    window.history.pushState(null, '', routePath(next));
+  else if (history === 'replace')
+    window.history.replaceState(null, '', routePath(next));
   resetView();
-  page = next;
-  project = undefined;
-  documents = [];
-  proposals = [];
+  route = next;
+  projectMissing = false;
+  if (next.view !== 'project' || project?.id !== next.id) {
+    project = undefined;
+    documents = [];
+    proposals = [];
+  }
+  focusHeading = true;
   render();
-  void perform(reload);
+  window.scrollTo(0, 0);
+  void perform(async () => {
+    await reload();
+    announce(done ?? viewName() + ' loaded');
+  });
+}
+window.addEventListener('popstate', () => {
+  const next = parseRoute(location.pathname);
+  // A fragment link (the skip link, section index) also fires popstate; the view is unchanged.
+  if (sameRoute(next, route)) return;
+  if (!session) {
+    route = next;
+    return;
+  }
+  go(next, 'none');
+});
+function signOut() {
+  const token = session!.csrfToken;
+  clearPrivate();
+  route = { view: 'projects' };
+  window.history.replaceState(null, '', routePath(route));
+  const logoutGeneration = generation;
+  render();
+  announce('Signed out');
+  void fetch('/workspace-api/logout', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'content-type': 'application/json',
+      'x-csrf-token': token,
+    },
+    body: '{}',
+    signal: AbortSignal.timeout(5000),
+  })
+    .then(async (response) => {
+      if (generation !== logoutGeneration) return;
+      if (!response.ok) {
+        setNotice(
+          'Private UI cleared, but server logout failed. Retry before leaving a shared device.',
+          'error',
+        );
+        render();
+        return;
+      }
+      const result: unknown = await response.json();
+      if (generation !== logoutGeneration) return;
+      if (
+        result &&
+        typeof result === 'object' &&
+        'redirect' in result &&
+        typeof result.redirect === 'string'
+      ) {
+        const url = new URL(result.redirect);
+        if (url.protocol !== 'https:' || url.username || url.password)
+          throw new Error('INVALID_LOGOUT_REDIRECT');
+        window.location.assign(url.href);
+      }
+    })
+    .catch(() => {
+      if (generation !== logoutGeneration) return;
+      setNotice(
+        'Private UI cleared, but server logout could not be confirmed.',
+        'error',
+      );
+      render();
+    });
+}
+function currentNav(): string | undefined {
+  if (route.view === 'projects' || route.view === 'project') return 'projects';
+  if (route.view === 'evaluation') return liveRadar ? 'evaluation' : undefined;
+  if (route.view === 'not_found') return undefined;
+  return route.view;
 }
 function shell() {
   root.replaceChildren();
@@ -188,70 +365,31 @@ function shell() {
     element('a', 'RAi', 'wordmark'),
     element('p', 'Your research, connected.', 'muted'),
   );
-  const nav = element('nav');
-  nav.setAttribute('aria-label', 'Main navigation');
-  for (const [key, label] of [
-    ['projects', 'Projects'],
-    ['connections', 'Connections'],
-    ['chatgpt', 'ChatGPT setup'],
-    ...(liveRadar ? ([['evaluation', 'Evaluation']] as const) : []),
-  ] as const) {
-    const b = button(
-      label,
-      () => navigate(key),
-      'nav-item' + (page === key ? ' active' : ''),
-    );
-    if (page === key) b.setAttribute('aria-current', 'page');
-    nav.append(b);
-  }
-  side.append(nav);
+  // The navigation is private workspace chrome: it is not shown before sign-in.
   if (session) {
+    const nav = element('nav');
+    nav.setAttribute('aria-label', 'Main navigation');
+    const current = currentNav();
+    for (const [key, label] of [
+      ['projects', 'Projects'],
+      ['connections', 'Connections'],
+      ['chatgpt', 'ChatGPT setup'],
+      ...(liveRadar ? ([['evaluation', 'Evaluation']] as const) : []),
+    ] as const) {
+      // Buttons, not links: the History API keeps each view's URL, and buttons stay in the Tab
+      // order in every engine (WebKit leaves links out of it by default).
+      const b = button(
+        label,
+        () => go({ view: key }),
+        'nav-item' + (current === key ? ' active' : ''),
+      );
+      if (current === key) b.setAttribute('aria-current', 'page');
+      nav.append(b);
+    }
     side.append(
+      nav,
       element('p', session.name, 'account'),
-      button('Sign out', () => {
-        const token = session!.csrfToken;
-        clearPrivate();
-        const logoutGeneration = generation;
-        render();
-        void fetch('/workspace-api/logout', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'content-type': 'application/json',
-            'x-csrf-token': token,
-          },
-          body: '{}',
-          signal: AbortSignal.timeout(5000),
-        })
-          .then(async (response) => {
-            if (generation !== logoutGeneration) return;
-            if (!response.ok) {
-              status =
-                'Private UI cleared, but server logout failed. Retry before leaving a shared device.';
-              render();
-              return;
-            }
-            const result: unknown = await response.json();
-            if (generation !== logoutGeneration) return;
-            if (
-              result &&
-              typeof result === 'object' &&
-              'redirect' in result &&
-              typeof result.redirect === 'string'
-            ) {
-              const url = new URL(result.redirect);
-              if (url.protocol !== 'https:' || url.username || url.password)
-                throw new Error('INVALID_LOGOUT_REDIRECT');
-              window.location.assign(url.href);
-            }
-          })
-          .catch(() => {
-            if (generation !== logoutGeneration) return;
-            status =
-              'Private UI cleared, but server logout could not be confirmed.';
-            render();
-          });
-      }),
+      button('Sign out', signOut),
     );
   }
   const main = element('main');
@@ -267,11 +405,15 @@ function shell() {
     );
     main.append(banner);
   }
-  if (status) {
-    const message = element('p', status, 'notice');
-    message.setAttribute('role', 'status');
-    main.append(message);
-  }
+  // Shown on the page; screen readers already heard it through the live regions (announce.ts).
+  if (notice)
+    main.append(
+      element(
+        'p',
+        notice.text,
+        notice.tone === 'error' ? 'notice notice-error' : 'notice',
+      ),
+    );
   layout.append(side, main);
   root.append(layout);
   return main;
@@ -298,13 +440,19 @@ function signedOut(page: HTMLElement) {
           'Use synthetic ' + name,
           () =>
             void perform(async () => {
-              const response = await fetch('/fixture/session', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ user: name.toLowerCase() }),
-              });
-              if (!response.ok) throw new Error('WORKSPACE_UNAVAILABLE');
+              let response: Response;
+              try {
+                response = await fetch('/fixture/session', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ user: name.toLowerCase() }),
+                });
+              } catch {
+                throw new WorkspaceFailure();
+              }
+              if (!response.ok) throw new WorkspaceFailure(response.status);
               await startSession();
+              announce('Signed in as synthetic ' + name);
             }),
           'button primary',
         ),
@@ -369,41 +517,53 @@ function profileForm(main: HTMLElement, existing?: Project) {
   form.append(submit);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    void perform(async () => {
-      const now = new Date().toISOString();
-      const facts = (
-        value: string,
-        key: 'aims' | 'methods' | 'keywords' | 'context',
-      ) =>
-        value
-          .split('\n')
-          .map((v) => v.trim())
-          .filter(Boolean)
-          .map(
-            (text) =>
-              existing?.[key].find((f) => f.text === text) ?? {
-                text,
-                source: {
-                  kind: 'manual' as const,
-                  reference: 'browser:explicit-profile-entry',
-                  recordedAt: now,
+    void perform(
+      async () => {
+        const now = new Date().toISOString();
+        const facts = (
+          value: string,
+          key: 'aims' | 'methods' | 'keywords' | 'context',
+        ) =>
+          value
+            .split('\n')
+            .map((v) => v.trim())
+            .filter(Boolean)
+            .map(
+              (text) =>
+                existing?.[key].find((f) => f.text === text) ?? {
+                  text,
+                  source: {
+                    kind: 'manual' as const,
+                    reference: 'browser:explicit-profile-entry',
+                    recordedAt: now,
+                  },
                 },
-              },
-          );
-      const payload: ProjectProfile = {
-        title: title.input.value.trim(),
-        aims: facts(aims.input.value, 'aims'),
-        methods: facts(methods.input.value, 'methods'),
-        keywords: facts(keywords.input.value, 'keywords'),
-        context: facts(context.input.value, 'context'),
-      };
-      project = await api<Project>(
-        existing ? '/projects/' + existing.id : '/projects',
-        existing ? 'PUT' : 'POST',
-        existing ? { ...payload, expectedVersion: existing.version } : payload,
-      );
-      await reload();
-    });
+            );
+        const payload: ProjectProfile = {
+          title: title.input.value.trim(),
+          aims: facts(aims.input.value, 'aims'),
+          methods: facts(methods.input.value, 'methods'),
+          keywords: facts(keywords.input.value, 'keywords'),
+          context: facts(context.input.value, 'context'),
+        };
+        const saved = await api<Project>(
+          existing ? '/projects/' + existing.id : '/projects',
+          existing ? 'PUT' : 'POST',
+          existing
+            ? { ...payload, expectedVersion: existing.version }
+            : payload,
+        );
+        if (!existing) {
+          project = saved;
+          go({ view: 'project', id: saved.id }, 'push', 'Project created');
+          return;
+        }
+        project = saved;
+        await reload();
+        announce('Project saved as version ' + saved.version);
+      },
+      existing ? 'Saving project' : 'Creating project',
+    );
   });
   main.append(form);
 }
@@ -444,10 +604,8 @@ function projectList(main: HTMLElement) {
   for (const p of projects) {
     const card = element('article', undefined, 'card project-card');
     const open = () => {
-      resetView();
       project = p;
-      render();
-      void perform(reload);
+      go({ view: 'project', id: p.id });
     };
     const keywords = p.keywords
       .slice(0, 3)
@@ -507,7 +665,7 @@ function sourceImport(section: HTMLElement, p: Project) {
     void perform(async () => {
       const upload = file.files?.[0];
       if (!upload || upload.size > 10 * 1024 * 1024) {
-        status = 'Choose a project ZIP up to 10 MiB.';
+        setNotice('Choose a project ZIP up to 10 MiB.', 'error');
         render();
         return;
       }
@@ -523,12 +681,13 @@ function sourceImport(section: HTMLElement, p: Project) {
         { expectedProjectVersion: p.version, archive: btoa(binary) },
       );
       await reload();
-      status =
+      setNotice(
         result.status === 'partial'
           ? `Imported some documents; ${result.failedFiles ?? 0} files were not imported.`
-          : 'Project ZIP imported. Review suggestions before using source facts.';
+          : 'Project ZIP imported. Review suggestions before using source facts.',
+      );
       render();
-    });
+    }, 'Importing project ZIP');
   });
   section.append(form);
   const google = connections.filter(
@@ -543,7 +702,10 @@ function sourceImport(section: HTMLElement, p: Project) {
       candidate = field('Permitted Google Drive file ID');
     connection.setAttribute('aria-label', 'Google Drive connection');
     for (const c of google) {
-      const option = element('option', c.provider + ' · ' + c.id.slice(0, 8));
+      const option = element(
+        'option',
+        providerName(c.provider) + ' · ' + c.id.slice(0, 8),
+      );
       option.value = c.id;
       connection.append(option);
     }
@@ -574,13 +736,140 @@ function sourceImport(section: HTMLElement, p: Project) {
           candidateFileId: candidate.input.value.trim(),
         });
         await reload();
-        status =
-          'File selected. Enable sync on Connections to fetch its permitted content.';
+        setNotice(
+          'File selected. Enable sync on Connections to fetch its permitted content.',
+        );
         render();
-      });
+      }, 'Selecting Drive file');
     });
     section.append(selectForm);
   }
+}
+/**
+ * Why a document cannot be used right now, phrased with its fix. Sync state comes from the
+ * document's connection: the workspace API does not report sync state per document.
+ */
+function unavailableReason(
+  doc: DocumentView,
+  c: ConnectionView | undefined,
+): string | undefined {
+  if (doc.available) return undefined;
+  if (!c)
+    return doc.connectionId
+      ? 'Source unavailable: its connection was removed. Select the file again from a connected service.'
+      : 'Source unavailable: upload the project ZIP again.';
+  const name = providerName(c.provider);
+  if (c.status === 'revoked')
+    return `Source unavailable: connect ${name} again.`;
+  if (c.status === 'pending')
+    return `Source unavailable: finish connecting ${name}.`;
+  if (c.status !== 'active') return `Source unavailable: reconnect ${name}.`;
+  if (!c.syncEnabled)
+    return `Source not fetched yet: enable sync for ${name} on Connections.`;
+  if (c.jobState === 'queued' || c.jobState === 'running')
+    return 'Source not fetched yet: wait for the current sync to finish.';
+  if (c.jobState === 'failed' || c.jobState === 'partial')
+    return 'Source unavailable: the last sync failed. Retry it on Connections.';
+  return `Source unavailable: check ${name} on Connections.`;
+}
+function sourceRow(doc: DocumentView, p: Project) {
+  const c = connections.find((x) => x.id === doc.connectionId);
+  const row = element('div', undefined, 'source-row'),
+    label = element('label', undefined, 'check'),
+    check = element('input');
+  check.type = 'checkbox';
+  check.checked = doc.selected;
+  check.setAttribute('aria-label', 'Select ' + doc.title);
+  check.addEventListener(
+    'change',
+    () =>
+      void perform(
+        async () => {
+          await api('/projects/' + p.id + '/selections', 'POST', {
+            documentId: doc.id,
+            selected: check.checked,
+          });
+          await reload();
+          announce(check.checked ? 'Source selected' : 'Source deselected');
+        },
+        check.checked ? 'Selecting source' : 'Deselecting source',
+      ),
+  );
+  label.append(check, element('span', doc.title, 'source-title'));
+  row.append(label);
+  const meta = element('p', undefined, 'source-meta');
+  meta.append(
+    doc.available
+      ? badge('Available', 'ok')
+      : badge('Unavailable', c && c.status === 'active' ? 'warn' : 'error'),
+    document.createTextNode(
+      ' ' +
+        (c ? providerName(c.provider) : 'Manual upload') +
+        ' · revision ' +
+        doc.revision,
+    ),
+  );
+  row.append(meta);
+  if (c) {
+    const sync = syncSummary(c);
+    const line = element(
+      'p',
+      'Connection sync: ' + sync.label + ' · ' + sync.last,
+      'source-sync',
+    );
+    row.append(line);
+    if (sync.problem)
+      row.append(
+        element(
+          'p',
+          'Last sync problem: ' +
+            sync.problem +
+            (sync.retry ? ' ' + sync.retry + ' Use Connections to retry.' : ''),
+          'reason',
+        ),
+      );
+  } else row.append(element('p', 'Not synced: manual upload', 'source-sync'));
+  const ingest = button(
+    'Extract suggestions',
+    () =>
+      void perform(async () => {
+        const result = await api<{ proposals: unknown[]; status: string }>(
+          '/projects/' + p.id + '/ingest',
+          'POST',
+          {
+            documentId: doc.id,
+            expectedProjectVersion: p.version,
+          },
+        );
+        await reload();
+        announce(
+          result.status === 'no_structured_facts'
+            ? 'No structured facts were found in this source.'
+            : result.proposals.length +
+                (result.proposals.length === 1
+                  ? ' suggestion is ready for review.'
+                  : ' suggestions are ready for review.'),
+        );
+      }, 'Extracting suggestions'),
+  );
+  const actions = element('div', undefined, 'source-actions');
+  actions.append(ingest);
+  const blocked = unavailableReason(doc, c);
+  const canReselect = c?.provider === 'google-drive' && c.status === 'active';
+  const reason =
+    blocked ?? (doc.selected ? undefined : 'Select this source first.');
+  if (reason) {
+    const note = disableWithReason(ingest, reason);
+    if (!doc.selected && !doc.available && !canReselect)
+      disableWithReason(check, reason, note);
+    actions.append(note);
+    if (blocked && c)
+      actions.append(
+        button('Go to Connections', () => go({ view: 'connections' })),
+      );
+  }
+  row.append(actions);
+  return row;
 }
 function projectView(main: HTMLElement) {
   const p = project!;
@@ -592,10 +881,13 @@ function projectView(main: HTMLElement) {
       ' · Review sources before they become project context.',
   );
   main.append(
-    button('← All projects', () => navigate('projects')),
+    button('← All projects', () => go({ view: 'projects' })),
     button('Reload current version', () => {
       resetView();
-      void perform(reload);
+      void perform(async () => {
+        await reload();
+        announce('Project reloaded at version ' + (project?.version ?? ''));
+      }, 'Reloading project');
     }),
   );
   const workspace = element('div', undefined, 'project-workspace'),
@@ -606,6 +898,10 @@ function projectView(main: HTMLElement) {
   overview.append(element('h2', 'Project profile'));
   for (const key of ['aims', 'methods', 'keywords', 'context'] as const) {
     overview.append(element('h3', key[0]!.toUpperCase() + key.slice(1)));
+    if (!p[key].length) {
+      overview.append(element('p', 'No ' + key + ' yet.', 'muted'));
+      continue;
+    }
     const list = element('ul');
     for (const fact of p[key]) list.append(element('li', fact.text));
     overview.append(list);
@@ -621,63 +917,18 @@ function projectView(main: HTMLElement) {
       'muted',
     ),
   );
-  if (!documents.length)
+  if (!documents.length) {
     sources.append(
       element(
         'p',
         'No documents are available. Connect a supported service first.',
       ),
     );
-  for (const doc of documents) {
-    const row = element('div', undefined, 'source-row'),
-      label = element('label'),
-      check = element('input');
-    check.type = 'checkbox';
-    check.checked = doc.selected;
-    const canReselect = connections.some(
-      (connection) =>
-        connection.id === doc.connectionId &&
-        connection.provider === 'google-drive' &&
-        connection.status === 'active',
+    sources.append(
+      button('Go to Connections', () => go({ view: 'connections' })),
     );
-    check.disabled = !doc.selected && !doc.available && !canReselect;
-    check.setAttribute('aria-label', 'Select ' + doc.title);
-    check.addEventListener(
-      'change',
-      () =>
-        void perform(async () => {
-          await api('/projects/' + p.id + '/selections', 'POST', {
-            documentId: doc.id,
-            selected: check.checked,
-          });
-          await reload();
-        }),
-    );
-    label.append(
-      check,
-      document.createTextNode(
-        doc.title +
-          ' · ' +
-          doc.revision +
-          (doc.available ? '' : ' · unavailable'),
-      ),
-    );
-    row.append(label);
-    const ingest = button(
-      'Extract suggestions',
-      () =>
-        void perform(async () => {
-          await api('/projects/' + p.id + '/ingest', 'POST', {
-            documentId: doc.id,
-            expectedProjectVersion: p.version,
-          });
-          await reload();
-        }),
-    );
-    ingest.disabled = !doc.selected || !doc.available;
-    row.append(ingest);
-    sources.append(row);
   }
+  for (const doc of documents) sources.append(sourceRow(doc, p));
   if (mode !== 'fixture') sourceImport(sources, p);
   mainCol.append(sources);
   const review = element('section', undefined, 'card lead-panel');
@@ -700,17 +951,16 @@ function projectView(main: HTMLElement) {
     );
   for (const proposal of proposals) {
     const card = element('article', undefined, 'proposal');
+    card.append(element('p', proposalLabel(proposal), 'eyebrow'));
+    if (!proposal.available)
+      card.append(
+        element(
+          'p',
+          'Source unavailable: this fact cannot be used until its source is available again.',
+          'reason',
+        ),
+      );
     card.append(
-      element(
-        'p',
-        proposal.field.toUpperCase() +
-          ' · ' +
-          proposal.classification +
-          ' · ' +
-          proposal.state +
-          (proposal.available ? '' : ' · source unavailable'),
-        'eyebrow',
-      ),
       element('p', proposal.text),
       element(
         'small',
@@ -740,7 +990,7 @@ function projectView(main: HTMLElement) {
           element('legend', 'Replace older accepted facts (optional)'),
         );
         for (const previous of older) {
-          const label = element('label'),
+          const label = element('label', undefined, 'check'),
             replace = element('input');
           replace.type = 'checkbox';
           replace.setAttribute('aria-label', 'Replace ' + previous.text);
@@ -748,7 +998,7 @@ function projectView(main: HTMLElement) {
             if (replace.checked) replaces.add(previous.id);
             else replaces.delete(previous.id);
           });
-          label.append(replace, document.createTextNode(previous.text));
+          label.append(replace, element('span', previous.text));
           choices.append(label);
         }
         card.append(choices);
@@ -758,18 +1008,28 @@ function projectView(main: HTMLElement) {
           button(
             decision === 'accept' ? 'Accept fact' : 'Reject suggestion',
             () =>
-              void perform(async () => {
-                await api('/projects/' + p.id + '/reviews', 'POST', {
-                  proposalId: proposal.id,
-                  decisionId: crypto.randomUUID(),
-                  expectedProjectVersion: p.version,
-                  decision,
-                  ...(decision === 'accept' && replaces.size
-                    ? { replaces: [...replaces] }
-                    : {}),
-                });
-                await reload();
-              }),
+              void perform(
+                async () => {
+                  await api('/projects/' + p.id + '/reviews', 'POST', {
+                    proposalId: proposal.id,
+                    decisionId: crypto.randomUUID(),
+                    expectedProjectVersion: p.version,
+                    decision,
+                    ...(decision === 'accept' && replaces.size
+                      ? { replaces: [...replaces] }
+                      : {}),
+                  });
+                  await reload();
+                  announce(
+                    decision === 'accept'
+                      ? 'Fact accepted into project memory'
+                      : 'Suggestion rejected',
+                  );
+                },
+                decision === 'accept'
+                  ? 'Accepting fact'
+                  : 'Rejecting suggestion',
+              ),
             decision === 'accept' ? 'button primary' : 'button secondary',
           ),
         );
@@ -799,7 +1059,12 @@ function projectView(main: HTMLElement) {
         found.append(element('p', row.text + ' · ' + row.source.locator));
       if (!rows.length)
         found.append(element('p', 'No matching reviewed and available facts.'));
-    });
+      announce(
+        rows.length === 1
+          ? '1 matching fact found'
+          : rows.length + ' matching facts found',
+      );
+    }, 'Searching project memory');
   });
   memory.append(search, found);
   asideCol.append(memory);
@@ -820,7 +1085,7 @@ function projectView(main: HTMLElement) {
       () =>
         void perform(async () => {
           if (confirm.input.value !== 'DELETE') {
-            status = 'Type DELETE to confirm deletion.';
+            setNotice('Type DELETE to confirm deletion.', 'error');
             render();
             return;
           }
@@ -828,14 +1093,31 @@ function projectView(main: HTMLElement) {
             expectedVersion: p.version,
           });
           project = undefined;
-          await reload();
-        }),
+          // The deleted project's URL is no longer valid, so it is replaced rather than kept in history.
+          go({ view: 'projects' }, 'replace', 'Project deleted');
+        }, 'Deleting project'),
     ),
   );
   manage.append(danger);
   asideCol.append(manage);
   workspace.append(mainCol, asideCol);
   main.append(projectSummary(p), projectSections(), workspace);
+}
+function notFound(main: HTMLElement, what: 'project' | 'page') {
+  heading(
+    main,
+    what === 'project' ? 'Project not found' : 'Page not found',
+    what === 'project'
+      ? 'This project does not exist, was deleted, or is not available to your account.'
+      : 'This workspace address does not match a page.',
+  );
+  main.append(
+    button(
+      'Go to all projects',
+      () => go({ view: 'projects' }),
+      'button primary',
+    ),
+  );
 }
 function projectSummary(p: Project) {
   const strip = element('ul', undefined, 'glance');
@@ -921,6 +1203,16 @@ function readable(value: unknown): string {
       ? String(record(value).text).slice(0, 4000)
       : '';
 }
+function resultStatus(data: Record<string, unknown>): string {
+  const status = readable(data.status);
+  return status === 'completed' || status === 'complete'
+    ? 'Completed'
+    : status === 'partial'
+      ? 'Partial results'
+      : status === 'pending_review'
+        ? 'Pending review'
+        : 'Status not reported';
+}
 function resultCards(output: HTMLElement, data: Record<string, unknown>) {
   const modeLabel =
     data.mode === 'synthetic_fixture'
@@ -930,9 +1222,7 @@ function resultCards(output: HTMLElement, data: Record<string, unknown>) {
         : data.mode === 'recorded'
           ? 'Recorded live evidence'
           : 'Offline evidence';
-  output.append(
-    element('p', modeLabel + ' · ' + readable(data.status), 'badge'),
-  );
+  output.append(element('p', modeLabel + ' · ' + resultStatus(data), 'badge'));
   if (readable(data.summary))
     output.append(element('p', readable(data.summary)));
   const retrieval = record(data.retrieval);
@@ -1084,18 +1374,20 @@ function workflowPanel(main: HTMLElement, p: Project) {
   eml.input.required = false;
   const auth = element('input');
   auth.type = 'checkbox';
-  const consent = element('label', 'I am authorized to import this EML.');
-  consent.prepend(auth);
+  const consent = element('label', undefined, 'check');
+  consent.append(auth, element('span', 'I am authorized to import this EML.'));
   panel.append(eml.wrapper, consent);
   const output = element('div');
-  for (const kind of ['radar', 'inbox', 'scout'] as const)
+  for (const kind of ['radar', 'inbox', 'scout'] as const) {
+    const name =
+      kind === 'radar'
+        ? 'Research Radar'
+        : kind === 'inbox'
+          ? 'Academic Inbox'
+          : 'Collaborator Scout';
     panel.append(
       button(
-        kind === 'radar'
-          ? 'Run Research Radar'
-          : kind === 'inbox'
-            ? 'Run Academic Inbox'
-            : 'Run Collaborator Scout',
+        'Run ' + name,
         () =>
           void perform(async () => {
             const epoch = generation;
@@ -1110,19 +1402,13 @@ function workflowPanel(main: HTMLElement, p: Project) {
               },
             );
             if (epoch !== generation) return;
-            const resultsHeading = element(
-              'h3',
-              (kind === 'radar'
-                ? 'Research Radar'
-                : kind === 'inbox'
-                  ? 'Academic Inbox'
-                  : 'Collaborator Scout') + ' results',
-            );
+            const resultsHeading = element('h3', name + ' results');
             resultsHeading.tabIndex = -1;
             output.replaceChildren(resultsHeading);
             resultCards(output, data);
             resultsHeading.scrollIntoView({ block: 'start' });
             resultsHeading.focus({ preventScroll: true });
+            announce(name + ' finished. ' + resultStatus(data) + '.');
             if (
               kind === 'scout' &&
               typeof data.runId === 'string' &&
@@ -1156,7 +1442,8 @@ function workflowPanel(main: HTMLElement, p: Project) {
                     });
                     shown = true;
                     mark.textContent = 'Display acknowledged';
-                  }),
+                    announce('Display acknowledged');
+                  }, 'Recording acknowledgement'),
               );
               output.append(mark);
               const rating = element('select');
@@ -1174,9 +1461,12 @@ function workflowPanel(main: HTMLElement, p: Project) {
                   () =>
                     void perform(async () => {
                       if (!shown) {
-                        status =
+                        const text =
                           'Acknowledge the displayed recommendations before recording feedback.';
-                        render();
+                        alertError(text);
+                        output.append(
+                          element('p', text, 'notice notice-error'),
+                        );
                         return;
                       }
                       await api('/scout/feedback', 'POST', {
@@ -1200,16 +1490,149 @@ function workflowPanel(main: HTMLElement, p: Project) {
                           'Feedback recorded. A rating is not a verified research outcome.',
                         ),
                       );
-                    }),
+                      announce('Rating saved');
+                    }, 'Saving rating'),
                 ),
               );
             }
-          }),
+          }, 'Running ' + name),
         'button secondary',
       ),
     );
+  }
   panel.append(output);
   main.append(panel);
+}
+const scopeNames: Record<string, string> = {
+  'https://www.googleapis.com/auth/drive.file': 'Only files you choose for RAi',
+  'synthetic:selected-read': 'Simulated read access to selected files',
+};
+function scopeText(scopes: string[]): string {
+  if (!scopes.length) return 'No access granted';
+  const known = scopes.flatMap((s) => (scopeNames[s] ? [scopeNames[s]] : []));
+  const other = scopes.length - known.length;
+  return [
+    ...known,
+    ...(other
+      ? [other === 1 ? '1 other permission' : other + ' other permissions']
+      : []),
+  ].join('; ');
+}
+const statusHelp: Partial<Record<ConnectionView['status'], string>> = {
+  pending: 'Authorization was started but not finished.',
+  expired: 'Access expired. Reconnect to keep using its documents.',
+  reconnect_required:
+    'RAi cannot read this service until you reconnect. Its documents stay unavailable until then.',
+  error: 'The connection reported a problem. Reconnect it or disconnect it.',
+  revoking: 'Disconnecting. Pending sync work is being cancelled.',
+  revoked:
+    'Disconnected. Its documents and the facts derived from them are unavailable.',
+};
+function timeElement(prefix: string, iso: string | null, text: string) {
+  const p = element('p', undefined, 'sync-time');
+  if (!iso) {
+    p.textContent = text;
+    return p;
+  }
+  const time = element('time', text);
+  time.dateTime = iso;
+  time.title = new Date(iso).toLocaleString();
+  p.append(document.createTextNode(prefix), time);
+  return p;
+}
+function connectionCard(
+  c: ConnectionView,
+  begin: (connectionId?: string) => Promise<void>,
+) {
+  const name = providerName(c.provider),
+    state = connectionStatus(c.status),
+    sync = syncSummary(c);
+  const card = element('section', undefined, 'card connection-card');
+  const title = element('h2', name);
+  title.id = 'connection-' + c.id;
+  card.setAttribute('aria-labelledby', title.id);
+  const badges = element('p', undefined, 'badge-row');
+  badges.append(badge(state.label, state.tone));
+  if (mode === 'fixture') badges.append(badge('Simulated', 'neutral'));
+  card.append(title, badges);
+  const help = statusHelp[c.status];
+  if (help) card.append(element('p', help, 'muted'));
+  card.append(element('p', 'Access: ' + scopeText(c.scopes)));
+  const syncBlock = element('div', undefined, 'sync-status');
+  syncBlock.append(element('h3', 'Sync'), element('p', undefined, 'badge-row'));
+  syncBlock.lastElementChild!.append(badge(sync.label, sync.tone));
+  syncBlock.append(
+    c.lastSuccessAt
+      ? timeElement(
+          'Last synced ',
+          c.lastSuccessAt,
+          sync.last.replace(/^Last synced /, ''),
+        )
+      : timeElement('', null, sync.last),
+  );
+  if (sync.problem)
+    syncBlock.append(
+      element(
+        'p',
+        (c.jobState === 'partial'
+          ? 'Last partial failure: '
+          : 'Last problem: ') + sync.problem,
+        'reason',
+      ),
+    );
+  if (sync.retry && c.status === 'active')
+    syncBlock.append(element('p', sync.retry, 'muted'));
+  if (!c.syncEnabled)
+    syncBlock.append(
+      element(
+        'p',
+        'Sync is off by default. Nothing is fetched in the background until you enable it.',
+        'muted',
+      ),
+    );
+  card.append(syncBlock);
+  const actions = element('div', undefined, 'connection-actions');
+  const done: Record<ConnectionAction, string> = {
+    reconnect: name + ' connected',
+    disconnect: name + ' disconnected',
+    enable_sync: 'Sync enabled for ' + name,
+    pause_sync: 'Sync paused for ' + name,
+    retry: 'Retry requested for ' + name,
+  };
+  const progress: Record<ConnectionAction, string> = {
+    reconnect: 'Connecting ' + name,
+    disconnect: 'Disconnecting ' + name,
+    enable_sync: 'Enabling sync for ' + name,
+    pause_sync: 'Pausing sync for ' + name,
+    retry: 'Retrying sync for ' + name,
+  };
+  for (const option of connectionActions(c, mode)) {
+    const control = button(
+      option.label,
+      () =>
+        void perform(async () => {
+          if (mode !== 'fixture' && option.action === 'reconnect') {
+            await begin(c.id);
+            return;
+          }
+          await api('/connections/' + c.id, 'POST', {
+            action: option.action,
+          });
+          await reload();
+          announce(
+            done[option.action] + (mode === 'fixture' ? ' (simulated)' : ''),
+          );
+        }, progress[option.action]),
+      option.primary ? 'button primary' : 'button secondary',
+    );
+    const group = element('div', undefined, 'action');
+    group.append(control);
+    if (option.disabledReason)
+      group.append(disableWithReason(control, option.disabledReason));
+    actions.append(group);
+  }
+  if (actions.childElementCount) card.append(actions);
+  return card;
 }
 function connectionPage(main: HTMLElement) {
   heading(
@@ -1229,7 +1652,7 @@ function connectionPage(main: HTMLElement) {
       url.username ||
       url.password
     )
-      throw new Error('WORKSPACE_UNAVAILABLE');
+      throw new WorkspaceFailure(502);
     window.location.assign(url.href);
   };
   if (mode !== 'fixture')
@@ -1239,52 +1662,14 @@ function connectionPage(main: HTMLElement) {
         'Connecting permits access only to files authorized for this app. Sync remains off until you enable it.',
         'muted',
       ),
-      button('Connect Google Drive', () => void perform(() => begin())),
-    );
-  for (const c of connections) {
-    const card = element('section', undefined, 'card');
-    card.append(
-      element('h2', c.provider),
-      element('p', c.status, 'badge'),
-      element('p', 'Granted scopes: ' + (c.scopes.join(', ') || 'none')),
-      element(
-        'p',
-        'Sync: ' + (c.syncEnabled ? 'enabled' : 'off') + ' · ' + c.jobState,
+      button(
+        'Connect Google Drive',
+        () => void perform(() => begin(), 'Connecting Google Drive'),
       ),
-      element('p', 'Last successful sync: ' + (c.lastSuccessAt ?? 'never')),
     );
-    if (c.errorCode)
-      card.append(element('p', 'Status: ' + c.errorCode, 'notice'));
-    for (const [action, label] of [
-      ['reconnect', 'Connect / reconnect'],
-      ['disconnect', 'Disconnect'],
-      [
-        c.syncEnabled ? 'pause_sync' : 'enable_sync',
-        c.syncEnabled ? 'Pause sync' : 'Enable sync',
-      ],
-      ['retry', 'Retry failed sync'],
-    ] as const) {
-      const control = button(
-        label,
-        () =>
-          void perform(async () => {
-            if (mode !== 'fixture' && action === 'reconnect') {
-              await begin(c.id);
-              return;
-            }
-            await api('/connections/' + c.id, 'POST', { action });
-            await reload();
-          }),
-      );
-      control.disabled =
-        (action === 'retry' &&
-          (!c.syncEnabled || !['failed', 'partial'].includes(c.jobState))) ||
-        (['enable_sync', 'pause_sync'].includes(action) &&
-          c.status !== 'active');
-      card.append(control);
-    }
-    main.append(card);
-  }
+  if (!connections.length)
+    main.append(element('p', 'No services are connected yet.', 'empty'));
+  for (const c of connections) main.append(connectionCard(c, begin));
 }
 function chatgptPage(main: HTMLElement) {
   heading(
@@ -1381,17 +1766,56 @@ function evaluationPage(main: HTMLElement) {
   );
   main.append(limits);
 }
+/** Identifies the focused control so focus survives a re-render that rebuilds the DOM. */
+function focusKey(el: Element | null): string | undefined {
+  if (!el || el === document.body || !root.contains(el)) return undefined;
+  if (el.tagName === 'H1') return 'h1';
+  if (el.id) return '#' + el.id;
+  const name = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
+  return el.tagName + '|' + (el.closest('[id]')?.id ?? '') + '|' + name;
+}
+function restoreFocus(key: string | undefined) {
+  if (!key || (document.activeElement && root.contains(document.activeElement)))
+    return;
+  let target: HTMLElement | null | undefined;
+  if (key === 'h1') {
+    target = root.querySelector('h1');
+    if (target) target.tabIndex = -1;
+  } else if (key.startsWith('#'))
+    target = document.getElementById(key.slice(1));
+  else {
+    const tag = key.slice(0, key.indexOf('|'));
+    target = [...root.querySelectorAll<HTMLElement>(tag)].find(
+      (el) => focusKey(el) === key,
+    );
+  }
+  if (target && !(target as HTMLButtonElement).disabled)
+    target.focus({ preventScroll: true });
+}
 function render() {
+  const previous = focusKey(document.activeElement);
   const main = shell();
   if (!session) {
+    document.title = 'RAi · Research workspace';
     signedOut(main);
-    return;
-  }
-  if (page === 'connections') connectionPage(main);
-  else if (page === 'chatgpt') chatgptPage(main);
-  else if (page === 'evaluation') evaluationPage(main);
-  else if (project) projectView(main);
-  else projectList(main);
+  } else if (route.view === 'connections') connectionPage(main);
+  else if (route.view === 'chatgpt') chatgptPage(main);
+  else if (route.view === 'evaluation' && liveRadar) evaluationPage(main);
+  else if (route.view === 'project') {
+    if (project && project.id === route.id) projectView(main);
+    else if (projectMissing) notFound(main, 'project');
+    else heading(main, 'Loading project', 'Fetching the current version.');
+  } else if (route.view === 'projects') projectList(main);
+  else notFound(main, 'page');
+  if (session) document.title = viewName() + ' · RAi';
+  if (focusHeading) {
+    focusHeading = false;
+    const h1 = root.querySelector<HTMLElement>('h1');
+    if (h1) {
+      h1.tabIndex = -1;
+      h1.focus({ preventScroll: true });
+    }
+  } else restoreFocus(previous);
 }
 async function startSession() {
   resetView();
@@ -1410,7 +1834,9 @@ async function boot() {
     liveRadar = bootstrap.liveRadar === true;
     loginPath = bootstrap.loginPath;
     await startSession();
-  } catch {
+  } catch (error) {
+    if (session && error instanceof WorkspaceFailure)
+      setNotice(error.message, 'error');
     render();
   }
 }

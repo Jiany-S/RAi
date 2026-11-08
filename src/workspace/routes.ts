@@ -72,9 +72,18 @@ export function registerWorkspaceRoutes<L extends FastifyBaseLogger>(
       ))
   )
     throw new Error('INVALID_WORKSPACE_ORIGIN');
+  // The view paths below all return the same static, data-free shell (see web/router.ts). Data is
+  // only ever returned by the authorized /workspace-api routes, so a path grants nothing itself.
   const assets = {
     '/workspace': ['index.html', 'text/html'],
+    '/workspace/connections': ['index.html', 'text/html'],
+    '/workspace/chatgpt': ['index.html', 'text/html'],
+    '/workspace/evaluation': ['index.html', 'text/html'],
+    '/workspace/projects/:projectId': ['index.html', 'text/html'],
     '/workspace/client.js': ['client.js', 'text/javascript'],
+    '/workspace/labels.js': ['labels.js', 'text/javascript'],
+    '/workspace/router.js': ['router.js', 'text/javascript'],
+    '/workspace/announce.js': ['announce.js', 'text/javascript'],
     '/workspace/styles.css': ['styles.css', 'text/css'],
   } as const;
   for (const [url, [file, type]] of Object.entries(assets))

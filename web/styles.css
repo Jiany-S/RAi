@@ -23,6 +23,10 @@
   --rim: #181a2b;
   --eosin: #b83a56;
   --eosin-wash: #fbe9ee;
+  --error-ink: #8f2340;
+  --ok-wash: #e4f4ea;
+  --ok-ink: #1d5b36;
+  --ok-line: #a9d6bb;
   --amber-wash: #fff4d6;
   --amber-line: #e3c878;
   --radius-s: 6px;
@@ -517,6 +521,10 @@ input[type='checkbox'] {
     --hema-wash: #27244d;
     --eosin: #ff8fa7;
     --eosin-wash: #3b1a27;
+    --error-ink: #ffb3c3;
+    --ok-wash: #153022;
+    --ok-ink: #b5e8c8;
+    --ok-line: #2f6b45;
     --amber-wash: #38300f;
     --amber-line: #7c6521;
     --nav-hover: #1d1f33;
@@ -838,4 +846,106 @@ input[type='checkbox'] {
   .data-table {
     min-width: 560px;
   }
+}
+
+/* Status, reasons and live regions */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+main h1[tabindex='-1']:focus,
+main:focus {
+  outline: none;
+}
+.notice-error {
+  background: var(--eosin-wash);
+  border-color: var(--danger-line);
+  color: var(--error-ink);
+}
+.badge-ok {
+  background: var(--ok-wash);
+  color: var(--ok-ink);
+  border: 1px solid var(--ok-line);
+}
+.badge-error {
+  background: var(--eosin-wash);
+  color: var(--error-ink);
+  border: 1px solid var(--danger-line);
+}
+.badge-neutral {
+  background: var(--rail);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+.badge-info {
+  background: var(--hema-wash);
+  color: var(--hema-deep);
+  border: 1px solid var(--notice-line);
+}
+.reason {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 0;
+}
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  line-height: 1.5;
+}
+label.check input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.source-row label.check {
+  margin: 0;
+}
+.source-meta,
+.source-sync,
+.sync-time {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 0;
+}
+.source-meta .badge {
+  margin-right: 6px;
+}
+.source-actions,
+.connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+  margin-top: 12px;
+}
+.source-actions .reason {
+  flex-basis: 100%;
+  margin: 0;
+}
+.connection-actions .action {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 100%;
+}
+.sync-status {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.sync-status .badge-row {
+  margin: 4px 0 8px;
 }

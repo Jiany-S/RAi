@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { test, expect, type Page } from '@playwright/test';
-import { navigation, resetFixture, views } from './support.js';
+import { extraViews, navigation, resetFixture, views } from './support.js';
 
 // Lightweight in-page accessibility checks with no extra dependency. They characterize what the
 // workspace does today; they are not a substitute for an automated rule engine (see the report).
@@ -26,7 +26,7 @@ async function visibleCount(page: Page, selector: string): Promise<number> {
   );
 }
 
-for (const view of views) {
+for (const view of [...views, ...extraViews]) {
   test.describe(view.name, () => {
     test('every input, textarea and select has an accessible name', async ({
       page,
@@ -128,18 +128,22 @@ for (const view of views) {
         stops.push(stop);
       }
       const names = stops.map((s) => s.name);
-      // The skip link is first, then the three navigation items in order. WebKit does not put links in
-      // the Tab order by default, so the skip link is absent there (see the report).
-      const navOrder = ['Projects', 'Connections', 'ChatGPT setup'];
-      expect(names.slice(0, 4)).toEqual(
+      // The skip link is first, then the three navigation items in order (no navigation is shown
+      // before sign-in). WebKit does not put links in the Tab order by default, so the skip link is
+      // absent there (see the report).
+      const navOrder =
+        view.current === null
+          ? []
+          : ['Projects', 'Connections', 'ChatGPT setup'];
+      const lead =
         browserName === 'webkit'
-          ? [...navOrder, names[3]]
-          : ['Skip to workspace', ...navOrder],
-      );
+          ? navOrder
+          : ['Skip to workspace', ...navOrder];
+      expect(names.slice(0, lead.length)).toEqual(lead);
       expect(
         stops.length,
         'a main action is reachable after the navigation',
-      ).toBeGreaterThan(browserName === 'webkit' ? 3 : 4);
+      ).toBeGreaterThan(lead.length);
       for (const stop of stops) {
         expect(
           stop.visibleRing,

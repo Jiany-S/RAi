@@ -10,11 +10,25 @@
   <body>
     <a class="skip" href="#content">Skip to workspace</a>
     <div id="app">
-      <main id="content">
+      <main id="content" tabindex="-1">
         <h1>Research workspace</h1>
-        <p role="status">Loading your workspace…</p>
+        <p>Loading your workspace…</p>
       </main>
     </div>
+    <div
+      id="status-region"
+      class="visually-hidden"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+    <div
+      id="alert-region"
+      class="visually-hidden"
+      role="alert"
+      aria-live="assertive"
+      aria-atomic="true"
+    ></div>
     <noscript
       >This workspace requires JavaScript. Your data has not been
       loaded.</noscript

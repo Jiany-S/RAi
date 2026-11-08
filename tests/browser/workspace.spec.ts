@@ -129,10 +129,10 @@ test('changed facts offer an unchecked replacement choice and submit only the ch
   await login(page);
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Connect / reconnect' })
+    .getByRole('button', { name: 'Reconnect Google Drive' })
     .first()
     .click();
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
   const olderId = '00000000-0000-4000-8000-000000000042';
   await page.route('**/workspace-api/projects/*/proposals', async (route) => {
     const response = await route.fetch();
@@ -187,10 +187,10 @@ test('an active Google source can be selected again when deselection reports it 
   await login(page);
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Connect / reconnect' })
+    .getByRole('button', { name: 'Reconnect Google Drive' })
     .first()
     .click();
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
   await page.route('**/workspace-api/projects/*/documents', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
@@ -224,10 +224,10 @@ test('removing unavailable source-backed Context restores workflow access', asyn
   await login(page);
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Connect / reconnect' })
+    .getByRole('button', { name: 'Reconnect Google Drive' })
     .first()
     .click();
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Projects', exact: true }).click();
   await page.getByRole('button', { name: 'Open project' }).click();
   await page
@@ -253,7 +253,7 @@ test('removing unavailable source-backed Context restores workflow access', asyn
     page.getByRole('checkbox', { name: 'Select Synthetic research notes' }),
   ).not.toBeChecked();
   await page.getByRole('button', { name: 'Run Research Radar' }).click();
-  await expect(page.getByRole('status')).toContainText(
+  await expect(page.getByRole('alert')).toContainText(
     'Accepted context has an unavailable source',
   );
   await page.getByText('Edit project profile', { exact: true }).click();
@@ -277,10 +277,10 @@ test('selected source → explicit review → authorized memory → workflows an
   await login(page);
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Connect / reconnect' })
+    .getByRole('button', { name: 'Reconnect Google Drive' })
     .first()
     .click();
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Projects', exact: true }).click();
   await page.getByRole('button', { name: 'Open project' }).click();
   await page
@@ -437,10 +437,10 @@ test('source instructions stay text and disconnect blocks derived context and wo
   await login(page);
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Connect / reconnect' })
+    .getByRole('button', { name: 'Reconnect Google Drive' })
     .first()
     .click();
-  await expect(page.getByText('active', { exact: true })).toBeVisible();
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Projects', exact: true }).click();
   await page.getByRole('button', { name: 'Open project' }).click();
   await page
@@ -467,11 +467,11 @@ test('source instructions stay text and disconnect blocks derived context and wo
     .getByRole('button', { name: 'Disconnect', exact: true })
     .first()
     .click();
-  await expect(page.getByText('revoked', { exact: true })).toBeVisible();
+  await expect(page.getByText('Disconnected', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Projects', exact: true }).click();
   await page.getByRole('button', { name: 'Open project' }).click();
   await page.getByRole('button', { name: 'Run Collaborator Scout' }).click();
-  await expect(page.getByRole('status')).toContainText(
+  await expect(page.getByRole('alert')).toContainText(
     'Accepted context has an unavailable source',
   );
   expect(dialogs).toBe(0);

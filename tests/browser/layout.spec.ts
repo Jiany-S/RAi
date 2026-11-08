@@ -1,7 +1,13 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import { test, expect } from '@playwright/test';
-import { navigation, resetFixture, viewports, views } from './support.js';
+import {
+  extraViews,
+  navigation,
+  resetFixture,
+  viewports,
+  views,
+} from './support.js';
 
 // Characterization of the current layout: these assertions describe what the workspace does today at
 // three viewport sizes. Known UX issues are listed in the report and are NOT encoded as failing tests.
@@ -14,7 +20,7 @@ for (const viewport of viewports) {
   test.describe(`${viewport.name} ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    for (const view of views) {
+    for (const view of [...views, ...extraViews]) {
       test.describe(view.name, () => {
         test('has no horizontal overflow', async ({ page }) => {
           await view.open(page);
@@ -87,6 +93,11 @@ for (const viewport of viewports) {
         }) => {
           await view.open(page);
           const nav = page.getByRole('navigation', { name: 'Main navigation' });
+          if (view.current === null) {
+            // Signed out: no private navigation is rendered at all.
+            await expect(nav).toHaveCount(0);
+            return;
+          }
           await expect(nav).toBeVisible();
           const items = ['Projects', 'Connections', 'ChatGPT setup'];
           for (const name of items) {

@@ -60,6 +60,24 @@ test('the Evaluation page reports the measured numbers and their limits', async 
   ).toBeVisible();
 });
 
+test('the Evaluation page has its own URL that survives a reload', async ({
+  page,
+}) => {
+  await open(page);
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('button', { name: 'Evaluation', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/workspace\/evaluation$/);
+  await page.reload();
+  await expect(page.locator('h1')).toHaveText(
+    'How well does Research Radar rank papers?',
+  );
+  await expect(
+    page.getByRole('table', { name: /Ranking quality at the top five/ }),
+  ).toBeVisible();
+});
+
 test.describe('at a phone width', () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test('the Evaluation page does not overflow', async ({ page }) => {

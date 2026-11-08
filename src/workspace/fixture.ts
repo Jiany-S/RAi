@@ -446,7 +446,10 @@ export function createWorkspaceFixture(
       session = {
         actor: { subject: users[result.data.user] },
         csrfToken: randomBytes(32).toString('base64url'),
-        name: 'Synthetic ' + result.data.user,
+        name:
+          'Synthetic ' +
+          result.data.user[0]!.toUpperCase() +
+          result.data.user.slice(1),
         expiresAt: new Date(Date.now() + 1800000).toISOString(),
       };
     sessions.set(id, session);

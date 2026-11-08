@@ -276,6 +276,30 @@ it('serves a restrictive CSP and never enables a fixture or workspace in product
       /unsafe-inline|unsafe-eval/,
     );
     expect(response.headers['cache-control']).toBe('no-store');
+    // View paths return the identical static shell with the same headers (this fixture serves
+    // web/ sources, so the compiled modules are exercised by the browser suite instead).
+    for (const url of [
+      '/workspace/connections',
+      '/workspace/chatgpt',
+      '/workspace/evaluation',
+      '/workspace/projects/' + randomUUID(),
+    ]) {
+      const view = await f.app.inject({ url });
+      expect(view.statusCode, url).toBe(200);
+      for (const header of [
+        'content-security-policy',
+        'cache-control',
+        'x-content-type-options',
+        'referrer-policy',
+      ])
+        expect(view.headers[header], url + ' ' + header).toBe(
+          response.headers[header],
+        );
+      expect(view.body).toBe(response.body);
+    }
+    expect((await f.app.inject({ url: '/workspace/other' })).statusCode).toBe(
+      404,
+    );
     const app = Fastify();
     try {
       expect(() =>

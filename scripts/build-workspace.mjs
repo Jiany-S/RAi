@@ -11,11 +11,14 @@ if (process.argv.includes('--check')) process.exit(0);
 await mkdir('dist/workspace/public', { recursive: true });
 for (const file of ['index.html', 'styles.css'])
   await copyFile(`web/${file}`, `dist/workspace/public/${file}`);
-const result = ts.transpileModule(await readFile('web/client.ts', 'utf8'), {
-  compilerOptions: {
-    target: ts.ScriptTarget.ES2023,
-    module: ts.ModuleKind.ESNext,
-    strict: true,
-  },
-});
-await writeFile('dist/workspace/public/client.js', result.outputText);
+// Each browser module is emitted separately; src/workspace/routes.ts serves exactly this list.
+for (const name of ['client', 'labels', 'router', 'announce']) {
+  const result = ts.transpileModule(await readFile(`web/${name}.ts`, 'utf8'), {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2023,
+      module: ts.ModuleKind.ESNext,
+      strict: true,
+    },
+  });
+  await writeFile(`dist/workspace/public/${name}.js`, result.outputText);
+}
