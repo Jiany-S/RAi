@@ -178,8 +178,10 @@ export function createPostgresDocumentRepository(
         throw new DocumentError('AUTHORITY_CHANGED');
       return;
     }
+    // Expiry is decided by the database clock inside the locking transaction,
+    // so application/database clock skew cannot accept an expired grant.
     const result = await client.query(
-      'SELECT provider,status,epoch,expires_at,scopes FROM research_connections WHERE owner_id=$1 AND id=$2 FOR UPDATE',
+      'SELECT provider,status,epoch,expires_at,scopes,expires_at<=clock_timestamp() AS expired FROM research_connections WHERE owner_id=$1 AND id=$2 FOR UPDATE',
       [owner, id],
     );
     const row = result.rows[0];
@@ -191,9 +193,7 @@ export function createPostgresDocumentRepository(
       (provider === 'google_drive' &&
         (row.scopes?.length !== 1 ||
           row.scopes[0] !== 'https://www.googleapis.com/auth/drive.file')) ||
-      (!allowExpiredToken &&
-        row.expires_at &&
-        new Date(row.expires_at) <= new Date())
+      (!allowExpiredToken && row.expired === true)
     )
       throw new DocumentError('AUTHORITY_CHANGED');
   }

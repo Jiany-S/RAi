@@ -216,6 +216,31 @@ it('starts with sync disabled, dispatches once under concurrent ticks, and persi
   ).toEqual([]);
   expect(await boss.findJobs(SYNC_QUEUE, { id: p.attemptId })).toHaveLength(1);
 });
+// Pins the application clock relative to the database clock, so skew is
+// simulated deterministically regardless of the host and container clocks.
+async function skewAppClock(offsetMs: number) {
+  const { now } = (
+    await pool.query<{ now: Date }>('SELECT clock_timestamp() AS now')
+  ).rows[0]!;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now.getTime() + offsetMs);
+}
+it('dispatches a preference due by the database clock while the application clock lags behind', async () => {
+  const f = await fixture();
+  await f.sync.preference(f.actor, {
+    selectionId: f.selection.id,
+    enabled: true,
+  });
+  await skewAppClock(-60_000);
+  try {
+    expect(await f.sync.dispatch()).toBeGreaterThanOrEqual(1);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(
+    (await f.sync.outbox()).filter((p) => p.ownerId === f.actor.subject),
+  ).toHaveLength(1);
+});
 it('fences pause and disconnect before credential refresh, and rejects forged owners', async () => {
   const f = await fixture(),
     p = await queue(f),
