@@ -1,5 +1,12 @@
 # Selected Google Drive adapter
 
+November 13 integration status: the candidate composes protected selection/manual
+routes, extraction, owned storage and Google sync. Actual Picker UI and its
+reviewed ephemeral-token boundary still need integration; approved Cloud/account
+setup and live acceptance are not verified. See [provider acceptance](provider-acceptance.md).
+The original standalone-adapter notes below are not a claim that the whole
+candidate remains uncomposed or that these local fixes have been deployed.
+
 This is an optional server-side provider implementation for S3-04 / #43. It performs
 real Google protocol operations when configured, but has only been verified with
 offline fixtures. It is not mounted in main's API/UI, is not a credential store,

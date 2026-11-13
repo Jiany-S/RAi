@@ -1,8 +1,9 @@
 # Microsoft 365 selected-read feasibility — S3-06 / #45
 
-Research checked **2026-10-26** against Microsoft primary documentation. Owner:
+Research rechecked **2026-11-13** against Microsoft primary documentation. Owner:
 **Amir / @AmzBG**; connection, credential and worker integration: **Jiany / @Jiany-S**.
-This is a P1 investigation, based on main `963e7c1`, not live-provider acceptance.
+The original P1 investigation used main `963e7c1`; this refresh adds an operator
+handoff, not live-provider acceptance.
 
 **Decision: externally blocked; Microsoft authorization, selection, ingestion and sync
 remain disabled.** The user confirmed that account and consent setup is still needed.
@@ -10,6 +11,74 @@ No tenant, app registration, approved resource, administrator grant, token excha
 actual Graph read has been verified. No adapter or capability schema is added: a schema
 could describe the proposal but cannot establish account eligibility. P0 work takes
 precedence; Outlook remains deferred, with no mail scopes.
+
+**Blocker owner: Amir; integration coordinator: Jiany; external dependency: the
+approved resource tenant's administrator and resource owner.** There is no observed
+IT rejection: tenant setup and Graph access have not been attempted or verified.
+Administrative approval is a prerequisite, not evidence that IT refused access or
+that Selected reads are universally unsupported. Keep #45 open and blocked until
+the applicable acceptance gates below pass.
+
+## Minimal administrator handoff and acceptance checklist
+
+Use this checklist with Jiany and the approved organizational tenant's administrator.
+All boxes are currently unchecked. This handoff authorizes no account creation,
+permission changes, token acquisition, purchases or ingestion by itself.
+
+- [ ] **Amir + Jiany:** identify an already approved work/school test account,
+      resource tenant and OneDrive for Business/SharePoint Online file owner. Confirm
+      that the test account can read the file and that existing provisioning/license
+      eligibility permits the test. Agree on one non-sensitive test file and one
+      unassigned control file that the same user can read, without a parent grant to
+      RAi. Keep actual tenant/resource identifiers in approved restricted records.
+- [ ] **Jiany + tenant administrator:** approve the application registration and
+      exact HTTPS Web callback, account audience and tenant authority. Record only
+      sanitized configuration and policy outcome. An administrator with sufficient
+      consent authority must grant delegated
+      `https://graph.microsoft.com/Files.SelectedOperations.Selected`; separately
+      approve `offline_access` if refresh is tested. No broad read, write or mail
+      scopes, no `Files.Read.All` fallback, and never `Mail.Send`.
+      [Permission entry](https://learn.microsoft.com/en-us/graph/permissions-reference#filesselectedoperationsselected).
+- [ ] **Resource owner/administrator through separate approved tooling:** explicitly
+      assign the RAi application ID `read` on the one test file, outside RAi's read
+      connection. Retain the permission ID for cleanup. A file owner needs suitable
+      provisioning-client authority as well as user rights; ownership alone is not
+      a Graph scope. The documented management choices include `Sites.FullControl.All`,
+      `Sites.Selected` plus parent `Owner`/`FullControl`, or
+      `Lists.SelectedOperations.Selected` plus parent `Owner`/`FullControl`.
+      RAi must acquire none of these provisioning privileges. Use the v1.0
+      [file assignment endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-post-permissions?view=graph-rest-1.0)
+      and [management requirements](https://learn.microsoft.com/en-us/graph/permissions-selected-overview#what-permissions-do-i-need-to-manage-permissions).
+- [ ] **Amir + Jiany, only after setup approval:** capture a redacted authorization
+      result and effective scope list through the trusted credential boundary; never
+      paste a token or code. With only the approved scope/assignment, test Graph
+      **v1.0** `GET /drives/{drive-id}/items/{item-id}` and the same item's `/content`.
+      Record metadata `200`, conditional `304`, and content `302` plus bounded
+      download outcome separately; do not assume all content responses are `200`.
+      Prove both endpoints deny the unassigned control file even though the user can
+      read it, and prove a second RAi user cannot select/read the first user's source.
+      See the endpoint-specific uncertainty and redirect requirements below.
+- [ ] **Amir + Jiany:** update only the approved test file; demonstrate a new revision,
+      bounded extraction, owned persistence and idempotent replay. Test one serialized
+      refresh if approved, plus invalid-refresh/reconnect and stale-job exclusion.
+      Record fixture outcomes separately from real tenant outcomes; do not manufacture
+      throttling or a provider incident to obtain live failure evidence.
+- [ ] **Resource administrator + Amir:** remove the direct application assignment
+      using its recorded permission ID, check for inherited access and run an approved
+      narrow denial probe. Record observed status/error code and timing; do not claim
+      instant provider revocation from logout or local disconnect. Separately verify
+      local disconnect prevents reads/commits. Consent removal, if approved, is a
+      tenant-administrator action; restore nothing without authorization.
+- [ ] **Jiany release gate + Amir evidence owner:** record tested code revision,
+      environment/date, account type, approved scope/role, endpoint version and
+      sanitized pass/fail results. Enable only after the scoped read, isolation,
+      update, refresh policy, redirect protection and revoke/disconnect gates pass.
+      Otherwise retain **disabled / externally blocked** and name the missing step.
+
+An IT response, if obtained, should be recorded as approved, denied or pending with
+date, responsible role and sanitized reason. As of **2026-11-13**, that response and
+all live evidence are **not supplied / unverified**. Personal Microsoft account
+Selected support remains **unknown**, not an alternative approval path.
 
 ## Permissions and account matrix
 

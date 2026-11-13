@@ -129,6 +129,12 @@ export interface DocumentRepository {
     selectionId: string,
     signal: AbortSignal,
   ): Promise<DocumentSelection>;
+  /** Metadata-only authority check for refreshing an active grant's expired token. */
+  loadSelectionForRefresh(
+    actor: Actor,
+    selectionId: string,
+    signal: AbortSignal,
+  ): Promise<DocumentSelection>;
   /** Atomic authority check, immutable version write and checkpoint advancement. */
   commit(
     actor: Actor,
@@ -151,6 +157,15 @@ export interface DocumentRepository {
   setUnavailable(
     actor: Actor,
     expected: DocumentSelection,
+    signal: AbortSignal,
+  ): Promise<void>;
+  /** Confirmed Drive extraction failure: hide older content and fence in-flight selections.
+   * Retain checkpoints/history; token aging alone cannot block this hiding-only cleanup.
+   */
+  setExtractionUnavailable(
+    actor: Actor,
+    expected: DocumentSelection,
+    failedRevision: string,
     signal: AbortSignal,
   ): Promise<void>;
   unselect(

@@ -171,6 +171,7 @@ export function createPostgresDocumentRepository(
     id: string | null,
     provider: string,
     epoch: number,
+    allowExpiredToken = false,
   ) {
     if (provider === 'manual_zip') {
       if (id !== null || epoch !== 0)
@@ -190,7 +191,9 @@ export function createPostgresDocumentRepository(
       (provider === 'google_drive' &&
         (row.scopes?.length !== 1 ||
           row.scopes[0] !== 'https://www.googleapis.com/auth/drive.file')) ||
-      (row.expires_at && new Date(row.expires_at) <= new Date())
+      (!allowExpiredToken &&
+        row.expires_at &&
+        new Date(row.expires_at) <= new Date())
     )
       throw new DocumentError('AUTHORITY_CHANGED');
   }
@@ -200,6 +203,7 @@ export function createPostgresDocumentRepository(
     selectionId: string,
     expected?: DocumentSelection,
     requireActive = true,
+    allowExpiredToken = false,
   ): Promise<DocumentSelection> {
     const owner = parseDocument(actorSchema, actor).subject;
     parseDocument(z.uuid(), selectionId);
@@ -225,6 +229,7 @@ export function createPostgresDocumentRepository(
         initial.connectionId,
         initial.provider,
         initial.epoch,
+        allowExpiredToken,
       );
     const locked = await client.query<SelectionRow>(
       'SELECT s.*,d.connection_id,d.provider,d.provider_item_id FROM document_selections s JOIN selected_documents d ON d.owner_id=s.owner_id AND d.id=s.document_id WHERE s.owner_id=$1 AND s.id=$2 FOR UPDATE OF s',
@@ -440,6 +445,10 @@ export function createPostgresDocumentRepository(
     },
     loadSelection: (actor, id, signal) =>
       transaction(signal, (client) => owned(client, actor, id)),
+    loadSelectionForRefresh: (actor, id, signal) =>
+      transaction(signal, (client) =>
+        owned(client, actor, id, undefined, true, true),
+      ),
     async commit(actor, expected, source, extracted, checkpoint, signal) {
       const selection = parseDocument(selectionSchema, expected),
         version: SourceVersion = parseDocument(sourceVersionSchema, source),
@@ -532,6 +541,53 @@ export function createPostgresDocumentRepository(
           [actor.subject, current.id],
         );
         return checkpointValue(result.rows[0]?.checkpoint);
+      }),
+    setExtractionUnavailable: (actor, expected, failedRevision, signal) =>
+      transaction(signal, async (client) => {
+        const parsed = parseDocument(selectionSchema, expected);
+        const revision = parseDocument(
+          z.string().regex(/^\d{1,30}$/),
+          failedRevision,
+        );
+        if (parsed.ownerId !== actor.subject) return notFound();
+        if (parsed.provider !== 'google_drive')
+          throw new DocumentError('INVALID_INPUT');
+        // This only hides content after a confirmed source change. Token aging
+        // during extraction must not leave stale bytes readable after refresh;
+        // active grant status, owner, scope, epoch and selection remain required.
+        const current = await owned(
+          client,
+          actor,
+          parsed.id,
+          parsed,
+          true,
+          true,
+        );
+        const latest = await client.query<{ current_revision: string | null }>(
+          'SELECT current_revision FROM selected_documents WHERE owner_id=$1 AND id=$2',
+          [actor.subject, current.documentId],
+        );
+        const storedRevision = latest.rows[0]?.current_revision;
+        // The document lock also protects selections of this file in other projects.
+        // A late failed read must not hide a concurrently committed equal/newer version.
+        if (
+          storedRevision &&
+          /^\d+$/.test(storedRevision) &&
+          BigInt(storedRevision) < BigInt(revision)
+        ) {
+          await client.query(
+            'UPDATE selected_documents SET available=false WHERE owner_id=$1 AND id=$2',
+            [actor.subject, current.documentId],
+          );
+          // Fence every already-dispatched read of this canonical document,
+          // including another project's old successful download. A fresh sync
+          // reloads the new selection revision and may recover the same source.
+          await client.query(
+            'UPDATE document_selections SET revision=revision+1 WHERE owner_id=$1 AND document_id=$2 AND enabled=true',
+            [actor.subject, current.documentId],
+          );
+        }
+        // Keep the last successful checkpoint and every immutable historical version.
       }),
     setUnavailable: (actor, expected, signal) =>
       transaction(signal, async (client) => {

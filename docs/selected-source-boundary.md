@@ -1,9 +1,18 @@
 # Selected-source ingestion boundary
 
+November 13 status: [provider acceptance and team handoff](provider-acceptance.md)
+is the current code/access/owner checklist. The integration candidate composes
+protected Google/manual routes, owned memory authority and opt-in Google sync
+behind the source-access flag. Actual Picker UI/ephemeral-token integration and
+Overleaf token/Git/document/worker composition remain incomplete. Microsoft stays
+disabled. No live provider acceptance is claimed.
+
 October 30 integration update: generated migrations 0008–0010, the live runtime
 adapter and opt-in worker are described in [delivery integration](s3-delivery-integration.md).
 The independent-slice/proposal notes below record the original boundary; deployment
-and real provider acceptance remain unverified.
+and real provider acceptance remain unverified. The detailed slice/proposal notes
+below describe the earlier standalone PR; use the current handoff and delivery
+integration document for composed capabilities.
 
 This is the server-side implementation and integration proposal for Amir's
 Sprint 3 work: #43, #44, the #45 investigation, and provider contributions to
@@ -28,6 +37,15 @@ signal and absolute deadline, capped at sixty seconds. Google dispatches have
 tighter byte/request/time budgets; stale checkpoint recovery restarts only that
 authorized file once, within the operation deadline. Durable checkpoints advance
 only with a successful document commit.
+
+The local follow-up hides an older stored Drive revision when a confirmed newer
+download cannot be extracted. History and last-successful checkpoints are retained;
+enabled association revisions advance to fence already-dispatched old commits.
+A delayed failure cannot hide a concurrently committed equal/newer revision.
+The worker reports extraction failure as partial, retains opt-in consent and
+allows fresh scheduled recovery within daily budgets. Token-expired metadata
+lookups may reach credential refresh; ordinary content reads and commits still
+require an unexpired, active owned grant. These changes are local pending review.
 
 Google Docs export to UTF-8 text; PDF bytes go through the shared extractor. The
 extractor validates UTF-8, bounds input to 10 MiB, output to 128 KiB and PDF pages

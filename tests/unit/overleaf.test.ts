@@ -82,6 +82,33 @@ describe('selected Overleaf commit reader (offline host)', () => {
     );
   });
 
+  it.each(['main', 'master'])(
+    'reads a remote whose only branch is %s through its default HEAD',
+    async (branch) => {
+      const f = fixture();
+      const run = f.run.getMockImplementation()!;
+      f.run.mockImplementation(async (args, options) => {
+        if (args.includes('fetch')) {
+          const refspec = args.at(-1)!;
+          if (
+            refspec !== '+HEAD:refs/rai/selected' &&
+            refspec !== `+refs/heads/${branch}:refs/rai/selected`
+          )
+            throw new Error('remote ref does not exist');
+        }
+        return run(args, options);
+      });
+
+      expect((await readSelectedOverleaf(f.request, f.host)).revision).toBe(
+        sha,
+      );
+      const fetch = f.calls.find((call) => call.args.includes('fetch'))!;
+      expect(fetch.args.at(-1)).toBe('+HEAD:refs/rai/selected');
+      expect(fetch.args.some((arg) => arg.includes('*'))).toBe(false);
+      expect(f.dispose).toHaveBeenCalledOnce();
+    },
+  );
+
   it('supplies only fixed safe operations and ephemeral fetch credentials', async () => {
     const f = fixture();
     await readSelectedOverleaf(f.request, f.host);
@@ -102,7 +129,7 @@ describe('selected Overleaf commit reader (offline host)', () => {
         expect(call.environment.GIT_CONFIG_VALUE_0).toMatch(
           /^Authorization: Basic /,
         );
-        expect(call.args).toContain('+refs/heads/master:refs/rai/selected');
+        expect(call.args).toContain('+HEAD:refs/rai/selected');
       } else expect(call.environment).not.toHaveProperty('GIT_CONFIG_VALUE_0');
     }
   });

@@ -168,7 +168,9 @@ export async function readSelectedOverleaf(
           '--depth=1',
           '--no-write-fetch-head',
           request.url,
-          '+refs/heads/master:refs/rai/selected',
+          // Overleaf now uses main; older projects may still use master.
+          // Fetch only the remote default, into our fixed private local ref.
+          '+HEAD:refs/rai/selected',
         ],
         4096,
       );

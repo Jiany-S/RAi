@@ -15,6 +15,7 @@ import type {
   StoredDocument,
 } from '../../src/documents/contracts.js';
 import { DRIVE_FILE_SCOPE } from '../../src/connectors/google-drive/index.js';
+import * as extraction from '../../src/documents/extract.js';
 
 const owner = { subject: '11111111-1111-4111-8111-111111111111' };
 const foreign = { subject: '22222222-2222-4222-8222-222222222222' };
@@ -122,6 +123,10 @@ function fixture() {
       stopped(signal);
       return { ...current(actor, id) };
     }),
+    loadSelectionForRefresh: vi.fn(async (actor, id, signal) => {
+      stopped(signal);
+      return { ...current(actor, id) };
+    }),
     checkpoint: vi.fn(async (actor, id, signal) => {
       stopped(signal);
       current(actor, id);
@@ -187,6 +192,28 @@ function fixture() {
       const stored = documents.get(expected.id);
       if (stored) documents.set(expected.id, { ...stored, available: false });
     }),
+    setExtractionUnavailable: vi.fn(
+      async (actor, expected, failedRevision, signal) => {
+        stopped(signal);
+        const active = current(actor, expected.id);
+        if (active.revision !== expected.revision || epoch !== expected.epoch)
+          throw new DocumentError('AUTHORITY_CHANGED');
+        const stored = documents.get(expected.id);
+        if (
+          stored &&
+          /^\d+$/.test(stored.revision) &&
+          BigInt(stored.revision) < BigInt(failedRevision)
+        ) {
+          documents.set(expected.id, { ...stored, available: false });
+          for (const [id, selected] of selections)
+            if (selected.enabled && selected.documentId === expected.documentId)
+              selections.set(id, {
+                ...selected,
+                revision: selected.revision + 1,
+              });
+        }
+      },
+    ),
     unselect: vi.fn(async (actor, id, signal) => {
       stopped(signal);
       selections.set(id, { ...current(actor, id), enabled: false });
@@ -316,7 +343,7 @@ describe('document service with real Google and extraction boundaries', () => {
     let refreshed = false;
     vi.mocked(f.connections.get).mockImplementation(async () => ({
       provider: 'google_drive',
-      status: 'active',
+      status: refreshed ? 'active' : 'expired',
       scopes: [DRIVE_FILE_SCOPE],
       localAccessEnabled: refreshed,
     }));
@@ -635,6 +662,89 @@ describe('document service with real Google and extraction boundaries', () => {
     expect(f.repository.commit).not.toHaveBeenCalled();
     expect(f.checkpoints.size).toBe(0);
   });
+
+  it('hides an older cached source after a confirmed newer revision cannot be extracted, retaining its checkpoint', async () => {
+    const f = fixture();
+    f.enqueue(metadata(), 'revision three', metadata());
+    await f.service.syncGoogle(owner, selectionId, context());
+    const checkpoint = f.checkpoints.get(selectionId);
+    f.enqueue(
+      metadata({ version: '4' }),
+      Uint8Array.of(0xff),
+      metadata({ version: '4' }),
+    );
+    await expect(
+      f.service.syncGoogle(owner, selectionId, context()),
+    ).rejects.toMatchObject({ code: 'INVALID_UTF8' });
+    expect(f.documents.get(selectionId)).toMatchObject({
+      revision: '3',
+      available: false,
+    });
+    expect(f.checkpoints.get(selectionId)).toEqual(checkpoint);
+    expect(f.repository.commit).toHaveBeenCalledOnce();
+  });
+
+  it.each(['cancelled', 'timed out'] as const)(
+    'uses bounded cleanup when extraction is %s after a confirmed newer download',
+    async (state) => {
+      const f = fixture();
+      f.enqueue(metadata(), 'revision three', metadata());
+      await f.service.syncGoogle(owner, selectionId, context());
+      const checkpoint = f.checkpoints.get(selectionId);
+      const controller = new AbortController();
+      const operation = { ...context(), signal: controller.signal };
+      const code = state === 'cancelled' ? 'ABORTED' : 'DEADLINE_EXCEEDED';
+      vi.spyOn(extraction, 'extractDocument').mockImplementationOnce(
+        async () => {
+          if (state === 'cancelled') controller.abort();
+          else vi.spyOn(Date, 'now').mockReturnValue(operation.deadlineAt + 1);
+          throw new extraction.DocumentExtractionError(code);
+        },
+      );
+      f.enqueue(
+        metadata({ version: '4' }),
+        'new source',
+        metadata({ version: '4' }),
+      );
+      await expect(
+        f.service.syncGoogle(owner, selectionId, operation),
+      ).rejects.toMatchObject({ code });
+      expect(f.repository.setExtractionUnavailable).toHaveBeenCalledWith(
+        owner,
+        expect.objectContaining({ revision: 1 }),
+        '4',
+        expect.any(AbortSignal),
+      );
+      const cleanupSignal = vi.mocked(f.repository.setExtractionUnavailable)
+        .mock.calls[0]![3];
+      expect(cleanupSignal).not.toBe(controller.signal);
+      expect(cleanupSignal.aborted).toBe(false);
+      expect(f.documents.get(selectionId)?.available).toBe(false);
+      expect(f.checkpoints.get(selectionId)).toEqual(checkpoint);
+    },
+  );
+
+  it.each(['download outage', 'unconfirmed revision'] as const)(
+    'keeps cached content when the changed source is not confirmed (%s)',
+    async (state) => {
+      const f = fixture();
+      f.enqueue(metadata(), 'revision three', metadata());
+      await f.service.syncGoogle(owner, selectionId, context());
+      const checkpoint = f.checkpoints.get(selectionId);
+      f.enqueue(metadata({ version: '4' }));
+      if (state === 'download outage')
+        f.enqueue(() => new Response('synthetic outage', { status: 500 }));
+      else f.enqueue(Uint8Array.of(0xff), metadata({ version: '5' }));
+      await expect(
+        f.service.syncGoogle(owner, selectionId, context()),
+      ).rejects.toMatchObject({
+        code: state === 'download outage' ? 'unavailable' : 'revision_changed',
+      });
+      expect(f.repository.setExtractionUnavailable).not.toHaveBeenCalled();
+      expect(f.documents.get(selectionId)?.available).toBe(true);
+      expect(f.checkpoints.get(selectionId)).toEqual(checkpoint);
+    },
+  );
 
   it('surfaces commit-time authority changes without reporting a fresh successful read', async () => {
     const f = fixture();

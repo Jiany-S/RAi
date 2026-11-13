@@ -4,10 +4,15 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { createHash, randomUUID } from 'node:crypto';
 import { syntheticDocumentPostgres } from '../helpers/selected-documents.js';
-import { alice, bob } from '../helpers/platform.js';
+import { alice, bob, context } from '../helpers/platform.js';
+import { pdfFixture } from '../helpers/document-extract.js';
 import { createPostgresDocumentRepository } from '../../src/documents/postgres.js';
 import { createDocumentService } from '../../src/documents/service.js';
 import { extractDocument } from '../../src/documents/extract.js';
+import { documentMemoryAuthority } from '../../src/documents/memory-authority.js';
+import { createConnectionStore } from '../../src/db/repositories/connections.js';
+import { createConnectionService } from '../../src/connections/service.js';
+import { createSecretBox } from '../../src/security/secret-box.js';
 import type { DocumentSelection } from '../../src/documents/contracts.js';
 
 let cluster: Awaited<ReturnType<typeof syntheticDocumentPostgres>>;
@@ -24,6 +29,51 @@ const extract = (text = 'Synthetic document text') =>
     { signal: signal() },
   );
 const cursor = { revision: 'a'.repeat(40) };
+function googleService(
+  repository: ReturnType<typeof createPostgresDocumentRepository>,
+  mimeType: string,
+  bytes: Uint8Array,
+  onConfirmed?: () => void,
+  connections?: Parameters<typeof createDocumentService>[0]['connections'],
+) {
+  let requests = 0;
+  return createDocumentService({
+    repository,
+    googleMode: 'fixture',
+    connections: connections ?? {
+      async get() {
+        return {
+          provider: 'google_drive',
+          status: 'active',
+          scopes: ['https://www.googleapis.com/auth/drive.file'],
+          localAccessEnabled: true,
+        };
+      },
+      async credential() {
+        return {
+          epoch: 1,
+          credentials: { accessToken: 'synthetic-test-only' },
+        };
+      },
+      async assertEpoch() {},
+    },
+    googleFetch: async () => {
+      requests++;
+      if (requests === 2) return new Response(Buffer.from(bytes));
+      if (requests === 3) onConfirmed?.();
+      return Response.json({
+        id: 'synthetic-file',
+        name: 'Synthetic source',
+        mimeType,
+        version: '4',
+        modifiedTime: '2026-10-26T00:00:00Z',
+        trashed: false,
+        isAppAuthorized: true,
+        capabilities: { canDownload: true },
+      });
+    },
+  });
+}
 async function fixture(owner = alice) {
   const project = randomUUID(),
     connection = randomUUID();
@@ -137,6 +187,427 @@ it('deduplicates concurrent identical revisions and rejects changed hashes atomi
     cursor,
   );
 });
+it.each([
+  { mimeType: 'text/plain', bytes: Uint8Array.of(0xff), code: 'INVALID_UTF8' },
+  {
+    mimeType: 'application/pdf',
+    bytes: pdfFixture(['Synthetic text'], { password: 'synthetic' }),
+    code: 'PDF_ENCRYPTED',
+  },
+  {
+    mimeType: 'application/pdf',
+    bytes: pdfFixture(['']),
+    code: 'SCANNED_OR_EMPTY',
+  },
+])(
+  'denies cached source and memory authority after confirmed newer extraction fails with $code',
+  async ({ mimeType, bytes, code }) => {
+    const { repository, selection, project } = await fixture();
+    await repository.commit(
+      alice,
+      selection,
+      source('3'),
+      await extract(),
+      cursor,
+      signal(),
+    );
+    const service = googleService(repository, mimeType, bytes);
+    await expect(
+      service.syncGoogle(alice, selection.id, {
+        signal: signal(),
+        deadlineAt: Date.now() + 5000,
+      }),
+    ).rejects.toMatchObject({ code });
+    expect(
+      await repository.read(alice, selection.id, signal()),
+    ).toBeUndefined();
+    expect(await repository.checkpoint(alice, selection.id, signal())).toEqual(
+      cursor,
+    );
+    expect(
+      (
+        await pool.query(
+          'SELECT remote_revision FROM selected_document_versions WHERE document_id=$1',
+          [selection.documentId],
+        )
+      ).rows,
+    ).toEqual([{ remote_revision: '3' }]);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL statement_timeout = '2000ms'");
+      expect(
+        await documentMemoryAuthority(repository).read(
+          client,
+          context(),
+          project,
+          selection.documentId,
+        ),
+      ).toBeUndefined();
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    await expect(
+      repository.commit(
+        alice,
+        selection,
+        source('3'),
+        await extract(),
+        cursor,
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+    const fresh = await repository.loadSelection(alice, selection.id, signal());
+    expect(fresh.revision).toBe(selection.revision + 1);
+    await repository.commit(
+      alice,
+      fresh,
+      source('5'),
+      await extract('Recovered source'),
+      { revision: 'b'.repeat(40) },
+      signal(),
+    );
+    expect(await repository.read(alice, selection.id, signal())).toMatchObject({
+      revision: '5',
+      content: 'Recovered source',
+    });
+  },
+);
+
+it.each(['revoked', 'unselected', 'epoch', 'owner'] as const)(
+  'rechecks %s authority before extraction-failure invalidation',
+  async (state) => {
+    const { repository, selection, connection } = await fixture();
+    await repository.commit(
+      alice,
+      selection,
+      source('3'),
+      await extract(),
+      cursor,
+      signal(),
+    );
+    if (state === 'revoked')
+      await pool.query(
+        "UPDATE research_connections SET status='revoked' WHERE id=$1",
+        [connection],
+      );
+    if (state === 'unselected')
+      await repository.unselect(alice, selection.id, signal());
+    if (state === 'epoch')
+      await pool.query(
+        'UPDATE research_connections SET epoch=epoch+1 WHERE id=$1',
+        [connection],
+      );
+    await expect(
+      repository.setExtractionUnavailable(
+        state === 'owner' ? bob : alice,
+        selection,
+        '4',
+        signal(),
+      ),
+    ).rejects.toMatchObject({
+      code: state === 'owner' ? 'NOT_FOUND' : 'AUTHORITY_CHANGED',
+    });
+    expect(
+      (
+        await pool.query(
+          'SELECT available FROM selected_documents WHERE id=$1',
+          [selection.documentId],
+        )
+      ).rows[0].available,
+    ).toBe(true);
+  },
+);
+
+it('hides confirmed stale content when the active token expires during extraction and keeps it hidden after refresh', async () => {
+  const { repository, selection, connection } = await fixture();
+  await repository.commit(
+    alice,
+    selection,
+    source('3'),
+    await extract(),
+    cursor,
+    signal(),
+  );
+  // The provider read was authorized; the token ages before cleanup acquires its locks.
+  await pool.query(
+    "UPDATE research_connections SET expires_at=now()-interval '1 second' WHERE id=$1",
+    [connection],
+  );
+  await repository.setExtractionUnavailable(alice, selection, '4', signal());
+  expect(
+    (
+      await pool.query('SELECT available FROM selected_documents WHERE id=$1', [
+        selection.documentId,
+      ])
+    ).rows[0].available,
+  ).toBe(false);
+  await expect(
+    repository.read(alice, selection.id, signal()),
+  ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+  await pool.query(
+    "UPDATE research_connections SET expires_at=now()+interval '1 hour' WHERE id=$1",
+    [connection],
+  );
+  expect(await repository.read(alice, selection.id, signal())).toBeUndefined();
+  expect(await repository.checkpoint(alice, selection.id, signal())).toEqual(
+    cursor,
+  );
+  expect(
+    (await repository.loadSelection(alice, selection.id, signal())).revision,
+  ).toBe(selection.revision + 1);
+  await expect(
+    repository.commit(
+      alice,
+      selection,
+      source('3'),
+      await extract(),
+      cursor,
+      signal(),
+    ),
+  ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+});
+
+it.each(['select', 'sync'] as const)(
+  'refreshes a real active grant reporting computed expired status before Google %s',
+  async (operation) => {
+    const { repository, selection, connection, project } = await fixture();
+    const box = createSecretBox('v1', {
+      v1: Buffer.alloc(32, 1).toString('base64'),
+    });
+    const encrypted = box.seal(
+      JSON.stringify(['connection', alice.subject, connection, 'google_drive']),
+      { accessToken: 'synthetic-access', refreshToken: 'synthetic-refresh' },
+    );
+    await pool.query(
+      "UPDATE research_connections SET encrypted=$2,expires_at=now()-interval '1 second' WHERE id=$1",
+      [connection, encrypted],
+    );
+    const refresh = vi.fn(async () => ({
+      credentials: { accessToken: 'synthetic-refreshed' },
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    }));
+    const connections = createConnectionService({
+      store: createConnectionStore(drizzle(pool)),
+      box,
+      origin: 'https://rai.example',
+      adapters: {
+        google_drive: {
+          authorizationOrigin: 'https://accounts.google.com',
+          allowedScopes: new Set([
+            'https://www.googleapis.com/auth/drive.file',
+          ]),
+          adapter: {
+            async begin() {
+              throw new Error('UNEXPECTED_BEGIN');
+            },
+            async complete() {
+              throw new Error('UNEXPECTED_COMPLETE');
+            },
+            refresh,
+            async revoke() {
+              return 'revoked' as const;
+            },
+          },
+        },
+      },
+    });
+    expect(await connections.get(alice, connection)).toMatchObject({
+      status: 'expired',
+      localAccessEnabled: false,
+    });
+    await expect(
+      repository.loadSelection(alice, selection.id, signal()),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+    expect(
+      await repository.loadSelectionForRefresh(alice, selection.id, signal()),
+    ).toEqual(selection);
+    await expect(
+      repository.read(alice, selection.id, signal()),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+    await expect(
+      repository.commit(
+        alice,
+        selection,
+        source('3'),
+        await extract(),
+        cursor,
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+    const service = googleService(
+      repository,
+      'text/plain',
+      Buffer.from('Refreshed synthetic source'),
+      undefined,
+      connections,
+    );
+    if (operation === 'sync') {
+      expect(
+        await service.syncGoogle(alice, selection.id, {
+          signal: signal(),
+          deadlineAt: Date.now() + 5000,
+        }),
+      ).toMatchObject({ status: 'updated', document: { revision: '4' } });
+    } else {
+      expect(
+        await service.selectGoogle(
+          alice,
+          {
+            projectId: project,
+            expectedProjectVersion: 1,
+            connectionId: connection,
+            expectedEpoch: 1,
+            candidateFileId: 'synthetic-file',
+          },
+          { signal: signal(), deadlineAt: Date.now() + 5000 },
+        ),
+      ).toMatchObject({ id: selection.id });
+    }
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(await connections.get(alice, connection)).toMatchObject({
+      status: 'active',
+      localAccessEnabled: true,
+    });
+    // A persisted expired state is not merely an expired token and cannot refresh.
+    await pool.query(
+      "UPDATE research_connections SET status='expired' WHERE id=$1",
+      [connection],
+    );
+    await expect(
+      repository.loadSelectionForRefresh(alice, selection.id, signal()),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+    await expect(
+      connections.credential(alice, connection),
+    ).rejects.toMatchObject({ code: 'CREDENTIAL_UNAVAILABLE' });
+    expect(refresh).toHaveBeenCalledOnce();
+  },
+);
+
+it('fences old successful downloads across every project selection while retaining checkpoints', async () => {
+  const { repository, selection, connection } = await fixture();
+  const otherProject = randomUUID();
+  await pool.query(
+    'INSERT INTO projects(id,owner_id,profile) VALUES($1,$2,$3)',
+    [otherProject, alice.subject, {}],
+  );
+  const other = await repository.select(
+    alice,
+    {
+      projectId: otherProject,
+      expectedProjectVersion: 1,
+      connectionId: connection,
+      provider: 'google_drive',
+      providerItemId: selection.providerItemId,
+      epoch: 1,
+    },
+    signal(),
+  );
+  const content = await extract();
+  await repository.commit(
+    alice,
+    selection,
+    source('3'),
+    content,
+    cursor,
+    signal(),
+  );
+  await repository.commit(alice, other, source('3'), content, cursor, signal());
+  await repository.setExtractionUnavailable(alice, selection, '4', signal());
+  for (const old of [selection, other]) {
+    await expect(
+      repository.commit(alice, old, source('3'), content, cursor, signal()),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+    expect(await repository.read(alice, old.id, signal())).toBeUndefined();
+    expect(await repository.checkpoint(alice, old.id, signal())).toEqual(
+      cursor,
+    );
+    expect(
+      (await repository.loadSelection(alice, old.id, signal())).revision,
+    ).toBe(old.revision + 1);
+  }
+});
+
+it.each(['5', '9007199254740993'])(
+  'preserves concurrently committed newer Drive revision %s against a blocked older extraction failure',
+  async (revision) => {
+    const { repository, selection, connection, project } = await fixture();
+    const otherProject = randomUUID();
+    await pool.query(
+      'INSERT INTO projects(id,owner_id,profile) VALUES($1,$2,$3)',
+      [otherProject, alice.subject, {}],
+    );
+    const other = await repository.select(
+      alice,
+      {
+        projectId: otherProject,
+        expectedProjectVersion: 1,
+        connectionId: connection,
+        provider: 'google_drive',
+        providerItemId: selection.providerItemId,
+        epoch: 1,
+      },
+      signal(),
+    );
+    await repository.commit(
+      alice,
+      selection,
+      source('3'),
+      await extract(),
+      cursor,
+      signal(),
+    );
+    const blocker = await pool.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT id FROM projects WHERE id=$1 FOR UPDATE', [
+        project,
+      ]);
+      const pending = repository.setExtractionUnavailable(
+        alice,
+        selection,
+        String(BigInt(revision) - 1n),
+        signal(),
+      );
+      const blockerId = (await blocker.query('SELECT pg_backend_pid() AS id'))
+        .rows[0].id as number;
+      let waiting = false;
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const locks = await pool.query(
+          'SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))',
+          [blockerId],
+        );
+        if (locks.rowCount) {
+          waiting = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(waiting).toBe(true);
+      // The other project can commit while invalidation waits for its first lock.
+      await repository.commit(
+        alice,
+        other,
+        source(revision),
+        await extract('Newer content'),
+        { revision: 'b'.repeat(40) },
+        signal(),
+      );
+      await blocker.query('COMMIT');
+      await pending;
+      expect(
+        await repository.read(alice, selection.id, signal()),
+      ).toMatchObject({ revision, content: 'Newer content' });
+      expect(
+        await repository.checkpoint(alice, selection.id, signal()),
+      ).toEqual(cursor);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+  },
+);
 it('rolls back version, current pointer and checkpoint when a later write fails', async () => {
   const { repository, selection } = await fixture();
   await pool.query(

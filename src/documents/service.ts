@@ -94,7 +94,7 @@ export function createDocumentService(options: {
     const current = await connections.get(actor, connectionId);
     if (
       current.provider !== 'google_drive' ||
-      current.status !== 'active' ||
+      (current.status !== 'active' && current.status !== 'expired') ||
       current.scopes.length !== 1 ||
       current.scopes[0] !== DRIVE_FILE_SCOPE
     )
@@ -216,7 +216,7 @@ export function createDocumentService(options: {
       const actor = parseDocument(actorSchema, actorInput);
       const selectionId = parseDocument(selectionIdSchema, rawSelectionId);
       check(context);
-      const expected = await repository.loadSelection(
+      const expected = await repository.loadSelectionForRefresh(
         actor,
         selectionId,
         context.signal,
@@ -238,24 +238,39 @@ export function createDocumentService(options: {
               request.expectedEpoch !== expected.epoch
             )
               throw new DocumentError('AUTHORITY_CHANGED');
-            const current = await repository.loadSelection(
+            const current = await repository.loadSelectionForRefresh(
               actor,
               selectionId,
               signal,
             );
             assertSameSelection(expected, current);
+            const credential = await googleCredential(
+              actor,
+              current.connectionId!,
+              current.epoch,
+              signal,
+            );
+            // Expiry is bypassed only for metadata needed to refresh. Ordinary
+            // authority must be current before dispatching provider content.
+            assertSameSelection(
+              expected,
+              await repository.loadSelection(actor, selectionId, signal),
+            );
             return {
-              ...(await googleCredential(
-                actor,
-                current.connectionId!,
-                current.epoch,
-                signal,
-              )),
+              ...credential,
               fileId: current.providerItemId,
             };
           },
         },
         options.googleFetch,
+      );
+      // Refresh before the ordinary checkpoint read, which continues to deny
+      // expired grants just like content reads and commits.
+      await googleCredential(
+        actor,
+        expected.connectionId,
+        expected.epoch,
+        context.signal,
       );
       const checkpoint = await repository.checkpoint(
         actor,
@@ -302,12 +317,13 @@ export function createDocumentService(options: {
           await repository.setUnavailable(actor, expected, context.signal);
         throw error;
       }
-      check(context);
       if (output.status === 'deleted' || output.status === 'unsupported') {
+        check(context);
         await repository.setUnavailable(actor, expected, context.signal);
         return { status: output.status, selectionId };
       }
       if (output.status === 'unchanged') {
+        check(context);
         // Even a checkpoint hit must use the current owned, available stored version.
         const document = await repository.read(
           actor,
@@ -317,11 +333,26 @@ export function createDocumentService(options: {
         if (!document?.available) throw new DocumentError('SOURCE_UNAVAILABLE');
         return { status: 'unchanged' as const, document };
       }
-      const extracted = await extractDocument(
-        { bytes: output.bytes, mediaType: output.mimeType },
-        context,
-      );
-      check(context);
+      let extracted;
+      try {
+        check(context);
+        extracted = await extractDocument(
+          { bytes: output.bytes, mediaType: output.mimeType },
+          context,
+        );
+        check(context);
+      } catch (error) {
+        // readSelected confirmed the same provider revision before and after download.
+        // Even cancellation after that confirmation must stop serving older bytes.
+        // Give this authority-checked cleanup its own short, bounded lifetime.
+        await repository.setExtractionUnavailable(
+          actor,
+          expected,
+          output.metadata.revision,
+          AbortSignal.timeout(2000),
+        );
+        throw error;
+      }
       const document = await repository.commit(
         actor,
         expected,

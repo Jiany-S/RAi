@@ -1,18 +1,25 @@
 # Selected Overleaf ingestion — issue #44
 
 This module implements an offline-tested provider reader and a functioning bounded
-manual ZIP reader. It creates no connections, users, approvals, document records,
-HTTP routes, schedules or external edits. Production Git access remains disabled
-until the trusted resource host and reviewed connection/document wiring exist.
+manual ZIP reader. The parent document service exposes authenticated manual upload
+and durable manual document ingestion. The Git reader itself creates no connections,
+users, approvals, document records, HTTP routes, schedules or external edits.
+Production Git access remains disabled until the trusted resource host and reviewed
+connection/document wiring exist.
 
 ## Supported connection and eligibility
 
-Checked against official documentation on October 26, 2026:
+Checked against official documentation on November 13, 2026:
 
-- Overleaf Cloud Git integration is a premium feature, available through individual,
-  group or Commons eligibility. See [Overleaf Git integration](https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration).
+- Overleaf Cloud Git integration requires eligible premium access. Individual,
+  group or institutional eligibility and project access must be confirmed for the
+  approved test account. Premium project owners enable Git for collaborators;
+  premium users can use Git for projects they can access. See
+  [Overleaf Git integration](https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration)
+  and [premium features](https://docs.overleaf.com/getting-started/free-and-premium-plans/premium-features).
 - Access uses a user-generated Git authentication token and username `git`. Account
-  Settings lets the user create/delete tokens. A token can access multiple projects;
+  Settings lets the user create/delete tokens. Tokens expire after one year and
+  can access multiple projects;
   RAi must separately authorize each selected project. Password login is obsolete.
   See [Overleaf token guidance](https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration/git-integration-authentication-tokens).
 - This adapter accepts only the exact spelling
@@ -87,10 +94,14 @@ Git, implement and security-review a host that:
 4. Destroys all child processes and the private directory on success, error,
    timeout, cancellation and worker restart. No raw command exception escapes.
 
-The adapter supplies only bare init, shallow master fetch, revision resolution,
+The adapter supplies only bare init, shallow remote-HEAD fetch, revision resolution,
 recursive tree listing and raw blob reads by object hash. Git's documented
-[single master branch](https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration/advanced-git-operations)
-is fixed; no arbitrary branch/ref/options are accepted. Depth one limits history
+[single branch](https://docs.overleaf.com/integrations-and-add-ons/git-integration-and-github-synchronization/git-integration/advanced-git-operations)
+now uses `main`; older repositories may use `master`. The fixed refspec
+`+HEAD:refs/rai/selected` follows that selected remote's default and writes only the
+private local ref, then verifies a 40-digit commit. Synthetic main-only and
+master-only fixtures cover this compatibility boundary. No arbitrary
+branch/ref/options are accepted. Depth one limits history
 but **does not cap pack download or disk expansion**; that is why a hard resource
 host is mandatory. There is no checkout, submodule/LFS expansion, push or build.
 
@@ -130,10 +141,10 @@ binary payloads are not inflated, but their declared size/ratio still count.
 
 | #44 requirement                         | Implemented evidence                                                                     | Remaining gate                                                               |
 | --------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Current eligibility/token guidance      | Official links above, checked October 26                                                 | Actual approved eligible test account/project                                |
+| Current eligibility/token guidance      | Official links above, checked November 13                                                | Actual approved eligible test account/project                                |
 | Exact selected endpoint / SSRF          | URL and public-address rejection tests; fixed pinned HTTPS command plan                  | Resource-host network enforcement / live TLS probe                           |
-| Inert bounded Git read                  | Commit/tree/blob fixture tests; command/config/secret assertions                         | Reviewed resource-host implementation and native isolated probe              |
-| Manual ZIP path/bomb/symlink protection | Real synthetic archives parsed with yauzl; hostile/corrupt/size/CRC fixtures             | Approved staged upload through owned request route                           |
+| Inert bounded Git read                  | Commit/tree/blob fixtures; main/master default-HEAD compatibility; command/secret checks | Reviewed resource-host implementation and native isolated probe              |
+| Manual ZIP path/bomb/symlink protection | Real synthetic archives; hostile/corrupt/size/CRC fixtures; authenticated upload route   | Approved staged upload and durable manual journey                            |
 | Owned selection / revocation            | Server authority callback before/after each operation; in-flight rejection fixture       | Reviewed merged identity/connection/document contracts; atomic durable write |
 | Changed commit exactly once             | Stable provider commit identity                                                          | Parent database dedup/reconnect/revoke and actual eligible Git acceptance    |
 | No external edits / secret leakage      | No push/checkout/build; generic errors; token absent from argv and non-fetch environment | Review host logging/crash policy and credential-service lifecycle            |
@@ -141,6 +152,31 @@ binary payloads are not inflated, but their declared size/ratio still count.
 Evidence is **offline**, synthetic, read-only provider behavior. No real account,
 token, private project, hosted connection or live Overleaf Git read was used.
 Manual ZIP success does not satisfy the mandatory eligible Git journey.
+
+## November 13 integration audit
+
+The provider enum and shared connection storage alone do not make a live Git
+journey. At the audited baseline, `connections/http.ts` offers OAuth begin/callback,
+`documents/http.ts` starts Google connections and manual uploads, `connected.ts`
+composes Google document access, and `sync/worker.ts` plus `sync/postgres.ts` dispatch
+and authorize only Google. No runtime calls `readSelectedOverleaf`. Overleaf still
+needs a protected token-link operation, selected-project read/document wiring,
+and provider-aware sync dispatch. Those are implementation work, independent of
+the external gates below; each must receive owner/epoch/revocation tests before
+being described as complete.
+
+| Gate                                            | Owner and next action                                                                                                                                                                       | Fail-closed state until evidence exists                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Protected linking and document/sync integration | Amir / implementation owner: finish reviewed server-only token, selected-project, durable-write and sync wiring                                                                             | No live Git route or scheduled Overleaf dispatch is claimed                                      |
+| Resource isolation host                         | Deployment/security owner (team must nominate): approve a concrete host satisfying the network, hard-quota, process, deadline and cleanup requirements above; run native hostile probes     | No unrestricted subprocess or Docker fallback; missing host rejects before token resolution      |
+| Eligible provider acceptance                    | Approved Overleaf account/project owner: confirm Git eligibility, select an authorized disposable project, and privately link their own token through the reviewed form                     | No account, subscription or token is created or requested by this audit; no live pass is claimed |
+| Durable staging acceptance                      | Amir with staging owner: verify two-user isolation, duplicate commit deduplication, changed-commit ingestion, revoke/reconnect and cancellation against PostgreSQL and the eligible project | Synthetic fixtures and manual uploads remain separate from live Git evidence                     |
+
+The November 13 compatibility correction changes the fixed fetch source from
+`refs/heads/master` to `HEAD`. Before the correction, the new main-only fixture
+failed; after it, all four scoped Overleaf test files passed (80 tests). This proves
+the command contract in the injected offline host, not native resource isolation
+or provider acceptance.
 
 Local verification uses Node 24.15.0 and the integration worktree's pinned
 dependency installation through this worktree's `node_modules` junction. Scoped

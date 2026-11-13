@@ -5,6 +5,7 @@ import type {
   createDocumentService,
 } from '../documents/service.js';
 import { DocumentError } from '../documents/contracts.js';
+import { DocumentExtractionError } from '../documents/extract.js';
 import { GoogleDriveError } from '../connectors/google-drive/index.js';
 import { ApplicationError } from '../domain/errors.js';
 import {
@@ -45,7 +46,7 @@ export async function initializeSyncQueue(connectionString: string) {
   }
 }
 export function createSyncHandler(options: {
-  repository: SyncRepository;
+  repository: Pick<SyncRepository, 'claim' | 'cancel' | 'finish'>;
   connections: Pick<DocumentConnections, 'credential'>;
   documents: Pick<ReturnType<typeof createDocumentService>, 'syncGoogle'>;
 }) {
@@ -91,6 +92,19 @@ export function createSyncHandler(options: {
         state === 'partial' ? 'SOURCE_UNAVAILABLE' : null,
       );
     } catch (error) {
+      if (error instanceof DocumentExtractionError) {
+        // The confirmed-source invalidation fences this attempt's old selection
+        // revision. Finish it visibly rather than retrying that stale delivery
+        // and accidentally disabling consent. A future opted-in poll can recover.
+        const cancelled = bounded.aborted || error.code === 'ABORTED';
+        await options.repository.finish(
+          p,
+          claimed.leaseId,
+          cancelled ? 'cancelled' : 'partial',
+          cancelled ? 'CANCELLED' : 'EXTRACTION_FAILED',
+        );
+        return;
+      }
       const permanent =
         (error instanceof DocumentError &&
           [

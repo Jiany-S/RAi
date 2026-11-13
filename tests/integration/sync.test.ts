@@ -8,7 +8,10 @@ import { PgBoss } from 'pg-boss';
 import { syntheticDocumentPostgres } from '../helpers/selected-documents.js';
 import { profile } from '../helpers/platform.js';
 import { createPostgresDocumentRepository } from '../../src/documents/postgres.js';
-import { extractDocument } from '../../src/documents/extract.js';
+import {
+  DocumentExtractionError,
+  extractDocument,
+} from '../../src/documents/extract.js';
 import {
   createSyncRepository,
   SYNC_RESERVATION_BYTES,
@@ -86,6 +89,97 @@ async function queue(f: Awaited<ReturnType<typeof fixture>>) {
   await f.sync.dispatch();
   return (await f.sync.outbox()).find((p) => p.ownerId === f.actor.subject)!;
 }
+it('finishes extraction failure as partial, keeps opt-in consent, and recovers within the daily budget', async () => {
+  const f = await fixture();
+  await f.documents.commit(
+    f.actor,
+    f.selection,
+    { revision: '3', observedAt: new Date().toISOString(), mode: 'fixture' },
+    await extractDocument(
+      {
+        bytes: Buffer.from('Aims: synthetic cached source'),
+        mediaType: 'text/plain',
+      },
+      { signal: signal() },
+    ),
+    null,
+    signal(),
+  );
+  const p = await queue(f);
+  expect(p).toBeDefined();
+  const handler = createSyncHandler({
+    repository: f.sync,
+    connections: {
+      credential: async () => ({
+        credentials: { accessToken: 'synthetic-only-access' },
+        epoch: 1,
+      }),
+    },
+    documents: {
+      async syncGoogle(actor, id, context) {
+        const selected = await f.documents.loadSelection(
+          actor,
+          String(id),
+          context.signal,
+        );
+        await f.documents.setExtractionUnavailable(
+          actor,
+          selected,
+          '4',
+          context.signal,
+        );
+        throw new DocumentExtractionError('INVALID_UTF8');
+      },
+    },
+  });
+  await handler(p, signal());
+  const preferences = await f.sync.list(f.actor);
+  expect(preferences).toHaveLength(1);
+  expect(preferences[0]).toMatchObject({
+    enabled: true,
+    state: 'partial',
+    error_code: 'EXTRACTION_FAILED',
+    last_success_at: null,
+  });
+  expect(
+    await f.documents.read(f.actor, f.selection.id, signal()),
+  ).toBeUndefined();
+  expect(
+    (await f.sync.unsettled()).find((row) => row.attemptId === p.attemptId),
+  ).toBeUndefined();
+  await pool.query(
+    "UPDATE sync_preferences SET next_run_at=clock_timestamp()-interval '1 minute' WHERE owner_id=$1",
+    [f.actor.subject],
+  );
+  await f.sync.dispatch();
+  // One conservative reservation consumes 60 MiB of the 90 MiB daily cap.
+  // Recovery must respect that limit rather than promising another same-day job.
+  expect((await f.sync.list(f.actor))[0]).toMatchObject({
+    enabled: true,
+    state: 'paused',
+    error_code: 'QUOTA_EXCEEDED',
+  });
+  // Simulate the next day's independent ledger in this disposable test database.
+  await pool.query(
+    'UPDATE sync_daily_budgets SET day=day-1 WHERE owner_id=$1',
+    [f.actor.subject],
+  );
+  await pool.query(
+    "UPDATE sync_preferences SET next_run_at=clock_timestamp()-interval '1 minute' WHERE owner_id=$1",
+    [f.actor.subject],
+  );
+  await f.sync.dispatch();
+  const next = (await f.sync.outbox()).find(
+    (row) => row.ownerId === f.actor.subject && row.attemptId !== p.attemptId,
+  );
+  expect(next).toBeDefined();
+  const claim = await f.sync.claim(next!);
+  expect(claim).toBeDefined();
+  expect(claim?.selectionRevision).toBe(
+    (await f.documents.loadSelection(f.actor, f.selection.id, signal()))
+      .revision,
+  );
+});
 it('starts with sync disabled, dispatches once under concurrent ticks, and persists a strict ID-only outbox across restart', async () => {
   const f = await fixture();
   expect(await f.sync.list(f.actor)).toEqual([]);
