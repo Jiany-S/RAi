@@ -3,9 +3,9 @@
 November 13 status: [provider acceptance and team handoff](provider-acceptance.md)
 is the current code/access/owner checklist. The integration candidate composes
 protected Google/manual routes, owned memory authority and opt-in Google sync
-behind the source-access flag. Actual Picker UI/ephemeral-token integration and
-Overleaf token/Git/document/worker composition remain incomplete. Microsoft stays
-disabled. No live provider acceptance is claimed.
+behind the source-access flag. The protected Picker token route is prepared locally
+pending review; actual Picker UI and Overleaf token/Git/document/worker composition
+remain incomplete. Microsoft stays disabled. No live provider acceptance is claimed.
 
 October 30 integration update: generated migrations 0008–0010, the live runtime
 adapter and opt-in worker are described in [delivery integration](s3-delivery-integration.md).

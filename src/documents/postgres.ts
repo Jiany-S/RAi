@@ -571,16 +571,17 @@ export function createPostgresDocumentRepository(
         // The document lock also protects selections of this file in other projects.
         // A late failed read must not hide a concurrently committed equal/newer version.
         if (
-          storedRevision &&
-          /^\d+$/.test(storedRevision) &&
-          BigInt(storedRevision) < BigInt(revision)
+          storedRevision === null ||
+          (storedRevision &&
+            /^\d+$/.test(storedRevision) &&
+            BigInt(storedRevision) < BigInt(revision))
         ) {
           await client.query(
             'UPDATE selected_documents SET available=false WHERE owner_id=$1 AND id=$2',
             [actor.subject, current.documentId],
           );
           // Fence every already-dispatched read of this canonical document,
-          // including another project's old successful download. A fresh sync
+          // including initial imports and another project's old download. A fresh sync
           // reloads the new selection revision and may recover the same source.
           await client.query(
             'UPDATE document_selections SET revision=revision+1 WHERE owner_id=$1 AND document_id=$2 AND enabled=true',

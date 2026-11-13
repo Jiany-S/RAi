@@ -92,16 +92,27 @@ export function createSyncHandler(options: {
         state === 'partial' ? 'SOURCE_UNAVAILABLE' : null,
       );
     } catch (error) {
-      if (error instanceof DocumentExtractionError) {
+      const extractionFailed = error instanceof DocumentExtractionError;
+      const operationStopped =
+        error instanceof DocumentError &&
+        ['CANCELLED', 'TIMED_OUT'].includes(error.code);
+      if (extractionFailed || operationStopped) {
         // The confirmed-source invalidation fences this attempt's old selection
         // revision. Finish it visibly rather than retrying that stale delivery
         // and accidentally disabling consent. A future opted-in poll can recover.
-        const cancelled = bounded.aborted || error.code === 'ABORTED';
+        const cancelled =
+          operationStopped ||
+          bounded.aborted ||
+          (extractionFailed && error.code === 'ABORTED');
         await options.repository.finish(
           p,
           claimed.leaseId,
           cancelled ? 'cancelled' : 'partial',
-          cancelled ? 'CANCELLED' : 'EXTRACTION_FAILED',
+          operationStopped && error.code === 'TIMED_OUT'
+            ? 'TIMED_OUT'
+            : cancelled
+              ? 'CANCELLED'
+              : 'EXTRACTION_FAILED',
         );
         return;
       }

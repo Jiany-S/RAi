@@ -8,6 +8,7 @@ import { browserCredentials } from '../identity/http.js';
 import type { createDocumentService } from './service.js';
 import { DocumentError } from './contracts.js';
 import { SyncError } from '../sync/contracts.js';
+import { getGooglePickerAccess } from './picker-access.js';
 
 /** Browser mutations require the same digested session, Origin and CSRF checks as connections. */
 export function registerSourceRoutes(
@@ -91,6 +92,25 @@ export function registerSourceRoutes(
       });
       return { authorizationUrl: result.authorizationUrl };
     });
+    scope.post(
+      '/workspace-api/connections/:connectionId/google-picker-token',
+      { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+      async (request) => {
+        const { actor } = await authorize(request),
+          { connectionId } = z
+            .strictObject({ connectionId: z.uuid() })
+            .parse(request.params),
+          { expectedEpoch } = z
+            .strictObject({ expectedEpoch: z.number().int().positive().safe() })
+            .parse(request.body);
+        return getGooglePickerAccess(
+          options.connections,
+          actor,
+          { connectionId, expectedEpoch },
+          operations.get(request)!.signal,
+        );
+      },
+    );
     scope.post(
       '/workspace-api/projects/:projectId/sources/google',
       async (request) => {

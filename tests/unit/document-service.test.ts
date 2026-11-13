@@ -200,11 +200,12 @@ function fixture() {
           throw new DocumentError('AUTHORITY_CHANGED');
         const stored = documents.get(expected.id);
         if (
-          stored &&
-          /^\d+$/.test(stored.revision) &&
-          BigInt(stored.revision) < BigInt(failedRevision)
+          !stored ||
+          (/^\d+$/.test(stored.revision) &&
+            BigInt(stored.revision) < BigInt(failedRevision))
         ) {
-          documents.set(expected.id, { ...stored, available: false });
+          if (stored)
+            documents.set(expected.id, { ...stored, available: false });
           for (const [id, selected] of selections)
             if (selected.enabled && selected.documentId === expected.documentId)
               selections.set(id, {

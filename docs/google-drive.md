@@ -1,9 +1,10 @@
 # Selected Google Drive adapter
 
 November 13 integration status: the candidate composes protected selection/manual
-routes, extraction, owned storage and Google sync. Actual Picker UI and its
-reviewed ephemeral-token boundary still need integration; approved Cloud/account
-setup and live acceptance are not verified. See [provider acceptance](provider-acceptance.md).
+routes, extraction, owned storage and Google sync. A protected Picker token handoff
+is prepared locally pending review; the actual Picker UI still needs integration.
+Approved Cloud/account setup and live acceptance are not verified. See
+[provider acceptance](provider-acceptance.md).
 The original standalone-adapter notes below are not a claim that the whole
 candidate remains uncomposed or that these local fixes have been deployed.
 
@@ -49,6 +50,15 @@ Picker requires a short-lived access token in browser memory. Deliver it only
 through an authenticated, CSRF/Origin-protected, no-store response after checking
 the active owned connection and exact scope. Never serialize refresh tokens or
 client secrets, put tokens in URLs, use browser storage, or pass tokens to models.
+The local `POST /workspace-api/connections/:connectionId/google-picker-token`
+accepts only `{expectedEpoch}` and returns only `{accessToken, expiresAt}`. It
+requires the source-access flag and normal browser session/Origin/CSRF checks,
+limits requests to ten per minute and rejects unknown or excessive token expiry.
+Credential refresh is followed by scope, epoch and stable revision/expiry checks;
+the reported expiry is the provider's actual value. This is a deliberate narrow
+browser exception, not a general credential endpoint or a live Picker acceptance
+claim. Jad's Picker consumer must keep the token in memory, configure the approved
+app ID/API key and restrictions, and never persist or record the token.
 The shared connection service must invalidate local authority immediately on
 disconnect before provider revocation. Google revocation can invalidate other
 grants under the same Cloud project; explain that effect to the account holder.

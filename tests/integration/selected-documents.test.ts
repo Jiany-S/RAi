@@ -485,6 +485,56 @@ it.each(['select', 'sync'] as const)(
   },
 );
 
+it('fences older initial downloads across projects after a newer extraction failure with no cached revision', async () => {
+  const { repository, selection, connection } = await fixture();
+  const otherProject = randomUUID();
+  await pool.query(
+    'INSERT INTO projects(id,owner_id,profile) VALUES($1,$2,$3)',
+    [otherProject, alice.subject, {}],
+  );
+  const other = await repository.select(
+    alice,
+    {
+      projectId: otherProject,
+      expectedProjectVersion: 1,
+      connectionId: connection,
+      provider: 'google_drive',
+      providerItemId: selection.providerItemId,
+      epoch: 1,
+    },
+    signal(),
+  );
+  // Both earlier downloads captured authority before the first successful import.
+  const content = await extract();
+  await repository.setExtractionUnavailable(alice, selection, '4', signal());
+  for (const old of [selection, other]) {
+    await expect(
+      repository.commit(alice, old, source('3'), content, cursor, signal()),
+    ).rejects.toMatchObject({ code: 'AUTHORITY_CHANGED' });
+    expect(await repository.read(alice, old.id, signal())).toBeUndefined();
+    expect(await repository.checkpoint(alice, old.id, signal())).toBeNull();
+    expect(
+      (await repository.loadSelection(alice, old.id, signal())).revision,
+    ).toBe(old.revision + 1);
+  }
+  expect(
+    (
+      await pool.query(
+        'SELECT count(*)::int AS count FROM selected_document_versions WHERE document_id=$1',
+        [selection.documentId],
+      )
+    ).rows[0].count,
+  ).toBe(0);
+  expect(
+    (
+      await pool.query(
+        'SELECT current_revision,available FROM selected_documents WHERE id=$1',
+        [selection.documentId],
+      )
+    ).rows[0],
+  ).toEqual({ current_revision: null, available: false });
+});
+
 it('fences old successful downloads across every project selection while retaining checkpoints', async () => {
   const { repository, selection, connection } = await fixture();
   const otherProject = randomUUID();
@@ -529,9 +579,13 @@ it('fences old successful downloads across every project selection while retaini
   }
 });
 
-it.each(['5', '9007199254740993'])(
-  'preserves concurrently committed newer Drive revision %s against a blocked older extraction failure',
-  async (revision) => {
+it.each([
+  ['4', '4'],
+  ['5', '4'],
+  ['9007199254740993', '9007199254740992'],
+])(
+  'preserves concurrently committed Drive revision %s against a blocked extraction failure of revision %s',
+  async (revision, failedRevision) => {
     const { repository, selection, connection, project } = await fixture();
     const otherProject = randomUUID();
     await pool.query(
@@ -567,7 +621,7 @@ it.each(['5', '9007199254740993'])(
       const pending = repository.setExtractionUnavailable(
         alice,
         selection,
-        String(BigInt(revision) - 1n),
+        failedRevision,
         signal(),
       );
       const blockerId = (await blocker.query('SELECT pg_backend_pid() AS id'))

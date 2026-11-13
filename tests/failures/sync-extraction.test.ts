@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { createSyncHandler } from '../../src/sync/worker.js';
 import { DocumentExtractionError } from '../../src/documents/extract.js';
+import { DocumentError } from '../../src/documents/contracts.js';
 import { GoogleDriveError } from '../../src/connectors/google-drive/index.js';
 
 function fixture() {
@@ -88,3 +89,19 @@ it('retains revocation as an authority cancellation rather than extraction recov
     'AUTHORITY_CHANGED',
   );
 });
+
+it.each(['CANCELLED', 'TIMED_OUT'] as const)(
+  'does not replay a source attempt stopped with %s after revision fencing',
+  async (code) => {
+    const f = fixture();
+    f.syncGoogle.mockRejectedValue(new DocumentError(code));
+    await f.handler(f.payload, new AbortController().signal);
+    expect(f.repository.finish).toHaveBeenCalledExactlyOnceWith(
+      f.payload,
+      f.leaseId,
+      'cancelled',
+      code,
+    );
+    expect(f.repository.cancel).not.toHaveBeenCalled();
+  },
+);
