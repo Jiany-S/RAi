@@ -11,7 +11,7 @@ class NoExternalData {
 (async () => {
   let task;
   try {
-    const { getDocument } = await import(workerData.pdfModule);
+    const { getDocument, AbortException } = await import(workerData.pdfModule);
     task = getDocument({
       data: workerData.bytes,
       verbosity: 0,
@@ -60,7 +60,9 @@ class NoExternalData {
           }
         }
       } finally {
-        await reader.cancel().catch(() => {});
+        // PDF.js requires an Error reason to mark its stream controller closed.
+        // Omitting it leaves queued CLOSE messages racing Node's cancelled stream.
+        await reader.cancel(new AbortException('Text extraction finished.')).catch(() => {});
         page.cleanup();
       }
       if (text.trim().length === 0) emptyPages++;

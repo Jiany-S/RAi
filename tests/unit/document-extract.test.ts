@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
+import { Worker } from 'node:worker_threads';
 import { describe, expect, it } from 'vitest';
 import { extractDocument } from '../../src/documents/extract.js';
 import { pdfFixture } from '../helpers/document-extract.js';
+import { pdfWorkerSource } from '../../src/documents/pdf-worker.js';
 
 const signal = () => new AbortController().signal;
 const input = (text: string, mediaType = 'text/plain') => ({
@@ -84,5 +86,60 @@ describe('bounded document extraction', () => {
     );
     expect(result.text).toBe('abcde');
     expect(result.warnings).toContain('TEXT_LIMIT');
+  });
+  it('finishes a capped PDF stream without an unhandled worker cleanup error', async () => {
+    // The parent normally terminates immediately after the result. Let the real
+    // parser finish cleanup to expose errors that race that termination in CI.
+    const worker = new Worker(pdfWorkerSource, {
+      eval: true,
+      workerData: {
+        bytes: pdfFixture(['abcdefghijklmnop']),
+        maxPages: 50,
+        maxChars: 5,
+        pdfModule: import.meta.resolve('pdfjs-dist/legacy/build/pdf.mjs'),
+      },
+      env: {},
+      execArgv: [],
+      stdout: true,
+      stderr: true,
+      resourceLimits: {
+        maxOldGenerationSizeMb: 128,
+        maxYoungGenerationSizeMb: 16,
+        stackSizeMb: 4,
+      },
+    });
+    worker.stdout?.resume();
+    worker.stderr?.resume();
+    try {
+      const result = await new Promise<{
+        pages: { text: string }[];
+        textLimited: boolean;
+      }>((resolve, reject) => {
+        let message:
+          { pages: { text: string }[]; textLimited: boolean } | undefined;
+        const timer = setTimeout(
+          () => reject(new Error('PDF_CLEANUP_TIMEOUT')),
+          5000,
+        );
+        worker.once('message', (value) => {
+          message = value;
+        });
+        worker.once('error', () => {
+          clearTimeout(timer);
+          reject(new Error('PDF_CLEANUP_FAILED'));
+        });
+        worker.once('exit', (code) => {
+          clearTimeout(timer);
+          if (code !== 0 || !message) reject(new Error('PDF_CLEANUP_FAILED'));
+          else resolve(message);
+        });
+      });
+      expect(result).toMatchObject({
+        pages: [{ text: 'abcde' }],
+        textLimited: true,
+      });
+    } finally {
+      await worker.terminate();
+    }
   });
 });
