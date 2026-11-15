@@ -355,6 +355,28 @@ it('accepts doi prefixes, issued-only years and inert provider abstracts', async
     records: [{ year: 2020, abstract: '<jats:p>Untrusted abstract</jats:p>' }],
   });
 });
+it('does not dispatch if cancellation arrives after pacing resolves but before the caller resumes', async () => {
+  const controller = new AbortController();
+  let scheduled = false;
+  const fetcher = vi.fn<typeof fetch>(async () => response());
+  const resolver = createCrossrefResolver({
+    fetch: fetcher,
+    now: () => {
+      if (!scheduled) {
+        scheduled = true;
+        queueMicrotask(() => queueMicrotask(() => controller.abort()));
+      }
+      return 0;
+    },
+  });
+  expect(
+    await resolver.lookupById(
+      { doi: '10.1234/test' },
+      { signal: controller.signal },
+    ),
+  ).toEqual({ status: 'unreachable', reason: 'cancelled' });
+  expect(fetcher).not.toHaveBeenCalled();
+});
 it('uses configured contact and polite search pacing', async () => {
   const h = harness([response(search), response(search)], 'test@example.org');
   await h.resolver.lookupByEntry({ title: 'a' });

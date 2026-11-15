@@ -206,6 +206,7 @@ export function createCrossrefResolver(
         ]);
         let response: Response;
         try {
+          attemptSignal.throwIfAborted();
           response = await bounded(
             request(url, {
               signal: attemptSignal,
