@@ -31,4 +31,8 @@ outside this deterministic starting comparator.
 `pnpm exec vitest run --project unit reference-check/match` exercises 33 handmade
 cases, including title collisions, swapped DOI, accents, abbreviations, year drift
 and mutation checks. This slice builds against the proposed RC-09 record contract;
-RC-03/RC-07 cross-PR fixture acceptance and teammate contract review remain pending.
+Local cross-PR acceptance used RC-07 parser `76519ad` and RC-03 fixtures `0b94000`:
+both papers parsed, all 16 entries matched independently specified bibliographic
+metadata, and all 16 same-title/unrelated-author candidates were rejected. This
+ignored local diagnostic made no network call and is separate from this branch's
+CI fixtures. Teammate contract review remains pending.
