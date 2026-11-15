@@ -26,6 +26,14 @@ it.each(['\r', '\r\n', '\n'])(
     expect(result).toMatchObject({ ok: false, error: { line: 2 } });
   },
 );
+it('preserves comments between a removed field value and its comma', () => {
+  const document = doc(
+    parse('@misc{a,title={old} % keep this comment\n,year=2026}'),
+  );
+  expect(write(doc(removeField(document, 'a', 'title')))).toBe(
+    '@misc{a, % keep this comment\nyear=2026}',
+  );
+});
 function doc(result: ParseResult) {
   if (!result.ok) throw new Error(JSON.stringify(result.error));
   return result.document;

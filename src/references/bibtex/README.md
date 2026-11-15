@@ -8,7 +8,7 @@ filesystem, model SDK, TeX execution or third-party parsing dependency is used.
 comments and CRLF. Callers must preserve the input encoding when converting bytes.
 
 The document contains entries with lowercase type/original key, entry/key spans, and fields
-with name/value/removal spans and original `expression`. `@string`, `@comment`
+with name/value spans, a separate optional comma span and original `expression`. `@string`, `@comment`
 and `@preamble` are preserved as directives. String macros and concatenation are
 not evaluated or normalized. Names/types are compared without changing raw text.
 

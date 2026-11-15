@@ -7,7 +7,7 @@ export interface Field {
   readonly name: string;
   readonly span: Span;
   readonly valueSpan: Span;
-  readonly removalSpan: Span;
+  readonly separatorSpan: Span | null;
   readonly expression: string;
 }
 export interface Entry {
@@ -218,17 +218,17 @@ export function parse(source: string): ParseResult {
         skip();
         const valueSpan = value(close);
         const fieldEnd = valueSpan.end;
-        let removalEnd = fieldEnd;
+        let separatorSpan: Span | null = null;
         if (source[i] === ',') {
+          separatorSpan = { start: i, end: i + 1 };
           i++;
-          removalEnd = i;
           skip();
         } else if (source[i] !== close) fail('Expected comma between fields');
         fields.push({
           name: fieldName,
           span: { start: fieldStart, end: fieldEnd },
           valueSpan,
-          removalSpan: { start: fieldStart, end: removalEnd },
+          separatorSpan,
           expression: source.slice(valueSpan.start, valueSpan.end),
         });
         if (fields.length > 4096)
@@ -307,7 +307,7 @@ export function setField(
     },
   ];
   const last = entry.fields.at(-1);
-  if (last && document.source[last.removalSpan.end - 1] !== ',')
+  if (last && !last.separatorSpan)
     changes.push({
       span: { start: last.valueSpan.end, end: last.valueSpan.end },
       text: ',',
@@ -332,7 +332,12 @@ export function removeField(
     .find((entry) => entry.key === key)
     ?.fields.find((field) => field.name.toLowerCase() === name.toLowerCase());
   return field
-    ? edit(document, [{ span: field.removalSpan, text: '' }])
+    ? edit(document, [
+        { span: field.span, text: '' },
+        ...(field.separatorSpan
+          ? [{ span: field.separatorSpan, text: '' }]
+          : []),
+      ])
     : missing(document);
 }
 export function renameKey(
