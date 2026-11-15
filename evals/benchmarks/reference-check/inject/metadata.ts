@@ -101,6 +101,21 @@ function surnameSpan(piece: Piece): { start: number; end: number } | null {
   };
 }
 
+/** One plain surname replaced by a listed one that the value does not contain. */
+export function replaceSurname(value: string, rng: Rng): string | null {
+  const present = normalizeText(value);
+  const fresh = rng
+    .shuffle(SURNAMES)
+    .find((name) => !present.includes(name.toLowerCase()));
+  const spans = splitAuthors(value)
+    .filter((piece) => !isOthers(piece))
+    .map(surnameSpan)
+    .filter((span) => span !== null);
+  if (!fresh || !spans.length) return null;
+  const span = rng.pick(spans);
+  return value.slice(0, span.start) + fresh + value.slice(span.end);
+}
+
 function mutateAuthors(value: string, rng: Rng): string | null {
   const pieces = splitAuthors(value);
   const people = pieces.filter((piece) => !isOthers(piece));
