@@ -19,6 +19,9 @@ const entrySchema = z
     venue: text.optional(),
   })
   .refine((v) => Boolean(v.title || v.authors?.length));
+const dateSchema = z.object({
+  'date-parts': z.array(z.array(z.number().int()).max(3)).max(2),
+});
 const workSchema = z.object({
   DOI: doiSchema,
   title: z.array(text).min(1).max(20),
@@ -34,9 +37,9 @@ const workSchema = z.object({
     .nullish(),
   'container-title': z.array(text).max(20).nullish(),
   type: text,
-  published: z
-    .object({ 'date-parts': z.array(z.array(z.number().int()).max(3)).max(2) })
-    .nullish(),
+  published: dateSchema.nullish(),
+  issued: dateSchema.nullish(),
+  abstract: z.string().max(100_000).nullish(),
 });
 const unavailable = (
   reason: Extract<ResolverResult, { status: 'unreachable' }>['reason'],
@@ -108,12 +111,17 @@ export function createCrossrefResolver(
     try {
       await previous;
       signal.throwIfAborted();
-      const wait = Math.max(
-        0,
-        nextRequest - now(),
-        search ? nextSearch - now() : 0,
-      );
-      if (wait) await bounded(sleep(wait, signal), signal);
+      for (let rounds = 0; ; rounds++) {
+        const wait = Math.max(
+          0,
+          nextRequest - now(),
+          search ? nextSearch - now() : 0,
+        );
+        if (!wait) break;
+        if (rounds >= 50) throw new Error('CLOCK_NOT_ADVANCING');
+        await bounded(sleep(wait, signal), signal);
+        signal.throwIfAborted();
+      }
       signal.throwIfAborted();
       nextRequest = now() + (email ? 100 : 200);
       if (search) nextSearch = now() + (email ? 334 : 1000);
@@ -147,13 +155,17 @@ export function createCrossrefResolver(
   }
   function normalize(value: unknown): ResolvedRecord {
     const work = workSchema.parse(value);
-    const year = work.published?.['date-parts'][0]?.[0];
+    const year =
+      [
+        work.published?.['date-parts'][0]?.[0],
+        work.issued?.['date-parts'][0]?.[0],
+      ].find((y) => y !== undefined && y >= 1000 && y <= 9999) ?? null;
     return {
       title: work.title[0]!,
       authors: (work.author ?? [])
         .map((a) => a.name ?? [a.given, a.family].filter(Boolean).join(' '))
         .filter(Boolean),
-      year: year && year >= 1000 && year <= 9999 ? year : null,
+      year,
       venue: work['container-title']?.[0] ?? null,
       type: work.type,
       doi: work.DOI.toLowerCase(),
@@ -162,6 +174,7 @@ export function createCrossrefResolver(
       sourceUrl:
         'https://api.crossref.org/works/' + encodeURIComponent(work.DOI),
       retrievedAt: new Date(now()).toISOString(),
+      abstract: work.abstract ?? null,
     };
   }
   async function lookup(
@@ -169,18 +182,24 @@ export function createCrossrefResolver(
     search: boolean,
     caller?: AbortSignal,
   ): Promise<ResolverResult> {
-    if (queued >= 64) return unavailable('busy');
+    if (queued >= 256) return unavailable('busy');
     queued++;
-    const signal = AbortSignal.any([
+    let signal = AbortSignal.any([
       ...(caller ? [caller] : []),
-      AbortSignal.timeout(30_000),
+      AbortSignal.timeout(300_000),
     ]);
     let acquired = false;
     try {
       await slot(signal);
       acquired = true;
+      // Waiting for admission/pacing must not consume the active lookup deadline.
+      await bounded(gate(search, signal), signal);
+      signal = AbortSignal.any([
+        ...(caller ? [caller] : []),
+        AbortSignal.timeout(30_000),
+      ]);
       for (let attempt = 0; attempt < 3; attempt++) {
-        await bounded(gate(search, signal), signal);
+        if (attempt) await bounded(gate(search, signal), signal);
         const attemptSignal = AbortSignal.any([
           signal,
           AbortSignal.timeout(10_000),
@@ -254,7 +273,15 @@ export function createCrossrefResolver(
                 .object({ items: z.array(z.unknown()).max(5) })
                 .parse(envelope.message).items
             : [envelope.message];
-          const records = raw.map(normalize);
+          const records = search
+            ? raw.flatMap((item) => {
+                try {
+                  return [normalize(item)];
+                } catch {
+                  return [];
+                }
+              })
+            : raw.map(normalize);
           return records.length
             ? { status: 'found', records }
             : { status: 'not-found' };
@@ -292,8 +319,8 @@ export function createCrossrefResolver(
           parsed.data.arxivId ? 'unsupported-id' : 'invalid-input',
         );
       const doi = parsed.data.doi
-        .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
-        .trim();
+        .trim()
+        .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '');
       if (!doiSchema.safeParse(doi).success)
         return unavailable('invalid-input');
       const url = new URL(

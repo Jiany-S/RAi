@@ -10,12 +10,15 @@ export interface ResolvedRecord {
   source: string;
   sourceUrl: string;
   retrievedAt: string;
+  /** Untrusted provider abstract, possibly JATS/HTML; absent/null means unknown. */
+  abstract?: string | null;
 }
 export type ResolverResult =
   | { status: 'found'; records: ResolvedRecord[] }
   | { status: 'not-found' }
   | {
       status: 'unreachable';
+      /** invalid-input/unsupported-id are inapplicable lookups, not index outages. */
       reason:
         | 'invalid-input'
         | 'unsupported-id'
