@@ -1,0 +1,609 @@
+{
+  "schemaVersion": "reference-check-corpus@1",
+  "seed": 1,
+  "sampleSize": 200,
+  "candidatesSha256": "a310bf1f40ddac96aa8a7bef435e1537d9eac6ddc7b25acdc00898ccbe0962e0",
+  "rule": "Stratified seeded sample of 200 candidates; keep papers with TeX, a .bib and 20-150 cited .bib entries; pick 60 stratified; the 40 most recent are held out, the other 20 split 10/10 by seeded rank.",
+  "papers": [
+    {
+      "id": "2608.02433",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-08-03",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 129,
+      "citedEntries": 105
+    },
+    {
+      "id": "2608.09564",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-08-10",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 53,
+      "citedEntries": 53
+    },
+    {
+      "id": "2608.10602",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-08-11",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 77,
+      "citedEntries": 54
+    },
+    {
+      "id": "2608.12689",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-08-13",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 72,
+      "citedEntries": 59
+    },
+    {
+      "id": "2608.15054",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-08-15",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 86,
+      "citedEntries": 55
+    },
+    {
+      "id": "2608.18656",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-08-19",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 166,
+      "citedEntries": 47
+    },
+    {
+      "id": "2608.19857",
+      "version": 2,
+      "primaryCategory": "cs.LG",
+      "created": "2026-08-20",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 55,
+      "citedEntries": 43
+    },
+    {
+      "id": "2608.22227",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-08-23",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 95,
+      "citedEntries": 64
+    },
+    {
+      "id": "2608.28052",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-08-28",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 86,
+      "citedEntries": 46
+    },
+    {
+      "id": "2608.29513",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-08-30",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 39,
+      "citedEntries": 29
+    },
+    {
+      "id": "2608.30068",
+      "version": 2,
+      "primaryCategory": "cs.CV",
+      "created": "2026-08-30",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 58,
+      "citedEntries": 58
+    },
+    {
+      "id": "2608.30386",
+      "version": 2,
+      "primaryCategory": "cs.LG",
+      "created": "2026-08-31",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 33,
+      "citedEntries": 30
+    },
+    {
+      "id": "2608.31046",
+      "version": 2,
+      "primaryCategory": "cs.LG",
+      "created": "2026-08-31",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 49,
+      "citedEntries": 46
+    },
+    {
+      "id": "2609.01188",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-09-01",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 90,
+      "citedEntries": 63
+    },
+    {
+      "id": "2609.06218",
+      "version": 2,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-05",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 91,
+      "citedEntries": 51
+    },
+    {
+      "id": "2609.07780",
+      "version": 2,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-07",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 102,
+      "citedEntries": 40
+    },
+    {
+      "id": "2609.07868",
+      "version": 2,
+      "primaryCategory": "stat.ML",
+      "created": "2026-09-07",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 73,
+      "citedEntries": 44
+    },
+    {
+      "id": "2609.09656",
+      "version": 2,
+      "primaryCategory": "stat.ML",
+      "created": "2026-09-09",
+      "license": "CC-BY-4.0",
+      "split": "development",
+      "bibEntries": 58,
+      "citedEntries": 48
+    },
+    {
+      "id": "2609.11029",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-09-10",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 41,
+      "citedEntries": 39
+    },
+    {
+      "id": "2609.12261",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-10",
+      "license": "CC-BY-4.0",
+      "split": "validation",
+      "bibEntries": 52,
+      "citedEntries": 38
+    },
+    {
+      "id": "2609.14449",
+      "version": 2,
+      "primaryCategory": "cs.LG",
+      "created": "2026-09-13",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 31,
+      "citedEntries": 21
+    },
+    {
+      "id": "2609.20589",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-17",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 60,
+      "citedEntries": 54
+    },
+    {
+      "id": "2609.21967",
+      "version": 2,
+      "primaryCategory": "cs.CL",
+      "created": "2026-09-18",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 144,
+      "citedEntries": 38
+    },
+    {
+      "id": "2609.24197",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-09-21",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 48,
+      "citedEntries": 37
+    },
+    {
+      "id": "2609.24691",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-21",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 74,
+      "citedEntries": 70
+    },
+    {
+      "id": "2609.28212",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-09-23",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 142,
+      "citedEntries": 24
+    },
+    {
+      "id": "2609.32143",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-09-26",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 59,
+      "citedEntries": 49
+    },
+    {
+      "id": "2609.34144",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-28",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 57,
+      "citedEntries": 54
+    },
+    {
+      "id": "2609.34285",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-09-28",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 104,
+      "citedEntries": 78
+    },
+    {
+      "id": "2609.34678",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-09-28",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 26,
+      "citedEntries": 25
+    },
+    {
+      "id": "2609.36844",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-29",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 28,
+      "citedEntries": 28
+    },
+    {
+      "id": "2609.37537",
+      "version": 2,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-29",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 87,
+      "citedEntries": 70
+    },
+    {
+      "id": "2609.37889",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-09-29",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 142,
+      "citedEntries": 37
+    },
+    {
+      "id": "2609.38521",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-09-29",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 26,
+      "citedEntries": 23
+    },
+    {
+      "id": "2610.00423",
+      "version": 2,
+      "primaryCategory": "cs.LG",
+      "created": "2026-09-30",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 82,
+      "citedEntries": 24
+    },
+    {
+      "id": "2610.06420",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-10-05",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 36,
+      "citedEntries": 32
+    },
+    {
+      "id": "2610.09255",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-10-07",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 20,
+      "citedEntries": 20
+    },
+    {
+      "id": "2610.11354",
+      "version": 3,
+      "primaryCategory": "cs.CL",
+      "created": "2026-10-08",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 29,
+      "citedEntries": 23
+    },
+    {
+      "id": "2610.13187",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-10-09",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 124,
+      "citedEntries": 52
+    },
+    {
+      "id": "2610.14346",
+      "version": 2,
+      "primaryCategory": "cs.CL",
+      "created": "2026-10-09",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 35,
+      "citedEntries": 24
+    },
+    {
+      "id": "2610.21329",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-10-15",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 68,
+      "citedEntries": 35
+    },
+    {
+      "id": "2610.22347",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-10-15",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 63,
+      "citedEntries": 50
+    },
+    {
+      "id": "2610.22583",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-10-15",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 49,
+      "citedEntries": 46
+    },
+    {
+      "id": "2610.23175",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-10-16",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 58,
+      "citedEntries": 58
+    },
+    {
+      "id": "2610.24990",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-10-18",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 90,
+      "citedEntries": 51
+    },
+    {
+      "id": "2610.25716",
+      "version": 3,
+      "primaryCategory": "cs.CV",
+      "created": "2026-10-19",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 51,
+      "citedEntries": 34
+    },
+    {
+      "id": "2610.26026",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-10-19",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 31,
+      "citedEntries": 31
+    },
+    {
+      "id": "2610.29223",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-10-21",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 33,
+      "citedEntries": 32
+    },
+    {
+      "id": "2610.29355",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-10-21",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 37,
+      "citedEntries": 34
+    },
+    {
+      "id": "2610.34005",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-10-25",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 83,
+      "citedEntries": 37
+    },
+    {
+      "id": "2610.37323",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-10-27",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 51,
+      "citedEntries": 50
+    },
+    {
+      "id": "2610.38332",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-10-28",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 51,
+      "citedEntries": 30
+    },
+    {
+      "id": "2610.38797",
+      "version": 1,
+      "primaryCategory": "stat.ML",
+      "created": "2026-10-28",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 88,
+      "citedEntries": 62
+    },
+    {
+      "id": "2610.39344",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-10-29",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 93,
+      "citedEntries": 75
+    },
+    {
+      "id": "2610.39902",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-10-29",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 23,
+      "citedEntries": 23
+    },
+    {
+      "id": "2610.40443",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-10-29",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 1069,
+      "citedEntries": 58
+    },
+    {
+      "id": "2611.02215",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-11-01",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 69,
+      "citedEntries": 69
+    },
+    {
+      "id": "2611.06876",
+      "version": 1,
+      "primaryCategory": "cs.CL",
+      "created": "2026-11-04",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 34,
+      "citedEntries": 34
+    },
+    {
+      "id": "2611.14401",
+      "version": 1,
+      "primaryCategory": "cs.LG",
+      "created": "2026-11-10",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 41,
+      "citedEntries": 39
+    },
+    {
+      "id": "2611.16402",
+      "version": 1,
+      "primaryCategory": "cs.CV",
+      "created": "2026-11-12",
+      "license": "CC-BY-4.0",
+      "split": "held-out",
+      "bibEntries": 53,
+      "citedEntries": 53
+    }
+  ]
+}
