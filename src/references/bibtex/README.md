@@ -24,7 +24,23 @@ surrounding whitespace/comments. Duplicate keys/fields and invalid edits fail
 explicitly. Limits: 2 MiB UTF-8 source, 256 nested braces, 20,000 entries/directives
 and 4,096 fields per entry.
 
-Synthetic grammar/edit tests are engineering evidence. Acceptance on RC-03's two
-shared fixture projects and five approved real `.bib` files remains pending those
-inputs from Jad; no real paper sources are committed or silently downloaded here.
-RC-04's owner must review this API before merge, as required by #82.
+Synthetic grammar/edit tests are engineering evidence. On 2026-11-15, both RC-03
+fixture bibliographies from PR #119 (`0b94000`) passed byte-identical round trips
+and all five edit operations preserved other entries. Five public development
+sources from PR #120's proposed manifest (`9f62e5d`) also passed byte-identical
+UTF-8 round trips and field edits confined to the original value span:
+
+| arXiv version | Bibliography in source archive | Entries |
+| ------------- | ------------------------------ | ------: |
+| 2608.10602v1  | sample-base.bib                |      65 |
+| 2608.12689v1  | references.bib                 |      72 |
+| 2608.15054v1  | ref.bib                        |      86 |
+| 2608.18656v1  | sample-base.bib                |     166 |
+| 2608.19857v2  | references.bib                 |      55 |
+
+These were local acceptance checks against implementation `76519ad`, not network
+tests in CI or model/benchmark quality evidence. Sources and SHA-256 records remain
+under ignored `.tools/reference-check/`; no paper sources are committed and no
+held-out sources or labels were inspected. RC-04's owner must still review this
+API before merge, as required by #82. This does not approve PR #120's corpus or
+waive its outstanding review findings.
