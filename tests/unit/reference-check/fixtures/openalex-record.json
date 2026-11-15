@@ -1,0 +1,132 @@
+{
+  "id": "https://openalex.org/W2626778328",
+  "title": "Attention Is All You Need",
+  "authorships": [
+    {
+      "author": {
+        "display_name": "Ashish Vaswani"
+      }
+    },
+    {
+      "author": {
+        "display_name": "Noam Shazeer"
+      }
+    },
+    {
+      "author": {
+        "display_name": "Niki Parmar"
+      }
+    },
+    {
+      "author": {
+        "display_name": "Jakob Uszkoreit"
+      }
+    },
+    {
+      "author": {
+        "display_name": "Llion Jones"
+      }
+    },
+    {
+      "author": {
+        "display_name": "Aidan N. Gomez"
+      }
+    },
+    {
+      "author": {
+        "display_name": "Łukasz Kaiser"
+      }
+    },
+    {
+      "author": {
+        "display_name": "Illia Polosukhin"
+      }
+    }
+  ],
+  "publication_year": 2017,
+  "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+  "type": "preprint",
+  "primary_location": {
+    "landing_page_url": "http://arxiv.org/abs/1706.03762",
+    "pdf_url": "https://arxiv.org/pdf/1706.03762",
+    "version": "submittedVersion",
+    "source": {
+      "display_name": "arXiv (Cornell University)"
+    }
+  },
+  "locations": [
+    {
+      "landing_page_url": "http://arxiv.org/abs/1706.03762",
+      "pdf_url": "https://arxiv.org/pdf/1706.03762",
+      "version": "submittedVersion",
+      "source": {
+        "display_name": "arXiv (Cornell University)"
+      }
+    },
+    {
+      "landing_page_url": "https://doi.org/10.48550/arxiv.1706.03762",
+      "pdf_url": null,
+      "version": null,
+      "source": {
+        "display_name": "arXiv (Cornell University)"
+      }
+    },
+    {
+      "landing_page_url": "https://arxiv.org/pdf/1706.03762v5",
+      "pdf_url": null,
+      "version": null,
+      "source": {
+        "display_name": "arXiv (Cornell University)"
+      }
+    },
+    {
+      "landing_page_url": "https://doi.org/10.65215/r5bs2d54",
+      "pdf_url": "https://langtaosha.org.cn/index.php/lts/preprint/download/10/108",
+      "version": "submittedVersion",
+      "source": null
+    },
+    {
+      "landing_page_url": "https://doi.org/10.65215/2q58a426",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "source": null
+    },
+    {
+      "landing_page_url": "https://doi.org/10.65215/ctdc8e75",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "source": null
+    },
+    {
+      "landing_page_url": "https://doi.org/10.65215/mdcm8z23",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "source": null
+    },
+    {
+      "landing_page_url": "https://doi.org/10.65215/ne77pf66",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "source": null
+    },
+    {
+      "landing_page_url": "https://doi.org/10.65215/nxvz2v36",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "source": null
+    },
+    {
+      "landing_page_url": "https://doi.org/10.65215/pc26a033",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "source": null
+    },
+    {
+      "landing_page_url": "https://doi.org/10.65215/ysbyhc05",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "source": null
+    }
+  ],
+  "is_retracted": false
+}
