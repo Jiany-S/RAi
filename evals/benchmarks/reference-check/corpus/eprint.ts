@@ -65,8 +65,23 @@ function checksumOk(block: Buffer) {
   for (let i = 0; i < 512; i++) sum += i >= 148 && i < 156 ? 32 : block[i]!;
   return sum === octal(block, 148, 8);
 }
+// Detection must not throw: bytes 148..155 of an ordinary TeX or PDF body are
+// not an octal checksum. A block is a tar header if it carries the ustar magic
+// or a valid checksum (pre-POSIX archives have no magic). A header with the
+// magic and a bad checksum still counts as tar, so readTar rejects it.
+const hasUstarMagic = (block: Buffer) =>
+  block.subarray(257, 262).toString('latin1') === 'ustar';
+function hasValidChecksum(block: Buffer) {
+  try {
+    return checksumOk(block);
+  } catch {
+    return false;
+  }
+}
 export function isTar(data: Buffer) {
-  return data.length >= 512 && checksumOk(data.subarray(0, 512));
+  if (data.length < 512) return false;
+  const header = data.subarray(0, 512);
+  return hasUstarMagic(header) || hasValidChecksum(header);
 }
 function paxPath(data: Buffer): string | null {
   let rest = data.toString('utf8');

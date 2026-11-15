@@ -23,6 +23,7 @@ import {
   bibKeys,
   citedKeys,
   inspectSource,
+  isTar,
   safeEntryPath,
   unpackEprint,
 } from '../../../evals/benchmarks/reference-check/corpus/eprint.js';
@@ -234,6 +235,36 @@ describe('polite client', () => {
     expect(maxInFlight).toBe(1);
   });
 
+  it('never dispatches early when a timer fires before its deadline', async () => {
+    let time = 0;
+    const starts: number[] = [];
+    const client = politeClient({
+      now: () => time,
+      // Each sleep ends 1 ms short, like a timer that fires early.
+      sleep: async (ms) => {
+        time += Math.max(1, ms - 1);
+      },
+      fetch: async () => {
+        starts.push(time);
+        return new Response('ok');
+      },
+    });
+    await Promise.all([
+      client.get('https://a'),
+      client.get('https://b'),
+      client.get('https://c'),
+    ]);
+    expect(starts[1]! - starts[0]!).toBeGreaterThanOrEqual(3000);
+    expect(starts[2]! - starts[1]!).toBeGreaterThanOrEqual(3000);
+    const stuck = politeClient({
+      now: () => 0,
+      sleep: async () => undefined,
+      fetch: async () => new Response('ok'),
+    });
+    await stuck.get('https://a');
+    await expect(stuck.get('https://b')).rejects.toThrow('CLOCK_NOT_ADVANCING');
+  });
+
   it('honours Retry-After on 503 and gives up on 404', async () => {
     const c = clock();
     const statuses = [503, 200];
@@ -331,6 +362,42 @@ describe('e-print unpacking', () => {
     ).toEqual(['main.tex']);
     expect(unpackEprint(Buffer.from('%PDF-1.7 ...')).kind).toBe('pdf');
     expect(unpackEprint(Buffer.from('random bytes')).kind).toBe('unknown');
+  });
+
+  it('detects payloads of 512 bytes or more that are not tar without throwing', () => {
+    const longTex = Buffer.from(
+      '\\documentclass{article}\n\\begin{document}\n' +
+        'A bibliography example with ordinary prose. '.repeat(30) +
+        '\n\\end{document}',
+    );
+    expect(longTex.length).toBeGreaterThan(512);
+    for (const payload of [longTex, gzipSync(longTex)]) {
+      const unpacked = unpackEprint(payload);
+      expect(unpacked.kind).toBe('single-tex');
+      expect(unpacked.files[0]!.data.equals(longTex)).toBe(true);
+    }
+    const longPdf = Buffer.concat([
+      Buffer.from('%PDF-1.7\n'),
+      Buffer.alloc(2000, 0x41),
+    ]);
+    expect(unpackEprint(longPdf).kind).toBe('pdf');
+    expect(unpackEprint(gzipSync(longPdf)).kind).toBe('pdf');
+    const noise = Buffer.alloc(4096, 0x7a);
+    expect(isTar(noise)).toBe(false);
+    expect(unpackEprint(noise).kind).toBe('unknown');
+    expect(unpackEprint(gzipSync(noise)).kind).toBe('unknown');
+    // High bit set where the checksum would be: still not a tar, no throw.
+    const binary = Buffer.alloc(1024, 0xff);
+    expect(isTar(binary)).toBe(false);
+    expect(unpackEprint(binary).kind).toBe('unknown');
+  });
+
+  it('still rejects a real archive whose first header is corrupt', () => {
+    const archive = tar(tarEntry('main.tex', tex));
+    archive[0] = archive[0]! ^ 0x01;
+    expect(isTar(archive)).toBe(true);
+    expect(() => unpackEprint(archive)).toThrow('TAR_BAD_CHECKSUM');
+    expect(() => unpackEprint(gzipSync(archive))).toThrow('TAR_BAD_CHECKSUM');
   });
 
   it('rejects corrupt or oversized archives', () => {

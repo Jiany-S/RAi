@@ -71,8 +71,14 @@ export function politeClient(options: PoliteOptions = {}) {
   let queue: Promise<unknown> = Promise.resolve();
 
   async function once(url: string) {
-    const wait = last + interval - now();
-    if (wait > 0) await sleep(wait);
+    // Timers may fire a little early, so re-check the clock after each sleep
+    // and never dispatch before the full interval has passed.
+    for (let rounds = 0; ; rounds++) {
+      const wait = last + interval - now();
+      if (wait <= 0) break;
+      if (rounds >= 50) throw new Error('CLOCK_NOT_ADVANCING');
+      await sleep(wait);
+    }
     last = now();
     const response = await fetchImpl(url, {
       headers: { 'user-agent': userAgent },
