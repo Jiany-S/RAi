@@ -14,7 +14,8 @@ export interface Warning extends Location {
     | 'MISSING_BIBLIOGRAPHY'
     | 'INCLUDE_CYCLE'
     | 'AMBIGUOUS_PATH'
-    | 'UNSUPPORTED_ARGUMENT';
+    | 'UNSUPPORTED_ARGUMENT'
+    | 'UNLOCATED_CITATION';
   readonly message: string;
 }
 export interface Citation extends Location {
@@ -22,6 +23,10 @@ export interface Citation extends Location {
   readonly command: string;
   readonly commandSpan: Span;
   readonly keySpan: Span;
+  /** This key-list group and its local notes, within a possibly plural command. */
+  readonly argumentSpan: Span;
+  readonly inText: boolean;
+  readonly wildcard: boolean;
   readonly keyLocation: Location;
   readonly sentence: string;
   readonly sentenceTruncated: boolean;
@@ -59,6 +64,39 @@ const CITATIONS = new Set([
   'parencite',
   'textcite',
   'autocite',
+  'citeyearpar',
+  'shortcite',
+  'citenum',
+  'nocite',
+  'footcite',
+  'supercite',
+  'fullcite',
+  'cites',
+  'parencites',
+  'textcites',
+  'autocites',
+  'footcites',
+  'supercites',
+  'fullcites',
+]);
+const MULTICITES = new Set([
+  'cites',
+  'parencites',
+  'textcites',
+  'autocites',
+  'footcites',
+  'supercites',
+  'fullcites',
+]);
+const HEADINGS = new Set([
+  'title',
+  'author',
+  'chapter',
+  'section',
+  'subsection',
+  'subsubsection',
+  'paragraph',
+  'subparagraph',
 ]);
 const INCLUDES = new Set(['input', 'include', 'subfile']);
 const STRUCTURAL = new Set([
@@ -166,7 +204,7 @@ function group(
       while (i < text.length && !/[\r\n]/.test(text[i]!)) i++;
       continue;
     }
-    if (open === '[') {
+    if (open !== '{') {
       if (c === '{') braces++;
       if (c === '}') braces--;
       if (braces < 0)
@@ -326,6 +364,7 @@ const directory = (file: string) =>
 interface Token {
   key: string;
   span: Span;
+  argumentSpan: Span;
 }
 interface Command {
   name: string;
@@ -521,17 +560,53 @@ export function locate(
           continue;
         }
         i = cmd.end;
-        const cited = CITATIONS.has(cmd.name);
+        const cited = CITATIONS.has(cmd.name.toLowerCase());
         if (
           !cited &&
           !INCLUDES.has(cmd.name) &&
           !STRUCTURAL.has(cmd.name) &&
           cmd.name !== 'bibliography' &&
           cmd.name !== 'addbibresource'
-        )
+        ) {
+          if (/cite/i.test(cmd.name)) {
+            try {
+              const at = optional(text, text[i] === '*' ? i + 1 : i, name);
+              if (group(text, at, name))
+                warn(
+                  'UNLOCATED_CITATION',
+                  'Unsupported citation-like macro has a brace argument; blinding must refuse this source',
+                  name,
+                  start,
+                );
+            } catch (cause) {
+              if (!(cause instanceof Failure)) throw cause;
+              warn(
+                'UNLOCATED_CITATION',
+                'Unsupported citation-like macro could not be inspected',
+                name,
+                start,
+              );
+            }
+          }
           continue;
+        }
         const starred = text[i] === '*';
         if (starred) i++;
+        const plural = MULTICITES.has(cmd.name.toLowerCase());
+        if (plural) {
+          i = skip(text, i);
+          for (let n = 0; text[i] === '('; n++) {
+            if (n >= 2)
+              throw new Failure(
+                'MALFORMED',
+                name,
+                i,
+                'Too many global citation notes',
+              );
+            i = skip(text, group(text, i, name, '(', ')')!.end);
+          }
+        }
+        const argumentStart = skip(text, i);
         i = optional(text, i, name);
         let arg = group(text, i, name);
         // TeX also permits a bare filename after \input.
@@ -558,32 +633,70 @@ export function locate(
           continue;
         }
         i = arg.end;
+        if (HEADINGS.has(cmd.name)) {
+          // Scan both short and long heading arguments rather than skipping their contents.
+          let at = argumentStart;
+          while (text[at] === '[') {
+            const note = group(text, at, name, '[', ']')!;
+            barriers.push(note.contentStart, note.contentEnd, note.end);
+            at = skip(text, note.end);
+          }
+          barriers.push(arg.contentStart, arg.contentEnd, arg.end);
+          i = argumentStart;
+          continue;
+        }
         if (cited) {
           const tokens: Token[] = [];
-          let begin = arg.contentStart,
-            valid = true;
-          for (let j = begin; j <= arg.contentEnd; j++) {
-            if (j !== arg.contentEnd && text[j] !== ',') continue;
-            const part = text.slice(begin, j),
-              key = part.trim();
-            const keyStart = begin + part.indexOf(key);
-            if (!KEY.test(key)) valid = false;
-            tokens.push({
-              key,
-              span: { start: keyStart, end: keyStart + key.length },
-            });
-            if (totalCitations + tokens.length > 10_000)
-              throw new Failure('LIMIT', name, start, 'Too many citation keys');
-            begin = j + 1;
-          }
-          if (!valid) {
-            warn(
-              'UNSUPPORTED_ARGUMENT',
-              'Citation keys must be literal nonempty tokens',
-              name,
-              start,
-            );
-            continue;
+          let current: Group | null = arg,
+            prefix = argumentStart;
+          while (current) {
+            const argumentSpan = { start: prefix, end: current.end };
+            let begin = current.contentStart,
+              valid = true;
+            const groupTokens: Token[] = [];
+            for (let j = begin; j <= current.contentEnd; j++) {
+              if (j !== current.contentEnd && text[j] !== ',') continue;
+              const part = text.slice(begin, j),
+                key = part.trim();
+              const keyStart = begin + part.indexOf(key);
+              if (!KEY.test(key)) valid = false;
+              groupTokens.push({
+                key,
+                span: { start: keyStart, end: keyStart + key.length },
+                argumentSpan,
+              });
+              if (totalCitations + tokens.length + groupTokens.length > 10_000)
+                throw new Failure(
+                  'LIMIT',
+                  name,
+                  start,
+                  'Too many citation keys',
+                );
+              begin = j + 1;
+            }
+            if (!valid) {
+              warn(
+                'UNSUPPORTED_ARGUMENT',
+                'Citation keys must be literal nonempty tokens',
+                name,
+                start,
+              );
+            } else tokens.push(...groupTokens);
+            i = current.end;
+            if (!plural) break;
+            prefix = skip(text, i);
+            if (text[prefix] !== '[' && text[prefix] !== '{') break;
+            const at = optional(text, prefix, name);
+            current = group(text, at, name);
+            if (!current) {
+              warn(
+                'UNLOCATED_CITATION',
+                'Plural citation notes lack a literal key group',
+                name,
+                prefix,
+              );
+              i = at;
+            }
           }
           totalCitations += tokens.length;
           if (totalCitations > 10_000)
@@ -668,6 +781,11 @@ export function locate(
             command: cmd.name,
             commandSpan: cmd.span,
             keySpan: token.span,
+            argumentSpan: token.argumentSpan,
+            inText: cmd.name.toLowerCase().replace(/\*$/, '') !== 'nocite',
+            wildcard:
+              cmd.name.toLowerCase().replace(/\*$/, '') === 'nocite' &&
+              token.key === '*',
             ...position(cmd.span.start),
             keyLocation: position(token.span.start),
             sentence,
@@ -756,7 +874,7 @@ export function replaceKey(
   const target = find(project, citation);
   if (!target)
     return editError('NOT_FOUND', citation, 'Citation is absent or stale');
-  if (!KEY.test(replacement))
+  if (target.wildcard || !KEY.test(replacement))
     return editError(
       'INVALID_INPUT',
       target,
@@ -783,13 +901,18 @@ export function removeKey(project: Project, citation: Citation): Result {
   const target = find(project, citation);
   if (!target)
     return editError('NOT_FOUND', citation, 'Citation is absent or stale');
-  const siblings = project.citations.filter(
+  const commandKeys = project.citations.filter(
     (c) =>
       c.file === target.file &&
       c.commandSpan.start === target.commandSpan.start,
   );
-  if (siblings.length === 1)
+  if (commandKeys.length === 1)
     return apply(project, target, [{ span: target.commandSpan, text: '' }]);
+  const siblings = commandKeys.filter(
+    (c) => c.argumentSpan.start === target.argumentSpan.start,
+  );
+  if (siblings.length === 1)
+    return apply(project, target, [{ span: target.argumentSpan, text: '' }]);
   const index = siblings.indexOf(target),
     next = siblings[index + 1],
     previous = siblings[index - 1];

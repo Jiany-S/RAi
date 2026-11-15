@@ -19,8 +19,15 @@ unsupported known-command arguments produce located warnings. Consumers must
 retain these warnings when reporting partial inspection.
 
 Supported citation commands are `cite`, `citep`, `citet`, `citeauthor`, `citeyear`,
-`citealp`, `citealt`, `parencite`, `textcite` and `autocite`, including stars and up
-to two optional notes. Multi-key arguments produce one occurrence per key.
+`citealp`, `citealt`, `parencite`, `textcite`, `autocite`, `citeyearpar`, `shortcite`,
+`citenum`, `nocite`, `footcite`, `supercite` and `fullcite`, including capitalized
+forms, stars and up to two optional notes. Plural `cites`, `parencites`, `textcites`,
+`autocites`, `footcites`, `supercites` and `fullcites` support successive key-list
+groups, local notes, and up to two global parenthesized notes. Multi-key arguments
+produce one occurrence per key. Both short and long heading arguments are scanned.
+Unsupported macros containing `cite` with brace arguments produce
+`UNLOCATED_CITATION`; blinding must refuse such a source instead of leaking old
+keys. Definitions remain inert; an unsupported `mycite` usage is warned.
 Bibliography discovery handles `\bibliography{a,b}` and
 `\addbibresource[options]{file.bib}`. Only resources present in the map are
 returned; missing ones produce warnings.
@@ -37,7 +44,10 @@ establish complete coverage of arbitrary TeX programs.
 ## Locations and context
 
 Each occurrence has `key`, `command` (including a star), `file`, `line`, `column`,
-`commandSpan`, `keySpan`, `keyLocation`, `sentence` and `sentenceTruncated`.
+`commandSpan`, `argumentSpan`, `keySpan`, `keyLocation`, `sentence` and
+`sentenceTruncated`. `argumentSpan` includes a key-list group and its local notes.
+`inText` is false for `nocite`; its `wildcard` occurrence (`*`) is not a literal
+bibliography key and cannot be renamed. Builders must preserve that wildcard.
 `line`/`column` point to the command's backslash; keys within one command share
 that location. `keyLocation` points to the individual key. Positions are one-based
 UTF-16 columns; spans are half-open UTF-16 offsets into the unchanged original
@@ -58,6 +68,8 @@ cross-file sentence-boundary ground truth.
 span. `removeKey(project, occurrence)` removes that key and one adjacent comma,
 preserving other whitespace/comments. Removing a command's final key removes the
 whole command, including its optional notes, and preserves surrounding source.
+In a plural command, removing a group's final key removes only that group/local
+notes while other groups remain; removing the final group removes the command.
 Neither operation changes other occurrences of the same key or bibliography
 entries. Replacement tokens cannot inject TeX or extra keys; duplicate keys in
 the same command are rejected. Both operations return a new `Result`, re-running
@@ -74,12 +86,15 @@ Limits fail explicitly rather than silently discarding the rest of the project.
 Tests verify every citation location in both shared RC-03 fixture projects and
 edits to every fixture occurrence, as well as grammar, include, warning, context,
 stale-location and resource-boundary behavior. Fixtures come unchanged from the
-stacked PR #119; that PR's remaining review/merge gate still applies.
+now-merged PR #119. The locator's own peer review remains required.
 
 An additional local diagnostic read the five cached public development sources
 previously used for RC-07 acceptance: 2608.10602v1, 2608.12689v1, 2608.15054v1,
 2608.18656v1 and 2608.19857v2. They returned 94, 80, 64, 80 and 54 literal citation
-occurrences respectively, without errors or warnings. These counts are not an
-independent recall/quality assessment. Sources/logs remain ignored under `.tools/`;
+occurrences respectively. After the review fix, the first source also produces an
+`UNLOCATED_CITATION` warning for a citation-like command; the other four have no
+warnings. Blinding must inspect/refuse that warning instead of treating the paper
+as fully covered. These counts are not an independent recall/quality assessment.
+Sources/logs remain ignored under `.tools/`;
 no held-out sources/labels were read. RC-11's final ten built development-paper
 acceptance remains separate and requires RC-06. No model/benchmark quality claim.

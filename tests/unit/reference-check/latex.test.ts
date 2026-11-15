@@ -352,6 +352,106 @@ it('reports dynamic or empty citation arguments as warnings', () => {
   expect(p.citations).toEqual([]);
   expect(p.warnings).toHaveLength(4);
 });
+it.each(['paragraph', 'section'])(
+  'finds citations inside %s headings with source-local context',
+  (name) => {
+    const p = one(
+      `\\${name}{${name === 'paragraph' ? 'AFP' : 'Intro'} \\citep{a,b}.}`,
+    );
+    expect(p.citations.map((c) => c.key)).toEqual(['a', 'b']);
+    expect(p.citations[0]).toMatchObject({ line: 2, column: 16 });
+    expect(p.citations[0]!.sentence).toContain('[CITATION]');
+    expect(p.warnings).toEqual([]);
+    const changed = project(replaceKey(p, p.citations[1]!, 'new'));
+    expect(changed.sources['main.tex']).toBe(
+      p.sources['main.tex']!.replace('{a,b}', '{a,new}'),
+    );
+  },
+);
+it('finds citations in both short and long heading arguments', () => {
+  const p = one('\\section[Short \\cite{s}]{Long \\cite{l}}\nBody \\cite{b}.');
+  expect(p.citations.map((c) => c.key)).toEqual(['s', 'l', 'b']);
+  expect(p.citations[0]!.sentence).toBe('Short [CITATION]');
+  expect(p.citations[1]!.sentence).toBe('Long [CITATION]');
+  expect(p.citations[2]!.sentence).toBe('Body [CITATION].');
+});
+it.each([
+  'citeyearpar',
+  'shortcite',
+  'Citet',
+  'Citep',
+  'citenum',
+  'nocite',
+  'footcite',
+  'supercite',
+  'fullcite',
+])('locates reviewer corpus command %s and supports token edits', (name) => {
+  const p = one(`Claim \\${name}[see]{a,b}.`);
+  expect(p.citations.map((c) => c.key)).toEqual(['a', 'b']);
+  expect(p.citations[0]!.command).toBe(name);
+  expect(p.citations[0]!.inText).toBe(name !== 'nocite');
+  expect(
+    project(replaceKey(p, p.citations[1]!, 'changed')).sources['main.tex'],
+  ).toContain('{a,changed}');
+});
+it.each([
+  'cites',
+  'parencites',
+  'textcites',
+  'autocites',
+  'footcites',
+  'supercites',
+  'fullcites',
+])(
+  'locates all groups/notes in %s and removes only the selected group',
+  (name) => {
+    const source = `Before \\${name}(global)(post)[see][2]{a,b} [cf]{c}.`;
+    const p = one(source);
+    expect(p.citations.map((c) => c.key)).toEqual(['a', 'b', 'c']);
+    expect(new Set(p.citations.map((c) => c.commandSpan.end)).size).toBe(1);
+    expect(
+      project(replaceKey(p, p.citations[2]!, 'new')).sources['main.tex'],
+    ).toBe(preamble + source.replace('{c}', '{new}'));
+    expect(project(removeKey(p, p.citations[0]!)).sources['main.tex']).toBe(
+      preamble + source.replace('{a,b}', '{b}'),
+    );
+    const onlyGroup = project(removeKey(p, p.citations[2]!));
+    expect(onlyGroup.sources['main.tex']).toBe(
+      preamble + source.replace('[cf]{c}', ''),
+    );
+    const single = one(`\\${name}[first]{a} [second]{b}`);
+    const removed = project(removeKey(single, single.citations[0]!));
+    expect(removed.sources['main.tex']).toBe(
+      preamble + `\\${name} [second]{b}`,
+    );
+    expect(
+      project(removeKey(removed, removed.citations[0]!)).sources['main.tex'],
+    ).toBe(preamble);
+  },
+);
+it('exposes nocite wildcards without renaming the wildcard as if it were a bibliography key', () => {
+  const p = one('\\nocite{*,a}');
+  expect(p.citations.map((c) => [c.key, c.inText, c.wildcard])).toEqual([
+    ['*', false, true],
+    ['a', false, false],
+  ]);
+  expect(replaceKey(p, p.citations[0]!, 'opaque')).toMatchObject({
+    ok: false,
+    error: { code: 'INVALID_INPUT' },
+  });
+});
+it('warns on unlocated citation-like macros so blinding can reject rather than leak keys', () => {
+  const p = one(
+    '\\newcommand{\\mycite}[1]{\\citep{#1}} \\mycite{old} \\vendorcite*[note]{x} \\othercite{y} \\cite{valid}',
+  );
+  expect(p.citations.map((c) => c.key)).toEqual(['valid']);
+  expect(p.warnings.map((w) => w.code)).toEqual([
+    'UNLOCATED_CITATION',
+    'UNLOCATED_CITATION',
+    'UNLOCATED_CITATION',
+  ]);
+  expect(p.warnings.every((w) => w.line === 2)).toBe(true);
+});
 it('ignores all source after end-document and handles multiline primitive definitions', () => {
   const p = one(
     '\\def\\custom#1\n{\\cite{template}}\nActual \\cite{yes}.\\end{document}\n\\cite{inactive}\\begin{verbatim}',
