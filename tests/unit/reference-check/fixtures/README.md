@@ -13,4 +13,3 @@ Semantic Scholar success responses in `semantic-scholar.test.ts` are explicitly
 synthetic examples of the official Graph API shape. Two anonymous probes of
 `paper/ARXIV:1706.03762` returned 429; no live success or key application is claimed.
 404/429/5xx/malformed response tests use synthetic fault injections.
-
