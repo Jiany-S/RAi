@@ -124,10 +124,67 @@ it('rejects field/entry injection through a replacement expression', () => {
   expect(setField(document, 'a', 'title', '{x},year=9999').ok).toBe(false);
   expect(setField(document, 'a', 'title', '{x}} @misc{evil').ok).toBe(false);
 });
-it('rejects duplicate keys, duplicate fields and renaming collisions', () => {
-  expect(parse('@misc{a}\n@book{a}').ok).toBe(false);
-  expect(parse('@misc{a,title={x},TITLE={y}}').ok).toBe(false);
+it('rejects renaming collisions', () => {
   expect(renameKey(doc(parse('@misc{a}@misc{b}')), 'a', 'b').ok).toBe(false);
+});
+it('preserves duplicate entries/fields while exposing the first as effective and located warnings', () => {
+  const source =
+    '@misc{a,title={first},TITLE={shadowed}}\r\n@book{a,title={second}}\r\n@misc{b}';
+  const document = doc(parse(source));
+  expect(write(document)).toBe(source);
+  expect(document.entries.map((e) => e.key)).toEqual(['a', 'b']);
+  expect(document.allEntries.map((e) => e.key)).toEqual(['a', 'a', 'b']);
+  expect(document.entries[0]!.fields.map((f) => f.expression)).toEqual([
+    '{first}',
+  ]);
+  expect(document.entries[0]!.allFields.map((f) => f.expression)).toEqual([
+    '{first}',
+    '{shadowed}',
+  ]);
+  expect(document.warnings.map((w) => [w.code, w.line])).toEqual([
+    ['DUPLICATE_FIELD', 1],
+    ['DUPLICATE_ENTRY', 2],
+  ]);
+  expect(
+    document.warnings.map((w) => source.slice(w.offset, w.offset + 1)),
+  ).toEqual(['T', 'a']);
+  expect(write(doc(setField(document, 'a', 'title', '{new}')))).toBe(
+    source.replace('{first}', '{new}'),
+  );
+  expect(write(doc(removeEntry(document, 'a')))).toBe(
+    '\r\n@book{a,title={second}}\r\n@misc{b}',
+  );
+  expect(
+    doc(removeField(document, 'a', 'title')).entries[0]!.fields[0]!.expression,
+  ).toBe('{shadowed}');
+});
+it('does not allow duplicate-tolerant parsing to weaken editor input validation', () => {
+  const document = doc(parse('@misc{a,title={old}}'));
+  expect(addEntry(document, '@misc{b}@misc{b}').ok).toBe(false);
+  expect(setField(document, 'a', 'title', '{x},title={extra}').ok).toBe(false);
+  expect(
+    doc(parse('@misc{a,author+an={1=highlight}}')).entries[0]!.fields[0]!.name,
+  ).toBe('author+an');
+  expect(setField(document, 'a', 'author+an', '{1=highlight}').ok).toBe(true);
+});
+it('keeps malformed entry keys as hard located errors', () => {
+  expect(parse('@article{{Attia,title={x}}')).toMatchObject({
+    ok: false,
+    error: { code: 'MALFORMED', line: 1 },
+  });
+});
+it('inserts after the last raw duplicate field and rejects creating a shadowed new entry', () => {
+  const document = doc(parse('@misc{a,title={first},TITLE={second}}'));
+  expect(write(doc(setField(document, 'a', 'year', '2026')))).toBe(
+    '@misc{a,title={first},TITLE={second},\n  year = 2026,\n}',
+  );
+  expect(addEntry(document, '@misc{a}')).toMatchObject({
+    ok: false,
+    error: { code: 'DUPLICATE' },
+  });
+  expect(addEntry(document, '@misc{b,title={first},title={second}}').ok).toBe(
+    false,
+  );
 });
 it('bounds nesting, source size and reports missing editor targets', () => {
   expect(

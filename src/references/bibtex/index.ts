@@ -16,10 +16,22 @@ export interface Entry {
   readonly span: Span;
   readonly keySpan: Span;
   readonly fields: readonly Field[];
+  /** Includes shadowed fields, in original source order. */
+  readonly allFields: readonly Field[];
+}
+export interface BibtexWarning {
+  readonly code: 'DUPLICATE_ENTRY' | 'DUPLICATE_FIELD';
+  readonly offset: number;
+  readonly line: number;
+  readonly column: number;
+  readonly message: string;
 }
 export interface Document {
   readonly source: string;
   readonly entries: readonly Entry[];
+  /** Includes shadowed entries, for diagnostics/blinding; entries is first-wins. */
+  readonly allEntries: readonly Entry[];
+  readonly warnings: readonly BibtexWarning[];
   readonly directives: readonly { kind: string; span: Span }[];
 }
 export interface BibtexError {
@@ -64,6 +76,23 @@ export function parse(source: string): ParseResult {
   const entries: Entry[] = [],
     directives: { kind: string; span: Span }[] = [];
   const keys = new Set<string>();
+  const warnings: BibtexWarning[] = [];
+  const warn = (
+    code: BibtexWarning['code'],
+    offset: number,
+    message: string,
+  ) => {
+    if (warnings.length >= 1000)
+      throw new Failure('LIMIT', offset, 'Too many duplicate warnings');
+    const lines = source.slice(0, offset).split(/\r\n|\r|\n/);
+    warnings.push({
+      code,
+      offset,
+      line: lines.length,
+      column: lines.at(-1)!.length + 1,
+      message,
+    });
+  };
   const fail = (message: string): never => {
     throw new Failure('MALFORMED', i, message);
   };
@@ -83,7 +112,7 @@ export function parse(source: string): ParseResult {
   };
   const name = () => {
     const start = i;
-    while (i < source.length && /[A-Za-z0-9_:\-]/.test(source[i]!)) i++;
+    while (i < source.length && /[A-Za-z0-9_:+\-]/.test(source[i]!)) i++;
     if (i === start) fail('Expected identifier');
     return source.slice(start, i);
   };
@@ -186,7 +215,11 @@ export function parse(source: string): ParseResult {
         keySpan = { start: keyStart, end: i };
         skip();
         if (keys.has(key))
-          throw new Failure('DUPLICATE', keyStart, 'Duplicate citation key');
+          warn(
+            'DUPLICATE_ENTRY',
+            keyStart,
+            'Later entry is shadowed by the first citation key',
+          );
         keys.add(key);
         if (source[i] === close) {
           i++;
@@ -196,6 +229,7 @@ export function parse(source: string): ParseResult {
             keySpan,
             span: { start, end: i },
             fields: [],
+            allFields: [],
           });
           continue;
         }
@@ -204,14 +238,20 @@ export function parse(source: string): ParseResult {
         skip();
       }
       const fields: Field[] = [];
+      const allFields: Field[] = [];
       const names = new Set<string>();
       while (source[i] !== close) {
         if (i >= source.length) fail('Unterminated entry');
         const fieldStart = i,
           fieldName = name();
         skip();
-        if (names.has(fieldName.toLowerCase()))
-          throw new Failure('DUPLICATE', fieldStart, 'Duplicate field');
+        const duplicate = names.has(fieldName.toLowerCase());
+        if (duplicate)
+          warn(
+            'DUPLICATE_FIELD',
+            fieldStart,
+            'Later field is shadowed by the first field',
+          );
         names.add(fieldName.toLowerCase());
         if (source[i] !== '=') fail('Expected field assignment');
         i++;
@@ -224,26 +264,50 @@ export function parse(source: string): ParseResult {
           i++;
           skip();
         } else if (source[i] !== close) fail('Expected comma between fields');
-        fields.push({
+        const field = {
           name: fieldName,
           span: { start: fieldStart, end: fieldEnd },
           valueSpan,
           separatorSpan,
           expression: source.slice(valueSpan.start, valueSpan.end),
-        });
-        if (fields.length > 4096)
+        };
+        allFields.push(field);
+        if (!duplicate) fields.push(field);
+        if (allFields.length > 4096)
           throw new Failure('LIMIT', i, 'Too many fields');
       }
       i++;
       if (type === 'string')
         directives.push({ kind: type, span: { start, end: i } });
       else {
-        entries.push({ type, key, keySpan, span: { start, end: i }, fields });
+        entries.push({
+          type,
+          key,
+          keySpan,
+          span: { start, end: i },
+          fields,
+          allFields,
+        });
       }
       if (entries.length + directives.length > 20_000)
         throw new Failure('LIMIT', i, 'Too many entries');
     }
-    return { ok: true, document: { source, entries, directives } };
+    const seen = new Set<string>();
+    const effective = entries.filter((entry) => {
+      if (seen.has(entry.key)) return false;
+      seen.add(entry.key);
+      return true;
+    });
+    return {
+      ok: true,
+      document: {
+        source,
+        entries: effective,
+        allEntries: entries,
+        directives,
+        warnings,
+      },
+    };
   } catch (cause) {
     if (cause instanceof Failure) return error(source, cause);
     throw cause;
@@ -278,13 +342,13 @@ export function setField(
 ): ParseResult {
   const entry = document.entries.find((entry) => entry.key === key);
   if (!entry) return missing(document);
-  if (!/^[A-Za-z][A-Za-z0-9_:\-]*$/.test(name))
+  if (!/^[A-Za-z][A-Za-z0-9_:+\-]*$/.test(name))
     return error('', new Failure('INVALID_INPUT', 0, 'Invalid field name'));
   const checked = parse(`@misc{check, ${name} = ${expression}}`);
   if (
     !checked.ok ||
-    checked.document.entries.length !== 1 ||
-    checked.document.entries[0]!.fields.length !== 1 ||
+    checked.document.allEntries.length !== 1 ||
+    checked.document.entries[0]!.allFields.length !== 1 ||
     checked.document.entries[0]!.fields[0]!.expression !== expression
   )
     return error(
@@ -306,7 +370,7 @@ export function setField(
       text: `${newline(document.source)}  ${name} = ${expression},${newline(document.source)}`,
     },
   ];
-  const last = entry.fields.at(-1);
+  const last = entry.allFields.at(-1);
   if (last && !last.separatorSpan)
     changes.push({
       span: { start: last.valueSpan.end, end: last.valueSpan.end },
@@ -363,10 +427,17 @@ export function addEntry(document: Document, source: string): ParseResult {
   const checked = parse(source);
   if (
     !checked.ok ||
-    checked.document.entries.length !== 1 ||
-    checked.document.directives.length
+    checked.document.allEntries.length !== 1 ||
+    checked.document.directives.length ||
+    checked.document.warnings.length
   )
     return error('', new Failure('INVALID_INPUT', 0, 'Expected one entry'));
+  if (
+    document.entries.some(
+      (entry) => entry.key === checked.document.entries[0]!.key,
+    )
+  )
+    return error('', new Failure('DUPLICATE', 0, 'Duplicate citation key'));
   return parse(
     document.source +
       (document.source && !/[\r\n]$/.test(document.source)
