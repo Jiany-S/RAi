@@ -66,6 +66,8 @@ export interface InjectOptions {
   /** Top-level TeX file, when the project has more than one candidate. */
   root?: string;
   pool?: readonly PoolEntry[];
+  /** Titles a fabricated entry must not use: ones found to exist (RC-06). */
+  bannedTitles?: readonly string[];
   limits?: Partial<typeof DEFAULT_LIMITS>;
 }
 export interface InjectReport {
@@ -368,7 +370,11 @@ function run(
     if (!site) return false;
     const made = fabricateEntry(e1Rng.fork(`entry${n}`), {
       taken: takenKeys,
-      titles: new Set([...ownTitles, ...context.titles]),
+      titles: new Set([
+        ...ownTitles,
+        ...context.titles,
+        ...(options.bannedTitles ?? []),
+      ]),
       newline: newlineOf(original.sources[primary]!),
       maxYear: limits.maxYear,
     });
