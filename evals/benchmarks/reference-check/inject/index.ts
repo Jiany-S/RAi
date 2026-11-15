@@ -1,0 +1,665 @@
+// Error injection for the Reference Checker benchmark (RC-04).
+// Takes one paper's sources and returns the edited sources plus the V0 gold
+// manifest. Pure: no filesystem, network, clock or unseeded randomness.
+import {
+  addEntry,
+  parse,
+  renameKey,
+  setField,
+  type Document,
+  type Entry,
+} from '../../../../src/references/bibtex/index.js';
+import {
+  CITATION_MARKER,
+  locate,
+  replaceKey,
+  type Citation,
+  type Project,
+} from '../../../../src/references/latex/index.js';
+import {
+  GOLD_SCHEMA_VERSION,
+  citeKeySchema,
+  goldManifestSchema,
+  type GoldItem,
+  type GoldManifest,
+} from '../schema.js';
+import { encodeValue } from './bibvalue.js';
+import { fabricateEntry } from './fabricate.js';
+import {
+  E2_KINDS,
+  mutate,
+  normalizeText,
+  simpleField,
+  type E2Kind,
+  type Mutation,
+} from './metadata.js';
+import { createRng, type Rng } from './rng.js';
+
+export const ERROR_FAMILIES = ['E1', 'E2', 'E3', 'E4'] as const;
+export type ErrorFamily = (typeof ERROR_FAMILIES)[number];
+/** Target mix across a batch, in percent. */
+export const ERROR_MIX: Record<ErrorFamily, number> = {
+  E1: 20,
+  E2: 35,
+  E3: 30,
+  E4: 15,
+};
+export const DEFAULT_LIMITS = {
+  minErrors: 8,
+  maxErrors: 12,
+  /** Share of cited entries whose metadata may be changed (E2). */
+  maxModifiedShare: 0.2,
+  /** Papers in the corpus are from 2026; no injected year is later. */
+  maxYear: 2026,
+};
+
+/** A real entry from another paper's bibliography, for E4. */
+export interface PoolEntry {
+  paperId: string;
+  key: string;
+  /** BibTeX text of exactly one entry. */
+  source: string;
+}
+export interface InjectOptions {
+  paper: { id: string; version: number };
+  seed: number;
+  /** Top-level TeX file, when the project has more than one candidate. */
+  root?: string;
+  pool?: readonly PoolEntry[];
+  limits?: Partial<typeof DEFAULT_LIMITS>;
+}
+export interface InjectReport {
+  citedEntries: number;
+  /** Errors drawn for this paper, before feasibility. */
+  target: number;
+  planned: Record<ErrorFamily, number>;
+  injected: Record<ErrorFamily, number>;
+  /** planned - injected: what the paper could not take. */
+  shortfall: Record<ErrorFamily, number>;
+  e2Kinds: Record<E2Kind, number>;
+  /** True when fewer than `minErrors` fit. The builder decides what to do. */
+  belowMinimum: boolean;
+  controls: number;
+  /** Locator and parser warnings by code. Blinding refuses some of them. */
+  warnings: Record<string, number>;
+}
+export type InjectResult =
+  | {
+      ok: true;
+      files: Record<string, string>;
+      manifest: GoldManifest;
+      report: InjectReport;
+    }
+  | { ok: false; error: { code: string; message: string } };
+
+class InjectFailure extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+function position(text: string, offset: number) {
+  const lines = text.slice(0, offset).split(/\r\n|\r|\n/);
+  return { line: lines.length, column: lines.at(-1)!.length + 1 };
+}
+const newlineOf = (text: string) =>
+  text.includes('\r\n') ? '\r\n' : text.includes('\r') ? '\r' : '\n';
+
+/** Largest-remainder split of `total` by ERROR_MIX; ties broken by the seed. */
+export function allocate(total: number, rng: Rng): Record<ErrorFamily, number> {
+  const order = rng.shuffle(ERROR_FAMILIES);
+  const out = Object.fromEntries(
+    ERROR_FAMILIES.map((f) => [f, Math.floor((total * ERROR_MIX[f]) / 100)]),
+  ) as Record<ErrorFamily, number>;
+  const rest = [...ERROR_FAMILIES].sort(
+    (a, b) =>
+      ((total * ERROR_MIX[b]) % 100) - ((total * ERROR_MIX[a]) % 100) ||
+      order.indexOf(a) - order.indexOf(b),
+  );
+  let left = total - ERROR_FAMILIES.reduce((sum, f) => sum + out[f], 0);
+  for (let i = 0; left > 0; i++, left--) out[rest[i % rest.length]!]++;
+  return out;
+}
+
+interface Site {
+  citation: Citation;
+  sentence: string;
+}
+type Plan =
+  | { family: 'E2'; kind: E2Kind; key: string; mutation: Mutation }
+  | { family: 'E3'; site: Site; replacement: string }
+  | {
+      family: 'E1' | 'E4';
+      site: Site;
+      key: string;
+      source: string;
+      note?: string;
+    };
+
+/** Same value for every citation in one sentence of one file. */
+function sentenceId(project: Project, citation: Citation) {
+  const command = project.sources[citation.file]!.slice(
+    citation.commandSpan.start,
+    citation.commandSpan.end,
+  );
+  return `${citation.file}\n${squash(
+    citation.sentence.replace(CITATION_MARKER, () => squash(command)),
+  )}`;
+}
+
+function run(
+  sources: Readonly<Record<string, string>>,
+  options: InjectOptions,
+): Extract<InjectResult, { ok: true }> {
+  const limits = { ...DEFAULT_LIMITS, ...options.limits };
+  const rng = createRng(options.seed, options.paper.id);
+  const located = locate(
+    { ...sources },
+    options.root ? { root: options.root } : {},
+  );
+  if (!located.ok)
+    throw new InjectFailure(
+      `LOCATE_${located.error.code}`,
+      located.error.message,
+    );
+  const original = located.project;
+  if (!original.bibliographies.length)
+    throw new InjectFailure('NO_BIBLIOGRAPHY', 'No .bib file is referenced');
+
+  // Bibliography files, first-wins across files as BibTeX reads them.
+  const documents = new Map<string, Document>();
+  const home = new Map<string, string>();
+  const seenKeys = new Map<string, number>();
+  const warnings: Record<string, number> = {};
+  const warn = (code: string) => (warnings[code] = (warnings[code] ?? 0) + 1);
+  for (const warning of original.warnings) warn(warning.code);
+  for (const file of original.bibliographies) {
+    const parsed = parse(original.sources[file]!);
+    if (!parsed.ok)
+      throw new InjectFailure(
+        `BIB_${parsed.error.code}`,
+        `${file}:${parsed.error.line}: ${parsed.error.message}`,
+      );
+    documents.set(file, parsed.document);
+    for (const warning of parsed.document.warnings) warn(warning.code);
+    for (const entry of parsed.document.allEntries) {
+      seenKeys.set(entry.key, (seenKeys.get(entry.key) ?? 0) + 1);
+      if (!home.has(entry.key)) home.set(entry.key, file);
+    }
+  }
+  const entryOf = (key: string): Entry | undefined =>
+    documents.get(home.get(key) ?? '')?.entries.find((e) => e.key === key);
+  const primary = original.bibliographies[0]!;
+
+  // Citation sites and the sentences they sit in.
+  const sites: Site[] = original.citations
+    .filter((c) => c.inText && !c.wildcard)
+    .map((citation) => ({
+      citation,
+      sentence: sentenceId(original, citation),
+    }));
+  const citing = new Map<string, Site[]>();
+  for (const site of sites)
+    if (entryOf(site.citation.key))
+      citing.set(site.citation.key, [
+        ...(citing.get(site.citation.key) ?? []),
+        site,
+      ]);
+  const citedKeys = [...citing.keys()].sort(byText);
+  // An entry can carry an error only when its key and fields are unambiguous.
+  const eligible = (key: string) => {
+    const entry = entryOf(key)!;
+    return (
+      seenKeys.get(key) === 1 &&
+      entry.allFields.length === entry.fields.length &&
+      citeKeySchema.safeParse(key).success &&
+      citing.get(key)!.every((site) => !site.citation.sentenceTruncated)
+    );
+  };
+
+  const target = rng.between(limits.minErrors, limits.maxErrors);
+  const planned = allocate(target, rng.fork('mix'));
+  const usedSentences = new Set<string>();
+  const usedEntries = new Set<string>();
+  const takenKeys = new Set(seenKeys.keys());
+  const plans: Plan[] = [];
+
+  // E2 first: it blocks every sentence that cites the changed entry.
+  const ownTitles: string[] = [];
+  const ids = { doi: [] as string[], eprint: [] as string[] };
+  for (const document of documents.values())
+    for (const entry of document.entries) {
+      const title = simpleField(entry, 'title');
+      if (title) ownTitles.push(title.value);
+      for (const field of ['doi', 'eprint'] as const) {
+        const value = simpleField(entry, field);
+        if (value) ids[field].push(value.value);
+      }
+    }
+  const pool: { entry: PoolEntry; parsed: Entry; title: string }[] = [];
+  for (const entry of options.pool ?? []) {
+    const parsed = parse(entry.source);
+    if (
+      !parsed.ok ||
+      parsed.document.allEntries.length !== 1 ||
+      parsed.document.directives.length ||
+      parsed.document.warnings.length ||
+      entry.source.length > 4000
+    )
+      continue;
+    const only = parsed.document.entries[0]!;
+    const title = simpleField(only, 'title');
+    if (!title) continue;
+    pool.push({ entry, parsed: only, title: title.value });
+    for (const field of ['doi', 'eprint'] as const) {
+      const value = simpleField(only, field);
+      if (value) ids[field].push(value.value);
+    }
+  }
+  pool.sort(
+    (a, b) =>
+      byText(a.entry.paperId, b.entry.paperId) ||
+      byText(a.entry.key, b.entry.key),
+  );
+  const context = {
+    titles: pool.map((p) => p.title),
+    ownTitles,
+    ids,
+    maxYear: limits.maxYear,
+  };
+  const modifiedCap = Math.floor(limits.maxModifiedShare * citedKeys.length);
+  const e2Rng = rng.fork('E2');
+  const kindOrder = e2Rng.shuffle(E2_KINDS);
+  const e2Candidates = e2Rng.shuffle(citedKeys.filter(eligible));
+  for (let n = 0; n < Math.min(planned.E2, modifiedCap); n++) {
+    let placed = false;
+    for (let turn = 0; turn < kindOrder.length && !placed; turn++) {
+      const kind = kindOrder[(n + turn) % kindOrder.length]!;
+      for (const key of e2Candidates) {
+        if (usedEntries.has(key)) continue;
+        const sentences = citing.get(key)!.map((site) => site.sentence);
+        if (sentences.some((s) => usedSentences.has(s))) continue;
+        const mutation = mutate(
+          kind,
+          entryOf(key)!,
+          context,
+          e2Rng.fork(`${kind}:${key}`),
+        );
+        if (!mutation) continue;
+        plans.push({ family: 'E2', kind, key, mutation });
+        usedEntries.add(key);
+        for (const sentence of sentences) usedSentences.add(sentence);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) break;
+  }
+
+  const freeSites = (stream: Rng) =>
+    stream
+      .shuffle(sites)
+      .filter(
+        (site) =>
+          !site.citation.sentenceTruncated &&
+          citeKeySchema.safeParse(site.citation.key).success,
+      );
+
+  // E3: one citation now points at another entry of the same bibliography.
+  const e3Rng = rng.fork('E3');
+  const e3Sites = freeSites(e3Rng);
+  const placeE3 = () => {
+    for (const site of e3Sites) {
+      const { citation } = site;
+      if (usedSentences.has(site.sentence)) continue;
+      if (!entryOf(citation.key) || usedEntries.has(citation.key)) continue;
+      if (!eligible(citation.key)) continue;
+      const inSentence = new Set(
+        sites
+          .filter(
+            (s) =>
+              s.sentence === site.sentence ||
+              (s.citation.file === citation.file &&
+                s.citation.commandSpan.start === citation.commandSpan.start),
+          )
+          .map((s) => s.citation.key),
+      );
+      const near = new Set(
+        sites
+          .filter(
+            (s) =>
+              s.citation.file === citation.file &&
+              Math.abs(s.citation.line - citation.line) <= 10,
+          )
+          .map((s) => s.citation.key),
+      );
+      const candidates = e3Rng
+        .fork(`${citation.file}:${citation.keySpan.start}`)
+        .shuffle(citedKeys)
+        .filter(
+          (key) =>
+            !usedEntries.has(key) && !inSentence.has(key) && eligible(key),
+        );
+      const replacement =
+        candidates.find((key) => !near.has(key)) ?? candidates[0];
+      if (!replacement) continue;
+      plans.push({ family: 'E3', site, replacement });
+      usedSentences.add(site.sentence);
+      usedEntries.add(citation.key).add(replacement);
+      return true;
+    }
+    return false;
+  };
+
+  // E1 and E4 add an entry and cite it beside an existing citation.
+  const hostFor = (stream: Rng) =>
+    freeSites(stream).find((site) => !usedSentences.has(site.sentence));
+  const e1Rng = rng.fork('E1');
+  let e1Count = 0;
+  const placeE1 = () => {
+    const n = e1Count++;
+    const site = hostFor(e1Rng.fork(`host${n}`));
+    if (!site) return false;
+    const made = fabricateEntry(e1Rng.fork(`entry${n}`), {
+      taken: takenKeys,
+      titles: new Set([...ownTitles, ...context.titles]),
+      newline: newlineOf(original.sources[primary]!),
+      maxYear: limits.maxYear,
+    });
+    takenKeys.add(made.key);
+    ownTitles.push(made.title);
+    usedSentences.add(site.sentence);
+    plans.push({ family: 'E1', site, key: made.key, source: made.source });
+    return true;
+  };
+  const e4Rng = rng.fork('E4');
+  const known = new Set(ownTitles.map(normalizeText));
+  const foreign = e4Rng
+    .shuffle(pool)
+    .filter(
+      (p) =>
+        p.entry.paperId !== options.paper.id &&
+        !known.has(normalizeText(p.title)),
+    );
+  let e4Count = 0;
+  const placeE4 = (): boolean => {
+    const site = hostFor(e4Rng.fork(`host${e4Count++}`));
+    const donor = foreign.shift();
+    if (!site || !donor) return false;
+    let key = donor.entry.key;
+    for (
+      let i = 2;
+      takenKeys.has(key) || !citeKeySchema.safeParse(key).success;
+      i++
+    )
+      key = `${donor.entry.key.replace(/[^A-Za-z0-9:_.-]/g, '') || 'ref'}${i}`;
+    const single = parse(donor.entry.source);
+    const renamed = single.ok
+      ? renameKey(single.document, donor.entry.key, key)
+      : single;
+    if (!renamed.ok) return placeE4();
+    const entry = renamed.document.entries[0]!;
+    takenKeys.add(key);
+    known.add(normalizeText(donor.title));
+    usedSentences.add(site.sentence);
+    plans.push({
+      family: 'E4',
+      site,
+      key,
+      source:
+        renamed.document.source
+          .slice(entry.span.start, entry.span.end)
+          .replace(/\r\n|\r|\n/g, newlineOf(original.sources[primary]!)) +
+        newlineOf(original.sources[primary]!),
+      note: `From ${donor.entry.paperId}, key ${donor.entry.key}.`,
+    });
+    return true;
+  };
+
+  // Take turns, so a paper with few free sentences is short in every family
+  // rather than losing the last one entirely.
+  const place = { E3: placeE3, E1: placeE1, E4: placeE4 };
+  const left = { E3: planned.E3, E1: planned.E1, E4: planned.E4 };
+  for (let progress = true; progress;) {
+    progress = false;
+    for (const family of ['E3', 'E1', 'E4'] as const) {
+      if (left[family] <= 0) continue;
+      if (place[family]()) {
+        left[family]--;
+        progress = true;
+      } else left[family] = 0;
+    }
+  }
+
+  // Apply bibliography edits through the parser. Added entries get the
+  // blank line that separates entries in most files.
+  const separator = newlineOf(original.sources[primary]!);
+  const must = <T extends { ok: boolean }>(result: T, what: string) => {
+    if (!result.ok) throw new InjectFailure('EDIT_FAILED', what);
+    return result as Extract<T, { ok: true }>;
+  };
+  for (const plan of plans) {
+    if (plan.family === 'E2') {
+      const file = home.get(plan.key)!;
+      const { mutation } = plan;
+      documents.set(
+        file,
+        must(
+          setField(
+            documents.get(file)!,
+            plan.key,
+            mutation.field,
+            encodeValue(mutation.injected, mutation.style),
+          ),
+          `setField ${plan.key}.${mutation.field}`,
+        ).document,
+      );
+    } else if (plan.family !== 'E3') {
+      documents.set(
+        primary,
+        must(
+          addEntry(documents.get(primary)!, separator + plan.source),
+          `addEntry ${plan.key}`,
+        ).document,
+      );
+    }
+  }
+  const edited: Record<string, string> = { ...original.sources };
+  for (const [file, document] of documents) edited[file] = document.source;
+
+  // Apply citation edits from the end of each file backwards, so the spans
+  // of the original project stay valid for every edit still to come.
+  let project = must(
+    locate(edited, { root: original.root }),
+    'locate after bibliography edits',
+  ).project;
+  const texPlans = plans
+    .filter((plan) => plan.family !== 'E2')
+    .sort(
+      (a, b) =>
+        byText(a.site.citation.file, b.site.citation.file) ||
+        b.site.citation.keySpan.start - a.site.citation.keySpan.start,
+    );
+  const shifts: { file: string; at: number; delta: number }[] = [];
+  for (const plan of texPlans) {
+    const { citation } = plan.site;
+    if (plan.family === 'E3') {
+      const current = project.citations.find(
+        (c) =>
+          c.file === citation.file &&
+          c.keySpan.start === citation.keySpan.start,
+      );
+      if (!current) throw new InjectFailure('EDIT_FAILED', 'stale citation');
+      project = must(
+        replaceKey(project, current, plan.replacement),
+        `replaceKey ${citation.key}`,
+      ).project;
+      shifts.push({
+        file: citation.file,
+        at: citation.keySpan.start,
+        delta: plan.replacement.length - citation.key.length,
+      });
+    } else {
+      // The locator has no insert operation: add the key right after an
+      // existing one, at that key's exact span.
+      const text = project.sources[citation.file]!;
+      const at = citation.keySpan.end;
+      const insert = `,${plan.key}`;
+      project = must(
+        locate(
+          {
+            ...project.sources,
+            [citation.file]: text.slice(0, at) + insert + text.slice(at),
+          },
+          { root: original.root },
+        ),
+        `insert ${plan.key}`,
+      ).project;
+      shifts.push({ file: citation.file, at, delta: insert.length });
+    }
+  }
+
+  // Read every location back from the final sources.
+  const finalDocuments = new Map<string, Document>();
+  for (const file of original.bibliographies)
+    finalDocuments.set(
+      file,
+      must(parse(project.sources[file]!), `parse ${file}`).document,
+    );
+  const entryLocation = (key: string) => {
+    const file = home.get(key) ?? primary;
+    const document = finalDocuments.get(file)!;
+    const entry = document.entries.find((e) => e.key === key);
+    if (!entry) throw new InjectFailure('EDIT_FAILED', `entry ${key} missing`);
+    return { file, ...position(document.source, entry.span.start) };
+  };
+  const errors: Omit<GoldItem, 'id'>[] = plans.map((plan) => {
+    if (plan.family === 'E2')
+      return {
+        kind: plan.kind,
+        location: entryLocation(plan.key),
+        citeKey: plan.key,
+        original: plan.mutation.original,
+        injected: plan.mutation.injected,
+        goldRepair: {
+          action: 'restore-fields' as const,
+          fields: { [plan.mutation.field]: plan.mutation.original },
+        },
+      };
+    const { citation } = plan.site;
+    if (plan.family === 'E3') {
+      const start =
+        citation.keySpan.start +
+        shifts
+          .filter(
+            (s) => s.file === citation.file && s.at < citation.keySpan.start,
+          )
+          .reduce((sum, s) => sum + s.delta, 0);
+      const found = project.citations.find(
+        (c) =>
+          c.file === citation.file &&
+          c.keySpan.start === start &&
+          c.key === plan.replacement,
+      );
+      if (!found) throw new InjectFailure('EDIT_FAILED', 'E3 not located');
+      return {
+        kind: 'E3' as const,
+        location: found.keyLocation,
+        citeKey: plan.replacement,
+        original: citation.key,
+        injected: plan.replacement,
+        goldRepair: { action: 'replace-key' as const, key: citation.key },
+      };
+    }
+    const found = project.citations.filter((c) => c.key === plan.key);
+    if (found.length !== 1)
+      throw new InjectFailure('EDIT_FAILED', `${plan.key} not located once`);
+    return {
+      kind: plan.family,
+      location: found[0]!.keyLocation,
+      citeKey: plan.key,
+      original: null,
+      injected: plan.source.trim(),
+      goldRepair: { action: 'remove' as const },
+      ...(plan.note ? { note: plan.note } : {}),
+    };
+  });
+  errors.sort(
+    (a, b) =>
+      byText(a.location.file, b.location.file) ||
+      a.location.line - b.location.line ||
+      a.location.column - b.location.column,
+  );
+  const controls = citedKeys
+    .filter((key) => !usedEntries.has(key))
+    .map((key) => ({
+      kind: 'control' as const,
+      location: entryLocation(key),
+      citeKey: key,
+      original: null,
+      injected: null,
+      goldRepair: { action: 'none' as const },
+    }));
+  const pad = (n: number, width: number) => String(n).padStart(width, '0');
+  const manifest = goldManifestSchema.parse({
+    schemaVersion: GOLD_SCHEMA_VERSION,
+    paper: options.paper,
+    seed: options.seed,
+    view: 'V0',
+    items: [
+      ...errors.map((item, i) => ({ id: `e${pad(i + 1, 2)}`, ...item })),
+      ...controls.map((item, i) => ({ id: `c${pad(i + 1, 3)}`, ...item })),
+    ],
+  });
+
+  const injected = Object.fromEntries(
+    ERROR_FAMILIES.map((f) => [f, plans.filter((p) => p.family === f).length]),
+  ) as Record<ErrorFamily, number>;
+  return {
+    ok: true,
+    files: { ...project.sources },
+    manifest,
+    report: {
+      citedEntries: citedKeys.length,
+      target,
+      planned,
+      injected,
+      shortfall: Object.fromEntries(
+        ERROR_FAMILIES.map((f) => [f, planned[f] - injected[f]]),
+      ) as Record<ErrorFamily, number>,
+      e2Kinds: Object.fromEntries(
+        E2_KINDS.map((kind) => [
+          kind,
+          plans.filter((p) => p.family === 'E2' && p.kind === kind).length,
+        ]),
+      ) as Record<E2Kind, number>,
+      belowMinimum: plans.length < limits.minErrors,
+      controls: controls.length,
+      warnings,
+    },
+  };
+}
+
+/**
+ * Inject labelled errors into one paper. The same sources, options and seed
+ * give the same bytes. Limits are never exceeded to reach the error count:
+ * a paper that takes too few errors is reported through `belowMinimum`.
+ */
+export function injectPaper(
+  sources: Readonly<Record<string, string>>,
+  options: InjectOptions,
+): InjectResult {
+  try {
+    return run(sources, options);
+  } catch (error) {
+    if (error instanceof InjectFailure)
+      return { ok: false, error: { code: error.code, message: error.message } };
+    throw error;
+  }
+}
