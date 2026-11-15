@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "reference-check-gold@1",
+  "paper": {
+    "id": "fixture-paper-a",
+    "version": 1
+  },
+  "seed": 0,
+  "view": "V0",
+  "items": [
+    {
+      "id": "c01",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 1,
+        "column": 1
+      },
+      "citeKey": "krizhevsky2012imagenet",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c02",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 10,
+        "column": 1
+      },
+      "citeKey": "he2016deep",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c03",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 19,
+        "column": 1
+      },
+      "citeKey": "hochreiter1997long",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c04",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 30,
+        "column": 1
+      },
+      "citeKey": "vaswani2017attention",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c05",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 40,
+        "column": 1
+      },
+      "citeKey": "devlin2019bert",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c06",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 49,
+        "column": 1
+      },
+      "citeKey": "kingma2015adam",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c07",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 58,
+        "column": 1
+      },
+      "citeKey": "srivastava2014dropout",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c08",
+      "kind": "hard-control",
+      "location": {
+        "file": "refs.bib",
+        "line": 68,
+        "column": 1
+      },
+      "citeKey": "krizhevsky2009learning",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      },
+      "note": "Technical report."
+    }
+  ]
+}
