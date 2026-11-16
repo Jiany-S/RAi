@@ -27,10 +27,9 @@ including failed attempts and retries. Exhaustion returns `unreachable` with
 `rate-limited`, preserving the shared RC-09 reason union; `budget()` identifies
 local exhaustion. Singletons remain available. A lower `dailyBudgetUsd` is allowed.
 
-Reuse one instance per account/process so rate and spend state are shared.
-This in-memory counter cannot account for another process, website usage, or a
-restart; a manual multi-process run must coordinate/persist the account budget.
-It is not a provider account spending limit. No benchmark runs are installed.
+Reuse one instance per account/process for the rate gate. The default persistent
+counter coordinates spend through a shared directory; provider balances still
+require account-level coordination. No benchmark runs are installed.
 
 November 16 update: the default store now persists reservations in
 `.tools/reference-check/openalex-budget/`. A credential fingerprint selects the
