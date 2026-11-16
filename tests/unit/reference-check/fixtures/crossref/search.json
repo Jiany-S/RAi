@@ -1,0 +1,292 @@
+{
+  "message": {
+    "items": [
+      {
+        "DOI": "10.1364/fio.2016.ff3c.2",
+        "title": [
+          "Holographic Reconstruction of Single Photon Spatial Wavefunction"
+        ],
+        "author": [
+          {
+            "given": "Michał",
+            "family": "Jachura",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Radosław",
+            "family": "Chrapkiewicz",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Konrad",
+            "family": "Banaszek",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Wojciech",
+            "family": "Wasilewski",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          }
+        ],
+        "container-title": ["Frontiers in Optics 2016"],
+        "type": "proceedings-article",
+        "published": {
+          "date-parts": [[2016]]
+        }
+      },
+      {
+        "DOI": "10.34133/2020/2421017",
+        "title": [
+          "Spatial Wavefunction Characterization of Femtosecond Pulses at Single-Photon Level"
+        ],
+        "author": [
+          {
+            "ORCID": "https://orcid.org/0000-0003-3778-8463",
+            "authenticated-orcid": false,
+            "given": "Billy",
+            "family": "Lam",
+            "sequence": "first",
+            "affiliation": [
+              {
+                "name": "The Institute of Optics, University of Rochester, Rochester, New York 14627, USA"
+              }
+            ],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Mohamed",
+            "family": "ElKabbash",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "The Institute of Optics, University of Rochester, Rochester, New York 14627, USA"
+              }
+            ],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Jihua",
+            "family": "Zhang",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "The Institute of Optics, University of Rochester, Rochester, New York 14627, USA"
+              }
+            ],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "ORCID": "https://orcid.org/0000-0001-8525-6301",
+            "authenticated-orcid": false,
+            "given": "Chunlei",
+            "family": "Guo",
+            "sequence": "additional",
+            "affiliation": [
+              {
+                "name": "The Institute of Optics, University of Rochester, Rochester, New York 14627, USA"
+              }
+            ],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          }
+        ],
+        "container-title": ["Research"],
+        "type": "journal-article",
+        "published": {
+          "date-parts": [[2020, 1]]
+        }
+      },
+      {
+        "DOI": "10.1364/fio.2011.fthe6",
+        "title": ["Direct measurement of the wavefunction of a single photon"],
+        "author": [
+          {
+            "given": "Charles",
+            "family": "Bamber",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Jeff",
+            "family": "Lundeen",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Aabid",
+            "family": "Patel",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Corey",
+            "family": "Stewart",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Brandon",
+            "family": "Sutherland",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          }
+        ],
+        "container-title": ["Frontiers in Optics 2011/Laser Science XXVII"],
+        "type": "proceedings-article",
+        "published": {
+          "date-parts": [[2011]]
+        }
+      },
+      {
+        "DOI": "10.1021/acs.analchem.4c01656.s001",
+        "title": [
+          "A Single-Shot Technique for Measuring Broadband Two-Photon Absorption Spectra in Solution"
+        ],
+        "author": null,
+        "container-title": null,
+        "type": "component",
+        "published": null
+      },
+      {
+        "DOI": "10.1109/cleoe-eqec.2017.8087305",
+        "title": [
+          "Holographic measurement of single photon spatial wavefunction"
+        ],
+        "author": [
+          {
+            "given": "Michal",
+            "family": "Jachura",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Radoslaw",
+            "family": "Chrapkiewicz",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Konrad",
+            "family": "Banaszek",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          },
+          {
+            "given": "Wojciech",
+            "family": "Wasilewski",
+            "sequence": "additional",
+            "affiliation": [],
+            "role": [
+              {
+                "role": "author",
+                "vocabulary": "crossref"
+              }
+            ]
+          }
+        ],
+        "container-title": [
+          "2017 Conference on Lasers and Electro-Optics Europe &amp; European Quantum Electronics Conference (CLEO/Europe-EQEC)"
+        ],
+        "type": "proceedings-article",
+        "published": {
+          "date-parts": [[2017, 6]]
+        }
+      }
+    ]
+  }
+}
