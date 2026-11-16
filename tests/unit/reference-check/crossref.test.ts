@@ -38,6 +38,70 @@ function harness(replies: Response[] = [response()], email = '') {
   return { resolver, calls, fetcher, waits };
 }
 afterEach(() => vi.restoreAllMocks());
+it.each(['', 'test@example.org'])(
+  'preserves an excessive Retry-After for the next caller in pool %j',
+  async (email) => {
+    const h = harness(
+      [response({}, 429, { 'retry-after': '60' }), response()],
+      email,
+    );
+    expect(await h.resolver.lookupById({ doi: '10.1234/first' })).toEqual({
+      status: 'unreachable',
+      reason: 'rate-limited',
+    });
+    expect(
+      (await h.resolver.lookupById({ doi: '10.1234/second' })).status,
+    ).toBe('found');
+    expect(h.calls[1]!.at - h.calls[0]!.at).toBeGreaterThanOrEqual(60000);
+  },
+);
+it.each([429, 503])(
+  'retains final-attempt cooldown after HTTP %i',
+  async (status) => {
+    const h = harness([
+      response({}, status),
+      response({}, status),
+      response({}, status, { 'retry-after': '60' }),
+      response(),
+    ]);
+    expect((await h.resolver.lookupById({ doi: '10.1234/first' })).status).toBe(
+      'unreachable',
+    );
+    expect(
+      (await h.resolver.lookupById({ doi: '10.1234/second' })).status,
+    ).toBe('found');
+    expect(h.calls).toHaveLength(4);
+    expect(h.calls[3]!.at - h.calls[2]!.at).toBeGreaterThanOrEqual(60000);
+  },
+);
+it('makes other polite callers observe an in-flight retry backoff', async () => {
+  let time = 0;
+  let releaseBackoff: (() => void) | undefined;
+  const starts: number[] = [];
+  const resolver = createCrossrefResolver({
+    contactEmail: 'test@example.org',
+    now: () => time,
+    sleep: async (ms) => {
+      if (!releaseBackoff) {
+        await new Promise<void>((resolve) => {
+          releaseBackoff = resolve;
+        });
+      } else time += ms;
+    },
+    fetch: async () => {
+      starts.push(time);
+      return starts.length === 1 ? response({}, 429) : response();
+    },
+  });
+  const first = resolver.lookupById({ doi: '10.1234/first' });
+  await vi.waitFor(() => expect(releaseBackoff).toBeTypeOf('function'));
+  expect((await resolver.lookupById({ doi: '10.1234/second' })).status).toBe(
+    'found',
+  );
+  expect(starts[1]).toBeGreaterThanOrEqual(250);
+  releaseBackoff!();
+  expect((await first).status).toBe('found');
+});
 it('bounds polite concurrency to three and releases queued callers', async () => {
   let active = 0,
     max = 0,
