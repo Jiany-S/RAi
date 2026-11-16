@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  assertSpotCheckWritable,
   buildSplit,
   fabricatedEntries,
   loadFromDisk,
@@ -197,6 +198,32 @@ describe('outputs', () => {
     for (const row of rows) expect(row.split(' | ')).toHaveLength(8);
     // Rows come from the unblinded view: no opaque key in them.
     expect(sheet).not.toMatch(/\br\d{3}\b/);
+  });
+
+  it('preserves answers from either reviewer when regenerating the sheet', async () => {
+    const { results } = await build();
+    const sheet = spotCheckSheet(results, corpus.seed);
+    const directory = await mkdtemp(join(tmpdir(), 'rc-spotcheck-'));
+    const path = join(directory, 'development-spotcheck.md');
+    try {
+      await assertSpotCheckWritable(path);
+      await writeFile(path, sheet);
+      await assertSpotCheckWritable(path);
+
+      for (const answer of ['| yes |  |', '|  | unsure \\| no |']) {
+        const filled = sheet
+          .replace(/\|  \|  \|/, () => answer)
+          .replaceAll('\n', '\r\n');
+        await writeFile(path, filled);
+        await expect(assertSpotCheckWritable(path)).rejects.toThrow(
+          '--force-sheet',
+        );
+        await assertSpotCheckWritable(path, true);
+        expect(await readFile(path, 'utf8')).toBe(filled);
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it('writes gold files beside the views, never inside them', async () => {

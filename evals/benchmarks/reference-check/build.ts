@@ -325,6 +325,29 @@ export function spotCheckSheet(results: readonly BuildResult[], seed: number) {
   ].join('\n');
 }
 
+/** Protect the two reviewer columns before regenerating the development sheet. */
+export async function assertSpotCheckWritable(path: string, force = false) {
+  if (force) return;
+
+  let sheet: string;
+  try {
+    sheet = await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+  const hasAnswers = sheet.split('\n').some((line) => {
+    const row = line.trim();
+    if (!/^\|\s*\d+\s*\|/.test(row)) return false;
+    const cells = row.replace(/\|$/, '').split(/(?<!\\)\|/);
+    return cells.slice(-2).some((cell) => cell.trim() !== '');
+  });
+  if (hasAnswers)
+    throw new Error(
+      `Spot-check sheet contains reviewer answers: ${path}. Pass --force-sheet to replace it.`,
+    );
+}
+
 /** Write one built paper. Gold files go beside, not inside, the views. */
 export async function writePaper(directory: string, paper: BuiltPaper) {
   // The directory is replaced, so it must be this paper's own and hold
@@ -377,6 +400,7 @@ async function main() {
       sources: { type: 'string', default: '.tools/reference-check/sources' },
       out: { type: 'string', default: '.tools/reference-check/benchmark' },
       banned: { type: 'string' },
+      'force-sheet': { type: 'boolean' },
     },
   });
   if (
@@ -385,6 +409,12 @@ async function main() {
     values.split !== 'held-out'
   )
     throw new Error('Usage: --split development|validation|held-out');
+  const out = resolve(values.out);
+  const prefix = join(out, values.split);
+  const sheetPath = `${prefix}-spotcheck.md`;
+  if (values.split === 'development')
+    await assertSpotCheckWritable(sheetPath, values['force-sheet']);
+
   const corpus = corpusSchema.parse(
     JSON.parse(await readFile(resolve(values.corpus), 'utf8')),
   );
@@ -399,10 +429,8 @@ async function main() {
     load: (paper) => loadFromDisk(join(resolve(values.sources), paper.id)),
     ...(bannedTitles ? { bannedTitles } : {}),
   });
-  const out = resolve(values.out);
   for (const result of results)
     if (result.ok) await writePaper(join(out, result.id), result);
-  const prefix = join(out, values.split);
   await mkdir(out, { recursive: true });
   await writeFile(`${prefix}-summary.md`, summaryTable(results) + '\n');
   await writeFile(
@@ -412,11 +440,11 @@ async function main() {
       .join('\n') + '\n',
   );
   // The sheet shows sentences and gold answers: development papers only.
-  if (values.split === 'development')
-    await writeFile(
-      `${prefix}-spotcheck.md`,
-      spotCheckSheet(results, corpus.seed),
-    );
+  if (values.split === 'development') {
+    const sheet = spotCheckSheet(results, corpus.seed);
+    await assertSpotCheckWritable(sheetPath, values['force-sheet']);
+    await writeFile(sheetPath, sheet);
+  }
   console.log(summaryTable(results));
   const failed = results.filter((result) => !result.ok);
   // A failure message can quote the paper: show it for development only.
