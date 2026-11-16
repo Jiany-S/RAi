@@ -77,7 +77,7 @@ other machines and rotated keys still need account-level coordination.
 
 ## Evidence and remaining gates
 
-26 new offline cases cover identifier/search order, misleading IDs, corroboration,
+27 new offline cases cover identifier/search order, misleading IDs, corroboration,
 outage preservation, unsupported methods, restarts, refresh, namespaces, corrupt
 and oversized caches, cancellation, deduplication, original-byte hashes, nested
 symlinks, static CLI failures and output protection. The scoped `reference-check/resolve`

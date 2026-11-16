@@ -271,6 +271,7 @@ export async function resolveReferences(
       });
     if (!identified && !signal.aborted) {
       const title = entry.title ? normalizeText(entry.title) : undefined;
+      const venue = entry.venue ? normalizeText(entry.venue) : undefined;
       const authors = entry.authors
         ?.slice(0, 100)
         .map((name) => {
@@ -286,8 +287,12 @@ export async function resolveReferences(
           input: {
             ...(title ? { title } : {}),
             ...(authors?.length ? { authors } : {}),
-            ...(entry.year !== undefined ? { year: entry.year } : {}),
-            ...(entry.venue ? { venue: normalizeText(entry.venue) } : {}),
+            ...(Number.isInteger(entry.year) &&
+            entry.year! >= 1000 &&
+            entry.year! <= 9999
+              ? { year: entry.year! }
+              : {}),
+            ...(venue ? { venue } : {}),
           },
         });
     }

@@ -71,6 +71,28 @@ function memoryCache(): ResolutionCache {
   };
 }
 describe('reference-check/resolve', () => {
+  it('omits empty normalized venue and invalid optional year without dropping a valid title search', async () => {
+    const provider = resolver({ status: 'not-found' });
+    const report = await resolveReferences(
+      [
+        {
+          ...entry,
+          reference: {
+            title: 'BERT',
+            authors: ['Jacob Devlin'],
+            venue: String.raw`\empty{}`,
+            year: 0,
+          },
+        },
+      ],
+      { resolvers: { crossref: provider }, cache: memoryCache() },
+    );
+    expect(provider.lookupByEntry.mock.calls[0]?.[0]).toEqual({
+      title: 'bert',
+      authors: ['jacob devlin'],
+    });
+    expect(report.entries[0]?.indexes[0]?.status).toBe('not-found');
+  });
   it('keeps synthetic cache namespaces separate from public-index evidence', async () => {
     const folder = await temporary(),
       query = { method: 'id' as const, input: { doi: '10.1234/test' } };
