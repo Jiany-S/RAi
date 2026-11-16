@@ -76,7 +76,8 @@ export function createCrossrefResolver(
   let active = 0,
     queued = 0,
     nextRequest = 0,
-    nextSearch = 0;
+    nextSearch = 0,
+    cooldownUntil = 0;
   let scheduler = Promise.resolve();
   const waiters: (() => void)[] = [];
   async function slot(signal: AbortSignal) {
@@ -115,6 +116,7 @@ export function createCrossrefResolver(
         const wait = Math.max(
           0,
           nextRequest - now(),
+          cooldownUntil - now(),
           search ? nextSearch - now() : 0,
         );
         if (!wait) break;
@@ -240,10 +242,6 @@ export function createCrossrefResolver(
         if (response.status === 429 || response.status >= 500) {
           const header = response.headers.get('retry-after');
           void response.body?.cancel().catch(() => {});
-          if (attempt === 2)
-            return unavailable(
-              response.status === 429 ? 'rate-limited' : 'http-error',
-            );
           const parsed =
             header === null
               ? NaN
@@ -254,7 +252,10 @@ export function createCrossrefResolver(
             250 * 2 ** attempt,
             Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
           );
-          if (backoff > 10_000)
+          // Retain provider cooldown even when this lookup will not retry;
+          // every pool caller consults it through the shared dispatch gate.
+          cooldownUntil = Math.max(cooldownUntil, now() + backoff);
+          if (attempt === 2 || backoff > 10_000)
             return unavailable(
               response.status === 429 ? 'rate-limited' : 'http-error',
             );
