@@ -352,6 +352,56 @@ describe('limits on a paper of realistic size', () => {
     }
   });
 
+  it('never leaves the same DOI on two entries', () => {
+    // Every pool entry shares its DOI with another, and two reuse a DOI of
+    // the paper itself: the worst case for duplicates.
+    const pool = syntheticPool.map((entry, i) => ({
+      ...entry,
+      source: entry.source.replace(
+        /doi = \{[^}]*\}/,
+        `doi = {${i < 2 ? `10.1000/THINGS.${i + 1}` : `10.2000/shared.${i % 4}`}}`,
+      ),
+    }));
+    let swaps = 0;
+    for (let seed = 0; seed < 40; seed++) {
+      const result = injectPaper(syntheticPaper(40), {
+        ...syntheticOptions(seed),
+        pool,
+      });
+      if (!result.ok) throw new Error(result.error.code);
+      const dois = [
+        ...result.files['refs.bib']!.matchAll(/doi = ["{]([^"}]*)["}]/g),
+      ].map((match) => match[1]!.toLowerCase());
+      expect(new Set(dois).size).toBe(dois.length);
+      for (const item of result.manifest.items)
+        if (item.kind === 'E2-id') {
+          swaps++;
+          expect(item.injected).toMatch(/^10\.2000\//);
+        }
+    }
+    expect(swaps).toBeGreaterThan(5);
+  });
+
+  it('adds E1 and E4 keys on either side of the host key', () => {
+    const sides = new Set<string>();
+    for (let seed = 0; seed < 25; seed++) {
+      const result = injectPaper(syntheticPaper(40), syntheticOptions(seed));
+      if (!result.ok) throw new Error(result.error.code);
+      for (const item of result.manifest.items)
+        if (item.kind === 'E1' || item.kind === 'E4') {
+          const line = lineAt(result.files, item);
+          const before = line[item.location.column - 2];
+          const after = line[item.location.column - 1 + item.citeKey.length];
+          expect(`${before}${after}`).toMatch(/^(\{,|,\})$/);
+          sides.add(`${item.kind}${before}`);
+        }
+      expect(repair(result.files, result.manifest.items)['main.tex']).toBe(
+        syntheticPaper(40)['main.tex'],
+      );
+    }
+    expect(sides).toEqual(new Set(['E1{', 'E1,', 'E4{', 'E4,']));
+  });
+
   it('spreads E2 over its sub-types and takes E4 from another paper', () => {
     const kinds = new Set<string>();
     for (let seed = 0; seed < 25; seed++) {

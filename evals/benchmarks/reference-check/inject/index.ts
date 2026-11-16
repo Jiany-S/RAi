@@ -139,6 +139,8 @@ type Plan =
       site: Site;
       key: string;
       source: string;
+      /** The new key goes before the host key instead of after it. */
+      before: boolean;
       note?: string;
     };
 
@@ -232,14 +234,17 @@ function run(
 
   // E2 first: it blocks every sentence that cites the changed entry.
   const ownTitles: string[] = [];
+  // Replacement identifiers come from other papers only: an identifier
+  // already in this bibliography would show up twice and give the error away.
   const ids = { doi: [] as string[], eprint: [] as string[] };
+  const ownIds = new Set<string>();
   for (const document of documents.values())
-    for (const entry of document.entries) {
+    for (const entry of document.allEntries) {
       const title = simpleField(entry, 'title');
       if (title) ownTitles.push(title.value);
       for (const field of ['doi', 'eprint'] as const) {
         const value = simpleField(entry, field);
-        if (value) ids[field].push(value.value);
+        if (value) ownIds.add(value.value.trim().toLowerCase());
       }
     }
   const pool: { entry: PoolEntry; parsed: Entry; title: string }[] = [];
@@ -259,7 +264,8 @@ function run(
     pool.push({ entry, parsed: only, title: title.value });
     for (const field of ['doi', 'eprint'] as const) {
       const value = simpleField(only, field);
-      if (value) ids[field].push(value.value);
+      if (value && !ownIds.has(value.value.trim().toLowerCase()))
+        ids[field].push(value.value);
     }
   }
   pool.sort(
@@ -293,6 +299,15 @@ function run(
         );
         if (!mutation) continue;
         plans.push({ family: 'E2', kind, key, mutation });
+        if (kind === 'E2-id') {
+          // Each replacement identifier is used once.
+          const taken = mutation.injected.trim().toLowerCase();
+          ownIds.add(taken);
+          for (const field of ['doi', 'eprint'] as const)
+            ids[field] = ids[field].filter(
+              (value) => value.trim().toLowerCase() !== taken,
+            );
+        }
         usedEntries.add(key);
         for (const sentence of sentences) usedSentences.add(sentence);
         placed = true;
@@ -375,7 +390,13 @@ function run(
     takenKeys.add(made.key);
     ownTitles.push(made.title);
     usedSentences.add(site.sentence);
-    plans.push({ family: 'E1', site, key: made.key, source: made.source });
+    plans.push({
+      family: 'E1',
+      site,
+      key: made.key,
+      source: made.source,
+      before: e1Rng.fork(`side${n}`).next() < 0.5,
+    });
     return true;
   };
   const e4Rng = rng.fork('E4');
@@ -390,8 +411,22 @@ function run(
   let e4Count = 0;
   const placeE4 = (): boolean => {
     const site = hostFor(e4Rng.fork(`host${e4Count++}`));
-    const donor = foreign.shift();
+    // Skip a donor whose identifier is already in this paper, originally or
+    // through an E2 swap: the same identifier twice would give both away.
+    let donor = foreign.shift();
+    while (
+      donor &&
+      (['doi', 'eprint'] as const).some((field) => {
+        const value = simpleField(donor!.parsed, field);
+        return value && ownIds.has(value.value.trim().toLowerCase());
+      })
+    )
+      donor = foreign.shift();
     if (!site || !donor) return false;
+    for (const field of ['doi', 'eprint'] as const) {
+      const value = simpleField(donor.parsed, field);
+      if (value) ownIds.add(value.value.trim().toLowerCase());
+    }
     let key = donor.entry.key;
     for (
       let i = 2;
@@ -412,6 +447,7 @@ function run(
       family: 'E4',
       site,
       key,
+      before: e4Rng.fork(`side:${key}`).next() < 0.5,
       source:
         renamed.document.source
           .slice(entry.span.start, entry.span.end)
@@ -506,11 +542,11 @@ function run(
         delta: plan.replacement.length - citation.key.length,
       });
     } else {
-      // The locator has no insert operation: add the key right after an
-      // existing one, at that key's exact span.
+      // The locator has no insert operation: add the key right before or
+      // after an existing one, at that key's exact span.
       const text = project.sources[citation.file]!;
-      const at = citation.keySpan.end;
-      const insert = `,${plan.key}`;
+      const at = plan.before ? citation.keySpan.start : citation.keySpan.end;
+      const insert = plan.before ? `${plan.key},` : `,${plan.key}`;
       project = must(
         locate(
           {
