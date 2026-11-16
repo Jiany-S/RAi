@@ -440,6 +440,13 @@ it('exposes nocite wildcards without renaming the wildcard as if it were a bibli
     error: { code: 'INVALID_INPUT' },
   });
 });
+it('does not classify natbib style configuration as unlocated citations', () => {
+  const p = one(
+    '\\citestyle{authoryear} \\setcitestyle{numbers,open={(},close={)}} \\citeindextrue \\citeindexfalse \\bibliographystyle{plainnat} Actual \\cite{valid}. \\vendorcitestyle{unknown}',
+  );
+  expect(p.citations.map((c) => c.key)).toEqual(['valid']);
+  expect(p.warnings.map((w) => w.code)).toEqual(['UNLOCATED_CITATION']);
+});
 it('warns on unlocated citation-like macros so blinding can reject rather than leak keys', () => {
   const p = one(
     '\\newcommand{\\mycite}[1]{\\citep{#1}} \\mycite{old} \\vendorcite*[note]{x} \\othercite{y} \\cite{valid}',
