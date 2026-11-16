@@ -19,6 +19,7 @@ import {
   offsetAt,
   readCommand,
 } from '../../../evals/benchmarks/reference-check/blind/tex.js';
+import { decodeValue } from '../../../evals/benchmarks/reference-check/inject/bibvalue.js';
 import {
   poolFrom,
   readSources,
@@ -219,7 +220,7 @@ describe('blinding the fixture papers', () => {
       expect(report.controls + targets.length).toBe(controlsBefore);
     });
 
-    it(`${paper}: entries are sorted by new key and unchanged apart from it`, async () => {
+    it(`${paper}: entries are sorted by new key, keep their values and share one layout`, async () => {
       const { injected } = await fixture(paper);
       const { files, manifest, keymap } = blindOk(
         injected.files,
@@ -235,15 +236,43 @@ describe('blinding the fixture papers', () => {
           .filter((item) => item.kind === 'repair-target')
           .map((item) => item.citeKey),
       );
+      const values = (entry: (typeof after.document.entries)[number]) =>
+        Object.fromEntries(
+          entry.fields.map((field) => [
+            field.name.toLowerCase(),
+            decodeValue(field.expression)?.value,
+          ]),
+        );
       for (const old of before.document.entries) {
         const renamed = keymap[old.key]!;
-        if (scrambled.has(renamed)) continue;
         const now = after.document.entries.find((e) => e.key === renamed)!;
-        expect(after.document.source.slice(now.span.start, now.span.end)).toBe(
-          before.document.source
-            .slice(old.span.start, old.span.end)
-            .replace(old.key, renamed),
+        expect(now.type).toBe(old.type);
+        if (!scrambled.has(renamed)) expect(values(now)).toEqual(values(old));
+      }
+      // Injected and original entries cannot be told apart by layout: the
+      // same indentation, braces around every value, and one field order.
+      const order = [
+        'author',
+        'editor',
+        'title',
+        'booktitle',
+        'journal',
+        'year',
+      ];
+      for (const entry of after.document.entries) {
+        const text = after.document.source.slice(
+          entry.span.start,
+          entry.span.end,
         );
+        const lines = text.split(/\r?\n/);
+        expect(lines[0]).toBe(`@${entry.type}{${entry.key},`);
+        expect(lines.at(-1)).toBe('}');
+        for (const line of lines.slice(1, -1))
+          expect(line).toMatch(/^ {2}[a-z][a-z0-9+_:-]* = \{.*\},?$/);
+        const ranks = entry.fields
+          .map((field) => order.indexOf(field.name))
+          .filter((rank) => rank >= 0);
+        expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
       }
     });
 
@@ -363,6 +392,17 @@ describe('blinding an awkward paper', () => {
     expect(before.ok && after.ok && after.project.citations.length).toBe(
       before.ok && before.project.citations.length,
     );
+  });
+
+  it('renames a cited key that has no bibliography entry', () => {
+    const { injected } = awkward([`Also see~${B}cite{ghost2020missing}.`]);
+    const { files, keymap } = blindOk(injected.files, injected.manifest);
+    expect(keymap.ghost2020missing).toMatch(/^r\d{3}$/);
+    expect(Object.values(files).join('\n')).not.toContain('ghost2020missing');
+    expect(files['main.tex']).toContain(
+      `Also see~${B}cite{${keymap.ghost2020missing}}.`,
+    );
+    expect(files['refs.bib']).not.toContain(`{${keymap.ghost2020missing},`);
   });
 
   it('refuses a paper whose citations it cannot read', () => {

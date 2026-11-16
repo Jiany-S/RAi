@@ -2,6 +2,7 @@
 import {
   parse,
   type Document,
+  type Entry,
 } from '../../../../src/references/bibtex/index.js';
 import type { Project } from '../../../../src/references/latex/index.js';
 import { decodeValue, encodeValue } from '../inject/bibvalue.js';
@@ -50,14 +51,68 @@ export function renameCitations(
   return applied;
 }
 
+// Common fields first, in this order; the rest follow by name.
+const FIELD_ORDER = [
+  'author',
+  'editor',
+  'title',
+  'booktitle',
+  'journal',
+  'year',
+  'volume',
+  'number',
+  'pages',
+  'publisher',
+  'organization',
+  'institution',
+  'school',
+  'doi',
+  'eprint',
+  'url',
+];
+const fieldRank = (name: string) => {
+  const rank = FIELD_ORDER.indexOf(name);
+  return rank < 0 ? FIELD_ORDER.length : rank;
+};
+
+/**
+ * One entry in the single layout every blinded entry gets. Entries added by
+ * injection would otherwise stand out by indentation, delimiters and field
+ * order. A literal value is written in braces on one line; a macro or a
+ * concatenation keeps its expression.
+ */
+export function renderEntry(entry: Entry, newline: string) {
+  const fields = entry.allFields
+    .map((field, index) => ({ name: field.name.toLowerCase(), field, index }))
+    .sort(
+      (a, b) =>
+        fieldRank(a.name) - fieldRank(b.name) ||
+        (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) ||
+        a.index - b.index,
+    )
+    .map(({ name, field }) => {
+      const decoded = decodeValue(field.expression);
+      const oneLine = (text: string) =>
+        text.replace(/\s*[\r\n]\s*/g, ' ').trim();
+      const value =
+        decoded && decoded.style !== 'concat'
+          ? encodeValue(oneLine(decoded.value))
+          : oneLine(field.expression);
+      return `  ${name} = ${value}`;
+    });
+  return fields.length
+    ? `@${entry.type}{${entry.key},${newline}${fields.join(`,${newline}`)}${newline}}`
+    : `@${entry.type}{${entry.key}}`;
+}
+
 const newlineOf = (text: string) =>
   text.includes('\r\n') ? '\r\n' : text.includes('\r') ? '\r' : '\n';
 
 /**
  * One bibliography file with every key renamed, including shadowed duplicate
  * entries and key lists such as `crossref`, and its entries sorted by the new
- * key. Text between entries and `@comment` blocks are dropped; `@string` and
- * `@preamble` stay at the top.
+ * key and written in one uniform layout. Text between entries and `@comment`
+ * blocks are dropped; `@string` and `@preamble` stay at the top.
  */
 export function renameBibliography(
   document: Document,
@@ -107,7 +162,7 @@ export function renameBibliography(
               ? 1
               : 0) || a.index - b.index,
       )
-      .map(({ entry }) => source.slice(entry.span.start, entry.span.end)),
+      .map(({ entry }) => renderEntry(entry, newline)),
   ];
   return blocks.join(newline + newline) + newline;
 }
