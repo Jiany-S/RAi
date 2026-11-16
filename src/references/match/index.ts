@@ -24,7 +24,10 @@ export interface MatchResult {
 export function normalizeText(value: string): string {
   return value
     .slice(0, 100_000)
-    .replace(/\\(?:['`"^~=.uvHckbdtr])\s*\{?([\p{L}])\}?/gu, '$1')
+    .replace(
+      /\\(?:['`"^~=.]|[uvHckbdtr](?![A-Za-z]))\s*\{?([\p{L}])\}?/gu,
+      '$1',
+    )
     .replace(
       /\\(?:ss|ae|oe|o|l)\b/gi,
       (command) =>
@@ -190,7 +193,22 @@ function literal(expression: string): string | undefined {
   let at = 0,
     value = '';
   const skip = () => {
-    while (/\s/.test(expression[at] ?? '') && at < expression.length) at++;
+    while (at < expression.length) {
+      if (/\s/.test(expression[at]!)) {
+        at++;
+        continue;
+      }
+      if (expression[at] === '%') {
+        while (
+          at < expression.length &&
+          expression[at] !== '\n' &&
+          expression[at] !== '\r'
+        )
+          at++;
+        continue;
+      }
+      break;
+    }
   };
   while (at < expression.length) {
     skip();

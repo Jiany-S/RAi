@@ -28,7 +28,7 @@ concatenation without expanding TeX or `@string` macros. Macros remain unknown.
 Full TeX expansion, robust corporate-author parsing and broad venue aliases are
 outside this deterministic starting comparator.
 
-`pnpm exec vitest run --project unit reference-check/match` exercises 33 handmade
+`pnpm exec vitest run --project unit reference-check/match` exercises 47 handmade
 cases, including title collisions, swapped DOI, accents, abbreviations, year drift
 and mutation checks. This slice builds against the proposed RC-09 record contract;
 Local cross-PR acceptance used RC-07 parser `76519ad` and RC-03 fixtures `0b94000`:
@@ -36,3 +36,9 @@ both papers parsed, all 16 entries matched independently specified bibliographic
 metadata, and all 16 same-title/unrelated-author candidates were rejected. This
 ignored local diagnostic made no network call and is separate from this branch's
 CI fixtures. Teammate contract review remains pending.
+
+November 16 review fixes distinguish complete alphabetic accent commands from
+longer formatting commands and skip BibTeX comments only between literal atoms.
+Fourteen regressions retain title/author formatting, symbolic/alphabetic accents,
+literal percent characters and LF/CRLF/CR comment handling. A direct local check
+against RC-07 parser `745ec2b` also recovered all three commented literal titles.

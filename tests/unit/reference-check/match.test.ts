@@ -3,6 +3,7 @@ import {
   matchRecord,
   matchCandidates,
   referenceFromBibtex,
+  normalizeText,
 } from '../../../src/references/match/index.js';
 import type { ReferenceEntry } from '../../../src/references/match/index.js';
 import type { ResolvedRecord } from '../../../src/connectors/resolver.js';
@@ -28,6 +29,94 @@ const record: ResolvedRecord = {
   retrievedAt: '2026-11-15T12:00:00Z',
 };
 describe('reference-check/match', () => {
+  it.each(['textit', 'textbf', 'mathrm', 'textrm'])(
+    'keeps the argument of a longer control word %s',
+    (command) => {
+      const title = '\\' + command + '{BERT}';
+      expect(normalizeText(title)).toBe('bert');
+      expect(
+        matchRecord(
+          { title, authors: ['Jacob Devlin'], year: 2019 },
+          {
+            ...record,
+            title: 'BERT',
+            authors: ['Jacob Devlin'],
+            year: 2019,
+            doi: null,
+            arxivId: null,
+          },
+        ).classification,
+      ).toBe('match');
+      expect(
+        matchRecord(
+          { title: 'BERT', authors: ['Jacob \\' + command + '{Devlin}'] },
+          {
+            ...record,
+            title: 'BERT',
+            authors: ['Jacob Devlin'],
+            doi: null,
+            arxivId: null,
+          },
+        ).fields.authors.status,
+      ).toBe('agree');
+    },
+  );
+  it.each([
+    String.raw`Garc{\'i}a`,
+    String.raw`Garc\'ia`,
+    String.raw`Garc\'{i}a`,
+  ])('retains symbolic accent normalization %s', (value) => {
+    expect(normalizeText(value)).toBe('garcia');
+  });
+  it.each([String.raw`\v{S}imek`, String.raw`\v Simek`, String.raw`\c{S}imek`])(
+    'retains complete alphabetic accents %s',
+    (value) => {
+      expect(normalizeText(value)).toBe('simek');
+    },
+  );
+  it.each(['\n', '\r\n', '\r'])(
+    'reads RC-07 inter-atom comments with %j newlines',
+    (newline) => {
+      const reference = referenceFromBibtex({
+        fields: [
+          {
+            name: 'title',
+            expression:
+              '{Long} % preserved comment' +
+              newline +
+              ' # % another comment' +
+              newline +
+              ' { Title}',
+          },
+          { name: 'author', expression: '{Jacob Devlin}' },
+          { name: 'year', expression: '2019' },
+        ],
+      });
+      expect(reference.title).toBe('Long Title');
+      expect(
+        matchRecord(reference, {
+          ...record,
+          title: 'Long Title',
+          authors: ['Jacob Devlin'],
+          year: 2019,
+          doi: null,
+          arxivId: null,
+        }).classification,
+      ).toBe('match');
+    },
+  );
+  it('retains percent characters inside literal atoms and skips trailing comments', () => {
+    expect(
+      referenceFromBibtex({
+        fields: [
+          {
+            name: 'title',
+            expression: '{100%} # " complete%" % trailing comment',
+          },
+        ],
+      }).title,
+    ).toBe('100% complete%');
+  });
   const cases: {
     name: string;
     entry?: Partial<ReferenceEntry>;
