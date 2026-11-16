@@ -99,6 +99,14 @@ const HEADINGS = new Set([
   'subparagraph',
 ]);
 const INCLUDES = new Set(['input', 'include', 'subfile']);
+// Natbib configuration commands take style options, not bibliography keys.
+// Keep this exact and case-sensitive; unfamiliar cite-like macros still warn.
+const CITATION_CONFIGURATION = new Set([
+  'citestyle',
+  'setcitestyle',
+  'citeindextrue',
+  'citeindexfalse',
+]);
 const STRUCTURAL = new Set([
   'documentclass',
   'usepackage',
@@ -568,7 +576,7 @@ export function locate(
           cmd.name !== 'bibliography' &&
           cmd.name !== 'addbibresource'
         ) {
-          if (/cite/i.test(cmd.name)) {
+          if (/cite/i.test(cmd.name) && !CITATION_CONFIGURATION.has(cmd.name)) {
             try {
               const at = optional(text, text[i] === '*' ? i + 1 : i, name);
               if (group(text, at, name))
