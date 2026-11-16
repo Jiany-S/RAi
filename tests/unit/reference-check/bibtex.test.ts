@@ -38,6 +38,40 @@ function doc(result: ParseResult) {
   if (!result.ok) throw new Error(JSON.stringify(result.error));
   return result.document;
 }
+it.each(['\n', '\r\n', '\r'])(
+  'inserts an actual key separator when only comment commas exist with %j',
+  (eol) => {
+    const source = '@misc{key % preserved comma, in comment' + eol + '}';
+    const document = doc(
+      setField(doc(parse(source)), 'key', 'title', '{Synthetic title}'),
+    );
+    expect(document.source).toBe(
+      '@misc{key, % preserved comma, in comment' +
+        eol +
+        eol +
+        '  title = {Synthetic title},' +
+        eol +
+        '}',
+    );
+    expect(document.entries[0]!.fields[0]!.expression).toBe(
+      '{Synthetic title}',
+    );
+    expect(source).toContain('key % preserved');
+  },
+);
+it.each(['\n', '\r\n', '\r'])(
+  'preserves an existing separator after key comments with %j',
+  (eol) => {
+    const source = '@misc{key % preserved comma, in comment' + eol + ',}';
+    const document = doc(
+      setField(doc(parse(source)), 'key', 'title', '{Synthetic title}'),
+    );
+    expect(document.source).toBe(
+      source.slice(0, -1) + eol + '  title = {Synthetic title},' + eol + '}',
+    );
+    expect(document.entries[0]!.fields).toHaveLength(1);
+  },
+);
 const syntax =
   '% synthetic engineering fixture\r\n@string{conf = "IC" # {LR}}\r\n@comment{ignored {nested} text}\r\n@preamble{"prefix" # conf}\r\n@Article{one,\r\n TITLE = {Café {Nested} \\{literal\\}},\r\n author = "A {B \\" C} D",\r\n year = 2026,\r\n venue = conf # { 2026},\r\n}\r\n@misc(two, title = "Second", year=2025)\r\n';
 it('round trips directives, nesting, Unicode, concatenation and CRLF byte for byte', () => {
