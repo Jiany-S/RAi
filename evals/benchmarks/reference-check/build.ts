@@ -7,8 +7,8 @@
 //   gold/  manifests, key map and reports       (never given to a system)
 // Only papers of the requested split are opened.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
@@ -327,6 +327,13 @@ export function spotCheckSheet(results: readonly BuildResult[], seed: number) {
 
 /** Write one built paper. Gold files go beside, not inside, the views. */
 export async function writePaper(directory: string, paper: BuiltPaper) {
+  // The directory is replaced, so it must be this paper's own and hold
+  // nothing but an earlier build.
+  if (basename(directory) !== paper.id)
+    throw new Error('OUTPUT_NOT_THIS_PAPER');
+  const existing = await readdir(directory).catch(() => [] as string[]);
+  if (existing.some((name) => !['gold', 'v0', 'v2'].includes(name)))
+    throw new Error('OUTPUT_NOT_A_BUILD');
   await rm(directory, { recursive: true, force: true });
   const put = async (path: string, text: string) => {
     await mkdir(dirname(join(directory, path)), { recursive: true });

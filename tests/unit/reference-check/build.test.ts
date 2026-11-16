@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -238,6 +238,15 @@ describe('outputs', () => {
       expect(Object.keys(loaded.sources).sort()).toEqual(
         Object.keys(paper.v0.files).sort(),
       );
+      // It never replaces a directory that is not this paper's own build.
+      await expect(
+        writePaper(join(directory, 'elsewhere'), paper),
+      ).rejects.toThrow('OUTPUT_NOT_THIS_PAPER');
+      await writeFile(join(target, 'notes.txt'), 'mine');
+      await expect(writePaper(target, paper)).rejects.toThrow(
+        'OUTPUT_NOT_A_BUILD',
+      );
+      expect(await readFile(join(target, 'notes.txt'), 'utf8')).toBe('mine');
       await expect(loadFromDisk(join(target, 'gold'))).rejects.toThrow(
         'NO_SOURCES',
       );
