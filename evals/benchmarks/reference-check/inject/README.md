@@ -41,6 +41,9 @@ No edit uses a regular expression over the sources.
 - One error per sentence. An E2 error blocks every sentence that cites its entry.
 - One error per entry. Both keys of an E3 swap count as involved.
 - A year shifts by 2 to 5, never by 1, and never past 2026.
+- A swapped DOI or arXiv ID comes from another paper, is used once, and is never
+  one the paper already holds. No identifier ends up on two entries.
+- An E1 or E4 key goes before or after its host key, by the seed.
 - A venue is replaced only by a listed venue that shares no content word or
   short name with the original, so "CVPR" never becomes the long CVPR name.
 - Entries with a duplicate key or field, a macro or concatenated value in the
