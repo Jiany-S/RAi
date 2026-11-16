@@ -27,10 +27,26 @@ including failed attempts and retries. Exhaustion returns `unreachable` with
 `rate-limited`, preserving the shared RC-09 reason union; `budget()` identifies
 local exhaustion. Singletons remain available. A lower `dailyBudgetUsd` is allowed.
 
-Reuse one instance per account/process so rate and spend state are shared.
-This in-memory counter cannot account for another process, website usage, or a
-restart; a manual multi-process run must coordinate/persist the account budget.
-It is not a provider account spending limit. No benchmark runs are installed.
+Reuse one instance per account/process for the rate gate. The default persistent
+counter coordinates spend through a shared directory; provider balances still
+require account-level coordination. No benchmark runs are installed.
+
+November 16 update: the default store now persists reservations in
+`.tools/reference-check/openalex-budget/`. A credential fingerprint selects the
+file; no API key is written. Atomic file locks coordinate concurrent instances
+and processes using that directory, and an atomic synced write reserves each
+search before dispatch. Restarting the process preserves spend. `budgetDirectory`
+selects a shared path; injected `createMemoryOpenAlexBudget()` is an explicit
+ephemeral alternative for tests. `budget()` is the last observed reservation
+snapshot, not a live provider balance; `available:false` distinguishes unavailable
+local accounting. Corrupt state, reversed dates, lock/storage failure or exhausted
+allowance blocks searches with `unreachable/rate-limited`; free IDs still work.
+An unreleased lock is never automatically stolen: an operator must establish
+that its writer stopped before removing it. Different directories, rotated keys,
+other machines and provider website usage still require account-level coordination.
+
+The transport also retains Retry-After cooldown across subsequent calls and
+rechecks the clock after early timers. Those rules apply to Semantic Scholar too.
 
 Offline evidence: `pnpm exec vitest run --project unit reference-check/openalex`
 and `reference-check/resolver-http`. Fixtures include captured public OpenAlex

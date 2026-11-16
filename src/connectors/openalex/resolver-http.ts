@@ -85,7 +85,8 @@ export function createResolverTransport(
     url: URL,
     headers: Record<string, string>,
     caller?: AbortSignal,
-    beforeRequest: () => boolean = () => true,
+    beforeRequest: (signal: AbortSignal) => boolean | Promise<boolean> = () =>
+      true,
   ): Promise<JsonResult> => {
     if (url.origin !== origin || url.username || url.password)
       return { status: 'unreachable', reason: 'invalid-input' };
@@ -109,10 +110,19 @@ export function createResolverTransport(
     try {
       await interrupted(() => previous, signal);
       for (let attempt = 0; attempt < 3; attempt++) {
-        if (nextRequest > now())
+        for (let rounds = 0; nextRequest > now(); rounds++) {
+          if (rounds >= 50) return fail('rate-limited');
           await interrupted(() => sleep(nextRequest - now(), signal), signal);
+        }
         signal.throwIfAborted();
-        if (!beforeRequest()) return fail('rate-limited');
+        if (
+          !(await interrupted(
+            () => Promise.resolve(beforeRequest(signal)),
+            signal,
+          ))
+        )
+          return fail('rate-limited');
+        signal.throwIfAborted();
         nextRequest = now() + spacingMs;
         const attemptSignal = AbortSignal.any([
           signal,
@@ -155,7 +165,6 @@ export function createResolverTransport(
           void response.body?.cancel().catch(() => {});
           const reason =
             response.status === 429 ? 'rate-limited' : 'http-error';
-          if (attempt === 2) return fail(reason);
           const parsed =
             retry === null
               ? NaN
@@ -166,6 +175,8 @@ export function createResolverTransport(
             250 * 2 ** attempt,
             Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
           );
+          nextRequest = Math.max(nextRequest, now() + wait);
+          if (attempt === 2) return fail(reason);
           if (wait > 10_000) return fail(reason);
           await interrupted(() => sleep(wait, signal), signal);
           continue;
