@@ -1,0 +1,36 @@
+<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><back><div type="references"><listBibl>
+<biblStruct coords="14,335.39,89.54,211.06,8.07;14,335.40,100.46,106.60,8.07" xml:id="b0">
+                        <analytic>
+                            <title level="a" type="main">Runtime process infection</title>
+                            <author>
+                                <persName>
+                                    <surname>Anonymous</surname>
+                                </persName>
+                            </author>
+                        </analytic>
+                        <monogr>
+                            <title level="m">ar- ticle 8 of 18</title>
+                            <imprint>
+                                <date type="published" when="2002-12"/>
+                            </imprint>
+                        </monogr>
+                    </biblStruct>
+<biblStruct coords="14,335.39,110.18,211.04,8.07;14,335.40,121.10,71.49,8.07" xml:id="b1">
+                        <analytic>
+                            <title level="a" type="main">Interface promiscuity obscurity</title>
+                            <author>
+                                <persName>
+                                    <surname>Apk</surname>
+                                </persName>
+                            </author>
+                        </analytic>
+                        <monogr>
+                            <title level="j">Phrack</title>
+                            <imprint>
+                                <biblScope unit="volume">8</biblScope>
+                                <biblScope unit="issue">53</biblScope>
+                                <date type="published" when="1998-07"/>
+                            </imprint>
+                        </monogr>
+                    </biblStruct>
+</listBibl></div></back></text></TEI>
