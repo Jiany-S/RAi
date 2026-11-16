@@ -379,7 +379,10 @@ export function setField(
   // Entries written as @misc{key} need their key/field separator too.
   if (
     !entry.fields.length &&
-    !document.source.slice(entry.keySpan.end, entry.span.end - 1).includes(',')
+    !document.source
+      .slice(entry.keySpan.end, entry.span.end - 1)
+      .replace(/%[^\r\n]*/g, '')
+      .includes(',')
   )
     changes.push({
       span: { start: entry.keySpan.end, end: entry.keySpan.end },
