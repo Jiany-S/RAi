@@ -5,12 +5,23 @@
 //   v0/    injected sources, original keys      (what a system is given)
 //   v2/    injected and blinded sources         (what a system is given)
 //   gold/  manifests, key map and reports       (never given to a system)
+// A successful build records file hashes in --out/benchmark.lock.json.
+// Add --check to compare a fresh build against that split's lock without writing.
 // Only papers of the requested split are opened.
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { z } from 'zod';
 import {
   CITATION_MARKER,
   locate,
@@ -348,6 +359,118 @@ export async function assertSpotCheckWritable(path: string, force = false) {
     );
 }
 
+function* paperFiles(paper: BuiltPaper): Iterable<[string, string]> {
+  for (const view of ['v0', 'v2'] as const)
+    for (const [file, text] of Object.entries(paper[view].files))
+      yield [`${view}/${file}`, text];
+  yield ['gold/v0.json', json(paper.v0.manifest)];
+  yield ['gold/v2.json', json(paper.v2.manifest)];
+  yield ['gold/keymap.json', json(paper.keymap)];
+  yield ['gold/report.json', json({ seed: paper.seed, ...paper.reports })];
+}
+
+const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
+const sha256 = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
+
+const lockedSplitSchema = z.strictObject({
+  seed: z.number().int().nonnegative(),
+  papers: z.record(
+    z.string(),
+    z.strictObject({
+      seed: z.number().int().nonnegative(),
+      files: z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/)),
+    }),
+  ),
+});
+const lockSchema = z.strictObject({
+  schemaVersion: z.literal('reference-check-lock@1'),
+  splits: z.strictObject({
+    development: lockedSplitSchema.optional(),
+    validation: lockedSplitSchema.optional(),
+    'held-out': lockedSplitSchema.optional(),
+  }),
+});
+type BenchmarkLock = z.infer<typeof lockSchema>;
+type LockedSplit = z.infer<typeof lockedSplitSchema>;
+
+export function lockSplit(seed: number, results: readonly BuildResult[]) {
+  const papers: LockedSplit['papers'] = {};
+  for (const result of results) {
+    if (!result.ok)
+      throw new Error(
+        `BENCHMARK_LOCK_BUILD_FAILED ${result.id} ${result.code}`,
+      );
+    papers[result.id] = {
+      seed: result.seed,
+      files: Object.fromEntries(
+        Array.from(paperFiles(result), ([path, text]) => [path, sha256(text)]),
+      ),
+    };
+  }
+  return { seed, papers };
+}
+
+async function readBenchmarkLock(path: string): Promise<BenchmarkLock> {
+  const text = await readFile(path, 'utf8');
+  try {
+    return lockSchema.parse(JSON.parse(text));
+  } catch {
+    throw new Error('BENCHMARK_LOCK_INVALID');
+  }
+}
+
+export async function checkBenchmarkLock(
+  path: string,
+  split: Split,
+  rebuilt: LockedSplit,
+) {
+  const lock = await readBenchmarkLock(path);
+  if (!lock.splits[split])
+    throw new Error(`BENCHMARK_LOCK_SPLIT_MISSING ${split}`);
+  if (!isDeepStrictEqual(lock.splits[split], rebuilt))
+    throw new Error(`BENCHMARK_LOCK_MISMATCH ${split}`);
+}
+
+export async function writeBenchmarkLock(
+  path: string,
+  split: Split,
+  built: LockedSplit,
+) {
+  // An exclusive temporary file serializes updates and keeps readers on a
+  // complete lockfile if a write fails before the rename.
+  const temporary = `${path}.tmp`;
+  const file = await open(temporary, 'wx');
+  try {
+    try {
+      const lock = await readBenchmarkLock(path).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        return {
+          schemaVersion: 'reference-check-lock@1',
+          splits: {},
+        } satisfies BenchmarkLock;
+      });
+      const splits = { ...lock.splits, [split]: built };
+      await file.writeFile(
+        json({
+          ...lock,
+          splits: {
+            development: splits.development,
+            validation: splits.validation,
+            'held-out': splits['held-out'],
+          },
+        }),
+      );
+    } finally {
+      await file.close();
+    }
+    await rename(temporary, path);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+}
+
 /** Write one built paper. Gold files go beside, not inside, the views. */
 export async function writePaper(directory: string, paper: BuiltPaper) {
   // The directory is replaced, so it must be this paper's own and hold
@@ -358,18 +481,11 @@ export async function writePaper(directory: string, paper: BuiltPaper) {
   if (existing.some((name) => !['gold', 'v0', 'v2'].includes(name)))
     throw new Error('OUTPUT_NOT_A_BUILD');
   await rm(directory, { recursive: true, force: true });
-  const put = async (path: string, text: string) => {
-    await mkdir(dirname(join(directory, path)), { recursive: true });
-    await writeFile(join(directory, path), text);
-  };
-  const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
-  for (const view of ['v0', 'v2'] as const)
-    for (const [file, text] of Object.entries(paper[view].files))
-      await put(`${view}/${file}`, text);
-  await put('gold/v0.json', json(paper.v0.manifest));
-  await put('gold/v2.json', json(paper.v2.manifest));
-  await put('gold/keymap.json', json(paper.keymap));
-  await put('gold/report.json', json({ seed: paper.seed, ...paper.reports }));
+  for (const [path, text] of paperFiles(paper)) {
+    const target = join(directory, path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, text);
+  }
 }
 
 /** Sources of one downloaded paper, with the root arXiv names for it. */
@@ -401,6 +517,7 @@ async function main() {
       out: { type: 'string', default: '.tools/reference-check/benchmark' },
       banned: { type: 'string' },
       'force-sheet': { type: 'boolean' },
+      check: { type: 'boolean' },
     },
   });
   if (
@@ -412,7 +529,8 @@ async function main() {
   const out = resolve(values.out);
   const prefix = join(out, values.split);
   const sheetPath = `${prefix}-spotcheck.md`;
-  if (values.split === 'development')
+  const lockPath = join(out, 'benchmark.lock.json');
+  if (values.split === 'development' && !values.check)
     await assertSpotCheckWritable(sheetPath, values['force-sheet']);
 
   const corpus = corpusSchema.parse(
@@ -429,6 +547,17 @@ async function main() {
     load: (paper) => loadFromDisk(join(resolve(values.sources), paper.id)),
     ...(bannedTitles ? { bannedTitles } : {}),
   });
+  if (values.check) {
+    await checkBenchmarkLock(
+      lockPath,
+      values.split,
+      lockSplit(corpus.seed, results),
+    );
+    console.log(
+      `Benchmark lock matches for ${values.split} (${results.length} papers).`,
+    );
+    return;
+  }
   for (const result of results)
     if (result.ok) await writePaper(join(out, result.id), result);
   await mkdir(out, { recursive: true });
@@ -457,6 +586,12 @@ async function main() {
     `\n${results.length - failed.length} of ${results.length} ${values.split} papers built in ${values.out}`,
   );
   if (failed.length) process.exitCode = 1;
+  else
+    await writeBenchmarkLock(
+      lockPath,
+      values.split,
+      lockSplit(corpus.seed, results),
+    );
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)

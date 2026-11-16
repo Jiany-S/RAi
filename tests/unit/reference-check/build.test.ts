@@ -1,15 +1,19 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   assertSpotCheckWritable,
   buildSplit,
+  checkBenchmarkLock,
   fabricatedEntries,
   loadFromDisk,
+  lockSplit,
   paperSeed,
   spotCheckSheet,
   summaryTable,
+  writeBenchmarkLock,
   writePaper,
   type BuildPaper,
   type BuiltPaper,
@@ -159,6 +163,93 @@ describe('building a split', () => {
     ).toHaveLength(
       fabricatedEntries(results).filter((e) => e.paper === 'fixture-paper-a')
         .length,
+    );
+  });
+});
+
+describe('benchmark lock', () => {
+  it('hashes the exact bytes of every file written for a paper', async () => {
+    const { results } = await build();
+    const paper = built(results)[0]!;
+    const directory = await mkdtemp(join(tmpdir(), 'rc-lock-'));
+    try {
+      const target = join(directory, paper.id);
+      await writePaper(target, paper);
+      const entries = await readdir(target, {
+        recursive: true,
+        withFileTypes: true,
+      });
+      const hashes = await Promise.all(
+        entries
+          .filter((entry) => entry.isFile())
+          .map(async (entry) => {
+            const path = join(entry.parentPath, entry.name);
+            return [
+              relative(target, path).split(sep).join('/'),
+              createHash('sha256')
+                .update(await readFile(path))
+                .digest('hex'),
+            ];
+          }),
+      );
+      expect(lockSplit(corpus.seed, [paper])).toEqual({
+        seed: corpus.seed,
+        papers: {
+          [paper.id]: { seed: paper.seed, files: Object.fromEntries(hashes) },
+        },
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('compares just the requested split and detects added, changed and missing files', async () => {
+    const { results } = await build();
+    const development = lockSplit(corpus.seed, results);
+    const validation = lockSplit(corpus.seed + 1, results);
+    const directory = await mkdtemp(join(tmpdir(), 'rc-lock-'));
+    const path = join(directory, 'benchmark.lock.json');
+    try {
+      await writeBenchmarkLock(path, 'development', development);
+      await expect(
+        checkBenchmarkLock(path, 'validation', validation),
+      ).rejects.toThrow('BENCHMARK_LOCK_SPLIT_MISSING');
+
+      await writeBenchmarkLock(path, 'validation', validation);
+      const original = await readFile(path, 'utf8');
+      await writeBenchmarkLock(path, 'development', development);
+      expect(await readFile(path, 'utf8')).toBe(original);
+      await checkBenchmarkLock(path, 'development', development);
+      await checkBenchmarkLock(path, 'validation', validation);
+
+      const id = results[0]!.id;
+      const changed = structuredClone(development);
+      const files = changed.papers[id]!.files;
+      const file = 'gold/v2.json';
+      const hash = files[file]!;
+      files['v0/extra.tex'] = hash;
+      await expect(
+        checkBenchmarkLock(path, 'development', changed),
+      ).rejects.toThrow('BENCHMARK_LOCK_MISMATCH');
+      delete files['v0/extra.tex'];
+      files[file] = '0'.repeat(64);
+      await expect(
+        checkBenchmarkLock(path, 'development', changed),
+      ).rejects.toThrow('BENCHMARK_LOCK_MISMATCH');
+      delete files[file];
+      await expect(
+        checkBenchmarkLock(path, 'development', changed),
+      ).rejects.toThrow('BENCHMARK_LOCK_MISMATCH');
+      expect(await readFile(path, 'utf8')).toBe(original);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses to lock an incomplete split', async () => {
+    const { results } = await build(['fixture-paper-a']);
+    expect(() => lockSplit(corpus.seed, results)).toThrow(
+      'BENCHMARK_LOCK_BUILD_FAILED fixture-paper-a BIB_MALFORMED',
     );
   });
 });
