@@ -21,6 +21,12 @@ outside the directory a system is given.
 | B3 scramble | Takes 30% of the cited entries that carry no injected error. Cuts the title to its first 3 words or drops it, replaces one author surname, shifts the year by 1. Each becomes a `repair-target` item with the original fields as gold.                                                                                  |
 | B1 keys     | Renames every key to `r001`, `r002`, ... in a seeded order: all entries (including shadowed duplicates), key lists such as `crossref`, and every located citation. Rewrites each `.bib` with entries sorted by the new key. Text between entries and `@comment` blocks are dropped; `@string` and `@preamble` stay.     |
 
+B1 also writes every entry in one layout: lower-case field names, two-space
+indent, braces around each literal value on one line, and a fixed field order
+(authors, title, venue, year, then the rest by name). Entries added by injection
+would otherwise stand out by their formatting. Macros and concatenations keep
+their expression.
+
 B4 runs first because comments hold old keys, old titles and other author blocks.
 B1 runs last so earlier steps still see readable keys.
 
