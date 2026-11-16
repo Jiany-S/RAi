@@ -8,6 +8,8 @@ import type {
 import { reconstructAbstract } from './normalize.js';
 import { createResolverTransport } from './resolver-http.js';
 import type { TransportOptions } from './resolver-http.js';
+import { createDiskOpenAlexBudget } from './budget.js';
+import type { OpenAlexBudget } from './budget.js';
 
 const text = z.string().min(1).max(4096);
 const locationSchema = z.object({
@@ -60,7 +62,12 @@ export interface OpenAlexResolver extends ReferenceResolver {
     id: string,
     options?: ResolverOptions,
   ) => Promise<Result>;
-  budget: () => { day: string; spentUsd: number; limitUsd: number };
+  budget: () => {
+    day: string;
+    spentUsd: number;
+    limitUsd: number;
+    available: boolean;
+  };
 }
 const unavailable = (
   reason: Extract<ResolverResult, { status: 'unreachable' }>['reason'],
@@ -98,6 +105,8 @@ export function createOpenAlexResolver(
   options: TransportOptions & {
     env?: NodeJS.ProcessEnv;
     dailyBudgetUsd?: number;
+    budgetStore?: OpenAlexBudget;
+    budgetDirectory?: string;
   } = {},
 ): OpenAlexResolver {
   const apiKey = (options.env ?? process.env).OPENALEX_API_KEY?.trim();
@@ -108,6 +117,13 @@ export function createOpenAlexResolver(
     throw new Error('INVALID_OPENALEX_BUDGET');
   const limitUnits = Math.floor(limit * 1_000_000);
   const now = options.now ?? Date.now;
+  const budgetStore =
+    options.budgetStore ??
+    createDiskOpenAlexBudget(
+      options.budgetDirectory ?? '.tools/reference-check/openalex-budget',
+      apiKey ?? 'anonymous',
+    );
+  let available = true;
   let day = '',
     spent = 0;
   const refreshDay = () => {
@@ -131,11 +147,23 @@ export function createOpenAlexResolver(
       url,
       apiKey ? { authorization: 'Bearer ' + apiKey } : {},
       signal,
-      () => {
+      async (reservationSignal) => {
         refreshDay();
-        if (search && spent + 1000 > limitUnits) return false;
-        if (search) spent += 1000; // Reserve every dispatch, including failed/retried requests.
-        return true;
+        if (!search) return true;
+        try {
+          const reservation = await budgetStore.reserve(
+            day,
+            1000,
+            limitUnits,
+            reservationSignal,
+          );
+          spent = reservation.spent;
+          available = true;
+          return reservation.allowed;
+        } catch {
+          available = false;
+          return false;
+        }
       },
     );
     if (result.status !== 'ok') return result;
@@ -237,6 +265,7 @@ export function createOpenAlexResolver(
         day,
         spentUsd: spent / 1_000_000,
         limitUsd: limitUnits / 1_000_000,
+        available,
       };
     },
   };

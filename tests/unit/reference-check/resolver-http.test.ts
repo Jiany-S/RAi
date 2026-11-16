@@ -3,6 +3,44 @@ import { createResolverTransport } from '../../../src/connectors/openalex/resolv
 import { clock, json } from './resolver-helpers.js';
 
 describe('reference-check/resolver transport', () => {
+  it('keeps an excessive Retry-After cooldown for the next caller', async () => {
+    const time = clock(),
+      stamps: number[] = [];
+    const fetch = vi.fn(async () => {
+      stamps.push(time.now());
+      return stamps.length === 1
+        ? json({}, 429, { 'retry-after': '60' })
+        : json({});
+    });
+    const request = createResolverTransport('https://api.openalex.org', 100, {
+      fetch,
+      ...time,
+    });
+    expect(
+      (await request(new URL('https://api.openalex.org/works'), {})).status,
+    ).toBe('unreachable');
+    expect(
+      (await request(new URL('https://api.openalex.org/works'), {})).status,
+    ).toBe('ok');
+    expect(stamps[1]! - stamps[0]!).toBeGreaterThanOrEqual(60000);
+  });
+  it('rechecks the clock when timers return early', async () => {
+    let now = 0;
+    const stamps: number[] = [];
+    const request = createResolverTransport('https://api.openalex.org', 1000, {
+      now: () => now,
+      sleep: async (ms) => {
+        now += Math.max(1, Math.floor(ms / 2));
+      },
+      fetch: async () => {
+        stamps.push(now);
+        return json({});
+      },
+    });
+    await request(new URL('https://api.openalex.org/works'), {});
+    await request(new URL('https://api.openalex.org/works'), {});
+    expect(stamps).toEqual([0, 1000]);
+  });
   const url = new URL('https://api.openalex.org/works');
   it('respects Retry-After and paces every attempt', async () => {
     const time = clock(),

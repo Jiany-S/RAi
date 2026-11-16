@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createOpenAlexResolver } from '../../../src/connectors/openalex/resolver.js';
+import { createOpenAlexResolver as createResolver } from '../../../src/connectors/openalex/resolver.js';
+import { createMemoryOpenAlexBudget } from '../../../src/connectors/openalex/budget.js';
 import { clock, fixture, json } from './resolver-helpers.js';
+const createOpenAlexResolver = (
+  options: NonNullable<Parameters<typeof createResolver>[0]>,
+) => createResolver({ ...options, budgetStore: createMemoryOpenAlexBudget() });
 
 describe('reference-check/openalex', () => {
   const work = fixture('openalex-record.json');
