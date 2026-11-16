@@ -28,6 +28,8 @@ produce one occurrence per key. Both short and long heading arguments are scanne
 Unsupported macros containing `cite` with brace arguments produce
 `UNLOCATED_CITATION`; blinding must refuse such a source instead of leaking old
 keys. Definitions remain inert; an unsupported `mycite` usage is warned.
+Natbib configuration commands `citestyle`, `setcitestyle`, `citeindextrue` and
+`citeindexfalse` take no citation keys and do not produce this warning.
 Bibliography discovery handles `\bibliography{a,b}` and
 `\addbibresource[options]{file.bib}`. Only resources present in the map are
 returned; missing ones produce warnings.
