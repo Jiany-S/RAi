@@ -28,6 +28,40 @@ const response = (source = fixture) =>
 afterEach(() => vi.useRealTimers());
 
 describe('GROBID TEI projection', () => {
+  it('replays an unmodified local GROBID 0.9.1 development response', () => {
+    const bytes = readFileSync(
+      new URL(
+        './fixtures/grobid/local-0.9.1-2608.12689v1.tei.xml',
+        import.meta.url,
+      ),
+    );
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+      'f3b21a9bfb62ca301d0edd3bb60a17a0bd7514ab856d7f48fd053417ce61e1eb',
+    );
+    const report = parseReferencesTei(bytes.toString('utf8'));
+    expect(report).toMatchObject({
+      count: 59,
+      patchable: false,
+      provenance: {
+        spanOrigin: 'generated-bibtex',
+        pdfLocationsAvailable: false,
+      },
+    });
+    expect(report.document.entries).toHaveLength(59);
+    expect(report.references[0]?.teiId).toBe('b0');
+    expect(report.references.at(-1)?.teiId).toBe('b58');
+    expect(
+      report.references.every((reference) => reference.rawCitation !== null),
+    ).toBe(true);
+    for (const entry of report.document.entries)
+      for (const field of entry.fields)
+        expect(
+          report.document.source.slice(
+            field.valueSpan.start,
+            field.valueSpan.end,
+          ),
+        ).toBe(field.expression);
+  });
   it('replays an explicitly excerpted saved upstream TEI artifact', () => {
     expect(createHash('sha256').update(fixture).digest('hex')).toBe(
       'a6413cf78b744449f26422adef098244dc3e6f9e2dab8da80dfbf4f80ad216a5',

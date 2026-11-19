@@ -71,14 +71,19 @@ matching, citation-veracity verdict, PDF coordinates, or source-edit integration
 is included. The shared RC09 contract review still gates integration even though
 local TEI extraction does not need a network resolver call.
 
-Offline tests use an honestly labeled excerpt of saved upstream TEI plus synthetic
-fault cases. See the fixture README. They make no HTTP or model calls. The saved
-artifact identifies producer GROBID 0.4.1; it is not evidence of a local 0.9.1
-response. **Live 0.9.1 capture and extraction counts from three approved compiled
-development benchmark PDFs remain unverified.** Docker Desktop was unable to
-start on the implementation machine; no PDFs were downloaded or TeX executed.
-Keep issue 98 open and this stack draft until those live criteria and shared
-contract/API review pass. Base: proposed RC07 parser PR118 at `745ec2b`.
+Offline tests use an unmodified local 0.9.1 response, an explicitly labeled saved
+upstream excerpt, and synthetic fault cases. They make no HTTP or model calls.
+The historical upstream excerpt identifies producer 0.4.1 and remains distinct
+from the new local capture.
+
+On 2026-11-19, the pinned local 0.9.1 service processed three frozen CC-BY
+development PDFs successfully: 59, 56 and 46 references. No production change was
+needed. See [live acceptance](LIVE-ACCEPTANCE.md) for exact versions, hashes,
+container digest, limits, request settings and remaining review gates. The PDFs
+were already compiled by arXiv; no TeX was executed. These counts show successful
+extraction/projection, not accuracy, completeness, citation truth or model quality.
+Keep issue 98 open and this stack draft until shared contract/API and owner review
+pass. Base: proposed RC07 parser PR118, including `d2763a0`.
 
 Primary protocol/container documentation:
 [GROBID REST services](https://github.com/grobidOrg/grobid/blob/0.9.1/doc/Grobid-service.md),

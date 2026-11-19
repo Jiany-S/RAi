@@ -1,1 +1,1 @@
-*.tei.xml -text
+*.tei.xml -text -whitespace
