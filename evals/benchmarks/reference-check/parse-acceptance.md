@@ -1,6 +1,6 @@
 # RC-11 development parser acceptance
 
-Recorded 2026-11-17 against RC-06 builder head `2b18d601a0f279aeddd2b202737aa56df2cea841`.
+Recorded 2026-11-21 against RC-06 builder head `e27e0725f0b330b72f24179784f275b73eaf3b83`.
 All 10 frozen development papers built, all 30 source/view inspections parsed
 without error, and every inspected BibTeX file round-tripped byte-identically.
 The deterministic development build lock also matched a second build.
@@ -80,17 +80,21 @@ Engineering acceptance: PASS. Literal parsing and byte round-trip do not establi
 - `2608.10602` has 80 entries in v0 and 68 in v2 because the latter removes
   unused source files. Each surviving bibliography independently round-trips;
   byte identity is measured against each view's own input, not between views.
-- RC-06's 30-item semantic spot-check remains separate. Codex-assisted triage is
-  provided with this PR, without filling Jad/Amir's human-answer columns. E1
-  nonexistence still needs the remaining index checks; metadata differences alone
-  do not establish truth, and E3/E4 need sentence-support review.
+- RC-06's review was regenerated at this builder head. A disclosed Codex-assisted
+  Amir column was completed independently of Jad's answers and returned on PR
+  #130: 21 provisional yes answers and 9 unsure answers. The unsure cases are
+  rows 2, 4, 5, 9, 11 and all four E1 items. This does not supply independent human
+  expert labels or close that review gate. E1 nonexistence needs the remaining
+  index checks; metadata differences alone do not establish truth, and sentence
+  support needs verification where uncertain. The older PR #134 triage does not
+  apply to the changed citation swaps.
 - Parser/locator and RC-06 dependency review/merge gates remain open. This evidence
   does not approve those PRs or establish model or benchmark quality.
 
 ## Capture provenance
 
 Corpus file SHA-256: `3abbdca68d16ce1be067478371431643434dc549a0319710938569c0248e0965`.
-Development build lock SHA-256: `92c3cf931f942e7549aa65aab5a25833f94b5e5019c80e7afeeebfdfbc7ba248`.
+Development build lock SHA-256: `ff9cc82f235b0a43748b9d4d2284566e6e570fb649eff03fc38e1728ef64af14`.
 Archive hashes below identify the captured bytes, not publisher signatures.
 Five archives came from the prior exact-version cache; five were downloaded from
 official arXiv exact-version source endpoints. Sources, archives, generated views,
