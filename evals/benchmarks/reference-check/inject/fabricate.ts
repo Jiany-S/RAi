@@ -1,8 +1,18 @@
 // E1: a reference that does not exist, built from templates (RC-04).
 // Whether a generated entry happens to resolve in an index is checked when
 // the benchmark is built (RC-06); a resolving entry is regenerated there.
+import {
+  drawName,
+  formatName,
+  keyPart,
+  usable,
+  type NameParts,
+  type Person,
+} from './names.js';
 import type { Rng } from './rng.js';
 
+// Fallback names, used only when the pool of other papers' authors is too
+// small (the test fixtures). Real builds draw names through `names.ts`.
 export const SURNAMES = [
   'Abara',
   'Belmonte',
@@ -149,8 +159,31 @@ const normalize = (title: string) =>
     .trim();
 
 /**
+ * `count` authors with different family and given names, or null without
+ * enough parts.
+ */
+function syntheticAuthors(
+  rng: Rng,
+  names: NameParts | undefined,
+  count: number,
+): Person[] | null {
+  if (!usable(names)) return null;
+  const people: Person[] = [];
+  for (let attempt = 0; people.length < count && attempt < 50; attempt++) {
+    const person = drawName(rng, names, {
+      authors: people.map((p) => formatName(p, true)).join(' and '),
+    });
+    if (!person) return null;
+    if (!people.some((p) => p.given === person.given)) people.push(person);
+  }
+  return people.length === count ? people : null;
+}
+
+/**
  * One fabricated entry. `taken` lists keys that must not be reused and
  * `titles` lists real titles (any case) the invented title must not equal.
+ * Authors are built from `names` (other papers' authors) when it has enough
+ * parts, and from the template lists otherwise.
  */
 export function fabricateEntry(
   rng: Rng,
@@ -159,6 +192,7 @@ export function fabricateEntry(
     titles: ReadonlySet<string>;
     newline: string;
     maxYear: number;
+    names?: NameParts;
   },
 ): FabricatedEntry {
   const known = new Set([...options.titles].map(normalize));
@@ -170,14 +204,25 @@ export function fabricateEntry(
     );
     if (known.has(normalize(title))) continue;
     const surnames = rng.shuffle(SURNAMES).slice(0, rng.between(2, 4));
-    const authors = surnames.map(
-      (surname) => `${surname}, ${rng.pick(GIVEN_NAMES)}`,
-    );
+    const template = surnames.map((family) => ({
+      family,
+      given: rng.pick(GIVEN_NAMES),
+    }));
+    // Real name parts replace the template names when there are enough. They
+    // are drawn from a separate stream, so the year and venue stay the same.
+    const people =
+      syntheticAuthors(
+        rng.fork(`names${attempt}`),
+        options.names,
+        template.length,
+      ) ?? template;
+    const authors = people.map((person) => formatName(person, true));
     const year = rng.between(options.maxYear - 6, options.maxYear - 1);
     const journal = rng.next() < 0.25;
     const venue = journal ? rng.pick(JOURNALS) : rng.pick(CONFERENCES);
     const word = normalize(title).split(' ')[0]!;
-    const base = `${surnames[0]!.toLowerCase()}${year}${word}`;
+    const lead = keyPart(people[0]!.family) || surnames[0]!.toLowerCase();
+    const base = `${lead}${year}${word}`;
     let key = base;
     for (let n = 2; options.taken.has(key); n++) key = `${base}${n}`;
     const lines = [

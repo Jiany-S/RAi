@@ -4,6 +4,7 @@ import type { Entry } from '../../../../src/references/bibtex/index.js';
 import type { BibField } from '../schema.js';
 import { decodeValue, type ValueStyle } from './bibvalue.js';
 import { CONFERENCES, GIVEN_NAMES, JOURNALS, SURNAMES } from './fabricate.js';
+import { drawName, formatName, usable, type NameParts } from './names.js';
 import type { Rng } from './rng.js';
 
 export const E2_KINDS = [
@@ -29,6 +30,8 @@ export interface MutationContext {
   /** Identifier values from other entries, by field. */
   ids: Readonly<Record<'doi' | 'eprint', readonly string[]>>;
   maxYear: number;
+  /** Parts of other papers' author names, for E2-authors (`names.ts`). */
+  names?: NameParts;
 }
 
 export const normalizeText = (value: string) =>
@@ -101,6 +104,36 @@ function surnameSpan(piece: Piece): { start: number; end: number } | null {
   };
 }
 
+/** The authors of an entry, one string each, when the field is a literal. */
+export function peopleOf(entry: Entry): string[] {
+  const authors = simpleField(entry, 'author');
+  return authors ? splitAuthors(authors.value).map((piece) => piece.text) : [];
+}
+
+/**
+ * The family name that replaces the one at `span`: a real-name part when
+ * `names` has enough, else the template name `fresh`. Real parts come from a
+ * separate stream, so the caller's other draws do not move.
+ */
+function newSurname(
+  value: string,
+  piece: Piece,
+  span: { start: number; end: number },
+  fresh: string,
+  rng: Rng,
+  names: NameParts | undefined,
+) {
+  if (!usable(names)) return fresh;
+  const rest = `${value.slice(piece.start, span.start)} ${value.slice(span.end, piece.end)}`;
+  return (
+    drawName(rng.fork('name'), names, {
+      authors: value,
+      given: rest,
+      oneWord: !piece.text.includes(','),
+    })?.family ?? fresh
+  );
+}
+
 /** One plain surname replaced by a listed one that the value does not contain. */
 export function replaceSurname(value: string, rng: Rng): string | null {
   const present = normalizeText(value);
@@ -116,7 +149,11 @@ export function replaceSurname(value: string, rng: Rng): string | null {
   return value.slice(0, span.start) + fresh + value.slice(span.end);
 }
 
-function mutateAuthors(value: string, rng: Rng): string | null {
+function mutateAuthors(
+  value: string,
+  rng: Rng,
+  names?: NameParts,
+): string | null {
   const pieces = splitAuthors(value);
   const people = pieces.filter((piece) => !isOthers(piece));
   if (!people.length) return null;
@@ -140,14 +177,29 @@ function mutateAuthors(value: string, rng: Rng): string | null {
     if (operation === 'add') {
       const after = rng.pick(people);
       const given = rng.pick(GIVEN_NAMES);
-      const author = withComma ? `${fresh}, ${given}` : `${given} ${fresh}`;
+      const person = (usable(names)
+        ? drawName(rng.fork('name'), names, {
+            authors: value,
+            oneWord: !withComma,
+          })
+        : null) ?? { family: fresh, given };
+      const author = formatName(person, withComma);
       return `${value.slice(0, after.end)} and ${author}${value.slice(after.end)}`;
     }
     if (operation === 'replace') {
-      const spans = people.map(surnameSpan).filter((span) => span !== null);
+      const spans = people
+        .map((piece) => ({ piece, span: surnameSpan(piece) }))
+        .filter(
+          (s): s is { piece: Piece; span: { start: number; end: number } } =>
+            s.span !== null,
+        );
       if (!spans.length) continue;
-      const span = rng.pick(spans);
-      return value.slice(0, span.start) + fresh + value.slice(span.end);
+      const { piece, span } = rng.pick(spans);
+      return (
+        value.slice(0, span.start) +
+        newSurname(value, piece, span, fresh, rng, names) +
+        value.slice(span.end)
+      );
     }
   }
   return null;
@@ -272,7 +324,9 @@ export function mutate(
   };
   switch (kind) {
     case 'E2-authors':
-      return attempt('author', (value) => mutateAuthors(value, rng));
+      return attempt('author', (value) =>
+        mutateAuthors(value, rng, context.names),
+      );
     case 'E2-year':
       return attempt('year', (value) =>
         mutateYear(value, rng, context.maxYear),
