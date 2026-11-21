@@ -48,6 +48,11 @@ No edit uses a regular expression over the sources.
 - A swapped DOI or arXiv ID comes from another paper, is used once, and is never
   one the paper already holds. No identifier ends up on two entries.
 - An E1 or E4 key goes before or after its host key, by the seed.
+- Author names for E1 and for an added or replaced E2 author are a family name
+  of one author in the pool and a given name of another (`names.ts`), never a
+  real full name from the pool or the paper and never a surname the entry
+  already has. The fixed lists in `fabricate.ts` are only the fallback for a
+  pool with fewer than 20 plain family or given names.
 - A venue is replaced only by a listed venue that shares no content word or
   short name with the original, so "CVPR" never becomes the long CVPR name.
 - Entries with a duplicate key or field, a macro or concatenated value in the

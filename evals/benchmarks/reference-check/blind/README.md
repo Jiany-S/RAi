@@ -27,6 +27,11 @@ indent, braces around each literal value on one line, and a fixed field order
 would otherwise stand out by their formatting. Macros and concatenations keep
 their expression.
 
+B3 takes its new surnames from the `names` option: family names of other papers'
+authors (`poolNames` of the injection pool), never one the entry already has and
+never one that makes a real full name. Without it, or with too few parts, the
+template list in `inject/fabricate.ts` is used.
+
 B4 runs first because comments hold old keys, old titles and other author blocks.
 B1 runs last so earlier steps still see readable keys.
 
