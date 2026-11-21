@@ -1,0 +1,139 @@
+# Reference Checker scorer (RC-20)
+
+Scores `SystemVerdicts` files against `GoldManifest` files (both defined in
+`../schema.ts`). Everything in this folder is pure and deterministic; file
+reading lives in `evals/runners/reference-check.ts`.
+
+```
+pnpm exec tsx evals/baselines/reference-check/sanity.ts --gold .tools/reference-check/benchmark --view V2 --out .tools/reference-check/runs
+pnpm exec tsx evals/runners/reference-check.ts --gold .tools/reference-check/benchmark --runs .tools/reference-check/runs \
+  --view V2 --split development --reference oracle [--seed 20261115] [--json out.json]
+```
+
+Layout: gold at `<gold>/<paperId>/gold/<view>.json` (`v0.json`, `v2.json`);
+verdicts at `<runs>/<system>/<paperId>/<VIEW>/run-<n>.json`. `--split`
+defaults to `development`; only gold of papers in that split of
+`corpus.json` is read.
+
+| File                              | Contents                                           |
+| --------------------------------- | -------------------------------------------------- |
+| `match.ts`                        | Gold item to verdict matching, `ScoredItem`        |
+| `repair.ts`                       | Field normalisation and repair comparison          |
+| `metrics.ts`                      | Recall, false alarms, sweep, cost, agreement, leak |
+| `bootstrap.ts`                    | Seeded generator and paired bootstrap              |
+| `summary.ts`                      | Builds the report from validated files             |
+| `report.ts`                       | Markdown tables                                    |
+| `../../../metrics/calibration.ts` | ECE (15 bins) and Brier                            |
+
+## Labels
+
+The right label per gold kind: E1 `fabricated`, E2-\* `wrong-metadata`, E3
+`misplaced`, E4 `irrelevant`. `ok`, `unresolved` and `skipped` are not
+flagged. Errors are E1, E2-\*, E3, E4. Controls are `control` and
+`hard-control`. `repair-target` items are neither: they count only for
+repair accuracy, coverage and agreement.
+
+## Matching
+
+1. **Entry-level items** (every kind except E3) use the verdicts with the same
+   `citeKey`: the entry-level verdict (no location) if there is one, else the
+   one with the highest probability (null ranks below every number; ties keep
+   file order).
+2. **E3 items** use only verdicts with the same `citeKey` and a location in the
+   same file on the same line as the gold location. The LaTeX locator
+   (`src/references/latex`) is not on `main`, so the position of the enclosing
+   cite command cannot be computed; same file and line is accepted instead,
+   which includes the exact key position. Among several such verdicts:
+   `misplaced` first, then the exact column, then the highest probability. An
+   entry-level verdict never counts for E3, and neither does a verdict on
+   another line. A cite command broken across lines is therefore only matched
+   on the line that holds the key.
+3. Verdicts whose `citeKey` is in no gold item are counted as
+   `unmatchedVerdicts` and otherwise ignored.
+4. **Flagged at threshold t**: the deciding verdict's label is flagged and its
+   probability is null or at least t. Headline numbers use no threshold
+   (t = 0). A null probability is flagged at every threshold.
+
+## Metrics
+
+- **Recall** per kind (E1, each E2 sub-type, E2 overall, E3, E4, all errors):
+  share of items flagged with the right label. **Any-flag recall**: flagged
+  with any label (for E3 still only at the item's location). A group without
+  items is n/a.
+- **False-alarm rate**: share of `control` items flagged with any label;
+  `hard-control` alone and controls plus hard-controls are reported beside it.
+- **False alarm at fixed recall** (primary): candidate thresholds are the
+  distinct probabilities of flagged items plus +infinity (only probability-free
+  verdicts flagged). Among thresholds whose all-error right-label recall is at
+  least R, the one with the lowest control false-alarm rate is taken (ties: the
+  higher recall, then the higher threshold). R is the all-error right-label
+  recall of `--reference` when given, else 0.5. "not reachable" when no
+  threshold reaches R; with several runs it is reported only if every run
+  reaches R.
+- **Repair accuracy** per kind for E1, E2-\*, E3, E4 and repair targets;
+  "all" pools all of those. The deciding verdict's `proposedFix` must be
+  `remove` (E1, E4), `replace-key` with the gold key (E3), or `restore-fields`
+  where every gold field is present and equal after normalisation (E2-\*,
+  repair targets). A gold field that is null needs a null in the proposal;
+  extra proposed fields are ignored. Denominator: every item of the kind, so a
+  missing fix is wrong. Also reported among flagged items only.
+- **Normalisation**: TeX accent commands are removed keeping the base letter
+  (`{\'i}`, `\'{i}`, `\'i`, `{\v{c}}`, `\c c`, dotless `\i`), precomposed
+  Unicode accents are folded the same way, outer braces are stripped (only
+  when the opening brace closes at the end), whitespace is collapsed and
+  trimmed, and case is lowered. Inner braces such as `{BERT}` are kept.
+  `author` values are split on " and " and compared name by name, in order.
+- **Coverage**: share of all gold items (errors, controls, repair targets)
+  whose deciding verdict has a label other than `unresolved` or `skipped`. An
+  E3 item with no verdict at its location falls back to the key's verdict
+  chosen by rule 1 for coverage and calibration (never for recall or repair).
+- **Calibration**: ECE (15 equal-width bins, probability 1 in the last bin)
+  and Brier over error and control items whose verdict (as for coverage) has a
+  non-null probability; the target is 1 for errors and 0 for controls. The
+  probability is read as the chance the reference is wrong, whatever the label
+  (an `ok` verdict with probability 0 says "certainly fine"). n is reported.
+- **Cost** per paper over every verdict file: mean and median usd and seconds,
+  token totals. One null makes that value "unknown"; it is never read as 0.
+- **Run-to-run agreement**: for papers with two or more runs, the share of
+  items (all kinds) whose flagged decision is the same in every run, and the
+  mean over run pairs of Cohen's kappa (items pooled across papers per pair).
+  Kappa is n/a when chance agreement is 1. n/a with one run.
+- **Leak rate**: share of verdict files whose `usage.fetchedUrls` contains
+  `arxiv.org/abs/<id>` or `arxiv.org/pdf/<id>` (not followed by a digit), or
+  the bare ID (not preceded by a digit or dot) followed by `v<n>` or the end of
+  the string, ignoring case. Fixture IDs never leak.
+- **Paired bootstrap** (with `--reference`): for each other system and each of
+  all-error recall, control false-alarm rate and overall repair accuracy,
+  papers seen by both systems are resampled with replacement (10,000
+  resamples, seed 20261115 by default, mulberry32). Items are pooled across the
+  sampled papers; with several runs a paper contributes its run-averaged
+  counts. The 95% interval is the 2.5 and 97.5 percentiles (linear
+  interpolation) of system minus reference.
+
+## Pooling and validation
+
+Headline numbers pool items across papers within one run number, then average
+the per-run values over run numbers; the table shows the run count. Every gold
+file is checked with `goldManifestSchema` and every verdict file with
+`systemVerdictsSchema`. A file that fails, a verdict file whose system, paper,
+view or run disagrees with its path, a paper version that differs from gold,
+a verdict directory with no gold, and a paper outside the requested split are
+all listed under Issues and skipped.
+
+## Sanity systems
+
+`evals/baselines/reference-check/sanity.ts` writes four systems for every
+gold key (keys from the gold items; sources are not parsed):
+
+- `always-ok`: every key `ok`, probability 0.
+- `always-flag`: every key flagged, probability 1, no location, no fix, with
+  the label most common among the paper's entry-level error items
+  (`wrong-metadata` on a tie).
+- `oracle`: from gold. Errors get the right label, probability 1 and the gold
+  repair; E3 is a `misplaced` verdict at the gold location. Controls are `ok`
+  with probability 0. Repair targets are `wrong-metadata` with the gold repair
+  (an `ok` verdict may not carry a fix).
+- `random`: each key flagged with probability 0.15 with a label drawn from
+  `fabricated`, `wrong-metadata`, `irrelevant` (it knows no locations, so it
+  never says `misplaced`); every verdict has probability 0.15. Runs 1 to 3 use
+  different seeds derived from paper, view and run.
