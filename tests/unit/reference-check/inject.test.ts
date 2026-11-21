@@ -9,13 +9,18 @@ import {
   poolFrom,
   readSources,
 } from '../../../evals/benchmarks/reference-check/inject/cli.js';
-import { fabricateEntry } from '../../../evals/benchmarks/reference-check/inject/fabricate.js';
+import {
+  GIVEN_NAMES,
+  SURNAMES,
+  fabricateEntry,
+} from '../../../evals/benchmarks/reference-check/inject/fabricate.js';
 import {
   DEFAULT_LIMITS,
   ERROR_FAMILIES,
   ERROR_MIX,
   allocate,
   injectPaper,
+  poolNames,
   type InjectOptions,
 } from '../../../evals/benchmarks/reference-check/inject/index.js';
 import {
@@ -23,6 +28,12 @@ import {
   otherVenue,
   splitAuthors,
 } from '../../../evals/benchmarks/reference-check/inject/metadata.js';
+import {
+  collectNames,
+  foldName,
+  parsePerson,
+  usable,
+} from '../../../evals/benchmarks/reference-check/inject/names.js';
 import { createRng } from '../../../evals/benchmarks/reference-check/inject/rng.js';
 import {
   contentWords,
@@ -841,6 +852,258 @@ describe('field values', () => {
       const year = Number(/year = \{(\d{4})\}/.exec(made.source)![1]);
       expect(year).toBeGreaterThanOrEqual(2020);
       expect(year).toBeLessThanOrEqual(2025);
+    }
+  });
+});
+
+// Authors of other papers, in the forms bibliographies use. None is a
+// template name.
+const PEOPLE = [
+  ['Maria', 'Fernandes'],
+  ['Haruto', 'Sato'],
+  ['Amara', 'Nwosu'],
+  ['Lukas', 'Becker'],
+  ['Sofia', 'Romano'],
+  ['Arjun', 'Mehta'],
+  ['Chloe', 'Martin'],
+  ['Mateo', 'Silva'],
+  ['Leila', 'Haddad'],
+  ['Oskar', 'Nilsson'],
+  ['Priya', 'Raman'],
+  ['Daniel', 'Cohen'],
+  ['Yuki', 'Mori'],
+  ['Kwame', 'Osei'],
+  ['Petra', 'Novak'],
+  ['Julien', 'Lambert'],
+  ['Simran', 'Kaur'],
+  ['Anna', 'Weber'],
+  ['Diego', 'Ortiz'],
+  ['Lin', 'Chen'],
+  ['Jisoo', 'Park'],
+  ['Daria', 'Ivanova'],
+  ['Camille', 'Moreau'],
+  ['Felix', 'Schmidt'],
+  ['Marco', 'Rossi'],
+  ['Omar', 'Ahmed'],
+  ['Minjun', 'Kim'],
+  ['Louis', 'Dubois'],
+  ['Beatriz', 'Costa'],
+  ['Ida', 'Hansen'],
+  ['Marta', 'Kowalczyk'],
+  ['Bence', 'Horvath'],
+  ['Andrei', 'Popescu'],
+  ['Jakob', 'Müller'],
+  ['Siobhan', "O'Connor"],
+  ['Ana', 'García-López'],
+  ['Ren', 'Tanaka'],
+  ['Eszter', 'Varga'],
+  ['Olivia', 'Wright'],
+  ['Hannah', 'Fischer'],
+  ['Emre', 'Yilmaz'],
+  ['Elsa', 'Andersson'],
+  ['Pieter', 'van der Berg'],
+] as const;
+// Names that give no parts: TeX, initials, an organisation, "others".
+const UNUSABLE = ['M{\\"u}ller, Karl', 'Ng, A. Y.', '{OpenAI}', 'others'];
+
+/** 40 entries from one other paper, with varied author lists. */
+function namedPool(plain = false) {
+  return Array.from({ length: 40 }, (_, i) => {
+    const people = Array.from({ length: 1 + (i % 4) }, (_, k) => {
+      const [given, family] = PEOPLE[(i * 7 + k * 11) % PEOPLE.length]!;
+      return i % 3 === 1 ? `${given} ${family}` : `${family}, ${given}`;
+    });
+    if (i % 5 === 2) people.push(UNUSABLE[i % UNUSABLE.length]!);
+    const author = plain ? 'Vale, Di' : people.join(' and ');
+    return {
+      paperId: '2608.00001',
+      key: `named${i}`,
+      source: `@article{named${i},\n  title = {Separate Result ${i}},\n  author = {${author}},\n  journal = {Journal of Other Things},\n  year = {2016},\n  doi = {10.4000/named.${i}}\n}`,
+    };
+  });
+}
+/** The synthetic paper, with "Given Family" author fields when asked. */
+function namedPaper(withComma: boolean) {
+  const sources = syntheticPaper(40);
+  return withComma
+    ? sources
+    : {
+        ...sources,
+        'refs.bib': sources['refs.bib']!.split(
+          'Stone, Ada and Rivers, Ben and Hill, Cy',
+        ).join('Ada Stone and Ben Rivers and Cy Hill'),
+      };
+}
+const realNames = new Set(
+  PEOPLE.map(([given, family]) => foldName(`${given} ${family}`)),
+);
+const templateFamilies = new Set<string>(SURNAMES);
+const templateGivens = new Set<string>(GIVEN_NAMES);
+
+/** Names an E2-authors item added or put in, as author strings. */
+function newPeople(item: GoldItem) {
+  const before = splitAuthors(item.original!).map((p) => p.text.trim());
+  return splitAuthors(item.injected!)
+    .map((p) => p.text.trim())
+    .filter((text) => !before.includes(text));
+}
+
+describe('synthetic author names', () => {
+  it('parses author forms and keeps only plain parts, sorted', () => {
+    expect(parsePerson('van der Berg, Pieter')).toEqual({
+      family: 'van der Berg',
+      given: 'Pieter',
+    });
+    expect(parsePerson('Pieter van der Berg')).toEqual({
+      family: 'van der Berg',
+      given: 'Pieter',
+    });
+    expect(parsePerson('Ada Stone')).toEqual({ family: 'Stone', given: 'Ada' });
+    expect(parsePerson('{Google DeepMind}')).toBeNull();
+    expect(parsePerson('others')).toBeNull();
+    const people = [
+      'Rossi, Marco',
+      'Anna Weber',
+      'M{\\"u}ller, Karl',
+      'Ng, A. Y.',
+      'Smith, Jr, John',
+      'Meta AI',
+      'Gemini Team',
+      'Ana García-López',
+    ];
+    const parts = collectNames(people);
+    expect(parts.families).toEqual(['García-López', 'Rossi', 'Weber']);
+    expect(parts.givens).toEqual(['Ana', 'Anna', 'Marco']);
+    expect(parts.real.has('karl muller')).toBe(true);
+    expect(parts.real.has('john smith')).toBe(true);
+    expect(collectNames([...people].reverse())).toEqual(parts);
+    expect(usable(parts)).toBe(false);
+    expect(usable(poolNames(namedPool()))).toBe(true);
+  });
+
+  for (const withComma of [true, false])
+    it(`builds E1 and E2-authors names from other papers (${withComma ? 'Family, Given' : 'Given Family'})`, () => {
+      const operations = new Set<string>();
+      let e1 = 0;
+      for (let seed = 0; seed < 25; seed++) {
+        const result = injectPaper(namedPaper(withComma), {
+          ...syntheticOptions(seed),
+          pool: namedPool(),
+        });
+        if (!result.ok) throw new Error(result.error.code);
+        const names: { text: string; comma: boolean }[] = [];
+        for (const item of result.manifest.items) {
+          if (item.kind === 'E1') {
+            e1++;
+            const author = /author = \{(.*)\},/.exec(item.injected!)![1]!;
+            for (const piece of splitAuthors(author))
+              names.push({ text: piece.text, comma: true });
+          }
+          if (item.kind === 'E2-authors') {
+            const added = newPeople(item);
+            const count = (text: string) => splitAuthors(text).length;
+            const change = count(item.injected!) - count(item.original!);
+            operations.add(
+              change > 0 ? 'add' : change < 0 ? 'drop' : 'replace',
+            );
+            for (const text of added) names.push({ text, comma: withComma });
+          }
+        }
+        for (const { text, comma } of names) {
+          const person = parsePerson(text)!;
+          expect(text).not.toMatch(/[\\{}0-9]/);
+          expect(text.includes(',')).toBe(comma);
+          expect(templateFamilies.has(person.family)).toBe(false);
+          expect(templateGivens.has(person.given)).toBe(false);
+          expect(
+            realNames.has(foldName(`${person.given} ${person.family}`)),
+          ).toBe(false);
+        }
+      }
+      expect(e1).toBeGreaterThan(20);
+      expect(operations).toEqual(new Set(['add', 'drop', 'replace']));
+    });
+
+  it('falls back to the template names without a pool or with a small one', async () => {
+    const fixture = await load('paper-a');
+    const families: string[] = [];
+    for (let seed = 0; seed < 10; seed++) {
+      const runs = [
+        // One pool author: too few parts.
+        injectPaper(syntheticPaper(40), syntheticOptions(seed)),
+        injectPaper(syntheticPaper(40), {
+          ...syntheticOptions(seed),
+          pool: [],
+        }),
+        injectPaper(fixture, {
+          paper: { id: 'fixture-paper-a', version: 1 },
+          seed,
+          limits: small,
+        }),
+      ];
+      for (const result of runs) {
+        if (!result.ok) throw new Error(result.error.code);
+        for (const item of result.manifest.items) {
+          if (item.kind === 'E1') {
+            const author = /author = \{(.*)\},/.exec(item.injected!)![1]!;
+            for (const piece of splitAuthors(author))
+              families.push(parsePerson(piece.text)!.family);
+          }
+          if (item.kind === 'E2-authors')
+            for (const text of newPeople(item))
+              families.push(parsePerson(text)!.family);
+        }
+      }
+    }
+    expect(families.length).toBeGreaterThan(30);
+    for (const family of families)
+      expect(templateFamilies.has(family)).toBe(true);
+  });
+
+  it('changes only the name strings, and the same seed gives the same bytes', () => {
+    for (let seed = 0; seed < 10; seed++) {
+      const named = injectPaper(syntheticPaper(40), {
+        ...syntheticOptions(seed),
+        pool: namedPool(),
+      });
+      const again = injectPaper(syntheticPaper(40), {
+        ...syntheticOptions(seed),
+        pool: namedPool(),
+      });
+      const template = injectPaper(syntheticPaper(40), {
+        ...syntheticOptions(seed),
+        pool: namedPool(true),
+      });
+      if (!named.ok || !again.ok || !template.ok) throw new Error('inject');
+      expect(JSON.stringify(again)).toBe(JSON.stringify(named));
+      // Same sites, entries and kinds; E1 keys start with the new surname.
+      const shape = (items: readonly GoldItem[]) =>
+        items.map((item) =>
+          [
+            item.id,
+            item.kind,
+            item.location.file,
+            item.location.line,
+            item.kind === 'E1' ? '' : item.citeKey,
+            item.kind.startsWith('E2') && item.kind !== 'E2-authors'
+              ? item.injected
+              : '',
+          ].join(' '),
+        );
+      expect(shape(named.manifest.items)).toEqual(
+        shape(template.manifest.items),
+      );
+      const titles = (items: readonly GoldItem[]) =>
+        items
+          .filter((item) => item.kind === 'E1')
+          .map((item) =>
+            item
+              .injected!.replace(/author = \{.*\},/, '')
+              .replace(/\{\w+,/, ''),
+          );
+      expect(titles(named.manifest.items)).toEqual(
+        titles(template.manifest.items),
+      );
     }
   });
 });
