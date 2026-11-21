@@ -18,7 +18,14 @@ import {
   type BuildPaper,
   type BuiltPaper,
 } from '../../../evals/benchmarks/reference-check/build.js';
-import { readSources } from '../../../evals/benchmarks/reference-check/inject/cli.js';
+import {
+  poolFrom,
+  readSources,
+} from '../../../evals/benchmarks/reference-check/inject/cli.js';
+import { SURNAMES } from '../../../evals/benchmarks/reference-check/inject/fabricate.js';
+import { poolNames } from '../../../evals/benchmarks/reference-check/inject/index.js';
+import { splitAuthors } from '../../../evals/benchmarks/reference-check/inject/metadata.js';
+import { parsePerson } from '../../../evals/benchmarks/reference-check/inject/names.js';
 import { goldManifestSchema } from '../../../evals/benchmarks/reference-check/schema.js';
 
 const fixtures = join(import.meta.dirname, 'fixtures');
@@ -106,6 +113,47 @@ describe('building a split', () => {
       expect(e4.length).toBeGreaterThan(0);
       for (const item of e4) expect(item.note).toContain(`From ${other},`);
     }
+  });
+
+  it("takes injected and scrambled surnames from the other paper's authors", async () => {
+    const { results } = await build();
+    let checked = 0;
+    for (const paper of built(results)) {
+      const other = paper.id === 'fixture-paper-a' ? 'paper-b' : 'paper-a';
+      const { families } = poolNames(
+        poolFrom(`fixture-${other}`, await readSources(join(fixtures, other))),
+      );
+      const surnames: string[] = [];
+      for (const item of paper.v2.manifest.items) {
+        if (item.kind === 'E1') {
+          const author = /author = \{(.*)\},/.exec(item.injected!)![1]!;
+          surnames.push(
+            ...splitAuthors(author).map((p) => parsePerson(p.text)!.family),
+          );
+        }
+        if (
+          item.kind === 'repair-target' &&
+          item.goldRepair.action === 'restore-fields' &&
+          item.goldRepair.fields.author
+        ) {
+          const now = JSON.parse(item.injected!) as { author: string };
+          const was = splitAuthors(item.goldRepair.fields.author).map((p) =>
+            p.text.trim(),
+          );
+          const changed = splitAuthors(now.author)
+            .map((p) => p.text.trim())
+            .filter((text, i) => text !== was[i]);
+          expect(changed).toHaveLength(1);
+          surnames.push(parsePerson(changed[0]!)!.family);
+        }
+      }
+      for (const family of surnames) {
+        checked++;
+        expect(families).toContain(family);
+        expect(SURNAMES).not.toContain(family);
+      }
+    }
+    expect(checked).toBeGreaterThan(4);
   });
 
   it('reports a failing paper and still builds the others', async () => {
