@@ -34,6 +34,7 @@ import {
   type Mutation,
 } from './metadata.js';
 import { createRng, type Rng } from './rng.js';
+import { contentWords, sharesWord } from './topic.js';
 
 export const ERROR_FAMILIES = ['E1', 'E2', 'E3', 'E4'] as const;
 export type ErrorFamily = (typeof ERROR_FAMILIES)[number];
@@ -155,6 +156,14 @@ function sentenceId(project: Project, citation: Citation) {
   return `${citation.file}\n${squash(
     citation.sentence.replace(CITATION_MARKER, () => squash(command)),
   )}`;
+}
+
+/** Start offsets of the chapter, section and subsection headings of a file. */
+function headingOffsets(text: string) {
+  // Reads only; no edit is made through this expression.
+  return [
+    ...text.matchAll(/\\(?:chapter|section|subsection)(?![A-Za-z])\*?/g),
+  ].map((match) => match.index);
 }
 
 function run(
@@ -329,8 +338,28 @@ function run(
       );
 
   // E3: one citation now points at another entry of the same bibliography.
+  // The entry swapped in must be off-topic: a literal title that shares no
+  // content word with the sentence or with the displaced entry's title.
   const e3Rng = rng.fork('E3');
   const e3Sites = freeSites(e3Rng);
+  const titleWords = new Map<string, string[] | null>();
+  const wordsOf = (key: string) => {
+    if (!titleWords.has(key)) {
+      const title = simpleField(entryOf(key)!, 'title');
+      titleWords.set(key, title ? contentWords(title.value) : null);
+    }
+    return titleWords.get(key)!;
+  };
+  const headings = new Map<string, number[]>();
+  const sectionOf = (citation: Citation) => {
+    const { file } = citation;
+    if (!headings.has(file))
+      headings.set(file, headingOffsets(original.sources[file]!));
+    const before = headings
+      .get(file)!
+      .filter((at) => at < citation.commandSpan.start);
+    return `${file}\n${before.at(-1) ?? -1}`;
+  };
   const placeE3 = () => {
     for (const site of e3Sites) {
       const { citation } = site;
@@ -356,15 +385,28 @@ function run(
           )
           .map((s) => s.citation.key),
       );
+      const avoid = [
+        ...contentWords(citation.sentence.split(CITATION_MARKER).join(' ')),
+        ...(wordsOf(citation.key) ?? []),
+      ];
       const candidates = e3Rng
         .fork(`${citation.file}:${citation.keySpan.start}`)
         .shuffle(citedKeys)
-        .filter(
-          (key) =>
-            !usedEntries.has(key) && !inSentence.has(key) && eligible(key),
-        );
+        .filter((key) => {
+          if (usedEntries.has(key) || inSentence.has(key) || !eligible(key))
+            return false;
+          const words = wordsOf(key);
+          return words !== null && !sharesWord(words, avoid);
+        });
+      // Prefer an entry cited only in other sections, then one not cited
+      // within ten lines.
+      const section = sectionOf(citation);
       const replacement =
-        candidates.find((key) => !near.has(key)) ?? candidates[0];
+        candidates.find((key) =>
+          citing.get(key)!.every((s) => sectionOf(s.citation) !== section),
+        ) ??
+        candidates.find((key) => !near.has(key)) ??
+        candidates[0];
       if (!replacement) continue;
       plans.push({ family: 'E3', site, replacement });
       usedSentences.add(site.sentence);

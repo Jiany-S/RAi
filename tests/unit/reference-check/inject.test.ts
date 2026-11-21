@@ -25,6 +25,10 @@ import {
 } from '../../../evals/benchmarks/reference-check/inject/metadata.js';
 import { createRng } from '../../../evals/benchmarks/reference-check/inject/rng.js';
 import {
+  contentWords,
+  sharesWord,
+} from '../../../evals/benchmarks/reference-check/inject/topic.js';
+import {
   goldManifestSchema,
   type GoldItem,
 } from '../../../evals/benchmarks/reference-check/schema.js';
@@ -58,13 +62,16 @@ async function fixtureRun(paper: 'paper-a' | 'paper-b', seed: number) {
   return { sources, options, ...result };
 }
 
-/** A paper with one citing sentence per line and `entries` cited entries. */
+/**
+ * A paper with one citing sentence per line and `entries` cited entries. Each
+ * title has words of its own, so every entry is off-topic for E3 elsewhere.
+ */
 function syntheticPaper(entries: number, newline = '\n') {
   const pad = (n: number) => String(n).padStart(2, '0');
   const bib = Array.from({ length: entries }, (_, i) =>
     [
       `@inproceedings{ref${pad(i + 1)},`,
-      `  title = {Study Number ${i + 1} of Things},`,
+      `  title = {On Quartz${pad(i + 1)} and Basalt${pad(i + 1)}},`,
       `  author = {Stone, Ada and Rivers, Ben and Hill, Cy},`,
       `  booktitle = {Proceedings of the Workshop on Things},`,
       `  year = ${2000 + (i % 20)},`,
@@ -88,6 +95,52 @@ function syntheticPaper(entries: number, newline = '\n') {
   ].join(newline);
   return { 'main.tex': tex, 'refs.bib': bib };
 }
+const LANDFORMS =
+  'glacier volcano coral desert tundra prairie canyon delta estuary fjord geyser lagoon marsh mesa moraine plateau reef savanna steppe swamp taiga valley wetland atoll basalt granite quartz marble slate shale pumice obsidian jasper garnet topaz amber opal beryl cobalt nickel'.split(
+    ' ',
+  );
+/**
+ * 40 entries in two sections. Entry i is titled after landforms i and i+1, so
+ * neighbours share a word, and sentence i names landform i+20. With `shared`,
+ * every title and every sentence also mention glaciers.
+ */
+function topicPaper(shared = false) {
+  const n = LANDFORMS.length;
+  const pad = (i: number) => String(i).padStart(2, '0');
+  const word = (i: number) => LANDFORMS[i % n]!;
+  const cap = (w: string) => w[0]!.toUpperCase() + w.slice(1);
+  const bib = LANDFORMS.map((_, i) =>
+    [
+      `@article{k${pad(i)},`,
+      `  title = {${shared ? 'Glaciers near ' : ''}${cap(word(i))} and the {${cap(word(i + 1))}}},`,
+      `  author = {Stone, Ada},`,
+      `  journal = {Journal of Places},`,
+      `  year = {2010},`,
+      `  doi = {10.3000/places.${i}}`,
+      `}`,
+      '',
+    ].join('\n'),
+  ).join('\n');
+  const body = LANDFORMS.map(
+    (_, i) =>
+      `Results on the ${word(i + 20)}${shared ? ' glacier' : ''} hold for case ${i + 1}~\\cite{k${pad(i)}} and elsewhere~\\citep{k${pad((i + 7) % n)}}.`,
+  );
+  const tex = [
+    '\\documentclass{article}',
+    '\\begin{document}',
+    '\\section{First}',
+    ...body.slice(0, n / 2),
+    '\\section*{Second}',
+    ...body.slice(n / 2),
+    '\\bibliography{refs}',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  return { 'main.tex': tex, 'refs.bib': bib };
+}
+const titleOf = (bib: string, key: string) =>
+  new RegExp(`@article\\{${key},\\n  title = \\{(.*)\\},\\n`).exec(bib)![1]!;
+
 const syntheticPool = Array.from({ length: 12 }, (_, i) => ({
   paperId: '2608.00001',
   key: `other${i}`,
@@ -430,6 +483,96 @@ describe('limits on a paper of realistic size', () => {
         'control',
       ].sort(),
     );
+  });
+});
+
+describe('E3 swaps in only off-topic entries', () => {
+  it('reads content words without stop words, short words, numbers or TeX', () => {
+    expect(
+      contentWords(
+        'Using Deep Learning for the {BERT} Model of \\emph{Transformers} in 2019',
+      ),
+    ).toEqual(['bert', 'transformer']);
+    expect(contentWords('GLACIER Flow, glacier FLOW')).toEqual(
+      contentWords('glacier flow'),
+    );
+    expect(contentWords('glacier flow')).toEqual(['flow', 'glacier']);
+    expect(
+      contentWords('J{\\"u}rgen and {\\\'E}cole~\\cite{x} [CITATION]'),
+    ).toEqual(['citation', 'ecole', 'jurgen']);
+    expect(
+      contentWords('An Approach via the Networks of a Large Language'),
+    ).toEqual([]);
+    expect(sharesWord(['coral', 'reef'], ['reef'])).toBe(true);
+    expect(sharesWord(['coral'], ['glacier', 'reefs'])).toBe(false);
+  });
+
+  it('never swaps in an entry that shares a word with the sentence or the displaced title', () => {
+    const paper = topicPaper();
+    const lines = paper['main.tex'].split('\n');
+    const sectionOf = (line: number) =>
+      line > lines.indexOf('\\section*{Second}') ? 2 : 1;
+    let swaps = 0;
+    for (let seed = 0; seed < 25; seed++) {
+      const result = injectPaper(paper, syntheticOptions(seed));
+      if (!result.ok) throw new Error(result.error.code);
+      expect(result.report.shortfall.E3).toBe(0);
+      for (const item of result.manifest.items) {
+        if (item.goldRepair.action !== 'replace-key') continue;
+        swaps++;
+        const swapped = contentWords(titleOf(paper['refs.bib'], item.citeKey));
+        const displaced = contentWords(
+          titleOf(paper['refs.bib'], item.goldRepair.key),
+        );
+        const sentence = contentWords(lines[item.location.line - 1]!);
+        expect(swapped.length).toBeGreaterThan(0);
+        expect(sharesWord(swapped, displaced)).toBe(false);
+        expect(sharesWord(swapped, sentence)).toBe(false);
+        // Every entry has an off-topic candidate cited only in the other
+        // section, so that preference always applies here.
+        lines.forEach((line, index) => {
+          if (line.includes(`{${item.citeKey}}`))
+            expect(sectionOf(index + 1)).not.toBe(
+              sectionOf(item.location.line),
+            );
+        });
+      }
+      expect(repair(result.files, result.manifest.items)['main.tex']).toBe(
+        paper['main.tex'],
+      );
+    }
+    expect(swaps).toBeGreaterThan(25);
+  });
+
+  it('skips E3 rather than relax the rule when every entry is on-topic', () => {
+    const paper = topicPaper(true);
+    for (let seed = 0; seed < 25; seed++) {
+      const result = injectPaper(paper, syntheticOptions(seed));
+      if (!result.ok) throw new Error(result.error.code);
+      const { manifest, report } = result;
+      expect(report.planned.E3).toBeGreaterThan(0);
+      expect(report.injected.E3).toBe(0);
+      expect(report.shortfall.E3).toBe(report.planned.E3);
+      expect(report.shortfall.E1 + report.shortfall.E4).toBe(0);
+      const errors = errorsOf(manifest.items);
+      expect(errors.length).toBeLessThanOrEqual(DEFAULT_LIMITS.maxErrors);
+      expect(report.injected.E2).toBeLessThanOrEqual(8);
+      expect(errors.some((item) => item.kind === 'E3')).toBe(false);
+      const texLines = result.files['main.tex']!.split('\n');
+      const used: number[] = [];
+      for (const item of errors)
+        if (item.kind.startsWith('E2'))
+          texLines.forEach((line, index) => {
+            if (line.includes(`{${item.citeKey}}`)) used.push(index + 1);
+          });
+        else used.push(item.location.line);
+      expect(new Set(used).size).toBe(used.length);
+      const keys = errors.map((item) => item.citeKey);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(repair(result.files, manifest.items)['main.tex']).toBe(
+        paper['main.tex'],
+      );
+    }
   });
 });
 

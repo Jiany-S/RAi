@@ -40,6 +40,10 @@ No edit uses a regular expression over the sources.
   entry, so this caps E2. E1 and E4 add entries and E3 changes one citation.
 - One error per sentence. An E2 error blocks every sentence that cites its entry.
 - One error per entry. Both keys of an E3 swap count as involved.
+- E3 swaps in only an off-topic entry: one with a literal title that shares no
+  content word (`topic.ts`) with the sentence or with the displaced entry's
+  title, preferring one cited only in other sections. A site with no off-topic
+  entry is skipped and the shortfall reports it.
 - A year shifts by 2 to 5, never by 1, and never past 2026.
 - A swapped DOI or arXiv ID comes from another paper, is used once, and is never
   one the paper already holds. No identifier ends up on two entries.
