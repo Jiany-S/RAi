@@ -134,19 +134,33 @@ function newSurname(
   );
 }
 
-/** One plain surname replaced by a listed one that the value does not contain. */
-export function replaceSurname(value: string, rng: Rng): string | null {
+/**
+ * One plain surname replaced by one the value does not contain: a family name
+ * from `names` when it has enough parts, else one from the template list.
+ */
+export function replaceSurname(
+  value: string,
+  rng: Rng,
+  names?: NameParts,
+): string | null {
   const present = normalizeText(value);
   const fresh = rng
     .shuffle(SURNAMES)
     .find((name) => !present.includes(name.toLowerCase()));
   const spans = splitAuthors(value)
     .filter((piece) => !isOthers(piece))
-    .map(surnameSpan)
-    .filter((span) => span !== null);
+    .map((piece) => ({ piece, span: surnameSpan(piece) }))
+    .filter(
+      (s): s is { piece: Piece; span: { start: number; end: number } } =>
+        s.span !== null,
+    );
   if (!fresh || !spans.length) return null;
-  const span = rng.pick(spans);
-  return value.slice(0, span.start) + fresh + value.slice(span.end);
+  const { piece, span } = rng.pick(spans);
+  return (
+    value.slice(0, span.start) +
+    newSurname(value, piece, span, fresh, rng, names) +
+    value.slice(span.end)
+  );
 }
 
 function mutateAuthors(

@@ -10,7 +10,8 @@ import {
   locate,
   type Project,
 } from '../../../../src/references/latex/index.js';
-import { normalizeText } from '../inject/metadata.js';
+import { normalizeText, peopleOf } from '../inject/metadata.js';
+import { withRealNames, type NameParts } from '../inject/names.js';
 import { createRng } from '../inject/rng.js';
 import {
   GOLD_SCHEMA_VERSION,
@@ -60,6 +61,11 @@ export interface BlindOptions {
   seed: number;
   root?: string;
   limits?: Partial<typeof DEFAULT_BLIND_LIMITS>;
+  /**
+   * Author name parts from other papers (`poolNames` of the injection pool),
+   * for the surnames B3 puts in. Without enough parts, the template list.
+   */
+  names?: NameParts;
 }
 export interface BlindReport {
   deletedFiles: string[];
@@ -281,9 +287,14 @@ function run(
     .map((item) => item.citeKey)
     .sort();
   const seen = new Map<string, number>();
+  const ownPeople: string[] = [];
   for (const document of documents.values())
-    for (const entry of document.allEntries)
+    for (const entry of document.allEntries) {
       seen.set(entry.key, (seen.get(entry.key) ?? 0) + 1);
+      ownPeople.push(...peopleOf(entry));
+    }
+  // A new surname must not make the full name of an author in this paper.
+  const names = options.names && withRealNames(options.names, ownPeople);
   const candidates = rng
     .fork('scramble')
     .shuffle(controls.filter((key) => seen.get(key) === 1));
@@ -296,6 +307,7 @@ function run(
       quota - scrambled.size,
       limits.maxYear,
       rng.fork('scramble'),
+      names,
     );
     documents.set(file, result.document);
     for (const entry of result.scrambled) scrambled.set(entry.key, entry);

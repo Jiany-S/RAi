@@ -7,6 +7,7 @@ import {
 } from '../../../evals/benchmarks/reference-check/blind/identity.js';
 import {
   blindPaper,
+  type BlindOptions,
   type BlindResult,
 } from '../../../evals/benchmarks/reference-check/blind/index.js';
 import {
@@ -24,7 +25,14 @@ import {
   poolFrom,
   readSources,
 } from '../../../evals/benchmarks/reference-check/inject/cli.js';
+import { SURNAMES } from '../../../evals/benchmarks/reference-check/inject/fabricate.js';
 import { injectPaper } from '../../../evals/benchmarks/reference-check/inject/index.js';
+import { splitAuthors } from '../../../evals/benchmarks/reference-check/inject/metadata.js';
+import {
+  collectNames,
+  foldName,
+  parsePerson,
+} from '../../../evals/benchmarks/reference-check/inject/names.js';
 import { createRng } from '../../../evals/benchmarks/reference-check/inject/rng.js';
 import {
   goldManifestSchema,
@@ -43,8 +51,9 @@ function blindOk(
   files: Record<string, string>,
   manifest: GoldManifest,
   seed = 5,
+  options: Partial<BlindOptions> = {},
 ): Blinded {
-  const result = blindPaper(files, manifest, { seed });
+  const result = blindPaper(files, manifest, { ...options, seed });
   if (!result.ok)
     throw new Error(`${result.error.code}: ${result.error.message}`);
   return result;
@@ -661,5 +670,136 @@ describe('keys', () => {
     const document = parse('@misc{a,\n  title = {A}\n}');
     if (!document.ok) throw new Error('parse');
     expect(renameBibliography(document.document, new Map())).toBeNull();
+  });
+});
+
+// Authors of other papers, none of them a template name.
+const OTHER_AUTHORS = [
+  'Fernandes, Maria',
+  'Sato, Haruto',
+  'Nwosu, Amara',
+  'Becker, Lukas',
+  'Romano, Sofia',
+  'Mehta, Arjun',
+  'Martin, Chloe',
+  'Silva, Mateo',
+  'Haddad, Leila',
+  'Nilsson, Oskar',
+  'Raman, Priya',
+  'Cohen, Daniel',
+  'Mori, Yuki',
+  'Osei, Kwame',
+  'Novak, Petra',
+  'Lambert, Julien',
+  'Kaur, Simran',
+  'Weber, Anna',
+  'Ortiz, Diego',
+  'Chen, Lin',
+  'Park, Jisoo',
+  'Ivanova, Daria',
+  'Moreau, Camille',
+  'Schmidt, Felix',
+  'Rossi, Marco',
+  'Hill, Ada',
+  'Rivers, Cy',
+  'Varga, Eszter',
+];
+
+describe('scrambled surnames', () => {
+  const names = collectNames(OTHER_AUTHORS);
+  const real = new Set(
+    OTHER_AUTHORS.map((text) => {
+      const person = parsePerson(text)!;
+      return foldName(`${person.given} ${person.family}`);
+    }),
+  );
+  const families = new Set<string>(SURNAMES);
+  /** The one author string a scramble changed, before and after. */
+  const changed = (item: GoldItem) => {
+    const fields = JSON.parse(item.injected!) as Record<string, string | null>;
+    if (!fields.author) return null;
+    if (item.goldRepair.action !== 'restore-fields') throw new Error('kind');
+    const before = splitAuthors(item.goldRepair.fields.author!).map((p) =>
+      p.text.trim(),
+    );
+    const after = splitAuthors(fields.author).map((p) => p.text.trim());
+    const i = after.findIndex((text, n) => text !== before[n]);
+    return { before: before[i]!, after: after[i]!, field: fields.author };
+  };
+
+  for (const withComma of [true, false])
+    it(`takes surnames from other papers' authors (${withComma ? 'Family, Given' : 'Given Family'})`, () => {
+      let seen = 0;
+      for (let seed = 0; seed < 25; seed++) {
+        const sources = awkwardPaper();
+        if (!withComma)
+          sources['refs.bib'] = sources['refs.bib']!.split(
+            'Stone, Ada and Rivers, Ben and Hill, Cy',
+          ).join('Ada Stone and Ben Rivers and Cy Hill');
+        const injected = injectPaper(sources, {
+          paper: { id: '2608.00002', version: 1 },
+          seed,
+          pool,
+        });
+        if (!injected.ok) throw new Error(injected.error.code);
+        const result = blindPaper(injected.files, injected.manifest, {
+          seed,
+          names,
+        });
+        if (!result.ok) throw new Error(result.error.code);
+        for (const item of result.manifest.items) {
+          if (item.kind !== 'repair-target') continue;
+          const change = changed(item);
+          if (!change) continue;
+          seen++;
+          const before = parsePerson(change.before)!;
+          const after = parsePerson(change.after)!;
+          expect(change.after).not.toMatch(/[\\{}0-9]/);
+          expect(change.after.includes(',')).toBe(withComma);
+          expect(after.given).toBe(before.given);
+          expect(families.has(after.family)).toBe(false);
+          expect(names.families).toContain(after.family);
+          expect(['stone', 'rivers', 'hill']).not.toContain(
+            foldName(after.family),
+          );
+          expect(real.has(foldName(`${after.given} ${after.family}`))).toBe(
+            false,
+          );
+        }
+      }
+      expect(seen).toBeGreaterThan(50);
+    });
+
+  it('falls back to the template list, and changes only the surnames', () => {
+    for (let seed = 0; seed < 10; seed++) {
+      const { injected } = awkward();
+      const run = (options: Partial<BlindOptions>) =>
+        blindOk(injected.files, injected.manifest, seed, options);
+      const named = run({ names });
+      const template = run({});
+      const small = run({ names: collectNames(OTHER_AUTHORS.slice(0, 5)) });
+      expect(JSON.stringify(run({ names }))).toBe(JSON.stringify(named));
+      expect(JSON.stringify(small)).toBe(JSON.stringify(template));
+      expect(named.keymap).toEqual(template.keymap);
+      const shape = (manifest: GoldManifest) =>
+        manifest.items.map((item) => {
+          const fields =
+            item.kind === 'repair-target'
+              ? Object.keys(JSON.parse(item.injected!) as object).join()
+              : '';
+          return `${item.id} ${item.kind} ${item.citeKey} ${item.location.line} ${fields}`;
+        });
+      expect(shape(named.manifest)).toEqual(shape(template.manifest));
+      for (const item of template.manifest.items) {
+        if (item.kind !== 'repair-target') continue;
+        const change = changed(item);
+        if (change)
+          expect(families.has(parsePerson(change.after)!.family)).toBe(true);
+        const other = named.manifest.items.find((i) => i.id === item.id)!;
+        const a = JSON.parse(item.injected!) as Record<string, unknown>;
+        const b = JSON.parse(other.injected!) as Record<string, unknown>;
+        expect({ ...a, author: null }).toEqual({ ...b, author: null });
+      }
+    }
   });
 });
