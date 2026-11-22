@@ -663,6 +663,9 @@ describe('bounded unified diff generation', () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed % max;
     };
+    const sources: Record<string, string> = {};
+    const proposed: Record<string, string> = {};
+    const patches: string[] = [];
     for (let test = 0; test < 12; test++) {
       const eol = test % 2 ? '\r\n' : '\n';
       const old = Array.from(
@@ -674,12 +677,14 @@ describe('bounded unified diff generation', () => {
         next.splice(sample(next.length), sample(3), `new${i}`);
       const before = old.join(eol) + (test % 3 ? eol : '');
       const after = next.join(eol) + (test % 4 ? eol : '');
-      await gitApplies(
-        { 'refs.bib': before },
-        fileDiff('refs.bib', before, after, ['deterministic fixture']),
-        { 'refs.bib': after },
-      );
+      const file = `case-${test}.bib`;
+      sources[file] = before;
+      proposed[file] = after;
+      patches.push(fileDiff(file, before, after, ['deterministic fixture']));
     }
+    // All twelve byte comparisons still run. One repository/process batch keeps
+    // Windows Git startup from consuming the unchanged per-test deadline.
+    await gitApplies(sources, patches.join(''), proposed);
   });
   it('retains unchanged context between distant modifications in one hunk', async () => {
     const before = Array.from({ length: 100 }, (_, i) => `line${i}\n`).join('');
