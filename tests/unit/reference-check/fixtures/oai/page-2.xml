@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd">
+<!-- Second page. The deleted record is synthetic. Trimmed from a real arXivRaw ListRecords response (set=cs, 2026-11-10). Abstracts and comments removed; arXiv metadata is CC0. -->
+<responseDate>2026-11-13T08:05:55Z</responseDate>
+<request verb="ListRecords" metadataPrefix="arXivRaw" from="2026-11-10" set="cs">http://oaipmh.arxiv.org/oai</request>
+<ListRecords>
+<record>
+                <header>
+        <identifier>oai:arXiv.org:2608.10317</identifier>
+        <datestamp>2026-11-10</datestamp>
+            <setSpec>cs:cs:CV</setSpec>
+    </header>
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>2608.10317</id>
+        <submitter>Han Zhang</submitter>
+            <version version="v1">
+                <date>Mon, 10 Aug 2026 23:40:07 GMT</date>
+                <size>1583kb</size>
+            </version>
+            <version version="v2">
+                <date>Wed, 16 Sep 2026 22:49:43 GMT</date>
+                <size>1583kb</size>
+            </version>
+            <version version="v3">
+                <date>Wed, 23 Sep 2026 22:19:22 GMT</date>
+                <size>1060kb</size>
+            </version>
+            <version version="v4">
+                <date>Sat, 07 Nov 2026 05:18:17 GMT</date>
+                <size>239kb</size>
+            </version>
+        <title>From Detection to Understanding: TAR and TAR-Bench for Multi-Task Traffic Anomaly Reasoning</title>
+        <authors>Han Zhang, Yilin Zhao, Zaid Pervaiz Bhat, Zheng Tang, Varun Praveen, Vidya N. Murali, David C. Anastasiu, Tomasz Kornuta</authors>
+        <categories>cs.CV</categories>
+            <license>http://creativecommons.org/licenses/by/4.0/</license>
+    </arXivRaw>
+            </metadata>
+        </record>
+<record>
+<header status="deleted">
+<identifier>oai:arXiv.org:2609.99999</identifier>
+<datestamp>2026-11-10</datestamp>
+<setSpec>cs:cs:LG</setSpec>
+</header>
+</record>
+<resumptionToken cursor='7' completeListSize='9'></resumptionToken>
+</ListRecords>
+</OAI-PMH>
