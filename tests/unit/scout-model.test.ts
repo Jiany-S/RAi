@@ -499,6 +499,34 @@ it('bounds each call by the remaining run time', async () => {
   expect(observed!.aborted).toBe(true);
 });
 
+it('reports a run timeout when the call timer fires just before the ledger clock reaches the deadline', async () => {
+  const send = vi
+    .fn()
+    .mockImplementation(
+      (_c: unknown, options: { abortSignal: AbortSignal }) =>
+        new Promise((_resolve, reject) =>
+          options.abortSignal.addEventListener('abort', () =>
+            reject(failure('AbortError')),
+          ),
+        ),
+    );
+  // The ledger clock stays 20 ms short of the deadline, as it does for an
+  // instant when a timer fires marginally early.
+  const ledger = createBudgetLedger({
+    now: () => 1000,
+    deadlineAtMs: 1020,
+    rates,
+  });
+  await expect(
+    modelWith(send, { maxRetries: 0 }).decide(
+      { signal: signal() },
+      observation(),
+      ledger,
+    ),
+  ).rejects.toMatchObject({ code: 'OPERATION_TIMEOUT' });
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
 it('requires a model ID and a sane output cap, and builds from the environment without network access', () => {
   expect(() =>
     createBedrockScoutModel({ client: { send: vi.fn() }, modelId: ' ' }),

@@ -38,6 +38,70 @@ function harness(replies: Response[] = [response()], email = '') {
   return { resolver, calls, fetcher, waits };
 }
 afterEach(() => vi.restoreAllMocks());
+it.each(['', 'test@example.org'])(
+  'preserves an excessive Retry-After for the next caller in pool %j',
+  async (email) => {
+    const h = harness(
+      [response({}, 429, { 'retry-after': '60' }), response()],
+      email,
+    );
+    expect(await h.resolver.lookupById({ doi: '10.1234/first' })).toEqual({
+      status: 'unreachable',
+      reason: 'rate-limited',
+    });
+    expect(
+      (await h.resolver.lookupById({ doi: '10.1234/second' })).status,
+    ).toBe('found');
+    expect(h.calls[1]!.at - h.calls[0]!.at).toBeGreaterThanOrEqual(60000);
+  },
+);
+it.each([429, 503])(
+  'retains final-attempt cooldown after HTTP %i',
+  async (status) => {
+    const h = harness([
+      response({}, status),
+      response({}, status),
+      response({}, status, { 'retry-after': '60' }),
+      response(),
+    ]);
+    expect((await h.resolver.lookupById({ doi: '10.1234/first' })).status).toBe(
+      'unreachable',
+    );
+    expect(
+      (await h.resolver.lookupById({ doi: '10.1234/second' })).status,
+    ).toBe('found');
+    expect(h.calls).toHaveLength(4);
+    expect(h.calls[3]!.at - h.calls[2]!.at).toBeGreaterThanOrEqual(60000);
+  },
+);
+it('makes other polite callers observe an in-flight retry backoff', async () => {
+  let time = 0;
+  let releaseBackoff: (() => void) | undefined;
+  const starts: number[] = [];
+  const resolver = createCrossrefResolver({
+    contactEmail: 'test@example.org',
+    now: () => time,
+    sleep: async (ms) => {
+      if (!releaseBackoff) {
+        await new Promise<void>((resolve) => {
+          releaseBackoff = resolve;
+        });
+      } else time += ms;
+    },
+    fetch: async () => {
+      starts.push(time);
+      return starts.length === 1 ? response({}, 429) : response();
+    },
+  });
+  const first = resolver.lookupById({ doi: '10.1234/first' });
+  await vi.waitFor(() => expect(releaseBackoff).toBeTypeOf('function'));
+  expect((await resolver.lookupById({ doi: '10.1234/second' })).status).toBe(
+    'found',
+  );
+  expect(starts[1]).toBeGreaterThanOrEqual(250);
+  releaseBackoff!();
+  expect((await first).status).toBe('found');
+});
 it('bounds polite concurrency to three and releases queued callers', async () => {
   let active = 0,
     max = 0,
@@ -75,7 +139,7 @@ it('bounds queued work and cancellation even if fetch never cooperates', async (
   const resolver = createCrossrefResolver({
     fetch: vi.fn(() => new Promise<Response>(() => {})),
   });
-  const pending = Array.from({ length: 64 }, () =>
+  const pending = Array.from({ length: 256 }, () =>
     resolver.lookupById({ doi: '10.1234/test' }, { signal: controller.signal }),
   );
   expect(await resolver.lookupById({ doi: '10.1234/test' })).toEqual({
@@ -229,7 +293,7 @@ it.each([
     expect(value.status).toBe(
       'message' in body &&
         'items' in body.message &&
-        body.message.items.length === 0
+        Array.isArray(body.message.items)
         ? 'not-found'
         : 'unreachable',
     );
@@ -250,6 +314,132 @@ it('limits public single requests and searches across concurrent callers', async
   expect(searches.calls[1]!.at - searches.calls[0]!.at).toBeGreaterThanOrEqual(
     1000,
   );
+});
+it('keeps usable candidates when other search hits lack titles or fail validation', async () => {
+  const h = harness([
+    response({
+      message: {
+        items: [
+          doi.message,
+          { ...doi.message, title: undefined, type: 'journal-issue' },
+          { ...doi.message, title: [] },
+        ],
+      },
+    }),
+  ]);
+  const value = await h.resolver.lookupByEntry({ title: 'test' });
+  expect(value).toMatchObject({ status: 'found' });
+  if (value.status === 'found') expect(value.records).toHaveLength(1);
+  const none = harness([
+    response({ message: { items: [{ ...doi.message, title: [] }] } }),
+  ]);
+  expect(await none.resolver.lookupByEntry({ title: 'test' })).toEqual({
+    status: 'not-found',
+  });
+  const direct = harness([
+    response({ message: { ...doi.message, title: [] } }),
+  ]);
+  expect(await direct.resolver.lookupById({ doi: '10.1234/test' })).toEqual({
+    status: 'unreachable',
+    reason: 'invalid-response',
+  });
+});
+it('resolves a 70-reference concurrent paper with pacing instead of rejecting its tail', async () => {
+  const h = harness(Array.from({ length: 70 }, () => response(search)));
+  const values = await Promise.all(
+    Array.from({ length: 70 }, () =>
+      h.resolver.lookupByEntry({ title: 'reference' }),
+    ),
+  );
+  expect(values.every((v) => v.status === 'found')).toBe(true);
+  expect(h.calls.at(-1)!.at - h.calls[0]!.at).toBeGreaterThanOrEqual(69000);
+});
+it('starts the 30-second lookup clock only after a queued caller is admitted and paced', async () => {
+  const timeout = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockImplementation(() => new AbortController().signal);
+  let release!: () => void,
+    time = 0;
+  const fetcher = vi.fn<typeof fetch>(async () => {
+    if (fetcher.mock.calls.length === 1)
+      await new Promise<void>((resolve) => (release = resolve));
+    return response(search);
+  });
+  const resolver = createCrossrefResolver({
+    fetch: fetcher,
+    now: () => time,
+    sleep: async (ms) => {
+      time += ms;
+    },
+  });
+  const first = resolver.lookupByEntry({ title: 'first' });
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  const second = resolver.lookupByEntry({ title: 'second' });
+  expect(timeout.mock.calls.filter(([ms]) => ms === 30000)).toHaveLength(1);
+  release();
+  expect(
+    (await Promise.all([first, second])).every((v) => v.status === 'found'),
+  ).toBe(true);
+  expect(timeout.mock.calls.filter(([ms]) => ms === 30000)).toHaveLength(2);
+});
+it('rechecks public spacing after an early timer', async () => {
+  let time = 0,
+    early = true;
+  const starts: number[] = [];
+  const resolver = createCrossrefResolver({
+    now: () => time,
+    sleep: async (ms) => {
+      time += early && ms > 1 ? ms - 1 : ms;
+      early = false;
+    },
+    fetch: async () => {
+      starts.push(time);
+      return response(search);
+    },
+  });
+  await resolver.lookupByEntry({ title: 'a' });
+  await resolver.lookupByEntry({ title: 'b' });
+  expect(starts).toEqual([0, 1000]);
+});
+it('accepts doi prefixes, issued-only years and inert provider abstracts', async () => {
+  const h = harness([
+    response({
+      message: {
+        ...doi.message,
+        published: undefined,
+        issued: { 'date-parts': [[2020]] },
+        abstract: '<jats:p>Untrusted abstract</jats:p>',
+      },
+    }),
+  ]);
+  expect(
+    await h.resolver.lookupById({ doi: ' doi:10.1038/nphys1170 ' }),
+  ).toMatchObject({
+    status: 'found',
+    records: [{ year: 2020, abstract: '<jats:p>Untrusted abstract</jats:p>' }],
+  });
+});
+it('does not dispatch if cancellation arrives after pacing resolves but before the caller resumes', async () => {
+  const controller = new AbortController();
+  let scheduled = false;
+  const fetcher = vi.fn<typeof fetch>(async () => response());
+  const resolver = createCrossrefResolver({
+    fetch: fetcher,
+    now: () => {
+      if (!scheduled) {
+        scheduled = true;
+        queueMicrotask(() => queueMicrotask(() => controller.abort()));
+      }
+      return 0;
+    },
+  });
+  expect(
+    await resolver.lookupById(
+      { doi: '10.1234/test' },
+      { signal: controller.signal },
+    ),
+  ).toEqual({ status: 'unreachable', reason: 'cancelled' });
+  expect(fetcher).not.toHaveBeenCalled();
 });
 it('uses configured contact and polite search pacing', async () => {
   const h = harness([response(search), response(search)], 'test@example.org');
