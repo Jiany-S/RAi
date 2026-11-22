@@ -8,6 +8,7 @@ import {
 } from '../../../../src/references/bibtex/index.js';
 import { bracesBalanced, encodeValue } from '../inject/bibvalue.js';
 import { replaceSurname, simpleField } from '../inject/metadata.js';
+import type { NameParts } from '../inject/names.js';
 import type { Rng } from '../inject/rng.js';
 
 export type ScrambleField = 'title' | 'author' | 'year';
@@ -22,6 +23,8 @@ export interface Scrambled {
 /**
  * Scramble `share` of the candidate entries of one bibliography file.
  * Candidates the file does not hold, or that allow no change, are skipped.
+ * A replaced surname comes from `names` when it has enough parts, else from
+ * the template list.
  */
 export function scrambleEntries(
   document: Document,
@@ -29,6 +32,7 @@ export function scrambleEntries(
   quota: number,
   maxYear: number,
   rng: Rng,
+  names?: NameParts,
 ): { document: Document; scrambled: Scrambled[] } {
   const scrambled: Scrambled[] = [];
   let current = document;
@@ -59,7 +63,10 @@ export function scrambleEntries(
         ? cut
         : null;
     });
-    note('author', (value) => replaceSurname(value, stream) ?? undefined);
+    note(
+      'author',
+      (value) => replaceSurname(value, stream, names) ?? undefined,
+    );
     note('year', (value) => {
       const text = value.trim();
       if (!/^\d{4}$/.test(text)) return undefined;

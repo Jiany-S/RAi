@@ -29,10 +29,12 @@ import {
   E2_KINDS,
   mutate,
   normalizeText,
+  peopleOf,
   simpleField,
   type E2Kind,
   type Mutation,
 } from './metadata.js';
+import { collectNames, type NameParts } from './names.js';
 import { createRng, type Rng } from './rng.js';
 import { contentWords, sharesWord } from './topic.js';
 
@@ -249,8 +251,10 @@ function run(
   // already in this bibliography would show up twice and give the error away.
   const ids = { doi: [] as string[], eprint: [] as string[] };
   const ownIds = new Set<string>();
+  const ownPeople: string[] = [];
   for (const document of documents.values())
     for (const entry of document.allEntries) {
+      ownPeople.push(...peopleOf(entry));
       const title = simpleField(entry, 'title');
       if (title) ownTitles.push(title.value);
       for (const field of ['doi', 'eprint'] as const) {
@@ -259,8 +263,12 @@ function run(
       }
     }
   const pool: { entry: PoolEntry; parsed: Entry; title: string }[] = [];
+  const poolPeople: string[] = [];
   for (const entry of options.pool ?? []) {
     const parsed = parse(entry.source);
+    if (parsed.ok)
+      for (const one of parsed.document.allEntries)
+        poolPeople.push(...peopleOf(one));
     if (
       !parsed.ok ||
       parsed.document.allEntries.length !== 1 ||
@@ -284,11 +292,15 @@ function run(
       byText(a.entry.paperId, b.entry.paperId) ||
       byText(a.entry.key, b.entry.key),
   );
+  // Synthetic author names mix parts of other papers' authors. Without
+  // enough of them (small fixtures), the template lists are used.
+  const names = collectNames(poolPeople, ownPeople);
   const context = {
     titles: pool.map((p) => p.title),
     ownTitles,
     ids,
     maxYear: limits.maxYear,
+    names,
   };
   const modifiedCap = Math.floor(limits.maxModifiedShare * citedKeys.length);
   const e2Rng = rng.fork('E2');
@@ -434,6 +446,7 @@ function run(
       ]),
       newline: newlineOf(original.sources[primary]!),
       maxYear: limits.maxYear,
+      names,
     });
     takenKeys.add(made.key);
     ownTitles.push(made.title);
@@ -728,6 +741,21 @@ function run(
       warnings,
     },
   };
+}
+
+/**
+ * Author name parts of a pool, as injection draws them. Blinding (RC-05)
+ * takes the same parts for its scrambled surnames.
+ */
+export function poolNames(pool: readonly PoolEntry[]): NameParts {
+  const people: string[] = [];
+  for (const entry of pool) {
+    const parsed = parse(entry.source);
+    if (parsed.ok)
+      for (const one of parsed.document.allEntries)
+        people.push(...peopleOf(one));
+  }
+  return collectNames(people);
 }
 
 /**

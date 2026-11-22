@@ -32,6 +32,7 @@ import { poolFrom, readSources } from './inject/cli.js';
 import {
   ERROR_FAMILIES,
   injectPaper,
+  poolNames,
   type DEFAULT_LIMITS,
   type InjectReport,
 } from './inject/index.js';
@@ -135,8 +136,10 @@ export async function buildSplit(
       });
       continue;
     }
+    // Scrambled surnames come from the same authors as injected names.
     const blinded = blindPaper(injected.files, injected.manifest, {
       seed,
+      names: poolNames(pool),
       ...(own.root ? { root: own.root } : {}),
     });
     if (!blinded.ok) {
