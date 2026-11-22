@@ -16,6 +16,10 @@ URL fetches. The shared resolver transport has bounded queueing, response size,
 timeouts, cancellation and Retry-After. Three failed 429 attempts return
 `unreachable/rate-limited`; only a 404 or valid empty result means `not-found`.
 No key or raw provider error is returned or logged.
+Pacing uses a monotonic elapsed clock and books the next interval at the fetch
+dispatch, after admission and asynchronous waits. HTTP-date Retry-After uses
+wall time. This prevents clock adjustments or delayed dispatch from shortening
+the interval; both have offline regressions.
 
 Run offline tests with
 `pnpm exec vitest run --project unit reference-check/semantic-scholar`.
@@ -35,5 +39,9 @@ Authenticated operator checks returned ID and title matches and, in a slower
 follow-up, a genuine title-match 404. Some requests still returned 429, including
 at below-limit pacing. A key does not guarantee availability; retry exhaustion
 remains unreachable. Sanitized local reports omit credentials and request headers.
+After scheduler hardening, an authenticated ID/title/DOI smoke check found all
+three records, with a minimum measured dispatch gap of 1,261.6 ms. One 429 was
+recovered on retry. The earlier ten-paper follow-up is reported separately in
+#133 with its actual pre-hardening timing observations.
 
 API contracts: [official Graph API](https://api.semanticscholar.org/api-docs/graph).

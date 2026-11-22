@@ -8,7 +8,10 @@ export type JsonResult =
   | { status: 'unreachable'; reason: Reason };
 export interface TransportOptions {
   fetch?: typeof fetch;
+  /** Wall time for HTTP-date Retry-After; also the deterministic test clock. */
   now?: () => number;
+  /** Elapsed pacing clock; defaults to performance.now unless now is injected. */
+  monotonicNow?: () => number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   timeoutMs?: number;
   requestTimeoutMs?: number;
@@ -68,6 +71,8 @@ export function createResolverTransport(
 ) {
   const request = options.fetch ?? fetch;
   const now = options.now ?? Date.now;
+  const paceNow =
+    options.monotonicNow ?? options.now ?? (() => performance.now());
   const sleep =
     options.sleep ?? ((ms, signal) => delay(ms, undefined, { signal }));
   const timeoutMs = options.timeoutMs ?? 30_000;
@@ -110,9 +115,12 @@ export function createResolverTransport(
     try {
       await interrupted(() => previous, signal);
       for (let attempt = 0; attempt < 3; attempt++) {
-        for (let rounds = 0; nextRequest > now(); rounds++) {
+        for (let rounds = 0; nextRequest > paceNow(); rounds++) {
           if (rounds >= 50) return fail('rate-limited');
-          await interrupted(() => sleep(nextRequest - now(), signal), signal);
+          await interrupted(
+            () => sleep(nextRequest - paceNow(), signal),
+            signal,
+          );
         }
         signal.throwIfAborted();
         if (
@@ -123,30 +131,30 @@ export function createResolverTransport(
         )
           return fail('rate-limited');
         signal.throwIfAborted();
-        nextRequest = now() + spacingMs;
         const attemptSignal = AbortSignal.any([
           signal,
           AbortSignal.timeout(requestTimeoutMs),
         ]);
         let response: Response;
         try {
-          response = await interrupted(
-            () =>
-              request(url, {
-                redirect: 'error',
-                signal: attemptSignal,
-                headers: {
-                  accept: 'application/json',
-                  'user-agent': 'RAi-Reference-Checker/1.0',
-                  ...headers,
-                },
-              }).then((value) => {
-                if (attemptSignal.aborted)
-                  void value.body?.cancel().catch(() => {});
-                return value;
-              }),
-            attemptSignal,
-          );
+          response = await interrupted(() => {
+            const init: RequestInit = {
+              redirect: 'error',
+              signal: attemptSignal,
+              headers: {
+                accept: 'application/json',
+                'user-agent': 'RAi-Reference-Checker/1.0',
+                ...headers,
+              },
+            };
+            // Book the interval at dispatch, after admission and async waits.
+            nextRequest = paceNow() + spacingMs;
+            return request(url, init).then((value) => {
+              if (attemptSignal.aborted)
+                void value.body?.cancel().catch(() => {});
+              return value;
+            });
+          }, attemptSignal);
         } catch {
           return fail(
             caller?.aborted
@@ -175,7 +183,7 @@ export function createResolverTransport(
             250 * 2 ** attempt,
             Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
           );
-          nextRequest = Math.max(nextRequest, now() + wait);
+          nextRequest = Math.max(nextRequest, paceNow() + wait);
           if (attempt === 2) return fail(reason);
           if (wait > 10_000) return fail(reason);
           await interrupted(() => sleep(wait, signal), signal);
