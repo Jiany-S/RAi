@@ -3,6 +3,60 @@ import { createResolverTransport } from '../../../src/connectors/openalex/resolv
 import { clock, json } from './resolver-helpers.js';
 
 describe('reference-check/resolver transport', () => {
+  it('measures spacing from fetch dispatch after an admission delay', async () => {
+    const time = clock(),
+      stamps: number[] = [];
+    let delayAdmission = false;
+    const request = createResolverTransport('https://api.openalex.org', 1250, {
+      ...time,
+      now: () => {
+        const value = time.now();
+        if (delayAdmission) {
+          delayAdmission = false;
+          queueMicrotask(() => time.advance(300));
+        }
+        return value;
+      },
+      fetch: async () => {
+        stamps.push(time.now());
+        return json({});
+      },
+    });
+    const url = new URL('https://api.openalex.org/works');
+    await request(url, {}, undefined, () => {
+      delayAdmission = true;
+      return true;
+    });
+    await request(url, {});
+    expect(stamps[1]! - stamps[0]!).toBeGreaterThanOrEqual(1250);
+  });
+  it('keeps elapsed pacing through wall-clock jumps and uses wall time for HTTP-date Retry-After', async () => {
+    let wall = Date.parse('2026-11-22T12:00:00Z'),
+      elapsed = 0;
+    const stamps: number[] = [];
+    const request = createResolverTransport('https://api.openalex.org', 1250, {
+      now: () => wall,
+      monotonicNow: () => elapsed,
+      sleep: async (ms) => {
+        wall += ms;
+        elapsed += ms;
+      },
+      fetch: async () => {
+        stamps.push(elapsed);
+        return stamps.length === 2
+          ? json({}, 429, {
+              'retry-after': new Date(wall + 2000).toUTCString(),
+            })
+          : json({});
+      },
+    });
+    const url = new URL('https://api.openalex.org/works');
+    await request(url, {});
+    wall += 60000;
+    await request(url, {});
+    // The whole-second HTTP date asks for 1,750 ms after the second dispatch.
+    expect(stamps).toEqual([0, 1250, 3000]);
+  });
   it('keeps an excessive Retry-After cooldown for the next caller', async () => {
     const time = clock(),
       stamps: number[] = [];
