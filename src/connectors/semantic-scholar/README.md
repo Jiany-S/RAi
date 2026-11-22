@@ -7,8 +7,10 @@ publicationTypes, externalIds, publicationDate and abstract. Returned metadata
 is untrusted evidence. Publication venue wins over the generic venue when given.
 Missing fields remain unknown; a successful candidate is not a confirmed match.
 
-One shared instance sends at most one request/second, including retries, with or
-without a key. `SEMANTIC_SCHOLAR_API_KEY` comes only from the environment and is
+One shared instance spaces dispatches by at least 1,250 ms (at most 0.8 requests
+per second), cumulatively across ID/title endpoints and retries, with or without
+a key. Use one instance per credential and coordinate other processes using the
+same key. `SEMANTIC_SCHOLAR_API_KEY` comes only from the environment and is
 sent in `x-api-key` to the fixed HTTPS origin. There are no redirects or arbitrary
 URL fetches. The shared resolver transport has bounded queueing, response size,
 timeouts, cancellation and Retry-After. Three failed 429 attempts return
@@ -25,8 +27,13 @@ and never contact the service. No abstract/full paper is committed.
 
 The owner-approved free key application was submitted on November 22, and the
 [official key form](https://www.semanticscholar.org/product/api) confirmed receipt
-with a backlog notice. Key issuance is pending. The November 15 target was
+with a backlog notice. Approval was received later that day and the key was
+configured only in the ignored local environment. The November 15 target was
 missed and is not backdated. Live original-development retrieval observations
 are reported in #133; they are not benchmark quality or E1 absence evidence.
+Authenticated operator checks returned ID and title matches and, in a slower
+follow-up, a genuine title-match 404. Some requests still returned 429, including
+at below-limit pacing. A key does not guarantee availability; retry exhaustion
+remains unreachable. Sanitized local reports omit credentials and request headers.
 
 API contracts: [official Graph API](https://api.semanticscholar.org/api-docs/graph).
