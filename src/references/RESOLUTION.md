@@ -3,11 +3,16 @@
 `resolveReferences(entries, {resolvers, cache}, options)` takes injected RC-09
 resolvers and a cache. It contains no HTTP client, vendor SDK, database, model
 call or TeX execution. The CLI composes Crossref, OpenAlex, Semantic Scholar and
-arXiv; the registry also accepts an explicitly supplied DBLP adapter.
+arXiv; `--with-dblp` adds DBLP to both live and cache-only runs. The registry
+also accepts an explicitly supplied DBLP adapter.
 
 For each entry/index, DOI and arXiv ID lookups precede entry search. A corroborated
 record stops further lookups at that index. Otherwise normalized title/author
 search follows; inverted BibTeX author names become given-family phrases.
+DBLP uses its case-sensitive literal title selector, so its query preserves title
+case and punctuation (only whitespace is collapsed). Other indexes retain their
+normalized queries. Matching remains normalized for every index. DBLP's exact
+selector can miss title variants or unexpanded TeX; a miss is not proof of absence.
 Confirmed matches rank before uncorroborated candidates. The original input is
 not edited. Returned abstracts and metadata remain untrusted text.
 
@@ -39,7 +44,7 @@ pnpm exec tsx src/cli/resolve-references.ts --project <folder> --live
 pnpm exec tsx src/cli/resolve-references.ts --project <folder> --live --refresh
 ```
 
-Optional flags: `--cache-dir`, `--output`, `--timeout-ms`, `--concurrency`.
+Optional flags: `--with-dblp`, `--cache-dir`, `--output`, `--timeout-ms`, `--concurrency`.
 Exit codes: 0 complete, 2 partial, 1 static input/storage/configuration failure.
 stdout contains only counts/status and the report path. The JSON report contains
 untrusted bibliography metadata and provenance; it belongs under ignored `.tools/`.
@@ -77,11 +82,15 @@ other machines and rotated keys still need account-level coordination.
 
 ## Evidence and remaining gates
 
-27 new offline cases cover identifier/search order, misleading IDs, corroboration,
+30 new offline cases cover identifier/search order, misleading IDs, corroboration,
 outage preservation, unsupported methods, restarts, refresh, namespaces, corrupt
 and oversized caches, cancellation, deduplication, original-byte hashes, nested
 symlinks, static CLI failures and output protection. The scoped `reference-check/resolve`
-command additionally runs 10 inherited transport cases. No network runs in tests.
+command additionally runs 10 inherited transport cases. DBLP integration replays
+its recorded title/metadata fixtures through the actual adapter and disk cache;
+a separate synthetic title mutation checks punctuation. Both failed as complete
+`not-found` results before the fix. CLI tests cover the four- and five-index
+cache-only registries. No network runs in tests.
 
 On November 16, the ten licensed development sources selected by corpus revision
 `dbd755e` were fetched and read as inert data. There were 11 bibliographies,
@@ -108,9 +117,9 @@ not a live found-rate table, index coverage, or benchmark/model quality result.
 
 Draft acceptance remains open for the real ten-paper per-index found-rate table,
 Semantic Scholar key/provider acceptance, E1 confirmation and dependency review.
-Crossref review #117 identifies a lost Retry-After cooldown between callers;
-live bulk validation waits for that fix. #118's field-insertion finding is separate
-from the parser reading used here. No downstream E1 absence claim is made.
+The November 22 dependency snapshot includes the Crossref cooldown fix from
+#117 and BibTeX comment-separator fix from #118, plus the DBLP adapter from #126.
+No downstream E1 absence claim is made.
 
 | Failure boundary                             | Result/evidence                                                          |
 | -------------------------------------------- | ------------------------------------------------------------------------ |

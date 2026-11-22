@@ -270,7 +270,13 @@ export async function resolveReferences(
         input: { arxivId: entry.arxivId },
       });
     if (!identified && !signal.aborted) {
-      const title = entry.title ? normalizeText(entry.title) : undefined;
+      // DBLP's VALUES selector matches literal titles, including case and
+      // punctuation. Matcher normalization is lossy and is not its query text.
+      const title = entry.title
+        ? index === 'dblp'
+          ? entry.title.replace(/\s+/g, ' ').trim()
+          : normalizeText(entry.title)
+        : undefined;
       const venue = entry.venue ? normalizeText(entry.venue) : undefined;
       const authors = entry.authors
         ?.slice(0, 100)
