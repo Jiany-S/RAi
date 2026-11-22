@@ -92,34 +92,52 @@ a separate synthetic title mutation checks punctuation. Both failed as complete
 `not-found` results before the fix. CLI tests cover the four- and five-index
 cache-only registries. No network runs in tests.
 
-On November 16, the ten licensed development sources selected by corpus revision
-`dbd755e` were fetched and read as inert data. There were 11 bibliographies,
-841 effective entries and no parser/project warnings. All archives and per-file
-hash records remain ignored locally. No held-out source, label or gold manifest
-was opened. A separate, explicitly **synthetic outage replay** exercised all 841
-entries across four fake index interfaces. Every paper retained partial/unknown
-outcomes and each second run made zero resolver calls. Replay cache namespace and
-directory are separate from real index observations. This is engineering evidence,
-not a live found-rate table, index coverage, or benchmark/model quality result.
+On November 22, the original ten licensed development projects (11 bibliographies,
+841 entries) were resolved against all five public indexes with one shared paced
+adapter per index, four workers and a 300,000 ms per-paper deadline. No gold labels
+were resolver inputs; no validation/held-out source or paid model was used.
 
-| Development paper | Bibliography entries | Second replay resolver calls |
-| ----------------- | -------------------: | ---------------------------: |
-| 2608.10602        |                   77 |                            0 |
-| 2608.12689        |                   72 |                            0 |
-| 2608.15054        |                   86 |                            0 |
-| 2608.18656        |                  166 |                            0 |
-| 2608.19857        |                   55 |                            0 |
-| 2608.28052        |                   86 |                            0 |
-| 2608.31046        |                   49 |                            0 |
-| 2609.01188        |                   90 |                            0 |
-| 2609.07780        |                  102 |                            0 |
-| 2609.09656        |                   58 |                            0 |
+Cells show **candidate-found rate (F/C/U)**: F is entries with any retrieved
+candidate, C is entries whose best candidate RC-14 corroborates (match or
+match-with-differences), and U is entries with unreachable status. Percentages
+are F divided by the row's entry count. Neither F nor C is ground-truth recall.
+Positive results may still be incomplete after an earlier failed attempt.
 
-Draft acceptance remains open for the real ten-paper per-index found-rate table,
-Semantic Scholar key/provider acceptance, E1 confirmation and dependency review.
-The November 22 dependency snapshot includes the Crossref cooldown fix from
-#117 and BibTeX comment-separator fix from #118, plus the DBLP adapter from #126.
-No downstream E1 absence claim is made.
+| Development paper | Entries | Crossref          | OpenAlex         | Semantic Scholar  | arXiv            | DBLP              | Replay cache-miss outcomes |
+| ----------------- | ------: | ----------------- | ---------------- | ----------------- | ---------------- | ----------------- | -------------------------: |
+| 2608.10602        |      77 | 97.4% (75/52/2)   | 90.9% (70/66/1)  | 68.8% (53/50/22)  | 55.8% (43/43/0)  | 36.4% (28/28/1)   |                          0 |
+| 2608.12689        |      72 | 66.7% (48/25/24)  | 37.5% (27/26/39) | 47.2% (34/34/38)  | 43.1% (31/31/32) | 51.4% (37/28/23)  |                        121 |
+| 2608.15054        |      86 | 96.5% (83/72/3)   | 0.0% (0/0/86)    | 69.8% (60/60/22)  | 54.7% (47/47/9)  | 16.3% (14/14/1)   |                         10 |
+| 2608.18656        |     166 | 38.6% (64/25/102) | 9.0% (15/13/151) | 22.3% (37/25/117) | 1.2% (2/2/120)   | 12.0% (20/16/103) |                        494 |
+| 2608.19857        |      55 | 94.5% (52/18/3)   | 7.3% (4/4/51)    | 45.5% (25/24/22)  | 54.5% (30/30/9)  | 43.6% (24/23/0)   |                          0 |
+| 2608.28052        |      86 | 84.9% (73/46/12)  | 19.8% (17/17/69) | 64.0% (55/49/25)  | 36.0% (31/31/25) | 31.4% (27/27/12)  |                         63 |
+| 2608.31046        |      49 | 98.0% (48/15/1)   | 2.0% (1/1/48)    | 81.6% (40/39/6)   | 53.1% (26/26/16) | 22.4% (11/10/0)   |                          3 |
+| 2609.01188        |      90 | 73.3% (66/30/24)  | 3.3% (3/3/87)    | 54.4% (49/44/37)  | 28.9% (26/26/44) | 14.4% (13/13/23)  |                        119 |
+| 2609.07780        |     102 | 54.9% (56/33/45)  | 15.7% (16/15/86) | 47.1% (48/47/51)  | 36.3% (37/37/51) | 41.2% (42/42/42)  |                        215 |
+| 2609.09656        |      58 | 84.5% (49/39/9)   | 0.0% (0/0/58)    | 62.1% (36/32/20)  | 13.8% (8/8/31)   | 6.9% (4/4/9)      |                         49 |
+
+All ten live reports were partial. Unreachable includes provider rate limits,
+timeouts, local budget refusal and unfinished work at the paper deadline; it is
+never index absence. The OpenAlex local ledger reached its USD 0.10 anonymous
+daily search-reservation cap, then refused additional search dispatches while
+still permitting free identifier lookups. The cap was shared across papers.
+
+Every second run explicitly used cache-only mode with zero resolver/HTTP calls.
+The final column counts entry/index outcomes reporting a cache miss: unfinished
+queries remain unknown instead of being silently sent again. This is not a claim
+that every planned query completed or was cached. Fully observed restart behavior
+and preservation of timestamps are also covered by offline regression tests.
+
+Full observations, original-byte input hashes, per-attempt retrieval times,
+matcher results, partial-state reasons and dispatch status counts remain ignored
+under .tools/reference-check/development-live-20261122 and live-cache-20261122.
+These are original-source retrieval observations, not injected-paper coverage,
+E1 absence confirmation, model quality or RC-31 end-to-end cost/latency evidence.
+
+The dependency snapshot includes the corrected Crossref #117, BibTeX #118,
+arXiv #125 and DBLP #126. The Semantic Scholar key application was received on
+November 22; key issuance is pending. Dependency review/merge and complete E1
+confirmation remain separate gates.
 
 | Failure boundary                             | Result/evidence                                                          |
 | -------------------------------------------- | ------------------------------------------------------------------------ |
