@@ -701,6 +701,117 @@ describe('end to end on the fixture papers', () => {
     for (const dir of dirs) await rm(dir, { recursive: true, force: true });
   });
 
+  it.each([1, 2])(
+    'scores an omitted paper in observed run %i over the full gold cohort',
+    async (runCount) => {
+      const root = await mkdtemp(join(tmpdir(), 'rc-score-missing-'));
+      dirs.push(root);
+      const goldDir = join(root, 'gold');
+      const runsDir = join(root, 'runs');
+      const papers = ['fixture-missing-a', 'fixture-missing-b'];
+      const missingPaper = papers[1]!;
+      const writeRun = async (output: SystemVerdicts) => {
+        const dir = join(runsDir, output.system.name, output.paper.id, 'V2');
+        await mkdir(dir, { recursive: true });
+        await writeFile(
+          join(dir, `run-${output.run}.json`),
+          JSON.stringify(output),
+        );
+      };
+      for (const id of papers) {
+        const manifest = goldManifestSchema.parse({
+          ...gold,
+          paper: { ...gold.paper, id },
+          items: gold.items.filter(({ id }) => id === 'e1' || id === 'c1'),
+        });
+        const dir = join(goldDir, id, 'gold');
+        await mkdir(dir, { recursive: true });
+        await writeFile(join(dir, 'v2.json'), JSON.stringify(manifest));
+        const oracle = sanityVerdicts('oracle', manifest);
+        for (let run = 1; run <= runCount; run++) {
+          await writeRun({ ...oracle, run });
+          if (id === missingPaper && run === runCount) continue;
+          const references =
+            run === runCount
+              ? oracle.references.map((verdict) =>
+                  verdict.citeKey === 'k-c1'
+                    ? v('k-c1', 'fabricated')
+                    : verdict,
+                )
+              : oracle.references;
+          await writeRun(verdicts(references, { paper: manifest.paper, run }));
+        }
+      }
+
+      const options = {
+        goldDir,
+        runsDir,
+        view: 'V2',
+        reference: 'oracle',
+        resamples: 200,
+      } as const;
+      const report = await scoreReferenceCheck(options);
+      const system = report.systems.find(({ name }) => name === 'test-system')!;
+      const expectedMissRate = 1 / (papers.length * runCount);
+      expect(system).toMatchObject({
+        papers: 2,
+        files: 2 * runCount - 1,
+        missingOutputs: 1,
+        metrics: {
+          runs: runCount,
+          recall: { all: { right: 1 - expectedMissRate } },
+          coverage: 1 - expectedMissRate,
+          falseAlarm: { control: expectedMissRate },
+        },
+        cost: {
+          files: 2 * runCount - 1,
+          usdMean: null,
+          usdMedian: null,
+          secondsMean: null,
+          secondsMedian: null,
+          inputTokens: null,
+          cachedInputTokens: null,
+          outputTokens: null,
+        },
+      });
+      const missingFile = `test-system/${missingPaper}/V2/run-${runCount}.json`;
+      expect(report.issues).toEqual([
+        {
+          file: missingFile,
+          problem: expect.stringContaining('missing verdict output'),
+        },
+      ]);
+      expect(formatReport(report)).toContain(`\`${missingFile}\``);
+      expect(formatReport(report)).toContain(
+        `| test-system | ${(1 - expectedMissRate).toFixed(3)} | 1 |`,
+      );
+      expect(
+        report.bootstrap?.rows.map(({ metric, interval }) => [
+          metric,
+          interval.papers,
+          interval.difference,
+        ]),
+      ).toEqual([
+        ['all-error recall', 2, -expectedMissRate],
+        ['false-alarm rate', 2, expectedMissRate],
+        ['repair accuracy', 2, -expectedMissRate],
+      ]);
+
+      await writeRun(
+        verdicts([], {
+          paper: { ...gold.paper, id: missingPaper },
+          run: runCount,
+        }),
+      );
+      const complete = await scoreReferenceCheck(options);
+      expect(complete.issues).toEqual([]);
+      expect(
+        complete.systems.find(({ name }) => name === 'test-system'),
+      ).toMatchObject({ missingOutputs: 0, metrics: system.metrics });
+      expect(complete.bootstrap).toEqual(report.bootstrap);
+    },
+  );
+
   it('writes sanity runs and scores them through the runner', async () => {
     const root = await mkdtemp(join(tmpdir(), 'rc-score-'));
     dirs.push(root);

@@ -122,15 +122,18 @@ export interface MatchedRun {
   unmatchedVerdicts: number;
 }
 
-export function matchRun(gold: GoldManifest, run: SystemVerdicts): MatchedRun {
+export function matchRun(
+  gold: GoldManifest,
+  { references }: Pick<SystemVerdicts, 'references'>,
+): MatchedRun {
   const byKey = new Map<string, Verdict[]>();
-  for (const verdict of run.references)
+  for (const verdict of references)
     byKey.set(verdict.citeKey, [
       ...(byKey.get(verdict.citeKey) ?? []),
       verdict,
     ]);
   const goldKeys = new Set(gold.items.map((item) => item.citeKey));
-  const unmatchedVerdicts = run.references.filter(
+  const unmatchedVerdicts = references.filter(
     (verdict) => !goldKeys.has(verdict.citeKey),
   ).length;
   const items = gold.items.map((item): ScoredItem => {

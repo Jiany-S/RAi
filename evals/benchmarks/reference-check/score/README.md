@@ -92,8 +92,9 @@ repair accuracy, coverage and agreement.
   non-null probability; the target is 1 for errors and 0 for controls. The
   probability is read as the chance the reference is wrong, whatever the label
   (an `ok` verdict with probability 0 says "certainly fine"). n is reported.
-- **Cost** per paper over every verdict file: mean and median usd and seconds,
-  token totals. One null makes that value "unknown"; it is never read as 0.
+- **Cost** per paper/run: mean and median usd and seconds, and token totals.
+  A missing output or unknown usage value makes the corresponding aggregate
+  unknown. The file count describes validated verdict files.
 - **Run-to-run agreement**: for papers with two or more runs, the share of
   items (all kinds) whose flagged decision is the same in every run, and the
   mean over run pairs of Cohen's kappa (items pooled across papers per pair).
@@ -104,7 +105,7 @@ repair accuracy, coverage and agreement.
   the string, ignoring case. Fixture IDs never leak.
 - **Paired bootstrap** (with `--reference`): for each other system and each of
   all-error recall, control false-alarm rate and overall repair accuracy,
-  papers seen by both systems are resampled with replacement (10,000
+  all selected gold papers are resampled with replacement (10,000
   resamples, seed 20261115 by default, mulberry32). Items are pooled across the
   sampled papers; with several runs a paper contributes its run-averaged
   counts. The 95% interval is the 2.5 and 97.5 percentiles (linear
@@ -112,9 +113,14 @@ repair accuracy, coverage and agreement.
 
 ## Pooling and validation
 
-Headline numbers pool items across papers within one run number, then average
-the per-run values over run numbers; the table shows the run count. Every gold
-file is checked with `goldManifestSchema` and every verdict file with
+Headline numbers pool items across every selected gold paper within each
+observed run number, then average the per-run values. The run count is per
+system, based on its valid verdict files. A missing paper output is scored as
+uncovered and unflagged, with no proposed fixes or known usage. It is listed
+under Issues and counted in the Coverage and calibration table. A system or
+run with no valid verdicts anywhere cannot be inferred from the inputs.
+
+Every gold file is checked with `goldManifestSchema` and every verdict file with
 `systemVerdictsSchema`. A file that fails, a verdict file whose system, paper,
 view or run disagrees with its path, a paper version that differs from gold,
 a verdict directory with no gold, and a paper outside the requested split are

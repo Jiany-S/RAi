@@ -41,6 +41,7 @@ export interface SystemSummary {
   name: string;
   files: number;
   papers: number;
+  missingOutputs: number;
   unmatchedVerdicts: number;
   metrics: AveragedMetrics;
   cost: CostSummary;
@@ -96,6 +97,7 @@ interface SystemRuns {
   files: SystemVerdicts[];
   /** Per paper, per run number: scored items. */
   byPaper: Map<string, Map<number, ScoredItem[]>>;
+  missingOutputs: number;
   unmatchedVerdicts: number;
 }
 
@@ -111,6 +113,7 @@ function collect(
       name: file.system.name,
       files: [],
       byPaper: new Map(),
+      missingOutputs: 0,
       unmatchedVerdicts: 0,
     };
     const matched = matchRun(gold, file);
@@ -124,6 +127,33 @@ function collect(
     systems.set(file.system.name, system);
   }
   return [...systems.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Complete an observed run with uncovered items for every absent paper. */
+function includeMissingOutputs(
+  system: SystemRuns,
+  golds: ReadonlyMap<string, GoldManifest>,
+  papers: readonly string[],
+  issues: Issue[],
+) {
+  const runNumbers = [...new Set(system.files.map((file) => file.run))].sort(
+    (a, b) => a - b,
+  );
+  for (const paper of papers) {
+    const gold = golds.get(paper)!;
+    const runs = system.byPaper.get(paper) ?? new Map<number, ScoredItem[]>();
+    for (const run of runNumbers) {
+      if (runs.has(run)) continue;
+      runs.set(run, matchRun(gold, { references: [] }).items);
+      system.missingOutputs++;
+      issues.push({
+        file: `${system.name}/${paper}/${gold.view}/run-${run}.json`,
+        problem:
+          'missing verdict output; scored as uncovered with unknown usage',
+      });
+    }
+    system.byPaper.set(paper, runs);
+  }
 }
 
 /** Items of each run number, pooled across papers. */
@@ -176,9 +206,13 @@ function summariseSystem(
     name: system.name,
     files: system.files.length,
     papers: system.byPaper.size,
+    missingOutputs: system.missingOutputs,
     unmatchedVerdicts: system.unmatchedVerdicts,
     metrics,
-    cost: costSummary(system.files.map((file) => file.usage)),
+    cost: costSummary([
+      ...system.files.map((file) => file.usage),
+      ...Array<null>(system.missingOutputs).fill(null),
+    ]),
     agreement: agreement(decisions),
     leak: {
       rate: ratio(leaked, system.files.length),
@@ -191,7 +225,10 @@ function summariseSystem(
 export function summarise(input: SummaryInput): Report {
   const issues = [...(input.issues ?? [])];
   const golds = new Map(input.golds.map((gold) => [gold.paper.id, gold]));
+  const papers = [...golds.keys()].sort();
   const systems = collect(golds, input.runs);
+  for (const system of systems)
+    includeMissingOutputs(system, golds, papers, issues);
   const reference = input.reference ?? null;
   const referenceRuns = systems.find((system) => system.name === reference);
   if (reference !== null && !referenceRuns)
@@ -230,20 +267,17 @@ export function summarise(input: SummaryInput): Report {
     const rows: BootstrapRow[] = [];
     for (const system of systems) {
       if (system === referenceRuns) continue;
-      const shared = [...system.byPaper.keys()]
-        .filter((paper) => referenceRuns.byPaper.has(paper))
-        .sort();
       for (const metric of headlineMetrics) {
         const side = (runs: Map<number, ScoredItem[]>) =>
           averageCounts([...runs.values()].map(headlineCounts[metric]));
-        const papers: PairedPaper[] = shared.map((paper) => ({
+        const pairs: PairedPaper[] = papers.map((paper) => ({
           system: side(system.byPaper.get(paper)!),
           reference: side(referenceRuns.byPaper.get(paper)!),
         }));
         rows.push({
           system: system.name,
           metric,
-          interval: pairedBootstrap(papers, { seed, resamples }),
+          interval: pairedBootstrap(pairs, { seed, resamples }),
         });
       }
     }
@@ -253,7 +287,7 @@ export function summarise(input: SummaryInput): Report {
   return {
     view: input.view,
     split: input.split,
-    papers: [...golds.keys()].sort(),
+    papers,
     items,
     groupSizes,
     reference,

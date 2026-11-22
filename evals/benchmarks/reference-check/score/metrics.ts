@@ -348,21 +348,23 @@ export interface CostSummary {
   outputTokens: number | null;
 }
 
-/** Per-paper cost over every verdict file; any unknown value keeps the summary unknown. */
-export function costSummary(usages: readonly RunUsage[]): CostSummary {
+/** Per-paper cost; a missing output makes usage unknown for that paper/run. */
+export function costSummary(usages: readonly (RunUsage | null)[]): CostSummary {
   const total = (values: (number | null)[]) =>
     values.length === 0 || values.some((value) => value === null)
       ? null
       : (values as number[]).reduce((sum, value) => sum + value, 0);
   return {
-    files: usages.length,
-    usdMean: strictMean(usages.map((usage) => usage.usd)),
-    usdMedian: strictMedian(usages.map((usage) => usage.usd)),
-    secondsMean: strictMean(usages.map((usage) => usage.seconds)),
-    secondsMedian: strictMedian(usages.map((usage) => usage.seconds)),
-    inputTokens: total(usages.map((usage) => usage.inputTokens)),
-    cachedInputTokens: total(usages.map((usage) => usage.cachedInputTokens)),
-    outputTokens: total(usages.map((usage) => usage.outputTokens)),
+    files: usages.filter((usage) => usage !== null).length,
+    usdMean: strictMean(usages.map((usage) => usage?.usd ?? null)),
+    usdMedian: strictMedian(usages.map((usage) => usage?.usd ?? null)),
+    secondsMean: strictMean(usages.map((usage) => usage?.seconds ?? null)),
+    secondsMedian: strictMedian(usages.map((usage) => usage?.seconds ?? null)),
+    inputTokens: total(usages.map((usage) => usage?.inputTokens ?? null)),
+    cachedInputTokens: total(
+      usages.map((usage) => usage?.cachedInputTokens ?? null),
+    ),
+    outputTokens: total(usages.map((usage) => usage?.outputTokens ?? null)),
   };
 }
 

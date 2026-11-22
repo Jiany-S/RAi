@@ -128,10 +128,11 @@ export function formatReport(report: Report): string {
   out.push(
     table(
       'Coverage and calibration',
-      ['system', 'coverage', 'ECE (15 bins)', 'Brier', 'n'],
+      ['system', 'coverage', 'missing outputs', 'ECE (15 bins)', 'Brier', 'n'],
       systems.map((system) => [
         label(system, report),
         fmt(system.metrics.coverage),
+        String(system.missingOutputs),
         fmt(system.metrics.calibration.ece),
         fmt(system.metrics.calibration.brier),
         String(system.metrics.calibration.n),
