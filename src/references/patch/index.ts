@@ -360,6 +360,19 @@ export function buildPatch(input: PatchInput): PatchResult {
     for (const plan of bibPlans.values()) {
       if (!plan.removals.length) continue;
       if (
+        Object.keys(sources).some(
+          (file) =>
+            file.toLowerCase().endsWith('.tex') &&
+            !project?.files.includes(file),
+        )
+      )
+        fail(
+          'UNSAFE_PROJECT',
+          'Entry removal requires citation coverage of every supplied TeX file',
+          plan.removals[0],
+          plan.file,
+        );
+      if (
         documents
           .get(plan.file)!
           .entries.find((entry) => entry.key === plan.key)!

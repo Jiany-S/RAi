@@ -108,3 +108,8 @@ not proof of complete arbitrary-macro or conditional coverage. This module makes
 no metadata correctness, benchmark accuracy, held-out evaluation or model quality
 claim. CLI wiring, file loading/output, approval selection and safe application
 remain caller responsibilities.
+
+Entry removal refuses any supplied TeX file outside the selected root's reachable
+files (UNSAFE_PROJECT). This conservatively prevents deleting a shared entry
+still used by another root or uninspected source. Metadata-only edits retain
+their existing behavior; no additional source is silently discarded.

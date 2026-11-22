@@ -115,6 +115,18 @@ async function gitApplies(
 }
 
 describe('RC24 patch writer', () => {
+  it('refuses entry deletion when another supplied root is outside citation coverage', () => {
+    const input = {
+      ...sources(),
+      'appendix.tex':
+        '\\documentclass{article}\nOther \\cite{bad}.\\bibliography{refs}\n',
+    };
+    rejected(
+      buildPatch({ sources: input, accepted: [removal()], root: 'main.tex' }),
+      'UNSAFE_PROJECT',
+    );
+    expect(input['refs.bib']).toContain('@article{bad');
+  });
   it('retains one authoritative RC03 contract and compatibility import identity', () => {
     expect(Object.keys(evaluationSchema).sort()).toEqual(
       Object.keys(schema).sort(),
