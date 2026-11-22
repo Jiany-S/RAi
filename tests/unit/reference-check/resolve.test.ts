@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDiskResolutionCache } from '../../../src/references/resolution-cache.js';
+import { createDblpResolver } from '../../../src/connectors/dblp/index.js';
 import { resolveReferences } from '../../../src/references/resolve.js';
 import type { ReferenceInput } from '../../../src/references/resolve.js';
 import type {
@@ -71,6 +72,85 @@ function memoryCache(): ResolutionCache {
   };
 }
 describe('reference-check/resolve', () => {
+  it.each([
+    'Heterogeneous Graph Transformer.',
+    'Heterogeneous Graph Transformer: A Case-Sensitive Test?',
+  ])(
+    'preserves the exact DBLP title %s through the adapter and cache',
+    async (title) => {
+      const fixture = async (name: string) =>
+        JSON.parse(
+          await readFile(
+            new URL('./fixtures/dblp/' + name + '.srj', import.meta.url),
+            'utf8',
+          ),
+        ) as unknown;
+      const selected = await fixture('title');
+      // The first case uses recorded metadata. The second is an explicitly synthetic
+      // punctuation mutation of that fixture, exercising the same exact selector.
+      const metadata = JSON.parse(
+        JSON.stringify(await fixture('metadata-title')).replaceAll(
+          'Heterogeneous Graph Transformer.',
+          title,
+        ),
+      ) as unknown;
+      const empty = await fixture('missing');
+      const fetcher = vi.fn<typeof fetch>(async (_url, init) => {
+        const query =
+          new URLSearchParams(String(init?.body)).get('query') ?? '';
+        return new Response(
+          JSON.stringify(
+            query.includes('SELECT DISTINCT')
+              ? query.includes(JSON.stringify(title))
+                ? selected
+                : empty
+              : metadata,
+          ),
+        );
+      });
+      let clock = Date.parse(timestamp);
+      const provider = createDblpResolver({
+        fetch: fetcher,
+        now: () => clock,
+        sleep: async (ms) => {
+          clock += ms;
+        },
+      });
+      const input: ReferenceInput[] = [
+        {
+          ...entry,
+          reference: {
+            title,
+            authors: ['Ziniu Hu', 'Yuxiao Dong', 'Kuansan Wang', 'Yizhou Sun'],
+            year: 2020,
+          },
+        },
+      ];
+      const cache = createDiskResolutionCache(await temporary());
+      const first = await resolveReferences(input, {
+        resolvers: { dblp: provider },
+        cache,
+      });
+      expect(first.entries[0]?.indexes[0]).toMatchObject({
+        status: 'found',
+        complete: true,
+        bestRecord: { title },
+        match: { classification: 'match' },
+      });
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      const second = await resolveReferences(
+        input,
+        { resolvers: { dblp: provider }, cache },
+        { cacheOnly: true },
+      );
+      expect(second.counts).toMatchObject({
+        found: 1,
+        cacheHits: 1,
+        resolverCalls: 0,
+      });
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    },
+  );
   it('omits empty normalized venue and invalid optional year without dropping a valid title search', async () => {
     const provider = resolver({ status: 'not-found' });
     const report = await resolveReferences(

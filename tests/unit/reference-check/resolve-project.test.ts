@@ -101,33 +101,44 @@ describe('reference-check/resolve project and CLI', () => {
       'REFERENCE_PROJECT_LIMIT',
     );
   });
-  it('runs the actual CLI composition in cache-only mode without reading keys or contacting indexes', async () => {
-    const folder = await temporary(),
-      project = join(folder, 'paper');
-    await mkdir(project);
-    await writeFile(join(project, 'refs.bib'), bib);
-    const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const output = join(folder, 'report.json');
-    expect(
-      await main([
-        '--project',
-        project,
-        '--cache-dir',
-        join(folder, 'cache'),
-        '--output',
-        output,
-      ]),
-    ).toBe(2);
-    const report = JSON.parse(await readFile(output, 'utf8')) as {
-      counts: { resolverCalls: number; entries: number };
-      entries: unknown[];
-    };
-    expect(report.counts).toMatchObject({ resolverCalls: 0, entries: 1 });
-    expect(report.entries).toHaveLength(1);
-    expect(stdout.mock.calls[0]?.[0]).not.toContain('Long Title');
-    expect(await readFile(join(project, 'refs.bib'), 'utf8')).toBe(bib);
-  });
+  it.each([false, true])(
+    'runs the CLI cache-only composition with DBLP=%s without contacting indexes',
+    async (withDblp) => {
+      const folder = await temporary(),
+        project = join(folder, 'paper');
+      await mkdir(project);
+      await writeFile(join(project, 'refs.bib'), bib);
+      const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const output = join(folder, 'report.json');
+      expect(
+        await main([
+          '--project',
+          project,
+          '--cache-dir',
+          join(folder, 'cache'),
+          '--output',
+          output,
+          ...(withDblp ? ['--with-dblp'] : []),
+        ]),
+      ).toBe(2);
+      const report = JSON.parse(await readFile(output, 'utf8')) as {
+        counts: { resolverCalls: number; entries: number };
+        entries: { indexes: { index: string }[] }[];
+      };
+      expect(report.counts).toMatchObject({ resolverCalls: 0, entries: 1 });
+      expect(report.entries).toHaveLength(1);
+      expect(report.entries[0]?.indexes.map((index) => index.index)).toEqual([
+        'crossref',
+        'openalex',
+        'semantic-scholar',
+        'arxiv',
+        ...(withDblp ? ['dblp'] : []),
+      ]);
+      expect(stdout.mock.calls[0]?.[0]).not.toContain('Long Title');
+      expect(await readFile(join(project, 'refs.bib'), 'utf8')).toBe(bib);
+    },
+  );
   it('refuses output replacement and emits only static failure text', async () => {
     const folder = await temporary();
     await writeFile(join(folder, 'refs.bib'), bib);

@@ -8,6 +8,7 @@ import { createCrossrefResolver } from '../connectors/crossref/index.js';
 import { createOpenAlexResolver } from '../connectors/openalex/resolver.js';
 import { createSemanticScholarResolver } from '../connectors/semantic-scholar/resolver.js';
 import { createArxivResolver } from '../connectors/arxiv/index.js';
+import { createDblpResolver } from '../connectors/dblp/index.js';
 import { loadBibtexProject } from '../references/project.js';
 import { createDiskResolutionCache } from '../references/resolution-cache.js';
 import { resolveReferences } from '../references/resolve.js';
@@ -28,6 +29,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
         refresh: { type: 'boolean', default: false },
         'timeout-ms': { type: 'string', default: '300000' },
         concurrency: { type: 'string', default: '4' },
+        'with-dblp': { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
       },
       strict: true,
@@ -35,10 +37,10 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
     });
     if (values.help) {
       console.log(
-        'resolve-references --project <folder> [--live | --cache-only] [--refresh] [--cache-dir <folder>] [--output <new-file>] [--timeout-ms <ms>] [--concurrency <1-16>]',
+        'resolve-references --project <folder> [--live | --cache-only] [--refresh] [--with-dblp] [--cache-dir <folder>] [--output <new-file>] [--timeout-ms <ms>] [--concurrency <1-16>]',
       );
       console.log(
-        'Default: cache only. --live transmits bibliography metadata to four public indexes; no full manuscript, model or TeX execution.',
+        'Default: cache only. --live transmits bibliography metadata to four public indexes (five with --with-dblp); no full manuscript, model or TeX execution.',
       );
       return 0;
     }
@@ -86,6 +88,9 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
               ? createSemanticScholarResolver()
               : cacheOnlyResolver,
             arxiv: values.live ? createArxivResolver() : cacheOnlyResolver,
+            ...(values['with-dblp']
+              ? { dblp: values.live ? createDblpResolver() : cacheOnlyResolver }
+              : {}),
           },
         },
         {
