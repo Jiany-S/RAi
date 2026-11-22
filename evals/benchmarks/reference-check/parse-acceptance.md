@@ -1,6 +1,6 @@
 # RC-11 development parser acceptance
 
-Recorded 2026-11-21 against RC-06 builder head `e27e0725f0b330b72f24179784f275b73eaf3b83`.
+Recorded 2026-11-22 against RC-06 builder head `eb78852b36e461e409ca33f75a8d7a499402568e`.
 All 10 frozen development papers built, all 30 source/view inspections parsed
 without error, and every inspected BibTeX file round-tripped byte-identically.
 The deterministic development build lock also matched a second build.
@@ -80,21 +80,24 @@ Engineering acceptance: PASS. Literal parsing and byte round-trip do not establi
 - `2608.10602` has 80 entries in v0 and 68 in v2 because the latter removes
   unused source files. Each surviving bibliography independently round-trips;
   byte identity is measured against each view's own input, not between views.
-- RC-06's review was regenerated at this builder head. A disclosed Codex-assisted
-  Amir column was completed independently of Jad's answers and returned on PR
-  #130: 21 provisional yes answers and 9 unsure answers. The unsure cases are
-  rows 2, 4, 5, 9, 11 and all four E1 items. This does not supply independent human
-  expert labels or close that review gate. E1 nonexistence needs the remaining
-  index checks; metadata differences alone do not establish truth, and sentence
-  support needs verification where uncertain. The older PR #134 triage does not
-  apply to the changed citation swaps.
+- The returned 30-row Codex-assisted review applies only to the earlier builder
+  `e27e072`; it was independent of Jad's answers, not independent human expert
+  labeling. Jad later supplied specific full-text/context findings for the five
+  uncertain E3 cases; those support provisional agreement based on his reported
+  checks, not an independently repeated full-text verification. Four E1 items
+  remain unverified: Crossref answered 20/20 fabricated-title queries; OpenAlex
+  answered 16/20 with four rate-limited; the remaining required indexes were not
+  checked. Do not call that complete absence evidence or 30/30 confirmed errors.
+  The latest builder changes author generation and scrambling. The old answered
+  sheet is preserved; its answers are not relabeled as a new quality review of
+  changed gold. This run checks parsing and byte preservation only.
 - Parser/locator and RC-06 dependency review/merge gates remain open. This evidence
   does not approve those PRs or establish model or benchmark quality.
 
 ## Capture provenance
 
 Corpus file SHA-256: `3abbdca68d16ce1be067478371431643434dc549a0319710938569c0248e0965`.
-Development build lock SHA-256: `ff9cc82f235b0a43748b9d4d2284566e6e570fb649eff03fc38e1728ef64af14`.
+Development build lock SHA-256: `59f9911dc5bad7c7f00eedcdf98862b85e969863b07961255909c3dd1656a516`.
 Archive hashes below identify the captured bytes, not publisher signatures.
 Five archives came from the prior exact-version cache; five were downloaded from
 official arXiv exact-version source endpoints. Sources, archives, generated views,
