@@ -39,6 +39,24 @@ function harness(replies: Response[] = [response()]) {
   return { resolver, calls, fetcher };
 }
 afterEach(() => vi.restoreAllMocks());
+it.each([
+  ['math/0611800v2', 'math.CA/0611800v2'],
+  ['math.CA/0611800v2', 'math/0611800v2'],
+])(
+  'accepts equivalent legacy subject forms %s / %s',
+  async (requested, returned) => {
+    const h = harness([response(feed(entry(returned)))]);
+    expect((await h.resolver.lookupById({ arxivId: requested })).status).toBe(
+      'found',
+    );
+    const wrong = harness([
+      response(feed(entry(returned.replace('v2', 'v3')))),
+    ]);
+    expect(
+      await wrong.resolver.lookupById({ arxivId: requested }),
+    ).toMatchObject({ status: 'unreachable', reason: 'invalid-response' });
+  },
+);
 it('resolves a recorded legacy archive identifier', async () => {
   const h = harness([response(fixture('legacy'))]);
   expect(

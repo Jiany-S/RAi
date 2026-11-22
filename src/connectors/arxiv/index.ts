@@ -228,7 +228,9 @@ export function createArxivResolver(options: ArxivOptions = {}): ArxivResolver {
             const id = normalizeArxivId(entry.id);
             if (
               !id ||
-              (expected && id.id !== expected.id) ||
+              (expected &&
+                id.id.replace(/\.[A-Za-z]{2}(?=\/)/, '') !==
+                  expected.id.replace(/\.[A-Za-z]{2}(?=\/)/, '')) ||
               (expected?.version !== null &&
                 expected?.version !== undefined &&
                 id.version !== null &&
