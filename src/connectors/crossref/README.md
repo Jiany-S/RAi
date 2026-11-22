@@ -46,6 +46,9 @@ cancellation. At most 256 callers may be outstanding (enough for the benchmark's
 Every spacing gate rechecks the clock after sleep, including early timers.
 JSON responses are capped at 1 MiB.
 429/5xx retry with bounded backoff and Retry-After; excessive waits fail visibly.
+The cooldown is shared by every caller of the instance, including polite-pool
+callers, and survives excessive-delay or final-attempt returns. Later calls wait
+behind it within their admission budget; separate instances need coordination.
 Cancelled queued requests never dispatch. Redirects are disabled, origin is fixed,
 IDs are encoded path components, and raw provider errors/body text are not returned.
 The email is deliberately sent to Crossref through mailto/User-Agent; no default
