@@ -44,7 +44,9 @@ export function createSemanticScholarResolver(
     throw new Error('INVALID_SEMANTIC_SCHOLAR_KEY');
   const request = createResolverTransport(
     'https://api.semanticscholar.org',
-    1000,
+    // The introductory key limit is cumulative across endpoints. Leave
+    // headroom below one request/second, including retries.
+    1250,
     options,
   );
   const now = options.now ?? Date.now;

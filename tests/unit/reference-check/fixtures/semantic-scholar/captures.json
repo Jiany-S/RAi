@@ -1,0 +1,58 @@
+{
+  "mode": "anonymous-bibliographic-metadata-only",
+  "fields": "title,authors,year,venue,publicationVenue,publicationTypes,externalIds,publicationDate",
+  "observations": [
+    {
+      "name": "id",
+      "url": "https://api.semanticscholar.org/graph/v1/paper/ARXIV:1706.03762?fields=title%2Cauthors%2Cyear%2Cvenue%2CpublicationVenue%2CpublicationTypes%2CexternalIds%2CpublicationDate",
+      "method": "GET",
+      "capturedAt": "2026-11-22T13:30:24.675Z",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "retry-after": null
+      },
+      "sha256": "74c60ac450d68b92b9301141dd6d75f5e8c68b4c76fa43672530f8bdd43c83b7",
+      "bodyBytes": 1047
+    },
+    {
+      "name": "rate-limited",
+      "url": "https://api.semanticscholar.org/graph/v1/paper/search/match?fields=title%2Cauthors%2Cyear%2Cvenue%2CpublicationVenue%2CpublicationTypes%2CexternalIds%2CpublicationDate&query=Attention+Is+All+You+Need",
+      "method": "GET",
+      "capturedAt": "2026-11-22T13:30:28.217Z",
+      "status": 429,
+      "headers": {
+        "content-type": "application/json",
+        "retry-after": null
+      },
+      "sha256": "65ab993d12c5c2cc9b68e6da2bb79b326930283e520363ffcdc145f88cd5a148",
+      "bodyBytes": 174
+    },
+    {
+      "name": "title",
+      "url": "https://api.semanticscholar.org/graph/v1/paper/search/match?fields=title%2Cauthors%2Cyear%2Cvenue%2CpublicationVenue%2CpublicationTypes%2CexternalIds%2CpublicationDate&query=Attention+Is+All+You+Need",
+      "method": "GET",
+      "capturedAt": "2026-11-22T13:30:49.913Z",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "retry-after": null
+      },
+      "sha256": "c23b3020658044265626e1adeb4926be73e52ce0ff0372da7a2aa2718f50f01e",
+      "bodyBytes": 1084
+    },
+    {
+      "name": "missing",
+      "url": "https://api.semanticscholar.org/graph/v1/paper/search/match?fields=title%2Cauthors%2Cyear%2Cvenue%2CpublicationVenue%2CpublicationTypes%2CexternalIds%2CpublicationDate&query=RAi+synthetic+nonexistent+bibliographic+capture+record+20261122+qxzyr",
+      "method": "GET",
+      "capturedAt": "2026-11-22T13:33:48.261Z",
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "retry-after": null
+      },
+      "sha256": "4b0ab634e6119d809414edd53f3efe4ccf5192b8ecdff661766210ee1bd15a26",
+      "bodyBytes": 34
+    }
+  ]
+}
