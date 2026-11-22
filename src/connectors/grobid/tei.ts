@@ -116,6 +116,7 @@ export function parseReferencesTei(source: string): PdfReferenceReport {
     const workTitle =
       analyticTitle ?? monogrTitles.find((n) => n.attributes.level !== 'j');
     put('title', text(workTitle));
+    const encodedAuthors: string[] = [];
     const authors = (
       analytic
         ? children(analytic, 'author')
@@ -125,7 +126,11 @@ export function parseReferencesTei(source: string): PdfReferenceReport {
     )
       .map((a) => {
         const person = single(a, 'persName');
-        if (!person) return text(a);
+        if (!person) {
+          const value = text(a);
+          if (value) encodedAuthors.push(literal(value));
+          return value;
+        }
         const family = children(person, 'surname')
           .map(text)
           .filter(Boolean)
@@ -134,7 +139,11 @@ export function parseReferencesTei(source: string): PdfReferenceReport {
           .map(text)
           .filter(Boolean)
           .join(' ');
-        return family ? `${family}${given ? `, ${given}` : ''}` : text(person);
+        const value = family
+          ? `${family}${given ? `, ${given}` : ''}`
+          : text(person);
+        if (value) encodedAuthors.push(literal(value).slice(1, -1));
+        return value;
       })
       .filter((a): a is string => !!a);
     if (authors.length > 1000) return bad();
@@ -196,7 +205,10 @@ export function parseReferencesTei(source: string): PdfReferenceReport {
           ? 'book'
           : 'misc';
     return `@${type}{${key},\n${Object.entries(fields)
-      .map(([name, value]) => `  ${name} = ${literal(value)},`)
+      .map(
+        ([name, value]) =>
+          `  ${name} = ${name === 'author' ? '{' + encodedAuthors.join(' and ') + '}' : literal(value)},`,
+      )
       .join('\n')}\n}`;
   });
   const result = parse(entries.join('\n\n'));

@@ -28,6 +28,20 @@ const response = (source = fixture) =>
 afterEach(() => vi.useRealTimers());
 
 describe('GROBID TEI projection', () => {
+  it('groups a corporate author without splitting its literal and into people', () => {
+    const report = parseReferencesTei(
+      wrap(
+        record(
+          '<analytic><title level="a">Work</title><author><orgName>Research and Development Council</orgName></author><author><persName><forename>Alice</forename><surname>Reed</surname></persName></author></analytic>',
+        ),
+      ),
+    );
+    expect(
+      report.document.entries[0]!.fields.find(
+        (field) => field.name === 'author',
+      )!.expression,
+    ).toBe('{{Research and Development Council} and Reed, Alice}');
+  });
   it('replays an unmodified local GROBID 0.9.1 development response', () => {
     const bytes = readFileSync(
       new URL(
