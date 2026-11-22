@@ -135,9 +135,67 @@ These are original-source retrieval observations, not injected-paper coverage,
 E1 absence confirmation, model quality or RC-31 end-to-end cost/latency evidence.
 
 The dependency snapshot includes the corrected Crossref #117, BibTeX #118,
-arXiv #125 and DBLP #126. The Semantic Scholar key application was received on
-November 22; key issuance is pending. Dependency review/merge and complete E1
-confirmation remain separate gates.
+arXiv #125 and DBLP #126. The Semantic Scholar key was approved November 22
+and configured only in the ignored local environment; authenticated ID/title
+checks succeeded. Dependency review/merge and complete E1 confirmation remain
+separate gates.
+
+### Authenticated Semantic Scholar follow-up, November 22
+
+After key approval, the same 841 original development entries received a
+Semantic Scholar-only follow-up. Healthy anonymous observations were reused with
+their original retrieval times; missing or unreachable queries were retried and
+saved separately in the s2-authenticated-20261122-v1 namespace. The original
+five-index reports and other indexes were preserved. No new OpenAlex search or
+paid model call was made. One shared keyed adapter used a 1,250 ms dispatch
+interval, two workers and a 600,000 ms per-paper deadline, with a 1,200-dispatch
+operator ceiling. Different deadlines and cache reuse make this an operational
+follow-up rather than a controlled estimate of the key's effect.
+
+F/C/U retain the definitions above; incomplete includes positive outcomes with
+an earlier unavailable attempt. Not-found means only the attempted query missed;
+it does not establish publication absence.
+
+| Development paper | Entries | Prior U | Follow-up F/C | Not found | Follow-up U | Incomplete | Replay misses |
+| ----------------- | ------: | ------: | ------------- | --------: | ----------: | ---------: | ------------: |
+| 2608.10602        |      77 |      22 | 65/62         |         8 |           4 |          6 |             0 |
+| 2608.12689        |      72 |      38 | 67/65         |         1 |           4 |         13 |             0 |
+| 2608.15054        |      86 |      22 | 78/78         |         5 |           3 |          3 |             0 |
+| 2608.18656        |     166 |     117 | 112/86        |        39 |          15 |         22 |             0 |
+| 2608.19857        |      55 |      22 | 40/39         |        13 |           2 |          3 |             0 |
+| 2608.28052        |      86 |      25 | 73/67         |         9 |           4 |          6 |             0 |
+| 2608.31046        |      49 |       6 | 43/42         |         5 |           1 |          1 |             0 |
+| 2609.01188        |      90 |      37 | 73/66         |        11 |           6 |          6 |             0 |
+| 2609.07780        |     102 |      51 | 74/68         |        18 |          10 |         14 |             0 |
+| 2609.09656        |      58 |      20 | 51/46         |         4 |           3 |          3 |             0 |
+
+Across all entries, Semantic Scholar candidate-found totals were 676,
+corroborated candidates 619, not-found 113, unreachable
+52 (previously 360), and incomplete 77
+(previously 423). HTTP dispatches totaled 875:
+278 HTTP 200, 74 HTTP 404, 520 HTTP 429.
+The smallest observed dispatch gap was 1227.8 ms.
+Some authenticated requests still returned 429; those failures stayed explicit.
+3 dispatches had no recorded HTTP response.
+
+This corpus run preceded scheduler hardening: every observed gap exceeded the
+approved one-second boundary, while the smallest was below the configured
+1,250 ms interval. The shared transport subsequently moved interval booking to
+the fetch dispatch and adopted a monotonic elapsed clock, keeping wall time for
+HTTP-date Retry-After. Offline regressions reproduce delayed admission and a
+wall-clock jump. A subsequent authenticated ID/title/DOI smoke check found all
+three records; its smallest observed gap was 1261.6 ms,
+with one 429 recovered on retry. Its sanitized proof is in
+semantic-scholar-authenticated-20261122/postfix-verification.json. The corpus
+numbers above remain from the earlier follow-up.
+
+All ten follow-up reports replayed in cache-only mode with zero resolver/HTTP
+calls and 0 entry/index cache-miss outcomes. Source file hashes
+match the original run. Full reports, source hashes and
+retrieval times remain ignored under development-s2-authenticated-20261122 and
+s2-authenticated-cache-20261122 within .tools/reference-check. Credentials and
+request headers are excluded from reports. This improves retrieval evidence;
+complete multi-index E1 confirmation and dependency review/merge remain open.
 
 | Failure boundary                             | Result/evidence                                                          |
 | -------------------------------------------- | ------------------------------------------------------------------------ |
