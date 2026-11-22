@@ -1,0 +1,15 @@
+{
+  "status": "completed",
+  "model": "test-model",
+  "output": [
+    {
+      "type": "message",
+      "content": [{ "type": "output_text", "text": "{\"supported\":true}" }]
+    }
+  ],
+  "usage": {
+    "input_tokens": 100,
+    "input_tokens_details": { "cached_tokens": 40 },
+    "output_tokens": 10
+  }
+}
