@@ -18,6 +18,20 @@ const sources = {
 };
 
 describe('development parser acceptance', () => {
+  it('counts clean papers across all views rather than independently clean views', () => {
+    const rows = Array.from({ length: 10 }, (_, i) =>
+      VIEWS.map((view) => inspectProject(String(i), view, sources)),
+    ).flat();
+    for (const index of [0, 4, 8])
+      rows[index]!.errors.push({ file: 'main.tex', code: 'MALFORMED' });
+    expect(acceptance(rows)).toBe(false);
+    const one = Array.from({ length: 10 }, (_, i) =>
+      VIEWS.map((view) => inspectProject(String(i), view, sources)),
+    ).flat();
+    for (const index of [0, 1, 2])
+      one[index]!.errors.push({ file: 'main.tex', code: 'MALFORMED' });
+    expect(acceptance(one)).toBe(true);
+  });
   it('prints the actual missing keys and located parse diagnostics in its default report', () => {
     const report = inspectProject('dev', 'source', sources);
     report.errors.push({

@@ -161,15 +161,28 @@ export async function developmentReports(
   return reports;
 }
 export function acceptance(reports: readonly ParserReport[]) {
-  return VIEWS.every((view) => {
-    const rows = reports.filter((r) => r.view === view);
-    return (
-      rows.length === 10 &&
-      new Set(rows.map((r) => r.id)).size === 10 &&
-      rows.filter((r) => r.errors.length === 0).length >= 9 &&
-      rows.every((r) => r.roundTrip)
-    );
-  });
+  const ids = [...new Set(reports.map((row) => row.id))];
+  if (
+    ids.length !== 10 ||
+    reports.length !== 30 ||
+    !reports.every((row) => row.roundTrip)
+  )
+    return false;
+  const papers = ids.map((id) => reports.filter((row) => row.id === id));
+  if (
+    !papers.every(
+      (rows) =>
+        rows.length === 3 &&
+        VIEWS.every(
+          (view) => rows.filter((row) => row.view === view).length === 1,
+        ),
+    )
+  )
+    return false;
+  return (
+    papers.filter((rows) => rows.every((row) => row.errors.length === 0))
+      .length >= 9
+  );
 }
 export function reportTable(reports: readonly ParserReport[]) {
   const table = [
