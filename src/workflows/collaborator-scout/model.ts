@@ -182,10 +182,12 @@ export function createBedrockScoutModel(options: {
         });
         if (!reservation.ok) throw new ModelRefused();
         const { ticket } = reservation;
-        const callSignal = AbortSignal.any([
-          signal,
-          AbortSignal.timeout(ticket.timeoutMs),
-        ]);
+        // When the call timeout is the rest of the run, its expiry is the run
+        // deadline. Timers can fire marginally before the ledger clock gets
+        // there, so the timer, not the clock, decides that case.
+        const boundedByRun = ticket.timeoutMs >= ledger.remainingMs();
+        const callTimeout = AbortSignal.timeout(ticket.timeoutMs);
+        const callSignal = AbortSignal.any([signal, callTimeout]);
         let response: ConverseCommandOutput;
         try {
           response = await raceSignal(
@@ -201,7 +203,10 @@ export function createBedrockScoutModel(options: {
           }
           // Usage is unknown after a failed call: the conservative reservation stays on the ledger.
           ledger.settleModel(ticket, { outcome: 'failure' });
-          if (ledger.remainingMs() <= 0)
+          if (
+            ledger.remainingMs() <= 0 ||
+            (boundedByRun && callTimeout.aborted)
+          )
             throw new ApplicationError('OPERATION_TIMEOUT');
           const name = error instanceof Error ? error.name : '';
           const retryable = RETRYABLE.has(name) || callSignal.aborted;
