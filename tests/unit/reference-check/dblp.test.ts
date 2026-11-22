@@ -5,6 +5,7 @@ import {
   titleQuery,
   doiQuery,
   normalizeDoi,
+  caseEquivalentDoiQuery,
 } from '../../../src/connectors/dblp/query.js';
 import {
   normalizeResults,
@@ -45,6 +46,43 @@ function harness(replies: Response[] = [respond(doi), respond(metadata)]) {
   return { resolver, fetcher, calls };
 }
 afterEach(() => vi.restoreAllMocks());
+it('keeps a failed case-equivalence fallback unknown rather than absent', async () => {
+  const h = harness([
+    respond(missing),
+    respond({}, 503),
+    respond({}, 503),
+    respond({}, 503),
+  ]);
+  expect(await h.resolver.lookupById({ doi: '10.1000/AbCd' })).toMatchObject({
+    status: 'unreachable',
+  });
+});
+it('covers arbitrary ASCII DOI spelling after a fast selector miss', async () => {
+  const edited = structuredClone(metadata);
+  for (const row of edited.results.bindings)
+    if (row.doi) row.doi.value = 'https://doi.org/10.1000/AbCd';
+  const h = harness([respond(missing), respond(doi), respond(edited)]);
+  expect(await h.resolver.lookupById({ doi: '10.1000/abcd' })).toMatchObject({
+    status: 'found',
+  });
+  const q = new URLSearchParams(String(h.calls[1]!.init?.body)).get('query')!;
+  const pattern = JSON.parse(/STR\(\?matchedDoi\), (".*")\)\)/.exec(q)![1]!);
+  expect(new RegExp(pattern).test('https://doi.org/10.1000/AbCd')).toBe(true);
+  const unicode = caseEquivalentDoiQuery('10.1000/Ä');
+  const p = JSON.parse(/STR\(\?matchedDoi\), (".*")\)\)/.exec(unicode)![1]!);
+  expect(new RegExp(p).test('https://doi.org/10.1000/ä')).toBe(false);
+  expect(new RegExp(p).test('https://doi.org/10.1000/Ä')).toBe(true);
+});
+it('does not validate a non-ASCII DOI case change as equivalent', async () => {
+  const edited = structuredClone(metadata);
+  for (const row of edited.results.bindings)
+    if (row.doi) row.doi.value = 'https://doi.org/10.1000/ä';
+  const h = harness([respond(doi), respond(edited)]);
+  expect(await h.resolver.lookupById({ doi: '10.1000/Ä' })).toMatchObject({
+    status: 'unreachable',
+    reason: 'invalid-response',
+  });
+});
 it('replays an exact DOI selector and ordered metadata expansion', async () => {
   const h = harness();
   const result = await h.resolver.lookupById({
@@ -93,14 +131,14 @@ it('replays title lookup including its second preprint candidate without choosin
   );
   expect(h.calls[1]!.at - h.calls[0]!.at).toBeGreaterThanOrEqual(1000);
 });
-it('returns not-found only for a valid recorded empty selector, without metadata requests', async () => {
+it('returns not-found only after empty exact and ASCII-equivalent selectors, without metadata requests', async () => {
   const h = harness([respond(missing)]);
   expect(
     await h.resolver.lookupById({
       doi: '10.1145/rai-nonexistent-reference-20261115',
     }),
   ).toEqual({ status: 'not-found' });
-  expect(h.fetcher).toHaveBeenCalledTimes(1);
+  expect(h.fetcher).toHaveBeenCalledTimes(2);
 });
 it('does not turn endpoint 404, network failure or invalid JSON into paper absence', async () => {
   const h = harness([respond({}, 404)]);
@@ -322,7 +360,7 @@ it('serializes requests through body consumption and recovers queued cancelled w
   finish();
   expect(await first).toEqual({ status: 'not-found' });
   expect(await last).toEqual({ status: 'not-found' });
-  expect(starts).toEqual([0, 1000]);
+  expect(starts).toEqual([0, 1000, 2000, 3000]);
 });
 it('rechecks early clocks and enforces spacing on transient retries', async () => {
   let time = 0,
@@ -341,7 +379,7 @@ it('rechecks early clocks and enforces spacing on transient retries', async () =
   });
   await resolver.lookupById({ doi: '10.1234/a' });
   await resolver.lookupById({ doi: '10.1234/b' });
-  expect(starts).toEqual([0, 1000]);
+  expect(starts).toEqual([0, 1000, 2000, 3000]);
   const h = harness([
     respond({}, 429, { 'retry-after': '6' }),
     respond({}, 503),

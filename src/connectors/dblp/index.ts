@@ -5,7 +5,14 @@ import type {
   ResolverResult,
   ResolverOptions,
 } from '../resolver.js';
-import { titleQuery, doiQuery, normalizeDoi, metadataQuery } from './query.js';
+import {
+  titleQuery,
+  doiQuery,
+  normalizeDoi,
+  metadataQuery,
+  caseEquivalentDoiQuery,
+  foldDoi,
+} from './query.js';
 import {
   normalizeResults,
   candidateIds,
@@ -227,6 +234,18 @@ export function createDblpResolver(options: DblpOptions = {}): DblpResolver {
     } catch {
       return unavailable('invalid-response');
     }
+    if (!ids.length && expectedDoi) {
+      const equivalent = await request(
+        caseEquivalentDoiQuery(expectedDoi),
+        caller,
+      );
+      if (equivalent.status !== 'ok') return equivalent;
+      try {
+        ids = candidateIds(equivalent.value);
+      } catch {
+        return unavailable('invalid-response');
+      }
+    }
     if (!ids.length) return { status: 'not-found' };
     const metadata = await request(metadataQuery(ids), caller);
     if (metadata.status !== 'ok') return metadata;
@@ -258,7 +277,7 @@ export function createDblpResolver(options: DblpOptions = {}): DblpResolver {
         );
       const doi = normalizeDoi(value.data.doi);
       if (!doi) return unavailable('invalid-input');
-      return lookup(doiQuery(doi), doi.toLowerCase(), settings.signal);
+      return lookup(doiQuery(doi), foldDoi(doi), settings.signal);
     },
     async lookupByEntry(input, settings = {}) {
       const value = z

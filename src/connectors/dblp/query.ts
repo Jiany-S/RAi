@@ -1,6 +1,24 @@
 const PREFIX = 'PREFIX dblp: <https://dblp.org/rdf/schema#>\n';
 /** A SPARQL short string, never query syntax or a caller-controlled IRI. */
 const literal = (value: string) => JSON.stringify(value);
+/** DOI equivalence folds ASCII letters only; Unicode case stays significant. */
+export const foldDoi = (value: string) =>
+  value.replace(/[A-Z]/g, (char) => char.toLowerCase());
+export function caseEquivalentDoiQuery(doi: string) {
+  const pattern =
+    '^' +
+    [...('https://doi.org/' + doi)]
+      .map((char) =>
+        /[A-Za-z]/.test(char)
+          ? `[${char.toLowerCase()}${char.toUpperCase()}]`
+          : char.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'),
+      )
+      .join('') +
+    '$';
+  return query(
+    `?pub dblp:doi ?matchedDoi . FILTER(REGEX(STR(?matchedDoi), ${literal(pattern)}))`,
+  );
+}
 export function normalizeDoi(raw: string): string | null {
   const value = raw
     .trim()
@@ -51,7 +69,13 @@ export function titleQuery(title: string): string {
     ?pub dblp:title ?matchedTitle .`);
 }
 export function doiQuery(doi: string): string {
-  const variants = [...new Set([doi, doi.toLowerCase(), doi.toUpperCase()])];
+  const variants = [
+    ...new Set([
+      doi,
+      foldDoi(doi),
+      doi.replace(/[a-z]/g, (char) => char.toUpperCase()),
+    ]),
+  ];
   return query(`VALUES ?rawDoi { ${variants.map((value) => literal('https://doi.org/' + value)).join(' ')} }
     BIND(IRI(?rawDoi) AS ?matchedDoi)
     ?pub dblp:doi ?matchedDoi .`);

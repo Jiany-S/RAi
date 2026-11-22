@@ -84,3 +84,11 @@ Primary sources checked 2026-11-15:
 [current RDF schema](https://dblp.org/rdf/docu/),
 [DBLP signatures tutorial](https://github.com/dblp/kg/wiki/dblp-KG-Tutorial),
 [SPARQL JSON format](https://www.w3.org/TR/sparql11-results-json/).
+
+DOI identity uses ASCII-only case folding; non-ASCII letters remain distinct.
+If the fast exact-IRI variants are empty, a second bounded selector matches
+ASCII letters using explicit character classes, preserving non-ASCII case.
+This may require a broader index scan; the existing timeout/rate/row limits
+still apply. A failed fallback remains unreachable, never a definitive miss.
+Only two successfully empty selectors produce a DOI not-found result. This
+fallback is covered by synthetic selector tests, not a new live capture.

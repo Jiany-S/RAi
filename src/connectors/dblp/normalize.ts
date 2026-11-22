@@ -152,7 +152,7 @@ export function normalizeResults(
           if (!raw) return null;
           const doi = normalizeDoi(raw);
           if (!doi) return bad();
-          return doi.toLowerCase();
+          return doi.replace(/[A-Z]/g, (char) => char.toLowerCase());
         }),
       );
       if (expectedDoi && !dois.includes(expectedDoi)) return bad();
