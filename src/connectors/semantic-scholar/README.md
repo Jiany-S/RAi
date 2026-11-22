@@ -17,12 +17,16 @@ No key or raw provider error is returned or logged.
 
 Run offline tests with
 `pnpm exec vitest run --project unit reference-check/semantic-scholar`.
-Success fixtures are explicitly synthetic Graph API envelopes, and failure
-responses are synthetic fault injection. Anonymous public probing on November 15
-returned HTTP 429 twice; successful live acceptance is not claimed. A real key
-application and captured successful/404 fixtures remain outstanding. The account
-owner must submit accurate contact and use-case details through the
-[official key form](https://www.semanticscholar.org/product/api).
-No application was submitted or approval fabricated by this work.
+Synthetic success/fault cases remain explicitly labeled. November 22 recordings
+add actual anonymous ID/title successes, a title-match 404 and a naturally
+occurring 429. Unmodified metadata-only body bytes, requests, timestamps and
+hashes are in the semantic-scholar fixture directory; replay tests check hashes
+and never contact the service. No abstract/full paper is committed.
+
+The owner-approved free key application was submitted on November 22, and the
+[official key form](https://www.semanticscholar.org/product/api) confirmed receipt
+with a backlog notice. Key issuance is pending. The November 15 target was
+missed and is not backdated. Live original-development retrieval observations
+are reported in #133; they are not benchmark quality or E1 absence evidence.
 
 API contracts: [official Graph API](https://api.semanticscholar.org/api-docs/graph).
