@@ -233,12 +233,11 @@ function run(
     [...perFile.values()].find((result) => result.title !== null)?.title ??
     null;
   // A title given through a paper-defined macro: blank the macro body.
+  const titleCommands = new Set(
+    rawTitle === null ? [] : [...commands(rawTitle)].map(({ name }) => name),
+  );
   const titleMacros = new Set(
-    rawTitle === null
-      ? []
-      : [...commands(rawTitle)]
-          .map(({ name }) => name)
-          .filter((name) => /title/i.test(name)),
+    [...titleCommands].filter((name) => /title/i.test(name)),
   );
   const titles: string[] = [];
   if (rawTitle !== null) {
@@ -277,6 +276,23 @@ function run(
     const scrubbed = applyEdits(anonymous.text, links.edits);
     follow(file, scrubbed.map);
     files[file] = scrubbed.text;
+  }
+  const titleWords = titles.map(words).filter(Boolean);
+  for (const [file, text] of Object.entries(files)) {
+    if (!KEPT_SUPPORT_FILE.test(file)) continue;
+    const uncommented = applyEdits(text, commentEdits(text)).text;
+    const definedTitle = macroBodyEdits(
+      uncommented,
+      titleCommands,
+      TITLE_PLACEHOLDER,
+    ).bodies.some((body) => words(body));
+    // The original support text is retained, including its comments.
+    const supportWords = ` ${words(text)} `;
+    const containsTitle = titleWords.some((title) =>
+      supportWords.includes(` ${title} `),
+    );
+    if (definedTitle || containsTitle)
+      throw new BlindFailure('IDENTITY_IN_SUPPORT_FILE', file);
   }
   const anonymous = located(files, root, 'after identity removal');
 

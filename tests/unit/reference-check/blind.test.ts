@@ -424,6 +424,38 @@ describe('blinding an awkward paper', () => {
     ).toMatchObject({ ok: false, error: { code: 'UNLOCATED_CITATION' } });
   });
 
+  it('refuses a title defined in paper-macros.sty', () => {
+    const { injected } = awkward([], [`${B}usepackage{paper-macros}`]);
+    const files = {
+      ...injected.files,
+      'main.tex': injected.files['main.tex']!.replace(
+        `${B}title{A Very Particular Study of Things}`,
+        `${B}title{${B}paperTitle}`,
+      ),
+      'paper-macros.sty': `${B}newcommand{${B}paperTitle}{Specific Original Article Title}`,
+    };
+    expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+      ok: false,
+      error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: 'paper-macros.sty' },
+    });
+  });
+
+  it.each(['sty', 'cls', 'bst'])(
+    'refuses title words in retained .%s files',
+    (extension) => {
+      const { injected } = awkward();
+      const file = `support.${extension}`;
+      const files = {
+        ...injected.files,
+        [file]: '% A VERY PARTICULAR STUDY\n% OF THINGS',
+      };
+      expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+        ok: false,
+        error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: file },
+      });
+    },
+  );
+
   it('refuses a paper whose title survives, and reports title words in prose', () => {
     const header = awkward(
       [],
