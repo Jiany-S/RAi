@@ -20,6 +20,12 @@ const REPLACE: Record<string, string> = {
   authorrunning: AUTHOR_PLACEHOLDER,
   shortauthors: AUTHOR_PLACEHOLDER,
 };
+const AUTHOR_COMMANDS = new Set([
+  'author',
+  'authorrunning',
+  'shortauthors',
+  'icmlauthor',
+]);
 // The command goes together with its arguments.
 const REMOVE = new Set([
   'icmlauthor',
@@ -75,6 +81,10 @@ export interface IdentityResult {
   edits: Edit[];
   /** First `\title` argument, without the braces. */
   title: string | null;
+  /** Argument and block contents removed by the identity edits. */
+  contents: string[];
+  /** Removed author values, before separating individual names. */
+  authors: string[];
   handled: Record<string, number>;
   /** Commands named like identity that no rule covers. */
   unhandled: string[];
@@ -83,6 +93,8 @@ export interface IdentityResult {
 /** Edits for one comment-free TeX file. */
 export function identityEdits(text: string): IdentityResult {
   const edits: Edit[] = [];
+  const contents: string[] = [];
+  const authors: string[] = [];
   const handled: Record<string, number> = {};
   const unhandled: { name: string; at: number }[] = [];
   let title: string | null = null;
@@ -96,6 +108,11 @@ export function identityEdits(text: string): IdentityResult {
       const required = command.args.filter((a) => a.kind === 'required');
       if (!required.length) continue;
       count(name);
+      contents.push(
+        ...command.args.map((arg) => text.slice(arg.start + 1, arg.end - 1)),
+      );
+      if (AUTHOR_COMMANDS.has(name))
+        authors.push(text.slice(required[0]!.start + 1, required[0]!.end - 1));
       if (REMOVE.has(name)) {
         edits.push({ start: command.start, end: command.end, text: '' });
         continue;
@@ -122,6 +139,9 @@ export function identityEdits(text: string): IdentityResult {
             .args[0];
           to = group ? from + group.end - 2 : from;
         } else while (to < arg.end - 1 && text[to] !== ',') to++;
+        const value = text.slice(from, to);
+        contents.push(value);
+        if (match[1] === 'pdfauthor') authors.push(value);
         edits.push({ start: from, end: to, text: '{}' });
         count(match[1]!);
       }
@@ -135,6 +155,7 @@ export function identityEdits(text: string): IdentityResult {
       const closing = `\\end{${environment[1]}}`;
       const close = text.indexOf(closing, at);
       if (close < 0) continue;
+      contents.push(text.slice(at + environment[0].length, close));
       edits.push({ start: at, end: close + closing.length, text: '' });
       count(`${environment[1]} environment`);
       continue;
@@ -177,6 +198,7 @@ export function identityEdits(text: string): IdentityResult {
         break;
       }
       edits.push({ start: at, end, text: '' });
+      contents.push(text.slice(command.end, end));
       count('acknowledgement section');
       continue;
     }
@@ -194,6 +216,8 @@ export function identityEdits(text: string): IdentityResult {
   return {
     edits,
     title,
+    contents,
+    authors,
     handled,
     unhandled: [...new Set(open.map(({ name }) => name))].sort(),
   };
