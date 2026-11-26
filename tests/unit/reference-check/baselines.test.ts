@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bm25Topical } from '../../../evals/baselines/reference-check/bm25-topical.js';
 import {
@@ -5,14 +8,22 @@ import {
   rank,
 } from '../../../evals/baselines/reference-check/cocitation.js';
 import type { Reference } from '../../../evals/baselines/reference-check/input.js';
+import { publicMetadata } from '../../../evals/baselines/reference-check/http/public.js';
 import { lookupAbstain } from '../../../evals/baselines/reference-check/lookup-abstain.js';
 import { lookupNaive } from '../../../evals/baselines/reference-check/lookup-naive.js';
 import { popular } from '../../../evals/baselines/reference-check/popular.js';
 import { uncitedClaim } from '../../../evals/baselines/reference-check/uncited-claim.js';
 import { additionsSchema } from '../../../evals/benchmarks/reference-check/additions/schema.js';
-import { createCaptureCache } from '../../../evals/benchmarks/reference-check/run/cache.js';
+import {
+  createCaptureCache,
+  createReplayCache,
+  withSnapshotCapture,
+} from '../../../evals/benchmarks/reference-check/run/cache.js';
 import { createGuardedResolver } from '../../../evals/benchmarks/reference-check/run/leak-guard.js';
-import type { ResolverResponse } from '../../../evals/benchmarks/reference-check/run/types.js';
+import type {
+  ResolverQuery,
+  ResolverResponse,
+} from '../../../evals/benchmarks/reference-check/run/types.js';
 import {
   systemVerdictsSchema,
   type Verdict,
@@ -73,6 +84,151 @@ const found = (
     payload: { message: isSearch ? { items: [hit] } : hit },
   };
 };
+
+describe('EV-07 lookup and snapshot regressions', () => {
+  it.each([{ year: undefined }, { venue: '' }, { authors: [] }])(
+    'compares only populated reference metadata (%j)',
+    async (missing) => {
+      const field = Object.keys(missing)[0];
+      const [output] = validate(
+        await lookupAbstain([{ ...alpha, ...missing }], async () =>
+          field === 'year'
+            ? found(alpha.title, 2021)
+            : {
+                status: 'found',
+                payload: {
+                  message: {
+                    title: [alpha.title],
+                    author: [
+                      { family: field === 'authors' ? 'Jordan' : 'Smith' },
+                    ],
+                    issued: { 'date-parts': [[2020]] },
+                    'container-title': [
+                      field === 'venue' ? 'Unrelated Journal' : alpha.venue,
+                    ],
+                  },
+                },
+              },
+        ),
+      );
+      expect(output).toMatchObject({ verdict: 'ok', proposedFix: null });
+    },
+  );
+
+  it('interprets a title-search hit below 0.9 as no match for naive', async () => {
+    const input = [{ ...alpha, doi: '' }];
+    const request = async () => found(beta.title, 2020, true);
+    expect(validate(await lookupNaive(input, request))[0]).toMatchObject({
+      verdict: 'fabricated',
+      probability: 0.9,
+    });
+    expect(validate(await lookupAbstain(input, request))[0]?.verdict).toBe(
+      'unresolved',
+    );
+  });
+
+  const query: ResolverQuery = {
+    index: 'crossref',
+    url: 'https://api.crossref.org/works/1',
+  };
+  const deny = {
+    arxivIds: [],
+    doi: null,
+    semanticScholarId: null,
+    openAlexId: null,
+    dblpKey: null,
+    openReviewForumId: null,
+    title: 'denied title',
+    fingerprints: [],
+  };
+
+  it('reads through one capture with each system accounting for its own query', async () => {
+    const cache = createCaptureCache();
+    let upstream = 0;
+    for (const name of ['system-a', 'system-b']) {
+      const guard = createGuardedResolver({
+        cache,
+        deny,
+        resolver: async () => {
+          upstream++;
+          return { status: 'found', payload: { title: deny.title } };
+        },
+      });
+      expect(await guard.resolve(query)).toEqual({ status: 'not-found' });
+      guard.finish();
+      const log = guard.runLog({ ...shared, system: { name, version: '1' } });
+      expect(log.requests.crossref).toBe(1);
+      expect(log.blocked).toBe(1);
+    }
+    expect(upstream).toBe(1);
+    expect(cache.snapshot().entries[0]?.attempts).toBe(1);
+  });
+
+  it('preserves a loadable capture when an interrupted run throws', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'ev07-capture-'));
+    const path = join(directory, 'capture.json');
+    try {
+      await expect(
+        withSnapshotCapture(path, async (cache) => {
+          const guard = createGuardedResolver({
+            cache,
+            deny,
+            resolver: async () => ({ status: 'not-found' }),
+          });
+          await guard.resolve(query);
+          throw new Error('simulated stop');
+        }),
+      ).rejects.toThrow('simulated stop');
+      const replay = createReplayCache(
+        JSON.parse(await readFile(path, 'utf8')),
+      );
+      expect(replay.replay(query)).toEqual({ status: 'not-found' });
+      expect(replay.snapshot.outages).toEqual({
+        attempts: 1,
+        outageAttempts: 0,
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('retries once through the guard, clamps Retry-After, and stops after two exhausted queries', async () => {
+    let time = 0;
+    const delays: number[] = [];
+    const statuses = [429, 503, 429, 503];
+    const live = publicMetadata(
+      async () =>
+        new Response(null, {
+          status: statuses.shift()!,
+          headers: { 'Retry-After': '45' },
+        }),
+      () => time,
+      async (ms) => {
+        delays.push(ms);
+        time += ms;
+      },
+    );
+    const cache = createCaptureCache();
+    const guard = createGuardedResolver({
+      cache,
+      deny,
+      resolver: live.resolver,
+    });
+    expect(await live.request(query, guard.resolve)).toEqual({
+      status: 'unreachable',
+      reason: 'upstream',
+    });
+    await expect(
+      live.request({ ...query, url: query.url + '2' }, guard.resolve),
+    ).rejects.toThrow('METADATA_REFUSED_TWICE');
+    expect(delays).toEqual([30_000, 1_000, 30_000]);
+    guard.finish();
+    expect(guard.runLog(shared).requests.crossref).toBe(4);
+    expect(
+      cache.snapshot().entries.map(({ outageAttempts }) => outageAttempts),
+    ).toEqual([2, 2]);
+  });
+});
 
 function fixture(use = 'alpha') {
   const result = locate({

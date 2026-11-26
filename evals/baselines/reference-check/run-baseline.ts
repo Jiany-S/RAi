@@ -9,8 +9,10 @@ import {
   ADDITIONS_SCHEMA_VERSION,
 } from '../../benchmarks/reference-check/additions/schema.js';
 import {
-  createCaptureCache,
   createReplayCache,
+  withSnapshotCapture,
+  type CaptureCache,
+  type ReplayCache,
 } from '../../benchmarks/reference-check/run/cache.js';
 import {
   createGuardedResolver,
@@ -183,15 +185,11 @@ async function main() {
     requestedView === 'V2' ? goldRoot : join(data, 'benchmark');
   const out = resolve(values.out ?? join(data, 'baseline-runs'));
   const snapshot = resolve(values.snapshot);
-  const cache =
-    cacheMode === 'cold'
-      ? createCaptureCache()
-      : createReplayCache(await readJson(snapshot));
   const live = cacheMode === 'cold' ? publicMetadata() : undefined;
   const modeOut = join(out, cacheMode);
   const registryPath = join(modeOut, 'systems.json');
   let matches = 0;
-  try {
+  async function run(cache: CaptureCache | ReplayCache) {
     for (const spec of selected) {
       const additions = spec.outputs.includes('additions');
       const view = all
@@ -220,11 +218,7 @@ async function main() {
           spec,
           paper,
           view,
-          async (query) => {
-            const response = await guard.resolve(query);
-            live?.assertAvailable();
-            return response;
-          },
+          live ? (query) => live.request(query, guard.resolve) : guard.resolve,
           started,
         ),
       );
@@ -270,25 +264,29 @@ async function main() {
       }
     }
     await writeFile(registryPath, json(registry));
-    if ('snapshot' in cache && typeof cache.snapshot === 'function') {
-      const captured = cache.snapshot();
-      await mkdir(dirname(snapshot), { recursive: true });
-      await writeFile(snapshot, json(captured), { flag: 'wx' });
-      const { snapshot: replay } = createReplayCache(captured);
+    if (matches)
+      process.stdout.write(
+        'Replay records matched for ' + matches + ' systems.\n',
+      );
+  }
+  try {
+    if (cacheMode === 'cold') {
+      await withSnapshotCapture(snapshot, run);
+      const { snapshot: captured } = createReplayCache(
+        await readJson(snapshot),
+      );
       process.stdout.write(
         'Snapshot ' +
           snapshot +
           ' ' +
           captured.sha256 +
           ' ' +
-          JSON.stringify(replay.outages) +
+          JSON.stringify(captured.outages) +
           '\n',
       );
+    } else {
+      await run(createReplayCache(await readJson(snapshot)));
     }
-    if (matches)
-      process.stdout.write(
-        'Replay records matched for ' + matches + ' systems.\n',
-      );
   } finally {
     if (live)
       process.stdout.write('HTTP ' + JSON.stringify(live.counts()) + '\n');

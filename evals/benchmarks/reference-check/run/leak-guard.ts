@@ -330,9 +330,18 @@ export function createGuardedResolver({
       blocked++;
       return outage('blocked');
     }
-    const result = await budget.request(query, lookup);
+    let fromCapture = false;
+    const result = await budget.request(query, (query, signal) => {
+      const captured = cache.mode === 'cold' && cache.usable(query);
+      if (captured) {
+        fromCapture = true;
+        return Promise.resolve(captured);
+      }
+      return lookup(query, signal);
+    });
     if (
       cache.mode === 'cold' &&
+      !fromCapture &&
       !(result.status === 'unreachable' && result.reason === 'budget')
     )
       cache.capture(query, result);

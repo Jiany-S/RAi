@@ -3,7 +3,7 @@ import type { Verdict } from '../../benchmarks/reference-check/schema.js';
 import { tokens, type Reference } from './input.js';
 
 // Topical ranking mismatch. The margin is in BM25 score units.
-export const TOPICAL_MARGIN = 4;
+export const TOPICAL_MARGIN = 6;
 
 export function bm25Topical(
   references: readonly Reference[],

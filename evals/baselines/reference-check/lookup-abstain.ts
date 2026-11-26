@@ -51,10 +51,15 @@ export async function lookup(
             source: 'identity-conflict',
             quote: title.slice(0, 2000),
           });
+        if (!reference.doi && notFound === 'fabricated') {
+          verdict.verdict = notFound;
+          verdict.probability = 0.9;
+        }
       } else {
         const fields: Partial<Record<BibField, string>> = {};
         const author = work.author?.[0]?.family;
-        if (author && surname(reference.authors[0] ?? '') !== surname(author))
+        const citedSurname = surname(reference.authors[0] ?? '');
+        if (author && citedSurname && citedSurname !== surname(author))
           fields.author = work
             .author!.map(({ given, family }) =>
               [family, given].filter(Boolean).join(', '),
@@ -63,9 +68,11 @@ export async function lookup(
             .join(' and ')
             .slice(0, 5000);
         const year = work.issued?.['date-parts'][0]?.[0];
-        if (year && year !== reference.year) fields.year = String(year);
+        if (year && reference.year !== undefined && year !== reference.year)
+          fields.year = String(year);
         const venue = work['container-title']?.[0];
-        if (venue && !overlap(tokens(reference.venue), tokens(venue)))
+        const citedVenue = tokens(reference.venue);
+        if (venue && citedVenue.length && !overlap(citedVenue, tokens(venue)))
           fields[reference.venueField] = venue.slice(0, 5000);
         verdict.verdict = Object.keys(fields).length ? 'wrong-metadata' : 'ok';
         if (verdict.verdict === 'wrong-metadata')

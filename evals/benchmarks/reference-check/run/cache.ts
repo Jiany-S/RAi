@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { mkdir, open } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { z } from 'zod';
 import {
   resolverResponseSchema,
@@ -91,6 +93,7 @@ function mergeWindows(a: CaptureWindow, b: CaptureWindow): CaptureWindow {
 
 export interface CaptureCache {
   readonly mode: 'cold';
+  usable(query: ResolverQuery): ResolverResponse | undefined;
   capture(query: ResolverQuery, response: ResolverResponse): void;
 }
 export interface ReplayCache {
@@ -106,6 +109,11 @@ export function createCaptureCache(now = Date.now) {
   const entries = new Map<string, Entry>();
   return {
     mode: 'cold' as const,
+    usable(query: ResolverQuery) {
+      const response = entries.get(canonicalQuery(query))?.response;
+      if (response && response.status !== 'unreachable')
+        return structuredClone(response);
+    },
     capture(query: ResolverQuery, response: ResolverResponse) {
       const key = canonicalQuery(query);
       const previous = entries.get(key);
@@ -128,6 +136,25 @@ export function createCaptureCache(now = Date.now) {
     },
     snapshot: () => structuredClone(buildSnapshot([...entries.values()])),
   };
+}
+
+/** Reserve a fresh path before making requests and keep the capture on failure. */
+export async function withSnapshotCapture<T>(
+  path: string,
+  run: (cache: ReturnType<typeof createCaptureCache>) => Promise<T>,
+): Promise<T> {
+  await mkdir(dirname(path), { recursive: true });
+  const file = await open(path, 'wx');
+  const cache = createCaptureCache();
+  try {
+    return await run(cache);
+  } finally {
+    try {
+      await file.writeFile(JSON.stringify(cache.snapshot(), null, 2) + '\n');
+    } finally {
+      await file.close();
+    }
+  }
 }
 
 /** Open a persisted snapshot. Replay has no live fallback. */
