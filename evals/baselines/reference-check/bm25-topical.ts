@@ -3,6 +3,7 @@ import type { Verdict } from '../../benchmarks/reference-check/schema.js';
 import { tokens, type Reference } from './input.js';
 
 // Topical ranking mismatch. The margin is in BM25 score units.
+// Margin 6 maximized recall minus the control flag rate over 1–12 on development.
 export const TOPICAL_MARGIN = 6;
 
 export function bm25Topical(
