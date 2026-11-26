@@ -129,6 +129,86 @@ describe('mask gold', () => {
       true,
     );
   });
+
+  it('rejects a mask target without occurrences', () => {
+    const result = maskGoldSchema.safeParse({
+      ...mask,
+      targets: [{ ...target, occurrences: [] }],
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'too_small',
+        path: ['targets', 0, 'occurrences'],
+        message: 'MISSING_OCCURRENCES',
+      }),
+    );
+  });
+
+  it('rejects a finalized held-out target without an annotator', () => {
+    const result = heldOutMaskGoldAtFreezeSchema.safeParse({
+      ...mask,
+      targets: [
+        {
+          ...target,
+          adjudication: { ...target.adjudication, status: 'genuine-gap' },
+        },
+      ],
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['targets', 0, 'adjudication', 'annotators'],
+        message: 'UNANNOTATED_TARGET',
+      }),
+    );
+  });
+
+  it.each([
+    { description: 'one annotator', annotators: ['reviewer'] },
+    {
+      description: 'a repeated annotator',
+      annotators: ['reviewer', 'reviewer'],
+    },
+  ])('rejects a kappa sample with $description', ({ annotators }) => {
+    const sampled = {
+      ...mask,
+      targets: [
+        {
+          ...target,
+          adjudication: {
+            ...target.adjudication,
+            status: 'genuine-gap',
+            kappaSample: true,
+            annotators,
+          },
+        },
+      ],
+    };
+    const result = heldOutMaskGoldAtFreezeSchema.safeParse(sampled);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['targets', 0, 'adjudication', 'annotators'],
+        message: 'KAPPA_NEEDS_TWO',
+      }),
+    );
+  });
+
+  it('accepts a kappa sample with two distinct annotators', () => {
+    const sampled = {
+      ...mask,
+      targets: [
+        {
+          ...target,
+          adjudication: {
+            ...target.adjudication,
+            status: 'ambiguous',
+            kappaSample: true,
+            annotators: ['reviewer', 'second-reviewer'],
+          },
+        },
+      ],
+    };
+    expect(heldOutMaskGoldAtFreezeSchema.parse(sampled)).toEqual(sampled);
+  });
 });
 
 describe('additions', () => {
@@ -176,6 +256,110 @@ describe('additions', () => {
       expect(result.success).toBe(accepted);
     },
   );
+
+  it.each([
+    {
+      description: '100 repeated',
+      ranks: Array<number>(100).fill(1),
+      index: 1,
+    },
+    { description: 'out-of-order', ranks: [5, 3], index: 0 },
+  ])('rejects $description paper-wide ranks', ({ ranks, index }) => {
+    const result = additionsSchema.safeParse({
+      ...additions,
+      paperWide: ranks.map(rankedWork),
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['paperWide', index, 'rank'],
+        message: 'RANK_NOT_SEQUENTIAL',
+      }),
+    );
+  });
+
+  it('rejects repeated ranks in one gap', () => {
+    const result = additionsSchema.safeParse({
+      ...additions,
+      gaps: [{ ...gap, suggestions: [suggestion(1), suggestion(1)] }],
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['gaps', 0, 'suggestions', 1, 'rank'],
+        message: 'RANK_NOT_SEQUENTIAL',
+      }),
+    );
+  });
+
+  it('rejects two gaps at the same location', () => {
+    const result = additionsSchema.safeParse({
+      ...additions,
+      gaps: [gap, { ...gap, claimSpan: 'A different claim.' }],
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ['gaps', 1, 'location'],
+        message: 'DUPLICATE_GAP_LOCATION',
+      }),
+    );
+  });
+
+  it('rejects more than 20 evidence items in a suggestion', () => {
+    const evidence = Array.from({ length: 21 }, () => ({
+      quote: 'The method decreased error.',
+      source: 'abstract',
+    }));
+    const result = additionsSchema.safeParse({
+      ...additions,
+      gaps: [
+        {
+          ...gap,
+          suggestions: [{ ...suggestion(1), evidence }],
+        },
+      ],
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'too_big',
+        path: ['gaps', 0, 'suggestions', 0, 'evidence'],
+      }),
+    );
+  });
+
+  it('rejects an evidence quote longer than 2,000 characters', () => {
+    const result = additionsSchema.safeParse({
+      ...additions,
+      gaps: [
+        {
+          ...gap,
+          suggestions: [
+            {
+              ...suggestion(1),
+              evidence: [{ quote: 'a'.repeat(2001), source: 'abstract' }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'too_big',
+        path: ['gaps', 0, 'suggestions', 0, 'evidence', 0, 'quote'],
+      }),
+    );
+  });
+
+  it('rejects more than 2,000 gaps', () => {
+    const result = additionsSchema.safeParse({
+      ...additions,
+      gaps: Array.from({ length: 2001 }, (_, index) => ({
+        ...gap,
+        location: { ...location, line: index + 1 },
+      })),
+    });
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ code: 'too_big', path: ['gaps'] }),
+    );
+  });
 });
 
 it('rejects a mode outside silent and control in both contracts', () => {
@@ -230,5 +414,15 @@ describe('systems', () => {
       expect(systemSpecSchema.safeParse({ ...spec, ...changes }).success).toBe(
         false,
       );
+  });
+
+  it('rejects duplicate system names across versions', () => {
+    const result = systemsSchema.safeParse([spec, { ...spec, version: '2.0' }]);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: [1, 'name'],
+        message: 'DUPLICATE_SYSTEM_NAME',
+      }),
+    );
   });
 });

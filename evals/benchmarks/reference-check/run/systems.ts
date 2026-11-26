@@ -25,4 +25,17 @@ export const systemSpecSchema = systemVerdictsSchema.shape.system.extend({
 });
 export type SystemSpec = z.infer<typeof systemSpecSchema>;
 
-export const systemsSchema = z.array(systemSpecSchema);
+export const systemsSchema = z
+  .array(systemSpecSchema)
+  .superRefine((systems, ctx) => {
+    const names = new Set<string>();
+    for (const [index, { name }] of systems.entries()) {
+      if (names.has(name))
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'name'],
+          message: 'DUPLICATE_SYSTEM_NAME',
+        });
+      names.add(name);
+    }
+  });

@@ -18,7 +18,7 @@ const maskTargetSchema = z.strictObject({
     authors: z.array(text),
   }),
   claim: occurrenceSchema.extend({ paragraphId: text }),
-  occurrences: z.array(occurrenceSchema),
+  occurrences: z.array(occurrenceSchema).min(1, 'MISSING_OCCURRENCES'),
   precheck: z.strictObject({
     soleKeyInCommand: z.boolean(),
     otherCitesInSentence: count,
@@ -65,12 +65,26 @@ export type MaskGold = z.infer<typeof maskGoldSchema>;
 /** Validate the final held-out mask gold after adjudication in EV-10. */
 export const heldOutMaskGoldAtFreezeSchema = maskGoldSchema.superRefine(
   ({ targets }, ctx) => {
-    for (const [index, target] of targets.entries())
-      if (target.adjudication.status === 'pending')
+    for (const [index, { adjudication }] of targets.entries()) {
+      const { status, annotators, kappaSample } = adjudication;
+      if (status === 'pending')
         ctx.addIssue({
           code: 'custom',
           path: ['targets', index, 'adjudication', 'status'],
           message: 'PENDING_HELD_OUT_TARGET',
         });
+      else if (annotators.length === 0)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['targets', index, 'adjudication', 'annotators'],
+          message: 'UNANNOTATED_TARGET',
+        });
+      if (kappaSample && new Set(annotators).size < 2)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['targets', index, 'adjudication', 'annotators'],
+          message: 'KAPPA_NEEDS_TWO',
+        });
+    }
   },
 );
