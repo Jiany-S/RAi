@@ -262,6 +262,7 @@ function* macroDefinitions(text: string, names: ReadonlySet<string>) {
 const CONTROL_SEQUENCE = /\\([A-Za-z@]+|.)/gs;
 const NON_LITERAL_CONTROL =
   /^(?:if|@)|^(?:else|fi|typeout|PackageWarning|ClassWarning|begin|end|[gex]?def|let|csname|expandafter|relax)$/;
+const NAMING_SEPARATORS = new Set(['and', 'und', 'et', '&']);
 
 /** A referenced support macro whose body contains literal text. */
 export function hasLiteralMacroDefinition(
@@ -275,8 +276,15 @@ export function hasLiteralMacroDefinition(
       ([, name]) => NON_LITERAL_CONTROL.test(name!),
     );
     if (hasNonLiteralControl) continue;
-    const literal = value.replace(CONTROL_SEQUENCE, '').replace(/[{}]/g, '');
-    if (/[\p{L}\p{N}]/u.test(literal)) return true;
+    const literal = value.replace(CONTROL_SEQUENCE, ' ').replace(/[{}]/g, ' ');
+    const words = literal
+      .split(/\s+/u)
+      .filter((token) => !/[@\p{N}]/u.test(token))
+      .flatMap(
+        (token) => token.toLowerCase().match(/(?:\p{L}\p{M}*){2,}|&/gu) ?? [],
+      )
+      .filter((word) => !NAMING_SEPARATORS.has(word));
+    if (words.length >= 2) return true;
   }
   return false;
 }
