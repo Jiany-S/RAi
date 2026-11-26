@@ -37,6 +37,7 @@ import {
   type InjectReport,
 } from './inject/index.js';
 import { createRng } from './inject/rng.js';
+import { assertMaskSplit, runMaskBuild } from './mask/build.js';
 import type { GoldItem, GoldManifest } from './schema.js';
 
 export type Split = 'development' | 'validation' | 'held-out';
@@ -378,6 +379,11 @@ const sha256 = (text: string) =>
 
 const lockedSplitSchema = z.strictObject({
   seed: z.number().int().nonnegative(),
+  eligibility: z.enum(['strict', 'sentence']).optional(),
+  targets: z.number().int().min(4).max(5).optional(),
+  refusals: z
+    .array(z.strictObject({ id: z.string(), code: z.string() }))
+    .optional(),
   papers: z.record(
     z.string(),
     z.strictObject({
@@ -512,12 +518,17 @@ async function main() {
   const { values } = parseArgs({
     options: {
       split: { type: 'string' },
+      track: { type: 'string', default: 'injection' },
       corpus: {
         type: 'string',
         default: 'evals/benchmarks/reference-check/corpus.json',
       },
       sources: { type: 'string', default: '.tools/reference-check/sources' },
-      out: { type: 'string', default: '.tools/reference-check/benchmark' },
+      out: { type: 'string' },
+      offline: { type: 'boolean' },
+      targets: { type: 'string' },
+      eligibility: { type: 'string' },
+      'survey-eligibility': { type: 'boolean' },
       banned: { type: 'string' },
       'force-sheet': { type: 'boolean' },
       check: { type: 'boolean' },
@@ -529,7 +540,64 @@ async function main() {
     values.split !== 'held-out'
   )
     throw new Error('Usage: --split development|validation|held-out');
-  const out = resolve(values.out);
+  if (values.track !== 'injection' && values.track !== 'mask')
+    throw new Error('INVALID_TRACK');
+  if (values.track === 'mask') {
+    assertMaskSplit(values.split);
+    if (values['force-sheet']) throw new Error('MASK_FORCE_SHEET_FORBIDDEN');
+    const out = resolve(values.out ?? '.tools/reference-check/benchmark-mask');
+    const injection = resolve('.tools/reference-check/benchmark').toLowerCase();
+    const destination = out.toLowerCase();
+    const separator = process.platform === 'win32' ? '\\' : '/';
+    if (
+      destination === injection ||
+      destination.startsWith(injection + separator) ||
+      injection.startsWith(destination + separator)
+    )
+      throw new Error('MASK_OUTPUT_OVERLAPS_INJECTION');
+    const targets =
+      values.targets === undefined ? undefined : Number(values.targets);
+    if (targets !== undefined && targets !== 4 && targets !== 5)
+      throw new Error('INVALID_MASK_TARGET_COUNT');
+    const eligibility = values.eligibility;
+    if (
+      eligibility !== undefined &&
+      eligibility !== 'strict' &&
+      eligibility !== 'sentence'
+    )
+      throw new Error('INVALID_MASK_ELIGIBILITY');
+    if (values['survey-eligibility'] && values.split !== 'development')
+      throw new Error('MASK_ELIGIBILITY_SURVEY_DEVELOPMENT_ONLY');
+    const development =
+      values.split === 'validation' &&
+      (targets === undefined || eligibility === undefined)
+        ? (await readBenchmarkLock(join(out, 'benchmark.lock.json'))).splits
+            .development
+        : undefined;
+    const selectedTargets = targets ?? development?.targets;
+    const selectedEligibility = eligibility ?? development?.eligibility;
+    const corpus = corpusSchema.parse(
+      JSON.parse(await readFile(resolve(values.corpus), 'utf8')),
+    );
+    const succeeded = await runMaskBuild(corpus, {
+      split: values.split,
+      out,
+      cacheDirectory: resolve('.tools/reference-check/cache'),
+      offline: values.offline ?? false,
+      check: values.check ?? false,
+      survey: values['survey-eligibility'] ?? false,
+      ...(selectedTargets !== undefined ? { targets: selectedTargets } : {}),
+      ...(selectedEligibility !== undefined
+        ? { eligibility: selectedEligibility }
+        : {}),
+      load: (paper) => loadFromDisk(join(resolve(values.sources), paper.id)),
+      paperSeed,
+      lock: values.check ? checkBenchmarkLock : writeBenchmarkLock,
+    });
+    if (!succeeded) process.exitCode = 1;
+    return;
+  }
+  const out = resolve(values.out ?? '.tools/reference-check/benchmark');
   const prefix = join(out, values.split);
   const sheetPath = `${prefix}-spotcheck.md`;
   const lockPath = join(out, 'benchmark.lock.json');

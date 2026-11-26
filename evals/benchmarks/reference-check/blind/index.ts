@@ -58,6 +58,18 @@ const NOT_CITATIONS = new Set([
 ]);
 const KEPT_SUPPORT_FILE = /\.(sty|cls|bst)$/i;
 
+/** Files retained by B4 before identity removal and key renaming. */
+export function retainedSourceFiles(project: Project): string[] {
+  return Object.keys(project.sources)
+    .sort()
+    .filter(
+      (file) =>
+        project.files.includes(file) ||
+        project.bibliographies.includes(file) ||
+        KEPT_SUPPORT_FILE.test(file),
+    );
+}
+
 export interface BlindOptions {
   seed: number;
   root?: string;
@@ -229,15 +241,10 @@ function run(
 
   // B4: keep the files TeX reads; drop comments and build leftovers.
   const files: Record<string, string> = {};
-  const deletedFiles: string[] = [];
-  for (const file of Object.keys(input).sort())
-    if (
-      original.files.includes(file) ||
-      original.bibliographies.includes(file) ||
-      KEPT_SUPPORT_FILE.test(file)
-    )
-      files[file] = input[file]!;
-    else deletedFiles.push(file);
+  for (const file of retainedSourceFiles(original)) files[file] = input[file]!;
+  const deletedFiles = Object.keys(input)
+    .sort()
+    .filter((file) => !Object.hasOwn(files, file));
   let commentCharsRemoved = 0;
   for (const file of original.files) {
     const stripped = applyEdits(files[file]!, commentEdits(files[file]!));
