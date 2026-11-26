@@ -1,6 +1,10 @@
 import type { Additions } from '../../benchmarks/reference-check/additions/schema.js';
+import { budgetProfile } from '../../benchmarks/reference-check/run/budget.js';
 import { openAlex, openAlexId } from './http/openalex.js';
 import type { Query, Reference } from './input.js';
+
+const OPENALEX_RETRY_RESERVE = 25;
+const MAX_CANDIDATES = 100;
 
 export interface Candidate {
   work: Additions['paperWide'][number]['work'];
@@ -29,7 +33,17 @@ export async function cocitation(
     ([a, av], [b, bv]) => bv - av || a.localeCompare(b),
   );
   const candidates: Candidate[] = [];
-  for (const [id, count] of ranked.slice(0, 100)) {
+  // Use the same candidate cutoff in cold and replay, leaving room for live retries.
+  const limit = Math.max(
+    0,
+    Math.min(
+      MAX_CANDIDATES,
+      budgetProfile.requestsPerIndex -
+        references.length -
+        OPENALEX_RETRY_RESERVE,
+    ),
+  );
+  for (const [id, count] of ranked.slice(0, limit)) {
     const record = await openAlex(request, id);
     if (!record) continue;
     const title = record.display_name?.trim();

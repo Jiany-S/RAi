@@ -86,6 +86,34 @@ const found = (
 };
 
 describe('EV-07 lookup and snapshot regressions', () => {
+  it('leaves the same OpenAlex retry allowance when ranking candidates', async () => {
+    const entries = Array.from({ length: 43 }, (_, index) => ({
+      ...alpha,
+      doi: '10.1234/seed-' + index,
+    }));
+    const related = Array.from(
+      { length: 100 },
+      (_, index) => 'W' + (200 + index),
+    );
+    let requests = 0;
+    const candidates = await cocitation(entries, async ({ url }) => {
+      requests++;
+      const seed = /seed-(\d+)$/.exec(url.split('?')[0]!);
+      const id = seed
+        ? 'W' + seed[1]
+        : new URL(url).pathname.split('/').at(-1)!;
+      return {
+        status: 'found',
+        payload: {
+          id,
+          display_name: 'Title ' + id,
+          referenced_works: seed ? related : [],
+        },
+      };
+    });
+    expect(candidates).toHaveLength(82);
+    expect(requests).toBe(125);
+  });
   it.each([{ year: undefined }, { venue: '' }, { authors: [] }])(
     'compares only populated reference metadata (%j)',
     async (missing) => {
