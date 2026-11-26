@@ -113,6 +113,28 @@ const position = (text: string, offset: number) => {
 };
 const words = (text: string) => normalizeText(text);
 
+function literalAuthorNames(value: string) {
+  const edits: { start: number; end: number; text: string }[] = [];
+  for (const { name, at } of commands(value)) {
+    if (/^and$/i.test(name)) continue;
+    const command = readCommand(value, at);
+    const nameBlock =
+      name === 'IEEEauthorblockN'
+        ? command.args.find((arg) => arg.kind === 'required')
+        : undefined;
+    if (nameBlock) {
+      edits.push({ start: at, end: nameBlock.start + 1, text: ' ' });
+      edits.push({ start: nameBlock.end - 1, end: command.end, text: ' ' });
+    } else {
+      edits.push({ start: at, end: command.end, text: ' ' });
+    }
+  }
+  return applyEdits(value, edits)
+    .text.split(/\\and\b|\\\\|,/i)
+    .map((part) => words(part).replace(/^\d+ /, ''))
+    .filter((name) => name.includes(' '));
+}
+
 function located(
   files: Record<string, string>,
   root: string | undefined,
@@ -229,6 +251,14 @@ function run(
   const perFile = new Map(
     original.files.map((file) => [file, identityEdits(files[file]!)]),
   );
+  const identityCommands = new Set<string>();
+  const authorNames = new Set<string>();
+  for (const { contents, authors } of perFile.values()) {
+    for (const content of contents)
+      for (const { name } of commands(content)) identityCommands.add(name);
+    for (const author of authors)
+      for (const name of literalAuthorNames(author)) authorNames.add(name);
+  }
   const rawTitle =
     [...perFile.values()].find((result) => result.title !== null)?.title ??
     null;
@@ -277,21 +307,21 @@ function run(
     follow(file, scrubbed.map);
     files[file] = scrubbed.text;
   }
-  const titleWords = titles.map(words).filter(Boolean);
+  const identityWords = [...titles.map(words).filter(Boolean), ...authorNames];
   for (const [file, text] of Object.entries(files)) {
     if (!KEPT_SUPPORT_FILE.test(file)) continue;
     const uncommented = applyEdits(text, commentEdits(text)).text;
-    const definedTitle = macroBodyEdits(
+    const definedIdentity = macroBodyEdits(
       uncommented,
-      titleCommands,
+      identityCommands,
       TITLE_PLACEHOLDER,
     ).bodies.some((body) => words(body));
     // The original support text is retained, including its comments.
     const supportWords = ` ${words(text)} `;
-    const containsTitle = titleWords.some((title) =>
-      supportWords.includes(` ${title} `),
+    const containsIdentity = identityWords.some((value) =>
+      supportWords.includes(` ${value} `),
     );
-    if (definedTitle || containsTitle)
+    if (definedIdentity || containsIdentity)
       throw new BlindFailure('IDENTITY_IN_SUPPORT_FILE', file);
   }
   const anonymous = located(files, root, 'after identity removal');

@@ -456,6 +456,31 @@ describe('blinding an awkward paper', () => {
     },
   );
 
+  it('refuses an author defined in paper-macros.sty', () => {
+    const { injected } = awkward([], [`${B}usepackage{paper-macros}`]);
+    const files = {
+      ...injected.files,
+      'main.tex': injected.files['main.tex']!.replace(
+        `${B}author{Jo Smith${B}thanks{Funded by the Things Fund.} ${B}and Al Jones}`,
+        `${B}author{${B}firstAuthor ${B}and Al Jones}`,
+      ),
+      'paper-macros.sty': `${B}newcommand{${B}firstAuthor}{Jo Smith}`,
+    };
+    expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+      ok: false,
+      error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: 'paper-macros.sty' },
+    });
+  });
+
+  it('refuses a literal author name in a retained style comment', () => {
+    const { injected } = awkward();
+    const files = { ...injected.files, 'style.sty': '% Contact Jo Smith' };
+    expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+      ok: false,
+      error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: 'style.sty' },
+    });
+  });
+
   it('refuses a paper whose title survives, and reports title words in prose', () => {
     const header = awkward(
       [],
@@ -628,6 +653,16 @@ describe('commands and identity', () => {
     const result = identityEdits(text);
     const out = applyEdits(text, result.edits).text;
     expect(result.title).toBe('The Real Title');
+    expect(result.contents).toEqual(
+      expect.arrayContaining([
+        `Ann One${B}thanks{Grant 1}`,
+        `${B}institution{Some University}`,
+        'Grant 1',
+        'ann@example.org',
+        'Thanks to all.',
+        expect.stringContaining('We thank Cy Three.'),
+      ]),
+    );
     expect(out).toContain(`${B}renewcommand{${B}author}[1]{${B}textbf{#1}}`);
     expect(out).toContain(`${B}title{Anonymous Manuscript}`);
     expect(out).toContain(`${B}author{Anonymous}`);
