@@ -541,6 +541,23 @@ describe('blinding an awkward paper', () => {
     });
   });
 
+  it('scrubs an ICLR preprint header containing the source title', () => {
+    const { injected } = awkward(
+      [],
+      [
+        String.raw`\renewcommand{\iclrpreprintheader}{A Very Particular Study of Things}`,
+      ],
+    );
+    const result = blindOk(injected.files, injected.manifest);
+    expect(result.files['main.tex']).toContain(
+      String.raw`\renewcommand{\iclrpreprintheader}{Anonymous Manuscript}`,
+    );
+    expect(result.files['main.tex']).not.toContain(
+      'A Very Particular Study of Things',
+    );
+    expect(result.report.identity.iclrpreprintheader).toBe(1);
+  });
+
   it('refuses a paper whose title survives, and reports title words in prose', () => {
     const header = awkward(
       [],
