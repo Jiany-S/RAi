@@ -3,7 +3,13 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { z } from 'zod';
+import {
+  openAlexHeaders,
+  openAlexKey,
+  publicMetadataPayload,
+} from '../run/auth.js';
 import { canonicalQuery } from '../run/cache.js';
+import { resolverResponseSchema } from '../run/types.js';
 import type { DenyList } from '../run/leak-guard.js';
 import { lookupId, type Candidate } from './select.js';
 
@@ -30,6 +36,7 @@ export function createMaskMetadata(
     wait: (milliseconds) => setTimeout(milliseconds),
   },
 ) {
+  const key = openAlexKey();
   const resolved = new Map<string, Work | null>();
   const unavailable = new Set<string>();
   const written: string[] = [];
@@ -48,6 +55,7 @@ export function createMaskMetadata(
       return await transport.fetch(url, {
         redirect: 'error',
         signal: AbortSignal.timeout(5000),
+        headers: openAlexHeaders(key),
       });
     } catch {
       return null;
@@ -91,7 +99,15 @@ export function createMaskMetadata(
     if (!response) return fail();
     let work: Work | null = null;
     if (response.ok) {
-      const body = openWork.safeParse(await response.json().catch(() => null));
+      const raw = resolverResponseSchema.safeParse({
+        status: 'found',
+        payload: await response.json().catch(() => null),
+      });
+      const body = openWork.safeParse(
+        raw.success && raw.data.status === 'found'
+          ? publicMetadataPayload(raw.data.payload, key)
+          : null,
+      );
       if (!body.success) return fail();
       work = body.data;
     } else if (response.status !== 404) {

@@ -287,6 +287,7 @@ interface GuardOptions {
   cache: CaptureCache | ReplayCache;
   resolver?: Resolver;
   budget?: PaperBudget;
+  openAlexAuthenticated?: boolean;
 }
 
 export function createGuardedResolver({
@@ -294,6 +295,7 @@ export function createGuardedResolver({
   cache,
   resolver,
   budget = createPaperBudget(),
+  openAlexAuthenticated = false,
 }: GuardOptions) {
   const deny = denyListSchema.parse(rawDeny);
   if (cache.mode === 'cold' && !resolver)
@@ -332,7 +334,9 @@ export function createGuardedResolver({
     }
     let fromCapture = false;
     const result = await budget.request(query, (query, signal) => {
-      const captured = cache.mode === 'cold' && cache.usable(query);
+      const captured =
+        cache.mode === 'cold' &&
+        (cache.capturedBeforeResume?.(query) ?? cache.usable(query));
       if (captured) {
         fromCapture = true;
         return Promise.resolve(captured);
@@ -379,6 +383,10 @@ export function createGuardedResolver({
         leakFlags: [...leakFlags],
         budgetExhausted: budget.budgetExhausted || (outages.budget ?? 0) > 0,
         overBudget: budget.overBudget,
+        openAlexAuthenticated:
+          cache.mode === 'cold'
+            ? openAlexAuthenticated
+            : cache.snapshot.openAlexAuthenticated,
       };
       return cache.mode === 'cold'
         ? {

@@ -1,5 +1,6 @@
 import { normalizeText } from '../inject/metadata.js';
 import { arxivId } from '../mask/select.js';
+import { normalizeDoi, OPENALEX_WORK_FIELDS } from '../run/metadata-queries.js';
 import {
   resolverIndexes,
   type JsonValue,
@@ -32,11 +33,7 @@ const text = (raw: JsonValue | undefined) =>
   typeof raw === 'string' ? raw.trim() : '';
 const first = (raw: JsonValue | undefined) =>
   Array.isArray(raw) ? raw[0] : raw;
-export const doiValue = (value: string) =>
-  value
-    .trim()
-    .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '')
-    .toLowerCase();
+export const doiValue = normalizeDoi;
 export const preprintDoi = (value: string) =>
   /^10\.48550\/arxiv\./i.test(value);
 const doiPath = (value: string) =>
@@ -59,10 +56,7 @@ export function queries(work: Work): ResolverQuery[] {
     openalex.searchParams.set('search', title);
     openalex.searchParams.set('per_page', '1');
   }
-  openalex.searchParams.set(
-    'select',
-    'id,doi,display_name,publication_year,cited_by_count,referenced_works',
-  );
+  openalex.searchParams.set('select', OPENALEX_WORK_FIELDS);
   const arxiv = new URL('https://export.arxiv.org/api/query');
   if (work.arxiv) arxiv.searchParams.set('id_list', work.arxiv);
   else
@@ -104,12 +98,14 @@ function rows(
       if (!('message' in root))
         return Object.keys(root).length ? undefined : [];
       const message = record(root.message);
-      if (!new URL(query.url).searchParams.has('query.bibliographic'))
+      const parameters = new URL(query.url).searchParams;
+      if (!parameters.has('query.bibliographic') && !parameters.has('filter'))
         return [message];
       return Array.isArray(message.items) ? message.items : undefined;
     }
     case 'openalex':
-      return new URL(query.url).searchParams.has('search')
+      return new URL(query.url).searchParams.has('search') ||
+        new URL(query.url).searchParams.has('filter')
         ? Array.isArray(root.results)
           ? root.results
           : undefined
@@ -172,13 +168,23 @@ export function indexed(
   if (response.status !== 'found') return { status: response.status };
   const hits = rows(query.index, response.payload, query);
   if (!hits) return { status: 'unreachable' };
+  const params = new URL(query.url).searchParams;
+  const doiBatch = params.has('filter');
+  const doi =
+    work.doi ||
+    (query.index === 'openalex' && work.arxiv
+      ? '10.48550/arxiv.' + work.arxiv
+      : '');
   const match = hits
     .map(normalize)
-    .find(
-      (hit) =>
-        Boolean(work.doi && work.doi === hit.doi) ||
-        Boolean(work.arxiv && work.arxiv === hit.arxiv) ||
-        similarTitle(work.title, hit.title),
+    .find((hit) =>
+      doiBatch
+        ? Boolean(doi && doi === hit.doi)
+        : query.index === 'arxiv' && params.has('id_list')
+          ? Boolean(work.arxiv && work.arxiv === hit.arxiv)
+          : Boolean(doi && doi === hit.doi) ||
+            Boolean(work.arxiv && work.arxiv === hit.arxiv) ||
+            similarTitle(work.title, hit.title),
     );
   return match ? { status: 'found', work: match } : { status: 'not-found' };
 }

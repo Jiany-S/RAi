@@ -17,9 +17,18 @@ import {
 } from '../inject/metadata.js';
 import { createRng } from '../inject/rng.js';
 import { arxivId, bibliography } from '../mask/select.js';
-import { createReplayCache, withSnapshotCapture } from '../run/cache.js';
+import {
+  canonicalQuery,
+  createReplayCache,
+  withSnapshotCapture,
+} from '../run/cache.js';
+import { identifierBatches } from '../run/metadata-queries.js';
 import { createGuardedResolver, denyListSchema } from '../run/leak-guard.js';
-import type { ResolverIndex } from '../run/types.js';
+import type {
+  ResolverIndex,
+  ResolverQuery,
+  ResolverResponse,
+} from '../run/types.js';
 import { goldManifestSchema, type GoldItem } from '../schema.js';
 import { isError } from '../score/match.js';
 import {
@@ -538,33 +547,100 @@ export async function buildControls(
       return { paper, created, deny, selection: select(paper, created) };
     }),
   );
-  const probes = (selection: Selection) =>
-    selection.candidates.map((candidate) => ({
-      candidate,
-      queries: queries(candidate.work).filter(
-        ({ index }) =>
-          index === 'crossref' || index === 'openalex' || index === 'arxiv',
-      ),
-    }));
-  try {
-    const snapshot = await withSnapshotCapture(snapshotPath, async (cache) => {
-      for (const { selection, deny } of selections) {
-        const guard = createGuardedResolver({
-          deny,
-          cache,
-          resolver: live.resolver,
-        });
-        for (const probe of probes(selection)) {
-          const current = await Promise.allSettled(
-            probe.queries.map((query) => live.request(query, guard.resolve)),
-          );
-          for (const result of current)
-            if (result.status === 'rejected') throw result.reason;
+  const indexes = ['crossref', 'openalex', 'arxiv'] as const;
+  const plan = (known: (query: ResolverQuery) => boolean) => {
+    const aliases = new Map<string, ResolverQuery>();
+    return selections.map((entry) => {
+      const members = entry.selection.candidates.map((candidate) => ({
+        candidate,
+        queries: queries(candidate.work).filter(({ index }) =>
+          indexes.some((name) => name === index),
+        ),
+      }));
+      for (const index of indexes) {
+        const pending: {
+          queries: ResolverQuery[];
+          slot: number;
+          id: string;
+          original: string;
+        }[] = [];
+        for (const member of members) {
+          const slot = member.queries.findIndex((unit) => unit.index === index);
+          const unit = member.queries[slot];
+          if (!unit) continue;
+          const original = canonicalQuery(unit);
+          const previous = aliases.get(original);
+          if (previous) {
+            member.queries[slot] = previous;
+            continue;
+          }
+          const { doi, arxiv } = member.candidate.work;
+          const id =
+            index === 'arxiv'
+              ? arxiv
+              : index === 'openalex'
+                ? doi || (arxiv && '10.48550/arxiv.' + arxiv)
+                : doi && !preprintDoi(doi)
+                  ? doi
+                  : null;
+          if (id && !/[,|]/.test(id) && !known(unit))
+            pending.push({ queries: member.queries, slot, id, original });
+          else aliases.set(original, unit);
         }
-        guard.finish();
+        const assignments = new Map<string, ResolverQuery>();
+        for (const batch of identifierBatches(
+          index,
+          pending.map(({ id }) => id),
+        ))
+          for (const id of batch.identifiers) assignments.set(id, batch.query);
+        for (const { queries, slot, id, original } of pending) {
+          const request = assignments.get(id)!;
+          queries[slot] = request;
+          aliases.set(original, request);
+        }
       }
-      return cache.snapshot();
+      return { ...entry, members };
     });
+  };
+  try {
+    const { snapshot, schedule } = await withSnapshotCapture(
+      snapshotPath,
+      async (cache) => {
+        const schedule = plan(cache.has);
+        for (const { members, deny } of schedule) {
+          const guard = createGuardedResolver({
+            deny,
+            cache,
+            resolver: live.resolver,
+            openAlexAuthenticated: live.openAlexAuthenticated,
+          });
+          const unique = [
+            ...new Map(
+              members.flatMap(({ queries }) =>
+                queries.map((query) => [canonicalQuery(query), query] as const),
+              ),
+            ).values(),
+          ];
+          const streams = indexes.map((index) =>
+            unique.filter((query) => query.index === index),
+          );
+          const length = Math.max(...streams.map((stream) => stream.length));
+          for (let i = 0; i < length; i++) {
+            const pending = streams.flatMap((stream) =>
+              stream[i] && !cache.has(stream[i]!) ? [stream[i]!] : [],
+            );
+            const current = await Promise.allSettled(
+              pending.map((query) => live.request(query, guard.resolve)),
+            );
+            for (const result of current)
+              if (result.status === 'rejected') throw result.reason;
+          }
+          guard.finish();
+        }
+        return { snapshot: cache.snapshot(), schedule };
+      },
+      { resume: true, openAlexAuthenticated: live.openAlexAuthenticated },
+    );
     const cache = createReplayCache(snapshot);
     console.log(
       'EV06 snapshot ' +
@@ -573,16 +649,21 @@ export async function buildControls(
         JSON.stringify(cache.snapshot.outages),
     );
     const applied = [];
-    for (const { paper, created, deny, selection } of selections) {
+    for (const { paper, created, deny, selection, members } of schedule) {
       const guard = createGuardedResolver({ deny, cache });
       const results = new Map<Candidate, Map<ResolverIndex, IndexResult>>();
-      for (const { candidate, queries } of probes(selection)) {
+      const replayed = new Map<string, ResolverResponse>();
+      for (const { candidate, queries } of members) {
         const answers = new Map<ResolverIndex, IndexResult>();
-        for (const query of queries)
-          answers.set(
-            query.index,
-            indexed(query, candidate.work, await guard.resolve(query)),
-          );
+        for (const query of queries) {
+          const key = canonicalQuery(query);
+          let response = replayed.get(key);
+          if (!response) {
+            response = await guard.resolve(query);
+            replayed.set(key, response);
+          }
+          answers.set(query.index, indexed(query, candidate.work, response));
+        }
         results.set(candidate, answers);
       }
       guard.finish();
@@ -591,6 +672,9 @@ export async function buildControls(
     return applied;
   } finally {
     console.log('EV06 HTTP ' + JSON.stringify(live.counts()));
+    console.log('EV06 OpenAlex authenticated ' + live.openAlexAuthenticated);
+    if (live.rateLimits().length)
+      console.log('EV06 HTTP 429 ' + JSON.stringify(live.rateLimits()));
   }
 }
 

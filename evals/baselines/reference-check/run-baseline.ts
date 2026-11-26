@@ -136,6 +136,7 @@ async function main() {
       view: { type: 'string' },
       cache: { type: 'string' },
       snapshot: { type: 'string' },
+      resume: { type: 'boolean' },
       out: { type: 'string' },
     },
   });
@@ -210,7 +211,12 @@ async function main() {
       const guard = createGuardedResolver({
         deny,
         cache,
-        ...(live ? { resolver: live.resolver } : {}),
+        ...(live
+          ? {
+              resolver: live.resolver,
+              openAlexAuthenticated: live.openAlexAuthenticated,
+            }
+          : {}),
       });
       const output = await withIsolatedView(input, (path) =>
         execute(
@@ -271,7 +277,10 @@ async function main() {
   }
   try {
     if (cacheMode === 'cold') {
-      await withSnapshotCapture(snapshot, run);
+      await withSnapshotCapture(snapshot, run, {
+        resume: values.resume ?? false,
+        openAlexAuthenticated: live?.openAlexAuthenticated ?? false,
+      });
       const { snapshot: captured } = createReplayCache(
         await readJson(snapshot),
       );
@@ -288,8 +297,13 @@ async function main() {
       await run(createReplayCache(await readJson(snapshot)));
     }
   } finally {
-    if (live)
+    if (live) {
       process.stdout.write('HTTP ' + JSON.stringify(live.counts()) + '\n');
+      if (live.rateLimits().length)
+        process.stdout.write(
+          'HTTP 429 ' + JSON.stringify(live.rateLimits()) + '\n',
+        );
+    }
   }
 }
 

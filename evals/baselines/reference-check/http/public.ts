@@ -1,5 +1,13 @@
 import { setTimeout } from 'node:timers/promises';
 import {
+  diagnosticHeaders,
+  openAlexHeaders,
+  openAlexKey,
+  publicMetadataPayload,
+  publicQueryUrl,
+  redactCredential,
+} from '../../../benchmarks/reference-check/run/auth.js';
+import {
   resolverResponseSchema,
   unreachable,
   type Resolver,
@@ -67,11 +75,17 @@ export function publicMetadata(
     delay,
     signal,
   ) => setTimeout(delay, undefined, { signal }),
+  apiKey = openAlexKey(),
 ) {
   const requests = new Map<string, number>();
   const last = new Map<string, number>();
   const refusals = new Map<string, number>();
   const statuses = new Map<string, number>();
+  const limited: {
+    host: string;
+    headers: Record<string, string>;
+    body: string;
+  }[] = [];
   const outcomes = new WeakMap<
     ResolverQuery,
     { status: number; retryAfter: number }
@@ -80,7 +94,7 @@ export function publicMetadata(
   let semanticScholarLimited = false;
   let stopped = false;
   const resolver: Resolver = async (query, signal) => {
-    const url = new URL(query.url);
+    const url = publicQueryUrl(query.url);
     if (
       url.host !== hosts[query.index] ||
       url.protocol !== 'https:' ||
@@ -97,7 +111,7 @@ export function publicMetadata(
       return unreachable('upstream');
     const delay =
       Math.max(
-        (last.get(host) ?? -Infinity) + 1000,
+        (last.get(host) ?? -Infinity) + (query.index === 'arxiv' ? 3000 : 1000),
         retryAt.get(query) ?? -Infinity,
       ) - now();
     if (delay > 0) await sleep(Math.ceil(delay), signal);
@@ -106,7 +120,10 @@ export function publicMetadata(
     const response = await fetcher(url, {
       signal,
       redirect: 'error',
-      headers: { accept: 'application/json' },
+      headers: {
+        accept: 'application/json',
+        ...(query.index === 'openalex' ? openAlexHeaders(apiKey) : {}),
+      },
     });
     const status = host + ':' + response.status;
     statuses.set(status, (statuses.get(status) ?? 0) + 1);
@@ -114,6 +131,17 @@ export function publicMetadata(
       status: response.status,
       retryAfter: retryDelay(response.headers.get('retry-after')),
     });
+    if (response.status === 429) {
+      const body = redactCredential(
+        await response.text().catch(() => ''),
+        apiKey,
+      );
+      limited.push({
+        host,
+        headers: diagnosticHeaders(response.headers, apiKey),
+        body: [...body].slice(0, 200).join(''),
+      });
+    } else if (!response.ok) await response.body?.cancel().catch(() => {});
     if (response.status === 404) return { status: 'not-found' };
     if (!response.ok) return unreachable('upstream');
     const payload: unknown =
@@ -126,10 +154,17 @@ export function publicMetadata(
       status: 'found',
       payload,
     });
-    return parsed.success ? parsed.data : unreachable('upstream');
+    return parsed.success && parsed.data.status === 'found'
+      ? {
+          status: 'found',
+          payload: publicMetadataPayload(parsed.data.payload, apiKey),
+        }
+      : unreachable('upstream');
   };
   return {
     resolver,
+    openAlexAuthenticated: Boolean(apiKey),
+    rateLimits: () => structuredClone(limited),
     async request(query: ResolverQuery, guarded: Query) {
       let response = await guarded(query);
       const initial = outcomes.get(query);

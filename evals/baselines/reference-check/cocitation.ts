@@ -1,6 +1,6 @@
 import type { Additions } from '../../benchmarks/reference-check/additions/schema.js';
 import { budgetProfile } from '../../benchmarks/reference-check/run/budget.js';
-import { openAlex, openAlexId } from './http/openalex.js';
+import { openAlex, openAlexId, openAlexSeeds } from './http/openalex.js';
 import type { Query, Reference } from './input.js';
 
 const OPENALEX_RETRY_RESERVE = 25;
@@ -18,9 +18,8 @@ export async function cocitation(
 ): Promise<Candidate[]> {
   const remaining = new Map<string, string[]>();
   const counts = new Map<string, number>();
-  for (const reference of references) {
-    const seed = await openAlex(request, reference);
-    const id = seed && openAlexId(seed.id);
+  for (const seed of await openAlexSeeds(request, references)) {
+    const id = openAlexId(seed.id);
     if (id && !remaining.has(id))
       remaining.set(id, seed.referenced_works ?? []);
   }

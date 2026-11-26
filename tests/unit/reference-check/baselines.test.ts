@@ -98,21 +98,33 @@ describe('EV-07 lookup and snapshot regressions', () => {
     let requests = 0;
     const candidates = await cocitation(entries, async ({ url }) => {
       requests++;
-      const seed = /seed-(\d+)$/.exec(url.split('?')[0]!);
-      const id = seed
-        ? 'W' + seed[1]
-        : new URL(url).pathname.split('/').at(-1)!;
+      const endpoint = new URL(url);
+      if (endpoint.searchParams.has('filter')) {
+        expect(endpoint.searchParams.get('per_page')).toBe('43');
+        return {
+          status: 'found',
+          payload: {
+            results: entries.map(({ doi }, i) => ({
+              id: 'W' + i,
+              doi,
+              display_name: 'Seed',
+              referenced_works: related,
+            })),
+          },
+        };
+      }
+      const id = endpoint.pathname.split('/').at(-1)!;
       return {
         status: 'found',
         payload: {
           id,
           display_name: 'Title ' + id,
-          referenced_works: seed ? related : [],
+          referenced_works: [],
         },
       };
     });
     expect(candidates).toHaveLength(82);
-    expect(requests).toBe(125);
+    expect(requests).toBe(83);
   });
   it.each([{ year: undefined }, { venue: '' }, { authors: [] }])(
     'compares only populated reference metadata (%j)',
@@ -371,17 +383,22 @@ describe('free reference-check baselines', () => {
           : pathname.endsWith('/W3')
             ? 'W3'
             : 'W1';
-        if (id === 'W1')
-          expect(pathname).toBe('/works/https://doi.org/10.1234/alpha');
-        return {
-          status: 'found',
-          payload: {
-            id,
-            display_name: 'Related ' + id,
-            cited_by_count: id === 'W2' ? 3 : 9,
-            referenced_works: id === 'W1' ? ['W3', 'W99', 'W2', 'W2'] : [],
-          },
+        const payload = {
+          id,
+          display_name: 'Related ' + id,
+          cited_by_count: id === 'W2' ? 3 : 9,
+          referenced_works: id === 'W1' ? ['W3', 'W99', 'W2', 'W2'] : [],
         };
+        if (id === 'W1') {
+          expect(new URL(url).searchParams.get('filter')).toBe(
+            'doi:https://doi.org/10.1234/alpha',
+          );
+          return {
+            status: 'found',
+            payload: { results: [{ ...payload, doi: alpha.doi }] },
+          };
+        }
+        return { status: 'found', payload };
       },
     });
     const candidates = await cocitation([alpha], guard.resolve);

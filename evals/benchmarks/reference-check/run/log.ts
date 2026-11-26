@@ -23,6 +23,7 @@ const fields = {
   leakFlags: z.array(z.literal('content-fingerprint')),
   budgetExhausted: z.boolean(),
   overBudget: z.boolean(),
+  openAlexAuthenticated: z.boolean().optional(),
 };
 
 export const runLogSchema = z.discriminatedUnion('cacheMode', [
@@ -53,7 +54,12 @@ export function runLogPath(outputPath: string): string {
 export async function writeRunLog(outputPath: string, log: RunLog) {
   const path = runLogPath(outputPath);
   const temporary = `${path}.${randomUUID()}.tmp`;
-  const text = JSON.stringify(runLogSchema.parse(log), null, 2) + '\n';
+  const text =
+    JSON.stringify(
+      runLogSchema.parse({ openAlexAuthenticated: false, ...log }),
+      null,
+      2,
+    ) + '\n';
   try {
     await writeFile(temporary, text, { flag: 'wx' });
     await rename(temporary, path);

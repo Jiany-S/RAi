@@ -1,0 +1,209 @@
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { publicMetadata } from '../../../evals/baselines/reference-check/http/public.js';
+import {
+  canonicalQuery,
+  createCaptureCache,
+  createReplayCache,
+  withSnapshotCapture,
+} from '../../../evals/benchmarks/reference-check/run/cache.js';
+import { createGuardedResolver } from '../../../evals/benchmarks/reference-check/run/leak-guard.js';
+import { writeRunLog } from '../../../evals/benchmarks/reference-check/run/log.js';
+import { identifierBatches } from '../../../evals/benchmarks/reference-check/run/metadata-queries.js';
+import type { ResolverQuery } from '../../../evals/benchmarks/reference-check/run/types.js';
+
+const deny = {
+  arxivIds: [],
+  doi: null,
+  semanticScholarId: null,
+  openAlexId: null,
+  dblpKey: null,
+  openReviewForumId: null,
+  title: 'synthetic fixture',
+  fingerprints: [],
+};
+const query: ResolverQuery = {
+  index: 'openalex',
+  url: 'https://api.openalex.org/works/W12',
+};
+const identity = {
+  system: { name: 'fixture', version: '1' },
+  paper: { id: '2608.31046', version: 1 },
+  run: 1,
+};
+
+describe('authenticated metadata and resumable capture', () => {
+  it('keeps the fake credential out of every saved artifact, including 429 diagnostics', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'openalex-auth-fixture-'));
+    const fake = 'fixture-key+abc-qualifier';
+    const input = {
+      ...query,
+      url: query.url + '?api_key=' + encodeURIComponent(fake),
+    };
+    const path = join(root, 'snapshot.json');
+    let now = 0;
+    let calls = 0;
+    const live = publicMetadata(
+      async (url, init) => {
+        expect(String(url)).toBe(query.url);
+        expect(new Headers(init?.headers).get('authorization')).toBe(
+          'Bearer ' + fake,
+        );
+        return ++calls === 1
+          ? new Response(
+              'refused ' + fake + '; encoded=' + encodeURIComponent(fake),
+              {
+                status: 429,
+                headers: {
+                  'retry-after': '1',
+                  'set-cookie': fake,
+                  'x-test': fake,
+                },
+              },
+            )
+          : Response.json({
+              id: 'W12',
+              title: 'record ' + fake,
+              api_key: fake,
+              nested: { [fake]: fake },
+            });
+      },
+      () => now,
+      async (delay) => {
+        now += delay;
+      },
+      fake,
+    );
+    try {
+      expect(canonicalQuery(input)).toBe(canonicalQuery(query));
+      await withSnapshotCapture(
+        path,
+        async (cache) => {
+          const guard = createGuardedResolver({
+            deny,
+            cache,
+            resolver: live.resolver,
+            openAlexAuthenticated: live.openAlexAuthenticated,
+          });
+          expect((await live.request(input, guard.resolve)).status).toBe(
+            'found',
+          );
+          guard.finish();
+          await writeRunLog(join(root, 'verdict.json'), guard.runLog(identity));
+        },
+        { openAlexAuthenticated: true },
+      );
+      await writeFile(
+        join(root, 'diagnostics.json'),
+        JSON.stringify(live.rateLimits()),
+      );
+      expect(live.rateLimits()[0]).toMatchObject({
+        host: 'api.openalex.org',
+        headers: { 'retry-after': '1', 'x-test': '[redacted]' },
+      });
+      expect(
+        JSON.parse(await readFile(join(root, 'verdict.runlog.json'), 'utf8'))
+          .openAlexAuthenticated,
+      ).toBe(true);
+      expect(
+        createReplayCache(JSON.parse(await readFile(path, 'utf8'))).snapshot
+          .openAlexAuthenticated,
+      ).toBe(true);
+      for (const file of await readdir(root)) {
+        const contents = await readFile(join(root, file), 'utf8');
+        expect(contents).not.toContain(fake);
+        expect(contents).not.toContain(encodeURIComponent(fake));
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('resumes a partial capture without fetching any saved query again', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'metadata-resume-fixture-'));
+    const path = join(root, 'snapshot.json');
+    const missing = { ...query, url: query.url + '3' };
+    try {
+      await expect(
+        withSnapshotCapture(path, async (cache) => {
+          cache.capture(query, { status: 'unreachable', reason: 'upstream' });
+          throw new Error('interrupted');
+        }),
+      ).rejects.toThrow('interrupted');
+      const requested: string[] = [];
+      await withSnapshotCapture(
+        path,
+        async (cache) => {
+          const guard = createGuardedResolver({
+            deny,
+            cache,
+            resolver: async ({ url }) => {
+              requested.push(url);
+              return { status: 'not-found' };
+            },
+          });
+          expect(await guard.resolve(query)).toEqual({
+            status: 'unreachable',
+            reason: 'upstream',
+          });
+          expect(await guard.resolve(missing)).toEqual({ status: 'not-found' });
+          guard.finish();
+        },
+        { resume: true },
+      );
+      expect(requested).toEqual([missing.url]);
+      const replay = createReplayCache(
+        JSON.parse(await readFile(path, 'utf8')),
+      );
+      expect(replay.snapshot.outages).toEqual({
+        attempts: 2,
+        outageAttempts: 1,
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('caps identified batches at 50 and replays Crossref batch members by exact DOI', () => {
+    for (const index of ['openalex', 'crossref', 'arxiv'] as const) {
+      const batches = identifierBatches(
+        index,
+        Array.from({ length: 51 }, (_, i) =>
+          index === 'arxiv' ? '2608.' + (10000 + i) : '10.1234/' + i,
+        ),
+      );
+      expect(batches.map(({ identifiers }) => identifiers.length)).toEqual([
+        50, 1,
+      ]);
+    }
+    const capture = createCaptureCache();
+    const batched = identifierBatches('crossref', [
+      '10.1234/a',
+      '10.1234/b',
+    ])[0]!.query;
+    expect(new URL(batched.url).searchParams.get('filter')).toBe(
+      'doi:10.1234/a,doi:10.1234/b',
+    );
+    capture.capture(batched, {
+      status: 'found',
+      payload: { message: { items: [{ DOI: '10.1234/a' }] } },
+    });
+    const replay = createReplayCache(capture.snapshot());
+    const direct = (id: string) =>
+      replay.replay({
+        index: 'crossref',
+        url: 'https://api.crossref.org/works/10.1234/' + id,
+      });
+    expect(direct('a')).toEqual({
+      status: 'found',
+      payload: { message: { DOI: '10.1234/a' } },
+    });
+    expect(direct('b')).toEqual({ status: 'not-found' });
+    expect(direct('c')).toEqual({
+      status: 'unreachable',
+      reason: 'not-in-snapshot',
+    });
+  });
+});
