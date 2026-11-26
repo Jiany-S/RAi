@@ -34,6 +34,8 @@ export interface Citation extends Location {
 export interface Project {
   readonly root: string;
   readonly sources: Readonly<Record<string, string>>;
+  /** Same offsets as sources, with comments, definitions and verbatim masked. */
+  readonly proseSources: Readonly<Record<string, string>>;
   readonly files: readonly string[];
   readonly bibliographies: readonly string[];
   readonly citations: readonly Citation[];
@@ -806,6 +808,9 @@ export function locate(
       project: {
         root: selectedRoot,
         sources: { ...sources },
+        proseSources: Object.fromEntries(
+          [...analyses].map(([name, analysis]) => [name, analysis.text]),
+        ),
         files: [...visited],
         bibliographies: [...bibliography],
         citations,

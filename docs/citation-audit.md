@@ -1,0 +1,90 @@
+# Citation audit
+
+RAi separates publication identity, support for the claim and completeness of
+attribution. The audit works on one selected LaTeX root and its reachable literal
+includes. It finds proposed gaps, verifies candidate references and previews
+coordinated citation and bibliography edits. It performs no TeX execution.
+
+## Standards survey
+
+The confirmed venue instructions and the shipped class and bibliography style
+control the output. Pin the venue/template version before enabling previews.
+Keep author identities, publication date, source type, DOI, eprint identifier
+and version as data. Applying a style must not alter those facts.
+
+| Decision                                  | APA 7                                                                                                                                            | IEEE                                                                                                       | ACM                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| In-text form                              | Surname and year. Use the group name for a credited organization. Two authors use both names and three or more usually use the first plus et al. | Bracketed reference number. Repeated cites use the same number. Locators can accompany the number.         | Confirm numeric or author–year in the venue's template. Use its sorting, labels and grouping.               |
+| Missing creator                           | Use the title in the author position. Use Anonymous only for a work signed that way.                                                             | Check the source itself and the source-type example. An organization may be the credited author.           | Use the appropriate type and role in the venue template. Do not guess a personal author from the publisher. |
+| Missing date or title                     | Use n.d. for an unknown date. Describe an untitled item in brackets. Combine the fallbacks if both are missing.                                  | Check journal records and the online/early-access rule. Omit only what the applicable source form permits. | Check the subtype's required and optional fields. Use a venue-reviewed fallback or leave it for review.     |
+| Journal and conference items              | Identify the article and journal or proceedings. Include the applicable volume, issue, page range or article number and DOI.                     | Select journal, early-access or proceedings form and use the corresponding publication details.            | Distinguish paginated and article-numbered proceedings. Inspect the venue's required proceedings fields.    |
+| Preprint, data, software, reports and web | Use the actual version and type. Prefer the DOI when applicable, and use a retrieval date only for the applicable changing content.              | Use the source-specific form, including IEEE's preprint, dataset, report, software and website examples.   | Follow the venue's type-specific examples and keep article, archive and release identifiers distinct.       |
+| Quotations and borrowed material          | Include a page or suitable alternative locator for a direct quote. Check attribution and reuse rules for figures.                                | Use the applicable page, section or other source locator. Check reuse permissions independently.           | Preserve exact passage/figure locators and consult the venue's attribution and rights instructions.         |
+
+For example, an APA source titled _Lab notes_, with a known source but no author
+or date, can use the title and n.d. in both forms. IEEE assigns a citation number
+and uses an appropriate source-type entry. An APA personal communication goes in
+text only when that exception applies. An unavailable lookup is an evidence
+limitation, never grounds to claim a bibliographic fact is absent.
+
+Official references:
+
+- [APA reference examples](https://apastyle.apa.org/style-grammar-guidelines/references/examples)
+  and [missing reference information](https://apastyle.apa.org/style-grammar-guidelines/references/missing-information).
+- [IEEE Reference Guide](https://journals.ieeeauthorcenter.ieee.org/wp-content/uploads/sites/7/IEEE_Reference_Guide.pdf).
+- [ACM author template instructions](https://authors.acm.org/binaries/content/assets/publications/taps/acm_master_article_template_instructions.pdf)
+  and [ACM Hypertext source-type examples](https://ht.acm.org/ht2026/open-calls/submission-instructions/reference-styles-for-acm-papers/).
+
+## Local tool host
+
+Create `createCitationAuditServer({ draft, dependencies, template })` from
+`src/mcp/tools/citation-audit.ts` for an authorized draft. Connect its MCP server
+to the host's transport. The host supplies a selected source map, shared per-paper
+model/ledger, resolver configuration and cache. The session returns a revision
+hash. Pass it with every tool call. There is no shared deployment or account
+authorization in this module.
+
+1. `scan_citation_gaps({ revision })` classifies claims using paragraph context and
+   in-text citation links. Exact string matches bind findings to draft spans. It
+   reports partial coverage on unsupported syntax warnings, bounds, invalid model
+   output and failed or stopped calls. A scan uses up to 500 assessed paragraphs.
+2. `find_source_evidence({ revision, claimId, searchTerms? })` verifies candidates
+   through the existing resolver and matcher. The host can supply bibliography
+   entries, a selected Zotero BibTeX export, or metadata for shared links. An
+   enabled discovery adapter receives only explicit search terms. Five candidate
+   checks and two hops bound a source trace. Evidence scope, access issues and
+   support are separate. A publisher abstract may verify a narrow claim, while
+   an original-attribution preview requires a passage identified as primary evidence.
+3. `format_citation({ revision, claimId, evidenceId, templateId })` previews
+   source edits against the trusted venue settings. It uses the template's LaTeX
+   command and punctuation placement, not hard-coded display numbers. A supported
+   claim and verified identifier are required. Complex insertion points, unknown
+   entry types and incomplete required fields go to review. The initial formatter
+   handles plain sentence-end anchors. It will not rewrite a compound claim,
+   decide permissions or change the source files.
+
+The host records rejections through `rejectSuggestion`. After the researcher
+accepts and applies a preview, the host passes the new snapshot to `updateDraft`
+and calls the scan for that revision. Previous evidence IDs are stale. The scan
+reports new, remaining and resolved findings and conservatively keeps unchecked
+or ambiguous findings open. Rejections are scoped to unchanged claim context and
+source evidence for this review session.
+
+Passages are supplied by the authorized host and bound to a DOI or a versioned
+arXiv ID and a locator. Original-source tracing uses explicitly mapped reference
+markers from the inspected passage. General PDF/HTML extraction, bibliography
+mapping from arbitrary publisher layouts and automatic primary-source role
+classification are follow-up work. Restricted materials require authorization
+for both selection and processing. A browser extension and local history
+experiment are separate optional work.
+
+## Evaluation handoff
+
+Use unmarked masks to score exact recovery and independently reviewed natural
+gaps and controls to score detection. Keep original attribution, exact wording,
+valid alternate evidence, access failures and formatting in separate columns.
+Run prompt-only and tool-enabled configurations on paired cases and report
+reviewer time and decisions on an approved real draft. Offline tests exercise the
+engineering behavior with synthetic replies and recorded-shaped records. Real
+quality scoring, the confirmed venue and the approved real-draft pilot require the
+team's evaluation choices and evidence.

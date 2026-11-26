@@ -21,7 +21,7 @@ const quoteSchema = z.strictObject({
   end: z.number().int().min(1),
   text: z.string().min(1).max(800),
 });
-const answerSchema = z.strictObject({
+export const answerSchema = z.strictObject({
   label: z.enum([
     'supported',
     'partially-supported',
@@ -75,7 +75,10 @@ export interface SupportJudge {
 const fail = (
   reason: Extract<SupportResult, { status: 'not-judged' }>['reason'],
 ): SupportResult => ({ status: 'not-judged', scope: 'abstract-only', reason });
-const quotesMatch = (quotes: SupportAnswer['sentenceQuotes'], source: string) =>
+export const quotesMatch = (
+  quotes: SupportAnswer['sentenceQuotes'],
+  source: string,
+) =>
   quotes.every(
     (q) =>
       q.end > q.start &&

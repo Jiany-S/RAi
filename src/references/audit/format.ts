@@ -1,0 +1,260 @@
+import { addEntry, parse, write } from '../bibtex/index.js';
+import { referenceFromBibtex, normalizeText } from '../match/index.js';
+import type { Draft, Gap } from './scan.js';
+import { draftRevision, openDraft } from './scan.js';
+import type { SourceEvidence } from './evidence.js';
+import { workIdentifiers } from './evidence.js';
+
+export interface ConfirmedTemplate {
+  id: string;
+  citationCommand: 'cite' | 'citep' | 'parencite' | 'autocite';
+  punctuation: 'before' | 'after';
+  bibliography?: string;
+  /** Required by the confirmed venue for this source type. */
+  required: readonly ('authors' | 'year' | 'venue')[];
+}
+
+export interface CitationEdit {
+  file: string;
+  start: number;
+  end: number;
+  before: string;
+  after: string;
+}
+
+export type CitationPreview =
+  | { status: 'review-needed'; reason: string }
+  | {
+      status: 'proposed';
+      revision: string;
+      claimId: string;
+      evidenceId: string;
+      template: string;
+      key: string;
+      edits: CitationEdit[];
+      unresolvedFields: string[];
+    };
+
+const keyPattern = /^[A-Za-z0-9:._/-]{1,160}$/;
+const safeText = (s: string) =>
+  s.replace(
+    /[\\{}%$&#_^~\x00-\x1f]/gu,
+    (c) =>
+      ({
+        '\\': '\\textbackslash{}',
+        '{': '\\{',
+        '}': '\\}',
+        '%': '\\%',
+        $: '\\$',
+        '&': '\\&',
+        '#': '\\#',
+        _: '\\_',
+        '^': '\\textasciicircum{}',
+        '~': '\\textasciitilde{}',
+      })[c] ?? ' ',
+  );
+
+const typeFields: Record<string, [string, string | null]> = {
+  'journal-article': ['article', 'journal'],
+  article: ['article', 'journal'],
+  'proceedings-article': ['inproceedings', 'booktitle'],
+  'conference-paper': ['inproceedings', 'booktitle'],
+  inproceedings: ['inproceedings', 'booktitle'],
+  book: ['book', 'publisher'],
+  dissertation: ['phdthesis', 'school'],
+  report: ['techreport', 'institution'],
+  preprint: ['misc', null],
+  'posted-content': ['misc', null],
+};
+
+export function formatCitation(
+  draft: Draft,
+  gap: Gap,
+  evidence: SourceEvidence,
+  template?: ConfirmedTemplate,
+): CitationPreview {
+  const review = (reason: string): CitationPreview => ({
+    status: 'review-needed',
+    reason,
+  });
+  if (
+    !template?.id ||
+    !['cite', 'citep', 'parencite', 'autocite'].includes(
+      template.citationCommand,
+    )
+  )
+    return review('confirm-template');
+  const revision = draftRevision(draft);
+  if (
+    revision !== gap.revision ||
+    evidence.revision !== revision ||
+    evidence.claimId !== gap.id
+  )
+    return review('stale-evidence');
+  if (
+    gap.ambiguous ||
+    !evidence.record ||
+    evidence.identity !== 'verified' ||
+    evidence.support !== 'supported' ||
+    evidence.relevance !== 'candidate' ||
+    !evidence.passage
+  )
+    return review('evidence-or-attribution-needs-review');
+  if (
+    gap.kind === 'possible-omission' ||
+    gap.kind === 'partial-claim' ||
+    evidence.role === 'secondary-report' ||
+    (gap.kind === 'original-attribution' && evidence.role !== 'original-result')
+  )
+    return review('author-decision-required');
+
+  const project = openDraft(draft);
+  if (!project || project.warnings.length || !project.files.includes(gap.file))
+    return review('ambiguous-project');
+  const source = project.sources[gap.file]!;
+  if (
+    source.slice(gap.start, gap.end) !== gap.claim ||
+    project.proseSources[gap.file]?.slice(gap.start, gap.end) !== gap.claim ||
+    /[\\{}$]/.test(gap.claim)
+  )
+    return review('ambiguous-insertion');
+  // Only preview at plain sentence punctuation. Clause edits and macro arguments need a user decision.
+  const terminal = /[.!?]$/.test(gap.claim) ? gap.end - 1 : gap.end;
+  if (
+    !/[.!?]/.test(source[terminal] ?? '') ||
+    !/^(?:\s|$)/u.test(source.slice(terminal + 1)) ||
+    project.citations.some(
+      (c) =>
+        c.file === gap.file &&
+        c.commandSpan.start <= terminal &&
+        terminal < c.commandSpan.end,
+    )
+  )
+    return review('ambiguous-insertion');
+  const beforePoint = project.proseSources[gap.file]!.slice(0, terminal);
+  const groupDepth = [...beforePoint.matchAll(/\\.|[{}]/g)].reduce(
+    (depth, token) =>
+      depth + (token[0] === '{' ? 1 : token[0] === '}' ? -1 : 0),
+    0,
+  );
+  if (groupDepth !== 0) return review('ambiguous-insertion');
+
+  const record = evidence.record;
+  const unresolvedFields = [
+    ...(!record.authors.length ? ['authors'] : []),
+    ...(record.year === null ? ['year'] : []),
+    ...(!record.venue ? ['venue'] : []),
+  ];
+  if (template.required.some((field) => unresolvedFields.includes(field)))
+    return review('template-required-metadata');
+  const ids = workIdentifiers(record);
+  if (!ids.length) return review('identifier-required-for-insertion');
+  const existing: string[] = [];
+  const occupied = new Set<string>();
+  for (const file of project.bibliographies) {
+    const bib = parse(project.sources[file]!);
+    if (!bib.ok || bib.document.warnings.length)
+      return review('ambiguous-bibliography');
+    for (const entry of bib.document.entries) {
+      if (occupied.has(entry.key)) return review('ambiguous-bibliography');
+      occupied.add(entry.key);
+      const reference = referenceFromBibtex(entry);
+      const entryIds = workIdentifiers(reference);
+      const sharedId = entryIds.some((id) => ids.includes(id));
+      if (
+        sharedId &&
+        (entryIds.some((id) => !ids.includes(id)) ||
+          (reference.title &&
+            normalizeText(reference.title) !== normalizeText(record.title)))
+      )
+        return review('conflicting-bibliography-record');
+      if (sharedId) existing.push(entry.key);
+    }
+  }
+  if (existing.length > 1) return review('ambiguous-bibliography');
+  let key = existing[0];
+  const edits: CitationEdit[] = [];
+  if (key && gap.citationKeys.includes(key))
+    return review('citation-already-in-context');
+  if (!key) {
+    const file =
+      template.bibliography ??
+      (project.bibliographies.length === 1
+        ? project.bibliographies[0]
+        : undefined);
+    if (!file || !project.bibliographies.includes(file))
+      return review('select-bibliography');
+    if (!Object.hasOwn(typeFields, record.type))
+      return review('unsupported-source-type');
+    const [type, venueField] = typeFields[record.type]!;
+    if (
+      !record.title.trim() ||
+      [record.doi, record.arxivId].some((id) => id && /[\\{}%$&#^~\s]/.test(id))
+    )
+      return review('unrenderable-record');
+    key = 'rai-' + evidence.id.slice(0, 12);
+    if (occupied.has(key)) return review('key-collision');
+    const old = project.sources[file]!;
+    const bib = parse(old);
+    if (!bib.ok) return review('ambiguous-bibliography');
+    const fields = [
+      'title = {{' + safeText(record.title) + '}}',
+      ...(record.authors.length
+        ? [
+            'author = {' +
+              record.authors
+                .map((a) =>
+                  safeText(a.replace(/\band\b/g, '{and}')).replace(
+                    /\\\{and\\\}/g,
+                    '{and}',
+                  ),
+                )
+                .join(' and ') +
+              '}',
+          ]
+        : []),
+      ...(record.year === null ? [] : ['year = {' + record.year + '}']),
+      ...(venueField && record.venue
+        ? [venueField + ' = {' + safeText(record.venue) + '}']
+        : []),
+      ...(record.doi ? ['doi = {' + record.doi + '}'] : []),
+      ...(record.arxivId
+        ? ['eprint = {' + record.arxivId + '}', 'archivePrefix = {arXiv}']
+        : []),
+    ];
+    const added = addEntry(
+      bib.document,
+      '@' + type + '{' + key + ',\n  ' + fields.join(',\n  ') + '\n}',
+    );
+    if (!added.ok) return review('unrenderable-record');
+    const rendered = write(added.document);
+    if (!rendered.startsWith(old))
+      return review('unexpected-bibliography-edit');
+    edits.push({
+      file,
+      start: old.length,
+      end: old.length,
+      before: '',
+      after: rendered.slice(old.length),
+    });
+  }
+  if (!keyPattern.test(key)) return review('unsupported-citation-key');
+  const start = terminal + (template.punctuation === 'after' ? 1 : 0);
+  edits.unshift({
+    file: gap.file,
+    start,
+    end: start,
+    before: '',
+    after: ' \\' + template.citationCommand + '{' + key + '}',
+  });
+  return {
+    status: 'proposed',
+    revision,
+    claimId: gap.id,
+    evidenceId: evidence.id,
+    template: template.id,
+    key,
+    edits,
+    unresolvedFields,
+  };
+}
