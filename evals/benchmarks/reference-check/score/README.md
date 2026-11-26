@@ -148,3 +148,18 @@ gold key (keys from the gold items; sources are not parsed):
   `fabricated`, `wrong-metadata`, `irrelevant` (it knows no locations, so it
   never says `misplaced`); every verdict has probability 0.15. Runs 1 to 3 use
   different seeds derived from paper, view and run.
+
+# EV-06 control strata
+
+The development builder checks each clean cited entry in Crossref, OpenAlex,
+and arXiv using the guarded metadata snapshot. An entry qualifies as hard when
+exactly one answering index finds it, or when it meets the workshop, thesis,
+report, book, or recent arXiv heuristic and at least one answering index finds
+it. Unreachable indexes are excluded from the denominator. Entries with zero
+matches go to the unverifiable list and are omitted from scoring until
+adjudication. The seeded selection prefers entries found in just one index and
+keeps up to five hard controls per paper.
+
+This empirical definition measures where the benchmark's own lookups struggle,
+the population for the G2 false-alarm comparison. The `indexed:n of m` label
+records the number of matches and the number of answering indexes.

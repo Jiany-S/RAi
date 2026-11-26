@@ -43,7 +43,8 @@ const doiPath = (value: string) =>
   value.split('/').map(encodeURIComponent).join('/');
 
 export function queries(work: Work): ResolverQuery[] {
-  const title = work.title.slice(0, 400);
+  const title = (work.title || work.doi || work.arxiv || '').slice(0, 400);
+  if (!title) return [];
   const crossref = new URL('https://api.crossref.org/works');
   if (work.doi && !preprintDoi(work.doi))
     crossref.pathname += '/' + doiPath(work.doi);

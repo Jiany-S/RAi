@@ -44,10 +44,28 @@ const venues = new Map(
     'conference on computer vision and pattern recognition': 'CVPR',
     'conference on empirical methods in natural language processing': 'EMNLP',
     'annual meeting of the association for computational linguistics': 'ACL',
+    'north american chapter of the association for computational linguistics':
+      'NAACL',
+    'international joint conference on artificial intelligence': 'IJCAI',
+    'aaai conference on artificial intelligence': 'AAAI',
+    'acm sigkdd international conference on knowledge discovery and data mining':
+      'KDD',
+    'international conference on robotics and automation': 'ICRA',
+    'international conference on intelligent robots and systems': 'IROS',
+    'british machine vision conference': 'BMVC',
+    'winter conference on applications of computer vision': 'WACV',
+    'transactions on machine learning research': 'TMLR',
+    'ieee transactions on image processing': 'IEEE TIP',
     'journal of machine learning research': 'JMLR',
     'ieee transactions on pattern analysis and machine intelligence':
       'IEEE TPAMI',
   }),
+);
+const longVenues = new Map(
+  [...venues].map(([name, abbreviation]) => [
+    normalizeText(abbreviation),
+    name,
+  ]),
 );
 
 type HardType = 'workshop' | 'thesis' | 'report' | 'book' | 'recent-arxiv';
@@ -63,6 +81,7 @@ export type Evidence = ReadonlyMap<ResolverIndex, IndexedWork>;
 interface Benign {
   type:
     | 'venue-abbreviation'
+    | 'venue-expansion'
     | 'author-truncation'
     | 'publication-year'
     | 'arxiv-version';
@@ -72,10 +91,17 @@ interface Benign {
 }
 
 export interface ControlsReport {
-  hard: { key: string; type: HardType; found: number; answered: number }[];
+  surveyed: number;
+  hardEligible: number;
+  hard: {
+    key: string;
+    type: HardType | 'single-index';
+    found: number;
+    answered: number;
+  }[];
   unverifiable: {
     key: string;
-    type: HardType;
+    type: HardType | null;
     found: number;
     answered: number;
     reason: string;
@@ -161,6 +187,16 @@ export function benignVariants(
         original,
         value,
       });
+    const expanded = longVenues.get(normalized);
+    if (expanded)
+      mutations.push({
+        type: 'venue-expansion',
+        field: name,
+        original,
+        value: expanded.replace(/\b(ieee|acm|sigkdd|aaai)\b/g, (token) =>
+          token.toUpperCase(),
+        ),
+      });
   }
   const original = field(entry, 'author');
   const authors = splitAuthors(original)
@@ -180,10 +216,16 @@ export function benignVariants(
     (published.doi === work.doi || similarTitle(work.title, published.title))
   ) {
     const year = field(entry, 'year');
+    const preprint = evidence.get('arxiv');
+    const samePreprint =
+      preprint?.arxiv &&
+      (preprint.arxiv === work.arxiv ||
+        similarTitle(work.title, preprint.title));
     if (
       arxivOnly(entry, work) &&
       /^\d{4}$/.test(year) &&
-      published.publicationYear === Number(year) + 1
+      published.publicationYear !== null &&
+      Math.abs(published.publicationYear - Number(year)) === 1
     )
       mutations.push({
         type: 'publication-year',
@@ -191,20 +233,19 @@ export function benignVariants(
         original: year,
         value: String(published.publicationYear),
       });
-    const preprint = evidence.get('arxiv');
     if (
-      work.doi &&
       !preprintDoi(work.doi) &&
-      published.doi === work.doi &&
-      work.arxiv &&
-      preprint?.arxiv === work.arxiv &&
+      (!work.doi || published.doi === work.doi) &&
+      !arxivOnly(entry, work) &&
+      samePreprint &&
+      (work.doi || venue(entry)) &&
       similarTitle(work.title, preprint.title)
     )
       mutations.push({
         type: 'arxiv-version',
         field: 'doi',
         original: field(entry, 'doi'),
-        value: '10.48550/arXiv.' + work.arxiv,
+        value: '10.48550/arXiv.' + preprint.arxiv,
       });
   }
   return mutations;
@@ -238,7 +279,6 @@ function select(paper: BuiltPaper, created: string) {
     if (matches?.length !== 1) continue;
     const { entry, file } = matches[0]!;
     const title = field(entry, 'title');
-    if (!title) continue;
     const doi = doiValue(field(entry, 'doi'));
     const arxiv =
       arxivId(field(entry, 'eprint')) ??
@@ -255,29 +295,46 @@ function select(paper: BuiltPaper, created: string) {
     });
   }
   const rng = createRng(paper.seed, 'ev06-controls');
-  const hard = rng
-    .fork('hard')
-    .shuffle([...controls.values()].filter(({ hardType }) => hardType))
-    .slice(0, HARD_LIMIT);
-  const benign = rng
-    .fork('benign')
-    .shuffle(
-      [...controls.values()].filter((candidate) => !hard.includes(candidate)),
-    );
-  const immediate = benign.filter(
-    ({ entry, work }) => benignVariants(entry, work).length,
-  ).length;
-  const supplement =
-    immediate >= BENIGN_LIMIT
-      ? []
-      : benign
-          .filter(({ work }) => work.arxiv)
-          .slice(0, BENIGN_LIMIT - immediate);
-  return { hard, benign, supplement, rng };
+  return { candidates: [...controls.values()], rng };
 }
 
 type Selection = ReturnType<typeof select>;
 type IndexResult = ReturnType<typeof indexed>;
+
+type BenignChoice = { candidate: Candidate; mutation: Benign };
+const variantGroup = ({ type }: Benign) =>
+  type.startsWith('venue-') ? 'venue' : type;
+
+function chooseBenign(
+  choices: readonly BenignChoice[],
+  hard: ReadonlySet<Candidate>,
+  quota: number,
+) {
+  const allowedHard = hard.size - Math.min(hard.size, 3);
+  const walk = (
+    start: number,
+    chosen: BenignChoice[],
+    consumed: number,
+  ): BenignChoice[] | undefined => {
+    if (chosen.length === quota) return chosen;
+    for (let i = start; i < choices.length; i++) {
+      const choice = choices[i]!;
+      const next = consumed + Number(hard.has(choice.candidate));
+      if (
+        next > allowedHard ||
+        chosen.some(
+          (item) =>
+            item.candidate === choice.candidate ||
+            variantGroup(item.mutation) === variantGroup(choice.mutation),
+        )
+      )
+        continue;
+      const result = walk(i + 1, [...chosen, choice], next);
+      if (result) return result;
+    }
+  };
+  return walk(0, [], 0);
+}
 
 export function applyControls(
   paper: BuiltPaper,
@@ -288,46 +345,88 @@ export function applyControls(
   const manifest = paper.v2.manifest;
   const files = { ...paper.v2.files };
   const labels = new Map<string, string>();
-  const controls: ControlsReport = { hard: [], unverifiable: [], benign: [] };
+  const controls: ControlsReport = {
+    surveyed: selection.candidates.length,
+    hardEligible: 0,
+    hard: [],
+    unverifiable: [],
+    benign: [],
+  };
   const evidenceFor = (candidate: Candidate): Evidence =>
     new Map(
       [...(results.get(candidate) ?? [])].flatMap(([index, hit]) =>
         hit.status === 'found' ? [[index, hit.work] as const] : [],
       ),
     );
-  for (const candidate of selection.hard) {
+  const eligible = new Map<Candidate, ControlsReport['hard'][number]>();
+  const choices: BenignChoice[] = [];
+  for (const candidate of selection.candidates) {
     const evidence = evidenceFor(candidate);
     const found = evidence.size;
     const answered = [...(results.get(candidate)?.values() ?? [])].filter(
       ({ status }) => status !== 'unreachable',
     ).length;
     const { control, hardType } = candidate;
-    const row = { key: control.citeKey, type: hardType!, found, answered };
     const v1 = Date.parse(evidence.get('arxiv')?.published ?? '');
-    if (
-      !found ||
-      (hardType === 'recent-arxiv' &&
-        !(v1 > +monthFloor(created) && v1 < Date.parse(created)))
-    ) {
+    const qualifiedType =
+      hardType !== 'recent-arxiv' ||
+      (v1 > +monthFloor(created) && v1 < Date.parse(created))
+        ? hardType
+        : undefined;
+    if (!found) {
       controls.unverifiable.push({
-        ...row,
-        reason: found ? 'arxiv-v1-window-unverified' : 'no-index-match',
+        key: control.citeKey,
+        type: hardType ?? null,
+        found,
+        answered,
+        reason: 'no-index-match',
       });
       continue;
     }
-    labels.set(control.id, 'indexed:' + found + ' of ' + answered);
-    controls.hard.push(row);
-  }
-  for (const candidate of selection.benign) {
-    if (controls.benign.length >= BENIGN_LIMIT) break;
-    const variants = benignVariants(
+    if (found === 1 || qualifiedType)
+      eligible.set(candidate, {
+        key: control.citeKey,
+        type: qualifiedType ?? 'single-index',
+        found,
+        answered,
+      });
+    for (const mutation of benignVariants(
       candidate.entry,
       candidate.work,
-      evidenceFor(candidate),
+      evidence,
+    ))
+      choices.push({ candidate, mutation });
+  }
+  controls.hardEligible = eligible.size;
+  const ordered = selection.rng
+    .fork('benign')
+    .shuffle(choices)
+    .sort(
+      (a, b) =>
+        Number(eligible.has(a.candidate)) - Number(eligible.has(b.candidate)),
     );
-    if (!variants.length) continue;
+  const hard = new Set(eligible.keys());
+  const benign =
+    chooseBenign(ordered, hard, BENIGN_LIMIT) ??
+    chooseBenign(ordered, hard, 2) ??
+    chooseBenign(ordered, hard, 1) ??
+    [];
+  const editedCandidates = new Set(benign.map(({ candidate }) => candidate));
+  const selected = selection.rng
+    .fork('hard')
+    .shuffle([...eligible])
+    .filter(([candidate]) => !editedCandidates.has(candidate))
+    .sort(([, a], [, b]) => a.found - b.found)
+    .slice(0, HARD_LIMIT);
+  for (const [candidate, row] of selected) {
+    labels.set(
+      candidate.control.id,
+      'indexed:' + row.found + ' of ' + row.answered,
+    );
+    controls.hard.push(row);
+  }
+  for (const { candidate, mutation } of benign) {
     const { control, entry, file } = candidate;
-    const mutation = selection.rng.fork('variant:' + control.id).pick(variants);
     const document = parse(files[file]!);
     if (!document.ok) throw new Error('EV06_BIB_' + document.error.code);
     const edited = setField(
@@ -439,18 +538,14 @@ export async function buildControls(
       return { paper, created, deny, selection: select(paper, created) };
     }),
   );
-  const probes = (selection: Selection) => [
-    ...selection.hard.map((candidate) => ({
-      candidate,
-      queries: queries(candidate.work),
-    })),
-    ...selection.supplement.map((candidate) => ({
+  const probes = (selection: Selection) =>
+    selection.candidates.map((candidate) => ({
       candidate,
       queries: queries(candidate.work).filter(
-        ({ index }) => index === 'crossref' || index === 'arxiv',
+        ({ index }) =>
+          index === 'crossref' || index === 'openalex' || index === 'arxiv',
       ),
-    })),
-  ];
+    }));
   try {
     const snapshot = await withSnapshotCapture(snapshotPath, async (cache) => {
       for (const { selection, deny } of selections) {

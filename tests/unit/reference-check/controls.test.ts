@@ -118,20 +118,18 @@ describe('EV-06 controls', () => {
   it('edits only an intended benign field and keeps the injected errors and V0', async () => {
     const { next, bib } = await fixture();
     const selection = selectControls(next, created);
-    const book = selection.hard.find(
+    const book = selection.candidates.find(
       ({ control }) => control.citeKey === 'evbook',
     )!;
-    const report = selection.hard.find(
+    const report = selection.candidates.find(
       ({ control }) => control.citeKey === 'evreport',
     )!;
     expect(book).toBeDefined();
     expect(report).toBeDefined();
-    const selected = {
-      ...selection,
-      benign: selection.benign.filter(
-        ({ control }) => control.citeKey === 'evextra',
-      ),
-    };
+    const author = selection.candidates.find(
+      ({ control }) => control.citeKey === 'evextra',
+    )!;
+    const selected = { ...selection, candidates: [book, report, author] };
     type Answer = ReturnType<typeof indexed>;
     const finished = applyControls(
       next,
@@ -150,6 +148,14 @@ describe('EV-06 controls', () => {
           new Map<ResolverIndex, Answer>([
             ['crossref', { status: 'not-found' }],
             ['arxiv', { status: 'unreachable' }],
+          ]),
+        ],
+        [
+          author,
+          new Map<ResolverIndex, Answer>([
+            ['crossref', { status: 'found', work: indexedPaper }],
+            ['openalex', { status: 'found', work: indexedPaper }],
+            ['arxiv', { status: 'not-found' }],
           ]),
         ],
       ]),
@@ -219,6 +225,16 @@ describe('EV-06 controls', () => {
   });
 
   it('uses the venue map and requires snapshot evidence for year and version variants', () => {
+    expect(
+      benignVariants(entry('@inproceedings{k, booktitle={NeurIPS}}'), known),
+    ).toEqual([
+      {
+        type: 'venue-expansion',
+        field: 'booktitle',
+        original: 'NeurIPS',
+        value: 'advances in neural information processing systems',
+      },
+    ]);
     const original = entry(
       '@misc{ref, title={Focused academic work}, year=2025, eprint={2608.12345}}',
     );
@@ -276,6 +292,52 @@ describe('EV-06 controls', () => {
         value: 'NeurIPS',
       },
     ]);
+  });
+
+  it('prefers a single-index entry to multiple-index heuristic candidates', async () => {
+    const { next } = await fixture();
+    const selection = selectControls(next, created);
+    const fixtureBook = selection.candidates.find(
+      ({ control }) => control.citeKey === 'evbook',
+    )!;
+    const fixtureAuthor = selection.candidates.find(
+      ({ control }) => control.citeKey === 'evextra',
+    )!;
+    const single = {
+      ...fixtureAuthor,
+      entry: entry('@article{evextra, title={Synthetic example}}'),
+    };
+    const book = { ...fixtureBook, hardType: 'book' as const };
+    const duplicateBooks = Array.from({ length: 6 }, (_, i) => ({
+      ...book,
+      control: { ...book.control, id: 'book-' + i, citeKey: 'book-' + i },
+    }));
+    const candidates = [single, ...duplicateBooks];
+    type Answer = ReturnType<typeof indexed>;
+    const found = { status: 'found' as const, work: indexedPaper };
+    const surveyed = new Map(
+      candidates.map((candidate) => [
+        candidate,
+        new Map<ResolverIndex, Answer>([
+          ['crossref', found],
+          ['openalex', candidate === single ? { status: 'not-found' } : found],
+          ['arxiv', { status: 'not-found' }],
+        ]),
+      ]),
+    );
+    const built = applyControls(
+      next,
+      created,
+      { ...selection, candidates },
+      surveyed,
+    );
+    expect(built.controls.hard).toHaveLength(5);
+    expect(built.controls.hard[0]).toEqual({
+      key: 'evextra',
+      type: 'single-index',
+      found: 1,
+      answered: 3,
+    });
   });
 
   it('copies only reviewer columns after matching every spot-check row', () => {

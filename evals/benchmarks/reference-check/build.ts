@@ -633,7 +633,7 @@ async function main() {
   const prefix = join(out, values.split);
   const sheetPath = `${prefix}-spotcheck.md`;
   const lockPath = join(out, 'benchmark.lock.json');
-  if (values.split === 'development' && !values.check)
+  if (values.split === 'development' && !values.check && !values.controls)
     await assertSpotCheckWritable(sheetPath, values['force-sheet']);
 
   const corpus = corpusSchema.parse(
@@ -671,6 +671,16 @@ async function main() {
       await readFile(join(older, 'development-spotcheck.md'), 'utf8'),
       spotCheckSheet(results, corpus.seed),
     );
+    // A prior EV-06 copy may be replaced only if it has the same reviewed rows.
+    // The original answered sheet remains the authority for the rebuilt copy.
+    try {
+      const previous = await readFile(sheetPath, 'utf8');
+      const checked = transferSpotCheck(previous, copiedSheet.text);
+      if (checked.text !== copiedSheet.text)
+        throw new Error('EV06_EXISTING_ANSWERS_CHANGED');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
     const oldManifests = new Map<string, GoldManifest>();
     for (const paper of papers) {
       const prior = goldManifestSchema.parse(
@@ -690,7 +700,9 @@ async function main() {
       papers,
       dates,
       resolve('.tools/reference-check/benchmark-mask'),
-      resolve('.tools/reference-check/cache/ev06-hard-development.json'),
+      resolve(
+        '.tools/reference-check/cache/ev06-hard-development-empirical.json',
+      ),
     );
     for (const paper of results) {
       if (!paper.ok || !paper.controls)
@@ -708,7 +720,11 @@ async function main() {
           ' benign=' +
           paper.controls.benign.length +
           ' unverifiable=' +
-          paper.controls.unverifiable.length,
+          paper.controls.unverifiable.length +
+          ' surveyed=' +
+          paper.controls.surveyed +
+          ' eligible=' +
+          paper.controls.hardEligible,
       );
     }
   }
@@ -725,7 +741,8 @@ async function main() {
   // The sheet shows sentences and gold answers: development papers only.
   if (values.split === 'development') {
     const sheet = copiedSheet?.text ?? spotCheckSheet(results, corpus.seed);
-    await assertSpotCheckWritable(sheetPath, values['force-sheet']);
+    if (!values.controls)
+      await assertSpotCheckWritable(sheetPath, values['force-sheet']);
     await writeFile(sheetPath, sheet);
     if (copiedSheet)
       console.log(
