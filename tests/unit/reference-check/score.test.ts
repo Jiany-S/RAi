@@ -1064,6 +1064,20 @@ describe('end to end on the fixture papers', () => {
     );
     const written = await writeSanityRuns(golds, runsDir);
     expect(written).toHaveLength(2 * (1 + 1 + 1 + 3));
+    await writeFile(
+      join(runsDir, 'systems.json'),
+      JSON.stringify([
+        {
+          name: 'oracle',
+          version: '1',
+          scoreType: 'probability',
+          commit: 'a'.repeat(40),
+          budgetProfile: 'evaluations/reference-check-budget@1',
+          cacheMode: 'replay',
+          outputs: ['verdicts'],
+        },
+      ]),
+    );
     for (const path of written)
       expect(
         systemVerdictsSchema.safeParse(JSON.parse(await readFile(path, 'utf8')))

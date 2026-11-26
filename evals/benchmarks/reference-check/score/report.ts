@@ -1,7 +1,8 @@
 import { itemKinds } from '../schema.js';
 import { resolverIndexes, unreachableReasons } from '../run/types.js';
 import { recallGroups, repairGroups } from './metrics.js';
-import type { Report, SystemSummary } from './summary.js';
+import type { BootstrapInterval } from './bootstrap.js';
+import type { PowerRow, Report, SystemSummary } from './summary.js';
 
 // Markdown formatting for the scorer report. One table per metric group.
 
@@ -11,6 +12,61 @@ const cost = (value: number | null, digits = 3): string =>
   value === null ? 'unknown' : value.toFixed(digits);
 const whole = (value: number | null): string =>
   value === null ? 'unknown' : String(value);
+
+const intervalText = (interval: BootstrapInterval) =>
+  interval.low === null || interval.high === null
+    ? 'n/a'
+    : fmt(interval.low) +
+      '–' +
+      fmt(interval.high) +
+      ' (' +
+      interval.resamples +
+      ')';
+
+export function formatPowerNotes(
+  split: string | null | undefined,
+  rows: readonly PowerRow[],
+) {
+  return table(
+    'Paired power (' + (split ?? 'unspecified split') + ', α 0.05, power 0.8)',
+    [
+      'metric',
+      'system',
+      'reference',
+      'papers',
+      'items',
+      'mean cluster size',
+      'ICC',
+      'design effect',
+      'minimum detectable difference',
+    ],
+    rows.length
+      ? rows.map(({ system, reference, metric, note }) => [
+          metric,
+          system,
+          reference,
+          String(note.papers),
+          String(note.items),
+          fmt(note.meanClusterSize),
+          fmt(note.icc),
+          fmt(note.designEffect),
+          fmt(note.detectableDifference),
+        ])
+      : [
+          [
+            'not evaluated',
+            'n/a',
+            'n/a',
+            'n/a',
+            'n/a',
+            'n/a',
+            'n/a',
+            'n/a',
+            'n/a',
+          ],
+        ],
+  );
+}
 
 function table(
   title: string,
@@ -100,6 +156,7 @@ export function formatReport(report: Report): string {
     out.push(`- ${label(system, report)} — ${provenance}`);
   }
   out.push('');
+  if (report.freezeHash) out.push('Freeze SHA-256 ' + report.freezeHash, '');
   out.push(
     table(
       'Gold items',
@@ -250,12 +307,71 @@ export function formatReport(report: Report): string {
         label(system, report),
         fmt(system.metrics.coverage),
         String(system.missingOutputs),
-        fmt(system.metrics.calibration.ece),
-        fmt(system.metrics.calibration.brier),
-        String(system.metrics.calibration.n),
+        system.scoreType === 'probability'
+          ? fmt(system.metrics.calibration.ece)
+          : 'not applicable',
+        system.scoreType === 'probability'
+          ? fmt(system.metrics.calibration.brier)
+          : 'not applicable',
+        system.scoreType === 'probability'
+          ? String(system.metrics.calibration.n)
+          : 'n/a',
       ]),
     ),
   );
+  out.push(
+    results(
+      'False-alarm estimands (paper-cluster 95% intervals)',
+      [
+        'system',
+        'operating threshold',
+        'FA@op',
+        'recall at op',
+        'FA@op interval',
+        'FA@R0.7 (ROC)',
+        'ROC recall',
+        'ROC interval',
+      ],
+      systems.map((system) => {
+        const result = system.estimands;
+        const { operating, roc } = result ?? {};
+        const threshold =
+          result?.threshold === 'fixed'
+            ? result.cutoff === null
+              ? 'only unscored decisions'
+              : fmt(result.cutoff)
+            : (result?.threshold ?? 'not frozen');
+        return [
+          label(system, report),
+          threshold,
+          fmt(operating?.falseAlarm ?? null),
+          fmt(operating?.recall ?? null),
+          operating ? intervalText(operating.interval) : 'n/a',
+          roc
+            ? roc.falseAlarm === null
+              ? 'not reachable'
+              : fmt(roc.falseAlarm)
+            : 'not applicable',
+          fmt(roc?.recall ?? null),
+          roc ? intervalText(roc.interval) : 'n/a',
+        ];
+      }),
+    ),
+  );
+  out.push(formatPowerNotes(report.split, report.power ?? []));
+  if (report.estimandComparisons?.length)
+    out.push(
+      results(
+        'Paired false-alarm differences against ' + report.reference,
+        ['system', 'estimand', 'difference', '95% interval (resamples)'],
+        report.estimandComparisons.map(({ system, metric, interval }) => [
+          system,
+          metric,
+          fmt(interval.difference),
+          intervalText(interval),
+        ]),
+      ),
+    );
   out.push(
     results(
       'Cost per paper',

@@ -173,3 +173,27 @@ The web check found seven wrong metadata records and one possibly fabricated
 reference among the 287 clean development entries (8 of 287, or 2.8%). These
 findings concern citations in the source papers. EV-13b should measure this
 natural label noise in its sample of ordinary controls.
+
+## EV-09 scoring protocol
+
+Choose thresholds with the verdict scorer's `--thresholds-out <path>` flag.
+Its input split is development for smoke tests and validation for a freeze.
+The scorer reads the run registry from `<runs>/systems.json`, or from
+`--registry <path>` when supplied. `--thresholds <path>` loads a previously
+selected operating point. Threshold selection refuses held-out input.
+
+Both scorer tracks require `--freeze <path>` and matching registry and
+threshold files before held-out access. `writeFreeze` in `run/freeze.ts`
+hashes the registry bytes, validation thresholds, budget profile, code commit
+identifiers and any system prompts. `--prompts <path>` accepts an optional
+JSON object mapping system names to prompt paths.
+
+FA@op fixes the operating cutoff. FA@R0.7 (ROC) refits the cutoff on each
+paper-cluster draw. A system without usable scores has one operating point.
+Calibration only applies to declared probabilities. `--reference <name>`
+adds a paired power note to either scorer. The note estimates ICC from
+per-item paired differences after averaging repeated runs, uses the mean
+paper cluster size for the design effect and reports the minimum detectable
+difference at a two-sided α of 0.05 and power of 0.8. Mask power uses
+adjudicated genuine-gap retrieval@10. The note gives an unavailable estimate
+when the data have insufficient clusters or variation.

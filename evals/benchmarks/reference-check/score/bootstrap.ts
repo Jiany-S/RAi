@@ -63,9 +63,18 @@ const difference = (papers: readonly PairedPaper[]) => {
  */
 export function pairedBootstrap(
   papers: readonly PairedPaper[],
+  options: { seed?: number; resamples?: number } = {},
+): BootstrapInterval {
+  return paperBootstrap(papers, difference, options);
+}
+
+/** Compute the estimator anew on each cluster sample, including any ROC fit. */
+export function paperBootstrap<Paper>(
+  papers: readonly Paper[],
+  estimate: (papers: readonly Paper[]) => number | null,
   { seed = DEFAULT_BOOTSTRAP_SEED, resamples = DEFAULT_RESAMPLES } = {},
 ): BootstrapInterval {
-  const point = difference(papers);
+  const point = estimate(papers);
   if (papers.length === 0 || point === null)
     return {
       difference: point,
@@ -76,11 +85,11 @@ export function pairedBootstrap(
     };
   const random = seededRandom(seed);
   const diffs: number[] = [];
-  const sample: PairedPaper[] = new Array<PairedPaper>(papers.length);
+  const sample: Paper[] = new Array<Paper>(papers.length);
   for (let r = 0; r < resamples; r++) {
     for (let i = 0; i < papers.length; i++)
       sample[i] = papers[Math.floor(random() * papers.length)]!;
-    const diff = difference(sample);
+    const diff = estimate(sample);
     if (diff !== null) diffs.push(diff);
   }
   diffs.sort((a, b) => a - b);
@@ -90,5 +99,58 @@ export function pairedBootstrap(
     high: diffs.length ? percentile(diffs, 0.975) : null,
     resamples: diffs.length,
     papers: papers.length,
+  };
+}
+
+export interface PowerNote {
+  papers: number;
+  items: number;
+  meanClusterSize: number | null;
+  icc: number | null;
+  designEffect: number | null;
+  detectableDifference: number | null;
+}
+
+/** ANOVA ICC on paired per-item differences, with unequal paper sizes. */
+export function pairedPower(papers: readonly (readonly number[])[]): PowerNote {
+  const clusters = papers.filter((paper) => paper.length);
+  const k = clusters.length;
+  const n = clusters.reduce((sum, paper) => sum + paper.length, 0);
+  const result: PowerNote = {
+    papers: k,
+    items: n,
+    meanClusterSize: k ? n / k : null,
+    icc: null,
+    designEffect: null,
+    detectableDifference: null,
+  };
+  if (k < 2 || n <= k) return result;
+  const mean = (values: readonly number[]) =>
+    values.reduce((s, x) => s + x, 0) / values.length;
+  const overall = mean(clusters.flat());
+  let within = 0;
+  let between = 0;
+  let squaredSizes = 0;
+  for (const cluster of clusters) {
+    const center = mean(cluster);
+    within += cluster.reduce((sum, x) => sum + (x - center) ** 2, 0);
+    between += cluster.length * (center - overall) ** 2;
+    squaredSizes += cluster.length ** 2;
+  }
+  const msWithin = within / (n - k);
+  const msBetween = between / (k - 1);
+  const effectiveSize = (n - squaredSizes / n) / (k - 1);
+  const denominator = msBetween + (effectiveSize - 1) * msWithin;
+  if (!denominator) return result;
+  const icc = Math.max(0, (msBetween - msWithin) / denominator);
+  const designEffect = 1 + (n / k - 1) * icc;
+  const variance = (within + between) / (n - 1);
+  return {
+    ...result,
+    icc,
+    designEffect,
+    detectableDifference:
+      (1.959963984540054 + 0.8416212335729143) *
+      Math.sqrt((variance * designEffect) / n),
   };
 }

@@ -11,9 +11,10 @@ import {
   paperIdSchema,
   systemVerdictsSchema,
 } from '../schema.js';
-import { pairedBootstrap } from './bootstrap.js';
+import { pairedBootstrap, pairedPower } from './bootstrap.js';
 import { ratio, type Counts } from './metrics.js';
-import { fmt } from './report.js';
+import { fmt, formatPowerNotes } from './report.js';
+import type { PowerRow } from './summary.js';
 
 type Target = MaskGold['targets'][number];
 type Location = z.infer<typeof locationSchema>;
@@ -80,7 +81,9 @@ export interface AdditionsInput {
   papers: readonly MaskPaperInput[];
   systems?: readonly string[];
   mode: MaskGold['mode'];
-  split?: 'development' | 'validation';
+  split?: 'development' | 'validation' | 'held-out';
+  reference?: string | null;
+  freezeHash?: string;
   runs: readonly Additions[];
   logs?: readonly RunLog[];
   human?: readonly Human[];
@@ -558,9 +561,60 @@ export function scoreAdditions(input: AdditionsInput) {
       input.systems ?? [...runs, ...logs].map(({ system }) => system.name),
     ),
   ].sort();
+  const bySystem = new Map(
+    names.map((name) => {
+      const outputs = runs.filter(({ system }) => system.name === name);
+      const sidecars = logs.filter(({ system }) => system.name === name);
+      const planned = Math.max(
+        1,
+        ...[...outputs, ...sidecars].map(({ run }) => run),
+      );
+      const scored = papers.flatMap((paper) =>
+        Array.from({ length: planned }, (_, i) => {
+          const inRun = ({ paper: identity, run }: Additions | RunLog) =>
+            identity.id === paper.gold.paper.id &&
+            identity.version === paper.gold.paper.version &&
+            run === i + 1;
+          const output = outputs.find(inRun);
+          const log = sidecars.find(
+            (log) =>
+              inRun(log) &&
+              (!output || output.system.version === log.system.version),
+          );
+          return perRun(paper, i + 1, output, log);
+        }),
+      );
+      return [name, scored] as const;
+    }),
+  );
+  const power: PowerRow[] = [];
+  const reference = input.reference && bySystem.get(input.reference);
+  if (reference && input.reference) {
+    for (const [system, scored] of bySystem) {
+      if (system === input.reference) continue;
+      const clusters = papers.map((paper) => {
+        const left = scored.filter((run) => run.paper === paper);
+        const right = reference.filter((run) => run.paper === paper);
+        const recovery = (runs: ScoredRun[], target: Target) =>
+          runs.filter(({ retrieved }) => retrieved.has(target)).length /
+          runs.length;
+        return paper.gold.targets
+          .filter(({ adjudication }) => adjudication.status === 'genuine-gap')
+          .map((target) => recovery(left, target) - recovery(right, target));
+      });
+      power.push({
+        system,
+        reference: input.reference,
+        metric: 'mask retrieval recall@10',
+        note: pairedPower(clusters),
+      });
+    }
+  }
   return {
     mode: input.mode,
     split: input.split,
+    freezeHash: input.freezeHash,
+    power,
     papers: [...ids].sort(),
     targetCounts: statuses.map((status) => ({
       status,
@@ -573,33 +627,9 @@ export function scoreAdditions(input: AdditionsInput) {
         0,
       ),
     })),
-    systems: names.map((name) => {
-      const outputs = runs.filter(({ system }) => system.name === name);
-      const sidecars = logs.filter(({ system }) => system.name === name);
-      const planned = Math.max(
-        1,
-        ...[...outputs, ...sidecars].map(({ run }) => run),
-      );
-      return scoreSystem(
-        name,
-        papers.flatMap((paper) =>
-          Array.from({ length: planned }, (_, i) => {
-            const inRun = ({ paper: identity, run }: Additions | RunLog) =>
-              identity.id === paper.gold.paper.id &&
-              identity.version === paper.gold.paper.version &&
-              run === i + 1;
-            const output = outputs.find(inRun);
-            const log = sidecars.find(
-              (log) =>
-                inRun(log) &&
-                (!output || output.system.version === log.system.version),
-            );
-            return perRun(paper, i + 1, output, log);
-          }),
-        ),
-        input,
-      );
-    }),
+    systems: [...bySystem].map(([name, scored]) =>
+      scoreSystem(name, scored, input),
+    ),
     issues: input.issues ?? [],
   };
 }
@@ -649,6 +679,8 @@ export function formatMaskReport(report: MaskReport) {
         .join(', ') +
       '.',
     ...(pending ? ['Unadjudicated, precheck only for pending targets.'] : []),
+    ...(report.freezeHash ? ['Freeze SHA-256 ' + report.freezeHash] : []),
+    'FA@op and FA@R0.7 (ROC) apply to verdict outputs only.',
     'Recovery precision uses all offered top-ten positions per list. Intervals use paper clusters, with Wilson intervals for human judgments.',
     'Coverage measures completed outputs. Additions have no unresolved or skipped verdict labels.',
     '',
@@ -803,5 +835,6 @@ export function formatMaskReport(report: MaskReport) {
       lines.push('- Missing output: ' + name + '/' + file);
   }
   for (const issue of report.issues) lines.push('- ' + issue);
+  lines.push('', formatPowerNotes(report.split, report.power));
   return lines.join('\n') + '\n';
 }

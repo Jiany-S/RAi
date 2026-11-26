@@ -2,6 +2,16 @@ import type { Citation } from '../../../../src/references/latex/index.js';
 import { budgetProfile } from '../run/budget.js';
 import type { RunIdentity, RunLog } from '../run/log.js';
 import {
+  chooseOperatingThresholds,
+  cutoffOf,
+  decisionRates,
+  hasScores,
+  TARGET_RECALL,
+  type OperatingThreshold,
+  type ScoreType,
+  type Thresholds,
+} from '../run/thresholds.js';
+import {
   resolverIndexes,
   unreachableReasons,
   type UnreachableReason,
@@ -11,14 +21,24 @@ import {
   DEFAULT_BOOTSTRAP_SEED,
   DEFAULT_RESAMPLES,
   pairedBootstrap,
+  pairedPower,
+  paperBootstrap,
   type BootstrapInterval,
   type PairedPaper,
+  type PowerNote,
 } from './bootstrap.js';
-import { flaggedAt, matchRun, type ScoredItem } from './match.js';
+import {
+  flaggedAt,
+  isError,
+  matchRun,
+  rightAt,
+  type ScoredItem,
+} from './match.js';
 import {
   agreement,
   averageRuns,
   costSummary,
+  falseAlarmAtRecall,
   falseAlarmCounts,
   inGroup,
   mean,
@@ -52,6 +72,8 @@ export interface SystemSummary {
   unmatchedVerdicts: number;
   metrics: AveragedMetrics;
   controlStrata?: Record<string, Counts>;
+  scoreType?: ScoreType;
+  estimands?: ReturnType<typeof measureFalseAlarms>;
   cost: CostSummary;
   agreement: Agreement;
   leak: { rate: number | null; leaked: number | null; files: number };
@@ -120,6 +142,21 @@ export interface Report {
     rows: BootstrapRow[];
   } | null;
   issues: Issue[];
+  thresholds?: Thresholds;
+  freezeHash?: string;
+  power?: PowerRow[];
+  estimandComparisons?: {
+    system: string;
+    metric: string;
+    interval: BootstrapInterval;
+  }[];
+}
+
+export interface PowerRow {
+  system: string;
+  reference: string;
+  metric: string;
+  note: PowerNote;
 }
 
 export interface SummaryInput {
@@ -134,6 +171,10 @@ export interface SummaryInput {
   seed?: number;
   resamples?: number;
   issues?: readonly Issue[];
+  scoreTypes?: ReadonlyMap<string, ScoreType>;
+  thresholds?: Thresholds;
+  selectThresholds?: boolean;
+  freezeHash?: string;
 }
 
 interface SystemRuns {
@@ -218,6 +259,183 @@ function pooledRuns(system: SystemRuns): ScoredItem[][] {
   return [...byRun.entries()]
     .sort(([a], [b]) => a - b)
     .map(([, items]) => items);
+}
+
+export function measureFalseAlarms(
+  papers: readonly (readonly ScoredItem[])[],
+  scoreType: ScoreType,
+  point?: OperatingThreshold,
+  bootstrap: { seed?: number; resamples?: number } = {},
+) {
+  const items = papers.flat();
+  const scored = hasScores(scoreType, items);
+  const cutoff = point ? cutoffOf(point) : scored ? null : 0;
+  const measure = (
+    estimate: (items: readonly ScoredItem[]) => {
+      recall: number | null;
+      falseAlarm: number | null;
+    },
+  ) => ({
+    ...estimate(items),
+    interval: paperBootstrap(
+      papers,
+      (sample) => estimate(sample.flat()).falseAlarm,
+      bootstrap,
+    ),
+  });
+  return {
+    threshold: point?.status ?? (scored ? 'not frozen' : 'single'),
+    cutoff: cutoff === Infinity ? null : cutoff,
+    operating:
+      cutoff === null ? null : measure((items) => decisionRates(items, cutoff)),
+    roc: scored
+      ? measure((items) => falseAlarmAtRecall(items, TARGET_RECALL))
+      : null,
+  };
+}
+
+function pairedEstimands(
+  systems: readonly SystemRuns[],
+  reference: SystemRuns,
+  papers: readonly string[],
+  points: ReadonlyMap<string, OperatingThreshold>,
+  scoreTypes: ReadonlyMap<string, ScoreType>,
+  bootstrap: { seed: number; resamples: number },
+) {
+  const items = (system: SystemRuns, paper: string) =>
+    [...system.byPaper.get(paper)!.values()].flat();
+  const scored = (system: SystemRuns) =>
+    hasScores(scoreTypes.get(system.name) ?? 'none', pooledRuns(system).flat());
+  const cutoff = (system: SystemRuns) => {
+    const point = points.get(system.name);
+    return point ? cutoffOf(point) : scored(system) ? null : 0;
+  };
+  return systems
+    .filter((system) => system !== reference)
+    .flatMap((system) => {
+      const clusters = papers.map((paper) => ({
+        left: items(system, paper),
+        right: items(reference, paper),
+      }));
+      const compare = (
+        metric: string,
+        left: (items: readonly ScoredItem[]) => number | null,
+        right: (items: readonly ScoredItem[]) => number | null,
+      ) => ({
+        system: system.name,
+        metric,
+        interval: paperBootstrap(
+          clusters,
+          (sample) => {
+            const sys = left(sample.flatMap(({ left }) => left));
+            const ref = right(sample.flatMap(({ right }) => right));
+            return sys === null || ref === null ? null : sys - ref;
+          },
+          bootstrap,
+        ),
+      });
+      const rows = [];
+      const a = cutoff(system),
+        b = cutoff(reference);
+      if (a !== null && b !== null)
+        rows.push(
+          compare(
+            'FA@op',
+            (items) => decisionRates(items, a).falseAlarm,
+            (items) => decisionRates(items, b).falseAlarm,
+          ),
+        );
+      if (scored(system) && scored(reference)) {
+        const roc = (items: readonly ScoredItem[]) =>
+          falseAlarmAtRecall(items, TARGET_RECALL).falseAlarm;
+        rows.push(compare('FA@R0.7 (ROC)', roc, roc));
+      }
+      return rows;
+    });
+}
+
+function paperDecisions(
+  runs: Map<number, ScoredItem[]>,
+  matches: (item: ScoredItem) => boolean,
+  detects: (item: ScoredItem) => boolean,
+) {
+  const counts = new Map<string, number>();
+  for (const items of runs.values())
+    for (const item of items.filter(matches))
+      counts.set(item.id, (counts.get(item.id) ?? 0) + Number(detects(item)));
+  return new Map([...counts].map(([key, count]) => [key, count / runs.size]));
+}
+
+function powerRows(
+  systems: readonly SystemRuns[],
+  reference: SystemRuns,
+  papers: readonly string[],
+  points: ReadonlyMap<string, OperatingThreshold>,
+  scoreTypes: ReadonlyMap<string, ScoreType>,
+): PowerRow[] {
+  const cutoff = (system: SystemRuns) => {
+    const point = points.get(system.name);
+    return point
+      ? cutoffOf(point)
+      : hasScores(
+            scoreTypes.get(system.name) ?? 'none',
+            pooledRuns(system).flat(),
+          )
+        ? null
+        : 0;
+  };
+  const referenceCutoff = cutoff(reference);
+  return systems
+    .filter((system) => system !== reference)
+    .flatMap((system) => {
+      const threshold = cutoff(system);
+      return (
+        [
+          [
+            'control false-alarm rate',
+            ({ kind }: ScoredItem) => kind === 'control',
+            flaggedAt,
+          ],
+          [
+            'all-error recall',
+            ({ kind }: ScoredItem) => isError(kind),
+            rightAt,
+          ],
+        ] as const
+      ).map(([metric, matches, detects]) => {
+        const clusters = papers.map((paper) => {
+          const left = paperDecisions(
+            system.byPaper.get(paper)!,
+            matches,
+            (item) => threshold !== null && detects(item, threshold),
+          );
+          const right = paperDecisions(
+            reference.byPaper.get(paper)!,
+            matches,
+            (item) =>
+              referenceCutoff !== null && detects(item, referenceCutoff),
+          );
+          return [...left]
+            .filter(([key]) => right.has(key))
+            .map(([key, rate]) => rate - right.get(key)!);
+        });
+        const note = pairedPower(clusters);
+        return {
+          system: system.name,
+          reference: reference.name,
+          metric,
+          note:
+            threshold === null || referenceCutoff === null
+              ? {
+                  ...note,
+                  icc: null,
+                  designEffect: null,
+                  detectableDifference: null,
+                }
+              : note,
+        };
+      });
+    });
 }
 
 const averageCounts = (counts: readonly Counts[]): Counts => ({
@@ -401,6 +619,32 @@ export function summarise(input: SummaryInput): Report {
 
   const seed = input.seed ?? DEFAULT_BOOTSTRAP_SEED;
   const resamples = input.resamples ?? DEFAULT_RESAMPLES;
+  const scoreTypes = input.scoreTypes ?? new Map<string, ScoreType>();
+  if (input.selectThresholds && input.split === 'held-out')
+    throw new Error('THRESHOLD_SELECTION_HELD_OUT');
+  if (
+    input.selectThresholds &&
+    systems.some(({ name }) => !scoreTypes.has(name))
+  )
+    throw new Error('THRESHOLD_SCORE_TYPE_REQUIRED');
+  const chosen = input.selectThresholds
+    ? chooseOperatingThresholds(
+        systems.map((system) => ({
+          name: system.name,
+          scoreType: scoreTypes.get(system.name) ?? 'none',
+          items: pooledRuns(system).flat(),
+        })),
+        {
+          split:
+            input.split === 'held-out' || input.split === 'validation'
+              ? input.split
+              : 'development',
+        },
+      )
+    : undefined;
+  const points = new Map(
+    (input.thresholds ?? chosen)?.systems.map((point) => [point.name, point]),
+  );
   let bootstrap: Report['bootstrap'] = null;
   if (referenceRuns) {
     const rows: BootstrapRow[] = [];
@@ -435,7 +679,45 @@ export function summarise(input: SummaryInput): Report {
       referenceRecall !== null
         ? `all-error recall of ${reference}`
         : 'default 0.5',
-    systems: systems.map((system) => summariseSystem(system, targetRecall)),
+    systems: systems.map((system) => {
+      const summary = summariseSystem(system, targetRecall);
+      const scoreType = scoreTypes.get(system.name) ?? 'none';
+      const clusters = papers.map((paper) =>
+        [...system.byPaper.get(paper)!.values()].flat(),
+      );
+      return {
+        ...summary,
+        scoreType,
+        estimands: measureFalseAlarms(
+          clusters,
+          scoreType,
+          points.get(system.name),
+          { seed, resamples },
+        ),
+        metrics:
+          scoreType === 'probability'
+            ? summary.metrics
+            : {
+                ...summary.metrics,
+                calibration: { ece: null, brier: null, n: 0 },
+              },
+      };
+    }),
+    ...(input.freezeHash ? { freezeHash: input.freezeHash } : {}),
+    ...(chosen
+      ? { thresholds: chosen }
+      : input.thresholds
+        ? { thresholds: input.thresholds }
+        : {}),
+    power: referenceRuns
+      ? powerRows(systems, referenceRuns, papers, points, scoreTypes)
+      : [],
+    estimandComparisons: referenceRuns
+      ? pairedEstimands(systems, referenceRuns, papers, points, scoreTypes, {
+          seed,
+          resamples,
+        })
+      : [],
     bootstrap,
     issues,
   };
