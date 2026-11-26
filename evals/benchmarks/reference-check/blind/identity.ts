@@ -233,17 +233,7 @@ const DEFINER_NAMES = new Set([
   'edef',
 ]);
 
-/**
- * Edits that replace the body of paper-defined macros, for a title written
- * through a macro such as paperTitle. Returns the bodies that were replaced.
- */
-export function macroBodyEdits(
-  text: string,
-  names: ReadonlySet<string>,
-  placeholder: string,
-) {
-  const edits: Edit[] = [];
-  const bodies: string[] = [];
+function* macroDefinitions(text: string, names: ReadonlySet<string>) {
   for (const { name, at } of commands(text)) {
     if (!DEFINER_NAMES.has(name)) continue;
     const definer = readCommand(text, at);
@@ -265,6 +255,44 @@ export function macroBodyEdits(
     }
     const body = args.findLast((a) => a.kind === 'required');
     if (!names.has(target) || !body) continue;
+    yield { body, hasOptions: args.some((arg) => arg.kind === 'optional') };
+  }
+}
+
+const CONTROL_SEQUENCE = /\\([A-Za-z@]+|.)/gs;
+const NON_LITERAL_CONTROL =
+  /^(?:if|@)|^(?:else|fi|typeout|PackageWarning|ClassWarning|begin|end|[gex]?def|let|csname|expandafter|relax)$/;
+
+/** A referenced support macro whose body contains literal text. */
+export function hasLiteralMacroDefinition(
+  text: string,
+  names: ReadonlySet<string>,
+): boolean {
+  for (const { body, hasOptions } of macroDefinitions(text, names)) {
+    const value = text.slice(body.start + 1, body.end - 1);
+    if (hasOptions || value.includes('#')) continue;
+    const hasNonLiteralControl = [...value.matchAll(CONTROL_SEQUENCE)].some(
+      ([, name]) => NON_LITERAL_CONTROL.test(name!),
+    );
+    if (hasNonLiteralControl) continue;
+    const literal = value.replace(CONTROL_SEQUENCE, '').replace(/[{}]/g, '');
+    if (/[\p{L}\p{N}]/u.test(literal)) return true;
+  }
+  return false;
+}
+
+/**
+ * Edits that replace the body of paper-defined macros, for a title written
+ * through a macro such as paperTitle. Returns the bodies that were replaced.
+ */
+export function macroBodyEdits(
+  text: string,
+  names: ReadonlySet<string>,
+  placeholder: string,
+) {
+  const edits: Edit[] = [];
+  const bodies: string[] = [];
+  for (const { body } of macroDefinitions(text, names)) {
     bodies.push(text.slice(body.start + 1, body.end - 1));
     edits.push({ start: body.start, end: body.end, text: `{${placeholder}}` });
   }
