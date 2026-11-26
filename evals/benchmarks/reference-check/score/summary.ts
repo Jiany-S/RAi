@@ -1,3 +1,4 @@
+import type { Citation } from '../../../../src/references/latex/index.js';
 import type { GoldManifest, ItemKind, SystemVerdicts } from '../schema.js';
 import {
   DEFAULT_BOOTSTRAP_SEED,
@@ -84,6 +85,7 @@ export interface SummaryInput {
   view: GoldManifest['view'];
   split: string | null;
   golds: readonly GoldManifest[];
+  citationsByPaper?: ReadonlyMap<string, readonly Citation[]>;
   /** Verdict files already validated and checked to have a gold manifest. */
   runs: readonly SystemVerdicts[];
   reference?: string | null;
@@ -104,6 +106,7 @@ interface SystemRuns {
 function collect(
   golds: ReadonlyMap<string, GoldManifest>,
   runs: readonly SystemVerdicts[],
+  citationsByPaper: SummaryInput['citationsByPaper'],
 ): SystemRuns[] {
   const systems = new Map<string, SystemRuns>();
   for (const file of runs) {
@@ -116,7 +119,7 @@ function collect(
       missingOutputs: 0,
       unmatchedVerdicts: 0,
     };
-    const matched = matchRun(gold, file);
+    const matched = matchRun(gold, file, citationsByPaper?.get(file.paper.id));
     system.files.push(file);
     system.unmatchedVerdicts += matched.unmatchedVerdicts;
     const paper =
@@ -226,7 +229,7 @@ export function summarise(input: SummaryInput): Report {
   const issues = [...(input.issues ?? [])];
   const golds = new Map(input.golds.map((gold) => [gold.paper.id, gold]));
   const papers = [...golds.keys()].sort();
-  const systems = collect(golds, input.runs);
+  const systems = collect(golds, input.runs, input.citationsByPaper);
   for (const system of systems)
     includeMissingOutputs(system, golds, papers, issues);
   const reference = input.reference ?? null;

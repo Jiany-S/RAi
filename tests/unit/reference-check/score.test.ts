@@ -330,7 +330,7 @@ describe('matching', () => {
     expect(wrongFile.recall.E3.right).toBe(0);
   });
 
-  it('accepts the exact location and the same file and line', () => {
+  it('requires the exact gold position when no citations are supplied', () => {
     const exact = score([
       ...allOk(),
       v('k-e3', 'misplaced', 1, null, at('main.tex', 10, 15)),
@@ -340,7 +340,7 @@ describe('matching', () => {
       ...allOk(),
       v('k-e3', 'misplaced', 1, null, at('main.tex', 10, 8)),
     ]);
-    expect(sameLine.recall.E3.right).toBe(1);
+    expect(sameLine.recall.E3.right).toBe(0);
   });
 
   it('treats unresolved and skipped as unflagged and uncovered', () => {
@@ -699,6 +699,76 @@ describe('end to end on the fixture papers', () => {
   const dirs: string[] = [];
   afterAll(async () => {
     for (const dir of dirs) await rm(dir, { recursive: true, force: true });
+  });
+
+  it('matches the split-key command and key but rejects a second same-line occurrence', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'rc-score-e3-'));
+    dirs.push(root);
+    const goldDir = join(root, 'benchmark');
+    const runsDir = join(root, 'runs');
+    const paper = { ...gold.paper, id: 'fixture-e3-location' };
+    const paperDir = join(goldDir, paper.id);
+    await mkdir(join(paperDir, 'gold'), { recursive: true });
+    await mkdir(join(paperDir, 'v2'));
+    const tex = [
+      '\\documentclass{article}\\begin{document}',
+      'Text \\cite{',
+      'other}. Again \\cite{other}.',
+      '\\end{document}',
+    ].join('\n');
+    await writeFile(join(paperDir, 'v2', 'main.tex'), tex);
+    const manifest = goldManifestSchema.parse({
+      ...gold,
+      paper,
+      items: [
+        {
+          ...gold.items.find(({ kind }) => kind === 'E3'),
+          citeKey: 'other',
+          injected: 'other',
+          location: at('main.tex', 3, 1),
+        },
+      ],
+    });
+    await writeFile(
+      join(paperDir, 'gold', 'v2.json'),
+      JSON.stringify(manifest),
+    );
+    for (const [name, line, column] of [
+      ['command', 2, 6],
+      ['key', 3, 1],
+      ['second-command', 3, 15],
+      ['second-key', 3, 21],
+    ] as const) {
+      const dir = join(runsDir, name, paper.id, 'V2');
+      await mkdir(dir, { recursive: true });
+      const output = verdicts(
+        [
+          v(
+            'other',
+            'misplaced',
+            1,
+            { action: 'replace-key', key: 'k-right' },
+            at('main.tex', line, column),
+          ),
+        ],
+        { name, paper },
+      );
+      await writeFile(join(dir, 'run-1.json'), JSON.stringify(output));
+    }
+    const report = await scoreReferenceCheck({ goldDir, runsDir, view: 'V2' });
+    expect(report.issues).toEqual([]);
+    expect(
+      report.systems.map(({ name, metrics }) => [
+        name,
+        metrics.recall.E3,
+        metrics.repair.E3,
+      ]),
+    ).toEqual([
+      ['command', { right: 1, any: 1 }, { all: 1, flagged: 1 }],
+      ['key', { right: 1, any: 1 }, { all: 1, flagged: 1 }],
+      ['second-command', { right: 0, any: 0 }, { all: 0, flagged: null }],
+      ['second-key', { right: 0, any: 0 }, { all: 0, flagged: null }],
+    ]);
   });
 
   it.each([1, 2])(

@@ -1,4 +1,8 @@
 import type {
+  Citation,
+  Location,
+} from '../../../../src/references/latex/index.js';
+import type {
   GoldItem,
   GoldManifest,
   ItemKind,
@@ -93,25 +97,36 @@ export function entryVerdict(verdicts: readonly Verdict[]): Verdict | null {
   return verdicts.find((verdict) => !verdict.location) ?? best(verdicts);
 }
 
-/**
- * Rule 2: verdicts at the E3 item's location. The LaTeX locator is not on
- * main, so the cite command's own position cannot be computed; a verdict
- * matches when it has the same file and line (the exact key position is a
- * special case). Among matches: misplaced first, then exact column, then the
- * most probable.
- */
+const sameLocation = (left: Location | undefined, right: Location) =>
+  left?.file === right.file &&
+  left.line === right.line &&
+  left.column === right.column;
+
+/** Rule 2: verdicts at the E3 citation's key or command position. */
 export function locatedVerdict(
   item: GoldItem,
   verdicts: readonly Verdict[],
+  citations: readonly Citation[] = [],
 ): Verdict | null {
+  const sameKey = citations.filter((citation) => citation.key === item.citeKey);
+  const target = sameKey.find((citation) =>
+    sameLocation(citation.keyLocation, item.location),
+  );
+  // A command position identifies an occurrence only if the key is unique
+  // within that command.
+  const command =
+    target &&
+    sameKey.filter((citation) => sameLocation(citation, target)).length === 1
+      ? target
+      : undefined;
   const at = verdicts.filter(
     (verdict) =>
-      verdict.location?.file === item.location.file &&
-      verdict.location.line === item.location.line,
+      sameLocation(verdict.location, item.location) ||
+      (command && sameLocation(verdict.location, command)),
   );
   const rank = (verdict: Verdict) =>
     (verdict.verdict === 'misplaced' ? 2 : 0) +
-    (verdict.location?.column === item.location.column ? 1 : 0);
+    (sameLocation(verdict.location, item.location) ? 1 : 0);
   const top = Math.max(-1, ...at.map(rank));
   return best(at.filter((verdict) => rank(verdict) === top));
 }
@@ -125,6 +140,7 @@ export interface MatchedRun {
 export function matchRun(
   gold: GoldManifest,
   { references }: Pick<SystemVerdicts, 'references'>,
+  citations?: readonly Citation[],
 ): MatchedRun {
   const byKey = new Map<string, Verdict[]>();
   for (const verdict of references)
@@ -140,7 +156,7 @@ export function matchRun(
     const verdicts = byKey.get(item.citeKey) ?? [];
     const decision =
       item.kind === 'E3'
-        ? locatedVerdict(item, verdicts)
+        ? locatedVerdict(item, verdicts, citations)
         : entryVerdict(verdicts);
     // An E3 item with no verdict at its location still counts as covered (and
     // gets a calibration probability) from the key's entry-level verdict.

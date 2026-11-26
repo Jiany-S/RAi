@@ -39,15 +39,13 @@ repair accuracy, coverage and agreement.
    `citeKey`: the entry-level verdict (no location) if there is one, else the
    one with the highest probability (null ranks below every number; ties keep
    file order).
-2. **E3 items** use only verdicts with the same `citeKey` and a location in the
-   same file on the same line as the gold location. The LaTeX locator
-   (`src/references/latex`) is not on `main`, so the position of the enclosing
-   cite command cannot be computed; same file and line is accepted instead,
-   which includes the exact key position. Among several such verdicts:
-   `misplaced` first, then the exact column, then the highest probability. An
-   entry-level verdict never counts for E3, and neither does a verdict on
-   another line. A cite command broken across lines is therefore only matched
-   on the line that holds the key.
+2. **E3 items** use verdicts with the same `citeKey` at the gold key position
+   or the enclosing cite command's position in the scored view. The scorer
+   reads `<gold>/<paperId>/<view>/` (lowercase view) with the LaTeX locator.
+   A command position must identify one occurrence of the key. Among matches
+   the scorer prefers `misplaced`, then the key position, then the highest
+   probability. If the view cannot be read or located, the scorer reports it
+   and uses the exact gold key position.
 3. Verdicts whose `citeKey` is in no gold item are counted as
    `unmatchedVerdicts` and otherwise ignored.
 4. **Flagged at threshold t**: the deciding verdict's label is flagged and its

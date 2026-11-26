@@ -1,6 +1,8 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { locate, type Citation } from '../../src/references/latex/index.js';
+import { readSources } from '../benchmarks/reference-check/inject/cli.js';
 import {
   goldManifestSchema,
   paperIdSchema,
@@ -142,6 +144,37 @@ async function loadGold(
   return golds;
 }
 
+async function loadCitations(
+  options: ScoreOptions,
+  golds: readonly GoldManifest[],
+  issues: Issue[],
+): Promise<Map<string, readonly Citation[]>> {
+  const citations = new Map<string, readonly Citation[]>();
+  for (const gold of golds) {
+    if (!gold.items.some((item) => item.kind === 'E3')) continue;
+    const id = gold.paper.id;
+    const dir = join(options.goldDir, id, gold.view.toLowerCase());
+    let problem: string;
+    try {
+      const result = locate(await readSources(dir));
+      if (result.ok) {
+        citations.set(id, result.project.citations);
+        continue;
+      }
+      problem = result.error.code;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (!code) throw error;
+      problem = code;
+    }
+    issues.push({
+      file: show(dir),
+      problem: `citation locations unavailable (${problem}); matching exact gold key positions only`,
+    });
+  }
+  return citations;
+}
+
 async function loadRuns(
   options: ScoreOptions,
   golds: ReadonlyMap<string, GoldManifest>,
@@ -230,6 +263,7 @@ export async function scoreReferenceCheck(
   const issues: Issue[] = [];
   const splits = options.split ? await corpusSplits(options.corpusFile) : null;
   const golds = await loadGold(options, splits, issues);
+  const citationsByPaper = await loadCitations(options, golds, issues);
   const runs = await loadRuns(
     options,
     new Map(golds.map((gold) => [gold.paper.id, gold])),
@@ -240,6 +274,7 @@ export async function scoreReferenceCheck(
     view: options.view,
     split: options.split ?? null,
     golds,
+    citationsByPaper,
     runs,
     reference: options.reference ?? null,
     ...(options.seed !== undefined ? { seed: options.seed } : {}),
