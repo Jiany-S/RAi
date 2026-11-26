@@ -1,6 +1,23 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  additionsSchema,
+  type Additions,
+} from '../benchmarks/reference-check/additions/schema.js';
+import {
+  maskGoldSchema,
+  maskModeSchema,
+  type MaskGold,
+} from '../benchmarks/reference-check/mask/schema.js';
+import { bibliography } from '../benchmarks/reference-check/mask/select.js';
+import {
+  formatMaskReport,
+  maskHumanSchema,
+  maskPatchChecksSchema,
+  scoreAdditions,
+  type MaskPaperInput,
+} from '../benchmarks/reference-check/score/additions.js';
 import { locate, type Citation } from '../../src/references/latex/index.js';
 import { readSources } from '../benchmarks/reference-check/inject/cli.js';
 import {
@@ -334,20 +351,19 @@ export async function scoreReferenceCheck(
 }
 
 const usage =
-  'Usage: tsx evals/runners/reference-check.ts --gold <dir> --runs <dir> [--view V2] [--split development] [--reference <system>] [--seed <n>] [--json out.json]';
+  'Usage: tsx evals/runners/reference-check.ts --gold <dir> --runs <dir> [--view V2] [--split development] [--reference <system>] [--seed <n>] [--json out.json]\n' +
+  'Mask: add --track mask [--view silent|control] [--paper <id>] [--systems <name,...>] [--human <json>] [--patch-checks <json>]';
 
-export function parseArgs(
-  args: readonly string[],
-): ScoreOptions & { json?: string } {
+function readOptions(args: readonly string[], trackFlags: readonly string[]) {
   const values = new Map<string, string>();
   const known = [
     '--gold',
     '--runs',
     '--view',
     '--split',
-    '--reference',
     '--seed',
     '--json',
+    ...trackFlags,
   ];
   for (let i = 0; i < args.length; i += 2) {
     const flag = args[i]!,
@@ -367,25 +383,164 @@ export function parseArgs(
   const seed = values.get('--seed');
   if (seed !== undefined && !/^[0-9]+$/.test(seed)) throw new Error(usage);
   return {
+    values,
     goldDir: resolve(gold),
     runsDir: resolve(runs),
+    ...(seed !== undefined ? { seed: Number(seed) } : {}),
+    ...(values.has('--json') ? { json: resolve(values.get('--json')!) } : {}),
+  };
+}
+
+export function parseArgs(
+  args: readonly string[],
+): ScoreOptions & { json?: string } {
+  const { values, ...paths } = readOptions(args, ['--reference']);
+  return {
+    ...paths,
     view: viewSchema.parse(values.get('--view') ?? 'V2'),
     split: splitSchema.parse(values.get('--split') ?? 'development'),
     ...(values.has('--reference')
       ? { reference: values.get('--reference')! }
       : {}),
-    ...(seed !== undefined ? { seed: Number(seed) } : {}),
-    ...(values.has('--json') ? { json: resolve(values.get('--json')!) } : {}),
   };
+}
+
+export function parseMaskArgs(args: readonly string[]) {
+  const { values, ...paths } = readOptions(args, [
+    '--track',
+    '--paper',
+    '--systems',
+    '--human',
+    '--patch-checks',
+  ]);
+  if (values.get('--track') !== 'mask') throw new Error(usage);
+  const split = splitSchema.parse(values.get('--split') ?? 'development');
+  if (split === 'held-out')
+    throw new Error('MASK_SCORING_REQUIRES_DEVELOPMENT_OR_VALIDATION');
+  const systems = values.get('--systems')?.split(',');
+  for (const name of systems ?? [])
+    systemVerdictsSchema.shape.system.shape.name.parse(name);
+  return {
+    ...paths,
+    split,
+    systems,
+    mode: maskModeSchema.parse(values.get('--view') ?? 'silent'),
+    paper: paperIdSchema.optional().parse(values.get('--paper')),
+    human: values.get('--human'),
+    patchChecks: values.get('--patch-checks'),
+  };
+}
+
+export async function scoreReferenceCheckMask(
+  options: ReturnType<typeof parseMaskArgs>,
+) {
+  const issues: string[] = [];
+  const splits = await corpusSplits();
+  if (options.paper && splits.get(options.paper) !== options.split)
+    throw new Error('MASK_PAPER_SPLIT_MISMATCH');
+  const ids = [...splits]
+    .filter(
+      ([id, split]) =>
+        split === options.split && (!options.paper || id === options.paper),
+    )
+    .map(([id]) => id);
+  const papers = new Map<string, MaskPaperInput>();
+  for (const id of ids) {
+    const dir = join(options.goldDir, id);
+    const path = join(dir, 'gold', 'mask-' + options.mode + '.json');
+    let gold: MaskGold;
+    try {
+      gold = maskGoldSchema.parse(await readJson(path));
+      if (gold.paper.id !== id || gold.mode !== options.mode)
+        throw new Error('MASK_GOLD_PATH_MISMATCH');
+    } catch {
+      issues.push(show(path) + ': invalid or missing mask gold');
+      continue;
+    }
+    let sources: Readonly<Record<string, string>> = {};
+    let references: number | null = null;
+    try {
+      sources = await readSources(join(dir, options.mode));
+      const result = locate(sources);
+      if (!result.ok) throw new Error(result.error.code);
+      references = bibliography(result.project).size;
+    } catch {
+      issues.push(show(dir) + ': reference count unavailable');
+    }
+    papers.set(id, { gold, sources, references });
+  }
+  const runs: Additions[] = [];
+  const logs: RunLog[] = [];
+  const discovered = new Set(options.systems ?? []);
+  for (const system of options.systems ??
+    (await subdirectories(options.runsDir))) {
+    for (const [id, { gold }] of papers) {
+      const parent = join(options.runsDir, system, id);
+      if (!(await subdirectories(parent)).includes(options.mode)) continue;
+      const dir = join(parent, options.mode);
+      discovered.add(system);
+      for (const filename of await files(dir)) {
+        const match = /^run-([1-9][0-9]*)(\.runlog)?\.json$/.exec(filename);
+        if (!match) continue;
+        const path = join(dir, filename);
+        const run = Number(match[1]);
+        try {
+          const raw = await readJson(path);
+          const output = match[2]
+            ? runLogSchema.parse(raw)
+            : additionsSchema.parse(raw);
+          if (
+            output.system.name !== system ||
+            output.paper.id !== id ||
+            output.paper.version !== gold.paper.version ||
+            output.run !== run ||
+            ('mode' in output && output.mode !== options.mode)
+          )
+            throw new Error('MASK_RUN_PATH_MISMATCH');
+          if ('mode' in output) runs.push(output);
+          else logs.push(output);
+        } catch {
+          issues.push(show(path) + ': invalid mask output or run log');
+        }
+      }
+    }
+  }
+  const human = options.human
+    ? maskHumanSchema.parse(await readJson(options.human))
+    : [];
+  const patchChecks = options.patchChecks
+    ? maskPatchChecksSchema.parse(await readJson(options.patchChecks))
+    : [];
+  return scoreAdditions({
+    papers: [...papers.values()],
+    mode: options.mode,
+    split: options.split,
+    systems: [...discovered],
+    runs,
+    logs,
+    issues,
+    human,
+    patchChecks,
+    ...(options.seed === undefined ? {} : { seed: options.seed }),
+  });
 }
 
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const options = parseArgs(process.argv.slice(2));
-  const report = await scoreReferenceCheck(options);
-  process.stdout.write(formatReport(report));
-  if (options.json)
-    await writeFile(options.json, JSON.stringify(report, null, 2) + '\n');
+  const args = process.argv.slice(2);
+  if (args.includes('--track')) {
+    const options = parseMaskArgs(args);
+    const report = await scoreReferenceCheckMask(options);
+    process.stdout.write(formatMaskReport(report));
+    if (options.json)
+      await writeFile(options.json, JSON.stringify(report, null, 2) + '\n');
+  } else {
+    const options = parseArgs(args);
+    const report = await scoreReferenceCheck(options);
+    process.stdout.write(formatReport(report));
+    if (options.json)
+      await writeFile(options.json, JSON.stringify(report, null, 2) + '\n');
+  }
 }
