@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sanityVerdicts } from '../../../evals/baselines/reference-check/sanity.js';
 import { buildSplit } from '../../../evals/benchmarks/reference-check/build.js';
 import {
   applyControls,
@@ -20,6 +21,8 @@ import {
   createReplayCache,
 } from '../../../evals/benchmarks/reference-check/run/cache.js';
 import { matchRun } from '../../../evals/benchmarks/reference-check/score/match.js';
+import { formatReport } from '../../../evals/benchmarks/reference-check/score/report.js';
+import { summarise } from '../../../evals/benchmarks/reference-check/score/summary.js';
 import type { ResolverIndex } from '../../../evals/benchmarks/reference-check/run/types.js';
 import { goldManifestSchema } from '../../../evals/benchmarks/reference-check/schema.js';
 import { parse } from '../../../src/references/bibtex/index.js';
@@ -198,6 +201,21 @@ describe('EV-06 controls', () => {
         ({ id }) => id === 'evreport',
       ),
     ).toBe(false);
+    const summary = summarise({
+      view: 'V2',
+      split: 'development',
+      golds: [finished.v2.manifest],
+      runs: [sanityVerdicts('always-flag', finished.v2.manifest)],
+      resamples: 1,
+    });
+    expect(summary.systems[0]?.controlStrata).toMatchObject({
+      'hard-control (indexed)': { num: 1, den: 1 },
+      'indexed:1': { num: 1, den: 1 },
+      'benign-control': { num: 1, den: 1 },
+    });
+    expect(formatReport(summary)).toContain(
+      '| control | hard-control (indexed) | benign-control | indexed:1 |',
+    );
   });
 
   it('uses the venue map and requires snapshot evidence for year and version variants', () => {

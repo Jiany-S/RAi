@@ -745,7 +745,7 @@ async function main() {
         (values.split === 'development' ? `: ${failure.message}` : ''),
     );
   console.log(
-    `\n${results.length - failed.length} of ${results.length} ${values.split} papers built in ${values.out}`,
+    `\n${results.length - failed.length} of ${results.length} ${values.split} papers built in ${out}`,
   );
   if (failed.length) process.exitCode = 1;
   else
