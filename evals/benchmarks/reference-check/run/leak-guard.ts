@@ -128,8 +128,16 @@ function identityFilter(deny: DenyList) {
   };
 
   const recordMatches = (record: Record<string, JsonValue>, kind: IdKind) => {
-    for (const [rawKey, value] of Object.entries(record)) {
+    for (const [rawKey, rawValue] of Object.entries(record)) {
       const key = rawKey.toLowerCase().replaceAll('_', '');
+      const value =
+        kind === 'dblp' &&
+        ['pub', 'title', 'doi'].includes(key) &&
+        rawValue &&
+        typeof rawValue === 'object' &&
+        !Array.isArray(rawValue)
+          ? rawValue.value
+          : rawValue;
       if (
         (['externalids', 'ids', 'citedpaper', 'citingpaper'].includes(key) ||
           (kind === 'dblp' && key === 'info')) &&
@@ -150,11 +158,15 @@ function identityFilter(deny: DenyList) {
       }
       if (typeof value !== 'string') continue;
       const idKind =
-        key === 'id' || (kind === 'dblp' && key === 'key')
+        key === 'id' || (kind === 'dblp' && (key === 'key' || key === 'pub'))
           ? kind
           : idFields.get(key);
       if (idKind && matches(idKind, value)) return true;
-      if ((key === 'id' || key === 'url') && matchesUrl(value)) return true;
+      if (
+        (key === 'id' || key === 'url' || (kind === 'dblp' && key === 'pub')) &&
+        matchesUrl(value)
+      )
+        return true;
     }
     return false;
   };
@@ -292,6 +304,7 @@ interface GuardOptions {
   resolver?: Resolver;
   budget?: PaperBudget;
   openAlexAuthenticated?: boolean;
+  signal?: AbortSignal;
 }
 
 export function createGuardedResolver({
@@ -300,6 +313,7 @@ export function createGuardedResolver({
   resolver,
   budget = createPaperBudget(),
   openAlexAuthenticated = false,
+  signal,
 }: GuardOptions) {
   const deny = denyListSchema.parse(rawDeny);
   if (cache.mode === 'cold' && !resolver)
@@ -329,6 +343,7 @@ export function createGuardedResolver({
   }
 
   async function resolveQuery(query: ResolverQuery): Promise<ResolverResponse> {
+    signal?.throwIfAborted();
     budget.assertOpen();
     if (!budget.withinDeadline() || !resolverIndexes.includes(query.index))
       return outage('budget');
@@ -347,6 +362,7 @@ export function createGuardedResolver({
       }
       return lookup(query, signal);
     });
+    signal?.throwIfAborted();
     if (
       cache.mode === 'cold' &&
       !fromCapture &&

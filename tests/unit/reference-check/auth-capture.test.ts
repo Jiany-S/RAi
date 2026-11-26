@@ -185,6 +185,123 @@ describe('authenticated metadata and resumable capture', () => {
     }
   });
 
+  it('quarantines Semantic Scholar while required indexes continue', async () => {
+    let now = 0;
+    const dispatched: string[] = [];
+    const live = publicMetadata(
+      async (input, init) => {
+        const host = new URL(String(input)).host;
+        dispatched.push(host);
+        if (host === 'api.semanticscholar.org') {
+          expect(new Headers(init?.headers).has('authorization')).toBe(false);
+          return new Response(null, { status: 429 });
+        }
+        return Response.json({ title: 'a different paper' });
+      },
+      () => now,
+      async (delay) => {
+        now += delay;
+      },
+    );
+    const cache = createCaptureCache();
+    const guard = createGuardedResolver({
+      deny,
+      cache,
+      resolver: live.resolver,
+      signal: live.signal,
+    });
+    for (const id of ['first', 'second', 'third']) {
+      expect(
+        await live.request(
+          {
+            index: 'semantic-scholar',
+            url: 'https://api.semanticscholar.org/graph/v1/paper/' + id,
+          },
+          guard.resolve,
+        ),
+      ).toEqual({ status: 'unreachable', reason: 'upstream' });
+    }
+    expect(await live.request(query, guard.resolve)).toMatchObject({
+      status: 'found',
+    });
+    expect(live.semanticScholarUnavailable()).toBe(true);
+    expect(live.signal.aborted).toBe(false);
+    expect(dispatched).toEqual([
+      ...Array<string>(4).fill('api.semanticscholar.org'),
+      'api.openalex.org',
+    ]);
+  });
+
+  it('throws before charging or capturing any query after a required host stops', async () => {
+    let now = 0;
+    const live = publicMetadata(
+      async () => new Response(null, { status: 503 }),
+      () => now,
+      async (delay) => {
+        now += delay;
+      },
+    );
+    const cache = createCaptureCache();
+    const guard = createGuardedResolver({
+      deny,
+      cache,
+      resolver: live.resolver,
+      signal: live.signal,
+    });
+    await live.request(query, guard.resolve);
+    await expect(
+      live.request({ ...query, url: query.url + '3' }, guard.resolve),
+    ).rejects.toThrow('METADATA_REFUSED_TWICE');
+    const hash = cache.snapshot().sha256;
+    const later: ResolverQuery = {
+      index: 'crossref',
+      url: 'https://api.crossref.org/works',
+    };
+    await expect(live.request(later, guard.resolve)).rejects.toThrow(
+      'METADATA_REFUSED_TWICE',
+    );
+    await expect(guard.resolve(later)).rejects.toThrow(
+      'METADATA_REFUSED_TWICE',
+    );
+    expect(cache.snapshot().sha256).toBe(hash);
+    expect(live.signal.aborted).toBe(true);
+    guard.finish();
+    expect(guard.runLog(identity).requests).toMatchObject({
+      openalex: 4,
+      crossref: 0,
+    });
+  });
+
+  it('filters DBLP SPARQL bindings with matching titles without dropping other rows', async () => {
+    const other = { title: { type: 'literal', value: 'Different cited work' } };
+    const guard = createGuardedResolver({
+      deny,
+      cache: createCaptureCache(),
+      resolver: async () => ({
+        status: 'found',
+        payload: {
+          results: {
+            bindings: [
+              other,
+              { title: { type: 'literal', value: deny.title } },
+            ],
+          },
+        },
+      }),
+    });
+    expect(
+      await guard.resolve({
+        index: 'dblp',
+        url: 'https://sparql.dblp.org/sparql',
+      }),
+    ).toEqual({
+      status: 'found',
+      payload: { results: { bindings: [other] } },
+    });
+    guard.finish();
+    expect(guard.runLog(identity).blocked).toBe(1);
+  });
+
   it('resumes a partial capture without fetching any saved query again', async () => {
     const root = await mkdtemp(join(tmpdir(), 'metadata-resume-fixture-'));
     const path = join(root, 'snapshot.json');

@@ -214,6 +214,7 @@ async function main() {
         ...(live
           ? {
               resolver: live.resolver,
+              signal: live.signal,
               openAlexAuthenticated: live.openAlexAuthenticated,
             }
           : {}),

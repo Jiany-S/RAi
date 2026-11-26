@@ -16,13 +16,31 @@ import {
 } from '../../../benchmarks/reference-check/run/types.js';
 import type { Query } from '../input.js';
 
-const hosts = {
+export const publicMetadataHosts = {
   crossref: 'api.crossref.org',
   openalex: 'api.openalex.org',
   arxiv: 'export.arxiv.org',
   dblp: 'dblp.org',
   'semantic-scholar': 'api.semanticscholar.org',
 } satisfies Record<ResolverIndex, string>;
+export const dblpSparqlEndpoint = 'https://sparql.dblp.org/sparql';
+
+export function dblpReadOnlyForm(body: unknown): string | undefined {
+  if (typeof body !== 'string' || body.length > 131072) return;
+  const fields = new URLSearchParams(body);
+  const query = fields.get('query');
+  if (
+    [...fields.keys()].length !== 2 ||
+    fields.get('timeout') !== '5s' ||
+    !query?.startsWith(
+      'PREFIX dblp: <https://dblp.org/rdf/schema#>\nSELECT ',
+    ) ||
+    /\b(?:SERVICE|FROM)\b/i.test(query.replace(/"(?:\\.|[^"\\])*"/g, ''))
+  )
+    return;
+  return fields.toString();
+}
+const requiredHosts = new Set<ResolverIndex>(['crossref', 'openalex', 'arxiv']);
 
 function atom(text: string) {
   if (!/<feed(?:\s|>)/.test(text)) return null;
@@ -76,6 +94,7 @@ export function publicMetadata(
     signal,
   ) => setTimeout(delay, undefined, { signal }),
   apiKey = openAlexKey(),
+  options: { preserveText?: boolean } = {},
 ) {
   const requests = new Map<string, number>();
   const last = new Map<string, number>();
@@ -92,15 +111,23 @@ export function publicMetadata(
   >();
   const retryAt = new WeakMap<ResolverQuery, number>();
   let semanticScholarLimited = false;
-  let stopped = false;
-  const resolver: Resolver = async (query, signal) => {
+  const stop = new AbortController();
+  const resolver: Resolver = async (query, budgetSignal) => {
+    const signal = AbortSignal.any([budgetSignal, stop.signal]);
+    signal.throwIfAborted();
     const url = publicQueryUrl(query.url);
+    const form =
+      query.index === 'dblp' &&
+      url.href === dblpSparqlEndpoint &&
+      query.method === 'POST'
+        ? dblpReadOnlyForm(query.body)
+        : undefined;
     if (
-      url.host !== hosts[query.index] ||
+      (!form && url.host !== publicMetadataHosts[query.index]) ||
       url.protocol !== 'https:' ||
       url.username ||
       url.password ||
-      query.method === 'POST'
+      (query.method === 'POST' && !form)
     )
       throw new Error('UNEXPECTED_METADATA_ENDPOINT');
     const host = url.host;
@@ -110,10 +137,7 @@ export function publicMetadata(
           ? 5000
           : 3000
         : 1000;
-    if (
-      stopped ||
-      (query.index === 'semantic-scholar' && semanticScholarLimited)
-    )
+    if (query.index === 'semantic-scholar' && semanticScholarLimited)
       return unreachable('upstream');
     const delay =
       Math.max(
@@ -121,13 +145,18 @@ export function publicMetadata(
         retryAt.get(query) ?? -Infinity,
       ) - now();
     if (delay > 0) await sleep(Math.ceil(delay), signal);
+    signal.throwIfAborted();
     last.set(host, now());
     requests.set(host, (requests.get(host) ?? 0) + 1);
     const response = await fetcher(url, {
       signal,
       redirect: 'error',
+      ...(form ? { method: 'POST', body: form } : {}),
       headers: {
-        accept: 'application/json',
+        accept: form ? 'application/sparql-results+json' : 'application/json',
+        ...(form
+          ? { 'content-type': 'application/x-www-form-urlencoded' }
+          : {}),
         ...(query.index === 'openalex' ? openAlexHeaders(apiKey) : {}),
       },
     });
@@ -151,11 +180,15 @@ export function publicMetadata(
     } else if (!response.ok) await response.body?.cancel().catch(() => {});
     if (response.status === 404) return { status: 'not-found' };
     if (!response.ok) return unreachable('upstream');
-    const payload: unknown =
-      query.index === 'arxiv'
+    const rawText =
+      options.preserveText &&
+      !/(?:\+|\/)json\b/i.test(response.headers.get('content-type') ?? '');
+    const payload: unknown = rawText
+      ? await response.text()
+      : query.index === 'arxiv' && !options.preserveText
         ? atom(await response.text())
         : await response.json();
-    if (query.index === 'arxiv' && payload === null)
+    if (!rawText && query.index === 'arxiv' && payload === null)
       return unreachable('upstream');
     const parsed = resolverResponseSchema.safeParse({
       status: 'found',
@@ -170,10 +203,14 @@ export function publicMetadata(
   };
   return {
     resolver,
+    signal: stop.signal,
+    semanticScholarUnavailable: () => semanticScholarLimited,
     openAlexAuthenticated: Boolean(apiKey),
     rateLimits: () => structuredClone(limited),
     async request(query: ResolverQuery, guarded: Query) {
+      stop.signal.throwIfAborted();
       let response = await guarded(query);
+      stop.signal.throwIfAborted();
       const takeOutcome = () => {
         const outcome = outcomes.get(query);
         outcomes.delete(query);
@@ -196,6 +233,7 @@ export function publicMetadata(
         for (const delay of delays) {
           retryAt.set(query, now() + (delayFromHeader ?? delay));
           response = await guarded(query);
+          stop.signal.throwIfAborted();
           const retried = takeOutcome();
           if (!retried) break;
           status = retried.status;
@@ -207,17 +245,16 @@ export function publicMetadata(
         outcomes.delete(query);
       }
       const host = new URL(query.url).host;
-      if (query.index === 'semantic-scholar' && status === 429) {
-        semanticScholarLimited = true;
-        return response;
-      }
       const consecutive = [401, 403, 429, 503].includes(status)
         ? (refusals.get(host) ?? 0) + 1
         : 0;
       refusals.set(host, consecutive);
       if (consecutive >= 2) {
-        stopped = true;
-        throw new Error('METADATA_REFUSED_TWICE');
+        if (query.index === 'semantic-scholar') semanticScholarLimited = true;
+        if (requiredHosts.has(query.index)) {
+          stop.abort(new Error('METADATA_REFUSED_TWICE'));
+          stop.signal.throwIfAborted();
+        }
       }
       return response;
     },

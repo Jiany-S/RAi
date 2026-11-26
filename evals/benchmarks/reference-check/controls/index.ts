@@ -782,6 +782,7 @@ export async function buildControls(
                 deny,
                 cache,
                 resolver: live.resolver,
+                signal: live.signal,
                 openAlexAuthenticated: live.openAlexAuthenticated,
               });
               const unique = [
