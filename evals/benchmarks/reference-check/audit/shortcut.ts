@@ -1,0 +1,461 @@
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { z } from 'zod';
+import { readProject } from '../../../baselines/reference-check/input.js';
+import type {
+  Citation,
+  Project,
+} from '../../../../src/references/latex/index.js';
+import {
+  E2_KINDS,
+  normalizeText,
+  simpleField,
+  splitAuthors,
+} from '../inject/metadata.js';
+import { bibliography } from '../mask/select.js';
+import { goldManifestSchema, paperIdSchema, type GoldItem } from '../schema.js';
+
+type Features = Record<string, number>;
+const kinds = ['E1', ...E2_KINDS, 'E3', 'E4', 'hard', 'benign'] as const;
+type Kind = (typeof kinds)[number];
+
+export interface AuditExample {
+  kind: Kind | 'control';
+  features: Features;
+  venue?: string;
+  surnames?: string[];
+}
+export interface AuditPaper {
+  id: string;
+  examples: readonly AuditExample[];
+  references?: readonly Pick<AuditExample, 'venue' | 'surnames'>[];
+}
+type Model = 'logistic regression' | 'depth-2 decision tree';
+type Prediction = { label: number; score: number };
+type Sample = { label: number; values: number[] };
+const propensity = (x: number) => 1 / (1 + Math.exp(-x));
+
+function auc(predictions: readonly Prediction[]) {
+  const ordered = [...predictions].sort((a, b) => a.score - b.score);
+  const positive = ordered.filter(({ label }) => label === 1).length;
+  const negative = ordered.length - positive;
+  if (!positive || !negative) return null;
+  let sum = 0;
+  for (let start = 0; start < ordered.length;) {
+    let end = start + 1;
+    while (ordered[end]?.score === ordered[start]!.score) end++;
+    const rank = (start + 1 + end) / 2;
+    for (let i = start; i < end; i++) sum += ordered[i]!.label * rank;
+    start = end;
+  }
+  return (sum - (positive * (positive + 1)) / 2) / (positive * negative);
+}
+
+function logistic(training: readonly Sample[], length: number) {
+  const mean = Array.from(
+    { length },
+    (_, i) =>
+      training.reduce((sum, row) => sum + row.values[i]!, 0) / training.length,
+  );
+  const scale = mean.map(
+    (m, i) =>
+      Math.sqrt(
+        training.reduce((sum, row) => sum + (row.values[i]! - m) ** 2, 0) /
+          training.length,
+      ) || 1,
+  );
+  const normalize = (values: readonly number[]) =>
+    values.map((v, i) =>
+      Math.max(-10, Math.min(10, (v - mean[i]!) / scale[i]!)),
+    );
+  const standardized = training.map(({ label, values }) => ({
+    label,
+    values: normalize(values),
+  }));
+  const weights = Array<number>(length).fill(0);
+  const count = training.reduce((sum, row) => sum + row.label, 0);
+  const classWeights = [0.5 / (training.length - count), 0.5 / count];
+  let intercept = 0;
+  const logit = (values: readonly number[]) =>
+    values.reduce((sum, v, i) => sum + v * weights[i]!, intercept);
+  for (let step = 0; step < 250; step++) {
+    const gradients = weights.map((weight) => 0.02 * weight);
+    let bias = 0;
+    for (const { values, label } of standardized) {
+      const residual =
+        (propensity(logit(values)) - label) * classWeights[label]!;
+      bias += residual;
+      for (let i = 0; i < length; i++)
+        gradients[i] = gradients[i]! + residual * values[i]!;
+    }
+    intercept -= 0.25 * bias;
+    for (let i = 0; i < length; i++)
+      weights[i] = weights[i]! - 0.25 * gradients[i]!;
+  }
+  return {
+    predict: (values: number[]) => propensity(logit(normalize(values))),
+    importance: weights.map(Math.abs),
+  };
+}
+
+const gini = (positive: number, n: number) =>
+  n ? (2 * positive * (n - positive)) / n : 0;
+interface Split {
+  feature: number;
+  threshold: number;
+  gain: number;
+}
+function decisionTree(training: readonly Sample[], length: number) {
+  const importance = Array<number>(length).fill(0);
+  function fit(
+    rows: readonly Sample[],
+    depth: number,
+  ): (values: number[]) => number {
+    const total = rows.reduce((sum, row) => sum + row.label, 0);
+    const impurity = gini(total, rows.length);
+    let best: Split | undefined;
+    if (depth && impurity > 0) {
+      for (let feature = 0; feature < length; feature++) {
+        const ordered = [...rows].sort(
+          (a, b) => a.values[feature]! - b.values[feature]!,
+        );
+        let left = 0;
+        for (let i = 0; i + 1 < ordered.length; i++) {
+          left += ordered[i]!.label;
+          const low = ordered[i]!.values[feature]!;
+          const high = ordered[i + 1]!.values[feature]!;
+          if (low === high) continue;
+          const gain =
+            impurity -
+            gini(left, i + 1) -
+            gini(total - left, ordered.length - i - 1);
+          if (gain > (best?.gain ?? 1e-12))
+            best = { feature, threshold: low + (high - low) / 2, gain };
+        }
+      }
+    }
+    if (!best) return () => total / rows.length;
+    const { feature, threshold, gain } = best;
+    importance[feature] = importance[feature]! + gain / training.length;
+    const left = fit(
+      rows.filter(({ values }) => values[feature]! <= threshold),
+      depth - 1,
+    );
+    const right = fit(
+      rows.filter(({ values }) => values[feature]! > threshold),
+      depth - 1,
+    );
+    return (values) => (values[feature]! <= threshold ? left : right)(values);
+  }
+  return { predict: fit(training, 2), importance };
+}
+
+function frequencyMap(training: readonly AuditPaper[]) {
+  const venues = new Map<string, number>();
+  const names = new Map<string, number>();
+  const increment = (map: Map<string, number>, key: string) =>
+    map.set(key, (map.get(key) ?? 0) + 1);
+  for (const { references, examples } of training) {
+    for (const { venue, surnames } of references ?? examples) {
+      if (venue) increment(venues, venue);
+      for (const surname of surnames ?? []) increment(names, surname);
+    }
+  }
+  return { venues, names };
+}
+
+const frequencyFeatures = [
+  'venue frequency',
+  'surname mean frequency',
+  'surname minimum frequency',
+  'surname maximum frequency',
+];
+const modelNames = ['logistic regression', 'depth-2 decision tree'] as const;
+
+export function auditShortcuts(papers: readonly AuditPaper[]) {
+  const features = [
+    ...new Set([
+      ...frequencyFeatures,
+      ...papers.flatMap(({ examples }) =>
+        examples.flatMap((row) => Object.keys(row.features)),
+      ),
+    ]),
+  ].sort();
+  const perKind = Object.fromEntries(
+    kinds.map((kind) => {
+      const predictions: Record<Model, Prediction[]> = {
+        'logistic regression': [],
+        'depth-2 decision tree': [],
+      };
+      const importance = modelNames.map(() =>
+        Array<number>(features.length).fill(0),
+      );
+      const subset = (paper: AuditPaper) =>
+        paper.examples.filter(
+          (row) => row.kind === kind || row.kind === 'control',
+        );
+      const positives = papers
+        .flatMap(subset)
+        .filter((row) => row.kind === kind).length;
+      const controls = papers
+        .flatMap(subset)
+        .filter((row) => row.kind === 'control').length;
+      for (const paper of papers) {
+        const others = papers.filter(({ id }) => id !== paper.id);
+        const { venues, names } = frequencyMap(others);
+        function encode(row: AuditExample): Sample {
+          const counts = (row.surnames ?? []).map(
+            (name) => names.get(name) ?? 0,
+          );
+          const values = {
+            ...row.features,
+            'venue frequency': venues.get(row.venue ?? '') ?? 0,
+            'surname mean frequency':
+              counts.reduce((a, b) => a + b, 0) / (counts.length || 1),
+            'surname minimum frequency': counts.length
+              ? Math.min(...counts)
+              : 0,
+            'surname maximum frequency': counts.length
+              ? Math.max(...counts)
+              : 0,
+          } as Features;
+          return {
+            label: Number(row.kind === kind),
+            values: features.map((name) => values[name] ?? 0),
+          };
+        }
+        const training = others.flatMap(subset).map(encode);
+        if (
+          !training.some(({ label }) => label === 0) ||
+          !training.some(({ label }) => label === 1)
+        )
+          continue;
+        const models = [
+          logistic(training, features.length),
+          decisionTree(training, features.length),
+        ];
+        const held = subset(paper).map(encode);
+        for (const [i, model] of models.entries()) {
+          for (const { values, label } of held)
+            predictions[modelNames[i]!].push({
+              label,
+              score: model.predict(values),
+            });
+          const contribution =
+            model.importance.reduce((sum, value) => sum + value, 0) || 1;
+          for (const [j, value] of model.importance.entries())
+            importance[i]![j] = importance[i]![j]! + value / contribution;
+        }
+      }
+      const models = Object.fromEntries(
+        modelNames.map((model, i) => {
+          const score = auc(predictions[model]);
+          const top = features
+            .map((feature, j) => ({ feature, weight: importance[i]![j]! }))
+            .filter(({ weight }) => weight > 0)
+            .sort(
+              (a, b) =>
+                b.weight - a.weight || a.feature.localeCompare(b.feature),
+            )
+            .slice(0, 3)
+            .map(({ feature }) => feature);
+          return [model, { auc: score, n: predictions[model].length, top }];
+        }),
+      );
+      return [kind, { positives, controls, models }];
+    }),
+  );
+  return { perKind, features };
+}
+
+function choosingCitation(item: GoldItem, citations: readonly Citation[]) {
+  return (
+    citations.find(
+      ({ keyLocation }) =>
+        keyLocation.file === item.location.file &&
+        keyLocation.line === item.location.line &&
+        keyLocation.column === item.location.column,
+    ) ?? citations[0]
+  );
+}
+
+function paperFeatures(
+  project: Project,
+  gold: readonly GoldItem[],
+  manuscriptYear: number,
+) {
+  const citations = new Map<string, Citation[]>();
+  const commandCounts = new Map<string, number>();
+  const commandId = (citation: Citation) =>
+    citation.file + ':' + citation.commandSpan.start;
+  for (const citation of project.citations) {
+    if (!citation.inText || citation.wildcard) continue;
+    const found = citations.get(citation.key) ?? [];
+    found.push(citation);
+    citations.set(citation.key, found);
+    const command = commandId(citation);
+    commandCounts.set(command, (commandCounts.get(command) ?? 0) + 1);
+  }
+  const byKey = new Map<string, Omit<AuditExample, 'kind'>>();
+  for (const [key, entries] of bibliography(project)) {
+    if (entries.length !== 1 || !citations.has(key)) continue;
+    const { entry, file } = entries[0]!;
+    const field = (name: string) => simpleField(entry, name)?.value ?? '';
+    const title = field('title');
+    const words = title.match(/\p{L}[\p{L}\p{N}]*/gu) ?? [];
+    const authors = field('author')
+      ? splitAuthors(field('author')).map(({ text }) => text.trim())
+      : [];
+    const surnames = authors
+      .flatMap((name) =>
+        !name || name.toLowerCase() === 'others'
+          ? []
+          : [
+              normalizeText(
+                name.includes(',')
+                  ? name.split(',')[0]!
+                  : name.split(/\s+/).at(-1)!,
+              ),
+            ],
+      )
+      .filter(Boolean);
+    const year = field('year');
+    const features: Features = {
+      'identifier present': Number(
+        entry.fields.some(({ name }) =>
+          /^(doi|eprint|url|isbn|issn|pmid|pubmedid)$/i.test(name),
+        ),
+      ),
+      'title words': words.length,
+      'title initial capitals':
+        words.filter((word) => /^\p{Lu}/u.test(word)).length /
+        (words.length || 1),
+      'title all capitals':
+        words.filter((word) => /\p{Lu}/u.test(word) && !/\p{Ll}/u.test(word))
+          .length / (words.length || 1),
+      'year minus manuscript year': /^\d{4}$/.test(year)
+        ? Number(year) - manuscriptYear
+        : 0,
+      'entry position':
+        entry.span.start / Math.max(1, project.sources[file]!.length),
+      'author count': authors.filter((name) => name.toLowerCase() !== 'others')
+        .length,
+    };
+    for (const { name, expression } of entry.fields) {
+      features[name + ' present'] = 1;
+      features[name + ' length'] = expression.length;
+    }
+    byKey.set(key, {
+      features,
+      venue: normalizeText(field('journal') || field('booktitle')),
+      surnames,
+    });
+  }
+  const examples = gold.flatMap<AuditExample>((item) => {
+    if (item.kind === 'repair-target') return [];
+    const row = byKey.get(item.citeKey);
+    const citation = choosingCitation(item, citations.get(item.citeKey) ?? []);
+    if (!row || !citation) return [];
+    const kind =
+      item.kind === 'hard-control'
+        ? item.note?.startsWith('benign:')
+          ? 'benign'
+          : 'hard'
+        : item.kind;
+    return [
+      {
+        ...row,
+        kind,
+        features: {
+          ...row.features,
+          'multi-key citation': Number(
+            (commandCounts.get(commandId(citation)) ?? 0) > 1,
+          ),
+        },
+      },
+    ];
+  });
+  return { examples, references: [...byKey.values()] };
+}
+
+const readJson = async (path: string): Promise<unknown> =>
+  JSON.parse(await readFile(path, 'utf8'));
+
+async function main() {
+  const { values } = parseArgs({ options: { split: { type: 'string' } } });
+  if (values.split !== 'development')
+    throw new Error('SHORTCUT_REQUIRES_DEVELOPMENT');
+  const root = fileURLToPath(new URL('../../../../', import.meta.url));
+  const corpus = z
+    .object({
+      papers: z.array(
+        z.object({
+          id: paperIdSchema,
+          split: z.string(),
+          created: z.iso.date(),
+        }),
+      ),
+    })
+    .parse(
+      await readJson(
+        join(root, 'evals/benchmarks/reference-check/corpus.json'),
+      ),
+    );
+  const papers = await Promise.all(
+    corpus.papers
+      .filter(({ split }) => split === 'development')
+      .map(async ({ id, created }) => {
+        const path = join(root, '.tools/reference-check/benchmark-ev06', id);
+        const project = await readProject(join(path, 'v2'));
+        const gold = goldManifestSchema.parse(
+          await readJson(join(path, 'gold/v2.json')),
+        );
+        return {
+          id,
+          ...paperFeatures(project, gold.items, Number(created.slice(0, 4))),
+        };
+      }),
+  );
+  const { features, perKind } = auditShortcuts(papers);
+  process.stdout.write(
+    'Leave-one-paper-out on ' + papers.length + ' development papers\n\n',
+  );
+  process.stdout.write('Listed features: ' + features.join(', ') + '\n\n');
+  process.stdout.write(
+    '| Positive | Positives | Ordinary controls | AUC of logistic regression on the listed features | AUC of depth-2 decision tree on the listed features |\n| --- | ---: | ---: | ---: | ---: |\n',
+  );
+  for (const [kind, result] of Object.entries(perKind)) {
+    const cells = modelNames.map((model) => {
+      const row = result.models[model]!;
+      return row.auc === null
+        ? 'n/a'
+        : row.auc.toFixed(4) + ' (n=' + row.n + ')';
+    });
+    process.stdout.write(
+      '| ' +
+        [kind, result.positives, result.controls, ...cells].join(' | ') +
+        ' |\n',
+    );
+  }
+  for (const [kind, result] of Object.entries(perKind))
+    for (const model of modelNames) {
+      const row = result.models[model]!;
+      if (row.auc !== null && row.auc > 0.6)
+        process.stdout.write(
+          '\n' + kind + ', ' + model + ' > 0.6: ' + row.top.join(', ') + '\n',
+        );
+    }
+}
+
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+)
+  main().catch((error: unknown) => {
+    process.stderr.write(
+      error instanceof Error ? error.message + '\n' : 'SHORTCUT_AUDIT_FAILED\n',
+    );
+    process.exitCode = 1;
+  });
