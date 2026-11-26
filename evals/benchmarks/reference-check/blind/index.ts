@@ -21,6 +21,7 @@ import {
 } from '../schema.js';
 import {
   TITLE_PLACEHOLDER,
+  hasLiteralMacroDefinition,
   identityEdits,
   linkEdits,
   macroBodyEdits,
@@ -311,11 +312,10 @@ function run(
   for (const [file, text] of Object.entries(files)) {
     if (!KEPT_SUPPORT_FILE.test(file)) continue;
     const uncommented = applyEdits(text, commentEdits(text)).text;
-    const definedIdentity = macroBodyEdits(
+    const definedIdentity = hasLiteralMacroDefinition(
       uncommented,
       identityCommands,
-      TITLE_PLACEHOLDER,
-    ).bodies.some((body) => words(body));
+    );
     // The original support text is retained, including its comments.
     const supportWords = ` ${words(text)} `;
     const containsIdentity = identityWords.some((value) =>
