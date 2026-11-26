@@ -194,3 +194,30 @@ export function createReplayCache(raw: unknown): ReplayCache {
     },
   };
 }
+
+/** Replay snapshots in priority order, falling back only when necessary. */
+export function combineSnapshots(snapshots: readonly unknown[]): Snapshot {
+  const entries = new Map<string, Entry>();
+  for (const raw of snapshots) {
+    createReplayCache(raw);
+    for (const entry of snapshotSchema.parse(raw).entries) {
+      const prior = entries.get(entry.key);
+      entries.set(
+        entry.key,
+        !prior
+          ? entry
+          : {
+              key: entry.key,
+              window: mergeWindows(prior.window, entry.window),
+              attempts: prior.attempts + entry.attempts,
+              outageAttempts: prior.outageAttempts + entry.outageAttempts,
+              response:
+                prior.response.status === 'unreachable'
+                  ? entry.response
+                  : prior.response,
+            },
+      );
+    }
+  }
+  return buildSnapshot([...entries.values()]);
+}

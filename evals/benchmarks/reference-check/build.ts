@@ -28,6 +28,12 @@ import {
 } from '../../../src/references/latex/index.js';
 import { blindPaper, type BlindReport } from './blind/index.js';
 import { corpusSchema } from './corpus/sample.js';
+import {
+  assertSameErrors,
+  buildControls,
+  transferSpotCheck,
+  type ControlsReport,
+} from './controls/index.js';
 import { poolFrom, readSources } from './inject/cli.js';
 import {
   ERROR_FAMILIES,
@@ -38,7 +44,11 @@ import {
 } from './inject/index.js';
 import { createRng } from './inject/rng.js';
 import { assertMaskSplit, runMaskBuild } from './mask/build.js';
-import type { GoldItem, GoldManifest } from './schema.js';
+import {
+  goldManifestSchema,
+  type GoldItem,
+  type GoldManifest,
+} from './schema.js';
 
 export type Split = 'development' | 'validation' | 'held-out';
 export interface BuildPaper {
@@ -59,6 +69,7 @@ export interface BuiltPaper {
   v2: { files: Record<string, string>; manifest: GoldManifest };
   keymap: Record<string, string>;
   reports: { inject: InjectReport; blind: BlindReport };
+  controls?: ControlsReport;
 }
 export interface FailedPaper {
   ok: false;
@@ -370,7 +381,15 @@ function* paperFiles(paper: BuiltPaper): Iterable<[string, string]> {
   yield ['gold/v0.json', json(paper.v0.manifest)];
   yield ['gold/v2.json', json(paper.v2.manifest)];
   yield ['gold/keymap.json', json(paper.keymap)];
-  yield ['gold/report.json', json({ seed: paper.seed, ...paper.reports })];
+  yield [
+    'gold/report.json',
+    json({
+      seed: paper.seed,
+      ...paper.reports,
+      ...(paper.controls ? { controls: paper.controls } : {}),
+    }),
+  ];
+  if (paper.controls) yield ['gold/benign.json', json(paper.controls.benign)];
 }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
@@ -532,6 +551,7 @@ async function main() {
       banned: { type: 'string' },
       'force-sheet': { type: 'boolean' },
       check: { type: 'boolean' },
+      controls: { type: 'boolean' },
     },
   });
   if (
@@ -542,6 +562,16 @@ async function main() {
     throw new Error('Usage: --split development|validation|held-out');
   if (values.track !== 'injection' && values.track !== 'mask')
     throw new Error('INVALID_TRACK');
+  const controlOutput = resolve('.tools/reference-check/benchmark-ev06');
+  if (
+    values.controls &&
+    (values.track !== 'injection' ||
+      values.split !== 'development' ||
+      values.check ||
+      values['force-sheet'] ||
+      (values.out && resolve(values.out) !== controlOutput))
+  )
+    throw new Error('EV06_REQUIRES_SEPARATE_DEVELOPMENT_BUILD');
   if (values.track === 'mask') {
     assertMaskSplit(values.split);
     if (values['force-sheet']) throw new Error('MASK_FORCE_SHEET_FORBIDDEN');
@@ -597,7 +627,9 @@ async function main() {
     if (!succeeded) process.exitCode = 1;
     return;
   }
-  const out = resolve(values.out ?? '.tools/reference-check/benchmark');
+  const out = values.controls
+    ? controlOutput
+    : resolve(values.out ?? '.tools/reference-check/benchmark');
   const prefix = join(out, values.split);
   const sheetPath = `${prefix}-spotcheck.md`;
   const lockPath = join(out, 'benchmark.lock.json');
@@ -613,7 +645,7 @@ async function main() {
         string[]
       >)
     : undefined;
-  const results = await buildSplit(corpus, {
+  let results = await buildSplit(corpus, {
     split: values.split,
     load: (paper) => loadFromDisk(join(resolve(values.sources), paper.id)),
     ...(bannedTitles ? { bannedTitles } : {}),
@@ -629,6 +661,57 @@ async function main() {
     );
     return;
   }
+  let copiedSheet: ReturnType<typeof transferSpotCheck> | undefined;
+  if (values.controls) {
+    const older = resolve('.tools/reference-check/benchmark');
+    const papers = results.filter((paper) => paper.ok);
+    if (papers.length !== 10 || results.length !== 10)
+      throw new Error('EV06_DEVELOPMENT_BUILD_INCOMPLETE');
+    copiedSheet = transferSpotCheck(
+      await readFile(join(older, 'development-spotcheck.md'), 'utf8'),
+      spotCheckSheet(results, corpus.seed),
+    );
+    const oldManifests = new Map<string, GoldManifest>();
+    for (const paper of papers) {
+      const prior = goldManifestSchema.parse(
+        JSON.parse(
+          await readFile(join(older, paper.id, 'gold/v2.json'), 'utf8'),
+        ),
+      );
+      assertSameErrors(prior.items, paper.v2.manifest.items, paper.id);
+      oldManifests.set(paper.id, prior);
+    }
+    const dates = new Map(
+      corpus.papers
+        .filter(({ split }) => split === 'development')
+        .map(({ id, created }) => [id, created]),
+    );
+    results = await buildControls(
+      papers,
+      dates,
+      resolve('.tools/reference-check/benchmark-mask'),
+      resolve('.tools/reference-check/cache/ev06-hard-development.json'),
+    );
+    for (const paper of results) {
+      if (!paper.ok || !paper.controls)
+        throw new Error('EV06_CONTROLS_MISSING');
+      assertSameErrors(
+        oldManifests.get(paper.id)!.items,
+        paper.v2.manifest.items,
+        paper.id,
+      );
+      console.log(
+        'EV06 ' +
+          paper.id +
+          ' hard=' +
+          paper.controls.hard.length +
+          ' benign=' +
+          paper.controls.benign.length +
+          ' unverifiable=' +
+          paper.controls.unverifiable.length,
+      );
+    }
+  }
   for (const result of results)
     if (result.ok) await writePaper(join(out, result.id), result);
   await mkdir(out, { recursive: true });
@@ -641,9 +724,17 @@ async function main() {
   );
   // The sheet shows sentences and gold answers: development papers only.
   if (values.split === 'development') {
-    const sheet = spotCheckSheet(results, corpus.seed);
+    const sheet = copiedSheet?.text ?? spotCheckSheet(results, corpus.seed);
     await assertSpotCheckWritable(sheetPath, values['force-sheet']);
     await writeFile(sheetPath, sheet);
+    if (copiedSheet)
+      console.log(
+        'EV06 spot-check matched ' +
+          copiedSheet.rows +
+          ' rows; copied ' +
+          copiedSheet.answers +
+          ' nonempty answers',
+      );
   }
   console.log(summaryTable(results));
   const failed = results.filter((result) => !result.ok);

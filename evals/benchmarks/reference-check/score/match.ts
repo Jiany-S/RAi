@@ -60,6 +60,7 @@ const uncovered: readonly Label[] = ['unresolved', 'skipped'];
 export interface ScoredItem {
   id: string;
   kind: ItemKind;
+  controlNote?: string;
   /** The deciding verdict has a flagged label (thresholds aside). */
   flagged: boolean;
   /** The deciding verdict has the right label for this kind. */
@@ -165,6 +166,9 @@ export function matchRun(
     return {
       id: item.id,
       kind: item.kind,
+      ...(item.kind === 'hard-control' && item.note
+        ? { controlNote: item.note }
+        : {}),
       flagged: decision !== null && isFlaggedLabel(decision.verdict),
       right: decision !== null && label !== null && decision.verdict === label,
       probability: decision?.probability ?? null,

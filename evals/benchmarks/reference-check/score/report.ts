@@ -186,6 +186,43 @@ export function formatReport(report: Report): string {
   const repairSizes = repairGroups.map((group) =>
     String(report.groupSizes[`repair:${group}`] ?? 0),
   );
+  if (systems.some((system) => system.controlStrata)) {
+    const indexes = [
+      ...new Set(
+        systems.flatMap((system) =>
+          Object.keys(system.controlStrata ?? {}).filter((key) =>
+            key.startsWith('indexed:'),
+          ),
+        ),
+      ),
+    ].sort();
+    const strata = [
+      'control',
+      'hard-control (indexed)',
+      'benign-control',
+      ...indexes,
+    ];
+    out.push(
+      results(
+        'False alarms by control stratum (descriptive)',
+        ['system', ...strata],
+        systems.map((system) => [
+          label(system, report),
+          ...strata.map((key) => {
+            const counts = system.controlStrata?.[key];
+            return counts
+              ? fmt(counts.num / counts.den) +
+                  ' (' +
+                  counts.num +
+                  '/' +
+                  counts.den +
+                  ')'
+              : 'n/a';
+          }),
+        ]),
+      ),
+    );
+  }
   for (const [title, key] of [
     ['Repair accuracy, all items', 'all'],
     ['Repair accuracy, flagged items', 'flagged'],

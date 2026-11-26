@@ -3,11 +3,54 @@ import {
   resolverResponseSchema,
   unreachable,
   type Resolver,
+  type ResolverIndex,
   type ResolverQuery,
 } from '../../../benchmarks/reference-check/run/types.js';
 import type { Query } from '../input.js';
 
-const hosts = { crossref: 'api.crossref.org', openalex: 'api.openalex.org' };
+const hosts = {
+  crossref: 'api.crossref.org',
+  openalex: 'api.openalex.org',
+  arxiv: 'export.arxiv.org',
+  dblp: 'dblp.org',
+  'semantic-scholar': 'api.semanticscholar.org',
+} satisfies Record<ResolverIndex, string>;
+
+function atom(text: string) {
+  if (!/<feed(?:\s|>)/.test(text)) return null;
+  const entries = [
+    ...text.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/g),
+  ].map(([, entry]) => {
+    const field = (tag: string) =>
+      (
+        new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>').exec(
+          entry!,
+        )?.[1] ?? ''
+      )
+        .replace(
+          /&(?:amp|lt|gt|quot|apos);/g,
+          (entity) =>
+            ({
+              '&amp;': '&',
+              '&lt;': '<',
+              '&gt;': '>',
+              '&quot;': '"',
+              '&apos;': "'",
+            })[entity] ?? entity,
+        )
+        .replace(/\s+/g, ' ')
+        .trim();
+    return {
+      id: field('id'),
+      title: field('title'),
+      published: field('published'),
+      summary: field('summary'),
+    };
+  });
+  if (entries.some(({ id }) => !/^https?:\/\/arxiv\.org\/abs\//.test(id)))
+    return null;
+  return { entries };
+}
 
 function retryDelay(header: string | null): number {
   if (!header) return 0;
@@ -34,11 +77,11 @@ export function publicMetadata(
     { status: number; retryAfter: number }
   >();
   const retryAt = new WeakMap<ResolverQuery, number>();
+  let semanticScholarLimited = false;
   let stopped = false;
   const resolver: Resolver = async (query, signal) => {
     const url = new URL(query.url);
     if (
-      (query.index !== 'crossref' && query.index !== 'openalex') ||
       url.host !== hosts[query.index] ||
       url.protocol !== 'https:' ||
       url.username ||
@@ -47,7 +90,11 @@ export function publicMetadata(
     )
       throw new Error('UNEXPECTED_METADATA_ENDPOINT');
     const host = url.host;
-    if (stopped) return unreachable('upstream');
+    if (
+      stopped ||
+      (query.index === 'semantic-scholar' && semanticScholarLimited)
+    )
+      return unreachable('upstream');
     const delay =
       Math.max(
         (last.get(host) ?? -Infinity) + 1000,
@@ -69,9 +116,15 @@ export function publicMetadata(
     });
     if (response.status === 404) return { status: 'not-found' };
     if (!response.ok) return unreachable('upstream');
+    const payload: unknown =
+      query.index === 'arxiv'
+        ? atom(await response.text())
+        : await response.json();
+    if (query.index === 'arxiv' && payload === null)
+      return unreachable('upstream');
     const parsed = resolverResponseSchema.safeParse({
       status: 'found',
-      payload: await response.json(),
+      payload,
     });
     return parsed.success ? parsed.data : unreachable('upstream');
   };
@@ -94,6 +147,10 @@ export function publicMetadata(
         }
       }
       const host = new URL(query.url).host;
+      if (query.index === 'semantic-scholar' && status === 429) {
+        semanticScholarLimited = true;
+        return response;
+      }
       const consecutive = [401, 403, 429, 503].includes(status)
         ? (refusals.get(host) ?? 0) + 1
         : 0;

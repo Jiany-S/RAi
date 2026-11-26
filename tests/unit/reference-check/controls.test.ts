@@ -1,0 +1,311 @@
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { buildSplit } from '../../../evals/benchmarks/reference-check/build.js';
+import {
+  applyControls,
+  assertSameErrors,
+  benignVariants,
+  selectControls,
+  transferSpotCheck,
+} from '../../../evals/benchmarks/reference-check/controls/index.js';
+import {
+  indexed,
+  queries,
+} from '../../../evals/benchmarks/reference-check/controls/metadata.js';
+import type { IndexedWork } from '../../../evals/benchmarks/reference-check/controls/metadata.js';
+import { readSources } from '../../../evals/benchmarks/reference-check/inject/cli.js';
+import {
+  combineSnapshots,
+  createCaptureCache,
+  createReplayCache,
+} from '../../../evals/benchmarks/reference-check/run/cache.js';
+import { matchRun } from '../../../evals/benchmarks/reference-check/score/match.js';
+import type { ResolverIndex } from '../../../evals/benchmarks/reference-check/run/types.js';
+import { goldManifestSchema } from '../../../evals/benchmarks/reference-check/schema.js';
+import { parse } from '../../../src/references/bibtex/index.js';
+
+const created = '2026-09-07';
+const known = { title: 'Focused academic work', doi: '', arxiv: '2608.12345' };
+const indexedPaper: IndexedWork = {
+  title: known.title,
+  doi: '10.1234/published',
+  arxiv: null,
+  published: '2026-09-21',
+  publicationYear: 2026,
+  publishedVersion: true,
+};
+const indexedArxiv: IndexedWork = {
+  ...indexedPaper,
+  doi: '',
+  arxiv: known.arxiv,
+  published: '2026-08-20',
+  publicationYear: 2025,
+  publishedVersion: false,
+};
+
+async function fixture() {
+  const papers = ['paper-a', 'paper-b'].map((name) => ({
+    id: 'fixture-' + name,
+    version: 1,
+    split: 'development' as const,
+  }));
+  const built = await buildSplit(
+    { seed: 20261115, papers },
+    {
+      split: 'development',
+      injectLimits: { minErrors: 4, maxErrors: 6, maxModifiedShare: 0.5 },
+      load: async ({ id }) => ({
+        sources: await readSources(
+          join(import.meta.dirname, 'fixtures', id.slice(8)),
+        ),
+      }),
+    },
+  );
+  const paper = built[0]!;
+  if (!paper.ok) throw new Error(paper.code);
+  const bib = Object.keys(paper.v2.files).find((file) =>
+    file.endsWith('.bib'),
+  )!;
+  const tex = Object.keys(paper.v2.files).find((file) =>
+    paper.v2.files[file]!.includes('\\end{document}'),
+  )!;
+  const entries = [
+    '@book{evbook, title={Focused academic work}, author={A One}, year=2025}',
+    '@techreport{evreport, title={Unverifiable work}, author={A One}, year=2024}',
+    '@article{evextra, title={Unmodified title}, author={A One and B Two and C Three and D Four}, year=2026}',
+  ];
+  const next = {
+    ...paper,
+    v2: {
+      files: {
+        ...paper.v2.files,
+        [bib]: paper.v2.files[bib] + '\n' + entries.join('\n') + '\n',
+        [tex]: paper.v2.files[tex]!.replace(
+          '\\end{document}',
+          '\\cite{evbook,evreport,evextra}\n\\end{document}',
+        ),
+      },
+      manifest: {
+        ...paper.v2.manifest,
+        items: [
+          ...paper.v2.manifest.items,
+          ...['evbook', 'evreport', 'evextra'].map((key) => ({
+            id: key,
+            kind: 'control' as const,
+            location: { file: tex, line: 1, column: 1 },
+            citeKey: key,
+            original: null,
+            injected: null,
+            goldRepair: { action: 'none' as const },
+          })),
+        ],
+      },
+    },
+  };
+  return { next, bib };
+}
+
+function entry(source: string) {
+  const parsed = parse(source);
+  if (!parsed.ok) throw new Error(parsed.error.code);
+  return parsed.document.entries[0]!;
+}
+
+describe('EV-06 controls', () => {
+  it('edits only an intended benign field and keeps the injected errors and V0', async () => {
+    const { next, bib } = await fixture();
+    const selection = selectControls(next, created);
+    const book = selection.hard.find(
+      ({ control }) => control.citeKey === 'evbook',
+    )!;
+    const report = selection.hard.find(
+      ({ control }) => control.citeKey === 'evreport',
+    )!;
+    expect(book).toBeDefined();
+    expect(report).toBeDefined();
+    const selected = {
+      ...selection,
+      benign: selection.benign.filter(
+        ({ control }) => control.citeKey === 'evextra',
+      ),
+    };
+    type Answer = ReturnType<typeof indexed>;
+    const finished = applyControls(
+      next,
+      created,
+      selected,
+      new Map([
+        [
+          book,
+          new Map<ResolverIndex, Answer>([
+            ['crossref', { status: 'found', work: indexedPaper }],
+            ['dblp', { status: 'not-found' }],
+          ]),
+        ],
+        [
+          report,
+          new Map<ResolverIndex, Answer>([
+            ['crossref', { status: 'not-found' }],
+            ['arxiv', { status: 'unreachable' }],
+          ]),
+        ],
+      ]),
+    );
+    expect(finished.v2.files[bib]).toBe(
+      next.v2.files[bib]!.replace(
+        'A One and B Two and C Three and D Four',
+        'A One and B Two and C Three and others',
+      ),
+    );
+    expect(finished.v2.files).toEqual({
+      ...next.v2.files,
+      [bib]: finished.v2.files[bib],
+    });
+    expect(finished.v0).toBe(next.v0);
+    expect(() =>
+      assertSameErrors(
+        next.v2.manifest.items,
+        finished.v2.manifest.items,
+        next.id,
+      ),
+    ).not.toThrow();
+    expect(goldManifestSchema.safeParse(finished.v2.manifest).success).toBe(
+      true,
+    );
+    expect(
+      finished.v2.manifest.items.find(({ citeKey }) => citeKey === 'evbook'),
+    ).toMatchObject({
+      kind: 'hard-control',
+      note: 'indexed:1 of 2',
+    });
+    expect(finished.controls.benign).toEqual([
+      {
+        key: 'evextra',
+        type: 'author-truncation',
+        field: 'author',
+        original: 'A One and B Two and C Three and D Four',
+      },
+    ]);
+    expect(finished.controls.unverifiable).toContainEqual({
+      key: 'evreport',
+      type: 'report',
+      found: 0,
+      answered: 1,
+      reason: 'no-index-match',
+    });
+    expect(
+      matchRun(finished.v2.manifest, { references: [] }).items.some(
+        ({ id }) => id === 'evreport',
+      ),
+    ).toBe(false);
+  });
+
+  it('uses the venue map and requires snapshot evidence for year and version variants', () => {
+    const original = entry(
+      '@misc{ref, title={Focused academic work}, year=2025, eprint={2608.12345}}',
+    );
+    expect(benignVariants(original, known)).toEqual([]);
+    expect(
+      benignVariants(original, known, new Map([['crossref', indexedPaper]])),
+    ).toEqual([
+      {
+        type: 'publication-year',
+        field: 'year',
+        original: '2025',
+        value: '2026',
+      },
+    ]);
+    const doi = '10.1234/published';
+    const published = entry(
+      '@article{ref, title={Focused academic work}, year=2026, eprint={2608.12345}, doi={10.1234/published}}',
+    );
+    expect(benignVariants(published, { ...known, doi })).toEqual([]);
+    expect(
+      benignVariants(
+        published,
+        { ...known, doi },
+        new Map([['crossref', indexedPaper]]),
+      ),
+    ).toEqual([]);
+    expect(
+      benignVariants(
+        published,
+        { ...known, doi },
+        new Map([
+          ['crossref', indexedPaper],
+          ['arxiv', indexedArxiv],
+        ]),
+      ),
+    ).toEqual([
+      {
+        type: 'arxiv-version',
+        field: 'doi',
+        original: doi,
+        value: '10.48550/arXiv.2608.12345',
+      },
+    ]);
+    const venue = 'Advances in Neural Information Processing Systems';
+    expect(
+      benignVariants(
+        entry('@inproceedings{k, booktitle={' + venue + '}}'),
+        known,
+      ),
+    ).toEqual([
+      {
+        type: 'venue-abbreviation',
+        field: 'booktitle',
+        original: venue,
+        value: 'NeurIPS',
+      },
+    ]);
+  });
+
+  it('copies only reviewer columns after matching every spot-check row', () => {
+    const row = '| 1 | paper | E3 | text with \\| a pipe | yes | no |\r\n';
+    const empty = '| 1 | paper | E3 | text with \\| a pipe |  |  |\n';
+    expect(transferSpotCheck(row, empty)).toEqual({
+      text: row.replace('\r\n', '\n'),
+      rows: 1,
+      answers: 2,
+    });
+    expect(() =>
+      transferSpotCheck(row, empty.replace('a pipe', 'another pipe')),
+    ).toThrow('EV06_SPOTCHECK_ROWS_CHANGED 1');
+  });
+
+  it('combines snapshots without replacing an earlier usable response', () => {
+    const query = queries(known)[0]!;
+    const first = createCaptureCache();
+    first.capture(query, { status: 'not-found' });
+    const second = createCaptureCache();
+    second.capture(query, { status: 'found', payload: { example: 1 } });
+    const replay = createReplayCache(
+      combineSnapshots([first.snapshot(), second.snapshot()]),
+    );
+    expect(replay.replay(query)).toEqual({ status: 'not-found' });
+    expect(replay.snapshot.outages).toEqual({ attempts: 2, outageAttempts: 0 });
+  });
+
+  it('evaluates a matching DBLP record and an answered non-match', () => {
+    const query = queries(known).find(({ index }) => index === 'dblp')!;
+    expect(
+      indexed(query, known, {
+        status: 'found',
+        payload: {
+          result: {
+            hits: {
+              '@total': '1',
+              hit: [{ info: { title: known.title, key: 'example/key' } }],
+            },
+          },
+        },
+      }),
+    ).toMatchObject({ status: 'found' });
+    expect(
+      indexed(query, known, {
+        status: 'found',
+        payload: { result: { hits: { '@total': '0' } } },
+      }),
+    ).toEqual({ status: 'not-found' });
+  });
+});

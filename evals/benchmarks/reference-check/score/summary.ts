@@ -51,6 +51,7 @@ export interface SystemSummary {
   missingOutputs: number;
   unmatchedVerdicts: number;
   metrics: AveragedMetrics;
+  controlStrata?: Record<string, Counts>;
   cost: CostSummary;
   agreement: Agreement;
   leak: { rate: number | null; leaked: number | null; files: number };
@@ -237,9 +238,27 @@ function summariseSystem(
   system: SystemRuns,
   targetRecall: number,
 ): SystemSummary {
+  const scored = pooledRuns(system);
   const metrics = averageRuns(
-    pooledRuns(system).map((items) => runMetrics(items, targetRecall)),
+    scored.map((items) => runMetrics(items, targetRecall)),
   );
+  const strata: Record<string, Counts> = {};
+  for (const item of scored.flat()) {
+    const indexed = /^indexed:(\d+)(?: of \d+)?$/.exec(item.controlNote ?? '');
+    const tags =
+      item.kind === 'control'
+        ? ['control']
+        : indexed
+          ? ['hard-control (indexed)', 'indexed:' + indexed[1]]
+          : item.controlNote?.startsWith('benign:')
+            ? ['benign-control']
+            : [];
+    for (const tag of tags) {
+      const count = (strata[tag] ??= { num: 0, den: 0 });
+      count.den++;
+      count.num += Number(flaggedAt(item, 0));
+    }
+  }
   const decisions = new Map<string, Map<number, Decisions>>();
   for (const [paper, runs] of system.byPaper)
     decisions.set(
@@ -306,6 +325,9 @@ function summariseSystem(
     missingOutputs: system.missingOutputs,
     unmatchedVerdicts: system.unmatchedVerdicts,
     metrics,
+    ...(Object.keys(strata).some((tag) => tag !== 'control')
+      ? { controlStrata: strata }
+      : {}),
     cost: costSummary([
       ...system.files.map((file) => file.usage),
       ...Array<null>(system.missingOutputs).fill(null),
