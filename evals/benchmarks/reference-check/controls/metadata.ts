@@ -15,6 +15,14 @@ export interface Work {
   arxiv: string | null;
 }
 
+export function applicableControlsIndexes(
+  work: Work,
+): readonly ResolverIndex[] {
+  return work.arxiv || !work.doi
+    ? ['crossref', 'openalex', 'arxiv']
+    : ['crossref', 'openalex'];
+}
+
 export interface IndexedWork {
   title: string;
   doi: string;

@@ -88,7 +88,7 @@ export function publicMetadata(
   }[] = [];
   const outcomes = new WeakMap<
     ResolverQuery,
-    { status: number; retryAfter: number }
+    { status: number; retryAfter: number | null }
   >();
   const retryAt = new WeakMap<ResolverQuery, number>();
   let semanticScholarLimited = false;
@@ -104,6 +104,12 @@ export function publicMetadata(
     )
       throw new Error('UNEXPECTED_METADATA_ENDPOINT');
     const host = url.host;
+    const pacing =
+      query.index === 'arxiv'
+        ? url.searchParams.has('search_query')
+          ? 5000
+          : 3000
+        : 1000;
     if (
       stopped ||
       (query.index === 'semantic-scholar' && semanticScholarLimited)
@@ -111,7 +117,7 @@ export function publicMetadata(
       return unreachable('upstream');
     const delay =
       Math.max(
-        (last.get(host) ?? -Infinity) + (query.index === 'arxiv' ? 3000 : 1000),
+        (last.get(host) ?? -Infinity) + pacing,
         retryAt.get(query) ?? -Infinity,
       ) - now();
     if (delay > 0) await sleep(Math.ceil(delay), signal);
@@ -127,9 +133,10 @@ export function publicMetadata(
     });
     const status = host + ':' + response.status;
     statuses.set(status, (statuses.get(status) ?? 0) + 1);
+    const retryAfter = response.headers.get('retry-after');
     outcomes.set(query, {
       status: response.status,
-      retryAfter: retryDelay(response.headers.get('retry-after')),
+      retryAfter: retryAfter === null ? null : retryDelay(retryAfter),
     });
     if (response.status === 429) {
       const body = redactCredential(
@@ -167,19 +174,37 @@ export function publicMetadata(
     rateLimits: () => structuredClone(limited),
     async request(query: ResolverQuery, guarded: Query) {
       let response = await guarded(query);
-      const initial = outcomes.get(query);
-      outcomes.delete(query);
+      const takeOutcome = () => {
+        const outcome = outcomes.get(query);
+        outcomes.delete(query);
+        return outcome;
+      };
+      const initial = takeOutcome();
       if (!initial) return response; // A cache hit or a refusal before HTTP.
       let status = initial.status;
-      if (status === 429 || status === 503) {
-        retryAt.set(query, now() + initial.retryAfter);
-        try {
+      const arxivBackoff =
+        query.index === 'arxiv' &&
+        status === 429 &&
+        initial.retryAfter === null;
+      const delays = arxivBackoff
+        ? [30_000, 120_000]
+        : status === 429 || status === 503
+          ? [initial.retryAfter ?? 0]
+          : [];
+      let delayFromHeader: number | null = null;
+      try {
+        for (const delay of delays) {
+          retryAt.set(query, now() + (delayFromHeader ?? delay));
           response = await guarded(query);
-          status = outcomes.get(query)?.status ?? status;
-        } finally {
-          retryAt.delete(query);
-          outcomes.delete(query);
+          const retried = takeOutcome();
+          if (!retried) break;
+          status = retried.status;
+          if (status !== 429) break;
+          delayFromHeader = retried.retryAfter;
         }
+      } finally {
+        retryAt.delete(query);
+        outcomes.delete(query);
       }
       const host = new URL(query.url).host;
       if (query.index === 'semantic-scholar' && status === 429) {

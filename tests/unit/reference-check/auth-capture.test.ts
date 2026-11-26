@@ -35,6 +35,70 @@ const identity = {
 };
 
 describe('authenticated metadata and resumable capture', () => {
+  it('paces arXiv title searches at five seconds and identifier lookups at three', async () => {
+    let now = 0;
+    const stamps: number[] = [];
+    const live = publicMetadata(
+      async () => {
+        stamps.push(now);
+        return new Response('<feed></feed>');
+      },
+      () => now,
+      async (delay) => {
+        now += delay;
+      },
+    );
+    const guard = createGuardedResolver({
+      deny,
+      cache: createCaptureCache(),
+      resolver: live.resolver,
+    });
+    for (const suffix of [
+      'id_list=2608.00001',
+      'id_list=2608.00002',
+      'search_query=ti:example',
+    ]) {
+      const query: ResolverQuery = {
+        index: 'arxiv',
+        url: 'https://export.arxiv.org/api/query?' + suffix,
+      };
+      expect((await live.request(query, guard.resolve)).status).toBe('found');
+    }
+    expect(stamps).toEqual([0, 3000, 8000]);
+  });
+
+  it('backs off 30 and 120 seconds before recording each arXiv refusal', async () => {
+    let now = 0;
+    const stamps: number[] = [];
+    const live = publicMetadata(
+      async () => {
+        stamps.push(now);
+        return new Response(null, { status: 429 });
+      },
+      () => now,
+      async (delay) => {
+        now += delay;
+      },
+    );
+    const guard = createGuardedResolver({
+      deny,
+      cache: createCaptureCache(),
+      resolver: live.resolver,
+    });
+    const endpoint: ResolverQuery = {
+      index: 'arxiv',
+      url: 'https://export.arxiv.org/api/query?search_query=ti:first',
+    };
+    expect((await live.request(endpoint, guard.resolve)).status).toBe(
+      'unreachable',
+    );
+    await expect(
+      live.request({ ...endpoint, url: endpoint.url + '2' }, guard.resolve),
+    ).rejects.toThrow('METADATA_REFUSED_TWICE');
+    expect(stamps).toEqual([0, 30_000, 150_000, 155_000, 185_000, 305_000]);
+    guard.finish();
+    expect(guard.runLog(identity).requests.arxiv).toBe(6);
+  });
   it('keeps the fake credential out of every saved artifact, including 429 diagnostics', async () => {
     const root = await mkdtemp(join(tmpdir(), 'openalex-auth-fixture-'));
     const fake = 'fixture-key+abc-qualifier';

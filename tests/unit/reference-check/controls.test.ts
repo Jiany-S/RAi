@@ -10,6 +10,7 @@ import {
   transferSpotCheck,
 } from '../../../evals/benchmarks/reference-check/controls/index.js';
 import {
+  applicableControlsIndexes,
   indexed,
   queries,
 } from '../../../evals/benchmarks/reference-check/controls/metadata.js';
@@ -115,6 +116,19 @@ function entry(source: string) {
 }
 
 describe('EV-06 controls', () => {
+  it('includes arXiv for an arXiv identifier or absence of a DOI', () => {
+    const wanted = ['crossref', 'openalex'];
+    expect(
+      applicableControlsIndexes({ ...known, arxiv: null, doi: '10.1234/work' }),
+    ).toEqual(wanted);
+    expect(
+      applicableControlsIndexes({ ...known, doi: '10.1234/work' }),
+    ).toEqual([...wanted, 'arxiv']);
+    expect(applicableControlsIndexes({ ...known, arxiv: null })).toEqual([
+      ...wanted,
+      'arxiv',
+    ]);
+  });
   it('edits only an intended benign field and keeps the injected errors and V0', async () => {
     const { next, bib } = await fixture();
     const selection = selectControls(next, created);
@@ -140,7 +154,7 @@ describe('EV-06 controls', () => {
           book,
           new Map<ResolverIndex, Answer>([
             ['crossref', { status: 'found', work: indexedPaper }],
-            ['dblp', { status: 'not-found' }],
+            ['openalex', { status: 'not-found' }],
           ]),
         ],
         [
@@ -185,7 +199,7 @@ describe('EV-06 controls', () => {
       finished.v2.manifest.items.find(({ citeKey }) => citeKey === 'evbook'),
     ).toMatchObject({
       kind: 'hard-control',
-      note: 'indexed:1 of 2',
+      note: 'indexed:1 of 3',
     });
     expect(finished.controls.benign).toEqual([
       {
@@ -200,6 +214,7 @@ describe('EV-06 controls', () => {
       type: 'report',
       found: 0,
       answered: 1,
+      applicable: 3,
       reason: 'no-index-match',
     });
     expect(
@@ -337,6 +352,7 @@ describe('EV-06 controls', () => {
       type: 'single-index',
       found: 1,
       answered: 3,
+      applicable: 3,
     });
   });
 

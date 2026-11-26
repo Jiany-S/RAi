@@ -32,6 +32,7 @@ import type {
 import { goldManifestSchema, type GoldItem } from '../schema.js';
 import { isError } from '../score/match.js';
 import {
+  applicableControlsIndexes,
   doiValue,
   indexed,
   preprintDoi,
@@ -107,12 +108,14 @@ export interface ControlsReport {
     type: HardType | 'single-index';
     found: number;
     answered: number;
+    applicable: number;
   }[];
   unverifiable: {
     key: string;
     type: HardType | null;
     found: number;
     answered: number;
+    applicable: number;
     reason: string;
   }[];
   benign: {
@@ -361,20 +364,22 @@ export function applyControls(
     unverifiable: [],
     benign: [],
   };
-  const evidenceFor = (candidate: Candidate): Evidence =>
-    new Map(
-      [...(results.get(candidate) ?? [])].flatMap(([index, hit]) =>
-        hit.status === 'found' ? [[index, hit.work] as const] : [],
-      ),
-    );
   const eligible = new Map<Candidate, ControlsReport['hard'][number]>();
   const choices: BenignChoice[] = [];
   for (const candidate of selection.candidates) {
-    const evidence = evidenceFor(candidate);
+    const indexes = applicableControlsIndexes(candidate.work);
+    const answers = [...(results.get(candidate) ?? [])].filter(([index]) =>
+      indexes.includes(index),
+    );
+    const evidence: Evidence = new Map(
+      answers.flatMap(([index, hit]) =>
+        hit.status === 'found' ? [[index, hit.work] as const] : [],
+      ),
+    );
     const found = evidence.size;
-    const answered = [...(results.get(candidate)?.values() ?? [])].filter(
-      ({ status }) => status !== 'unreachable',
-    ).length;
+    const answered = answers
+      .map(([, answer]) => answer)
+      .filter(({ status }) => status !== 'unreachable').length;
     const { control, hardType } = candidate;
     const v1 = Date.parse(evidence.get('arxiv')?.published ?? '');
     const qualifiedType =
@@ -388,6 +393,7 @@ export function applyControls(
         type: hardType ?? null,
         found,
         answered,
+        applicable: indexes.length,
         reason: 'no-index-match',
       });
       continue;
@@ -398,6 +404,7 @@ export function applyControls(
         type: qualifiedType ?? 'single-index',
         found,
         answered,
+        applicable: indexes.length,
       });
     for (const mutation of benignVariants(
       candidate.entry,
@@ -430,7 +437,7 @@ export function applyControls(
   for (const [candidate, row] of selected) {
     labels.set(
       candidate.control.id,
-      'indexed:' + row.found + ' of ' + row.answered,
+      'indexed:' + row.found + ' of ' + row.applicable,
     );
     controls.hard.push(row);
   }
@@ -554,7 +561,7 @@ export async function buildControls(
       const members = entry.selection.candidates.map((candidate) => ({
         candidate,
         queries: queries(candidate.work).filter(({ index }) =>
-          indexes.some((name) => name === index),
+          applicableControlsIndexes(candidate.work).includes(index),
         ),
       }));
       for (const index of indexes) {

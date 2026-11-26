@@ -151,15 +151,19 @@ gold key (keys from the gold items; sources are not parsed):
 
 # EV-06 control strata
 
-The development builder checks each clean cited entry in Crossref, OpenAlex,
-and arXiv using the guarded metadata snapshot. An entry qualifies as hard when
+Crossref and OpenAlex apply to every clean cited entry in the guarded metadata
+snapshot. arXiv applies to entries with an arXiv identifier, which use batched
+identifier lookup, and to entries without a DOI, which can use title search.
+A DOI-bearing entry without an arXiv identifier has two applicable indexes.
+An entry qualifies as hard when
 exactly one answering index finds it, or when it meets the workshop, thesis,
 report, book, or recent arXiv heuristic and at least one answering index finds
-it. Unreachable indexes are excluded from the denominator. Entries with zero
+it. The report counts answering indexes separately from applicable indexes.
+Entries with zero
 matches go to the unverifiable list and are omitted from scoring until
 adjudication. The seeded selection prefers entries found in just one index and
 keeps up to five hard controls per paper.
 
 This empirical definition measures where the benchmark's own lookups struggle,
 the population for the G2 false-alarm comparison. The `indexed:n of m` label
-records the number of matches and the number of answering indexes.
+records the number of matches and the number of applicable indexes.
