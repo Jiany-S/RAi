@@ -26,6 +26,7 @@ const AUTHOR_COMMANDS = new Set([
   'shortauthors',
   'icmlauthor',
 ]);
+const TITLE_HEADER_MACROS = new Set(['iclrpreprintheader']);
 // The command goes together with its arguments.
 const REMOVE = new Set([
   'icmlauthor',
@@ -208,6 +209,15 @@ export function identityEdits(text: string): IdentityResult {
       !defined
     )
       unhandled.push({ name, at });
+  }
+  for (const { body } of macroDefinitions(text, TITLE_HEADER_MACROS)) {
+    contents.push(text.slice(body.start + 1, body.end - 1));
+    edits.push({
+      start: body.start,
+      end: body.end,
+      text: `{${TITLE_PLACEHOLDER}}`,
+    });
+    count('iclrpreprintheader');
   }
   // A command inside a replaced or removed span is gone with it.
   const open = unhandled.filter(
