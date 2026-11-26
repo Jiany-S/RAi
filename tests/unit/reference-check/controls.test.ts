@@ -2,10 +2,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { sanityVerdicts } from '../../../evals/baselines/reference-check/sanity.js';
 import { buildSplit } from '../../../evals/benchmarks/reference-check/build.js';
+import { renderEntry } from '../../../evals/benchmarks/reference-check/blind/keys.js';
 import {
   applyControls,
   assertSameErrors,
   benignVariants,
+  renderBenign,
   selectControls,
   transferSpotCheck,
 } from '../../../evals/benchmarks/reference-check/controls/index.js';
@@ -73,6 +75,7 @@ async function fixture() {
   const tex = Object.keys(paper.v2.files).find((file) =>
     paper.v2.files[file]!.includes('\\end{document}'),
   )!;
+  const newline = paper.v2.files[bib]!.includes('\r\n') ? '\r\n' : '\n';
   const entries = [
     '@book{evbook, title={Focused academic work}, author={A One}, year=2025}',
     '@techreport{evreport, title={Unverifiable work}, author={A One}, year=2024}',
@@ -83,7 +86,13 @@ async function fixture() {
     v2: {
       files: {
         ...paper.v2.files,
-        [bib]: paper.v2.files[bib] + '\n' + entries.join('\n') + '\n',
+        [bib]:
+          paper.v2.files[bib] +
+          newline +
+          entries
+            .map((value) => renderEntry(entry(value), newline))
+            .join(newline) +
+          newline,
         [tex]: paper.v2.files[tex]!.replace(
           '\\end{document}',
           '\\cite{evbook,evreport,evextra}\n\\end{document}',
@@ -184,6 +193,22 @@ describe('EV-06 controls', () => {
       ...next.v2.files,
       [bib]: finished.v2.files[bib],
     });
+    const edited = parse(finished.v2.files[bib]!);
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) throw new Error(edited.error.code);
+    for (const { key } of finished.controls.benign) {
+      const bibEntry = edited.document.entries.find(
+        (entry) => entry.key === key,
+      )!;
+      expect(
+        edited.document.source.slice(bibEntry.span.start, bibEntry.span.end),
+      ).toBe(
+        renderEntry(
+          bibEntry,
+          edited.document.source.includes('\r\n') ? '\r\n' : '\n',
+        ),
+      );
+    }
     expect(finished.v0).toBe(next.v0);
     expect(() =>
       assertSameErrors(
@@ -291,6 +316,7 @@ describe('EV-06 controls', () => {
         field: 'doi',
         original: doi,
         value: '10.48550/arXiv.2608.12345',
+        preprint: { id: '2608.12345', year: indexedArxiv.publicationYear },
       },
     ]);
     const venue = 'Advances in Neural Information Processing Systems';
@@ -307,6 +333,117 @@ describe('EV-06 controls', () => {
         value: 'NeurIPS',
       },
     ]);
+  });
+
+  it('renders arXiv variants in V2 format with the preprint identifiers, venue and year', () => {
+    const source = [
+      '@inproceedings{k,',
+      '  title = {Focused academic work},',
+      '  doi = {10.1234/published},',
+      '  year = {2026},',
+      '  booktitle = {Published Conference},',
+      '  journal = {Published Journal},',
+      '  volume = {12},',
+      '  number = {2},',
+      '  pages = {4--9},',
+      '  publisher = {Publisher}',
+      '}',
+      '',
+      '@misc{unchanged, title={Unchanged}}',
+    ].join('\n');
+    const published = entry(source);
+    const evidence = new Map<ResolverIndex, IndexedWork>([
+      ['crossref', indexedPaper],
+      [
+        'arxiv',
+        { ...indexedArxiv, publicationYear: null, published: '2025-08-20' },
+      ],
+    ]);
+    const mutation = benignVariants(
+      published,
+      { ...known, doi: '10.1234/published' },
+      evidence,
+    ).find(({ type }) => type === 'arxiv-version')!;
+    const rendered = renderBenign(source, 'k', mutation);
+    const edited = entry(rendered.source);
+    expect(rendered.source.slice(edited.span.start, edited.span.end)).toBe(
+      renderEntry(edited, '\n'),
+    );
+    expect(rendered.source).toContain(
+      '\n\n@misc{unchanged, title={Unchanged}}',
+    );
+    expect(edited.type).toBe('article');
+    expect(
+      Object.fromEntries(
+        edited.fields.map(({ name, expression }) => [name, expression]),
+      ),
+    ).toEqual({
+      title: '{Focused academic work}',
+      year: '{2025}',
+      doi: '{10.48550/arXiv.2608.12345}',
+      eprint: '{2608.12345}',
+      journal: '{arXiv preprint arXiv:2608.12345}',
+      archiveprefix: '{arXiv}',
+    });
+  });
+
+  it('scores selected web confirmations in indexed:0 and respects Jad overrides', async () => {
+    const { next } = await fixture();
+    const selection = selectControls(next, created);
+    const candidates = selection.candidates.filter(({ control }) =>
+      ['evbook', 'evreport', 'evextra'].includes(control.citeKey),
+    );
+    const confirmations = new Map([
+      [
+        next.id + '/evbook',
+        {
+          paper: next.id,
+          key: 'evbook',
+          decision: 'confirmed' as const,
+          jadOverride: 'no' as const,
+        },
+      ],
+      [
+        next.id + '/evreport',
+        { paper: next.id, key: 'evreport', decision: 'confirmed' as const },
+      ],
+      [
+        next.id + '/evextra',
+        {
+          paper: next.id,
+          key: 'evextra',
+          decision: 'excluded-wrong-metadata' as const,
+          jadOverride: 'yes' as const,
+        },
+      ],
+    ]);
+    const finished = applyControls(
+      next,
+      created,
+      { ...selection, candidates },
+      new Map(),
+      confirmations,
+    );
+    expect(finished.controls.hard).toHaveLength(2);
+    expect(
+      finished.v2.manifest.items.find(({ citeKey }) => citeKey === 'evreport')
+        ?.note,
+    ).toBe('indexed:0 of 3, confirmed:web');
+    expect(
+      finished.v2.manifest.items.some(({ citeKey }) => citeKey === 'evbook'),
+    ).toBe(false);
+    expect(finished.controls.sourceReferenceFindings.wrongMetadata).toBe(1);
+    const summary = summarise({
+      view: 'V2',
+      split: 'development',
+      golds: [finished.v2.manifest],
+      runs: [sanityVerdicts('always-flag', finished.v2.manifest)],
+      resamples: 1,
+    });
+    expect(summary.systems[0]?.controlStrata?.['indexed:0']).toEqual({
+      num: 2,
+      den: 2,
+    });
   });
 
   it('prefers a single-index entry to multiple-index heuristic candidates', async () => {

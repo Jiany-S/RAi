@@ -1,14 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import {
   parse,
+  removeField,
   setField,
   type Entry,
 } from '../../../../src/references/bibtex/index.js';
 import { locate } from '../../../../src/references/latex/index.js';
 import { publicMetadata } from '../../../baselines/reference-check/http/public.js';
 import type { BuiltPaper } from '../build.js';
+import { renderEntry } from '../blind/keys.js';
 import { encodeValue } from '../inject/bibvalue.js';
 import {
   normalizeText,
@@ -29,7 +32,12 @@ import type {
   ResolverQuery,
   ResolverResponse,
 } from '../run/types.js';
-import { goldManifestSchema, type GoldItem } from '../schema.js';
+import {
+  citeKeySchema,
+  goldManifestSchema,
+  paperIdSchema,
+  type GoldItem,
+} from '../schema.js';
 import { isError } from '../score/match.js';
 import {
   applicableControlsIndexes,
@@ -98,14 +106,43 @@ interface Benign {
   field: string;
   original: string;
   value: string;
+  preprint?: { id: string; year: number };
 }
+
+const confirmationSchema = z.object({
+  schema: z.literal('hard-control-confirmation@1'),
+  split: z.literal('development'),
+  rows: z.array(
+    z.object({
+      paper: paperIdSchema,
+      key: citeKeySchema,
+      decision: z.enum([
+        'confirmed',
+        'excluded-minor-difference',
+        'excluded-wrong-metadata',
+        'excluded-not-found',
+      ]),
+      jadOverride: z.enum(['yes', 'no']).nullish(),
+    }),
+  ),
+});
+type Confirmation = z.infer<typeof confirmationSchema>['rows'][number];
+const confirmKey = (paper: string, key: string) => paper + '/' + key;
+export const isConfirmed = (row: Confirmation | undefined) =>
+  row?.jadOverride === 'no'
+    ? false
+    : row?.jadOverride === 'yes' || row?.decision === 'confirmed';
 
 export interface ControlsReport {
   surveyed: number;
   hardEligible: number;
+  sourceReferenceFindings: {
+    wrongMetadata: number;
+    possiblyFabricated: number;
+  };
   hard: {
     key: string;
-    type: HardType | 'single-index';
+    type: HardType | 'single-index' | 'confirmed-web';
     found: number;
     answered: number;
     applicable: number;
@@ -123,6 +160,7 @@ export interface ControlsReport {
     type: Benign['type'];
     field: string;
     original: string;
+    originalFields?: Record<string, string>;
   }[];
 }
 
@@ -229,6 +267,11 @@ export function benignVariants(
   ) {
     const year = field(entry, 'year');
     const preprint = evidence.get('arxiv');
+    const preprintYear =
+      preprint?.publicationYear ??
+      (/^\d{4}-\d{2}-\d{2}/.test(preprint?.published ?? '')
+        ? Number(preprint?.published.slice(0, 4))
+        : null);
     const samePreprint =
       preprint?.arxiv &&
       (preprint.arxiv === work.arxiv ||
@@ -250,6 +293,7 @@ export function benignVariants(
       (!work.doi || published.doi === work.doi) &&
       !arxivOnly(entry, work) &&
       samePreprint &&
+      preprintYear &&
       (work.doi || venue(entry)) &&
       similarTitle(work.title, preprint.title)
     )
@@ -258,6 +302,7 @@ export function benignVariants(
         field: 'doi',
         original: field(entry, 'doi'),
         value: '10.48550/arXiv.' + preprint.arxiv,
+        preprint: { id: preprint.arxiv!, year: preprintYear },
       });
   }
   return mutations;
@@ -313,6 +358,75 @@ function select(paper: BuiltPaper, created: string) {
 type Selection = ReturnType<typeof select>;
 type IndexResult = ReturnType<typeof indexed>;
 
+const publishedFields = [
+  'booktitle',
+  'howpublished',
+  'volume',
+  'number',
+  'issue',
+  'pages',
+  'publisher',
+  'series',
+  'chapter',
+  'address',
+  'month',
+  'issn',
+  'isbn',
+  'url',
+];
+
+export function renderBenign(source: string, key: string, mutation: Benign) {
+  const parsed = parse(source);
+  if (!parsed.ok) throw new Error('EV06_BIB_' + parsed.error.code);
+  const original = parsed.document.entries.find((entry) => entry.key === key);
+  if (!original) throw new Error('EV06_BENIGN_MISSING_ENTRY');
+  let document = parsed.document;
+  const accept = (result: ReturnType<typeof setField>) => {
+    if (!result.ok) throw new Error('EV06_BENIGN_EDIT_' + result.error.code);
+    document = result.document;
+  };
+  const replacement = mutation.preprint;
+  const changes = replacement
+    ? {
+        doi: mutation.value,
+        eprint: replacement.id,
+        archiveprefix: 'arXiv',
+        journal: 'arXiv preprint arXiv:' + replacement.id,
+        year: String(replacement.year),
+      }
+    : { [mutation.field]: mutation.value };
+  const removed = replacement ? publishedFields : [];
+  const originalFields = Object.fromEntries(
+    original.fields
+      .filter(({ name }) =>
+        [...Object.keys(changes), ...removed].includes(name.toLowerCase()),
+      )
+      .map(({ name, expression }) => [name.toLowerCase(), expression]),
+  );
+  for (const name of removed)
+    if (original.fields.some((field) => field.name.toLowerCase() === name))
+      accept(removeField(document, key, name));
+  for (const [name, value] of Object.entries(changes))
+    accept(setField(document, key, name, encodeValue(value)));
+  const edited = document.entries.find((entry) => entry.key === key)!;
+  const newline = source.includes('\r\n')
+    ? '\r\n'
+    : source.includes('\r')
+      ? '\r'
+      : '\n';
+  const rendered = renderEntry(
+    replacement ? { ...edited, type: 'article' } : edited,
+    newline,
+  );
+  return {
+    source:
+      source.slice(0, original.span.start) +
+      rendered +
+      source.slice(original.span.end),
+    originalFields,
+  };
+}
+
 type BenignChoice = { candidate: Candidate; mutation: Benign };
 const variantGroup = ({ type }: Benign) =>
   type.startsWith('venue-') ? 'venue' : type;
@@ -353,6 +467,7 @@ export function applyControls(
   created: string,
   selection: Selection,
   results: ReadonlyMap<Candidate, ReadonlyMap<ResolverIndex, IndexResult>>,
+  confirmations: ReadonlyMap<string, Confirmation> = new Map(),
 ) {
   const manifest = paper.v2.manifest;
   const files = { ...paper.v2.files };
@@ -360,6 +475,7 @@ export function applyControls(
   const controls: ControlsReport = {
     surveyed: selection.candidates.length,
     hardEligible: 0,
+    sourceReferenceFindings: { wrongMetadata: 0, possiblyFabricated: 0 },
     hard: [],
     unverifiable: [],
     benign: [],
@@ -381,20 +497,40 @@ export function applyControls(
       .map(([, answer]) => answer)
       .filter(({ status }) => status !== 'unreachable').length;
     const { control, hardType } = candidate;
+    const confirmation = confirmations.get(
+      confirmKey(paper.id, control.citeKey),
+    );
+    if (confirmation?.decision === 'excluded-wrong-metadata')
+      controls.sourceReferenceFindings.wrongMetadata++;
+    if (confirmation?.decision === 'excluded-not-found')
+      controls.sourceReferenceFindings.possiblyFabricated++;
     const v1 = Date.parse(evidence.get('arxiv')?.published ?? '');
     const qualifiedType =
       hardType !== 'recent-arxiv' ||
       (v1 > +monthFloor(created) && v1 < Date.parse(created))
         ? hardType
         : undefined;
-    if (!found) {
+    if (!found || confirmation?.jadOverride === 'no') {
+      if (!found && isConfirmed(confirmation))
+        eligible.set(candidate, {
+          key: control.citeKey,
+          type: 'confirmed-web',
+          found,
+          answered,
+          applicable: indexes.length,
+        });
       controls.unverifiable.push({
         key: control.citeKey,
         type: hardType ?? null,
         found,
         answered,
         applicable: indexes.length,
-        reason: 'no-index-match',
+        reason:
+          confirmation?.jadOverride === 'no'
+            ? 'excluded-by-override'
+            : isConfirmed(confirmation)
+              ? 'confirmed-not-selected'
+              : (confirmation?.decision ?? 'no-index-match'),
       });
       continue;
     }
@@ -428,37 +564,40 @@ export function applyControls(
     chooseBenign(ordered, hard, 1) ??
     [];
   const editedCandidates = new Set(benign.map(({ candidate }) => candidate));
+  const priority = ({ found }: { found: number }) =>
+    found === 1 ? 0 : found === 0 ? 1 : 2;
   const selected = selection.rng
     .fork('hard')
     .shuffle([...eligible])
     .filter(([candidate]) => !editedCandidates.has(candidate))
-    .sort(([, a], [, b]) => a.found - b.found)
+    .sort(([, a], [, b]) => priority(a) - priority(b))
     .slice(0, HARD_LIMIT);
   for (const [candidate, row] of selected) {
     labels.set(
       candidate.control.id,
-      'indexed:' + row.found + ' of ' + row.applicable,
+      'indexed:' +
+        row.found +
+        ' of ' +
+        row.applicable +
+        (row.found === 0 ? ', confirmed:web' : ''),
     );
     controls.hard.push(row);
   }
+  const selectedKeys = new Set(controls.hard.map(({ key }) => key));
+  controls.unverifiable = controls.unverifiable.filter(
+    ({ key }) => !selectedKeys.has(key),
+  );
   for (const { candidate, mutation } of benign) {
     const { control, entry, file } = candidate;
-    const document = parse(files[file]!);
-    if (!document.ok) throw new Error('EV06_BIB_' + document.error.code);
-    const edited = setField(
-      document.document,
-      entry.key,
-      mutation.field,
-      encodeValue(mutation.value, simpleField(entry, mutation.field)?.style),
-    );
-    if (!edited.ok) throw new Error('EV06_BENIGN_EDIT_' + edited.error.code);
-    files[file] = edited.document.source;
+    const edited = renderBenign(files[file]!, entry.key, mutation);
+    files[file] = edited.source;
     labels.set(control.id, 'benign:' + mutation.type);
     controls.benign.push({
       key: control.citeKey,
       type: mutation.type,
       field: mutation.field,
       original: mutation.original,
+      ...(mutation.preprint ? { originalFields: edited.originalFields } : {}),
     });
   }
   const items = manifest.items
@@ -541,7 +680,17 @@ export async function buildControls(
   dates: ReadonlyMap<string, string>,
   maskRoot: string,
   snapshotPath: string,
+  confirmationPath: string,
+  offline = false,
 ) {
+  const confirmation = confirmationSchema.parse(
+    JSON.parse(await readFile(confirmationPath, 'utf8')),
+  );
+  const confirmations = new Map(
+    confirmation.rows.map((row) => [confirmKey(row.paper, row.key), row]),
+  );
+  if (confirmations.size !== confirmation.rows.length)
+    throw new Error('EV06_DUPLICATE_CONFIRMATION');
   const live = publicMetadata();
   const selections = await Promise.all(
     papers.map(async (paper) => {
@@ -610,44 +759,62 @@ export async function buildControls(
     });
   };
   try {
-    const { snapshot, schedule } = await withSnapshotCapture(
-      snapshotPath,
-      async (cache) => {
-        const schedule = plan(cache.has);
-        for (const { members, deny } of schedule) {
-          const guard = createGuardedResolver({
-            deny,
-            cache,
-            resolver: live.resolver,
-            openAlexAuthenticated: live.openAlexAuthenticated,
-          });
-          const unique = [
-            ...new Map(
-              members.flatMap(({ queries }) =>
-                queries.map((query) => [canonicalQuery(query), query] as const),
-              ),
-            ).values(),
-          ];
-          const streams = indexes.map((index) =>
-            unique.filter((query) => query.index === index),
+    const saved = offline
+      ? JSON.parse(await readFile(snapshotPath, 'utf8'))
+      : null;
+    const { snapshot, schedule } = saved
+      ? (() => {
+          createReplayCache(saved);
+          const keys = new Set<string>(
+            saved.entries.map(({ key }: { key: string }) => key),
           );
-          const length = Math.max(...streams.map((stream) => stream.length));
-          for (let i = 0; i < length; i++) {
-            const pending = streams.flatMap((stream) =>
-              stream[i] && !cache.has(stream[i]!) ? [stream[i]!] : [],
-            );
-            const current = await Promise.allSettled(
-              pending.map((query) => live.request(query, guard.resolve)),
-            );
-            for (const result of current)
-              if (result.status === 'rejected') throw result.reason;
-          }
-          guard.finish();
-        }
-        return { snapshot: cache.snapshot(), schedule };
-      },
-      { resume: true, openAlexAuthenticated: live.openAlexAuthenticated },
-    );
+          return {
+            snapshot: saved,
+            schedule: plan((query) => keys.has(canonicalQuery(query))),
+          };
+        })()
+      : await withSnapshotCapture(
+          snapshotPath,
+          async (cache) => {
+            const schedule = plan(cache.has);
+            for (const { members, deny } of schedule) {
+              const guard = createGuardedResolver({
+                deny,
+                cache,
+                resolver: live.resolver,
+                openAlexAuthenticated: live.openAlexAuthenticated,
+              });
+              const unique = [
+                ...new Map(
+                  members.flatMap(({ queries }) =>
+                    queries.map(
+                      (query) => [canonicalQuery(query), query] as const,
+                    ),
+                  ),
+                ).values(),
+              ];
+              const streams = indexes.map((index) =>
+                unique.filter((query) => query.index === index),
+              );
+              const length = Math.max(
+                ...streams.map((stream) => stream.length),
+              );
+              for (let i = 0; i < length; i++) {
+                const pending = streams.flatMap((stream) =>
+                  stream[i] && !cache.has(stream[i]!) ? [stream[i]!] : [],
+                );
+                const current = await Promise.allSettled(
+                  pending.map((query) => live.request(query, guard.resolve)),
+                );
+                for (const result of current)
+                  if (result.status === 'rejected') throw result.reason;
+              }
+              guard.finish();
+            }
+            return { snapshot: cache.snapshot(), schedule };
+          },
+          { resume: true, openAlexAuthenticated: live.openAlexAuthenticated },
+        );
     const cache = createReplayCache(snapshot);
     console.log(
       'EV06 snapshot ' +
@@ -674,12 +841,15 @@ export async function buildControls(
         results.set(candidate, answers);
       }
       guard.finish();
-      applied.push(applyControls(paper, created, selection, results));
+      applied.push(
+        applyControls(paper, created, selection, results, confirmations),
+      );
     }
     return applied;
   } finally {
     console.log('EV06 HTTP ' + JSON.stringify(live.counts()));
-    console.log('EV06 OpenAlex authenticated ' + live.openAlexAuthenticated);
+    if (!offline)
+      console.log('EV06 OpenAlex authenticated ' + live.openAlexAuthenticated);
     if (live.rateLimits().length)
       console.log('EV06 HTTP 429 ' + JSON.stringify(live.rateLimits()));
   }

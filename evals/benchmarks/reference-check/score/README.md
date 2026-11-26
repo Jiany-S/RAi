@@ -159,11 +159,17 @@ An entry qualifies as hard when
 exactly one answering index finds it, or when it meets the workshop, thesis,
 report, book, or recent arXiv heuristic and at least one answering index finds
 it. The report counts answering indexes separately from applicable indexes.
-Entries with zero
-matches go to the unverifiable list and are omitted from scoring until
-adjudication. The seeded selection prefers entries found in just one index and
-keeps up to five hard controls per paper.
+Entries with zero matches qualify only with a confirmed web-check decision or
+an affirmative Jad override. A negative Jad override excludes the entry.
+The seeded selection keeps up to five hard controls per paper and prefers
+single-index matches, then confirmed zero-index entries, then other eligible
+entries. Confirmed zero-index entries have their own scored stratum.
 
 This empirical definition measures where the benchmark's own lookups struggle,
 the population for the G2 false-alarm comparison. The `indexed:n of m` label
 records the number of matches and the number of applicable indexes.
+
+The web check found seven wrong metadata records and one possibly fabricated
+reference among the 287 clean development entries (8 of 287, or 2.8%). These
+findings concern citations in the source papers. EV-13b should measure this
+natural label noise in its sample of ordinary controls.

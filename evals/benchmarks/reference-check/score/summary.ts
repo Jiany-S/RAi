@@ -244,7 +244,9 @@ function summariseSystem(
   );
   const strata: Record<string, Counts> = {};
   for (const item of scored.flat()) {
-    const indexed = /^indexed:(\d+)(?: of \d+)?$/.exec(item.controlNote ?? '');
+    const indexed = /^indexed:(\d+)(?: of \d+)?(?:, confirmed:web)?$/.exec(
+      item.controlNote ?? '',
+    );
     const tags =
       item.kind === 'control'
         ? ['control']

@@ -662,6 +662,7 @@ async function main() {
     return;
   }
   let copiedSheet: ReturnType<typeof transferSpotCheck> | undefined;
+  let sourceFindings: string | undefined;
   if (values.controls) {
     const older = resolve('.tools/reference-check/benchmark');
     const papers = results.filter((paper) => paper.ok);
@@ -703,10 +704,19 @@ async function main() {
       resolve(
         '.tools/reference-check/cache/ev06-hard-development-empirical.json',
       ),
+      join(out, 'hard-control-confirmation-development.json'),
+      values.offline ?? false,
     );
+    let surveyed = 0;
+    let wrong = 0;
+    let possiblyFabricated = 0;
     for (const paper of results) {
       if (!paper.ok || !paper.controls)
         throw new Error('EV06_CONTROLS_MISSING');
+      surveyed += paper.controls.surveyed;
+      wrong += paper.controls.sourceReferenceFindings.wrongMetadata;
+      possiblyFabricated +=
+        paper.controls.sourceReferenceFindings.possiblyFabricated;
       assertSameErrors(
         oldManifests.get(paper.id)!.items,
         paper.v2.manifest.items,
@@ -727,11 +737,26 @@ async function main() {
           paper.controls.hardEligible,
       );
     }
+    const findings = wrong + possiblyFabricated;
+    sourceFindings =
+      findings +
+      ' of ' +
+      surveyed +
+      ' clean development entries (' +
+      ((100 * findings) / surveyed).toFixed(1) +
+      '%) were wrong or possibly fabricated in the source papers. ' +
+      'EV-13b should measure natural label noise in the ordinary controls.';
+    console.log(sourceFindings);
   }
   for (const result of results)
     if (result.ok) await writePaper(join(out, result.id), result);
   await mkdir(out, { recursive: true });
-  await writeFile(`${prefix}-summary.md`, summaryTable(results) + '\n');
+  await writeFile(
+    `${prefix}-summary.md`,
+    summaryTable(results) +
+      '\n' +
+      (sourceFindings ? '\n' + sourceFindings + '\n' : ''),
+  );
   await writeFile(
     `${prefix}-e1-to-check.jsonl`,
     fabricatedEntries(results)
