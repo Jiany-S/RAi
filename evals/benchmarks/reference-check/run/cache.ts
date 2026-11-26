@@ -38,11 +38,25 @@ export const captureWindowSchema = z
   .refine(({ earliest, latest }) => Date.parse(earliest) <= Date.parse(latest));
 export type CaptureWindow = z.infer<typeof captureWindowSchema>;
 
-const entrySchema = z.strictObject({
-  key: z.string().min(1),
-  capturedAt: timestamp,
-  response: resolverResponseSchema,
-});
+const count = z.number().int().nonnegative().safe();
+export const snapshotOutagesSchema = z
+  .strictObject({ attempts: count, outageAttempts: count })
+  .refine(({ attempts, outageAttempts }) => outageAttempts <= attempts);
+const entrySchema = z
+  .strictObject({
+    key: z.string().min(1),
+    window: captureWindowSchema,
+    attempts: count.positive(),
+    outageAttempts: count,
+    response: resolverResponseSchema,
+  })
+  .refine(
+    ({ attempts, outageAttempts, response }) =>
+      outageAttempts <= attempts &&
+      (response.status === 'unreachable'
+        ? outageAttempts === attempts
+        : outageAttempts < attempts),
+  );
 const snapshotSchema = z.strictObject({
   entries: z.array(entrySchema),
   sha256: sha256Schema,
@@ -55,13 +69,23 @@ function buildSnapshot(entries: readonly Entry[]): Snapshot {
   const ordered = [...entries].sort((a, b) =>
     a.key < b.key ? -1 : Number(a.key > b.key),
   );
-  const times = entries.map((entry) => entry.capturedAt).sort();
+  let window: CaptureWindow | null = null;
+  for (const entry of ordered)
+    window = window ? mergeWindows(window, entry.window) : entry.window;
   return {
     entries: ordered,
     sha256: createHash('sha256').update(canonicalJson(ordered)).digest('hex'),
-    window: times.length
-      ? { earliest: times[0]!, latest: times.at(-1)! }
-      : null,
+    window,
+  };
+}
+
+function mergeWindows(a: CaptureWindow, b: CaptureWindow): CaptureWindow {
+  return {
+    earliest:
+      Date.parse(a.earliest) <= Date.parse(b.earliest)
+        ? a.earliest
+        : b.earliest,
+    latest: Date.parse(a.latest) >= Date.parse(b.latest) ? a.latest : b.latest,
   };
 }
 
@@ -71,22 +95,35 @@ export interface CaptureCache {
 }
 export interface ReplayCache {
   readonly mode: 'replay';
-  readonly snapshot: Pick<Snapshot, 'sha256' | 'window'>;
+  readonly snapshot: Pick<Snapshot, 'sha256' | 'window'> & {
+    outages: z.infer<typeof snapshotOutagesSchema>;
+  };
   replay(query: ResolverQuery): ResolverResponse;
 }
 
-/** Share one capture across cold runs. The first response for a key wins. */
+/** Keep the first usable response per key and count every captured attempt. */
 export function createCaptureCache(now = Date.now) {
   const entries = new Map<string, Entry>();
   return {
     mode: 'cold' as const,
     capture(query: ResolverQuery, response: ResolverResponse) {
       const key = canonicalQuery(query);
-      if (entries.has(key)) return;
+      const previous = entries.get(key);
+      const at = new Date(now()).toISOString();
+      const window = { earliest: at, latest: at };
       entries.set(key, {
         key,
-        capturedAt: new Date(now()).toISOString(),
-        response: structuredClone(response),
+        window: previous ? mergeWindows(previous.window, window) : window,
+        attempts: (previous?.attempts ?? 0) + 1,
+        outageAttempts:
+          (previous?.outageAttempts ?? 0) +
+          Number(response.status === 'unreachable'),
+        response:
+          previous &&
+          (previous.response.status !== 'unreachable' ||
+            response.status === 'unreachable')
+            ? previous.response
+            : structuredClone(response),
       });
     },
     snapshot: () => structuredClone(buildSnapshot([...entries.values()])),
@@ -109,7 +146,20 @@ export function createReplayCache(raw: unknown): ReplayCache {
     throw new Error('INVALID_SNAPSHOT');
   return {
     mode: 'replay',
-    snapshot: { sha256, window },
+    snapshot: {
+      sha256,
+      window,
+      outages: {
+        attempts: parsed.entries.reduce(
+          (sum, entry) => sum + entry.attempts,
+          0,
+        ),
+        outageAttempts: parsed.entries.reduce(
+          (sum, entry) => sum + entry.outageAttempts,
+          0,
+        ),
+      },
+    },
     replay(query) {
       return structuredClone(
         entries.get(canonicalQuery(query)) ?? unreachable('not-in-snapshot'),

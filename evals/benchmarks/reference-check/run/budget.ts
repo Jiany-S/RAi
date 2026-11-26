@@ -29,53 +29,69 @@ export function createPaperBudget(now = () => performance.now()) {
   };
   const queues = new Map<ResolverIndex, Promise<unknown>>();
   let total = 0;
-  let refused = false;
+  let pending = 0;
+  let finishedAt: number | undefined;
+  let exhausted = false;
   const deny = () => {
-    refused = true;
+    exhausted = true;
     return unreachable('budget');
   };
   const withinDeadline = () => now() < deadline;
+  const assertOpen = () => {
+    if (finishedAt !== undefined) throw new Error('RUN_ALREADY_FINISHED');
+  };
   return {
     withinDeadline,
-    deny,
+    assertOpen,
+    finish() {
+      if (pending > 0) throw new Error('RUN_IN_PROGRESS');
+      finishedAt ??= now();
+    },
     request(query: ResolverQuery, resolve: Resolver) {
+      assertOpen();
       const { index } = query;
       if (!resolverIndexes.includes(index) || !withinDeadline())
         return Promise.resolve(deny());
-      const next = (queues.get(index) ?? Promise.resolve()).then(async () => {
-        const remaining = deadline - now();
-        if (
-          remaining <= 0 ||
-          total >= budgetProfile.requestsPerPaper ||
-          requests[index] >= budgetProfile.requestsPerIndex
-        )
-          return deny();
-        requests[index]++;
-        total++;
-        const controller = new AbortController();
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const expiry = new Promise<ReturnType<typeof deny>>((finish) => {
-          timer = setTimeout(() => {
-            finish(deny());
-            controller.abort();
-          }, remaining);
+      pending++;
+      const next = (queues.get(index) ?? Promise.resolve())
+        .then(async () => {
+          const remaining = deadline - now();
+          if (
+            remaining <= 0 ||
+            total >= budgetProfile.requestsPerPaper ||
+            requests[index] >= budgetProfile.requestsPerIndex
+          )
+            return deny();
+          requests[index]++;
+          total++;
+          const controller = new AbortController();
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const expiry = new Promise<ReturnType<typeof deny>>((finish) => {
+            timer = setTimeout(() => {
+              finish(deny());
+              controller.abort();
+            }, remaining);
+          });
+          try {
+            const response = await Promise.race([
+              expiry,
+              Promise.resolve().then(() => resolve(query, controller.signal)),
+            ]);
+            return withinDeadline() ? response : deny();
+          } catch {
+            return withinDeadline() ? unreachable('upstream') : deny();
+          } finally {
+            clearTimeout(timer);
+          }
+        })
+        .finally(() => {
+          pending--;
         });
-        try {
-          const response = await Promise.race([
-            expiry,
-            Promise.resolve().then(() => resolve(query, controller.signal)),
-          ]);
-          return withinDeadline() ? response : deny();
-        } catch {
-          return withinDeadline() ? unreachable('upstream') : deny();
-        } finally {
-          clearTimeout(timer);
-        }
-      });
       queues.set(index, next);
       return next;
     },
     allowModelUse(tokens: number, usd: number): boolean {
+      assertOpen();
       if (
         withinDeadline() &&
         tokens === budgetProfile.tokens &&
@@ -89,7 +105,11 @@ export function createPaperBudget(now = () => performance.now()) {
       return { ...requests };
     },
     get overBudget() {
-      return refused || !withinDeadline();
+      if (finishedAt === undefined) throw new Error('RUN_NOT_FINISHED');
+      return finishedAt > deadline;
+    },
+    get budgetExhausted() {
+      return exhausted;
     },
   };
 }

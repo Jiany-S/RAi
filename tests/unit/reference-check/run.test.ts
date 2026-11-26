@@ -86,11 +86,13 @@ describe('paper budget', () => {
     );
     expect(results[150]).toEqual({ status: 'unreachable', reason: 'budget' });
     expect(resolver).toHaveBeenCalledTimes(150);
+    harness.finish();
     const log = harness.runLog(identity);
     expect(log).toMatchObject({
       requests: { crossref: 150, openalex: 0 },
       unreachable: { budget: 1 },
-      overBudget: true,
+      budgetExhausted: true,
+      overBudget: false,
     });
     const gold = goldManifestSchema.parse({
       schemaVersion: GOLD_SCHEMA_VERSION,
@@ -109,17 +111,72 @@ describe('paper budget', () => {
         },
       ],
     });
-    expect(
-      formatReport(
-        summarise({
-          view: 'V2',
-          split: 'development',
-          golds: [gold],
-          runs: [],
-          runLogs: [log],
-        }),
-      ),
-    ).toContain('budget=1, not-in-snapshot=0, blocked=0, upstream=0');
+    const report = summarise({
+      view: 'V2',
+      split: 'development',
+      golds: [gold],
+      runs: [],
+      runLogs: [log],
+    });
+    expect(report.systems[0]?.failures).toMatchObject({
+      budgetExhausted: 1,
+      overBudget: 0,
+      equalBudgetEligible: true,
+    });
+    expect(formatReport(report)).toContain(
+      'budget=1, not-in-snapshot=0, blocked=0, upstream=0',
+    );
+  });
+
+  it('serves 150 of 200 replay requests under the same budget', async () => {
+    const capture = createCaptureCache();
+    capture.capture(query(), notFound());
+    const replay = createReplayCache(capture.snapshot());
+    const lookup = vi.spyOn(replay, 'replay');
+    const harness = createGuardedResolver({ deny, cache: replay });
+    const responses = await Promise.all(
+      Array.from({ length: 200 }, () => harness.resolve(query())),
+    );
+    expect(responses.slice(0, 150)).toEqual(
+      Array.from({ length: 150 }, notFound),
+    );
+    expect(responses.slice(150)).toEqual(
+      Array.from({ length: 50 }, () => ({
+        status: 'unreachable',
+        reason: 'budget',
+      })),
+    );
+    expect(lookup).toHaveBeenCalledTimes(150);
+    harness.finish();
+    expect(harness.runLog(identity)).toMatchObject({
+      requests: { crossref: 150 },
+      unreachable: { budget: 50 },
+      budgetExhausted: true,
+      overBudget: false,
+    });
+  });
+
+  it('requires finish and preserves a compliant finish at 10 seconds through a log read at 700 seconds', async () => {
+    let now = 0;
+    const harness = createGuardedResolver({
+      deny,
+      budget: createPaperBudget(() => now),
+      cache: createReplayCache(createCaptureCache().snapshot()),
+    });
+    expect(() => harness.runLog(identity)).toThrow('RUN_NOT_FINISHED');
+    now = 10_000;
+    harness.finish();
+    const initial = harness.runLog(identity);
+    expect(initial).toMatchObject({
+      overBudget: false,
+      budgetExhausted: false,
+    });
+    now = 700_000;
+    harness.finish();
+    expect(harness.runLog(identity)).toEqual(initial);
+    await expect(harness.resolve(query())).rejects.toThrow(
+      'RUN_ALREADY_FINISHED',
+    );
   });
 
   it('enforces 400 total requests across indexes and denies token or USD use', async () => {
@@ -180,12 +237,15 @@ describe('paper budget', () => {
         reason: 'budget',
       });
       expect(abort).toHaveBeenCalledOnce();
-      expect(budget.overBudget).toBe(true);
       expect(await budget.request(query(), resolver)).toEqual({
         status: 'unreachable',
         reason: 'budget',
       });
       expect(resolver).toHaveBeenCalledOnce();
+      expect(budget.budgetExhausted).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      budget.finish();
+      expect(budget.overBudget).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -193,6 +253,39 @@ describe('paper budget', () => {
 });
 
 describe('snapshot and leak filter', () => {
+  it('replays usable responses that replace outages and retains the outage attempts', () => {
+    let now = 0;
+    const capture = createCaptureCache(() => now);
+    const second = query('crossref', 2);
+    const outage: ResolverResponse = {
+      status: 'unreachable',
+      reason: 'upstream',
+    };
+    const usable = found({ title: 'Unrelated record' });
+    capture.capture(query(), outage);
+    capture.capture(second, outage);
+    now = 10_000;
+    capture.capture(query(), usable);
+    capture.capture(second, notFound());
+    now = 20_000;
+    capture.capture(query(), outage);
+    const snapshot = capture.snapshot();
+    expect(
+      snapshot.entries.map(({ attempts, outageAttempts }) => [
+        attempts,
+        outageAttempts,
+      ]),
+    ).toEqual([
+      [3, 2],
+      [2, 1],
+    ]);
+    expect(snapshot.window?.latest).toBe('1970-01-01T00:00:20.000Z');
+    const replay = createReplayCache(snapshot);
+    expect(replay.replay(query())).toEqual(usable);
+    expect(replay.replay(second)).toEqual(notFound());
+    expect(replay.snapshot.outages).toEqual({ attempts: 5, outageAttempts: 3 });
+  });
+
   it('canonicalizes queries, captures the time window, and refuses a tampered snapshot', () => {
     const first: ResolverQuery = {
       ...query(),
@@ -273,11 +366,12 @@ describe('snapshot and leak filter', () => {
         references: [{ paperId: 'allowed' }],
       }),
     );
+    harness.finish();
     expect(harness.runLog(identity)).toMatchObject({
       cacheMode: 'replay',
       snapshotHash: capture.snapshot().sha256,
       blocked: 3,
-      requests: { openalex: 0, 'semantic-scholar': 0 },
+      requests: { openalex: 1, 'semantic-scholar': 1 },
     });
   });
 
@@ -308,7 +402,32 @@ describe('snapshot and leak filter', () => {
         { title: 'Unrelated work', citations: [{ title: 'Unrelated citer' }] },
       ]),
     );
+    harness.finish();
     expect(harness.runLog(identity).blocked).toBe(6);
+  });
+
+  it('drops a DBLP hit whose info.key names the source', async () => {
+    const allowed = { info: { key: 'conf/x/Other26', title: 'Other paper' } };
+    const resolver = () =>
+      Promise.resolve(
+        found({
+          result: {
+            hits: { hit: [{ info: { key: 'conf/x/Src26' } }, allowed] },
+          },
+        }),
+      );
+    const harness = createGuardedResolver({
+      deny: { ...deny, dblpKey: 'conf/x/Src26' },
+      cache: createCaptureCache(),
+      resolver,
+    });
+    expect(await harness.resolve(query('dblp'))).toEqual(
+      found({
+        result: { hits: { hit: [allowed] } },
+      }),
+    );
+    harness.finish();
+    expect(harness.runLog(identity).blocked).toBe(1);
   });
 
   it('flags a 12-word overlap in a live and replayed payload without dropping it', async () => {
@@ -330,6 +449,7 @@ describe('snapshot and leak filter', () => {
       resolver: () => Promise.resolve(response),
     });
     expect(await live.resolve(query())).toEqual(response);
+    live.finish();
     expect(live.runLog(identity)).toMatchObject({
       leakFlags: ['content-fingerprint'],
       blocked: 0,
@@ -339,6 +459,7 @@ describe('snapshot and leak filter', () => {
       cache: createReplayCache(capture.snapshot()),
     });
     expect(await replay.resolve(query())).toEqual(response);
+    replay.finish();
     expect(replay.runLog(identity).leakFlags).toEqual(['content-fingerprint']);
   });
 
@@ -376,6 +497,7 @@ describe('snapshot and leak filter', () => {
       status: 'unreachable',
       reason: 'blocked',
     });
+    replay.finish();
     expect(replay.runLog(identity)).toMatchObject({
       blocked: 1,
       unreachable: { blocked: 1 },
@@ -404,6 +526,7 @@ describe('snapshot and leak filter', () => {
       resolver: () => Promise.resolve(response),
     });
     expect(await harness.resolve(query('openalex'))).toEqual(response);
+    harness.finish();
     expect(harness.runLog(identity).leakFlags).toEqual(['content-fingerprint']);
   });
 
@@ -423,9 +546,10 @@ describe('snapshot and leak filter', () => {
         status: 'unreachable',
         reason: 'not-in-snapshot',
       });
+      harness.finish();
       expect(harness.runLog(identity)).toMatchObject({
         unreachable: { 'not-in-snapshot': 1 },
-        requests: { crossref: 0 },
+        requests: { crossref: 2 },
       });
       return systemVerdictsSchema.parse({
         ...identity,
@@ -458,11 +582,13 @@ describe('snapshot and leak filter', () => {
 });
 
 describe('run log and view isolation', () => {
-  const log = createGuardedResolver({
+  const harness = createGuardedResolver({
     deny,
     cache: createCaptureCache(),
     resolver: () => Promise.resolve(notFound()),
-  }).runLog(identity);
+  });
+  harness.finish();
+  const log = harness.runLog(identity);
 
   it('rejects a negative sidecar count', () => {
     const result = runLogSchema.safeParse({ ...log, blocked: -1 });
@@ -519,7 +645,8 @@ describe('run log and view isolation', () => {
         readFile(join(path, 'main.tex'), 'utf8'),
       );
       expect(await withIsolatedView(view, adapter)).toBe('Public view');
-      expect(adapter.mock.calls).toEqual([[view]]);
+      expect(adapter).toHaveBeenCalledOnce();
+      expect(adapter.mock.calls[0]?.[0]).not.toBe(view);
       const outputPath = join(output, 'run-1.json');
       await writeFile(outputPath, '{}');
       await writeRunLog(outputPath, log);
@@ -534,6 +661,29 @@ describe('run log and view isolation', () => {
           JSON.parse(await readFile(join(output, 'run-1.runlog.json'), 'utf8')),
         ),
       ).toEqual(log);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('copies the view to a parent without gold and cleans it after the adapter returns', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'rai-fixture-'));
+    try {
+      const view = join(root, 'v2');
+      await mkdir(view);
+      await mkdir(join(root, 'gold'));
+      await writeFile(join(root, 'gold', 'private.json'), '{}');
+      await writeFile(join(view, 'main.tex'), 'public');
+      const passed = await withIsolatedView(view, async (path) => {
+        expect(await readdir(join(path, '..'))).toEqual(['view']);
+        expect(await readFile(join(path, 'main.tex'), 'utf8')).toBe('public');
+        return path;
+      });
+      expect(passed).not.toBe(view);
+      await expect(readdir(join(passed, '..'))).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+      expect(await readdir(view)).toEqual(['main.tex']);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -100,11 +100,14 @@ repair accuracy, coverage and agreement.
   Kappa is n/a when chance agreement is 1. n/a with one run.
 - **Failures and leakage**. The report counts unresolved and skipped verdicts
   from the outputs. Run logs supply requests by index, unreachable responses
-  by reason, blocked records and requests, over-budget runs, and cache
-  provenance. The leak rate is the share of expected runs with a flagged
+  by reason, blocked records and requests, budget exhaustion, and cache
+  provenance including the share of captured attempts that were outages.
+  The leak rate is the share of expected runs with a flagged
   payload. Sidecar totals and rates read as unknown when any expected run
-  lacks a valid log. Over-budget runs remain in the scores and are ineligible
-  for equal-budget comparison.
+  lacks a valid log. A cap or deadline refusal counts as exhaustion.
+  Over-budget runs finish after the deadline or report usage above the
+  profile. They remain in the scores and are ineligible for equal-budget
+  comparison.
 - **Paired bootstrap** (with `--reference`): for each other system and each of
   all-error recall, control false-alarm rate and overall repair accuracy,
   all selected gold papers are resampled with replacement (10,000

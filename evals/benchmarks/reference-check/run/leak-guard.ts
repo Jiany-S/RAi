@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { lstat, readdir } from 'node:fs/promises';
+import { cp, lstat, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { normalizeText } from '../inject/metadata.js';
@@ -126,7 +127,8 @@ function identityFilter(deny: DenyList) {
     for (const [rawKey, value] of Object.entries(record)) {
       const key = rawKey.toLowerCase().replaceAll('_', '');
       if (
-        ['externalids', 'ids', 'citedpaper', 'citingpaper'].includes(key) &&
+        (['externalids', 'ids', 'citedpaper', 'citingpaper'].includes(key) ||
+          (kind === 'dblp' && key === 'info')) &&
         value &&
         typeof value === 'object' &&
         !Array.isArray(value)
@@ -143,7 +145,10 @@ function identityFilter(deny: DenyList) {
           return true;
       }
       if (typeof value !== 'string') continue;
-      const idKind = key === 'id' ? kind : idFields.get(key);
+      const idKind =
+        key === 'id' || (kind === 'dblp' && key === 'key')
+          ? kind
+          : idFields.get(key);
       if (idKind && matches(idKind, value)) return true;
       if ((key === 'id' || key === 'url') && matchesUrl(value)) return true;
     }
@@ -293,6 +298,10 @@ export function createGuardedResolver({
   const deny = denyListSchema.parse(rawDeny);
   if (cache.mode === 'cold' && !resolver)
     throw new Error('LIVE_RESOLVER_REQUIRED');
+  const lookup: Resolver =
+    cache.mode === 'replay'
+      ? (query) => Promise.resolve(cache.replay(query))
+      : resolver!;
   const { ids, filter } = identityFilter(deny);
   const identifiers = Object.values(ids)
     .flatMap((values) => [...values])
@@ -314,16 +323,14 @@ export function createGuardedResolver({
   }
 
   async function resolveQuery(query: ResolverQuery): Promise<ResolverResponse> {
+    budget.assertOpen();
     if (!budget.withinDeadline() || !resolverIndexes.includes(query.index))
       return outage('budget');
     if (blockedMirror(new URL(query.url), deny, mirrorIds)) {
       blocked++;
       return outage('blocked');
     }
-    const result =
-      cache.mode === 'replay'
-        ? cache.replay(query)
-        : await budget.request(query, resolver!);
+    const result = await budget.request(query, lookup);
     if (
       cache.mode === 'cold' &&
       !(result.status === 'unreachable' && result.reason === 'budget')
@@ -349,10 +356,11 @@ export function createGuardedResolver({
 
   return {
     resolve: resolveQuery,
+    finish: budget.finish,
     runLog(identity: RunIdentity): RunLog {
       const fields: Omit<
         RunLog,
-        'cacheMode' | 'snapshotHash' | 'captureWindow'
+        'cacheMode' | 'snapshotHash' | 'captureWindow' | 'snapshotOutages'
       > = {
         ...identity,
         schemaVersion: RUN_LOG_VERSION,
@@ -360,7 +368,8 @@ export function createGuardedResolver({
         unreachable: { ...outages },
         blocked,
         leakFlags: [...leakFlags],
-        overBudget: budget.overBudget || (outages.budget ?? 0) > 0,
+        budgetExhausted: budget.budgetExhausted || (outages.budget ?? 0) > 0,
+        overBudget: budget.overBudget,
       };
       return cache.mode === 'cold'
         ? {
@@ -368,12 +377,14 @@ export function createGuardedResolver({
             cacheMode: 'cold',
             snapshotHash: null,
             captureWindow: null,
+            snapshotOutages: null,
           }
         : {
             ...fields,
             cacheMode: 'replay',
             snapshotHash: cache.snapshot.sha256,
             captureWindow: cache.snapshot.window,
+            snapshotOutages: { ...cache.snapshot.outages },
           };
     },
   };
@@ -381,7 +392,7 @@ export function createGuardedResolver({
 
 const privateNames = new Set(['gold', 'keymap.json', 'v0', 'deny.json']);
 
-/** The adapter receives only a checked view path and returns its output. */
+/** Give the adapter a temporary copy whose parent contains only the view. */
 export async function withIsolatedView<T>(
   viewPath: string,
   adapter: (path: string) => T | Promise<T>,
@@ -400,5 +411,14 @@ export async function withIsolatedView<T>(
     }
   }
   await inspect(root);
-  return adapter(root);
+  const temporary = await mkdtemp(join(tmpdir(), 'rai-isolated-'));
+  const view = join(temporary, 'view');
+  try {
+    await cp(root, view, { recursive: true, dereference: false });
+    if (!(await lstat(view)).isDirectory()) throw new Error('UNSAFE_VIEW');
+    await inspect(view);
+    return await adapter(view);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
 }

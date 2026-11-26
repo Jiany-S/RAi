@@ -519,6 +519,50 @@ describe('repair accuracy', () => {
 });
 
 describe('cost, leaks and agreement', () => {
+  it('counts a run over budget for its reported usage and counts each offending run once', () => {
+    const runs = [
+      verdicts([], { run: 1, use: usage({ seconds: 600.01 }) }),
+      verdicts([], { run: 2, use: usage({ usd: 0.01 }) }),
+      verdicts([], { run: 3, use: usage({ inputTokens: 1 }) }),
+      verdicts([], { run: 4, use: usage({ seconds: 600 }) }),
+    ];
+    const runLogs: RunLog[] = runs.map(({ system, paper, run }) => ({
+      schemaVersion: RUN_LOG_VERSION,
+      system,
+      paper,
+      run,
+      cacheMode: 'cold',
+      snapshotHash: null,
+      captureWindow: null,
+      snapshotOutages: null,
+      requests: {
+        crossref: 0,
+        openalex: 0,
+        'semantic-scholar': 0,
+        arxiv: 0,
+        dblp: 0,
+      },
+      unreachable: run === 4 ? { budget: 1 } : {},
+      blocked: 0,
+      leakFlags: [],
+      budgetExhausted: run === 4,
+      overBudget: run === 1,
+    }));
+    const report = summarise({
+      view: 'V2',
+      split: null,
+      golds: [gold],
+      runs,
+      runLogs,
+    });
+    expect(report.systems[0]?.failures).toMatchObject({
+      overBudget: 3,
+      budgetExhausted: 1,
+      equalBudgetEligible: false,
+    });
+    expect(formatReport(report)).toContain('budget-exhausted runs');
+  });
+
   it('keeps unknown cost unknown', () => {
     const known = costSummary([
       usage({ usd: 0.5, seconds: 10, inputTokens: 100 }),
@@ -740,6 +784,7 @@ describe('end to end on the fixture papers', () => {
         requests: null,
         unreachable: null,
         blocked: null,
+        budgetExhausted: null,
         overBudget: null,
         equalBudgetEligible: null,
       },
@@ -763,8 +808,9 @@ describe('end to end on the fixture papers', () => {
         earliest: '2026-11-26T10:00:00.000Z',
         latest: '2026-11-26T10:01:00.000Z',
       },
+      snapshotOutages: { attempts: 5, outageAttempts: 3 },
       requests: {
-        crossref: 0,
+        crossref: 2,
         openalex: 0,
         'semantic-scholar': 0,
         arxiv: 0,
@@ -773,6 +819,7 @@ describe('end to end on the fixture papers', () => {
       unreachable: { budget: 1, 'not-in-snapshot': 2 },
       blocked: 3,
       leakFlags: ['content-fingerprint'],
+      budgetExhausted: true,
       overBudget: true,
     };
     await writeRunLog(path, log);
@@ -789,6 +836,7 @@ describe('end to end on the fixture papers', () => {
           upstream: 0,
         },
         blocked: 3,
+        budgetExhausted: 1,
         overBudget: 1,
         equalBudgetEligible: false,
       },
@@ -801,6 +849,7 @@ describe('end to end on the fixture papers', () => {
     expect(text).toContain(
       `cache mode replay, snapshot ${log.snapshotHash}, capture window 2026-11-26T10:00:00.000Z to 2026-11-26T10:01:00.000Z`,
     );
+    expect(text).toContain('snapshot outage share 0.600 (3/5)');
 
     await rm(path);
     const missing = await scoreReferenceCheck(options);

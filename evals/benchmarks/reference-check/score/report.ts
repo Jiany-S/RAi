@@ -46,6 +46,7 @@ function failureCells(system: SystemSummary) {
           .join(', ')
       : 'unknown',
     'missing outputs': String(system.missingOutputs),
+    'budget-exhausted runs': whole(failures.budgetExhausted),
     'over-budget runs': whole(failures.overBudget),
     'leak rate':
       leak.rate === null
@@ -68,6 +69,7 @@ const failureColumns = [
   'requests by index',
   'unreachable by reason',
   'missing outputs',
+  'budget-exhausted runs',
   'over-budget runs',
   'leak rate',
   'blocked',
@@ -86,12 +88,15 @@ export function formatReport(report: Report): string {
   for (const system of report.systems) {
     const provenance =
       system.cache
-        ?.map(
-          ({ cacheMode, snapshotHash, captureWindow }) =>
-            `cache mode ${cacheMode}, snapshot ${snapshotHash ?? 'none'}, capture window ${captureWindow ? `${captureWindow.earliest} to ${captureWindow.latest}` : 'none'}`,
-        )
+        ?.map(({ cacheMode, snapshotHash, captureWindow, snapshotOutages }) => {
+          const share =
+            snapshotOutages && snapshotOutages.attempts > 0
+              ? `${fmt(snapshotOutages.outageAttempts / snapshotOutages.attempts)} (${snapshotOutages.outageAttempts}/${snapshotOutages.attempts})`
+              : 'n/a';
+          return `cache mode ${cacheMode}, snapshot ${snapshotHash ?? 'none'}, capture window ${captureWindow ? `${captureWindow.earliest} to ${captureWindow.latest}` : 'none'}, snapshot outage share ${share}`;
+        })
         .join(' / ') ??
-      'cache mode unknown, snapshot unknown, capture window unknown';
+      'cache mode unknown, snapshot unknown, capture window unknown, snapshot outage share unknown';
     out.push(`- ${label(system, report)} — ${provenance}`);
   }
   out.push('');

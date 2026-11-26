@@ -1,5 +1,6 @@
 import type { Citation } from '../../../../src/references/latex/index.js';
-import type { RunLog } from '../run/log.js';
+import { budgetProfile } from '../run/budget.js';
+import type { RunIdentity, RunLog } from '../run/log.js';
 import {
   resolverIndexes,
   unreachableReasons,
@@ -59,6 +60,7 @@ export interface SystemSummary {
     requests: RunLog['requests'] | null;
     unreachable: Record<UnreachableReason, number> | null;
     blocked: number | null;
+    budgetExhausted: number | null;
     overBudget: number | null;
     equalBudgetEligible: boolean | null;
   };
@@ -67,8 +69,26 @@ export interface SystemSummary {
 
 type CacheProvenance = Pick<
   RunLog,
-  'cacheMode' | 'snapshotHash' | 'captureWindow'
+  'cacheMode' | 'snapshotHash' | 'captureWindow' | 'snapshotOutages'
 >;
+
+const runKey = ({ paper, run }: RunIdentity) => `${paper.id}:${run}`;
+
+function exceedsBudget({
+  seconds,
+  usd,
+  inputTokens,
+  cachedInputTokens,
+  outputTokens,
+}: SystemVerdicts['usage']) {
+  return (
+    seconds > budgetProfile.seconds ||
+    (usd ?? 0) > budgetProfile.usd ||
+    [inputTokens, cachedInputTokens, outputTokens].some(
+      (tokens) => (tokens ?? 0) > budgetProfile.tokens,
+    )
+  );
+}
 
 export const headlineMetrics = [
   'all-error recall',
@@ -244,7 +264,10 @@ function summariseSystem(
           .length,
       0,
     );
-  const overBudget = system.logs.filter((log) => log.overBudget).length;
+  const overBudget = new Set([
+    ...system.logs.filter((log) => log.overBudget).map(runKey),
+    ...system.files.filter((file) => exceedsBudget(file.usage)).map(runKey),
+  ]).size;
   const requests: RunLog['requests'] = {
     crossref: 0,
     openalex: 0,
@@ -265,12 +288,16 @@ function summariseSystem(
     for (const reason of unreachableReasons)
       unreachable[reason] += log.unreachable[reason] ?? 0;
     blocked += log.blocked;
-    const { cacheMode, snapshotHash, captureWindow } = log;
-    cache.set(JSON.stringify([cacheMode, snapshotHash, captureWindow]), {
-      cacheMode,
-      snapshotHash,
-      captureWindow,
-    });
+    const { cacheMode, snapshotHash, captureWindow, snapshotOutages } = log;
+    cache.set(
+      JSON.stringify([cacheMode, snapshotHash, captureWindow, snapshotOutages]),
+      {
+        cacheMode,
+        snapshotHash,
+        captureWindow,
+        snapshotOutages,
+      },
+    );
   }
   return {
     name: system.name,
@@ -295,6 +322,9 @@ function summariseSystem(
       requests: completeLogs ? requests : null,
       unreachable: completeLogs ? unreachable : null,
       blocked: completeLogs ? blocked : null,
+      budgetExhausted: completeLogs
+        ? system.logs.filter((log) => log.budgetExhausted).length
+        : null,
       overBudget: completeLogs ? overBudget : null,
       equalBudgetEligible: overBudget > 0 ? false : completeLogs ? true : null,
     },

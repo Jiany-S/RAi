@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { systemVerdictsSchema } from '../schema.js';
-import { captureWindowSchema, sha256Schema } from './cache.js';
+import {
+  captureWindowSchema,
+  sha256Schema,
+  snapshotOutagesSchema,
+} from './cache.js';
 import { resolverIndexSchema, unreachableReasonSchema } from './types.js';
 
 export const RUN_LOG_VERSION = 'reference-check-runlog@1';
@@ -17,6 +21,7 @@ const fields = {
   unreachable: z.partialRecord(unreachableReasonSchema, count),
   blocked: count,
   leakFlags: z.array(z.literal('content-fingerprint')),
+  budgetExhausted: z.boolean(),
   overBudget: z.boolean(),
 };
 
@@ -26,12 +31,14 @@ export const runLogSchema = z.discriminatedUnion('cacheMode', [
     cacheMode: z.literal('cold'),
     snapshotHash: z.null(),
     captureWindow: z.null(),
+    snapshotOutages: z.null(),
   }),
   z.strictObject({
     ...fields,
     cacheMode: z.literal('replay'),
     snapshotHash: sha256Schema,
     captureWindow: captureWindowSchema.nullable(),
+    snapshotOutages: snapshotOutagesSchema,
   }),
 ]);
 export type RunLog = z.infer<typeof runLogSchema>;
