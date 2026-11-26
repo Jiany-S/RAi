@@ -82,3 +82,5 @@ A paper that cannot be blinded safely gets a typed error, not a leaky output.
   `\newcommand{\firstAuthor}{\begin{tabular}{c}Jo Smith\end{tabular}}`
   passes this check. Skipping these bodies avoids false refusals for standard
   class files such as IEEEtran and llncs.
+  A single-word name macro such as `\newcommand{\me}{Smith}` also passes
+  this check.

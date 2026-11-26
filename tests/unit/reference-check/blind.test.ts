@@ -491,6 +491,18 @@ describe('blinding an awkward paper', () => {
 \renewcommand{\and}[1][\hfill]{\end{@IEEEauthorhalign}#1\begin{@IEEEauthorhalign}}%`,
     },
     {
+      name: 'llncs author separator',
+      author: String.raw`\author{A Name \and B Name}`,
+      definition: String.raw` \def\and{\stepcounter{@auth}\relax
+          \ifnum\value{@auth}=\value{auco}%
+             \lastand
+          \else
+             \unskip,
+          \fi}%
+ \def\and{\par\stepcounter{@inst}%
+ \noindent$^{\the@inst}$\enspace\ignorespaces}%`,
+    },
+    {
       name: 'llncs author affiliation marker',
       author: String.raw`\author{A Name\inst{1}}`,
       definition: String.raw`\def\inst#1{\unskip$^{#1}$}`,
