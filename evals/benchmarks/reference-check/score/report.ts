@@ -1,4 +1,5 @@
 import { itemKinds } from '../schema.js';
+import { resolverIndexes, unreachableReasons } from '../run/types.js';
 import { recallGroups, repairGroups } from './metrics.js';
 import type { Report, SystemSummary } from './summary.js';
 
@@ -29,6 +30,50 @@ function table(
 const label = (system: SystemSummary, report: Report) =>
   system.name === report.reference ? `${system.name} (reference)` : system.name;
 
+function failureCells(system: SystemSummary) {
+  const { failures, leak } = system;
+  const { requests, unreachable } = failures;
+  return {
+    coverage: fmt(system.metrics.coverage),
+    unresolved: String(failures.unresolved),
+    skipped: String(failures.skipped),
+    'requests by index': requests
+      ? resolverIndexes.map((key) => `${key}=${requests[key]}`).join(', ')
+      : 'unknown',
+    'unreachable by reason': unreachable
+      ? unreachableReasons
+          .map((reason) => `${reason}=${unreachable[reason]}`)
+          .join(', ')
+      : 'unknown',
+    'missing outputs': String(system.missingOutputs),
+    'over-budget runs': whole(failures.overBudget),
+    'leak rate':
+      leak.rate === null
+        ? 'unknown'
+        : `${fmt(leak.rate)} (${leak.leaked}/${leak.files})`,
+    blocked: whole(failures.blocked),
+    'equal-budget eligible':
+      failures.equalBudgetEligible === null
+        ? 'unknown'
+        : failures.equalBudgetEligible
+          ? 'yes'
+          : 'no',
+  };
+}
+
+const failureColumns = [
+  'coverage',
+  'unresolved',
+  'skipped',
+  'requests by index',
+  'unreachable by reason',
+  'missing outputs',
+  'over-budget runs',
+  'leak rate',
+  'blocked',
+  'equal-budget eligible',
+] as const satisfies readonly (keyof ReturnType<typeof failureCells>)[];
+
 export function formatReport(report: Report): string {
   const out: string[] = [];
   out.push(
@@ -38,6 +83,18 @@ export function formatReport(report: Report): string {
       `Target recall for the fixed-recall false-alarm rate: ${fmt(report.targetRecall)} (${report.targetSource}).`,
     '',
   );
+  for (const system of report.systems) {
+    const provenance =
+      system.cache
+        ?.map(
+          ({ cacheMode, snapshotHash, captureWindow }) =>
+            `cache mode ${cacheMode}, snapshot ${snapshotHash ?? 'none'}, capture window ${captureWindow ? `${captureWindow.earliest} to ${captureWindow.latest}` : 'none'}`,
+        )
+        .join(' / ') ??
+      'cache mode unknown, snapshot unknown, capture window unknown';
+    out.push(`- ${label(system, report)} — ${provenance}`);
+  }
+  out.push('');
   out.push(
     table(
       'Gold items',
@@ -50,6 +107,24 @@ export function formatReport(report: Report): string {
     ),
   );
   const systems = report.systems;
+  const failures = new Map(
+    systems.map((system) => [label(system, report), failureCells(system)]),
+  );
+  function results(
+    title: string,
+    header: readonly string[],
+    rows: readonly (readonly string[])[],
+  ) {
+    const extra = failureColumns.filter((column) => !header.includes(column));
+    return table(
+      title,
+      [...header, ...extra],
+      rows.map((row) => {
+        const values = failures.get(row[0]!);
+        return [...row, ...extra.map((column) => values?.[column] ?? '')];
+      }),
+    );
+  }
   const sizes = recallGroups.map((group) =>
     String(report.groupSizes[group] ?? 0),
   );
@@ -58,7 +133,7 @@ export function formatReport(report: Report): string {
     ['Recall, any flag', 'any'],
   ] as const)
     out.push(
-      table(
+      results(
         title,
         ['system', 'runs', ...recallGroups],
         [
@@ -74,7 +149,7 @@ export function formatReport(report: Report): string {
       ),
     );
   out.push(
-    table(
+    results(
       'False alarms',
       [
         'system',
@@ -111,7 +186,7 @@ export function formatReport(report: Report): string {
     ['Repair accuracy, flagged items', 'flagged'],
   ] as const)
     out.push(
-      table(
+      results(
         title,
         ['system', ...repairGroups],
         [
@@ -126,7 +201,7 @@ export function formatReport(report: Report): string {
       ),
     );
   out.push(
-    table(
+    results(
       'Coverage and calibration',
       ['system', 'coverage', 'missing outputs', 'ECE (15 bins)', 'Brier', 'n'],
       systems.map((system) => [
@@ -140,7 +215,7 @@ export function formatReport(report: Report): string {
     ),
   );
   out.push(
-    table(
+    results(
       'Cost per paper',
       [
         'system',
@@ -167,7 +242,7 @@ export function formatReport(report: Report): string {
     ),
   );
   out.push(
-    table(
+    results(
       'Agreement and leaks',
       [
         'system',
@@ -175,7 +250,6 @@ export function formatReport(report: Report): string {
         'papers with 2+ runs',
         'identical decisions',
         'mean pairwise kappa',
-        'leak rate',
         'unmatched verdicts',
       ],
       systems.map((system) => [
@@ -184,14 +258,13 @@ export function formatReport(report: Report): string {
         String(system.agreement.papers),
         fmt(system.agreement.identical),
         fmt(system.agreement.kappa),
-        `${fmt(system.leak.rate)} (${system.leak.leaked}/${system.leak.files})`,
         String(system.unmatchedVerdicts),
       ]),
     ),
   );
   if (report.bootstrap)
     out.push(
-      table(
+      results(
         `Paired bootstrap against ${report.reference} (${report.bootstrap.resamples} resamples, seed ${report.bootstrap.seed})`,
         ['system', 'metric', 'difference', '95% low', '95% high', 'papers'],
         report.bootstrap.rows.map((row) => [

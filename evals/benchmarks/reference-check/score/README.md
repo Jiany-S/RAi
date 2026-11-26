@@ -11,7 +11,8 @@ pnpm exec tsx evals/runners/reference-check.ts --gold .tools/reference-check/ben
 ```
 
 Layout: gold at `<gold>/<paperId>/gold/<view>.json` (`v0.json`, `v2.json`);
-verdicts at `<runs>/<system>/<paperId>/<VIEW>/run-<n>.json`. `--split`
+verdicts at `<runs>/<system>/<paperId>/<VIEW>/run-<n>.json`, with optional
+`run-<n>.runlog.json` sidecars in the same directory. `--split`
 defaults to `development`; only gold of papers in that split of
 `corpus.json` is read.
 
@@ -97,10 +98,13 @@ repair accuracy, coverage and agreement.
   items (all kinds) whose flagged decision is the same in every run, and the
   mean over run pairs of Cohen's kappa (items pooled across papers per pair).
   Kappa is n/a when chance agreement is 1. n/a with one run.
-- **Leak rate**: share of verdict files whose `usage.fetchedUrls` contains
-  `arxiv.org/abs/<id>` or `arxiv.org/pdf/<id>` (not followed by a digit), or
-  the bare ID (not preceded by a digit or dot) followed by `v<n>` or the end of
-  the string, ignoring case. Fixture IDs never leak.
+- **Failures and leakage**. The report counts unresolved and skipped verdicts
+  from the outputs. Run logs supply requests by index, unreachable responses
+  by reason, blocked records and requests, over-budget runs, and cache
+  provenance. The leak rate is the share of expected runs with a flagged
+  payload. Sidecar totals and rates read as unknown when any expected run
+  lacks a valid log. Over-budget runs remain in the scores and are ineligible
+  for equal-budget comparison.
 - **Paired bootstrap** (with `--reference`): for each other system and each of
   all-error recall, control false-alarm rate and overall repair accuracy,
   all selected gold papers are resampled with replacement (10,000
@@ -113,10 +117,10 @@ repair accuracy, coverage and agreement.
 
 Headline numbers pool items across every selected gold paper within each
 observed run number, then average the per-run values. The run count is per
-system, based on its valid verdict files. A missing paper output is scored as
+system, based on its valid verdict files and run logs. A missing paper output is scored as
 uncovered and unflagged, with no proposed fixes or known usage. It is listed
 under Issues and counted in the Coverage and calibration table. A system or
-run with no valid verdicts anywhere cannot be inferred from the inputs.
+run with no valid verdict or log anywhere cannot be inferred from the inputs.
 
 Every gold file is checked with `goldManifestSchema` and every verdict file with
 `systemVerdictsSchema`. A file that fails, a verdict file whose system, paper,

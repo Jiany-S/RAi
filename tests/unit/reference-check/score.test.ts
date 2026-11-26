@@ -9,6 +9,11 @@ import {
   writeSanityRuns,
 } from '../../../evals/baselines/reference-check/sanity.js';
 import {
+  RUN_LOG_VERSION,
+  writeRunLog,
+  type RunLog,
+} from '../../../evals/benchmarks/reference-check/run/log.js';
+import {
   goldManifestSchema,
   systemVerdictsSchema,
   type GoldManifest,
@@ -701,6 +706,116 @@ describe('end to end on the fixture papers', () => {
     for (const dir of dirs) await rm(dir, { recursive: true, force: true });
   });
 
+  it('reads run logs, reports unknown without a sidecar and scores over-budget or missing outputs', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'rc-score-runlog-'));
+    dirs.push(root);
+    const goldDir = join(root, 'gold');
+    const runsDir = join(root, 'runs');
+    const paper = { id: 'fixture-runlog', version: 1 };
+    const manifest = goldManifestSchema.parse({
+      ...gold,
+      paper,
+      items: gold.items.filter(
+        ({ id }) => id === 'e1' || id === 'c1' || id === 'c2',
+      ),
+    });
+    const goldPath = join(goldDir, paper.id, 'gold');
+    await mkdir(goldPath, { recursive: true });
+    await writeFile(join(goldPath, 'v2.json'), JSON.stringify(manifest));
+    const output = verdicts(
+      [v('k-e1', 'fabricated'), v('k-c1', 'unresolved'), v('k-c2', 'skipped')],
+      { paper },
+    );
+    const dir = join(runsDir, output.system.name, paper.id, 'V2');
+    await mkdir(dir, { recursive: true });
+    const path = join(dir, 'run-1.json');
+    await writeFile(path, JSON.stringify(output));
+    const options = { goldDir, runsDir, view: 'V2' } as const;
+    const absent = await scoreReferenceCheck(options);
+    expect(absent.systems[0]).toMatchObject({
+      cache: null,
+      failures: {
+        unresolved: 1,
+        skipped: 1,
+        requests: null,
+        unreachable: null,
+        blocked: null,
+        overBudget: null,
+        equalBudgetEligible: null,
+      },
+      leak: { rate: null, leaked: null },
+    });
+    const absentText = formatReport(absent);
+    expect(absentText).toContain(
+      'cache mode unknown, snapshot unknown, capture window unknown',
+    );
+    expect(absentText).toContain('| 1 | 1 | unknown | unknown |');
+    expect(absentText).toContain('| unknown | unknown | unknown | unknown |');
+
+    const log: RunLog = {
+      schemaVersion: RUN_LOG_VERSION,
+      system: output.system,
+      paper,
+      run: 1,
+      cacheMode: 'replay',
+      snapshotHash: 'a'.repeat(64),
+      captureWindow: {
+        earliest: '2026-11-26T10:00:00.000Z',
+        latest: '2026-11-26T10:01:00.000Z',
+      },
+      requests: {
+        crossref: 0,
+        openalex: 0,
+        'semantic-scholar': 0,
+        arxiv: 0,
+        dblp: 0,
+      },
+      unreachable: { budget: 1, 'not-in-snapshot': 2 },
+      blocked: 3,
+      leakFlags: ['content-fingerprint'],
+      overBudget: true,
+    };
+    await writeRunLog(path, log);
+    const logged = await scoreReferenceCheck(options);
+    expect(logged.issues).toEqual([]);
+    expect(logged.systems[0]).toMatchObject({
+      metrics: { coverage: 1 / 3, recall: { E1: { right: 1 } } },
+      missingOutputs: 0,
+      failures: {
+        unreachable: {
+          budget: 1,
+          'not-in-snapshot': 2,
+          blocked: 0,
+          upstream: 0,
+        },
+        blocked: 3,
+        overBudget: 1,
+        equalBudgetEligible: false,
+      },
+      leak: { rate: 1, leaked: 1, files: 1 },
+    });
+    const text = formatReport(logged);
+    expect(text).toContain(
+      'budget=1, not-in-snapshot=2, blocked=0, upstream=0',
+    );
+    expect(text).toContain(
+      `cache mode replay, snapshot ${log.snapshotHash}, capture window 2026-11-26T10:00:00.000Z to 2026-11-26T10:01:00.000Z`,
+    );
+
+    await rm(path);
+    const missing = await scoreReferenceCheck(options);
+    expect(missing.systems[0]).toMatchObject({
+      metrics: { coverage: 0, recall: { E1: { right: 0 } } },
+      missingOutputs: 1,
+      failures: { blocked: 3, overBudget: 1 },
+    });
+    expect(missing.issues).toEqual([
+      expect.objectContaining({
+        problem: expect.stringContaining('missing verdict output'),
+      }),
+    ]);
+  });
+
   it('matches the split-key command and key but rejects a second same-line occurrence', async () => {
     const root = await mkdtemp(join(tmpdir(), 'rc-score-e3-'));
     dirs.push(root);
@@ -956,7 +1071,7 @@ describe('end to end on the fixture papers', () => {
     expect(by.random!.agreement.papers).toBe(2);
     for (const system of report.systems) {
       expect(system.metrics.coverage).toBe(1);
-      expect(system.leak.rate).toBe(0);
+      expect(system.leak.rate).toBeNull();
     }
     expect(by.oracle!.metrics.calibration).toEqual({ ece: 0, brier: 0, n: 16 });
     const text = formatReport(report);

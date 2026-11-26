@@ -4,6 +4,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { locate, type Citation } from '../../src/references/latex/index.js';
 import { readSources } from '../benchmarks/reference-check/inject/cli.js';
 import {
+  runLogSchema,
+  type RunLog,
+} from '../benchmarks/reference-check/run/log.js';
+import {
   goldManifestSchema,
   paperIdSchema,
   splitSchema,
@@ -25,6 +29,7 @@ import {
 //
 // Gold:  <gold>/<paperId>/gold/<view>.json      (view lower-case: v0, v2)
 // Runs:  <runs>/<system>/<paperId>/<VIEW>/run-<n>.json
+// Logs:  <runs>/<system>/<paperId>/<VIEW>/run-<n>.runlog.json
 
 type View = GoldManifest['view'];
 type Split = 'development' | 'validation' | 'held-out';
@@ -180,8 +185,9 @@ async function loadRuns(
   golds: ReadonlyMap<string, GoldManifest>,
   splits: Map<string, Split> | null,
   issues: Issue[],
-): Promise<SystemVerdicts[]> {
+) {
   const runs: SystemVerdicts[] = [];
+  const runLogs: RunLog[] = [];
   for (const system of await subdirectories(options.runsDir))
     for (const paper of await subdirectories(join(options.runsDir, system))) {
       const views = await subdirectories(join(options.runsDir, system, paper));
@@ -202,7 +208,10 @@ async function loadRuns(
         });
         continue;
       }
-      for (const name of await files(dir)) {
+      const names = await files(dir);
+      const byRun = new Map<number, SystemVerdicts>();
+      for (const name of names) {
+        if (/^run-[1-9][0-9]*\.runlog\.json$/.test(name)) continue;
         const path = join(dir, name);
         const match = /^run-([1-9][0-9]*)\.json$/.exec(name);
         if (!match) {
@@ -252,9 +261,47 @@ async function loadRuns(
           continue;
         }
         runs.push(run);
+        byRun.set(run.run, run);
+      }
+      for (const name of names) {
+        const match = /^run-([1-9][0-9]*)\.runlog\.json$/.exec(name);
+        if (!match) continue;
+        const path = join(dir, name);
+        try {
+          const parsed = runLogSchema.safeParse(await readJson(path));
+          if (!parsed.success) {
+            issues.push({
+              file: show(path),
+              problem: `invalid run log: ${zodProblem(parsed.error)}; telemetry unknown`,
+            });
+            continue;
+          }
+          const log = parsed.data;
+          const verdict = byRun.get(log.run);
+          if (
+            log.system.name !== system ||
+            log.paper.id !== paper ||
+            log.paper.version !== gold.paper.version ||
+            log.run !== Number(match[1]) ||
+            (verdict && log.system.version !== verdict.system.version)
+          ) {
+            issues.push({
+              file: show(path),
+              problem:
+                'run log identity does not match the path or verdict; telemetry unknown',
+            });
+            continue;
+          }
+          runLogs.push(log);
+        } catch (error) {
+          issues.push({
+            file: show(path),
+            problem: `run log not readable JSON (${(error as Error).message.split('\n')[0]}); telemetry unknown`,
+          });
+        }
       }
     }
-  return runs;
+  return { runs, runLogs };
 }
 
 export async function scoreReferenceCheck(
@@ -264,7 +311,7 @@ export async function scoreReferenceCheck(
   const splits = options.split ? await corpusSplits(options.corpusFile) : null;
   const golds = await loadGold(options, splits, issues);
   const citationsByPaper = await loadCitations(options, golds, issues);
-  const runs = await loadRuns(
+  const { runs, runLogs } = await loadRuns(
     options,
     new Map(golds.map((gold) => [gold.paper.id, gold])),
     splits,
@@ -276,6 +323,7 @@ export async function scoreReferenceCheck(
     golds,
     citationsByPaper,
     runs,
+    runLogs,
     reference: options.reference ?? null,
     ...(options.seed !== undefined ? { seed: options.seed } : {}),
     ...(options.resamples !== undefined
