@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { systemVerdictsSchema } from '../schema.js';
+import { LEGACY_BUDGET_PROFILE_ID } from './budget.js';
+import { BUDGET_PROFILE_ID } from './systems.js';
 import {
   captureWindowSchema,
   sha256Schema,
@@ -23,6 +25,9 @@ const fields = {
   leakFlags: z.array(z.literal('content-fingerprint')),
   budgetExhausted: z.boolean(),
   overBudget: z.boolean(),
+  budgetProfile: z
+    .enum([BUDGET_PROFILE_ID, LEGACY_BUDGET_PROFILE_ID])
+    .optional(),
   openAlexAuthenticated: z.boolean().optional(),
 };
 
@@ -56,7 +61,11 @@ export async function writeRunLog(outputPath: string, log: RunLog) {
   const temporary = `${path}.${randomUUID()}.tmp`;
   const text =
     JSON.stringify(
-      runLogSchema.parse({ openAlexAuthenticated: false, ...log }),
+      runLogSchema.parse({
+        openAlexAuthenticated: false,
+        budgetProfile: BUDGET_PROFILE_ID,
+        ...log,
+      }),
       null,
       2,
     ) + '\n';

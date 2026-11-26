@@ -1,5 +1,5 @@
 import type { Citation } from '../../../../src/references/latex/index.js';
-import { budgetProfile } from '../run/budget.js';
+import { LEGACY_BUDGET_PROFILE_ID, usageExceedsBudget } from '../run/budget.js';
 import type { RunIdentity, RunLog } from '../run/log.js';
 import {
   chooseOperatingThresholds,
@@ -96,22 +96,6 @@ type CacheProvenance = Pick<
 >;
 
 const runKey = ({ paper, run }: RunIdentity) => `${paper.id}:${run}`;
-
-function exceedsBudget({
-  seconds,
-  usd,
-  inputTokens,
-  cachedInputTokens,
-  outputTokens,
-}: SystemVerdicts['usage']) {
-  return (
-    seconds > budgetProfile.seconds ||
-    (usd ?? 0) > budgetProfile.usd ||
-    [inputTokens, cachedInputTokens, outputTokens].some(
-      (tokens) => (tokens ?? 0) > budgetProfile.tokens,
-    )
-  );
-}
 
 export const headlineMetrics = [
   'all-error recall',
@@ -503,9 +487,18 @@ function summariseSystem(
           .length,
       0,
     );
+  const logsByRun = new Map(system.logs.map((log) => [runKey(log), log]));
   const overBudget = new Set([
     ...system.logs.filter((log) => log.overBudget).map(runKey),
-    ...system.files.filter((file) => exceedsBudget(file.usage)).map(runKey),
+    ...system.files
+      .filter((file) => {
+        const log = logsByRun.get(runKey(file));
+        const profile = log
+          ? (log.budgetProfile ?? LEGACY_BUDGET_PROFILE_ID)
+          : undefined;
+        return usageExceedsBudget(file.usage, profile);
+      })
+      .map(runKey),
   ]).size;
   const requests: RunLog['requests'] = {
     crossref: 0,

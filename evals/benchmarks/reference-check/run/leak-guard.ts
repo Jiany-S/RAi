@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { normalizeText } from '../inject/metadata.js';
-import { createPaperBudget, type PaperBudget } from './budget.js';
+import {
+  budgetProfile,
+  createPaperBudget,
+  type PaperBudget,
+} from './budget.js';
 import { sha256Schema, type CaptureCache, type ReplayCache } from './cache.js';
 import { RUN_LOG_VERSION, type RunIdentity, type RunLog } from './log.js';
 import {
@@ -383,6 +387,7 @@ export function createGuardedResolver({
         leakFlags: [...leakFlags],
         budgetExhausted: budget.budgetExhausted || (outages.budget ?? 0) > 0,
         overBudget: budget.overBudget,
+        budgetProfile: budgetProfile.id,
         openAlexAuthenticated:
           cache.mode === 'cold'
             ? openAlexAuthenticated

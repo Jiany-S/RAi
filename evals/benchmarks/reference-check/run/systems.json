@@ -3,7 +3,7 @@
     "name": "lookup-abstain",
     "version": "1",
     "scoreType": "none",
-    "budgetProfile": "evaluations/reference-check-budget@1",
+    "budgetProfile": "evaluations/reference-check-budget@2",
     "cacheMode": "cold",
     "outputs": ["verdicts"]
   },
@@ -11,7 +11,7 @@
     "name": "lookup-naive",
     "version": "1 (naive: treats lookup failure as fabrication; 0.9 is arbitrary)",
     "scoreType": "none",
-    "budgetProfile": "evaluations/reference-check-budget@1",
+    "budgetProfile": "evaluations/reference-check-budget@2",
     "cacheMode": "cold",
     "outputs": ["verdicts"]
   },
@@ -19,7 +19,7 @@
     "name": "bm25-topical",
     "version": "1",
     "scoreType": "score",
-    "budgetProfile": "evaluations/reference-check-budget@1",
+    "budgetProfile": "evaluations/reference-check-budget@2",
     "cacheMode": "cold",
     "outputs": ["verdicts"]
   },
@@ -27,7 +27,7 @@
     "name": "cocitation",
     "version": "1",
     "scoreType": "score",
-    "budgetProfile": "evaluations/reference-check-budget@1",
+    "budgetProfile": "evaluations/reference-check-budget@2",
     "cacheMode": "cold",
     "outputs": ["additions"]
   },
@@ -35,7 +35,7 @@
     "name": "popular",
     "version": "1",
     "scoreType": "score",
-    "budgetProfile": "evaluations/reference-check-budget@1",
+    "budgetProfile": "evaluations/reference-check-budget@2",
     "cacheMode": "cold",
     "outputs": ["additions"]
   },
@@ -43,7 +43,7 @@
     "name": "uncited-claim",
     "version": "1",
     "scoreType": "score",
-    "budgetProfile": "evaluations/reference-check-budget@1",
+    "budgetProfile": "evaluations/reference-check-budget@2",
     "cacheMode": "cold",
     "outputs": ["additions"]
   }

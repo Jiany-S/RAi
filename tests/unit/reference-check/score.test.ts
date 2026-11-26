@@ -521,13 +521,14 @@ describe('repair accuracy', () => {
 describe('cost, leaks and agreement', () => {
   it('counts a run over budget for its reported usage and counts each offending run once', () => {
     const runs = [
-      verdicts([], { run: 1, use: usage({ seconds: 600.01 }) }),
+      verdicts([], { run: 1, use: usage({ seconds: 3600.01 }) }),
       verdicts([], { run: 2, use: usage({ usd: 0.01 }) }),
       verdicts([], { run: 3, use: usage({ inputTokens: 1 }) }),
-      verdicts([], { run: 4, use: usage({ seconds: 600 }) }),
+      verdicts([], { run: 4, use: usage({ seconds: 3600 }) }),
     ];
     const runLogs: RunLog[] = runs.map(({ system, paper, run }) => ({
       schemaVersion: RUN_LOG_VERSION,
+      budgetProfile: 'evaluations/reference-check-budget@2',
       system,
       paper,
       run,
@@ -1072,7 +1073,7 @@ describe('end to end on the fixture papers', () => {
           version: '1',
           scoreType: 'probability',
           commit: 'a'.repeat(40),
-          budgetProfile: 'evaluations/reference-check-budget@1',
+          budgetProfile: 'evaluations/reference-check-budget@2',
           cacheMode: 'replay',
           outputs: ['verdicts'],
         },

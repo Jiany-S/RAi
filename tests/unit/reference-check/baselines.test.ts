@@ -86,7 +86,7 @@ const found = (
 };
 
 describe('EV-07 lookup and snapshot regressions', () => {
-  it('leaves the same OpenAlex retry allowance when ranking candidates', async () => {
+  it('respects the candidate limit with batched OpenAlex seeds', async () => {
     const entries = Array.from({ length: 43 }, (_, index) => ({
       ...alpha,
       doi: '10.1234/seed-' + index,
@@ -123,8 +123,8 @@ describe('EV-07 lookup and snapshot regressions', () => {
         },
       };
     });
-    expect(candidates).toHaveLength(82);
-    expect(requests).toBe(83);
+    expect(candidates).toHaveLength(100);
+    expect(requests).toBe(101);
   });
   it.each([{ year: undefined }, { venue: '' }, { authors: [] }])(
     'compares only populated reference metadata (%j)',

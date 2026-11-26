@@ -3,7 +3,7 @@ import type { Additions } from '../additions/schema.js';
 import { normalizeText } from '../inject/metadata.js';
 import { maskModeSchema, type MaskGold } from '../mask/schema.js';
 import { compactWithOffsets } from '../mask/select.js';
-import { budgetProfile } from '../run/budget.js';
+import { LEGACY_BUDGET_PROFILE_ID, usageExceedsBudget } from '../run/budget.js';
 import type { RunLog } from '../run/log.js';
 import { resolverIndexes, unreachableReasons } from '../run/types.js';
 import {
@@ -376,14 +376,10 @@ function telemetry(runs: readonly ScoredRun[]) {
   const over = runs.filter(({ run, log }) => {
     const usage = run?.usage;
     if (log?.overBudget) return true;
-    return (
-      usage &&
-      (usage.seconds > budgetProfile.seconds ||
-        (usage.usd ?? 0) > budgetProfile.usd ||
-        [usage.inputTokens, usage.cachedInputTokens, usage.outputTokens].some(
-          (tokens) => (tokens ?? 0) > budgetProfile.tokens,
-        ))
-    );
+    const profile = log
+      ? (log.budgetProfile ?? LEGACY_BUDGET_PROFILE_ID)
+      : undefined;
+    return usage && usageExceedsBudget(usage, profile);
   }).length;
   const leaks = logs.filter(({ leakFlags }) => leakFlags.length > 0).length;
   return {

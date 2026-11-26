@@ -182,9 +182,15 @@ The scorer reads the run registry from `<runs>/systems.json`, or from
 `--registry <path>` when supplied. `--thresholds <path>` loads a previously
 selected operating point. Threshold selection refuses held-out input.
 
+New runs record `evaluations/reference-check-budget@2` in the sidecar.
+This profile allows 600 requests per index and 1,500 per paper, with one
+request in flight per index, zero tokens, USD 0 and a 3,600-second deadline.
+Legacy sidecars use profile @1, including those written before the profile
+field was added.
+
 Both scorer tracks require `--freeze <path>` and matching registry and
 threshold files before held-out access. `writeFreeze` in `run/freeze.ts`
-hashes the registry bytes, validation thresholds, budget profile, code commit
+hashes the registry bytes, validation thresholds, budget profile @2, code commit
 identifiers and any system prompts. `--prompts <path>` accepts an optional
 JSON object mapping system names to prompt paths.
 

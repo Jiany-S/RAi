@@ -69,7 +69,7 @@ const found = (payload: JsonValue): ResolverResponse => ({
 const notFound = (): ResolverResponse => ({ status: 'not-found' });
 
 describe('paper budget', () => {
-  it('refuses request 151 at an index and counts it as a budget outage', async () => {
+  it('refuses request 601 at an index and counts it as a budget outage', async () => {
     const resolver = vi.fn(() => Promise.resolve(notFound()));
     const harness = createGuardedResolver({
       deny,
@@ -77,19 +77,19 @@ describe('paper budget', () => {
       resolver,
     });
     const results = await Promise.all(
-      Array.from({ length: 151 }, (_, n) =>
+      Array.from({ length: 601 }, (_, n) =>
         harness.resolve(query('crossref', n)),
       ),
     );
-    expect(results.slice(0, 150)).toEqual(
-      Array.from({ length: 150 }, notFound),
+    expect(results.slice(0, 600)).toEqual(
+      Array.from({ length: 600 }, notFound),
     );
-    expect(results[150]).toEqual({ status: 'unreachable', reason: 'budget' });
-    expect(resolver).toHaveBeenCalledTimes(150);
+    expect(results[600]).toEqual({ status: 'unreachable', reason: 'budget' });
+    expect(resolver).toHaveBeenCalledTimes(600);
     harness.finish();
     const log = harness.runLog(identity);
     expect(log).toMatchObject({
-      requests: { crossref: 150, openalex: 0 },
+      requests: { crossref: 600, openalex: 0 },
       unreachable: { budget: 1 },
       budgetExhausted: true,
       overBudget: false,
@@ -128,35 +128,35 @@ describe('paper budget', () => {
     );
   });
 
-  it('serves 150 of 200 replay requests under the same budget', async () => {
+  it('serves 600 of 650 replay requests under the same budget', async () => {
     const capture = createCaptureCache();
     capture.capture(query(), notFound());
     const replay = createReplayCache(capture.snapshot());
     const lookup = vi.spyOn(replay, 'replay');
     const harness = createGuardedResolver({ deny, cache: replay });
     const responses = await Promise.all(
-      Array.from({ length: 200 }, () => harness.resolve(query())),
+      Array.from({ length: 650 }, () => harness.resolve(query())),
     );
-    expect(responses.slice(0, 150)).toEqual(
-      Array.from({ length: 150 }, notFound),
+    expect(responses.slice(0, 600)).toEqual(
+      Array.from({ length: 600 }, notFound),
     );
-    expect(responses.slice(150)).toEqual(
+    expect(responses.slice(600)).toEqual(
       Array.from({ length: 50 }, () => ({
         status: 'unreachable',
         reason: 'budget',
       })),
     );
-    expect(lookup).toHaveBeenCalledTimes(150);
+    expect(lookup).toHaveBeenCalledTimes(600);
     harness.finish();
     expect(harness.runLog(identity)).toMatchObject({
-      requests: { crossref: 150 },
+      requests: { crossref: 600 },
       unreachable: { budget: 50 },
       budgetExhausted: true,
       overBudget: false,
     });
   });
 
-  it('requires finish and preserves a compliant finish at 10 seconds through a log read at 700 seconds', async () => {
+  it('requires finish and preserves a compliant finish at 10 seconds through a log read at 3,700 seconds', async () => {
     let now = 0;
     const harness = createGuardedResolver({
       deny,
@@ -171,7 +171,7 @@ describe('paper budget', () => {
       overBudget: false,
       budgetExhausted: false,
     });
-    now = 700_000;
+    now = 3_700_000;
     harness.finish();
     expect(harness.runLog(identity)).toEqual(initial);
     await expect(harness.resolve(query())).rejects.toThrow(
@@ -179,19 +179,19 @@ describe('paper budget', () => {
     );
   });
 
-  it('enforces 400 total requests across indexes and denies token or USD use', async () => {
+  it('enforces 1,500 total requests across indexes and denies token or USD use', async () => {
     const budget = createPaperBudget();
     const resolver = vi.fn(() => Promise.resolve(notFound()));
     const indexes = budgetProfile.indexes;
     const results = await Promise.all(
-      Array.from({ length: 401 }, (_, n) =>
+      Array.from({ length: 1501 }, (_, n) =>
         budget.request(query(indexes[n % indexes.length]!, n), resolver),
       ),
     );
     expect(
       results.filter((response) => response.status === 'unreachable'),
     ).toEqual([{ status: 'unreachable', reason: 'budget' }]);
-    expect(resolver).toHaveBeenCalledTimes(400);
+    expect(resolver).toHaveBeenCalledTimes(1500);
     expect(budget.allowModelUse(0, 0)).toBe(true);
     expect(budget.allowModelUse(1, 0)).toBe(false);
     expect(budget.allowModelUse(0, 0.01)).toBe(false);
@@ -221,7 +221,7 @@ describe('paper budget', () => {
     expect(resolver).toHaveBeenCalledTimes(3);
   });
 
-  it('aborts an in-flight request at the 600-second deadline', async () => {
+  it('aborts an in-flight request at the 3,600-second deadline', async () => {
     vi.useFakeTimers();
     try {
       const budget = createPaperBudget(Date.now);
@@ -231,7 +231,7 @@ describe('paper budget', () => {
         return new Promise<ResolverResponse>(() => {});
       });
       const response = budget.request(query(), resolver);
-      await vi.advanceTimersByTimeAsync(600_000);
+      await vi.advanceTimersByTimeAsync(3_600_000);
       expect(await response).toEqual({
         status: 'unreachable',
         reason: 'budget',
@@ -589,6 +589,19 @@ describe('run log and view isolation', () => {
   });
   harness.finish();
   const log = harness.runLog(identity);
+
+  it('records profile @2 and reads both explicit and unlabelled legacy logs', () => {
+    expect(log.budgetProfile).toBe('evaluations/reference-check-budget@2');
+    expect(
+      runLogSchema.parse({
+        ...log,
+        budgetProfile: 'evaluations/reference-check-budget@1',
+      }).budgetProfile,
+    ).toBe('evaluations/reference-check-budget@1');
+    const unlabelled = { ...log };
+    delete unlabelled.budgetProfile;
+    expect(runLogSchema.parse(unlabelled).budgetProfile).toBeUndefined();
+  });
 
   it('rejects a negative sidecar count', () => {
     const result = runLogSchema.safeParse({ ...log, blocked: -1 });

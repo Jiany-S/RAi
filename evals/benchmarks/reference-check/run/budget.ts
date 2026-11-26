@@ -10,13 +10,39 @@ import {
 export const budgetProfile = {
   id: BUDGET_PROFILE_ID,
   indexes: resolverIndexes,
-  requestsPerPaper: 400,
-  requestsPerIndex: 150,
+  requestsPerPaper: 1500,
+  requestsPerIndex: 600,
   inFlightPerIndex: 1,
   tokens: 0,
   usd: 0,
-  seconds: 600,
+  seconds: 3600,
 } as const;
+
+export const LEGACY_BUDGET_PROFILE_ID = 'evaluations/reference-check-budget@1';
+export type BudgetProfileId =
+  typeof BUDGET_PROFILE_ID | typeof LEGACY_BUDGET_PROFILE_ID;
+
+/** Attribute usage from legacy artifacts to their original deadline. */
+export function usageExceedsBudget(
+  usage: {
+    seconds: number;
+    usd: number | null;
+    inputTokens: number | null;
+    cachedInputTokens: number | null;
+    outputTokens: number | null;
+  },
+  profile: BudgetProfileId = BUDGET_PROFILE_ID,
+) {
+  const seconds =
+    profile === LEGACY_BUDGET_PROFILE_ID ? 600 : budgetProfile.seconds;
+  return (
+    usage.seconds > seconds ||
+    (usage.usd ?? 0) > budgetProfile.usd ||
+    [usage.inputTokens, usage.cachedInputTokens, usage.outputTokens].some(
+      (tokens) => (tokens ?? 0) > budgetProfile.tokens,
+    )
+  );
+}
 
 export function createPaperBudget(now = () => performance.now()) {
   const deadline = now() + budgetProfile.seconds * 1000;

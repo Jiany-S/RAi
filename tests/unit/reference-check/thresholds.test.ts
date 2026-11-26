@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { budgetProfile } from '../../../evals/benchmarks/reference-check/run/budget.js';
 import {
   verifyFreeze,
   writeFreeze,
@@ -255,7 +257,7 @@ describe('EV-09 operating thresholds and freeze', () => {
           version: '1',
           scoreType: 'probability',
           commit: 'a'.repeat(40),
-          budgetProfile: 'evaluations/reference-check-budget@1',
+          budgetProfile: 'evaluations/reference-check-budget@2',
           cacheMode: 'replay',
           outputs: ['verdicts'],
         },
@@ -264,6 +266,11 @@ describe('EV-09 operating thresholds and freeze', () => {
       await writeThresholds(thresholds, choose(paper(0.9, 0.6)));
       await writeFile(prompt, 'Fixture prompt');
       const frozen = await writeFreeze(path, inputs);
+      expect(frozen.budget).toBe(
+        createHash('sha256')
+          .update(JSON.stringify(budgetProfile))
+          .digest('hex'),
+      );
       expect((await verifyFreeze(path, inputs)).sha256).toBe(frozen.sha256);
       expect(frozen.systems[0]).toMatchObject({
         codeSha256: expect.stringMatching(/^[a-f0-9]{64}$/),

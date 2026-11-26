@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { systemVerdictsSchema } from '../schema.js';
 
-export const BUDGET_PROFILE_ID = 'evaluations/reference-check-budget@1';
+export const BUDGET_PROFILE_ID = 'evaluations/reference-check-budget@2';
 
 /**
  * A registered system and the settings used by its evaluated runs.
