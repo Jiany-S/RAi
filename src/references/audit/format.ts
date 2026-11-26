@@ -1,5 +1,5 @@
 import { addEntry, parse, write } from '../bibtex/index.js';
-import { referenceFromBibtex, normalizeText } from '../match/index.js';
+import { referenceFromBibtex, matchRecord } from '../match/index.js';
 import type { Draft, Gap } from './scan.js';
 import { draftRevision, openDraft } from './scan.js';
 import type { SourceEvidence } from './evidence.js';
@@ -10,8 +10,10 @@ export interface ConfirmedTemplate {
   citationCommand: 'cite' | 'citep' | 'parencite' | 'autocite';
   punctuation: 'before' | 'after';
   bibliography?: string;
-  /** Required by the confirmed venue for this source type. */
+  /** Common metadata required by the confirmed venue. */
   required: readonly ('authors' | 'year' | 'venue')[];
+  /** Extra BibTeX fields required by the venue, keyed by entry type. */
+  requiredBibFields?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface CitationEdit {
@@ -103,6 +105,7 @@ export function formatCitation(
   if (
     gap.kind === 'possible-omission' ||
     gap.kind === 'partial-claim' ||
+    gap.kind === 'missing-credit' ||
     evidence.role === 'secondary-report' ||
     (gap.kind === 'original-attribution' && evidence.role !== 'original-result')
   )
@@ -164,11 +167,15 @@ export function formatCitation(
       if (
         sharedId &&
         (entryIds.some((id) => !ids.includes(id)) ||
-          (reference.title &&
-            normalizeText(reference.title) !== normalizeText(record.title)))
+          matchRecord(reference, record).classification !== 'match')
       )
         return review('conflicting-bibliography-record');
-      if (sharedId) existing.push(entry.key);
+      if (sharedId) {
+        const fields = template.requiredBibFields?.[entry.type] ?? [];
+        if (fields.some((name) => !entry.fields.some((f) => f.name === name)))
+          return review('template-required-metadata');
+        existing.push(entry.key);
+      }
     }
   }
   if (existing.length > 1) return review('ambiguous-bibliography');
@@ -227,6 +234,16 @@ export function formatCitation(
       '@' + type + '{' + key + ',\n  ' + fields.join(',\n  ') + '\n}',
     );
     if (!added.ok) return review('unrenderable-record');
+    const fieldsRequired = template.requiredBibFields?.[type] ?? [];
+    const addedEntry = added.document.entries.find(
+      (entry) => entry.key === key,
+    )!;
+    if (
+      fieldsRequired.some(
+        (name) => !addedEntry.fields.some((field) => field.name === name),
+      )
+    )
+      return review('template-required-metadata');
     const rendered = write(added.document);
     if (!rendered.startsWith(old))
       return review('unexpected-bibliography-edit');

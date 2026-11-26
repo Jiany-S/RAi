@@ -45,7 +45,8 @@ hash. Pass it with every tool call. There is no shared deployment or account
 authorization in this module.
 
 1. `scan_citation_gaps({ revision })` classifies claims using paragraph context and
-   in-text citation links. Exact string matches bind findings to draft spans. It
+   in-text citation links, with bounded excerpts from neighboring paragraphs and
+   short bibliography labels. Exact string matches bind findings to draft spans. It
    reports partial coverage on unsupported syntax warnings, bounds, invalid model
    output and failed or stopped calls. A scan uses up to 500 assessed paragraphs.
 2. `find_source_evidence({ revision, claimId, searchTerms? })` verifies candidates
@@ -59,15 +60,18 @@ authorization in this module.
    source edits against the trusted venue settings. It uses the template's LaTeX
    command and punctuation placement, not hard-coded display numbers. A supported
    claim and verified identifier are required. Complex insertion points, unknown
-   entry types and incomplete required fields go to review. The initial formatter
-   handles plain sentence-end anchors. It will not rewrite a compound claim,
+   entry types and incomplete required fields go to review. The host can require
+   type-specific fields such as journal volume and pages for both reused and new
+   entries. The initial formatter handles plain sentence-end anchors. It will not rewrite a compound claim,
    decide permissions or change the source files.
 
 The host records rejections through `rejectSuggestion`. After the researcher
 accepts and applies a preview, the host passes the new snapshot to `updateDraft`
 and calls the scan for that revision. Previous evidence IDs are stale. The scan
 reports new, remaining and resolved findings and conservatively keeps unchecked
-or ambiguous findings open. Rejections are scoped to unchanged claim context and
+or ambiguous findings open across revisions. It reports a previous finding as
+resolved only after an assessed paragraph gains a citation and the scan no longer
+flags the claim. Rejections are scoped to unchanged claim context and
 source evidence for this review session.
 
 Passages are supplied by the authorized host and bound to a DOI or a versioned
@@ -88,3 +92,23 @@ reviewer time and decisions on an approved real draft. Offline tests exercise th
 engineering behavior with synthetic replies and recorded-shaped records. Real
 quality scoring, the confirmed venue and the approved real-draft pilot require the
 team's evaluation choices and evidence.
+
+Run the engineering smoke test with the repo's pinned Node and pnpm versions:
+
+```sh
+pnpm exec vitest run --project unit tests/unit/reference-check/citation-audit.test.ts
+```
+
+The smoke test uses an in-memory MCP connection and synthetic model and resolver
+responses. It checks tool discovery, one coordinated citation insertion, rejection
+and rescan behavior, and an indirect citation. It needs no provider credentials.
+
+For each development example, record the paper and revision, exact claim location,
+gap type or control label, accepted source versions, and passage or locator that
+supports the wording. For a masked example, record the removed source separately
+from other acceptable sources. For natural gaps, record why attribution is needed
+and document disagreements before freezing the cases. Keep draft text and hidden
+answers outside Git. Score detection over claims, support over inspected suggestions,
+and formatting over eligible verified records. Report abstentions and access
+failures alongside the score denominators. Match the experiment configurations on
+draft revisions and record the model, venue, sources enabled and run budget.

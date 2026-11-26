@@ -296,6 +296,48 @@ describe('citation audit', () => {
       role: 'original-result',
       passage: { locator: 'Page 4', text: claim },
     });
+    expect(second.candidates[1]!.limitations).not.toContain(
+      'original-source-unverified',
+    );
+  });
+
+  it('holds conflicting publication metadata for review even when one index matches', async () => {
+    const { deps } = harness();
+    const gap = (await scanCitationGaps(draft, deps.model, signal))
+      .findings[0]!;
+    const outcome = await findSourceEvidence(
+      draft,
+      gap,
+      {
+        ...deps,
+        resolution: {
+          ...deps.resolution,
+          resolvers: {
+            ...deps.resolution.resolvers,
+            openalex: {
+              async lookupById() {
+                return {
+                  status: 'found',
+                  records: [{ ...record, year: 2025 }],
+                };
+              },
+              async lookupByEntry() {
+                return { status: 'not-found' };
+              },
+            },
+          },
+        },
+      },
+      signal,
+    );
+    expect(outcome.candidates[0]).toMatchObject({
+      identity: 'ambiguous',
+      support: 'not-assessed',
+      limitations: ['conflicting-metadata'],
+    });
+    expect(
+      formatCitation(draft, gap, outcome.candidates[0]!, template).status,
+    ).toBe('review-needed');
   });
 
   it('keeps invented quotes unassessed and rejects an invented draft span', async () => {
@@ -402,6 +444,110 @@ describe('citation audit', () => {
     });
   });
 
+  it('keeps an unclosed finding through a partial scan and a later unrelated edit', async () => {
+    const { deps } = harness();
+    let mode: 'normal' | 'partial' | 'empty' = 'normal';
+    const model = deps.model;
+    const session = createCitationAuditServer({
+      draft,
+      dependencies: {
+        ...deps,
+        model: {
+          async complete(request) {
+            if (mode === 'partial') return { status: 'budget-exhausted' };
+            if (mode === 'empty') return complete({ findings: [] });
+            return model.complete(request);
+          },
+        },
+      },
+    });
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'rescan-test', version: '1.0.0' });
+    await session.server.connect(st);
+    await client.connect(ct);
+    try {
+      async function scan(revision: string) {
+        return (
+          await client.callTool({
+            name: 'scan_citation_gaps',
+            arguments: { revision },
+          })
+        ).structuredContent;
+      }
+      expect(await scan(session.revision)).toMatchObject({
+        status: 'complete',
+        findings: [{ claim }],
+      });
+      for (const [phase, status] of [
+        ['partial', 'partial'],
+        ['empty', 'complete'],
+      ] as const) {
+        mode = phase;
+        const revision = session.updateDraft({
+          sources: { ...draft.sources, 'unrelated.tex': phase },
+        });
+        expect(await scan(revision)).toMatchObject({
+          status,
+          changes: { remaining: [{ claim }], resolved: [] },
+        });
+      }
+    } finally {
+      await client.close();
+      await session.server.close();
+    }
+  });
+
+  it('provides bounded neighboring citation context without accepting a neighbor as the target claim', async () => {
+    const prefix = 'Related work shows the effect \\cite{latency}.';
+    const document = {
+      sources: {
+        ...draft.sources,
+        'body.tex': prefix + '\n\n' + claim + '.',
+        'refs.bib':
+          '@article{latency, title={Latency of a synthetic method}, author={Alice Reed}, year={2020}}',
+      },
+    };
+    let sawContext = false;
+    const scan = await scanCitationGaps(
+      document,
+      {
+        async complete(request) {
+          const data = JSON.parse(request.messages[0]!.content);
+          if (data.paragraph === claim + '.') {
+            expect(data.context).toMatchObject({
+              before: prefix,
+              references: [
+                {
+                  key: 'latency',
+                  metadata: { title: record.title, year: 2020 },
+                },
+              ],
+            });
+            sawContext = true;
+            return complete({
+              findings: [
+                {
+                  claim: prefix,
+                  kind: 'uncited-claim',
+                  reason: 'Test',
+                  ambiguous: false,
+                },
+              ],
+            });
+          }
+          return complete({ findings: [] });
+        },
+      },
+      signal,
+    );
+    expect(sawContext).toBe(true);
+    expect(scan).toMatchObject({
+      status: 'partial',
+      findings: [],
+      limitations: ['body.tex: unbound-claim'],
+    });
+  });
+
   it('reuses an existing entry but withholds previews when only part of the wording is supported', async () => {
     const { deps } = harness();
     const document = {
@@ -419,6 +565,15 @@ describe('citation audit', () => {
     expect(preview).toMatchObject({ status: 'proposed', key: 'latency' });
     if (preview.status !== 'proposed') throw new Error(preview.reason);
     expect(preview.edits.map((edit) => edit.file)).toEqual(['body.tex']);
+    expect(
+      formatCitation(document, gap, evidence, {
+        ...template,
+        requiredBibFields: { article: ['volume', 'pages'] },
+      }),
+    ).toMatchObject({
+      status: 'review-needed',
+      reason: 'template-required-metadata',
+    });
     expect(
       formatCitation(
         document,

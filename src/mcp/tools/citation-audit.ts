@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { Draft, Scan } from '../../references/audit/scan.js';
+import type { Draft, Gap, Scan } from '../../references/audit/scan.js';
 import {
   compareScans,
   draftRevision,
@@ -41,7 +41,7 @@ export function createCitationAuditServer(options: {
   });
   let draft = snapshot(options.draft),
     revision = draftRevision(draft);
-  let prior: Scan | undefined;
+  let prior: Gap[] | undefined;
   let scan: Scan | undefined;
   let running: Promise<Scan> | undefined;
   let generation = new AbortController();
@@ -77,6 +77,7 @@ export function createCitationAuditServer(options: {
       inputSchema: { revision: id },
     },
     async (input, extra) => {
+      const currentGeneration = generation;
       if (input.revision !== revision)
         return reply({ status: 'stale-revision', revision });
       if (!scan) {
@@ -91,7 +92,7 @@ export function createCitationAuditServer(options: {
         } finally {
           if (running === batch) running = undefined;
         }
-        if (result.revision !== revision)
+        if (generation !== currentGeneration || result.revision !== revision)
           return reply({ status: 'stale-revision', revision });
         scan = result;
       }
@@ -117,6 +118,7 @@ export function createCitationAuditServer(options: {
       },
     },
     async (input, extra) => {
+      const currentGeneration = generation;
       if (input.revision !== revision)
         return reply({ status: 'stale-revision', revision });
       const gap = scan?.findings.find((item) => item.id === input.claimId);
@@ -128,7 +130,7 @@ export function createCitationAuditServer(options: {
         signalFor(extra.signal),
         input.searchTerms,
       );
-      if (input.revision !== revision)
+      if (generation !== currentGeneration || input.revision !== revision)
         return reply({ status: 'stale-revision', revision });
       for (const candidate of result.candidates)
         sourcesFound.set(candidate.id, candidate);
@@ -205,7 +207,12 @@ export function createCitationAuditServer(options: {
       generation = new AbortController();
       draft = next;
       revision = nextRevision;
-      prior = scan ?? prior;
+      if (scan) {
+        if (prior) {
+          const { remaining, new: introduced } = compareScans(prior, scan);
+          prior = [...remaining, ...introduced];
+        } else prior = scan.findings;
+      }
       scan = undefined;
       running = undefined;
       sourcesFound.clear();

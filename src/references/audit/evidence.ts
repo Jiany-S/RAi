@@ -294,7 +294,13 @@ export async function findSourceEvidence(
       };
       if (
         !matches.length ||
-        matches.some((m) => materialConflict(matches[0]!, m))
+        matches.some((m) => materialConflict(matches[0]!, m)) ||
+        indexes.some(
+          (index) =>
+            index.bestRecord &&
+            index.match?.classification === 'match-with-differences' &&
+            materialConflict(matches[0]!, index.bestRecord),
+        )
       ) {
         if (matches.length) finding.identity = 'ambiguous';
         else if (
@@ -366,6 +372,7 @@ export async function findSourceEvidence(
           selected?.role === 'secondary-report') &&
         chain.length < 2 &&
         selected &&
+        selected.role !== 'original-result' &&
         quote
       ) {
         let edge = quote.end;
