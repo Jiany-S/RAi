@@ -48,6 +48,7 @@ const inputSchema = z.strictObject({
 const decisionSchema = z.strictObject({
   revision: z.string().length(64),
   findingId: z.string().length(64),
+  batchId: z.string().length(64),
   decision: z.enum(['confirm', 'reject']),
   actor: label,
 });
@@ -62,7 +63,9 @@ export type ReviewErrorCode =
   | 'replayed-batch'
   | 'paragraph-mismatch'
   | 'unbound-claim'
+  | 'duplicate-finding'
   | 'invalid-decision'
+  | 'stale-decision'
   | 'unknown-finding';
 export type ReviewResult<T> =
   { ok: true; value: T } | { ok: false; error: { code: ReviewErrorCode } };
@@ -275,7 +278,7 @@ export function createCitationReview(
       );
       if (!located) return fail('unbound-claim');
       for (const gap of located) {
-        if (seen.has(gap.id)) continue;
+        if (seen.has(gap.id)) return fail('duplicate-finding');
         seen.add(gap.id);
         additions.push({
           gap,
@@ -303,6 +306,7 @@ export function createCitationReview(
       if (value.revision !== prepared.revision) return fail('stale-revision');
       const finding = findings.find((f) => f.gap.id === value.findingId);
       if (!finding) return fail('unknown-finding');
+      if (finding.batchId !== value.batchId) return fail('stale-decision');
       finding.decision = { actor: value.actor, decision: value.decision };
       finding.status = value.decision === 'confirm' ? 'confirmed' : 'rejected';
       return { ok: true, value: summary() };

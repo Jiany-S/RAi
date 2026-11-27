@@ -290,6 +290,7 @@ describe('host-driven citation review', () => {
     const decision = {
       revision: issued.revision,
       findingId: found.gap.id,
+      batchId: found.batchId,
       actor: 'authenticated-human',
     };
     expect(
@@ -391,6 +392,7 @@ describe('host-driven citation review', () => {
       human.record({
         revision: issued.revision,
         findingId: result.findings[0]!.gap.id,
+        batchId: result.findings[0]!.batchId,
         decision: 'reject',
         actor: 'x'.repeat(121),
       }),
