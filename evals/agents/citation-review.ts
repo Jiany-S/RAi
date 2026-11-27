@@ -90,6 +90,12 @@ class Stopped extends Error {
     super(reason);
   }
 }
+/** Only this exact server code permits a read-only handle refresh. */
+class StaleRevision extends Stopped {
+  constructor() {
+    super('tool-error');
+  }
+}
 export interface CitationReviewAgentTrace {
   kind: 'model' | 'tool';
   operation: string;
@@ -114,6 +120,8 @@ const metadata = (value: unknown) => {
  * Trace contains no text. Returned report is private in-memory data; callers must
  * choose their own artifact/redaction policy rather than logging it as telemetry.
  * "finished" means the model stopped; consult report.coverage and unresolvedFindings.
+ * Only exact STALE_REVISION errors trigger a bounded read-only report refresh;
+ * failed model actions are never replayed. Other tool errors remain fail-fast.
  */
 export async function runCitationReviewAgent(options: {
   draft: z.input<typeof draftInput>;
@@ -209,6 +217,10 @@ export async function runCitationReviewAgent(options: {
         name === 'list_tools'
           ? await options.tools.listTools(signal)
           : await options.tools.callTool({ name, arguments: args }, signal);
+      // Bound the entire MCP envelope, including content and private metadata,
+      // before extracting any model-visible structured result.
+      if (metadata(raw).bytes > cap.maxToolResultBytes)
+        throw new Stopped('tool-output-limit');
       const payload =
         name === 'list_tools'
           ? raw
@@ -221,10 +233,14 @@ export async function runCitationReviewAgent(options: {
       const envelope = z
         .object({
           status: z.enum(['ok', 'error']),
+          code: z.unknown().optional(),
           result: z.unknown().optional(),
         })
         .parse(value);
-      if (envelope.status === 'error') throw new Stopped('tool-error');
+      if (envelope.status === 'error') {
+        if (envelope.code === 'STALE_REVISION') throw new StaleRevision();
+        throw new Stopped('tool-error');
+      }
       return envelope.result;
     });
   }
@@ -339,7 +355,22 @@ export async function runCitationReviewAgent(options: {
       )
         throw new Stopped('forbidden-tool');
       if (args.sessionId !== sessionId) throw new Stopped('foreign-session');
-      const result = await tool(action.tool, args);
+      let result: unknown;
+      try {
+        result = await tool(action.tool, args);
+      } catch (error) {
+        if (!(error instanceof StaleRevision)) throw error;
+        guard();
+        // Refreshes consume the same deadline/tool budget and must leave the
+        // final report slot available. Never replay the failed model action.
+        if (toolCalls >= cap.maxToolCalls - 1) throw new Stopped('tool-limit');
+        const refreshed = readReport(
+          await tool('rai_review_report', { sessionId }),
+        );
+        history.length = 0;
+        history.push({ tool: 'rai_review_report', result: refreshed });
+        continue;
+      }
       if (
         result &&
         typeof result === 'object' &&
