@@ -27,8 +27,13 @@ import { encodeValue } from './bibvalue.js';
 import {
   canTemplate,
   fabricateEntry,
+  fabricateNewContent,
+  literalField,
   useEntryTemplate,
+  visibleE1Key,
+  wordJaccard,
   type FabricatedEntry,
+  type FabricationEvidence,
 } from './fabricate.js';
 import {
   E2_KINDS,
@@ -78,9 +83,15 @@ export interface InjectOptions {
   bannedTitles?: readonly string[];
   limits?: Partial<typeof DEFAULT_LIMITS>;
   realistic?: boolean;
-  templateFirst?: { ordinary: ReadonlySet<string>; manuscriptYear: number };
+  templateFirst?: {
+    ordinary: ReadonlySet<string>;
+    manuscriptYear: number;
+    manuscriptDate?: string;
+  };
+  freshContent?: FabricationEvidence;
 }
 export interface InjectReport {
+  e1KeyRenames?: Record<string, string>;
   citedEntries: number;
   /** Errors drawn for this paper, before feasibility. */
   target: number;
@@ -602,6 +613,7 @@ function run(
     }
   }
 
+  const e1KeyRenames: Record<string, string> = {};
   if (options.templateFirst) {
     const { ordinary, manuscriptYear } = options.templateFirst;
     const eligibleTemplates = primaryEntries.filter(
@@ -621,10 +633,61 @@ function run(
         normalizeText,
       ),
     );
+    const realOrdinary = primaryEntries.filter(
+      ({ key }) => ordinary.has(key) && !usedEntries.has(key),
+    );
+    const ownWords = primaryEntries.map((entry) =>
+      contentWords(literalField(entry, 'title')),
+    );
+    const nearShare =
+      realOrdinary.filter((entry) => {
+        const title = contentWords(literalField(entry, 'title'));
+        return ownWords.some(
+          (other, i) =>
+            primaryEntries[i] !== entry && wordJaccard(title, other) >= 0.3,
+        );
+      }).length / (realOrdinary.length || 1);
+    const phase = rng.fork('EV05R3:title-band').next();
+    let serial = 0;
     for (const plan of plans) {
       if (plan.family !== 'E1') continue;
       const stream = rng.fork('EV05R2:' + plan.key);
       const entry = stream.fork('template').pick(eligibleTemplates);
+      if (options.freshContent) {
+        const near =
+          Math.floor((serial + 1) * nearShare + phase) >
+          Math.floor(serial * nearShare + phase);
+        serial++;
+        const made = fabricateNewContent(
+          plan.key,
+          entry,
+          primaryEntries,
+          {
+            evidence: options.freshContent,
+            foreignTitles: context.titles,
+            foreignPeople: poolPeople,
+            ordinary: realOrdinary,
+            manuscriptDate:
+              options.templateFirst.manuscriptDate ?? '2026-12-31',
+            near,
+          },
+          names,
+          stream.fork('fresh-content'),
+          newlineOf(original.sources[primary]!),
+        );
+        const visible = visibleE1Key(made, primaryEntries, takenKeys);
+        takenKeys.add(visible);
+        e1KeyRenames[plan.key] = visible;
+        plan.source = made.source;
+        plan.note =
+          'Maximum real-title similarity ' +
+          made.maximumSimilarity!.toFixed(6) +
+          '; own bibliography ' +
+          made.localSimilarity!.toFixed(6) +
+          '; template ' +
+          entry.key;
+        continue;
+      }
       const made = useEntryTemplate(
         plannedFabrications.get(plan.key)!,
         [],
@@ -887,6 +950,7 @@ function run(
     files: { ...project.sources },
     manifest,
     report: {
+      ...(Object.keys(e1KeyRenames).length ? { e1KeyRenames } : {}),
       citedEntries: citedKeys.length,
       target,
       planned,

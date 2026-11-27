@@ -12,6 +12,7 @@ import {
   loadFromDisk,
   lockSplit,
   paperSeed,
+  renameFabricatedV0,
   spotCheckSheet,
   summaryTable,
   writeBenchmarkLock,
@@ -25,11 +26,22 @@ import {
 } from '../../../evals/benchmarks/reference-check/inject/cli.js';
 import {
   SURNAMES,
+  allocateArxiv,
+  fabricateNewContent,
+  fabricationEvidence,
+  literalField,
+  surnamesOf,
   useEntryTemplate,
+  visibleE1Key,
+  wordJaccard,
 } from '../../../evals/benchmarks/reference-check/inject/fabricate.js';
 import { poolNames } from '../../../evals/benchmarks/reference-check/inject/index.js';
 import { splitAuthors } from '../../../evals/benchmarks/reference-check/inject/metadata.js';
-import { parsePerson } from '../../../evals/benchmarks/reference-check/inject/names.js';
+import {
+  collectNames,
+  parsePerson,
+} from '../../../evals/benchmarks/reference-check/inject/names.js';
+import { contentWords } from '../../../evals/benchmarks/reference-check/inject/topic.js';
 import { goldManifestSchema } from '../../../evals/benchmarks/reference-check/schema.js';
 import { createRng } from '../../../evals/benchmarks/reference-check/inject/rng.js';
 import { parse } from '../../../src/references/bibtex/index.js';
@@ -78,6 +90,143 @@ const built = (results: Awaited<ReturnType<typeof buildSplit>>) =>
   results.filter((result): result is BuiltPaper => result.ok);
 
 describe('building a split', () => {
+  it('synthesizes new content with coherent donor fields and bounded identifiers', () => {
+    const real = parse(
+      [
+        '@article{smith2020methods, title="Local Vision Methods: Image Networks", author={Smith, Alice and Brown, Bob and others}, year=2020, journal={Other Hall}, publisher={Other Press}, pages={20--30}, doi={10.1234/mn90}, eprint={2001.00004}, url={https://press.invalid/old}}',
+        '@article{jones2019other, title={Historical Example}, author={Jones, Amy and King, Kate}, year=2019, journal={2019 Proceedings arXiv:1901.00021}, publisher={Actual Press}, doi={10.9876/ab-90}}',
+      ].join('\n'),
+    );
+    if (!real.ok) throw new Error('FIXTURE_BIB');
+    const [template, donor] = real.document.entries;
+    const foreignPeople = [
+      'Adams, Ava',
+      'Bacon, David',
+      'Carter, Fiona',
+      'Darwin, Grace',
+    ];
+    const evidence = fabricationEvidence(real.document.entries, [
+      { title: 'Rare Monographs in Marine Astronomy', doi: '10.9876/xx-22' },
+    ]);
+    const names = collectNames(foreignPeople, [
+      'Smith, Alice',
+      'Brown, Bob',
+      'Jones, Amy',
+      'King, Kate',
+    ]);
+    const made = fabricateNewContent(
+      'legacy2020temporary',
+      template!,
+      real.document.entries,
+      {
+        evidence,
+        foreignPeople,
+        foreignTitles: [
+          'Sparse Regression for Binary Optimization',
+          'Ocean Currents and Atmospheric Chemistry',
+          'Stability of Symmetric Differential Operators',
+          'Measuring Spectral Entropy in Image Segmentation',
+        ],
+        ordinary: [donor!],
+        manuscriptDate: '2019-02-01',
+        near: false,
+      },
+      names,
+      createRng(55, 'fixture'),
+      '\n',
+    );
+    const parsed = parse(made.source);
+    if (!parsed.ok) throw new Error('FABRICATION_INVALID');
+    const entry = parsed.document.entries[0]!;
+    expect(entry.fields.map(({ name }) => name)).toEqual(
+      template!.fields.map(({ name }) => name),
+    );
+    expect(entry.fields[0]!.expression).toMatch(/^"[^"]+:[^"]+"$/);
+    expect(
+      Math.abs(made.title.trim().split(/\s+/).length - 5),
+    ).toBeLessThanOrEqual(2);
+    expect(made.maximumSimilarity).toBeLessThan(0.4);
+    expect(
+      wordJaccard(
+        contentWords(made.title),
+        contentWords(literalField(template!, 'title')),
+      ),
+    ).toBeLessThan(0.4);
+    expect(surnamesOf(literalField(entry, 'author'))).toHaveLength(2);
+    expect(surnamesOf(literalField(entry, 'author'))).not.toContain('smith');
+    expect(literalField(entry, 'author')).toMatch(/ and others$/);
+    for (const { text } of splitAuthors(literalField(entry, 'author')).slice(
+      0,
+      2,
+    ))
+      expect(foreignPeople).not.toContain(text.trim());
+    expect(literalField(entry, 'publisher')).toBe('Actual Press');
+    expect(literalField(entry, 'year')).toBe('2019');
+    const id = literalField(entry, 'eprint');
+    expect(id).toMatch(/^190[12]\.\d{5}$/);
+    expect(id).not.toBe('1901.00021');
+    expect(literalField(entry, 'journal')).toBe('2019 Proceedings arXiv:' + id);
+    expect(literalField(entry, 'doi')).toMatch(/^10\.9876\/[a-z]{2}-\d{2}$/);
+    expect(literalField(entry, 'doi')).not.toBe('10.9876/ab-90');
+    expect(literalField(entry, 'url')).toBe('https://arxiv.org/abs/' + id);
+    const key = visibleE1Key(made, real.document.entries, new Set([made.key]));
+    expect(key).toHaveLength(made.key.length);
+    expect(key).toMatch(
+      new RegExp('^' + made.firstSurname!.toLowerCase() + '2019[a-z]'),
+    );
+    expect(
+      visibleE1Key(made, real.document.entries, new Set([made.key, key])),
+    ).not.toBe(key);
+    const limited = fabricationEvidence([], [{ arxiv: '1901.00003' }]);
+    expect(
+      allocateArxiv(2019, '2019-01-01', limited, createRng(16, 'bound')),
+    ).toMatch(/^1901\.0000[12]$/);
+  });
+
+  it('renames an E1 key only in its V0 entry and citations, preserving the blinded map', () => {
+    const source = '@article{oldname,title={Work}}';
+    const files = {
+      'main.tex':
+        '\\documentclass{article}\n\\begin{document}\nHere \\cite{oldname,keep}.\n\\bibliography{refs}\n\\end{document}\n',
+      'refs.bib': source + '\n@article{keep,title={Other}}\n',
+    };
+    const manifest = goldManifestSchema.parse({
+      schemaVersion: 'reference-check-gold@1',
+      view: 'V0',
+      seed: 1,
+      paper: { id: 'fixture-paper-a', version: 1 },
+      items: [
+        {
+          id: 'e01',
+          kind: 'E1',
+          citeKey: 'oldname',
+          original: null,
+          injected: source,
+          location: { file: 'main.tex', line: 3, column: 12 },
+          goldRepair: { action: 'remove' },
+        },
+      ],
+    });
+    const renamed = renameFabricatedV0(
+      files,
+      manifest,
+      { oldname: 'r001', keep: 'r002' },
+      { oldname: 'newname' },
+    );
+    expect(renamed.keymap).toEqual({ newname: 'r001', keep: 'r002' });
+    expect(renamed.v0.files).toEqual(
+      Object.fromEntries(
+        Object.entries(files).map(([name, text]) => [
+          name,
+          text.replace('oldname', 'newname'),
+        ]),
+      ),
+    );
+    expect(renamed.v0.manifest.items[0]).toMatchObject({
+      citeKey: 'newname',
+      location: manifest.items[0]!.location,
+    });
+  });
   it('preserves non-E1 items and citation bytes when selecting templates first', async () => {
     const { load } = recorder();
     const settings = {

@@ -25,7 +25,9 @@ import { z } from 'zod';
 import {
   CITATION_MARKER,
   locate,
+  replaceKey,
 } from '../../../src/references/latex/index.js';
+import { parse, renameKey } from '../../../src/references/bibtex/index.js';
 import { blindPaper, type BlindReport } from './blind/index.js';
 import { corpusSchema } from './corpus/sample.js';
 import {
@@ -35,6 +37,7 @@ import {
   type ControlsReport,
 } from './controls/index.js';
 import { poolFrom, readSources } from './inject/cli.js';
+import { fabricationEvidence, literalField } from './inject/fabricate.js';
 import {
   ERROR_FAMILIES,
   injectPaper,
@@ -99,6 +102,65 @@ export interface BuildOptions {
     string,
     NonNullable<InjectOptions['templateFirst']>
   >;
+  fabricationSnapshots?: readonly unknown[];
+}
+
+export function renameFabricatedV0(
+  files: Record<string, string>,
+  manifest: GoldManifest,
+  keymap: Record<string, string>,
+  names: Readonly<Record<string, string>>,
+  root?: string,
+) {
+  let project = locate(files, root ? { root } : {});
+  const renamedEntries = new Map<string, string>();
+  for (const [key, name] of Object.entries(names)) {
+    if (!project.ok) throw new Error('E1_RENAME_LOCATE_FAILED');
+    if (key.length !== name.length) throw new Error('E1_RENAME_WIDTH_CHANGED');
+    const cite = project.project.citations.find(
+      (citation) => citation.key === key,
+    );
+    if (!cite) throw new Error('E1_RENAME_CITATION_MISSING');
+    const edited = replaceKey(project.project, cite, name);
+    if (!edited.ok) throw new Error('E1_RENAME_CITATION_FAILED');
+    const sources = { ...edited.project.sources };
+    for (const file of edited.project.bibliographies) {
+      const document = parse(sources[file]!);
+      if (!document.ok) throw new Error('E1_RENAME_BIBLIOGRAPHY_FAILED');
+      if (!document.document.entries.some((entry) => entry.key === key))
+        continue;
+      const next = renameKey(document.document, key, name);
+      if (!next.ok) throw new Error('E1_RENAME_ENTRY_FAILED');
+      const entry = next.document.entries.find((entry) => entry.key === name)!;
+      sources[file] = next.document.source;
+      renamedEntries.set(
+        key,
+        next.document.source.slice(entry.span.start, entry.span.end),
+      );
+      break;
+    }
+    if (!renamedEntries.has(key)) throw new Error('E1_RENAME_ENTRY_MISSING');
+    project = locate(sources, { root: edited.project.root });
+  }
+  if (!project.ok) throw new Error('E1_RENAME_LOCATE_FAILED');
+  const items = manifest.items.map((item) =>
+    item.kind === 'E1' && names[item.citeKey]
+      ? {
+          ...item,
+          citeKey: names[item.citeKey]!,
+          injected: renamedEntries.get(item.citeKey)!,
+        }
+      : item,
+  );
+  return {
+    v0: {
+      files: { ...project.project.sources },
+      manifest: goldManifestSchema.parse({ ...manifest, items }),
+    },
+    keymap: Object.fromEntries(
+      Object.entries(keymap).map(([key, value]) => [names[key] ?? key, value]),
+    ),
+  };
 }
 
 /**
@@ -128,6 +190,17 @@ export async function buildSplit(
       });
     }
   }
+  const freshContent =
+    options.fabricationSnapshots &&
+    fabricationEvidence(
+      [...loaded].flatMap(([id, { sources }]) =>
+        poolFrom(id, sources).flatMap(({ source }) => {
+          const entry = parse(source);
+          return entry.ok ? [...entry.document.entries] : [];
+        }),
+      ),
+      options.fabricationSnapshots,
+    );
   for (const paper of papers) {
     const own = loaded.get(paper.id);
     if (!own) continue;
@@ -147,6 +220,7 @@ export async function buildSplit(
       ...(options.injectLimits ? { limits: options.injectLimits } : {}),
       realistic: options.realistic ?? false,
       ...(templateFirst ? { templateFirst } : {}),
+      ...(freshContent ? { freshContent } : {}),
     });
     if (!injected.ok) {
       results.set(paper.id, {
@@ -172,13 +246,25 @@ export async function buildSplit(
       });
       continue;
     }
+    const renamed = injected.report.e1KeyRenames
+      ? renameFabricatedV0(
+          injected.files,
+          injected.manifest,
+          blinded.keymap,
+          injected.report.e1KeyRenames,
+          own.root,
+        )
+      : {
+          v0: { files: injected.files, manifest: injected.manifest },
+          keymap: blinded.keymap,
+        };
     results.set(paper.id, {
       ok: true,
       id: paper.id,
       seed,
-      v0: { files: injected.files, manifest: injected.manifest },
+      v0: renamed.v0,
       v2: { files: blinded.files, manifest: blinded.manifest },
-      keymap: blinded.keymap,
+      keymap: renamed.keymap,
       reports: { inject: injected.report, blind: blinded.report },
     });
   }
@@ -252,13 +338,18 @@ export function fabricatedEntries(results: readonly BuildResult[]) {
     result.ok
       ? result.v0.manifest.items
           .filter((item) => item.kind === 'E1')
-          .map((item) => ({
-            paper: result.id,
-            key: item.citeKey,
-            title:
-              /title = \{(.*)\},?\s*$/m.exec(item.injected ?? '')?.[1] ?? '',
-            entry: item.injected ?? '',
-          }))
+          .map((item) => {
+            const parsed = parse(item.injected ?? '');
+            return {
+              paper: result.id,
+              key: item.citeKey,
+              title:
+                parsed.ok && parsed.document.entries[0]
+                  ? literalField(parsed.document.entries[0], 'title')
+                  : '',
+              entry: item.injected ?? '',
+            };
+          })
       : [],
   );
 }
@@ -551,6 +642,7 @@ export function carrySpotCheck(
   newSheet: string,
   unchanged?: ReadonlySet<string>,
   answeredOnly = false,
+  assistedSheet?: string,
 ) {
   const rows = (sheet: string) =>
     sheet.split('\n').filter((line) => /^\|\s*\d+\s*\|/.test(line));
@@ -567,6 +659,12 @@ export function carrySpotCheck(
       return [identity(parts), parts];
     }),
   );
+  for (const row of assistedSheet ? rows(assistedSheet) : []) {
+    const parts = columns(row);
+    const id = parts[2]!;
+    parts[2] = id.split('/').at(-1)!;
+    if (parts.slice(6, 9).some(Boolean)) prior.set(id, parts);
+  }
   const redo: { id: string; kind: string }[] = [];
   const redoLines: string[] = [];
   let carried = 0;
@@ -574,18 +672,27 @@ export function carrySpotCheck(
   const text = newSheet
     .split('\n')
     .map((line) => {
-      if (!/^\|\s*\d+\s*\|/.test(line)) return line;
+      if (!/^\|\s*\d+\s*\|/.test(line)) {
+        if (assistedSheet && line.startsWith('| #'))
+          return line + ' Assisted |';
+        if (assistedSheet && line.startsWith('|---')) return line + '---|';
+        return line;
+      }
       const parts = columns(line);
       const id = identity(parts);
       const original = prior.get(id);
       if (
         original &&
-        (!answeredOnly || original.slice(6, 8).some(Boolean)) &&
+        (!answeredOnly || original.slice(6, 9).some(Boolean)) &&
         (!unchanged || unchanged.has(id)) &&
         isDeepStrictEqual(original.slice(1, 6), parts.slice(1, 6))
       ) {
         carried++;
-        return render([...parts.slice(0, 6), ...original.slice(6, 8)]);
+        return render([
+          ...parts.slice(0, 6),
+          ...original.slice(6, 8),
+          ...(assistedSheet ? [original[8] ?? ''] : []),
+        ]);
       }
       redo.push({ id, kind: parts[3]! });
       redoLines.push(
@@ -599,7 +706,12 @@ export function carrySpotCheck(
           '',
         ]),
       );
-      return render([...parts.slice(0, 6), '', '']);
+      return render([
+        ...parts.slice(0, 6),
+        '',
+        '',
+        ...(assistedSheet ? [''] : []),
+      ]);
     })
     .join('\n');
   const preface = newSheet.split('\n').filter((line) => !line.startsWith('|'));
@@ -638,6 +750,7 @@ async function main() {
       controls: { type: 'boolean' },
       realistic: { type: 'boolean' },
       'template-first': { type: 'boolean' },
+      'fresh-content': { type: 'boolean' },
     },
   });
   if (
@@ -652,13 +765,18 @@ async function main() {
   const previousRealisticOutput = resolve(
     '.tools/reference-check/benchmark-v3',
   );
+  const previousTemplateOutput = resolve('.tools/reference-check/benchmark-v4');
   const controlOutput = values.realistic
     ? values['template-first']
-      ? resolve('.tools/reference-check/benchmark-v4')
+      ? values['fresh-content']
+        ? resolve('.tools/reference-check/benchmark-v5')
+        : previousTemplateOutput
       : previousRealisticOutput
     : priorControlOutput;
   if (values['template-first'] && !values.realistic)
     throw new Error('EV05R2_REQUIRES_REALISTIC');
+  if (values['fresh-content'] && !values['template-first'])
+    throw new Error('EV05R3_REQUIRES_TEMPLATE_FIRST');
   if (
     values.realistic &&
     (values.split !== 'development' || !values.controls || !values.offline)
@@ -774,6 +892,7 @@ async function main() {
             .map(([key]) => key),
         ),
         manuscriptYear: Number(paper.created.slice(0, 4)),
+        manuscriptDate: paper.created,
       });
     }
   }
@@ -783,6 +902,24 @@ async function main() {
     ...(bannedTitles ? { bannedTitles } : {}),
     realistic: values.realistic ?? false,
     ...(values['template-first'] ? { templateFirst } : {}),
+    ...(values['fresh-content']
+      ? {
+          fabricationSnapshots: await Promise.all(
+            [
+              'ev06-hard-development-empirical.json',
+              'ev06-ev07-empirical.json',
+            ].map(
+              async (name) =>
+                JSON.parse(
+                  await readFile(
+                    resolve('.tools/reference-check/cache', name),
+                    'utf8',
+                  ),
+                ) as unknown,
+            ),
+          ),
+        }
+      : {}),
   });
   if (values.check) {
     await checkBenchmarkLock(
@@ -804,7 +941,9 @@ async function main() {
     if (controlsSplit === 'development') {
       const older = values.realistic
         ? values['template-first']
-          ? previousRealisticOutput
+          ? values['fresh-content']
+            ? previousTemplateOutput
+            : previousRealisticOutput
           : priorControlOutput
         : resolve('.tools/reference-check/benchmark');
       if (papers.length !== 10 || results.length !== 10)
@@ -866,10 +1005,11 @@ async function main() {
                 }));
             if (
               !isDeepStrictEqual(stable(priorV2), stable(paper.v2.manifest)) ||
-              !isDeepStrictEqual(
-                placements(prior),
-                placements(paper.v0.manifest),
-              ) ||
+              (!values['fresh-content'] &&
+                !isDeepStrictEqual(
+                  placements(prior),
+                  placements(paper.v0.manifest),
+                )) ||
               !isDeepStrictEqual(
                 placements(priorV2),
                 placements(paper.v2.manifest),
@@ -885,6 +1025,12 @@ async function main() {
           newSheet,
           unchanged,
           values['template-first'],
+          values['fresh-content']
+            ? await readFile(
+                join(older, 'spotcheck-redo-development.md'),
+                'utf8',
+              )
+            : undefined,
         );
       } else {
         copiedSheet = transferSpotCheck(oldSheet, newSheet);

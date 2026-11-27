@@ -17,6 +17,8 @@ import {
 import { bibliography } from '../mask/select.js';
 import { goldManifestSchema, paperIdSchema, type GoldItem } from '../schema.js';
 import { createRng } from '../inject/rng.js';
+import { surnamesOf, wordJaccard } from '../inject/fabricate.js';
+import { contentWords } from '../inject/topic.js';
 
 type Features = Record<string, number>;
 const kinds = ['E1', ...E2_KINDS, 'E3', 'E4', 'hard', 'benign'] as const;
@@ -347,7 +349,14 @@ function paperFeatures(
     commandCounts.set(command, (commandCounts.get(command) ?? 0) + 1);
   }
   const byKey = new Map<string, Omit<AuditExample, 'kind'>>();
-  for (const [key, entries] of bibliography(project)) {
+  const bib = bibliography(project);
+  const comparisons = [...bib.values()].flat().map(({ entry, file }) => ({
+    entry,
+    file,
+    words: contentWords(simpleField(entry, 'title')?.value ?? ''),
+    surnames: new Set(surnamesOf(simpleField(entry, 'author')?.value ?? '')),
+  }));
+  for (const [key, entries] of bib) {
     if (entries.length !== 1 || !citations.has(key)) continue;
     const { entry, file } = entries[0]!;
     const field = (name: string) => simpleField(entry, name)?.value ?? '';
@@ -370,7 +379,24 @@ function paperFeatures(
       )
       .filter(Boolean);
     const year = field('year');
+    const titleWords = contentWords(title);
+    const surnameWords = surnamesOf(field('author'));
+    let maxSimilarity = 0;
+    let maxShared = 0;
+    for (const other of comparisons) {
+      if (file !== other.file || entry === other.entry) continue;
+      maxSimilarity = Math.max(
+        maxSimilarity,
+        wordJaccard(titleWords, other.words),
+      );
+      maxShared = Math.max(
+        maxShared,
+        surnameWords.filter((name) => other.surnames.has(name)).length,
+      );
+    }
     const features: Features = {
+      'maximum title similarity to another entry': maxSimilarity,
+      'maximum surnames shared with another entry': maxShared,
       'identifier present': Number(
         entry.fields.some(({ name }) =>
           /^(doi|eprint|url|isbn|issn|pmid|pubmedid)$/i.test(name),
@@ -504,6 +530,29 @@ async function main() {
         JSON.stringify({ types: Object.fromEntries(types), lengths }) +
         '\n',
     );
+    const titleFeature = 'maximum title similarity to another entry';
+    const nameFeature = 'maximum surnames shared with another entry';
+    const mean = (feature: string) =>
+      rows.reduce((sum, row) => sum + row.features[feature]!, 0) / rows.length;
+    process.stdout.write(
+      'Near-copy ' +
+        kind +
+        ' ' +
+        JSON.stringify({
+          titleMean: mean(titleFeature),
+          surnameMean: mean(nameFeature),
+          titleAtLeast03: rows.filter(
+            ({ features }) => features[titleFeature]! >= 0.3,
+          ).length,
+          titleAtLeast04: rows.filter(
+            ({ features }) => features[titleFeature]! >= 0.4,
+          ).length,
+          sharedMoreThanOne: rows.filter(
+            ({ features }) => features[nameFeature]! > 1,
+          ).length,
+        }) +
+        '\n',
+    );
   }
   const identified = auditShortcuts(
     papers.map((paper) => ({
@@ -550,29 +599,24 @@ async function main() {
     );
   }
   if (values.ablate) {
-    const observed = perKind.E1?.models['logistic regression']?.auc;
-    if (observed === null || observed === undefined)
-      throw new Error('SHORTCUT_UNDEFINED_AUC');
+    const targets = ['E1', 'E4'] as const;
     process.stdout.write(
-      '| Feature zeroed | E1 logistic AUC | Change |\n| --- | ---: | ---: |\n',
+      '| Feature zeroed | E1 logistic AUC | E1 change | E4 logistic AUC | E4 change |\n| --- | ---: | ---: | ---: | ---: |\n',
     );
     for (const feature of features) {
-      const score = logisticAuc(
-        auditShortcuts(papers, {
-          kinds: ['E1'],
-          logisticOnly: true,
-          zero: feature,
-        }),
-        'E1',
-      );
-      if (score === null) throw new Error('SHORTCUT_UNDEFINED_ABLATION');
-      process.stdout.write(
-        '| ' +
-          [feature, score.toFixed(4), (score - observed).toFixed(4)].join(
-            ' | ',
-          ) +
-          ' |\n',
-      );
+      const ablated = auditShortcuts(papers, {
+        kinds: targets,
+        logisticOnly: true,
+        zero: feature,
+      });
+      const values = targets.flatMap((kind) => {
+        const observed = perKind[kind]?.models['logistic regression']?.auc;
+        const score = logisticAuc(ablated, kind);
+        if (observed === null || observed === undefined || score === null)
+          throw new Error('SHORTCUT_UNDEFINED_ABLATION');
+        return [score.toFixed(4), (score - observed).toFixed(4)];
+      });
+      process.stdout.write('| ' + [feature, ...values].join(' | ') + ' |\n');
     }
   }
   process.stdout.write(
