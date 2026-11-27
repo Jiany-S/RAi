@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { ModelAdapter, ModelUsage } from '../../src/models/contracts.js';
-import { untilStopped } from '../../src/references/audit/scan.js';
+import { gapTypes, untilStopped } from '../../src/references/audit/scan.js';
 import { draftInput } from '../../src/review-ui/contracts.js';
 
 export const citationReviewTools = [
@@ -58,6 +58,21 @@ const reportSchema = z
     unresolvedFindings: z.array(z.unknown()).max(10_000),
   })
   .passthrough();
+const activeClaimSchema = z
+  .object({
+    id: z.string().regex(/^[a-f0-9]{64}$/),
+    revision: z.string().regex(/^[a-f0-9]{64}$/),
+    file: z.string().min(1).max(240),
+    start: z.int().nonnegative(),
+    end: z.int().positive(),
+    claim: z.string().min(1).max(2000),
+    kind: z.enum(gapTypes),
+    ambiguous: z.boolean(),
+  })
+  .refine((value) => value.end - value.start === value.claim.length);
+const claimReportSchema = z.object({
+  findings: z.array(z.object({ gap: activeClaimSchema })).max(10_000),
+});
 const usageSchema = z
   .object({
     inputTokens: z.int().nonnegative(),
@@ -170,6 +185,7 @@ export async function runCitationReviewAgent(options: {
     revision: string | undefined;
   let report: z.infer<typeof reportSchema> | null = null,
     finalReportRead = false;
+  let activeClaim: z.infer<typeof activeClaimSchema> | null = null;
   const history: { tool: string; result: unknown }[] = [];
   const interruptedReason = () =>
     options.signal?.aborted ? ('cancelled' as const) : ('timeout' as const);
@@ -248,11 +264,40 @@ export async function runCitationReviewAgent(options: {
     const parsed = reportSchema.safeParse(raw);
     if (!parsed.success || (sessionId && parsed.data.sessionId !== sessionId))
       throw new Stopped('invalid-tool-output');
-    if (revision && parsed.data.revision !== revision) history.length = 0;
+    if (revision && parsed.data.revision !== revision) {
+      history.length = 0;
+      activeClaim = null;
+    }
     report = parsed.data;
     sessionId = report.sessionId;
     revision = report.revision;
     return report;
+  };
+  const selectClaim = (id: unknown) => {
+    // IDs choose among server-held findings; model-authored text never supplies
+    // the claim preserved for a semantic evidence assessment.
+    const findings = claimReportSchema.safeParse(report);
+    if (!findings.success) return null;
+    return (
+      findings.data.findings.find(
+        ({ gap }) => gap.id === id && gap.revision === revision,
+      )?.gap ?? null
+    );
+  };
+  const latestContainsClaim = () => {
+    if (!activeClaim) return false;
+    const latest = history.at(-1)?.result;
+    const current =
+      latest && typeof latest === 'object' && 'report' in latest
+        ? latest.report
+        : latest;
+    const parsed = claimReportSchema.safeParse(current);
+    return (
+      parsed.success &&
+      parsed.data.findings.some(
+        ({ gap }) => JSON.stringify(gap) === JSON.stringify(activeClaim),
+      )
+    );
   };
   let reason: Reason = 'model-limit';
   try {
@@ -287,18 +332,23 @@ export async function runCitationReviewAgent(options: {
     while (modelSteps < cap.maxModelSteps) {
       guard();
       if (toolCalls >= cap.maxToolCalls - 1) throw new Stopped('tool-limit');
+      const context = () =>
+        JSON.stringify({
+          sessionId,
+          revision,
+          // Full reports/exports already carry this exact claim. Add a separate
+          // bounded copy only when the latest result (e.g. evidence) lacks it.
+          ...(activeClaim && !latestContainsClaim() ? { activeClaim } : {}),
+          tools: catalog,
+          recent: history,
+        });
       const request = {
         tier: 'mid' as const,
         system,
         messages: [
           {
             role: 'user' as const,
-            content: JSON.stringify({
-              sessionId,
-              revision,
-              tools: catalog,
-              recent: history,
-            }),
+            content: context(),
           },
         ],
         jsonSchema: actionJsonSchema,
@@ -306,8 +356,13 @@ export async function runCitationReviewAgent(options: {
         signal,
       };
       // Leaves >=8KB for OpenRouter routing/model/envelope overhead below 32KB.
-      if (metadata(request).bytes > cap.maxContextBytes)
-        throw new Stopped('context-limit');
+      while (metadata(request).bytes > cap.maxContextBytes) {
+        // Keep the latest complete tool result, including inspected text, and
+        // the current handle. Only older retained results may be discarded.
+        if (history.length <= 1) throw new Stopped('context-limit');
+        history.shift();
+        request.messages[0]!.content = context();
+      }
       modelSteps++;
       const completion = await measured('model', 'complete', () =>
         options.model.complete(request),
@@ -355,6 +410,12 @@ export async function runCitationReviewAgent(options: {
       )
         throw new Stopped('forbidden-tool');
       if (args.sessionId !== sessionId) throw new Stopped('foreign-session');
+      if (
+        action.tool === 'rai_review_inspect_evidence' ||
+        action.tool === 'rai_review_record_evidence_assessment' ||
+        action.tool === 'rai_review_preview_citation'
+      )
+        activeClaim = selectClaim(args.claimId);
       let result: unknown;
       try {
         result = await tool(action.tool, args);
