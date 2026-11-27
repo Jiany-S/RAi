@@ -33,6 +33,10 @@ actor from that trusted action. Confirming a finding leaves it unresolved;
 rejecting it retains its record and decision while excluding it from the current
 unresolved list. Citation edits and approvals belong to the host's separate flow.
 
+The trusted decision input is `{revision, findingId, batchId, decision, actor}`.
+Use the current finding's `batchId`; text reversion does not revive an old
+human decision. Duplicate findings within an assessment are rejected atomically.
+
 Sources, batches and returned reports are copied so callers cannot modify review
 state through shared references. Limits cap prepared paragraphs, batch count and
 bytes, assessment bytes and stale history. A review is memory-only; process

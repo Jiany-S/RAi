@@ -26,6 +26,10 @@ improvement over a baseline LLM is claimed until the corresponding experiments a
 ## Citation-review development
 
 Use Node 24+ and pnpm 10.32.1. Install with `pnpm install --frozen-lockfile`.
+Start the offline walkthrough with `pnpm demo:review`. For an explicitly enabled public-index
+session using the draft's existing `\cite` command, run
+`pnpm review:mcp --live --citation-command=cite`; open the loopback panel URL printed to stderr.
+The latter sends reference metadata/explicit search terms to Crossref and arXiv, never model calls.
 The citation-review development path is intentionally separate from the older PostgreSQL platform.
 See [plugin setup and interface contracts](docs/citation-review-plugin.md) for supported commands,
 input limits, local review, and the remote deployment gate. It requires no paid model key for host

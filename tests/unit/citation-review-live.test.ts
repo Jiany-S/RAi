@@ -64,6 +64,48 @@ function transport() {
 }
 
 describe('opt-in public-index evidence composition', () => {
+  it('preserves a failed discovery index even when another supplies a verified candidate', async () => {
+    let arxivCalls = 0;
+    const request: typeof fetch = async (input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.origin === 'https://export.arxiv.org') {
+        arxivCalls++;
+        return arxivCalls === 1
+          ? new Response('', { status: 400 })
+          : new Response(emptyFeed, {
+              headers: { 'content-type': 'application/atom+xml' },
+            });
+      }
+      return new Response(
+        JSON.stringify(
+          url.search
+            ? {
+                status: 'ok',
+                'message-type': 'work-list',
+                message: { items: [crossref.message] },
+              }
+            : crossref,
+        ),
+        { headers: { 'content-type': 'application/json' } },
+      );
+    };
+    const port = createPublicIndexEvidence({ fetch: request });
+    const emptyDraft: Draft = { sources: { ...draft.sources, 'refs.bib': '' } };
+    const current = {
+      ...gap,
+      revision: draftRevision(emptyDraft),
+      citationKeys: [],
+    };
+    const result = await port.prepare(
+      emptyDraft,
+      current,
+      { searchTerms: 'Latency of distributed queues' },
+      new AbortController().signal,
+    );
+    expect(result.candidates.some((c) => c.identity === 'verified')).toBe(true);
+    expect(result.status).toBe('partial');
+    expect(result.limitations).toContain('partial-discovery');
+  });
   it('does no work on construction and prepares cached abstract evidence without a model', async () => {
     const { urls, request } = transport();
     const port = createPublicIndexEvidence({ fetch: request });

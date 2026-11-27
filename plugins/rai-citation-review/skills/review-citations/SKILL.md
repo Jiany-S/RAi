@@ -37,6 +37,8 @@ still mean partial coverage because material was blocked or unsupported. Report 
 For each actionable finding, call `rai_review_inspect_evidence`. Use explicit bounded scholarly
 search terms when configured sources are insufficient. A retrieved record or similar title does
 not establish support. Separate identity conflicts, unavailable text, and semantic disagreement.
+Check `capabilities.evidence` in the report. If no adapter is configured, retain unresolved findings
+and explain the missing capability instead of repeatedly calling unavailable evidence tools.
 
 Inspect the returned text, its source/version, locator, scope, qualifications, and limitations.
 When appropriate, use mapped local references to locate the original contribution and inspect
@@ -47,6 +49,9 @@ Use `rai_review_record_evidence_assessment` with exact quoted spans from the cla
 text. Assess only the text actually supplied. Preserve numerical and methodological qualifications.
 Missing detail in an abstract does not establish contradiction. A strict quote check validates
 provenance; your semantic support judgment remains a proposal for review.
+When scope is `none` or no inspected text is available, skip semantic recording and retain the
+unresolved access limitation. An empty-quote insufficient-evidence judgment is for inconclusive
+text that was actually inspected; it cannot turn unavailable text into inspected evidence.
 
 Call `rai_review_preview_citation` only when the source and insertion are sufficiently supported.
 If the formatter requests an author decision, explain why. Do not force a new citation into an
@@ -60,7 +65,8 @@ cannot mint approval. Preview/report export is reversible and does not require a
 question when already requested; it does not authorize remote document writeback.
 
 After an intentional draft edit or application of accepted proposals, obtain the current revision
-and rerun the batch review. Do not reuse stale evidence, preview IDs, or a previous human decision.
+with `rai_review_report({sessionId})` (omit the old revision) and rerun the batch review. Do not
+reuse stale evidence, preview IDs, or a previous human decision.
 Finish with coverage, outstanding findings, inaccessible evidence, and researcher decisions still
 needed. Distinguish assessed coverage from issues resolved and distinguish the current draft from
 an exported proposed draft. Never say that adding suggestions means the draft is now fully correct.

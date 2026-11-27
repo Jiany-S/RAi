@@ -8,13 +8,16 @@ import {
 import { startCitationReviewPanel } from '../review-ui/server.js';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { createPublicIndexEvidence } from '../review-ui/live-evidence.js';
+import type { ConfirmedTemplate } from '../references/audit/format.js';
 
 export async function runCitationReview(args = process.argv.slice(2)) {
   if (
     args.some(
       (arg) =>
-        !['--demo', '--fixture', '--panel-only'].includes(arg) &&
-        !/^--panel-port=\d{1,5}$/.test(arg),
+        !['--demo', '--fixture', '--panel-only', '--live'].includes(arg) &&
+        !/^--panel-port=\d{1,5}$/.test(arg) &&
+        !/^--citation-command=(?:cite|citep|parencite|autocite)$/.test(arg),
     )
   )
     throw new Error('INVALID_ARGUMENT');
@@ -22,9 +25,26 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     args.find((arg) => arg.startsWith('--panel-port='))?.split('=')[1] ?? '0',
   );
   const fixture = args.includes('--demo') || args.includes('--fixture');
+  const live = args.includes('--live');
+  const command = args
+    .find((arg) => arg.startsWith('--citation-command='))
+    ?.split('=')[1] as ConfirmedTemplate['citationCommand'] | undefined;
+  if (fixture && (live || command)) throw new Error('CONFLICTING_ARGUMENTS');
+  const evidence = live ? createPublicIndexEvidence() : undefined;
+  const template: ConfirmedTemplate | undefined = command
+    ? {
+        id: 'operator-latex-' + command + '@1',
+        citationCommand: command,
+        punctuation: 'before',
+        required: ['authors', 'year'],
+      }
+    : undefined;
   const sessions = fixture
     ? createSyntheticDemoSessions()
-    : new ReviewSessions();
+    : new ReviewSessions({
+        ...(evidence ? { evidence } : {}),
+        ...(template ? { template } : {}),
+      });
   if (fixture) await seedSyntheticDemo(sessions);
   const panel = await startCitationReviewPanel(sessions, { port });
   // stdout is reserved for MCP. The URL contains no session token or CSRF credential.
@@ -35,9 +55,19 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     process.stderr.write(
       'Synthetic offline walkthrough loaded; no provider/model/network calls.\n',
     );
+  if (live)
+    process.stderr.write(
+      'Public Crossref/arXiv metadata enabled; bounded requests, no backend model or automatic full-text access.\n',
+    );
   const server = args.includes('--panel-only')
     ? undefined
-    : createCitationReviewServer(sessions);
+    : createCitationReviewServer(sessions, {
+        onTrace(trace) {
+          process.stderr.write(
+            JSON.stringify({ event: 'citation_review_tool', ...trace }) + '\n',
+          );
+        },
+      });
   let closing = false;
   const close = async () => {
     if (closing) return;
@@ -62,12 +92,18 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   process.once('SIGTERM', () => {
     void close();
   });
-  if (server)
-    await server.connect(
-      new StdioServerTransport(process.stdin, process.stdout, {
-        maxBufferSize: 1_200_000,
-      }),
-    );
+  if (server) {
+    try {
+      await server.connect(
+        new StdioServerTransport(process.stdin, process.stdout, {
+          maxBufferSize: 1_200_000,
+        }),
+      );
+    } catch {
+      await close();
+      throw new Error('MCP_STARTUP_FAILED');
+    }
+  }
 }
 export function citationReviewStartupFailed() {
   process.stderr.write(

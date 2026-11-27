@@ -70,6 +70,34 @@ unknown usage/cost is not zero. Provider/model fallback must be explicit and sep
 
 ## Evidence levels
 
+The reusable API controller is `evals/agents/citation-review.ts`:
+`runCitationReviewAgent({draft, model, tools, instruction, limits, signal})`.
+It opens one session, uses the actual MCP tool list, permits only the bounded review tool surface,
+and reads server coverage before returning. `reason: finished` describes model termination, not
+complete coverage or successful resolution. Generic and RAi modes share model/tools; the caller
+supplies the versioned RAi instruction text. Include the entrypoint plus the relevant policy/tool
+references in that effective instruction bundle and record its hash. No manual paid CLI is implied
+by this function: credentials, source access, prices, ledger, manifests, and artifact redaction must
+be deliberately composed by the experiment runner. Context/step/deadline limits are explicit.
+
+The offline `pnpm eval:review:smoke` exercises the legacy injected-model strategy using scripted
+responses, not real inference. Host/MCP controls are covered separately by the review-core,
+interface, and workflow tests. Neither establishes model citation-review quality.
+
+OpenRouter composition is in `src/models/openrouter.ts` and `src/models/project-spend.ts`.
+Select an explicit model/provider and verified price ceilings; automatic routing/fallback, request
+fees, BYOK, and paid plugins are excluded. Supply the ledger's absolute shared path, total cap,
+and verified prior costs. The allocation ceiling and project lifetime ceiling are different; keep
+both. Single-flight admission prevents dispatch while an earlier charge is unsettled. Known costs
+settle; uncertain dispatch blocks until investigated/reconciled. Charges exceeding reservations are
+recorded before further spending is blocked. Never delete/reset the ledger to hide earlier costs.
+
+The adapter requests `data_collection: deny` and `zdr: true`; these request settings alone are not
+proof of an account/provider's retention policy. Check current provider/account guardrails before
+using private manuscripts. No live provider/billing compatibility is claimed from fake-transport
+tests. Keys are read only by the explicit API composition, never committed or placed in model/tool
+context. The default ChatGPT host workflow does not require a backend model key.
+
 Unit/contract/security tests establish software behavior. A scripted synthetic demonstration
 establishes workflow plumbing. A live API smoke establishes that particular integration. Held-out
 expert-adjudicated experiments establish measured task quality. An authorized researcher pilot

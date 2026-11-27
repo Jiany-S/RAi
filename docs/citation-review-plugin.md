@@ -54,6 +54,33 @@ confirmed `ConfirmedTemplate` into `ReviewSessions`; it must authorize any index
 calls. The synthetic fixture exercises that same preparation, quote-validation
 and citation-formatting path with an offline resolver.
 
+The integration also provides an explicit public-index development mode:
+
+```powershell
+pnpm review:mcp --live --citation-command=cite
+# Panel without stdio; the developer supplies host assessments manually:
+pnpm review:ui --live --citation-command=cite
+```
+
+`--live` enables existing Crossref/arXiv metadata/abstract resolvers, explicit bounded discovery,
+and a process-local cache (64 records, 128 KB per record). At most 100 HTTP dispatches occur in
+that process, including retries; restart is an operator action, not an automatic budget reset.
+Source preparation reports cumulative `sourceUsage`. It does not retrieve full-text PDFs, inspect
+tables/images, call models, or guarantee comprehensive search. Outages/absent abstracts remain
+explicit evidence limitations. The opt-in is incompatible with `--fixture`.
+
+`--citation-command=cite|citep|parencite|autocite` explicitly selects the existing LaTeX command,
+before-period placement, and a generic operator template requiring author/year. It preserves the
+project's bibliography style; it does not certify APA/IEEE/ACM compliance or fill missing metadata.
+The report returns its exact template ID. The first venue-specific formatting evaluation remains
+a separate frozen choice with the selected papers.
+
+The packaged skill at `plugins/rai-citation-review` has a portable manifest and no fabricated
+remote server mapping. Its tools must be connected separately; the package alone does not install
+a hosted ChatGPT service or grant access to files. Configure a local stdio client with Node 24,
+the absolute compiled entrypoint, and explicit arguments. Do not distribute runtime `.env`, caches,
+private drafts, node_modules, or credentials as a plugin archive.
+
 ## Tool contract
 
 Every result has `{status:"ok", result:...}` or a static sanitized error code.
@@ -105,6 +132,12 @@ No model adapter or provider completion is imported by this transport/session
 path. Prepared evidence comes from the server's store; a model cannot provide a
 replacement evidence object. Re-preparing evidence cannot overwrite a reviewed
 artifact, and changed artifacts under an existing ID are rejected.
+
+Application tool responses include content-free `_meta['rai/trace']` with an operation ID, static
+tool/outcome/code, and duration. The entrypoint emits those allowlisted events to stderr; stdout
+remains MCP protocol. Optional observer delivery is best effort and cannot change the operation's
+state/result. No source text, input arguments, IDs identifying drafts, quotes, URLs, or keys enter
+these traces. SDK schema/JSON-RPC rejections before the handler are outside this application trace.
 
 ## Operator trust boundary
 

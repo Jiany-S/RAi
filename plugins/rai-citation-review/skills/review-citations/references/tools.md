@@ -20,6 +20,12 @@ and `paragraphs: [{paragraphId, findings: [...]}]`. Each finding contains exact 
 means inspected with no proposed gap. A duplicate/conflicting claim is not a way to override an
 earlier assessment. On rejection, inspect the returned error and correct the whole batch.
 
+The full tool envelope is
+`{sessionId, revision, assessment: {batchId, revision, attribution, paragraphs}}`.
+The outer and inner revisions must both be current. For preparation send
+`{sessionId, revision, claimId, input: {}}`, or put explicit search terms inside
+`input: {searchTerms: "..."}` rather than at the top level.
+
 Evidence records contain the session/revision/claim/evidence IDs and
 `assessment: {attribution: {host, model}, answer: {label, explanation, sentenceQuotes, abstractQuotes}}`.
 The `abstractQuotes` name is retained for compatibility and refers to the actual inspected input
@@ -34,3 +40,5 @@ assessment, never a replacement evidence object or fields claiming human approva
 The local human panel is a separate operator channel. Do not request its CSRF capability, forge
 its decision payload, or turn a researcher preference into an approval receipt. If a draft changes,
 refresh the report and context instead of retrying old inputs against the new revision.
+Only the read-only `rai_review_report` allows `{sessionId}` without a revision, so it can return
+the latest handle after a human edit/apply. Use that revision for subsequent tool requests.

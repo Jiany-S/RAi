@@ -1,6 +1,11 @@
 import { createCrossrefResolver } from '../connectors/crossref/index.js';
 import { createArxivResolver } from '../connectors/arxiv/index.js';
 import type { ResolvedRecord } from '../connectors/resolver.js';
+import {
+  assessSourceEvidence,
+  candidateFromRecord,
+  sourceCandidateKey,
+} from '../references/audit/evidence.js';
 import type { Candidate } from '../references/audit/evidence.js';
 import type {
   Observation,
@@ -8,6 +13,7 @@ import type {
 } from '../references/resolution-contracts.js';
 import { canonicalQuery } from '../references/resolution-contracts.js';
 import { deterministicEvidencePort } from './service.js';
+import type { EvidencePort } from './service.js';
 
 /** Explicit public-metadata access; no model, arbitrary URL, or full-text download. */
 export function createPublicIndexEvidence(
@@ -51,62 +57,72 @@ export function createPublicIndexEvidence(
         observations.delete(observations.keys().next().value!);
     },
   };
-  const candidate = (record: ResolvedRecord): Candidate => ({
-    reference: {
-      title: record.title,
-      authors: [...record.authors],
-      ...(record.year === null ? {} : { year: record.year }),
-      ...(record.venue ? { venue: record.venue } : {}),
-      ...(record.doi ? { doi: record.doi } : {}),
-      ...(record.arxivId ? { arxivId: record.arxivId } : {}),
-    },
-  });
-  const port = deterministicEvidencePort({
-    resolution: { resolvers: { crossref, arxiv }, cache },
-    async discover(terms, signal) {
-      const results = await Promise.allSettled([
-        crossref.lookupByEntry({ title: terms }, { signal }),
-        arxiv.lookupByEntry({ title: terms }, { signal }),
-      ]);
-      const lists: ResolvedRecord[][] = [];
-      let unavailable = false;
-      for (const result of results) {
-        if (
-          result.status === 'rejected' ||
-          result.value.status === 'unreachable'
-        ) {
-          unavailable = true;
-          lists.push([]);
-        } else
-          lists.push(
-            result.value.status === 'found' ? result.value.records : [],
-          );
-      }
-      const candidates: Candidate[] = [];
-      const seen = new Set<string>();
-      // Interleave indexes rather than allowing one index to occupy every slot.
-      for (let row = 0; row < 5 && candidates.length < 5; row++) {
-        for (const list of lists) {
-          const record = list[row];
-          if (!record) continue;
-          const key = record.doi ?? record.arxivId ?? record.title;
-          if (!seen.has(key) && candidates.length < 5) {
-            seen.add(key);
-            candidates.push(candidate(record));
-          }
+  const resolution = { resolvers: { crossref, arxiv }, cache };
+  async function discoverCandidates(
+    terms: string,
+    signal: AbortSignal,
+    partial: () => void,
+  ) {
+    const results = await Promise.allSettled([
+      crossref.lookupByEntry({ title: terms }, { signal }),
+      arxiv.lookupByEntry({ title: terms }, { signal }),
+    ]);
+    const lists: ResolvedRecord[][] = [];
+    let unavailable = false;
+    for (const result of results) {
+      if (
+        result.status === 'rejected' ||
+        result.value.status === 'unreachable'
+      ) {
+        unavailable = true;
+        lists.push([]);
+      } else
+        lists.push(result.value.status === 'found' ? result.value.records : []);
+    }
+    const candidates: Candidate[] = [];
+    const seen = new Set<string>();
+    // Interleave indexes rather than allowing one index to occupy every slot.
+    for (let row = 0; row < 5 && candidates.length < 5; row++) {
+      for (const list of lists) {
+        const record = list[row];
+        if (!record) continue;
+        const prepared = candidateFromRecord(record);
+        const key = sourceCandidateKey(prepared);
+        if (!seen.has(key) && candidates.length < 5) {
+          seen.add(key);
+          candidates.push(prepared);
         }
       }
-      if (!candidates.length && unavailable)
-        throw new Error('PUBLIC_INDEX_UNAVAILABLE');
-      return candidates;
-    },
-  });
+    }
+    if (unavailable) partial();
+    if (!candidates.length && unavailable)
+      throw new Error('PUBLIC_INDEX_UNAVAILABLE');
+    return candidates;
+  }
   return {
-    ...port,
-    async prepare(...args: Parameters<typeof port.prepare>) {
+    assess: assessSourceEvidence,
+    async prepare(...args: Parameters<EvidencePort['prepare']>) {
+      let partialDiscovery = false;
+      const port = deterministicEvidencePort({
+        resolution,
+        discover: (terms, signal) =>
+          discoverCandidates(terms, signal, () => {
+            partialDiscovery = true;
+          }),
+      });
       const result = await port.prepare(...args);
+      const status: typeof result.status = partialDiscovery
+        ? 'partial'
+        : result.status;
       return {
         ...result,
+        status,
+        limitations: [
+          ...new Set([
+            ...result.limitations,
+            ...(partialDiscovery ? ['partial-discovery'] : []),
+          ]),
+        ],
         sourceUsage: { totalRequests: requests, maxRequests },
       };
     },

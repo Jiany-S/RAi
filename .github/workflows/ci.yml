@@ -29,5 +29,6 @@ jobs:
       - run: pnpm test:failures
       - run: pnpm test:integration
       - run: pnpm eval:smoke
+      - run: pnpm eval:review:smoke
       - run: pnpm build
       - run: pnpm demo:rehearsal
