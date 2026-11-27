@@ -15,6 +15,40 @@ const paper = {
   publicationDate: '2026-01-10',
 };
 describe('reference-check/semantic-scholar', () => {
+  it('paces concurrent keyed ID, title and retry calls cumulatively below one request per second', async () => {
+    const time = clock(),
+      stamps: number[] = [];
+    const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+      stamps.push(time.now());
+      expect(new Headers(init?.headers).get('x-api-key')).toBe(
+        'synthetic-pacing-key',
+      );
+      if (stamps.length === 1) return json({ message: 'synthetic limit' }, 429);
+      return json(
+        new URL(String(url)).pathname.endsWith('/search/match')
+          ? { data: [paper] }
+          : paper,
+      );
+    });
+    const resolver = createSemanticScholarResolver({
+      env: { SEMANTIC_SCHOLAR_API_KEY: 'synthetic-pacing-key' },
+      fetch: fetcher,
+      ...time,
+    });
+    const results = await Promise.all([
+      resolver.lookupById({ arxivId: '2601.12345' }),
+      resolver.lookupByEntry({ title: paper.title }),
+      resolver.lookupById({ doi: '10.1234/example' }),
+    ]);
+    expect(results.map((result) => result.status)).toEqual([
+      'found',
+      'found',
+      'found',
+    ]);
+    expect(stamps).toHaveLength(4);
+    for (let index = 1; index < stamps.length; index++)
+      expect(stamps[index]! - stamps[index - 1]!).toBeGreaterThanOrEqual(1250);
+  });
   it.each([
     { doi: 'https://doi.org/10.1234/example' },
     { arxivId: '2601.12345v2' },
@@ -65,7 +99,7 @@ describe('reference-check/semantic-scholar', () => {
         }).lookupByEntry({ title: 'absent' }),
       ).toEqual({ status: 'not-found' });
   });
-  it('repeated keyless 429 is unreachable, with one-second spacing on retries', async () => {
+  it('repeated keyless 429 is unreachable, with below-limit spacing on retries', async () => {
     const time = clock(),
       stamps: number[] = [];
     const fetch = vi.fn(async () => {
@@ -86,8 +120,8 @@ describe('reference-check/semantic-scholar', () => {
       }).lookupById({ arxivId: '2601.12345' }),
     ).toEqual({ status: 'unreachable', reason: 'rate-limited' });
     expect(fetch).toHaveBeenCalledTimes(3);
-    expect(stamps[1]! - stamps[0]!).toBeGreaterThanOrEqual(1000);
-    expect(stamps[2]! - stamps[1]!).toBeGreaterThanOrEqual(1000);
+    expect(stamps[1]! - stamps[0]!).toBeGreaterThanOrEqual(1250);
+    expect(stamps[2]! - stamps[1]!).toBeGreaterThanOrEqual(1250);
   });
   it('reads only the configured environment key and never returns it or provider errors', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => {
