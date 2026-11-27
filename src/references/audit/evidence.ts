@@ -3,6 +3,7 @@ import type {
   ResolvedRecord,
 } from '../../connectors/resolver.js';
 import type { ModelAdapter } from '../../models/contracts.js';
+import { z } from 'zod';
 import { parse } from '../bibtex/index.js';
 import { referenceFromBibtex, normalizeText } from '../match/index.js';
 import type { ReferenceEntry } from '../match/index.js';
@@ -36,6 +37,15 @@ export interface SelectedPassage {
   role?: 'original-result' | 'secondary-report' | 'synthesis';
 }
 
+/** An exact local bibliography mapping, never evidence of claim relevance or primary authorship. */
+export interface MappedReference {
+  relation: 'mapped-reference';
+  marker: string;
+  /** UTF-16 offset in inspectedText. */
+  offset: number;
+  target: ReferenceEntry;
+}
+
 export interface SourceEvidence {
   id: string;
   revision: string;
@@ -51,6 +61,8 @@ export interface SourceEvidence {
   /** Full bounded text actually supplied to the host, before selecting decisive quotes. */
   inspectedText?: string;
   inspectedWork?: string;
+  /** Inert source mappings for an explicit host follow-up; not semantic support. */
+  mappedReferences?: MappedReference[];
   qualifications?: string;
   chain: readonly string[];
   role?: SelectedPassage['role'];
@@ -126,6 +138,100 @@ export function workIdentifiers(value: {
     ...(value.doi ? ['doi:' + normalizeDoi(value.doi)] : []),
     ...(value.arxivId ? ['arxiv:' + value.arxivId.trim().toLowerCase()] : []),
   ];
+}
+
+const referenceTargetSchema = z
+  .strictObject({
+    title: z.string().trim().min(1).max(4096).optional(),
+    authors: z.array(z.string().min(1).max(4096)).max(100).optional(),
+    year: z.int().min(1).max(9999).optional(),
+    venue: z.string().min(1).max(4096).optional(),
+    doi: z.string().trim().min(1).max(2048).optional(),
+    arxivId: z.string().trim().min(1).max(100).optional(),
+  })
+  .refine((value) => !!(value.title || value.doi || value.arxivId))
+  .transform((value): ReferenceEntry => ({
+    ...(value.title === undefined ? {} : { title: value.title }),
+    ...(value.authors === undefined ? {} : { authors: value.authors }),
+    ...(value.year === undefined ? {} : { year: value.year }),
+    ...(value.venue === undefined ? {} : { venue: value.venue }),
+    ...(value.doi === undefined ? {} : { doi: value.doi }),
+    ...(value.arxivId === undefined ? {} : { arxivId: value.arxivId }),
+  }));
+const mappedReferenceSchema = z.strictObject({
+  marker: z.string().min(1).max(160),
+  offset: z.int().min(0).max(12000),
+  target: referenceTargetSchema,
+});
+
+function sourceMappings(selected: SelectedPassage, finding: SourceEvidence) {
+  const mapped: MappedReference[] = [];
+  const seen = new Set<string>();
+  const references = selected.references ?? [];
+  if (references.length > 100)
+    finding.limitations.push('reference-mapping-limit');
+  for (const raw of references.slice(0, 100)) {
+    const checked = mappedReferenceSchema.safeParse(raw);
+    if (
+      !checked.success ||
+      selected.text.slice(
+        checked.data.offset,
+        checked.data.offset + checked.data.marker.length,
+      ) !== checked.data.marker
+    ) {
+      if (!finding.limitations.includes('invalid-reference-mapping'))
+        finding.limitations.push('invalid-reference-mapping');
+      continue;
+    }
+    const key = fingerprint(checked.data);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (mapped.length >= 20) {
+      if (!finding.limitations.includes('reference-mapping-limit'))
+        finding.limitations.push('reference-mapping-limit');
+      continue;
+    }
+    const edge: MappedReference = {
+      relation: 'mapped-reference',
+      ...checked.data,
+    };
+    if (Buffer.byteLength(JSON.stringify([...mapped, edge]), 'utf8') > 12000) {
+      if (!finding.limitations.includes('reference-mapping-limit'))
+        finding.limitations.push('reference-mapping-limit');
+      continue;
+    }
+    mapped.push(edge);
+  }
+  return mapped;
+}
+
+function candidateKey(candidate: Candidate) {
+  return (
+    workIdentifiers(candidate.reference)[0] ??
+    fingerprint([
+      candidate.reference.title,
+      candidate.reference.authors,
+      candidate.reference.year,
+    ])
+  );
+}
+
+function preparedEvidenceId(item: SourceEvidence) {
+  return fingerprint([
+    'prepared-source-evidence@1',
+    item.revision,
+    item.claimId,
+    candidateKey(item.original),
+    item.record ? workIdentifiers(item.record) : [],
+    item.scope,
+    item.inspectedWork,
+    item.inspectedText,
+    item.passage?.locator,
+    item.role,
+    item.chain,
+    item.mappedReferences ?? [],
+    item.record,
+  ]);
 }
 
 function extractBib(draft: Draft, gap: Gap): Candidate[] {
@@ -227,28 +333,36 @@ async function collectSourceEvidence(
   const citations: SourceEvidence[] = [];
   const limitations = new Set<string>();
   const seen = new Set<string>();
+  const deferred = new Map<
+    string,
+    { candidate: Candidate; chain: readonly string[] }
+  >();
   const judge = model ? createSupportJudge(model) : undefined;
   let attempts = 0;
+  const searchTerms = terms?.trim();
+  const discoveryEligible = !!(
+    searchTerms &&
+    searchTerms.length <= 240 &&
+    deps.discover
+  );
   // Reserve two candidate inspections for explicit discovery, including when an
   // internal candidate's attribution chain would otherwise consume the budget.
-  let stageLimit = terms && deps.discover ? 3 : 5;
+  let stageLimit = discoveryEligible ? 3 : 5;
 
   async function inspect(candidate: Candidate, chain: readonly string[]) {
     const ids = workIdentifiers(candidate.reference);
-    const key =
-      ids[0] ??
-      fingerprint([
-        candidate.reference.title,
-        candidate.reference.authors,
-        candidate.reference.year,
-      ]);
+    const key = candidateKey(candidate);
     if (
       signal.aborted ||
-      attempts >= stageLimit ||
       seen.has(key) ||
       chain.some((item) => ids.includes(item))
     )
       return;
+    if (attempts >= stageLimit) {
+      deferred.set(key, { candidate, chain });
+      return;
+    }
+    deferred.delete(key);
     seen.add(key);
     attempts++;
     const finding: SourceEvidence = {
@@ -349,7 +463,10 @@ async function collectSourceEvidence(
           finding.limitations.push('abstract-unavailable');
           return;
         }
-        if (Buffer.byteLength(text, 'utf8') > 12000) {
+        if (
+          Buffer.byteLength(text, 'utf8') > 12000 ||
+          (selected && Buffer.byteLength(selected.locator, 'utf8') > 600)
+        ) {
           finding.limitations.push('evidence-too-large');
           return;
         }
@@ -364,6 +481,8 @@ async function collectSourceEvidence(
           end: text.length,
           locator: selected?.locator ?? 'Abstract',
         };
+        if (selected)
+          finding.mappedReferences = sourceMappings(selected, finding);
         if (
           gap.kind === 'original-attribution' &&
           selected?.role !== 'original-result'
@@ -458,32 +577,29 @@ async function collectSourceEvidence(
     }
   }
 
-  for (const candidate of [
+  const internal = [
     ...extractBib(draft, gap),
     ...(deps.selected ?? []).slice(0, 50),
-  ]) {
-    if (
-      signal.aborted ||
-      attempts >= stageLimit ||
-      citations.some((item) => item.limitations.includes('budget-exhausted'))
-    )
-      break;
+  ];
+  const budgetExhausted = () =>
+    citations.some((item) => item.limitations.includes('budget-exhausted'));
+  for (const candidate of internal) {
+    if (signal.aborted || attempts >= stageLimit || budgetExhausted()) break;
     await inspect(candidate, []);
   }
-  const sufficient = citations.some(
-    (c) =>
-      c.support === 'supported' &&
-      c.passage &&
-      (gap.kind !== 'original-attribution' || c.role === 'original-result'),
-  );
-  const exhausted = citations.some((item) =>
-    item.limitations.includes('budget-exhausted'),
-  );
+  const sufficient = () =>
+    citations.some(
+      (c) =>
+        c.support === 'supported' &&
+        c.passage &&
+        (gap.kind !== 'original-attribution' || c.role === 'original-result'),
+    );
+  let discovered: readonly Candidate[] = [];
   if (
-    !sufficient &&
-    !exhausted &&
-    terms &&
-    terms.length <= 240 &&
+    !sufficient() &&
+    !budgetExhausted() &&
+    discoveryEligible &&
+    searchTerms &&
     deps.discover &&
     !signal.aborted &&
     attempts < 5
@@ -491,26 +607,40 @@ async function collectSourceEvidence(
     try {
       stageLimit = 5;
       const discover = deps.discover;
-      for (const candidate of (
-        await untilStopped(signal, () => discover(terms, signal))
-      ).slice(0, 5)) {
+      const found = await untilStopped(signal, () =>
+        discover(searchTerms, signal),
+      );
+      if (found.length > 5) limitations.add('candidate-limit');
+      discovered = found.slice(0, 5);
+      for (const candidate of discovered) {
         await inspect(candidate, []);
-        if (
-          signal.aborted ||
-          citations.some((item) =>
-            item.limitations.includes('budget-exhausted'),
-          )
-        )
-          break;
+        if (signal.aborted || budgetExhausted()) break;
       }
     } catch {
       limitations.add('discovery-unavailable');
     }
   }
-  if (!sufficient && (!terms || !deps.discover))
+  // Discovery gets its reserved attempts first; unused slots then return to
+  // deferred attribution links and the remaining internal candidates.
+  stageLimit = 5;
+  for (const item of [...deferred.values()]) {
+    if (signal.aborted || attempts >= stageLimit || budgetExhausted()) break;
+    await inspect(item.candidate, item.chain);
+  }
+  for (const candidate of internal) {
+    if (signal.aborted || attempts >= stageLimit || budgetExhausted()) break;
+    await inspect(candidate, []);
+  }
+  if (!sufficient() && !discoveryEligible)
     limitations.add('scholarly-search-not-enabled');
   if (signal.aborted) limitations.add('stopped');
-  if (attempts >= 5) limitations.add('candidate-limit');
+  if (
+    deferred.size ||
+    internal.some((c) => !seen.has(candidateKey(c))) ||
+    discovered.some((c) => !seen.has(candidateKey(c))) ||
+    (deps.selected?.length ?? 0) > 50
+  )
+    limitations.add('candidate-limit');
   for (const item of citations) {
     for (const reason of item.limitations) {
       if (
@@ -520,9 +650,14 @@ async function collectSourceEvidence(
         limitations.add(reason);
     }
   }
+  if (!model) {
+    for (const item of citations) {
+      item.id = preparedEvidenceId(item);
+    }
+  }
   return {
     status: limitations.size ? 'partial' : 'complete',
-    candidates: citations,
+    candidates: structuredClone(citations),
     limitations: [...limitations],
   };
 }
@@ -579,6 +714,8 @@ export function assessSourceEvidence(
     !evidence.passage
   )
     return { status: 'review-needed', reason: 'evidence-not-inspected' };
+  if (evidence.id !== preparedEvidenceId(evidence))
+    return { status: 'review-needed', reason: 'invalid-prepared-evidence' };
   const parsed = answerSchema.safeParse(answer);
   if (
     !parsed.success ||
@@ -594,7 +731,7 @@ export function assessSourceEvidence(
   const quote = assessment.abstractQuotes[0];
   return {
     status: 'assessed',
-    evidence: {
+    evidence: structuredClone({
       ...evidence,
       support: assessment.label,
       qualifications: assessment.explanation,
@@ -609,6 +746,6 @@ export function assessSourceEvidence(
             end: source.length,
             locator: evidence.passage.locator,
           },
-    },
+    }),
   };
 }
