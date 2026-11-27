@@ -18,6 +18,46 @@ const usageSchema = z.object({
   inputTokens: z.number().int().nonnegative(),
   outputTokens: z.number().int().nonnegative(),
 });
+const toolName = 'submit_entry_text';
+export interface EntryTextFields {
+  abstract: boolean;
+  keywords: boolean;
+}
+
+const plain = z
+  .string()
+  .trim()
+  .min(1)
+  .regex(/^[^{}"\\%\r\n]+$/u);
+const entryTextSchema = ({ abstract, keywords }: EntryTextFields) =>
+  z.strictObject({
+    title: plain.max(300),
+    ...(abstract ? { abstract: plain.max(1600) } : {}),
+    ...(keywords ? { keywords: plain.max(320) } : {}),
+  });
+export interface E1Text {
+  title: string;
+  abstract?: string;
+  keywords?: string;
+}
+
+function entryToolConfig(fields: EntryTextFields) {
+  const document = z.toJSONSchema(entryTextSchema(fields), { io: 'input' });
+  delete document.$schema;
+  return {
+    tools: [
+      {
+        toolSpec: {
+          name: toolName,
+          description: 'Submit the entry text.',
+          inputSchema: { json: z.json().parse(document) },
+        },
+      },
+    ],
+    toolChoice: { tool: { name: toolName } },
+  };
+}
+
 const attemptSchema = z.object({
   entry: z.string(),
   contextHash: z.hash('sha256'),
@@ -30,6 +70,8 @@ const attemptSchema = z.object({
   status: z.number().int().nullable(),
   code: z.string().nullable(),
   filter: z.string().nullable(),
+  toolConfig: z.json().optional(),
+  superseded: z.literal('forced-tool-use').optional(),
   existence: z
     .union([
       z.enum(['accepted', 'rejected']),
@@ -139,7 +181,7 @@ export class GenerationLedger {
 const responseSchema = z.object({
   output: z.object({
     message: z.object({
-      content: z.array(z.object({ text: z.string() })),
+      content: z.array(z.looseObject({})),
     }),
   }),
 });
@@ -151,13 +193,31 @@ const decodeJson = (text: string): unknown => {
   }
 };
 
-export function extractConverseText(raw: string | null) {
+export function readEntryText(
+  raw: string | null,
+  fields: EntryTextFields,
+): E1Text | undefined {
   const output = responseSchema.safeParse(
     raw === null ? null : decodeJson(raw),
   );
-  return output.success
-    ? output.data.output.message.content.map(({ text }) => text).join('')
-    : '';
+  if (!output.success) return;
+  const blocks = output.data.output.message.content.filter(
+    (block) => 'toolUse' in block,
+  );
+  if (blocks.length !== 1) return;
+  const use = z
+    .object({ name: z.literal(toolName), input: z.unknown() })
+    .safeParse(blocks[0]!.toolUse);
+  if (!use.success) return;
+  const parsed = entryTextSchema(fields).safeParse(use.data.input);
+  if (parsed.success) {
+    const { title, abstract, keywords } = parsed.data;
+    return {
+      title,
+      ...(typeof abstract === 'string' ? { abstract } : {}),
+      ...(typeof keywords === 'string' ? { keywords } : {}),
+    };
+  }
 }
 
 const codeSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,99}$/);
@@ -181,6 +241,7 @@ export async function converse(
   system: string,
   prompt: string,
   maxTokens: number,
+  fields: EntryTextFields,
   fetcher: typeof fetch = fetch,
   wait: (ms: number) => Promise<void> = delay,
 ) {
@@ -193,10 +254,12 @@ export async function converse(
     );
   const safeSystem = redact(system);
   const safePrompt = redact(prompt);
+  const toolConfig = entryToolConfig(fields);
   const body = JSON.stringify({
     system: [{ text: safeSystem }],
     messages: [{ role: 'user', content: [{ text: safePrompt }] }],
     inferenceConfig: { maxTokens },
+    toolConfig,
   });
   const reserve = { inputTokens: body.length, outputTokens: maxTokens };
   const cost = ({ inputTokens, outputTokens }: Usage) =>
@@ -223,6 +286,7 @@ export async function converse(
       status: null,
       code: null,
       filter: null,
+      toolConfig,
       existence: null,
     };
     ledger.attempts.push(attempt);
@@ -263,7 +327,7 @@ export async function converse(
           (attempt.code ? ' (' + attempt.code + ')' : ''),
       );
     if (response.ok) {
-      return { attempt, text: extractConverseText(raw) };
+      return attempt;
     }
     if (index === 2 || (response.status !== 429 && response.status < 500))
       throw new Error(attempt.code ?? 'MODEL_REQUEST_FAILED');
@@ -281,19 +345,20 @@ export async function probeBedrock(
       ({ entry, filter }) => entry === 'probe' && filter === 'accepted',
     )
   ) {
-    const { attempt, text } = await converse(
+    const fields = { abstract: false, keywords: false };
+    const attempt = await converse(
       config,
       ledger,
       'probe',
-      'Reply with a JSON object only.',
-      'Return {"ok":true}.',
-      24,
+      'Submit the requested title.',
+      'Use Ready as the title.',
+      80,
+      fields,
     );
-    attempt.filter = z
-      .strictObject({ ok: z.literal(true) })
-      .safeParse(decodeJson(text)).success
-      ? 'accepted'
-      : 'invalid-json';
+    attempt.filter =
+      readEntryText(attempt.response, fields)?.title === 'Ready'
+        ? 'accepted'
+        : 'invalid-tool-use';
     await ledger.save();
     if (attempt.filter !== 'accepted')
       throw new Error('MODEL_PROBE_INVALID_RESPONSE');
