@@ -91,4 +91,9 @@ describe('Converse entry-text tool', () => {
       readEntryText(JSON.stringify(response(...blocks)), titleOnly),
     ).toBeUndefined();
   });
+
+  it('rejects a token-limit stop even with one otherwise valid tool block', () => {
+    const capped = { ...response(tool({ title })), stopReason: 'max_tokens' };
+    expect(readEntryText(JSON.stringify(capped), titleOnly)).toBeUndefined();
+  });
 });

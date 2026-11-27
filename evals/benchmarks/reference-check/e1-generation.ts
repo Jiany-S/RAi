@@ -9,6 +9,7 @@ import {
   readEntryText,
   GenerationLedger,
   probeBedrock,
+  stoppedAtTokenLimit,
   type E1Text,
 } from './e1-bedrock.js';
 import { wordJaccard, type FabricationEvidence } from './inject/fabricate.js';
@@ -270,6 +271,17 @@ export async function buildE1Text(
           row.superseded = 'forced-tool-use';
           migrated = true;
         }
+        if (
+          row.entry === '2608.19857/e04' &&
+          row.status === 200 &&
+          row.filter === 'invalid-tool-use' &&
+          row.toolConfig &&
+          !row.superseded &&
+          stoppedAtTokenLimit(row.response)
+        ) {
+          row.superseded = 'output-token-limit';
+          migrated = true;
+        }
       }
       if (migrated) await ledger.save();
       await probeBedrock(config, ledger);
@@ -296,6 +308,31 @@ export async function buildE1Text(
             row.status === 200 &&
             !row.superseded,
         );
+        const superseded = ledger.attempts.filter(
+          (row) => row.entry === request.entry && row.superseded,
+        ).length;
+        const saved = history.find((row) => row.filter === 'accepted');
+        if (saved) {
+          const output = readEntryText(saved.response, request);
+          if (!output)
+            throw new Error('E1_LEDGER_CONTENT_MISMATCH ' + request.entry);
+          const results = await verify(request, output, (query) => {
+            const response = cache.usable(query);
+            if (!response)
+              throw new Error('E1_RESUME_EXISTENCE_MISSING ' + request.entry);
+            return Promise.resolve(response);
+          });
+          if (
+            JSON.stringify(results) !== JSON.stringify(saved.existence) ||
+            results.some(
+              ({ status, similarity }) =>
+                status === 'unreachable' || (similarity ?? 0) >= 0.6,
+            )
+          )
+            throw new Error('E1_RESUME_EXISTENCE_MISMATCH ' + request.entry);
+          accepted.set(request.entry, output);
+          continue;
+        }
         for (let index = 0; index < 3; index++) {
           let row = history[index];
           if (
@@ -310,8 +347,8 @@ export async function buildE1Text(
               ledger,
               request.entry,
               system,
-              promptFor(request, index),
-              request.abstract ? 300 : 100,
+              promptFor(request, index + superseded),
+              request.abstract || request.keywords ? 1000 : 400,
               request,
             );
           }

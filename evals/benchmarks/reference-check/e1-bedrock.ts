@@ -71,7 +71,7 @@ const attemptSchema = z.object({
   code: z.string().nullable(),
   filter: z.string().nullable(),
   toolConfig: z.json().optional(),
-  superseded: z.literal('forced-tool-use').optional(),
+  superseded: z.enum(['forced-tool-use', 'output-token-limit']).optional(),
   existence: z
     .union([
       z.enum(['accepted', 'rejected']),
@@ -179,6 +179,7 @@ export class GenerationLedger {
 }
 
 const responseSchema = z.object({
+  stopReason: z.string().optional(),
   output: z.object({
     message: z.object({
       content: z.array(z.looseObject({})),
@@ -193,6 +194,13 @@ const decodeJson = (text: string): unknown => {
   }
 };
 
+export function stoppedAtTokenLimit(raw: string | null) {
+  const response = z
+    .object({ stopReason: z.string() })
+    .safeParse(raw === null ? null : decodeJson(raw));
+  return response.success && response.data.stopReason === 'max_tokens';
+}
+
 export function readEntryText(
   raw: string | null,
   fields: EntryTextFields,
@@ -200,7 +208,7 @@ export function readEntryText(
   const output = responseSchema.safeParse(
     raw === null ? null : decodeJson(raw),
   );
-  if (!output.success) return;
+  if (!output.success || output.data.stopReason === 'max_tokens') return;
   const blocks = output.data.output.message.content.filter(
     (block) => 'toolUse' in block,
   );
@@ -245,7 +253,7 @@ export async function converse(
   fetcher: typeof fetch = fetch,
   wait: (ms: number) => Promise<void> = delay,
 ) {
-  if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 300)
+  if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 1000)
     throw new Error('INVALID_MODEL_CONFIGURATION');
   const redact = (text: string) =>
     [config.token, config.model, config.region].reduce(
