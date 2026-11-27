@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd">
+<!-- Trimmed from a real arXivRaw ListRecords response (set=cs, 2026-11-10). Abstracts and comments removed; arXiv metadata is CC0. -->
+<responseDate>2026-11-13T08:05:55Z</responseDate>
+<request verb="ListRecords" metadataPrefix="arXivRaw" from="2026-11-10" set="cs">http://oaipmh.arxiv.org/oai</request>
+<ListRecords>
+<record>
+                <header>
+        <identifier>oai:arXiv.org:2608.01692</identifier>
+        <datestamp>2026-11-10</datestamp>
+            <setSpec>cs:cs:LG</setSpec>
+    </header>
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>2608.01692</id>
+        <submitter>Cheuk Kit Lee</submitter>
+            <version version="v1">
+                <date>Mon, 03 Aug 2026 04:45:52 GMT</date>
+                <size>3637kb</size>
+            </version>
+            <version version="v2">
+                <date>Tue, 04 Aug 2026 14:02:59 GMT</date>
+                <size>3638kb</size>
+            </version>
+            <version version="v3">
+                <date>Thu, 13 Aug 2026 03:07:19 GMT</date>
+                <size>3641kb</size>
+            </version>
+            <version version="v4">
+                <date>Sat, 07 Nov 2026 19:14:00 GMT</date>
+                <size>3646kb</size>
+            </version>
+        <title>Beckmann Transport Models: From Autonomous Flows to One-Step Maps</title>
+        <authors>Lee Cheuk-Kit, Florentin Coeurdoux, Yuyuan Chen, Sophia Tang, Peter Potaptchik, Yilun Du, Michael Samuel Albergo, Eric Vanden-Eijnden</authors>
+        <categories>cs.LG</categories>
+            <license>http://creativecommons.org/licenses/by/4.0/</license>
+    </arXivRaw>
+            </metadata>
+        </record>
+<record>
+                <header>
+        <identifier>oai:arXiv.org:2608.06250</identifier>
+        <datestamp>2026-11-10</datestamp>
+            <setSpec>stat:stat:ML</setSpec>
+            <setSpec>cs:cs:LG</setSpec>
+    </header>
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>2608.06250</id>
+        <submitter>Alex Buna</submitter>
+            <version version="v1">
+                <date>Thu, 06 Aug 2026 16:41:00 GMT</date>
+                <size>117kb</size>
+            </version>
+            <version version="v2">
+                <date>Sun, 08 Nov 2026 01:46:35 GMT</date>
+                <size>117kb</size>
+            </version>
+        <title>Minimax Optimal Early-Stopped Gradient Descent for Gaussian Mixture Classification</title>
+        <authors>Alex Buna and Shirley Xiaoqi Liu and Patrick Rebeschini</authors>
+        <categories>stat.ML cs.LG</categories>
+            <license>http://creativecommons.org/licenses/by/4.0/</license>
+    </arXivRaw>
+            </metadata>
+        </record>
+<record>
+                <header>
+        <identifier>oai:arXiv.org:2611.10448</identifier>
+        <datestamp>2026-11-10</datestamp>
+            <setSpec>cs:cs:CV</setSpec>
+    </header>
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>2611.10448</id>
+        <submitter>Enhuai Liu</submitter>
+            <version version="v1">
+                <date>Sat, 07 Nov 2026 03:58:44 GMT</date>
+                <size>29043kb</size>
+            </version>
+        <title>ESTRA: Enabling Extreme Attention Sparsity for Training-Free Video Diffusion Acceleration</title>
+        <authors>Enhuai Liu, Yunke Wang, Yutong Wang, Changming Sun</authors>
+        <categories>cs.CV</categories>
+            <license>http://creativecommons.org/publicdomain/zero/1.0/</license>
+    </arXivRaw>
+            </metadata>
+        </record>
+<record>
+                <header>
+        <identifier>oai:arXiv.org:2607.23338</identifier>
+        <datestamp>2026-11-10</datestamp>
+            <setSpec>cs:cs:LG</setSpec>
+    </header>
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>2607.23338</id>
+        <submitter>Kawshik Banerjee</submitter>
+            <version version="v1">
+                <date>Sat, 25 Jul 2026 19:24:50 GMT</date>
+                <size>473kb</size>
+            </version>
+        <title>Does Graph Compression Preserve Signal Propagation?</title>
+        <authors>Kawshik Banerjee, Khaled Mohammed Saifuddin</authors>
+        <categories>cs.LG</categories>
+            <doi>10.1109/ICMLA69890.2026.00219</doi>
+            <license>http://creativecommons.org/licenses/by/4.0/</license>
+    </arXivRaw>
+            </metadata>
+        </record>
+<record>
+                <header>
+        <identifier>oai:arXiv.org:2608.22566</identifier>
+        <datestamp>2026-11-10</datestamp>
+            <setSpec>cs:cs:CL</setSpec>
+    </header>
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>2608.22566</id>
+        <submitter>Vedant Khatri</submitter>
+            <version version="v1">
+                <date>Sun, 23 Aug 2026 19:27:40 GMT</date>
+                <size>2316kb</size>
+            </version>
+        <title>From Diagnosis to Redesign: Using Quantitative Ethnography to Improve Multi-Agent LLM Reasoning</title>
+        <authors>Vedant Khatri, Anthony Cusimano, Zachari Swiecki, Zhen Xu, Xiner Liu, Renzhe Yu</authors>
+        <categories>cs.CL</categories>
+            <doi>10.1007/978-3-032-44026-6_36</doi>
+            <license>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</license>
+    </arXivRaw>
+            </metadata>
+        </record>
+<record>
+                <header>
+        <identifier>oai:arXiv.org:2606.00336</identifier>
+        <datestamp>2026-11-10</datestamp>
+            <setSpec>cs:cs:AI</setSpec>
+            <setSpec>cs:cs:LG</setSpec>
+    </header>
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>2606.00336</id>
+        <submitter>Renhao Zhang</submitter>
+            <version version="v1">
+                <date>Fri, 29 May 2026 20:21:50 GMT</date>
+                <size>11178kb</size>
+            </version>
+        <title>From Noise to Control: Parameterized Diffusion Policies</title>
+        <authors>Renhao Zhang, Haotian Fu, Mingxi Jia, George Konidaris, Yilun Du, Bruno Castro da Silva</authors>
+        <categories>cs.AI cs.LG</categories>
+            <journal-ref>Proc. 43rd International Conference on Machine Learning (ICML), PMLR 306:155532-155559, 2026</journal-ref>
+            <license>http://creativecommons.org/licenses/by/4.0/</license>
+    </arXivRaw>
+            </metadata>
+        </record>
+<record>
+                <header>
+        <identifier>oai:arXiv.org:2611.09933</identifier>
+        <datestamp>2026-11-10</datestamp>
+            <setSpec>cs:cs:CL</setSpec>
+    </header>
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>2611.09933</id>
+        <submitter>Clemens Kujat</submitter>
+            <version version="v1">
+                <date>Tue, 13 Oct 2026 13:55:01 GMT</date>
+                <size>802kb</size>
+            </version>
+        <title>BIBIMBAP: A Benchmark for Instructional BIM-Based Automated Programming</title>
+        <authors>Clemens Kujat, Bharathi Kannan Nithyanantham, Stefan Telgmann, Tobias Sesterhenn, Joern Ploennigs, Stefan L\&#34;udtke, Christian Bartelt</authors>
+        <categories>cs.CL</categories>
+            <journal-ref>Proceedings of the European Conference on Computing in Construction, 2026, pp. 113-120</journal-ref>
+            <doi>10.35490/EC3.2026.271</doi>
+            <license>http://creativecommons.org/licenses/by-sa/4.0/</license>
+    </arXivRaw>
+            </metadata>
+        </record>
+<resumptionToken expirationDate='2026-11-14T00:00:00Z'>verb%3DListRecords%26metadataPrefix%3DarXivRaw%26from%3D2026-11-10%26set%3Dcs%26skip%3D7</resumptionToken>
+</ListRecords>
+</OAI-PMH>

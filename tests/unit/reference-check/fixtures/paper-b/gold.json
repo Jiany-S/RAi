@@ -1,0 +1,134 @@
+{
+  "schemaVersion": "reference-check-gold@1",
+  "paper": {
+    "id": "fixture-paper-b",
+    "version": 1
+  },
+  "seed": 0,
+  "view": "V0",
+  "items": [
+    {
+      "id": "c01",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 1,
+        "column": 1
+      },
+      "citeKey": "brown2020language",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c02",
+      "kind": "hard-control",
+      "location": {
+        "file": "refs.bib",
+        "line": 10,
+        "column": 1
+      },
+      "citeKey": "radford2019language",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      },
+      "note": "Technical report."
+    },
+    {
+      "id": "c03",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 17,
+        "column": 1
+      },
+      "citeKey": "raffel2020exploring",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c04",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 27,
+        "column": 1
+      },
+      "citeKey": "dosovitskiy2021image",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c05",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 34,
+        "column": 1
+      },
+      "citeKey": "goodfellow2014generative",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c06",
+      "kind": "control",
+      "location": {
+        "file": "refs.bib",
+        "line": 43,
+        "column": 1
+      },
+      "citeKey": "ho2020denoising",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      }
+    },
+    {
+      "id": "c07",
+      "kind": "hard-control",
+      "location": {
+        "file": "refs.bib",
+        "line": 52,
+        "column": 1
+      },
+      "citeKey": "mikolov2013efficient",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      },
+      "note": "Workshop paper."
+    },
+    {
+      "id": "c08",
+      "kind": "hard-control",
+      "location": {
+        "file": "refs.bib",
+        "line": 61,
+        "column": 1
+      },
+      "citeKey": "goodfellow2016deep",
+      "original": null,
+      "injected": null,
+      "goldRepair": {
+        "action": "none"
+      },
+      "note": "Book."
+    }
+  ]
+}
