@@ -111,16 +111,7 @@ export function discoveryFromResolver(
     const result = await resolver.lookupByEntry({ title: terms }, { signal });
     if (result.status === 'unreachable') throw new Error('INDEX_UNAVAILABLE');
     if (result.status === 'not-found') return [];
-    return result.records.slice(0, 5).map((record) => ({
-      reference: {
-        title: record.title,
-        authors: record.authors,
-        ...(record.year === null ? {} : { year: record.year }),
-        ...(record.venue ? { venue: record.venue } : {}),
-        ...(record.doi ? { doi: record.doi } : {}),
-        ...(record.arxivId ? { arxivId: record.arxivId } : {}),
-      },
-    }));
+    return result.records.slice(0, 5).map(candidateFromRecord);
   };
 }
 
@@ -130,14 +121,122 @@ const normalizeDoi = (s: string) =>
     .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
     .replace(/[A-Z]/g, (c) => c.toLowerCase());
 
-export function workIdentifiers(value: {
+interface WorkIdentity {
   doi?: string | null;
   arxivId?: string | null;
-}) {
+  /** arXiv resolvers expose an unversioned ID and the observed version separately. */
+  version?: number | null;
+}
+function arxivIdentity(value: WorkIdentity) {
+  if (!value.arxivId?.trim()) return;
+  const text = value.arxivId
+    .trim()
+    .toLowerCase()
+    .replace(
+      /^(?:https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf)\/|arxiv:\s*)/u,
+      '',
+    )
+    .replace(/\.pdf$/u, '');
+  const match = /^(.*?)(?:v([1-9]\d{0,4}))?$/u.exec(text);
+  if (!match) return { base: text, version: null, invalid: true };
+  const explicit = match[2] ? Number(match[2]) : null;
+  const supplied = value.version;
+  const valid =
+    supplied === undefined ||
+    supplied === null ||
+    (Number.isInteger(supplied) && supplied >= 1 && supplied <= 99999);
+  return {
+    base: match[1]!,
+    version: supplied ?? explicit,
+    invalid:
+      !match[1] ||
+      !valid ||
+      (supplied !== undefined &&
+        supplied !== null &&
+        explicit !== null &&
+        supplied !== explicit),
+  };
+}
+
+/** Include both a work alias and the exact observed revision when known. */
+export function workIdentifiers(value: WorkIdentity) {
+  const arxiv = arxivIdentity(value);
   return [
     ...(value.doi ? ['doi:' + normalizeDoi(value.doi)] : []),
-    ...(value.arxivId ? ['arxiv:' + value.arxivId.trim().toLowerCase()] : []),
+    ...(arxiv && !arxiv.invalid
+      ? [
+          'arxiv:' + arxiv.base,
+          ...(arxiv.version === null
+            ? []
+            : ['arxiv:' + arxiv.base + 'v' + arxiv.version]),
+        ]
+      : []),
   ];
+}
+
+function requestedIdentityMatches(
+  requested: WorkIdentity,
+  observed: WorkIdentity,
+) {
+  if (
+    requested.doi &&
+    (!observed.doi ||
+      normalizeDoi(requested.doi) !== normalizeDoi(observed.doi))
+  )
+    return false;
+  const wanted = arxivIdentity(requested),
+    found = arxivIdentity(observed);
+  if (wanted?.invalid || found?.invalid) return false;
+  return (
+    !wanted ||
+    (!!found &&
+      wanted.base === found.base &&
+      (wanted.version === null || wanted.version === found.version))
+  );
+}
+
+function identifierConflict(a: WorkIdentity, b: WorkIdentity) {
+  if (a.doi && b.doi && normalizeDoi(a.doi) !== normalizeDoi(b.doi))
+    return true;
+  const left = arxivIdentity(a),
+    right = arxivIdentity(b);
+  return !!(
+    left?.invalid ||
+    right?.invalid ||
+    (left &&
+      right &&
+      (left.base !== right.base ||
+        (left.version !== null &&
+          right.version !== null &&
+          left.version !== right.version)))
+  );
+}
+
+function mostSpecificWork(value: WorkIdentity) {
+  const arxiv = arxivIdentity(value);
+  return arxiv && !arxiv.invalid && arxiv.version !== null
+    ? 'arxiv:' + arxiv.base + 'v' + arxiv.version
+    : workIdentifiers(value)[0];
+}
+
+/** Preserve observed arXiv versions when converting discovery records to proposals. */
+export function candidateFromRecord(record: ResolvedRecord): Candidate {
+  const arxiv = arxivIdentity(record);
+  return {
+    reference: {
+      title: record.title,
+      authors: [...record.authors],
+      ...(record.year === null ? {} : { year: record.year }),
+      ...(record.venue ? { venue: record.venue } : {}),
+      ...(record.doi ? { doi: record.doi } : {}),
+      ...(arxiv && !arxiv.invalid
+        ? {
+            arxivId:
+              arxiv.base + (arxiv.version === null ? '' : 'v' + arxiv.version),
+          }
+        : {}),
+    },
+  };
 }
 
 const referenceTargetSchema = z
@@ -205,9 +304,9 @@ function sourceMappings(selected: SelectedPassage, finding: SourceEvidence) {
   return mapped;
 }
 
-function candidateKey(candidate: Candidate) {
+export function sourceCandidateKey(candidate: Candidate) {
   return (
-    workIdentifiers(candidate.reference)[0] ??
+    mostSpecificWork(candidate.reference) ??
     fingerprint([
       candidate.reference.title,
       candidate.reference.authors,
@@ -221,7 +320,7 @@ function preparedEvidenceId(item: SourceEvidence) {
     'prepared-source-evidence@1',
     item.revision,
     item.claimId,
-    candidateKey(item.original),
+    sourceCandidateKey(item.original),
     item.record ? workIdentifiers(item.record) : [],
     item.scope,
     item.inspectedWork,
@@ -351,7 +450,7 @@ async function collectSourceEvidence(
 
   async function inspect(candidate: Candidate, chain: readonly string[]) {
     const ids = workIdentifiers(candidate.reference);
-    const key = candidateKey(candidate);
+    const key = sourceCandidateKey(candidate);
     if (
       signal.aborted ||
       seen.has(key) ||
@@ -379,12 +478,18 @@ async function collectSourceEvidence(
     };
     citations.push(finding);
     try {
+      const reference = { ...candidate.reference };
+      // Resolve an explicitly requested arXiv revision before a shared DOI can
+      // select a newer revision. The original DOI is still checked below.
+      const requestedArxiv = arxivIdentity(reference);
+      if (requestedArxiv && requestedArxiv.version !== null)
+        delete reference.doi;
       const response = await resolveReferences(
         [
           {
             file: candidate.file ?? 'candidate',
             key: candidate.key ?? 'candidate',
-            reference: candidate.reference,
+            reference,
           },
         ],
         deps.resolution,
@@ -398,20 +503,12 @@ async function collectSourceEvidence(
           (i) =>
             i.bestRecord &&
             i.match?.classification === 'match' &&
-            (!ids.length ||
-              ids.every((id) => workIdentifiers(i.bestRecord!).includes(id))),
+            requestedIdentityMatches(candidate.reference, i.bestRecord),
         )
         .map((i) => i.bestRecord!);
       const materialConflict = (a: ResolvedRecord, b: ResolvedRecord) => {
-        const ai = workIdentifiers(a),
-          bi = workIdentifiers(b);
         return (
-          ai.some((id) =>
-            bi.some(
-              (other) =>
-                other.split(':')[0] === id.split(':')[0] && other !== id,
-            ),
-          ) ||
+          identifierConflict(a, b) ||
           normalizeText(a.title) !== normalizeText(b.title) ||
           (a.authors.length > 0 &&
             b.authors.length > 0 &&
@@ -426,7 +523,7 @@ async function collectSourceEvidence(
         indexes.some(
           (index) =>
             index.bestRecord &&
-            index.match?.classification === 'match-with-differences' &&
+            index.match?.classification !== 'no-match' &&
             materialConflict(matches[0]!, index.bestRecord),
         )
       ) {
@@ -444,18 +541,27 @@ async function collectSourceEvidence(
         );
         return;
       }
-      const record = matches.find((m) => m.abstract?.trim()) ?? matches[0]!;
+      const selectedFor = (record: ResolvedRecord) => {
+        const recordIds = workIdentifiers(record);
+        return deps.passages?.find(
+          (p) =>
+            recordIds.includes(p.work) &&
+            (!p.work.startsWith('arxiv:') || /v[1-9]\d*$/.test(p.work)) &&
+            p.text.trim() &&
+            p.locator.trim(),
+        );
+      };
+      const record =
+        matches.find((m) => selectedFor(m)) ??
+        matches.find(
+          (m) => m.abstract?.trim() && arxivIdentity(m)?.version != null,
+        ) ??
+        matches.find((m) => m.abstract?.trim()) ??
+        matches[0]!;
       finding.identity = 'verified';
       const { abstract, ...metadata } = record;
       finding.record = metadata;
-      const recordIds = workIdentifiers(record);
-      const selected = deps.passages?.find(
-        (p) =>
-          recordIds.includes(p.work) &&
-          (!p.work.startsWith('arxiv:') || /v[1-9]\d*$/.test(p.work)) &&
-          p.text.trim() &&
-          p.locator.trim(),
-      );
+      const selected = selectedFor(record);
       if (!model) {
         const text = selected?.text ?? abstract;
         if (!selected) finding.limitations.push('full-text-unavailable');
@@ -472,7 +578,7 @@ async function collectSourceEvidence(
         }
         finding.scope = selected ? 'full-text-passage' : 'abstract-only';
         finding.inspectedText = text;
-        const inspectedWork = selected?.work ?? recordIds[0];
+        const inspectedWork = selected?.work ?? mostSpecificWork(record);
         if (inspectedWork) finding.inspectedWork = inspectedWork;
         if (selected?.role) finding.role = selected.role;
         finding.passage = {
@@ -515,6 +621,8 @@ async function collectSourceEvidence(
         );
         if (result.status === 'judged') {
           finding.scope = 'abstract-only';
+          const inspectedWork = mostSpecificWork(record);
+          if (inspectedWork) finding.inspectedWork = inspectedWork;
           judged = result.answer;
         } else finding.limitations.push(result.reason);
       }
@@ -640,8 +748,8 @@ async function collectSourceEvidence(
   if (signal.aborted) limitations.add('stopped');
   if (
     deferred.size ||
-    internal.some((c) => !seen.has(candidateKey(c))) ||
-    discovered.some((c) => !seen.has(candidateKey(c))) ||
+    internal.some((c) => !seen.has(sourceCandidateKey(c))) ||
+    discovered.some((c) => !seen.has(sourceCandidateKey(c))) ||
     (deps.selected?.length ?? 0) > 50
   )
     limitations.add('candidate-limit');

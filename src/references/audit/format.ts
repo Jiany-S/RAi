@@ -152,6 +152,10 @@ export function formatCitation(
     return review('template-required-metadata');
   const ids = workIdentifiers(record);
   if (!ids.length) return review('identifier-required-for-insertion');
+  const arxivId =
+    ids
+      .find((id) => id.startsWith('arxiv:') && /v[1-9]\d*$/.test(id))
+      ?.slice(6) ?? record.arxivId;
   const existing: string[] = [];
   const occupied = new Set<string>();
   for (const file of project.bibliographies) {
@@ -171,6 +175,8 @@ export function formatCitation(
       )
         return review('conflicting-bibliography-record');
       if (sharedId) {
+        // Existing unversioned arXiv entries may identify the same work and are
+        // reused unchanged. Explicit conflicting/unknown versions fail above.
         const fields = template.requiredBibFields?.[entry.type] ?? [];
         if (fields.some((name) => !entry.fields.some((f) => f.name === name)))
           return review('template-required-metadata');
@@ -196,7 +202,7 @@ export function formatCitation(
     const [type, venueField] = typeFields[record.type]!;
     if (
       !record.title.trim() ||
-      [record.doi, record.arxivId].some((id) => id && /[\\{}%$&#^~\s]/.test(id))
+      [record.doi, arxivId].some((id) => id && /[\\{}%$&#^~\s]/.test(id))
     )
       return review('unrenderable-record');
     key = 'rai-' + evidence.id.slice(0, 12);
@@ -225,8 +231,8 @@ export function formatCitation(
         ? [venueField + ' = {' + safeText(record.venue) + '}']
         : []),
       ...(record.doi ? ['doi = {' + record.doi + '}'] : []),
-      ...(record.arxivId
-        ? ['eprint = {' + record.arxivId + '}', 'archivePrefix = {arXiv}']
+      ...(arxivId
+        ? ['eprint = {' + arxivId + '}', 'archivePrefix = {arXiv}']
         : []),
     ];
     const added = addEntry(
