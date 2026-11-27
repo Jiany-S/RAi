@@ -10,12 +10,12 @@ Review and test those before integrating. Do not blindly merge all open branches
 
 | PR                                         | Decision                                 | Reason and remaining work                                                                                           |
 | ------------------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| #117 Crossref/interface                    | Reuse                                    | Bounded metadata identity checks; not a semantic support verdict                                                    |
-| #118 BibTeX                                | Reuse                                    | Lossless parsing/edit primitives, plus current parser tests                                                         |
+| #117 Crossref/interface                    | Merged through normal gates              | Bounded metadata identity checks; not a semantic support verdict                                                    |
+| #118 BibTeX                                | Merged through normal gates              | Lossless parsing/edit primitives, plus current parser tests                                                         |
 | #121 OpenAlex/Semantic Scholar             | Integrate reviewed follow-up fixes       | Corrected dispatch pacing and recorded fixtures; live availability remains separate                                 |
 | #122 record matcher                        | Reuse                                    | Field-level identity evidence; a match is not proof of claim support                                                |
 | #123 model adapter                         | Retain as API strategy                   | Add isolated OpenRouter adapter; no backend models from host review                                                 |
-| #124 LaTeX locator                         | Reuse                                    | Source/include spans and conservative insertion; report unsupported material                                        |
+| #124 LaTeX locator                         | Merged through normal gates              | Source/include spans and conservative insertion; report unsupported material                                        |
 | #125 arXiv / #126 DBLP                     | Reuse                                    | Existing resolution dependencies and bounded provider access                                                        |
 | #128 injection / #129 blinding             | Retain for evaluation follow-up          | Useful controlled tests; not proof of natural missing-citation performance                                          |
 | #130 first papers / #134 parser acceptance | Retain for data follow-up                | Corpus provenance and parser evidence; access/license/labels need explicit use                                      |
@@ -45,7 +45,15 @@ implementing that workflow. Old Scout/Inbox/Radar results cannot become citation
 
 ## Review and merge gates
 
-As checked November 28, main requires current `validate`, an approving code-owner review, and
-resolved conversations; admin enforcement is enabled. The user authorized reviewed merges, not
+As checked November 28, main requires current `validate`, one approving review with code-owner
+review enabled, and resolved conversations; admin enforcement is enabled. The base branch's
+CODEOWNERS was a commented placeholder. The foundation names the three verified collaborators
+with write access so future PRs have actual owners. The user authorized reviewed merges, not
 fabricated approval or bypassing protection. Draft/stacked PRs should identify their base and the
 prerequisite merge order. Root coordination owns final integration and exact validation evidence.
+
+The next implementation tracks are assigned in [#143 (Jiany: actual ChatGPT integration)](https://github.com/Jiany-S/RAi/issues/143),
+[#144 (Amir: inspectable evidence)](https://github.com/Jiany-S/RAi/issues/144), and
+[#145 (Jad: frozen comparison/results)](https://github.com/Jiany-S/RAi/issues/145).
+Keep the broad older PRs open for targeted reuse; this disposition does not silently close or
+approve deferred work.

@@ -1,4 +1,2 @@
-# Placeholder: replace @YOUR_GITHUB_TEAM with an actual owner before enabling required reviews.
-# * @YOUR_GITHUB_TEAM
-# /src/security/ @YOUR_GITHUB_TEAM
-# /docs/data-governance.md @YOUR_GITHUB_TEAM
+# Verified collaborators with write access; authors cannot approve their own PRs.
+* @Jiany-S @AmzBG @Jadjnm

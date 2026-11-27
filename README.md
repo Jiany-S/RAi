@@ -17,9 +17,11 @@ It supersedes the CLI-first priority, November 30 deadline, and earlier budget i
 - [Research basis](docs/citation-review-research.md): error taxonomy, primary research, and operational rules.
 - [Evaluation protocol](docs/citation-review-evaluation.md): baselines, splits, metrics, and spending gates.
 - [PR disposition](docs/citation-review-pr-disposition.md): what is reused, deferred, or superseded.
+- [Validation and team handoff](docs/citation-review-foundation-validation.md): what ran, what remains, and the three assigned next tasks.
 - [Course rubric map](docs/rubric-map.md): deliverables and the evidence still needed.
 
-The foundation is being integrated and tested. A packaged skill or local MCP process is not evidence
+The local foundation is runnable and tested; its integration is tracked in [#142](https://github.com/Jiany-S/RAi/pull/142).
+A packaged skill or local MCP process is not evidence
 of a working authenticated ChatGPT deployment. Synthetic checks are engineering evidence; no
 improvement over a baseline LLM is claimed until the corresponding experiments are reported.
 
