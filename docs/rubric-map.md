@@ -1,5 +1,28 @@
 # Rubric map
 
+## Current citation-review submission
+
+The original six-page course guide was reread November 28. Path A is the selected fit. The live
+presentation is December 5 per the team, not the older November 30 reference-checker schedule.
+These rows describe evidence needed for the current product; the validation report records results.
+
+| Course requirement                      | Citation-review deliverable                                               | Evidence boundary                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Problem and agentic justification (20%) | Charter, research taxonomy, researcher workflow, ADR-0015                 | Literature motivation is not measured product usefulness          |
+| Performance/evaluation (20%)            | Frozen baseline/tool/workflow comparison, expert labels, per-type metrics | Synthetic smoke is plumbing; held-out quality remains pending     |
+| AgentOps/observability (15%)            | Revision/batch/tool traces, latency/errors, API usage/cost ledger         | ChatGPT host tokens/cost may be unavailable and must stay so      |
+| Reliability/QA/security (15%)           | Failure matrix, threat model, stale/invalid/injection/access tests        | Local loopback controls are not remote multi-user authorization   |
+| Engineering quality (10%)               | Pure review domain, injected evidence/model ports, strict schemas, CI     | Keep integration small and review prerequisite branches           |
+| Poster/live demo (10%)                  | Real draft review, evidence, decision/export, realistic failure           | Prepared happy path alone is insufficient                         |
+| Documentation/reproducibility (10%)     | Setup, contracts, manifests, exact commands, report, limitations          | Another person must reproduce main results with reasonable effort |
+| Bonus (up to 10%)                       | Demonstrated CI/evaluation/versioning/tracing/security practice           | Tool installation or PR count does not earn bonus by itself       |
+
+Application teams must maintain a failure matrix. All projects need meaningful failure analysis,
+appropriate threat analysis, public/authorized/synthetic data, and cost per successful task where
+applicable. Students remain responsible for understanding, testing, and maintaining AI-assisted code.
+
+## Earlier platform evidence
+
 Interfaces are not evidence of production security, agent quality, or earned bonus credit.
 
 | Grading area                       | Repository evidence now                                                   | Later evidence                                                      |

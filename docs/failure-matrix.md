@@ -1,5 +1,24 @@
 # Application Failure Matrix
 
+## Citation-review foundation
+
+These are acceptance requirements for #141. The foundation validation report records which
+executable checks have passed. A safe abstention remains an unresolved research task.
+
+| Failure                                   | Required behavior                                                      | Validation                                              |
+| ----------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------- |
+| Omitted/invented paragraph IDs            | Reject whole assessment atomically; no coverage credit                 | Host review-core tests                                  |
+| Changed/reverted draft or replayed batch  | Reject stale/replayed request; invalidate evidence/previews            | Revision and batch tests                                |
+| Invented evidence quote or approval field | Reject strict schema/quote mismatch; model never approves              | Host evidence and MCP boundary tests                    |
+| Source/abstract unavailable               | Show inspected scope and limits; never infer contradiction/fabrication | Evidence failure tests                                  |
+| Many weak bibliography candidates         | Reserve bounded external discovery capacity                            | Host evidence discovery regression                      |
+| Oversized/unsupported draft               | Bound work and report partial coverage                                 | Parser/core/transport limits                            |
+| Source-text instructions                  | Treat as untrusted content; no widened capability                      | Strict tool schemas and adversarial fixtures            |
+| Foreign session / hostile local origin    | Reject without leaking draft or issuing human decision                 | Local Host/Origin/CSRF tests; remote auth gate separate |
+| Unknown billed model dispatch             | Retain reservation, stop further spending, do not report zero          | Persistent OpenRouter ledger/transport tests            |
+
+## Earlier platform matrix
+
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
 isolation, forged/widened input, event retry/conflict races, atomic pre-commit version

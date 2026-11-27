@@ -1,4 +1,41 @@
-# RAi — AI Chief of Staff for Research
+# RAi — evidence-based citation review
+
+RAi helps researchers review references and find citation gaps in manuscript drafts.
+The current direction is a **ChatGPT plugin with a review skill, MCP tools, and a focused review panel**.
+ChatGPT supplies semantic judgments; RAi supplies bounded draft context, scholarly evidence,
+revision-bound coverage, and reviewable edits. An OpenRouter adapter supports separate, explicit
+API experiments. Researchers control accepted edits; model assessments are proposals.
+
+This is a Path A application project for EECE 503P / 798S. Presentation: **December 5, 2026**.
+The approved transition is tracked in [#141](https://github.com/Jiany-S/RAi/issues/141).
+It supersedes the CLI-first priority, November 30 deadline, and earlier budget in #75.
+
+## Current direction and evidence
+
+- [Project charter](docs/project-charter.md): user, scope, boundaries, and success criteria.
+- [Citation-review architecture](docs/citation-review-architecture.md): host reasoning, tools, state, and interface.
+- [Research basis](docs/citation-review-research.md): error taxonomy, primary research, and operational rules.
+- [Evaluation protocol](docs/citation-review-evaluation.md): baselines, splits, metrics, and spending gates.
+- [PR disposition](docs/citation-review-pr-disposition.md): what is reused, deferred, or superseded.
+- [Course rubric map](docs/rubric-map.md): deliverables and the evidence still needed.
+
+The foundation is being integrated and tested. A packaged skill or local MCP process is not evidence
+of a working authenticated ChatGPT deployment. Synthetic checks are engineering evidence; no
+improvement over a baseline LLM is claimed until the corresponding experiments are reported.
+
+## Citation-review development
+
+Use Node 24+ and pnpm 10.32.1. Install with `pnpm install --frozen-lockfile`.
+The citation-review development path is intentionally separate from the older PostgreSQL platform.
+See [plugin setup and interface contracts](docs/citation-review-plugin.md) for supported commands,
+input limits, local review, and the remote deployment gate. It requires no paid model key for host
+review. OpenRouter evaluation is explicit, budgeted, and never runs in PR CI.
+
+## Earlier platform implementation
+
+The following launch instructions describe the retained Radar, Inbox, and Scout platform.
+They are preserved for reproducibility and reusable infrastructure, and are not the citation-review
+plugin launch path. Earlier sprint plans and results are historical evidence for those workflows.
 
 [Sprint 3: connected research workspace plan](docs/sprint-3.md) targets October 26–November 15, 2026.
 It specifies managed identity, selected sources, browser onboarding and authenticated hosted MCP;

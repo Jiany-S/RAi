@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "rai-citation-review",
+  "version": "0.1.0",
+  "description": "Evidence-based manuscript citation review with explicit coverage and researcher decisions."
+}

@@ -1,5 +1,30 @@
 # Lightweight threat model
 
+## Citation-review boundaries
+
+The #141 foundation is a local developer integration, not a public multi-user private-draft service.
+MCP receives only selected draft text and bounded host proposals. Source text is untrusted data,
+never instructions or permission. Host/model attribution labels are reported metadata, not identity
+authentication. The host supplies a unique session ID; model tools cannot establish human approval.
+
+The evidence adapter retrieves server-held prepared evidence by ID; never accept a model-supplied
+replacement evidence object. Validate exact quotes and claim/revision bindings. Source identity,
+access scope, semantic support, and a human decision are independent. Do not fetch arbitrary
+model-provided URLs or run LaTeX/shell commands from manuscript text.
+
+A loopback panel must validate bind address, Host, Origin, content type, body limits, and a
+human-channel CSRF capability; do not expose that capability to MCP/model tools. Local processes
+running as the operator remain trusted. Export/preview is not remote document writeback.
+Authenticated remote transport, ownership checks, allowed temporary file URLs, expiry/deletion,
+durable storage and actual ChatGPT acceptance are separate production gates.
+
+OpenRouter keys stay outside tracked files and outside the plugin host path. Pin provider/model
+and privacy settings, bound requests, sanitize errors, and retain unknown-charge reservations.
+The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
+tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
+
+## Earlier platform analysis
+
 ## Assets
 
 Unpublished research; PI/student email content; applicant/student PII; OAuth access/refresh tokens;
