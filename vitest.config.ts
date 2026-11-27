@@ -3,8 +3,11 @@ import { availableParallelism } from 'node:os';
 
 export default defineConfig({
   test: {
-    // Leave room for nested CLI/MCP processes and PostgreSQL on developer machines.
-    maxWorkers: Math.min(4, availableParallelism()),
+    // Windows child-process startup becomes unreliable when multiple test files
+    // launch CLIs together. Explicit race tests still create their own concurrent
+    // operations; Linux CI keeps its existing worker budget.
+    maxWorkers:
+      process.platform === 'win32' ? 1 : Math.min(4, availableParallelism()),
     projects: ['unit', 'integration', 'e2e', 'failures', 'security'].map(
       (name) => ({
         test: {
