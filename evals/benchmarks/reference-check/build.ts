@@ -641,6 +641,15 @@ const lockedSplitSchema = z.strictObject({
   seed: z.number().int().nonnegative(),
   eligibility: z.enum(['strict', 'sentence']).optional(),
   targets: z.number().int().min(4).max(5).optional(),
+  e1Generation: z
+    .strictObject({
+      model: z.strictObject({
+        id: z.string().min(1),
+        region: z.string().min(1),
+      }),
+      existenceSnapshot: z.hash('sha256'),
+    })
+    .optional(),
   refusals: z
     .array(z.strictObject({ id: z.string(), code: z.string() }))
     .optional(),
@@ -680,7 +689,7 @@ export function lockSplit(seed: number, results: readonly BuildResult[]) {
   return { seed, papers };
 }
 
-async function readBenchmarkLock(path: string): Promise<BenchmarkLock> {
+export async function readBenchmarkLock(path: string): Promise<BenchmarkLock> {
   const text = await readFile(path, 'utf8');
   try {
     return lockSchema.parse(JSON.parse(text));
@@ -889,6 +898,8 @@ async function main() {
       'template-first': { type: 'boolean' },
       'fresh-content': { type: 'boolean' },
       'fluent-content': { type: 'boolean' },
+      'e1-titles': { type: 'string' },
+      'e1-mode': { type: 'string' },
     },
   });
   if (
@@ -899,6 +910,24 @@ async function main() {
     throw new Error('Usage: --split development|validation|held-out');
   if (values.track !== 'injection' && values.track !== 'mask')
     throw new Error('INVALID_TRACK');
+  if (values['e1-titles'] || values['e1-mode']) {
+    const mode = values['e1-mode'];
+    if (
+      !values['e1-titles'] ||
+      (mode !== 'cold' && mode !== 'replay') ||
+      values.split !== 'development' ||
+      values.track !== 'injection' ||
+      (mode === 'cold' && (values.offline || values.check)) ||
+      values.out ||
+      values['force-sheet'] ||
+      values.corpus !== 'evals/benchmarks/reference-check/corpus.json' ||
+      values.sources !== '.tools/reference-check/sources'
+    )
+      throw new Error('E1_REQUIRES_DEFAULT_DEVELOPMENT_INPUTS_AND_VALID_MODE');
+    const { runE1V7 } = await import('./e1-v7.js');
+    await runE1V7(values['e1-titles'], mode);
+    return;
+  }
   const priorControlOutput = resolve('.tools/reference-check/benchmark-ev06');
   const previousRealisticOutput = resolve(
     '.tools/reference-check/benchmark-v3',
