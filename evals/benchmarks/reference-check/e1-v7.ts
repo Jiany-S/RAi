@@ -625,7 +625,14 @@ export async function runE1V7(
   if (!model) throw new Error('E1_LOCK_MODEL_MISSING');
   const lock = {
     ...lockSplit(corpus.seed, results),
-    e1Generation: { model, existenceSnapshot: generation.snapshot },
+    e1Generation: {
+      model,
+      existenceSnapshot: generation.snapshot,
+      ...(v8 ? { fallbacks: generation.fallbacks } : {}),
+      ...(generation.fallbackSnapshot
+        ? { fallbackSnapshot: generation.fallbackSnapshot }
+        : {}),
+    },
   };
   const sheet = carrySpotCheck(
     await readFile(join(priorRoot, 'development-spotcheck.md'), 'utf8'),

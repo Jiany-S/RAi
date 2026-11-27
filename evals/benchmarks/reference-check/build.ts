@@ -667,6 +667,8 @@ const lockedSplitSchema = z.strictObject({
         region: z.string().min(1),
       }),
       existenceSnapshot: z.hash('sha256'),
+      fallbacks: z.array(z.string()).max(3).optional(),
+      fallbackSnapshot: z.hash('sha256').optional(),
     })
     .optional(),
   refusals: z

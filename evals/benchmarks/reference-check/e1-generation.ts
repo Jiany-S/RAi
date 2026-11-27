@@ -94,10 +94,15 @@ function requestSystem(request: E1Request) {
 
 function promptFor(request: E1Request, index: number) {
   if (request.venueContext)
-    return JSON.stringify({
-      citingSentence: request.sentence,
-      ...request.venueContext,
-    });
+    return (
+      JSON.stringify({
+        citingSentence: request.sentence,
+        ...request.venueContext,
+      }) +
+      (index >= 3
+        ? '\nYour previous proposal matched or closely resembled an existing paper; propose a different title.'
+        : '')
+    );
   const rng = createRng(
     request.seed,
     'EV05R5:context:' + request.entry + ':' + index,
@@ -232,8 +237,29 @@ export async function buildE1Text(
 ) {
   const ledger = await GenerationLedger.open(file);
   const accepted = new Map<string, E1Text>();
+  const fallbacks: string[] = [];
+  let priorSnapshot: ReturnType<typeof createReplayCache> | undefined;
   const entryKey = (request: E1Request) =>
     request.venueContext ? 'v8:' + request.entry : request.entry;
+  const attemptLimit = (request: E1Request) => (request.venueContext ? 6 : 3);
+  const historyFor = (request: E1Request) =>
+    ledger.attempts.filter(
+      (row) =>
+        row.entry === entryKey(request) &&
+        row.status === 200 &&
+        !row.superseded,
+    );
+  const existenceResults = async (
+    text: E1Text,
+    resolve: (query: ResolverQuery) => Promise<ResolverResponse>,
+  ) => {
+    const results = [];
+    for (const query of existenceQueries(text.title))
+      results.push(
+        existenceResult(query.index, text.title, await resolve(query)),
+      );
+    return results;
+  };
   const verify = async (
     request: E1Request,
     text: E1Text,
@@ -241,12 +267,52 @@ export async function buildE1Text(
   ) => {
     if (filterE1Text(text, request, evidence, known, accepted) !== 'accepted')
       throw new Error('E1_LEDGER_CONTENT_MISMATCH ' + request.entry);
-    const results = [];
-    for (const query of existenceQueries(text.title))
-      results.push(
-        existenceResult(query.index, text.title, await resolve(query)),
+    return existenceResults(text, resolve);
+  };
+  const fallback = async (request: E1Request) => {
+    if (
+      !request.venueContext ||
+      historyFor(request).length !== attemptLimit(request) ||
+      historyFor(request).some(
+        ({ filter }) =>
+          !filter || filter === 'pending-existence' || filter === 'accepted',
+      )
+    )
+      throw new Error('E1_ATTEMPTS_EXHAUSTED ' + request.entry);
+    if (fallbacks.length >= 3)
+      throw new Error(
+        'E1_FALLBACK_LIMIT_EXCEEDED ' + [...fallbacks, request.entry].join(','),
       );
-    return results;
+    const saved = ledger.attempts.find(
+      ({ entry, filter }) => entry === request.entry && filter === 'accepted',
+    );
+    const output = saved && readEntryText(saved.response, request);
+    if (!output) throw new Error('E1_FALLBACK_TITLE_MISSING ' + request.entry);
+    const words = contentWords(output.title);
+    if (
+      [...accepted.values()].some(
+        ({ title }) =>
+          normalizeText(title) === normalizeText(output.title) ||
+          wordJaccard(words, contentWords(title)) >= 0.4,
+      )
+    )
+      throw new Error('E1_FALLBACK_NEAR_COPY ' + request.entry);
+    priorSnapshot ??= createReplayCache(
+      JSON.parse(await readFile(existenceFile, 'utf8')),
+    );
+    const results = await existenceResults(output, (query) =>
+      Promise.resolve(priorSnapshot!.replay(query)),
+    );
+    if (
+      JSON.stringify(results) !== JSON.stringify(saved.existence) ||
+      results.some(
+        ({ status, similarity }) =>
+          status === 'unreachable' || (similarity ?? 0) >= 0.6,
+      )
+    )
+      throw new Error('E1_FALLBACK_EXISTENCE_MISMATCH ' + request.entry);
+    accepted.set(request.entry, output);
+    fallbacks.push(request.entry);
   };
   if (mode === 'replay') {
     const snapshot = createReplayCache(
@@ -256,6 +322,10 @@ export async function buildE1Text(
       const match = ledger.attempts.find(
         (row) => row.entry === entryKey(request) && row.filter === 'accepted',
       );
+      if (!match && request.venueContext) {
+        await fallback(request);
+        continue;
+      }
       const output = match && readEntryText(match.response, request);
       if (!output) throw new Error('E1_REPLAY_ENTRY_MISSING ' + request.entry);
       const results = await verify(request, output, (query) =>
@@ -275,6 +345,8 @@ export async function buildE1Text(
       accepted,
       totals: ledger.totals(),
       snapshot: snapshot.snapshot.sha256,
+      fallbacks,
+      fallbackSnapshot: priorSnapshot?.snapshot.sha256,
     };
   }
   const config = await bedrockConfiguration();
@@ -332,12 +404,7 @@ export async function buildE1Text(
           }
           throw new Error('E1_EXISTENCE_UNAVAILABLE ' + query.index);
         };
-        const history = ledger.attempts.filter(
-          (row) =>
-            row.entry === entryKey(request) &&
-            row.status === 200 &&
-            !row.superseded,
-        );
+        const history = historyFor(request);
         const superseded = ledger.attempts.filter(
           (row) => row.entry === entryKey(request) && row.superseded,
         ).length;
@@ -363,7 +430,7 @@ export async function buildE1Text(
           accepted.set(request.entry, output);
           continue;
         }
-        for (let index = 0; index < 3; index++) {
+        for (let index = 0; index < attemptLimit(request); index++) {
           let row = history[index];
           if (
             row &&
@@ -407,8 +474,10 @@ export async function buildE1Text(
           console.log('EV05R5 E1 accepted ' + request.entry);
           break;
         }
-        if (!accepted.has(request.entry))
-          throw new Error('E1_ATTEMPTS_EXHAUSTED ' + request.entry);
+        if (!accepted.has(request.entry)) {
+          await fallback(request);
+          console.log('EV05R5 E1 reused V7 title ' + request.entry);
+        }
       }
     },
     { resume: true, openAlexAuthenticated: true },
@@ -420,6 +489,8 @@ export async function buildE1Text(
     accepted,
     totals: ledger.totals(),
     snapshot: snapshot.snapshot.sha256,
+    fallbacks,
+    fallbackSnapshot: priorSnapshot?.snapshot.sha256,
     model: { id: config.model, region: config.region },
     counts: transport.counts(),
   };
