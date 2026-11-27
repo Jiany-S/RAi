@@ -3,13 +3,18 @@
 // the benchmark is built (RC-06); a resolving entry is regenerated there.
 import {
   drawName,
+  foldName,
   formatName,
   keyPart,
+  parsePerson,
   usable,
   type NameParts,
   type Person,
 } from './names.js';
 import type { Rng } from './rng.js';
+import { parse, type Entry } from '../../../../src/references/bibtex/index.js';
+import { decodeValue, encodeValue } from './bibvalue.js';
+import { splitAuthors } from './metadata.js';
 
 // Fallback names, used only when the pool of other papers' authors is too
 // small (the test fixtures). Real builds draw names through `names.ts`.
@@ -237,4 +242,181 @@ export function fabricateEntry(
     return { key, title, source: lines.join(options.newline) };
   }
   throw new Error('E1_NO_FREE_TITLE');
+}
+
+/** Keep the original key so the blinding permutation and donor order stay fixed. */
+export function useEntryTemplate(
+  fabricated: FabricatedEntry,
+  entries: readonly Entry[],
+  rng: Rng,
+  newline: string,
+  names: NameParts,
+  knownTitles: ReadonlySet<string> = new Set(),
+  percentile?: number,
+): FabricatedEntry {
+  const parsed = parse(fabricated.source);
+  if (!parsed.ok) throw new Error('E1_INVALID_FABRICATION');
+  const old = parsed.document.entries[0]!;
+  const value = (entry: Entry, name: string) =>
+    decodeValue(
+      entry.fields.find((field) => field.name.toLowerCase() === name)
+        ?.expression ?? '',
+    )?.value ?? '';
+  const sameType = entries.filter(
+    (entry) =>
+      entry.type.toLowerCase() === old.type.toLowerCase() &&
+      entry.fields.length === entry.allFields.length &&
+      value(entry, 'title') &&
+      value(entry, 'author'),
+  );
+  if (!sameType.length) throw new Error('E1_NO_SAME_TYPE_TEMPLATE');
+  const ordered = [...sameType].sort(
+    (a, b) => Number(!!value(a, 'pages')) - Number(!!value(b, 'pages')),
+  );
+  const template =
+    percentile === undefined
+      ? rng.fork('template').pick(ordered)
+      : ordered[Math.floor(percentile * ordered.length)]!;
+  const templateTitle = value(template, 'title');
+  const lower = fabricated.title.toLowerCase();
+  const vocabulary = [
+    ...new Set(
+      [...QUALITIES, ...METHODS, ...TASKS].flatMap(
+        (text) => text.toLowerCase().match(/[a-z]{5,}/g) ?? [],
+      ),
+    ),
+  ];
+  const replacements = [...templateTitle.matchAll(/\b[A-Z]?[a-z]{4,}\b/g)]
+    .flatMap(({ 0: word, index }) =>
+      vocabulary
+        .filter(
+          (candidate) =>
+            candidate !== word.toLowerCase() &&
+            Math.abs(candidate.length - word.length) <= 1,
+        )
+        .map((candidate) => ({
+          lengthChange: Math.abs(candidate.length - word.length),
+          title:
+            templateTitle.slice(0, index) +
+            (word[0] === word[0]!.toUpperCase()
+              ? candidate[0]!.toUpperCase() + candidate.slice(1)
+              : candidate) +
+            templateTitle.slice(index + word.length),
+        })),
+    )
+    .filter(({ title }) => !knownTitles.has(normalize(title)));
+  const ranked = rng
+    .fork('title')
+    .shuffle(replacements)
+    .sort((a, b) => a.lengthChange - b.lengthChange);
+  const title = ranked[0]?.title ?? lower[0]!.toUpperCase() + lower.slice(1);
+  const oneYear = Number(value(template, 'year'));
+  const year =
+    oneYear > 1900 && oneYear <= 2026 ? String(oneYear) : value(old, 'year');
+  const templateAuthors = value(template, 'author');
+  const mixed = splitAuthors(templateAuthors).map(({ text }, i) => {
+    const author = parsePerson(text);
+    if (!author)
+      return text.trim().toLowerCase() === 'others' ? 'others' : null;
+    const givens = rng
+      .fork('given:' + i)
+      .shuffle(names.givens)
+      .filter(
+        (given) =>
+          !names.real.has(foldName(given + ' ' + author.family)) &&
+          foldName(given) !== foldName(author.given),
+      )
+      .sort(
+        (a, b) =>
+          Math.abs(a.length - author.given.length) -
+          Math.abs(b.length - author.given.length),
+      );
+    return givens[0]
+      ? formatName(
+          { family: author.family, given: givens[0] },
+          text.includes(','),
+        )
+      : null;
+  });
+  const pages = /^(\d+)([-–]+)(\d+)$/.exec(value(template, 'pages').trim());
+  const firstPage = pages
+    ? Math.max(1, Number(pages[1]) + rng.fork('page-start').between(-7, 7))
+    : rng.fork('pages').between(100, 9980);
+  const similarVenue = (field: string, list: readonly string[]) => {
+    const source = value(template, field);
+    return rng
+      .fork('venue:' + field)
+      .shuffle(list)
+      .sort(
+        (a, b) =>
+          Math.abs(a.length - source.length) -
+          Math.abs(b.length - source.length),
+      )[0]!;
+  };
+  const snippets = [
+    'We propose a method that combines complementary representations for the task.',
+    'The experimental design compares the proposed approach with established methods under common settings.',
+    'Results across datasets show how the method responds to changes in the available training samples.',
+    'An ablation study examines the contribution of the major components of the procedure.',
+    'The evaluation also considers limitations and reports variation in the measured outcomes.',
+  ];
+  const abstractLength = value(template, 'abstract').length;
+  const abstractWords = [
+    'We present a study on ' + normalize(title) + '.',
+    ...rng.fork('abstract').shuffle(snippets),
+  ]
+    .join(' ')
+    .split(' ');
+  let abstract = abstractWords[0]!;
+  for (let i = 1; abstract.length < abstractLength; i++) {
+    const next = abstractWords[i % abstractWords.length]!;
+    if (abstract.length + next.length + 1 > abstractLength) break;
+    abstract += ' ' + next;
+  }
+  const fields = template.allFields.map(({ name, expression }) => {
+    const field = name.toLowerCase();
+    const decoded = decodeValue(expression);
+    const stream = rng.fork(field);
+    const values: Record<string, string> = {
+      title,
+      author: mixed.some((name) => name && name !== 'others')
+        ? mixed.filter(Boolean).join(' and ')
+        : value(old, 'author'),
+      year,
+      journal: field === 'journal' ? similarVenue('journal', JOURNALS) : '',
+      booktitle:
+        field === 'booktitle' ? similarVenue('booktitle', CONFERENCES) : '',
+      pages:
+        firstPage + (pages?.[2] ?? '--') + (firstPage + stream.between(5, 18)),
+      volume: String(
+        Math.max(1, (Number(decoded?.value) || 30) + stream.between(-4, 4)),
+      ),
+      number: String(
+        Math.max(1, (Number(decoded?.value) || 5) + stream.between(-2, 2)),
+      ),
+      doi: '10.5555/' + fabricated.key,
+      eprint: year.slice(-2) + '01.' + stream.between(10000, 99999),
+      url: 'https://example.org/papers/' + fabricated.key,
+      abstract,
+    };
+    const generated = values[field];
+    return (
+      '  ' +
+      name +
+      ' = ' +
+      (generated === undefined
+        ? expression
+        : encodeValue(generated, decoded?.style))
+    );
+  });
+  return {
+    key: fabricated.key,
+    title,
+    source: [
+      '@' + template.type + '{' + fabricated.key + ',',
+      fields.join(',' + newline),
+      '}',
+      '',
+    ].join(newline),
+  };
 }

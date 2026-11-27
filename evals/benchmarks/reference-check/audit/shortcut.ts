@@ -26,6 +26,7 @@ export interface AuditExample {
   features: Features;
   venue?: string;
   surnames?: string[];
+  multiOnly?: boolean;
 }
 export interface AuditPaper {
   id: string;
@@ -368,6 +369,9 @@ function paperFeatures(
       {
         ...row,
         kind,
+        multiOnly: citations
+          .get(item.citeKey)!
+          .every((cite) => (commandCounts.get(commandId(cite)) ?? 0) > 1),
         features: {
           ...row.features,
           'multi-key citation': Number(
@@ -384,7 +388,12 @@ const readJson = async (path: string): Promise<unknown> =>
   JSON.parse(await readFile(path, 'utf8'));
 
 async function main() {
-  const { values } = parseArgs({ options: { split: { type: 'string' } } });
+  const { values } = parseArgs({
+    options: {
+      split: { type: 'string' },
+      'benchmark-root': { type: 'string' },
+    },
+  });
   if (values.split !== 'development')
     throw new Error('SHORTCUT_REQUIRES_DEVELOPMENT');
   const root = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -407,7 +416,11 @@ async function main() {
     corpus.papers
       .filter(({ split }) => split === 'development')
       .map(async ({ id, created }) => {
-        const path = join(root, '.tools/reference-check/benchmark-ev06', id);
+        const path = join(
+          values['benchmark-root'] ??
+            join(root, '.tools/reference-check/benchmark-ev06'),
+          id,
+        );
         const project = await readProject(join(path, 'v2'));
         const gold = goldManifestSchema.parse(
           await readJson(join(path, 'gold/v2.json')),
@@ -419,6 +432,24 @@ async function main() {
       }),
   );
   const { features, perKind } = auditShortcuts(papers);
+  const samples = papers.flatMap(({ examples }) => examples);
+  process.stdout.write(
+    '| Kind | Items | Only multi-key | No pages |\n| --- | ---: | ---: | ---: |\n',
+  );
+  for (const kind of ['E1', 'E4', 'control'] as const) {
+    const rows = samples.filter((row) => row.kind === kind);
+    process.stdout.write(
+      '| ' +
+        [
+          kind,
+          rows.length,
+          rows.filter((row) => row.multiOnly).length,
+          rows.filter((row) => !row.features['pages present']).length,
+        ].join(' | ') +
+        ' |\n',
+    );
+  }
+  process.stdout.write('\n');
   process.stdout.write(
     'Leave-one-paper-out on ' + papers.length + ' development papers\n\n',
   );

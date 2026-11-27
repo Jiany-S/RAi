@@ -93,6 +93,7 @@ export interface BuildOptions {
   /** Fabricated titles found to exist, by paper ID. */
   bannedTitles?: Readonly<Record<string, readonly string[]>>;
   injectLimits?: Partial<typeof DEFAULT_LIMITS>;
+  realistic?: boolean;
 }
 
 /**
@@ -138,6 +139,7 @@ export async function buildSplit(
         ? { bannedTitles: options.bannedTitles[paper.id]! }
         : {}),
       ...(options.injectLimits ? { limits: options.injectLimits } : {}),
+      realistic: options.realistic ?? false,
     });
     if (!injected.ok) {
       results.set(paper.id, {
@@ -352,7 +354,11 @@ export function spotCheckSheet(results: readonly BuildResult[], seed: number) {
 }
 
 /** Protect the two reviewer columns before regenerating the development sheet. */
-export async function assertSpotCheckWritable(path: string, force = false) {
+export async function assertSpotCheckWritable(
+  path: string,
+  force = false,
+  answerColumns = 2,
+) {
   if (force) return;
 
   let sheet: string;
@@ -366,7 +372,7 @@ export async function assertSpotCheckWritable(path: string, force = false) {
     const row = line.trim();
     if (!/^\|\s*\d+\s*\|/.test(row)) return false;
     const cells = row.replace(/\|$/, '').split(/(?<!\\)\|/);
-    return cells.slice(-2).some((cell) => cell.trim() !== '');
+    return cells.slice(-answerColumns).some((cell) => cell.trim() !== '');
   });
   if (hasAnswers)
     throw new Error(
@@ -533,6 +539,75 @@ export async function loadFromDisk(directory: string): Promise<LoadedPaper> {
   return { sources };
 }
 
+export function carrySpotCheck(
+  oldSheet: string,
+  newSheet: string,
+  unchanged?: ReadonlySet<string>,
+) {
+  const rows = (sheet: string) =>
+    sheet.split('\n').filter((line) => /^\|\s*\d+\s*\|/.test(line));
+  const columns = (line: string) =>
+    line
+      .trim()
+      .slice(1, -1)
+      .split(/(?<!\\)\|/)
+      .map((cell) => cell.trim());
+  const identity = (parts: readonly string[]) => parts[1] + '/' + parts[2];
+  const prior = new Map(
+    rows(oldSheet).map((row) => {
+      const parts = columns(row);
+      return [identity(parts), parts];
+    }),
+  );
+  const redo: { id: string; kind: string }[] = [];
+  const redoLines: string[] = [];
+  let carried = 0;
+  const render = (parts: readonly string[]) => '| ' + parts.join(' | ') + ' |';
+  const text = newSheet
+    .split('\n')
+    .map((line) => {
+      if (!/^\|\s*\d+\s*\|/.test(line)) return line;
+      const parts = columns(line);
+      const id = identity(parts);
+      const original = prior.get(id);
+      if (
+        original &&
+        (!unchanged || unchanged.has(id)) &&
+        isDeepStrictEqual(original.slice(1, 6), parts.slice(1, 6))
+      ) {
+        carried++;
+        return render([...parts.slice(0, 6), ...original.slice(6, 8)]);
+      }
+      redo.push({ id, kind: parts[3]! });
+      redoLines.push(
+        render([
+          String(redo.length),
+          parts[1]!,
+          id,
+          ...parts.slice(3, 6),
+          '',
+          '',
+          '',
+        ]),
+      );
+      return render([...parts.slice(0, 6), '', '']);
+    })
+    .join('\n');
+  const preface = newSheet.split('\n').filter((line) => !line.startsWith('|'));
+  return {
+    carried,
+    text,
+    redo,
+    redoSheet: [
+      ...preface,
+      '| # | paper | item | kind | sentence | what was injected | Jad | Amir | Assisted |',
+      '|---|---|---|---|---|---|---|---|---|',
+      ...redoLines,
+      '',
+    ].join('\n'),
+  };
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -552,6 +627,7 @@ async function main() {
       'force-sheet': { type: 'boolean' },
       check: { type: 'boolean' },
       controls: { type: 'boolean' },
+      realistic: { type: 'boolean' },
     },
   });
   if (
@@ -562,7 +638,15 @@ async function main() {
     throw new Error('Usage: --split development|validation|held-out');
   if (values.track !== 'injection' && values.track !== 'mask')
     throw new Error('INVALID_TRACK');
-  const controlOutput = resolve('.tools/reference-check/benchmark-ev06');
+  const priorControlOutput = resolve('.tools/reference-check/benchmark-ev06');
+  const controlOutput = values.realistic
+    ? resolve('.tools/reference-check/benchmark-v3')
+    : priorControlOutput;
+  if (
+    values.realistic &&
+    (values.split !== 'development' || !values.controls || !values.offline)
+  )
+    throw new Error('EV05R_REQUIRES_OFFLINE_DEVELOPMENT_CONTROLS');
   const controlsSplit = values.split === 'held-out' ? undefined : values.split;
   if (
     values.controls &&
@@ -650,6 +734,7 @@ async function main() {
     split: values.split,
     load: (paper) => loadFromDisk(join(resolve(values.sources), paper.id)),
     ...(bannedTitles ? { bannedTitles } : {}),
+    realistic: values.realistic ?? false,
   });
   if (values.check) {
     await checkBenchmarkLock(
@@ -663,35 +748,74 @@ async function main() {
     return;
   }
   let copiedSheet: ReturnType<typeof transferSpotCheck> | undefined;
+  let realismSheet: ReturnType<typeof carrySpotCheck> | undefined;
   let sourceFindings: string | undefined;
   if (values.controls && controlsSplit) {
     const papers = results.filter((paper) => paper.ok);
     const oldManifests = new Map<string, GoldManifest>();
     if (controlsSplit === 'development') {
-      const older = resolve('.tools/reference-check/benchmark');
+      const older = values.realistic
+        ? priorControlOutput
+        : resolve('.tools/reference-check/benchmark');
       if (papers.length !== 10 || results.length !== 10)
         throw new Error('EV06_DEVELOPMENT_BUILD_INCOMPLETE');
-      copiedSheet = transferSpotCheck(
-        await readFile(join(older, 'development-spotcheck.md'), 'utf8'),
-        spotCheckSheet(results, corpus.seed),
+      const oldSheet = await readFile(
+        join(older, 'development-spotcheck.md'),
+        'utf8',
       );
-      // The original answered sheet remains the authority for the EV-06 copy.
-      try {
-        const previous = await readFile(sheetPath, 'utf8');
-        const checked = transferSpotCheck(previous, copiedSheet.text);
-        if (checked.text !== copiedSheet.text)
-          throw new Error('EV06_EXISTING_ANSWERS_CHANGED');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      }
-      for (const paper of papers) {
-        const prior = goldManifestSchema.parse(
-          JSON.parse(
-            await readFile(join(older, paper.id, 'gold/v2.json'), 'utf8'),
-          ),
+      const newSheet = spotCheckSheet(results, corpus.seed);
+      if (values.realistic) {
+        await assertSpotCheckWritable(sheetPath);
+        await assertSpotCheckWritable(
+          join(out, 'spotcheck-redo-development.md'),
+          false,
+          3,
         );
-        assertSameErrors(prior.items, paper.v2.manifest.items, paper.id);
-        oldManifests.set(paper.id, prior);
+        const unchanged = new Set<string>();
+        for (const paper of papers) {
+          const prior = goldManifestSchema.parse(
+            JSON.parse(
+              await readFile(join(older, paper.id, 'gold/v0.json'), 'utf8'),
+            ),
+          );
+          const previous = new Map(prior.items.map((item) => [item.id, item]));
+          for (const item of paper.v0.manifest.items)
+            if (isDeepStrictEqual(previous.get(item.id), item))
+              unchanged.add(paper.id + '/' + item.id);
+          const protectedItems = (manifest: GoldManifest) =>
+            manifest.items.filter(
+              ({ kind }) =>
+                kind === 'E3' || (kind.startsWith('E2-') && kind !== 'E2-id'),
+            );
+          if (
+            !isDeepStrictEqual(
+              protectedItems(prior),
+              protectedItems(paper.v0.manifest),
+            )
+          )
+            throw new Error('EV05R_PROTECTED_ITEMS_CHANGED ' + paper.id);
+        }
+        realismSheet = carrySpotCheck(oldSheet, newSheet, unchanged);
+      } else {
+        copiedSheet = transferSpotCheck(oldSheet, newSheet);
+        // The original answered sheet remains the authority for the EV-06 copy.
+        try {
+          const previous = await readFile(sheetPath, 'utf8');
+          const checked = transferSpotCheck(previous, copiedSheet.text);
+          if (checked.text !== copiedSheet.text)
+            throw new Error('EV06_EXISTING_ANSWERS_CHANGED');
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+        for (const paper of papers) {
+          const prior = goldManifestSchema.parse(
+            JSON.parse(
+              await readFile(join(older, paper.id, 'gold/v2.json'), 'utf8'),
+            ),
+          );
+          assertSameErrors(prior.items, paper.v2.manifest.items, paper.id);
+          oldManifests.set(paper.id, prior);
+        }
       }
     }
     const dates = new Map(
@@ -710,7 +834,10 @@ async function main() {
             dates,
             resolve('.tools/reference-check/benchmark-mask'),
             resolve('.tools/reference-check/cache', snapshotName),
-            join(out, `hard-control-confirmation-${controlsSplit}.json`),
+            join(
+              values.realistic ? priorControlOutput : out,
+              `hard-control-confirmation-${controlsSplit}.json`,
+            ),
             controlsSplit,
             values.offline ?? false,
           )
@@ -775,10 +902,29 @@ async function main() {
   );
   // The sheet shows sentences and gold answers: development papers only.
   if (values.split === 'development') {
-    const sheet = copiedSheet?.text ?? spotCheckSheet(results, corpus.seed);
+    const sheet =
+      realismSheet?.text ??
+      copiedSheet?.text ??
+      spotCheckSheet(results, corpus.seed);
     if (!values.controls)
       await assertSpotCheckWritable(sheetPath, values['force-sheet']);
     await writeFile(sheetPath, sheet);
+    if (realismSheet) {
+      await writeFile(
+        join(out, 'spotcheck-redo-development.md'),
+        realismSheet.redoSheet,
+      );
+      await writeFile(
+        join(out, 'spotcheck-redo-items.json'),
+        json({ items: realismSheet.redo }),
+      );
+      console.log(
+        'EV05R spot-check carried=' +
+          realismSheet.carried +
+          ' redo=' +
+          realismSheet.redo.length,
+      );
+    }
     if (copiedSheet)
       console.log(
         'EV06 spot-check matched ' +

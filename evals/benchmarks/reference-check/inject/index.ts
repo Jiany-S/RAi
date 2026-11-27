@@ -24,7 +24,7 @@ import {
   type GoldManifest,
 } from '../schema.js';
 import { encodeValue } from './bibvalue.js';
-import { fabricateEntry } from './fabricate.js';
+import { fabricateEntry, useEntryTemplate } from './fabricate.js';
 import {
   E2_KINDS,
   mutate,
@@ -72,6 +72,7 @@ export interface InjectOptions {
   /** Titles a fabricated entry must not use: ones found to exist (RC-06). */
   bannedTitles?: readonly string[];
   limits?: Partial<typeof DEFAULT_LIMITS>;
+  realistic?: boolean;
 }
 export interface InjectReport {
   citedEntries: number;
@@ -168,6 +169,31 @@ function headingOffsets(text: string) {
   ].map((match) => match.index);
 }
 
+/** Align the locator's normalized sentence suffix to source offsets. */
+function clauseEnd(source: string, citation: Citation) {
+  const start = citation.commandSpan.end;
+  let expected = citation.sentence
+    .slice(citation.sentence.indexOf(CITATION_MARKER) + CITATION_MARKER.length)
+    .trimStart();
+  let at = start;
+  let depth = 0;
+  while (expected.length && at < source.length) {
+    const char = source[at]!;
+    if (!char.trim()) {
+      expected = expected.trimStart();
+    } else {
+      if (char !== expected[0]) break;
+      if (depth === 0 && ',;:.!?'.includes(char)) break;
+      if (char === '{') depth++;
+      if (char === '}' && --depth < 0) break;
+      expected = expected.slice(1);
+    }
+    at++;
+  }
+  while (at > start && !source[at - 1]!.trim()) at--;
+  return at;
+}
+
 function run(
   sources: Readonly<Record<string, string>>,
   options: InjectOptions,
@@ -227,6 +253,8 @@ function run(
         site,
       ]);
   const citedKeys = [...citing.keys()].sort(byText);
+  const primaryEntries = documents.get(primary)!.entries;
+  const templates = primaryEntries.filter((entry) => citing.has(entry.key));
   // An entry can carry an error only when its key and fields are unambiguous.
   const eligible = (key: string) => {
     const entry = entryOf(key)!;
@@ -437,7 +465,7 @@ function run(
     const n = e1Count++;
     const site = hostFor(e1Rng.fork(`host${n}`));
     if (!site) return false;
-    const made = fabricateEntry(e1Rng.fork(`entry${n}`), {
+    const legacy = fabricateEntry(e1Rng.fork(`entry${n}`), {
       taken: takenKeys,
       titles: new Set([
         ...ownTitles,
@@ -448,6 +476,37 @@ function run(
       maxYear: limits.maxYear,
       names,
     });
+    let made = legacy;
+    if (options.realistic) {
+      try {
+        made = useEntryTemplate(
+          legacy,
+          templates.some((entry) =>
+            legacy.source
+              .toLowerCase()
+              .startsWith('@' + entry.type.toLowerCase() + '{'),
+          )
+            ? templates
+            : primaryEntries,
+          rng.fork('EV05R:template:' + n),
+          newlineOf(original.sources[primary]!),
+          names,
+          new Set(
+            [
+              ...ownTitles,
+              ...context.titles,
+              ...(options.bannedTitles ?? []),
+            ].map(normalizeText),
+          ),
+          (rng.fork('EV05R:template-phase').next() + n * 0.5) % 1,
+        );
+      } catch (error) {
+        throw new InjectFailure(
+          'E1_TEMPLATE_REFUSED',
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    }
     takenKeys.add(made.key);
     ownTitles.push(made.title);
     usedSentences.add(site.sentence);
@@ -534,6 +593,55 @@ function run(
     }
   }
 
+  const separate = new Set<Plan>();
+  if (options.realistic) {
+    const commandIdentity = (citation: Citation) =>
+      citation.file + ':' + citation.commandSpan.start;
+    const keysPerCommand = new Map<string, number>();
+    for (const { citation } of sites) {
+      const command = commandIdentity(citation);
+      keysPerCommand.set(command, (keysPerCommand.get(command) ?? 0) + 1);
+    }
+    const ordinary = citedKeys.filter((key) => !usedEntries.has(key));
+    const multiOnly =
+      ordinary.filter((key) =>
+        citing
+          .get(key)!
+          .every(
+            ({ citation }) =>
+              (keysPerCommand.get(commandIdentity(citation)) ?? 0) > 1,
+          ),
+      ).length / (ordinary.length || 1);
+    for (const family of ['E1', 'E4'] as const) {
+      // One random phase keeps each decision marginally at the control rate,
+      // without bunching on a paper with very few injections.
+      const offset = rng.fork('EV05R:placement:' + family).next();
+      let i = 0;
+      for (const plan of plans) {
+        if (plan.family !== family) continue;
+        const inCommand =
+          Math.floor((i + 1) * multiOnly + offset) >
+          Math.floor(i * multiOnly + offset);
+        // A longer command on the same source line would move a protected E3
+        // occurrence even though the two citations are in different clauses.
+        if (
+          !inCommand &&
+          !plans.some(
+            (other) =>
+              other.family === 'E3' &&
+              other.site.citation.file === plan.site.citation.file &&
+              other.site.citation.keyLocation.line ===
+                plan.site.citation.keyLocation.line &&
+              other.site.citation.keySpan.start >
+                plan.site.citation.keySpan.start,
+          )
+        )
+          separate.add(plan);
+        i++;
+      }
+    }
+  }
+
   // Apply bibliography edits through the parser. Added entries get the
   // blank line that separates entries in most files.
   const separator = newlineOf(original.sources[primary]!);
@@ -606,8 +714,17 @@ function run(
       // The locator has no insert operation: add the key right before or
       // after an existing one, at that key's exact span.
       const text = project.sources[citation.file]!;
-      const at = plan.before ? citation.keySpan.start : citation.keySpan.end;
-      const insert = plan.before ? `${plan.key},` : `,${plan.key}`;
+      const single = separate.has(plan);
+      const at = single
+        ? clauseEnd(original.sources[citation.file]!, citation)
+        : plan.before
+          ? citation.keySpan.start
+          : citation.keySpan.end;
+      const insert = single
+        ? ' \\' + citation.command + '{' + plan.key + '}'
+        : plan.before
+          ? `${plan.key},`
+          : `,${plan.key}`;
       project = must(
         locate(
           {

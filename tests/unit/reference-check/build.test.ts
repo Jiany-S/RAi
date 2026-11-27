@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertSpotCheckWritable,
   buildSplit,
+  carrySpotCheck,
   checkBenchmarkLock,
   fabricatedEntries,
   loadFromDisk,
@@ -22,11 +23,17 @@ import {
   poolFrom,
   readSources,
 } from '../../../evals/benchmarks/reference-check/inject/cli.js';
-import { SURNAMES } from '../../../evals/benchmarks/reference-check/inject/fabricate.js';
+import {
+  SURNAMES,
+  useEntryTemplate,
+} from '../../../evals/benchmarks/reference-check/inject/fabricate.js';
 import { poolNames } from '../../../evals/benchmarks/reference-check/inject/index.js';
 import { splitAuthors } from '../../../evals/benchmarks/reference-check/inject/metadata.js';
 import { parsePerson } from '../../../evals/benchmarks/reference-check/inject/names.js';
 import { goldManifestSchema } from '../../../evals/benchmarks/reference-check/schema.js';
+import { createRng } from '../../../evals/benchmarks/reference-check/inject/rng.js';
+import { parse } from '../../../src/references/bibtex/index.js';
+import { auditAgreement } from '../../../evals/benchmarks/reference-check/audit/agreement.js';
 
 const fixtures = join(import.meta.dirname, 'fixtures');
 const corpus = {
@@ -71,6 +78,75 @@ const built = (results: Awaited<ReturnType<typeof buildSplit>>) =>
   results.filter((result): result is BuiltPaper => result.ok);
 
 describe('building a split', () => {
+  it('keeps seeded E2 and E3 items unchanged in the original-key fixture', async () => {
+    const { results } = await build();
+    const { load } = recorder();
+    const realistic = await buildSplit(corpus, {
+      split: 'development',
+      load,
+      injectLimits,
+      realistic: true,
+    });
+    expect(built(realistic)).toHaveLength(2);
+    const protectedItems = (paper: BuiltPaper) =>
+      paper.v0.manifest.items.filter(
+        ({ kind }) => kind.startsWith('E2-') || kind === 'E3',
+      );
+    for (const [index, paper] of built(realistic).entries()) {
+      expect(protectedItems(paper).length).toBeGreaterThan(0);
+      expect(JSON.stringify(protectedItems(paper))).toBe(
+        JSON.stringify(protectedItems(built(results)[index]!)),
+      );
+    }
+  });
+
+  it('uses the template field order, title case, and delimiters for a new entry', () => {
+    const template = parse(
+      '@article{real, year=2020, title="A sentence case title", pages={14--32}, volume={10}, number={2}, author={Real Person}, journal={Journal}}',
+    );
+    if (!template.ok) throw new Error('TEMPLATE_INVALID');
+    const source =
+      '@article{fake, title={Better Models for Dense Prediction}, author={Person, One}, journal={Journal}, year={2021}}';
+    const result = useEntryTemplate(
+      { key: 'fake', title: 'Better Models for Dense Prediction', source },
+      template.document.entries,
+      createRng(15, 'fixture'),
+      '\n',
+      poolNames([]),
+    );
+    expect(result.source).toMatch(
+      /year = 2020,\n *title = "A [a-z ]+",\n *pages = \{\d+--\d+\},\n *volume = \{\d+\},\n *number = \{\d+\},\n *author = /,
+    );
+  });
+
+  it('copies only matching spot-check rows and gives redo rows qualified IDs', () => {
+    const header =
+      '| # | paper | item | kind | sentence | what was injected | Jad | Amir |\n|---|---|---|---|---|---|---|---|\n';
+    const old =
+      header +
+      '| 1 | paper-a | e01 | E3 | same | item | yes | no |\n| 2 | paper-a | e02 | E1 | old | item | yes | yes |';
+    const current =
+      header +
+      '| 1 | paper-a | e01 | E3 | same | item | | |\n| 2 | paper-a | e02 | E1 | changed | item | | |';
+    const result = carrySpotCheck(old, current);
+    expect(result.carried).toBe(1);
+    expect(result.text).toContain('| same | item | yes | no |');
+    expect(result.redo).toEqual([{ id: 'paper-a/e02', kind: 'E1' }]);
+    expect(result.redoSheet).toContain('| Jad | Amir | Assisted |');
+    expect(result.redoSheet).toContain(
+      '| paper-a/e02 | E1 | changed | item |  |  |  |',
+    );
+    const withAssisted = result.redoSheet.replace(
+      '| paper-a/e02 | E1 | changed | item |  |  |  |',
+      '| paper-a/e02 | E1 | changed | item |  |  | reviewer note |',
+    );
+    expect(
+      auditAgreement(withAssisted, { items: result.redo }).sheet.unanswered,
+    ).toBe(1);
+    const goldChanged = carrySpotCheck(old, current, new Set());
+    expect(goldChanged.carried).toBe(0);
+    expect(goldChanged.redo).toHaveLength(2);
+  });
   it('builds every paper of the split and opens no other paper', async () => {
     const { results, opened } = await build();
     expect(opened.sort()).toEqual(['fixture-paper-a', 'fixture-paper-b']);
