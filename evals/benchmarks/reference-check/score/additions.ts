@@ -110,11 +110,21 @@ const arxiv = (value?: string | null) =>
 const titleWords = (value: string) =>
   new Set(normalizeText(value.normalize('NFKC')).split(' ').filter(Boolean));
 
+/**
+ * Tier 0 is an equal DOI and tier 1 an equal arXiv id. When both sides carry
+ * the same kind of identifier and the values differ, the works conflict and
+ * the title and year fallback is not used; it applies only when an
+ * identifier is missing.
+ */
 function matchTier(work: Suggestion['work'], target: Target['work']) {
   const identifier = doi(work.doi);
-  if (identifier && identifier === doi(target.doi)) return 0;
+  const targetIdentifier = doi(target.doi);
+  if (identifier && identifier === targetIdentifier) return 0;
   const preprint = arxiv(work.arxivId);
-  if (preprint && preprint === arxiv(target.arxivId)) return 1;
+  const targetPreprint = arxiv(target.arxivId);
+  if (preprint && preprint === targetPreprint) return 1;
+  if ((identifier && targetIdentifier) || (preprint && targetPreprint))
+    return null;
   if (!work.year || !target.year || Math.abs(work.year - target.year) > 1)
     return null;
   const a = titleWords(work.title);

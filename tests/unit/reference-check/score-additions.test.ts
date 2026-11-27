@@ -236,6 +236,44 @@ describe('EV-04 additions scoring', () => {
     ).toBe(0);
   });
 
+  it.each([
+    { name: 'a different DOI', work: { ...exact, doi: '10.1234/different' } },
+    {
+      name: 'a different arXiv id',
+      work: { title: exact.title, year: exact.year, arxivId: '2608.54321' },
+    },
+  ])(
+    'does not recover a target through title and year when it has $name',
+    ({ work }) => {
+      const suggestion = { work, rank: 1, score: null };
+      const located = {
+        ...gap(),
+        suggestions: [{ ...suggestion, evidence: [] }],
+      };
+      const { headline } = score([
+        result({ gaps: [located], paperWide: [suggestion] }),
+      ]);
+      expect(headline.locatedRecovery).toMatchObject({ value: 0, num: 0 });
+      expect(headline.retrievalRecovery).toMatchObject({ value: 0, num: 0 });
+    },
+  );
+
+  it.each([
+    { name: 'the correct DOI', work: exact },
+    { name: 'no identifier', work: { title: exact.title, year: exact.year } },
+  ])('recovers a target with $name', ({ work }) => {
+    const suggestion = { work, rank: 1, score: null };
+    const located = {
+      ...gap(),
+      suggestions: [{ ...suggestion, evidence: [] }],
+    };
+    const { headline } = score([
+      result({ gaps: [located], paperWide: [suggestion] }),
+    ]);
+    expect(headline.locatedRecovery).toMatchObject({ value: 1, num: 1 });
+    expect(headline.retrievalRecovery).toMatchObject({ value: 1, num: 1 });
+  });
+
   it('matches a target once and takes the stronger identity before an earlier fuzzy hit', () => {
     const fuzzy = {
       work: { title: target.work.title, year: 2024 },
