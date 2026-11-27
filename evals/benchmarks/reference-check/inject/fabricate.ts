@@ -772,6 +772,7 @@ export function fabricateFluentContent(
       year,
       firstSurname: author.surname,
       template: template.key,
+      donor: donor.key,
       dropped,
       sharing: [wanted, author.target],
       source: [

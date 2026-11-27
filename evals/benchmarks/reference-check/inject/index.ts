@@ -91,6 +91,7 @@ export interface InjectOptions {
   };
   freshContent?: FabricationEvidence;
   fluentContent?: boolean;
+  e1Donor?: (visibleKey: string, donorKey: string) => void;
 }
 export interface InjectReport {
   e1KeyRenames?: Record<string, string>;
@@ -692,6 +693,7 @@ function run(
             newline,
           );
         const visible = visibleE1Key(made, primaryEntries, takenKeys);
+        if (fluent) options.e1Donor?.(visible, fluent.donor);
         takenKeys.add(visible);
         e1KeyRenames[plan.key] = visible;
         plan.source = made.source;

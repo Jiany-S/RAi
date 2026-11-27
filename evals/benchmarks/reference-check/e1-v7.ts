@@ -4,28 +4,42 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import {
   parse,
+  removeField,
   setField,
   type Entry,
 } from '../../../src/references/bibtex/index.js';
 import { locate } from '../../../src/references/latex/index.js';
 import {
   assertSpotCheckWritable,
+  buildSplit,
   carrySpotCheck,
   checkBenchmarkLock,
   fabricatedEntries,
   loadFromDisk,
   lockSplit,
   readBenchmarkLock,
+  renameFabricatedV0,
   spotCheckSheet,
   summaryTable,
   writeBenchmarkLock,
   writePaper,
   type BuiltPaper,
+  type BuildOptions,
 } from './build.js';
 import { corpusSchema } from './corpus/sample.js';
 import {
+  correctedGivenNames,
+  expectedVolume,
+  finalE1Key,
+  identifierYears,
+  organizationTokens,
+  replaceGivenNames,
+  validGivenName,
+} from './e1-consistency.js';
+import {
   buildE1Text,
   scrubContext,
+  titleTokens,
   type E1Request,
   type E1Text,
 } from './e1-generation.js';
@@ -33,14 +47,15 @@ import { decodeValue, encodeValue } from './inject/bibvalue.js';
 import { poolFrom, readSources } from './inject/cli.js';
 import { fabricationEvidence, literalField } from './inject/fabricate.js';
 import { normalizeText, splitAuthors } from './inject/metadata.js';
-import { parsePerson } from './inject/names.js';
+import { keyPart, parsePerson } from './inject/names.js';
 import { createRng, type Rng } from './inject/rng.js';
-import { goldManifestSchema, type GoldItem } from './schema.js';
+import {
+  goldManifestSchema,
+  type GoldItem,
+  type GoldManifest,
+} from './schema.js';
 
 const data = '.tools/reference-check';
-const priorRoot = join(data, 'benchmark-v6');
-const out = join(data, 'benchmark-v7');
-const lockPath = join(out, 'benchmark.lock.json');
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 const loadJson = async (path: string): Promise<unknown> =>
   JSON.parse(await readFile(path, 'utf8'));
@@ -143,6 +158,10 @@ function rewriteView(
   view: BuiltPaper['v0'],
   texts: ReadonlyMap<string, E1Text>,
   legacy: ReadonlyMap<string, ReturnType<typeof legacyReplacement>>,
+  extras: ReadonlyMap<
+    string,
+    { fields: ReadonlyMap<string, string>; names: ReadonlyMap<number, string> }
+  > = new Map(),
 ) {
   const files = { ...view.files };
   const excerpts = new Map<string, string>();
@@ -154,17 +173,27 @@ function rewriteView(
       const text = texts.get(entry.key);
       if (!text) continue;
       const patch = legacy.get(entry.key);
+      const extra = extras.get(entry.key);
       for (const field of entry.allFields) {
         const name = field.name.toLowerCase();
         const fieldValue = decodeValue(field.expression);
-        const generated = text[name as keyof E1Text];
+        const generated =
+          name === 'author' && fieldValue && extra?.names.size
+            ? replaceGivenNames(fieldValue.value, extra.names)
+            : (text[name as keyof E1Text] ?? extra?.fields.get(name));
         const replacement =
           patch && fieldValue
             ? fieldValue.value.replace(legacyId, (match, base: string) =>
                 base.toLowerCase() === patch.original ? patch.id : match,
               )
             : fieldValue?.value;
-        if (!generated && replacement === fieldValue?.value) continue;
+        if (generated === undefined && replacement === fieldValue?.value)
+          continue;
+        if (generated === '') {
+          parsed = removeField(parsed.document, entry.key, field.name);
+          if (!parsed.ok) throw new Error('E1_FIELD_EDIT_FAILED');
+          continue;
+        }
         if (!fieldValue) throw new Error('E1_FIELD_NOT_LITERAL');
         const depth =
           name === 'title'
@@ -205,7 +234,16 @@ function rewriteView(
   };
 }
 
-export async function runE1V7(file: string, mode: 'cold' | 'replay') {
+export async function runE1V7(
+  file: string,
+  mode: 'cold' | 'replay',
+  version: 'v7' | 'v8',
+) {
+  const v8 = version === 'v8';
+  const priorRoot = join(data, v8 ? 'benchmark-v7' : 'benchmark-v6');
+  const templateRoot = join(data, 'benchmark-v6');
+  const out = join(data, 'benchmark-' + version);
+  const lockPath = join(out, 'benchmark.lock.json');
   if (resolve(file) !== resolve(out, 'e1-generated.json'))
     throw new Error('E1_LEDGER_PATH_INVALID');
   const corpus = corpusSchema.parse(
@@ -246,28 +284,42 @@ export async function runE1V7(file: string, mode: 'cold' | 'replay') {
         ...(report.controls ? { controls: report.controls } : {}),
         keymap,
       };
-      return { prior, own, root: sources.root };
+      const templateManifest = v8
+        ? goldManifestSchema.parse(
+            await loadJson(join(templateRoot, id, 'gold/v0.json')),
+          )
+        : prior.v0.manifest;
+      return { prior, own, root: sources.root, sources, templateManifest };
     }),
   );
-  await checkBenchmarkLock(
-    join(priorRoot, 'benchmark.lock.json'),
-    'development',
-    lockSplit(
+  const priorLockPath = join(priorRoot, 'benchmark.lock.json');
+  const priorGeneration = v8
+    ? (await readBenchmarkLock(priorLockPath)).splits.development?.e1Generation
+    : undefined;
+  await checkBenchmarkLock(priorLockPath, 'development', {
+    ...lockSplit(
       corpus.seed,
       inputs.map(({ prior }) => prior),
     ),
-  );
+    ...(priorGeneration ? { e1Generation: priorGeneration } : {}),
+  });
   const snapshots = await Promise.all(
     ['ev06-hard-development-empirical.json', 'ev06-ev07-empirical.json'].map(
       (name) => loadJson(join(data, 'cache', name)),
     ),
   );
   const entries = inputs.flatMap(({ own }) => own);
-  const evidence = fabricationEvidence(entries, snapshots);
+  const titleSnapshots = v8
+    ? [
+        ...snapshots,
+        await loadJson(join(data, 'cache', 'ev05r5-e1-existence.json')),
+      ]
+    : snapshots;
+  const evidence = fabricationEvidence(entries, titleSnapshots);
   const known = new Set(
     [
       ...entries.map((entry) => literalField(entry, 'title')),
-      ...snapshots.flatMap(knownTitles),
+      ...titleSnapshots.flatMap(knownTitles),
     ].map(normalizeText),
   );
   const names = new Set(
@@ -282,41 +334,178 @@ export async function runE1V7(file: string, mode: 'cold' | 'replay') {
       }),
     ),
   );
-  const requests: E1Request[] = inputs.flatMap(({ prior, own, root }) => {
-    const ownTitles = own
-      .map((entry) => scrubContext(literalField(entry, 'title'), names))
-      .filter(Boolean);
-    return prior.v0.manifest.items
-      .filter(({ kind }) => kind === 'E1')
-      .map((item) => {
-        const templateKey = /; template (.*?); field drops /.exec(
-          item.note ?? '',
-        )?.[1];
-        const template = own.find(({ key }) => key === templateKey);
-        if (!template) throw new Error('E1_PRIOR_TEMPLATE_MISSING');
-        const current = entryFrom(item.injected);
-        return {
-          entry: prior.id + '/' + item.id,
-          seed: prior.seed,
-          sentence: scrubContext(
-            citingSentence(prior.v0.files, item, root),
-            names,
-          ),
-          ownTitles,
-          templateTitle: literalField(template, 'title'),
-          abstract: Boolean(
-            literalField(template, 'abstract') &&
-            literalField(current, 'abstract'),
-          ),
-          keywords: Boolean(
-            literalField(template, 'keywords') &&
-            literalField(current, 'keywords'),
-          ),
-        };
+  const donors = new Map<string, string>();
+  if (v8) {
+    const first = new Map<
+      string,
+      NonNullable<BuildOptions['templateFirst']> extends ReadonlyMap<
+        string,
+        infer T
+      >
+        ? T
+        : never
+    >();
+    for (const paper of development) {
+      const base = join(data, 'benchmark-v3', paper.id, 'gold');
+      const manifest = goldManifestSchema.parse(
+        await loadJson(join(base, 'v2.json')),
+      );
+      const map = (await loadJson(
+        join(base, 'keymap.json'),
+      )) as BuiltPaper['keymap'];
+      const ordinary = new Set(
+        manifest.items
+          .filter(({ kind }) => kind === 'control')
+          .map(({ citeKey }) => citeKey),
+      );
+      first.set(paper.id, {
+        ordinary: new Set(
+          Object.entries(map)
+            .filter(([, opaque]) => ordinary.has(opaque))
+            .map(([key]) => key),
+        ),
+        manuscriptYear: Number(paper.created.slice(0, 4)),
+        manuscriptDate: paper.created,
       });
-  });
+    }
+    const rebuilt = await buildSplit(corpus, {
+      split: 'development',
+      realistic: true,
+      fluentContent: true,
+      templateFirst: first,
+      fabricationSnapshots: snapshots,
+      load: (paper) =>
+        Promise.resolve(
+          inputs.find(({ prior }) => prior.id === paper.id)!.sources,
+        ),
+      e1Donor: (paper, key, donor) => {
+        donors.set(paper + '/' + key, donor);
+      },
+    });
+    for (const result of rebuilt) {
+      if (!result.ok) throw new Error('E1_DONOR_REPLAY_FAILED ' + result.id);
+      const { templateManifest } = inputs.find(
+        ({ prior }) => prior.id === result.id,
+      )!;
+      const select = (manifest: GoldManifest) =>
+        manifest.items.filter(({ kind }) => kind === 'E1');
+      if (
+        !isDeepStrictEqual(select(templateManifest), select(result.v0.manifest))
+      )
+        throw new Error('E1_DONOR_PROVENANCE_MISMATCH ' + result.id);
+    }
+  }
+  const organizations = organizationTokens(entries);
+  const corrections = new Map<
+    string,
+    { fields: Map<string, string>; names: Map<number, string> }
+  >();
+  const requests: E1Request[] = inputs.flatMap(
+    ({ prior, own, root, templateManifest }) => {
+      const ownTitles = v8
+        ? []
+        : own
+            .map((entry) => scrubContext(literalField(entry, 'title'), names))
+            .filter(Boolean);
+      return prior.v0.manifest.items
+        .filter(({ kind }) => kind === 'E1')
+        .map((item) => {
+          const templateKey = /; template (.*?); field drops /.exec(
+            templateManifest.items.find(({ id }) => id === item.id)?.note ?? '',
+          )?.[1];
+          const template = own.find(({ key }) => key === templateKey);
+          if (!template) throw new Error('E1_PRIOR_TEMPLATE_MISSING');
+          const current = entryFrom(item.injected);
+          if (v8) {
+            const donor = own.find(
+              ({ key }) => key === donors.get(prior.id + '/' + item.citeKey),
+            );
+            if (!donor)
+              throw new Error('E1_DONOR_MISSING ' + prior.id + '/' + item.id);
+            const fields = new Map<string, string>();
+            const volume = expectedVolume(current, donor, entries);
+            if (literalField(current, 'volume') !== volume)
+              fields.set('volume', volume);
+            for (const field of [
+              'number',
+              'articleno',
+              'article-number',
+              'eid',
+            ]) {
+              const actual = literalField(current, field);
+              const original = literalField(donor, field);
+              if (actual && actual !== original) fields.set(field, original);
+            }
+            const names = correctedGivenNames(
+              current,
+              own,
+              entries,
+              organizations,
+              createRng(prior.seed, 'EV05R5d:given:' + item.id),
+            );
+            corrections.set(prior.id + '/' + item.id, { fields, names });
+          }
+          return {
+            entry: prior.id + '/' + item.id,
+            seed: prior.seed,
+            sentence: scrubContext(
+              citingSentence(prior.v0.files, item, root),
+              names,
+            ),
+            ownTitles,
+            ...(v8
+              ? {
+                  venueContext: {
+                    type: current.type,
+                    venue:
+                      [
+                        'journal',
+                        'booktitle',
+                        'howpublished',
+                        'institution',
+                        'school',
+                        'publisher',
+                      ]
+                        .map((field) => literalField(current, field))
+                        .find(Boolean) ?? '',
+                    year: Number(literalField(current, 'year')),
+                  },
+                }
+              : {}),
+            templateTitle: literalField(template, 'title'),
+            abstract: Boolean(
+              literalField(template, 'abstract') &&
+              literalField(current, 'abstract'),
+            ),
+            keywords: Boolean(
+              literalField(template, 'keywords') &&
+              literalField(current, 'keywords'),
+            ),
+          };
+        });
+    },
+  );
   if (requests.length !== 20) throw new Error('E1_DEVELOPMENT_INCOMPLETE');
-  const generation = await buildE1Text(requests, file, mode, evidence, known);
+  if (v8 && mode === 'cold') {
+    await mkdir(out, { recursive: true });
+    try {
+      await writeFile(
+        file,
+        await readFile(join(priorRoot, 'e1-generated.json')),
+        { flag: 'wx' },
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
+  const generation = await buildE1Text(
+    requests,
+    file,
+    mode,
+    evidence,
+    known,
+    v8 ? join(data, 'cache', 'ev05r5d-e1-existence.json') : undefined,
+  );
   const legacySeen = new Set([
     ...entries.flatMap((entry) =>
       entry.fields.flatMap(({ expression }) => legacyMatches(expression)),
@@ -324,11 +513,26 @@ export async function runE1V7(file: string, mode: 'cold' | 'replay') {
     ...snapshots.flatMap((snapshot) => legacyMatches(JSON.stringify(snapshot))),
   ]);
   const unchanged = new Set<string>();
-  const results = inputs.map(({ prior }): BuiltPaper => {
+  const consistency: {
+    item: string;
+    volumeYear: boolean;
+    arxivYear: boolean;
+    givenNames: boolean;
+    keyTitle: boolean;
+  }[] = [];
+  const results = inputs.map(({ prior, own, root }): BuiltPaper => {
     const v0Text = new Map<string, E1Text>();
     const v2Text = new Map<string, E1Text>();
     const v0Legacy = new Map<string, ReturnType<typeof legacyReplacement>>();
     const v2Legacy = new Map<string, ReturnType<typeof legacyReplacement>>();
+    const v0Extras = new Map<
+      string,
+      NonNullable<ReturnType<typeof corrections.get>>
+    >();
+    const v2Extras = new Map<
+      string,
+      NonNullable<ReturnType<typeof corrections.get>>
+    >();
     for (const item of prior.v0.manifest.items) {
       const id = prior.id + '/' + item.id;
       if (item.kind !== 'E1') {
@@ -339,6 +543,12 @@ export async function runE1V7(file: string, mode: 'cold' | 'replay') {
       const content = generation.accepted.get(id)!;
       v0Text.set(item.citeKey, content);
       v2Text.set(opaque, content);
+      if (v8) {
+        const extra = corrections.get(id)!;
+        v0Extras.set(item.citeKey, extra);
+        v2Extras.set(opaque, extra);
+        continue;
+      }
       const legacy = legacyReplacement(
         entryFrom(item.injected),
         legacySeen,
@@ -347,10 +557,66 @@ export async function runE1V7(file: string, mode: 'cold' | 'replay') {
       v0Legacy.set(item.citeKey, legacy);
       v2Legacy.set(opaque, legacy);
     }
-    return {
+    const patched = {
       ...prior,
-      v0: rewriteView(prior.v0, v0Text, v0Legacy),
-      v2: rewriteView(prior.v2, v2Text, v2Legacy),
+      v0: rewriteView(prior.v0, v0Text, v0Legacy, v0Extras),
+      v2: rewriteView(prior.v2, v2Text, v2Legacy, v2Extras),
+    };
+    if (!v8) return patched;
+    const project = locate(patched.v0.files, root ? { root } : {});
+    if (!project.ok) throw new Error('E1_PRIOR_CITATIONS_INVALID');
+    const taken = new Set([
+      ...Object.keys(prior.keymap),
+      ...own.map(({ key }) => key),
+      ...project.project.citations.map(({ key }) => key),
+    ]);
+    const renames: Record<string, string> = {};
+    for (const item of patched.v0.manifest.items.filter(
+      ({ kind }) => kind === 'E1',
+    )) {
+      const entry = entryFrom(item.injected);
+      const donor = own.find(
+        ({ key }) => key === donors.get(prior.id + '/' + item.citeKey),
+      )!;
+      const cite = project.project.citations.find(
+        ({ key }) => key === item.citeKey,
+      )!;
+      const canWiden = !project.project.citations.some(
+        (other) =>
+          other.file === cite.file &&
+          other.keyLocation.line === cite.keyLocation.line &&
+          other.keySpan.start > cite.keySpan.start,
+      );
+      const title = literalField(entry, 'title');
+      const next = finalE1Key(item.citeKey, title, taken, canWiden);
+      taken.add(next.key);
+      renames[item.citeKey] = next.key;
+      consistency.push({
+        item: prior.id + '/' + item.id,
+        volumeYear:
+          literalField(entry, 'volume') ===
+          expectedVolume(entry, donor, entries),
+        arxivYear: identifierYears(entry, Number(literalField(entry, 'year'))),
+        givenNames: splitAuthors(literalField(entry, 'author')).every(
+          ({ text }) =>
+            /^\s*others\s*$/i.test(text) ||
+            validGivenName(parsePerson(text)?.given ?? '', organizations),
+        ),
+        keyTitle:
+          next.key.slice(next.prefix.length).startsWith(next.word) &&
+          titleTokens(title).map(keyPart).includes(next.word),
+      });
+    }
+    return {
+      ...patched,
+      ...renameFabricatedV0(
+        patched.v0.files,
+        patched.v0.manifest,
+        patched.keymap,
+        renames,
+        root,
+        true,
+      ),
     };
   });
   const model =
@@ -375,6 +641,21 @@ export async function runE1V7(file: string, mode: 'cold' | 'replay') {
   )
     throw new Error('E1_SPOT_CHECK_MISMATCH');
   const artifacts = {
+    ...(v8
+      ? {
+          'e1-consistency.json': json({
+            disagreements: Object.fromEntries(
+              (
+                ['volumeYear', 'arxivYear', 'givenNames', 'keyTitle'] as const
+              ).map((check) => [
+                check,
+                consistency.filter((row) => !row[check]).length,
+              ]),
+            ),
+            entries: consistency,
+          }),
+        }
+      : {}),
     'development-spotcheck.md': sheet.text,
     'spotcheck-redo-development.md': sheet.redoSheet,
     'spotcheck-redo-items.json': json({ items: sheet.redo }),
@@ -421,4 +702,11 @@ export async function runE1V7(file: string, mode: 'cold' | 'replay') {
       sheet.redo.length,
   );
   console.log('EV05R5 usage ' + JSON.stringify(generation.totals));
+  if (
+    consistency.some(
+      ({ volumeYear, arxivYear, givenNames, keyTitle }) =>
+        !volumeYear || !arxivYear || !givenNames || !keyTitle,
+    )
+  )
+    throw new Error('E1_CONSISTENCY_GATE_FAILED');
 }

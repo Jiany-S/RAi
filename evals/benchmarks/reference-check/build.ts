@@ -104,6 +104,7 @@ export interface BuildOptions {
   >;
   fabricationSnapshots?: readonly unknown[];
   fluentContent?: boolean;
+  e1Donor?: (paper: string, visibleKey: string, donorKey: string) => void;
 }
 
 export function renameFabricatedV0(
@@ -112,16 +113,28 @@ export function renameFabricatedV0(
   keymap: Record<string, string>,
   names: Readonly<Record<string, string>>,
   root?: string,
+  allowWidthChange = false,
 ) {
   let project = locate(files, root ? { root } : {});
   const renamedEntries = new Map<string, string>();
   for (const [key, name] of Object.entries(names)) {
     if (!project.ok) throw new Error('E1_RENAME_LOCATE_FAILED');
-    if (key.length !== name.length) throw new Error('E1_RENAME_WIDTH_CHANGED');
+    if (key.length !== name.length && !allowWidthChange)
+      throw new Error('E1_RENAME_WIDTH_CHANGED');
     const cite = project.project.citations.find(
       (citation) => citation.key === key,
     );
     if (!cite) throw new Error('E1_RENAME_CITATION_MISSING');
+    if (
+      key.length !== name.length &&
+      project.project.citations.some(
+        (other) =>
+          other.file === cite.file &&
+          other.keyLocation.line === cite.keyLocation.line &&
+          other.keySpan.start > cite.keySpan.start,
+      )
+    )
+      throw new Error('E1_RENAME_WIDTH_MOVES_CITATION');
     const edited = replaceKey(project.project, cite, name);
     if (!edited.ok) throw new Error('E1_RENAME_CITATION_FAILED');
     const sources = { ...edited.project.sources };
@@ -349,6 +362,12 @@ export async function buildSplit(
       realistic: options.realistic ?? false,
       ...(templateFirst ? { templateFirst } : {}),
       ...(freshContent ? { freshContent } : {}),
+      ...(options.e1Donor
+        ? {
+            e1Donor: (key: string, donor: string) =>
+              options.e1Donor!(paper.id, key, donor),
+          }
+        : {}),
       ...(options.fluentContent ? { fluentContent: true } : {}),
     });
     if (!injected.ok) {
@@ -900,6 +919,7 @@ async function main() {
       'fluent-content': { type: 'boolean' },
       'e1-titles': { type: 'string' },
       'e1-mode': { type: 'string' },
+      'e1-version': { type: 'string', default: 'v7' },
     },
   });
   if (
@@ -914,6 +934,7 @@ async function main() {
     const mode = values['e1-mode'];
     if (
       !values['e1-titles'] ||
+      (values['e1-version'] !== 'v7' && values['e1-version'] !== 'v8') ||
       (mode !== 'cold' && mode !== 'replay') ||
       values.split !== 'development' ||
       values.track !== 'injection' ||
@@ -925,7 +946,7 @@ async function main() {
     )
       throw new Error('E1_REQUIRES_DEFAULT_DEVELOPMENT_INPUTS_AND_VALID_MODE');
     const { runE1V7 } = await import('./e1-v7.js');
-    await runE1V7(values['e1-titles'], mode);
+    await runE1V7(values['e1-titles'], mode, values['e1-version']);
     return;
   }
   const priorControlOutput = resolve('.tools/reference-check/benchmark-ev06');
