@@ -77,6 +77,26 @@ function deps(
 }
 const signal = () => new AbortController().signal;
 
+it('distinguishes configured discovery with no requested query from disabled discovery', async () => {
+  let searches = 0;
+  const result = await prepareSourceEvidence(
+    draft,
+    gap,
+    {
+      ...deps(),
+      discover: async () => {
+        searches++;
+        return [];
+      },
+    },
+    signal(),
+  );
+  expect(searches).toBe(0);
+  expect(result.limitations).toContain('scholarly-search-not-requested');
+  expect(result.limitations).not.toContain('scholarly-search-not-enabled');
+  expect(result.candidates[0]!.support).toBe('not-assessed');
+});
+
 it('binds a prepared evidence ID to the inspected text and locator', async () => {
   const first = await prepareSourceEvidence(
     draft,

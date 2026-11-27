@@ -632,7 +632,11 @@ async function collectSourceEvidence(
     await inspect(candidate, []);
   }
   if (!sufficient() && !discoveryEligible)
-    limitations.add('scholarly-search-not-enabled');
+    limitations.add(
+      deps.discover && !searchTerms
+        ? 'scholarly-search-not-requested'
+        : 'scholarly-search-not-enabled',
+    );
   if (signal.aborted) limitations.add('stopped');
   if (
     deferred.size ||
