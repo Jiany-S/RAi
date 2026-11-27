@@ -1,4 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { ReviewSessions } from '../../review-ui/service.js';
 import {
@@ -13,9 +15,74 @@ import {
   reportInput,
 } from '../../review-ui/contracts.js';
 
-/** No provider model, platform singleton, filesystem access or human-decision capability. */
+export type CitationReviewTool =
+  | 'rai_review_open'
+  | 'rai_review_next_batch'
+  | 'rai_review_record_assessment'
+  | 'rai_review_report'
+  | 'rai_review_inspect_evidence'
+  | 'rai_review_record_evidence_assessment'
+  | 'rai_review_preview_citation'
+  | 'rai_review_export';
+export interface CitationReviewTrace {
+  readonly operationId: string;
+  readonly tool: CitationReviewTool;
+  readonly status: 'ok' | 'error';
+  readonly durationMs: number;
+  readonly code?: string;
+}
+const errorCodes = new Set([
+  'INVALID_INPUT',
+  'SESSION_NOT_FOUND',
+  'STALE_REVISION',
+  'CLAIM_NOT_FOUND',
+  'EVIDENCE_NOT_FOUND',
+  'SESSION_LIMIT',
+  'HUMAN_BOUNDARY_UNAVAILABLE',
+  'EVIDENCE_NOT_CONFIGURED',
+  'SESSION_BUSY',
+  'EVIDENCE_LIMIT',
+  'INVALID_EVIDENCE',
+  'EVIDENCE_ID_CONFLICT',
+  'EVIDENCE_ALREADY_REVIEWED',
+  'TEMPLATE_NOT_CONFIGURED',
+  'PREVIOUSLY_REJECTED',
+  'PREVIEW_LIMIT',
+  'STALE_PROPOSAL',
+  'DECISION_LIMIT',
+  'DECISION_ALREADY_RECORDED',
+  'PREVIEW_NOT_FOUND',
+  'CLAIM_ALREADY_ACCEPTED',
+  'NO_ACCEPTED_EDITS',
+  'EDIT_CONFLICT',
+  'invalid-limits',
+  'batch-too-small',
+  'invalid-assessment',
+  'assessment-too-large',
+  'stale-revision',
+  'unknown-batch',
+  'replayed-batch',
+  'paragraph-mismatch',
+  'unbound-claim',
+  'duplicate-finding',
+  'invalid-decision',
+  'stale-decision',
+  'unknown-finding',
+]);
+
+/**
+ * No provider model, platform singleton, filesystem access or human-decision capability.
+ * Traces cover application callbacks; the SDK rejects schema/protocol failures
+ * before those callbacks. Observer delivery is best-effort (never awaited), and
+ * rejected observer promises are consumed. The trace is always returned in
+ * result metadata, even if a synchronous observer throws. No sink durability or
+ * successful async delivery is implied by that returned trace.
+ */
 export function createCitationReviewServer(
   sessions: ReviewSessions,
+  options: {
+    onTrace?: (trace: Readonly<CitationReviewTrace>) => void | Promise<void>;
+  } = {},
 ): McpServer {
   const server = new McpServer(
     { name: 'rai-citation-review', version: '0.1.0' },
@@ -26,7 +93,7 @@ export function createCitationReviewServer(
     },
   );
   function register(
-    name: string,
+    name: CitationReviewTool,
     description: string,
     schema: z.ZodObject,
     readOnly: boolean,
@@ -48,10 +115,15 @@ export function createCitationReviewServer(
         },
       },
       async (input, extra) => {
+        const operationId = randomUUID(),
+          started = performance.now();
+        let result: CallToolResult,
+          status: CitationReviewTrace['status'],
+          code: string | undefined;
         try {
-          const result = await action(input, extra.signal);
-          const structuredContent = { status: 'ok', result };
-          return {
+          const output = await action(input, extra.signal);
+          const structuredContent = { status: 'ok', result: output };
+          result = {
             structuredContent,
             content: [
               {
@@ -60,15 +132,17 @@ export function createCitationReviewServer(
               },
             ],
           };
+          status = 'ok';
         } catch (error) {
+          code =
+            error instanceof ReviewTransportError && errorCodes.has(error.code)
+              ? error.code
+              : 'REVIEW_FAILED';
           const structuredContent = {
             status: 'error',
-            code:
-              error instanceof ReviewTransportError
-                ? error.code
-                : 'REVIEW_FAILED',
+            code,
           };
-          return {
+          result = {
             isError: true,
             structuredContent,
             content: [
@@ -78,7 +152,33 @@ export function createCitationReviewServer(
               },
             ],
           };
+          status = 'error';
         }
+        // Keep observer work outside the operation try/catch: a committed review
+        // must not be reported failed because an optional telemetry sink failed.
+        const trace: Readonly<CitationReviewTrace> = Object.freeze({
+          operationId,
+          tool: name,
+          status,
+          durationMs: Math.max(0, Math.round(performance.now() - started)),
+          ...(code === undefined ? {} : { code }),
+        });
+        let traceDelivery:
+          'not-configured' | 'best-effort' | 'observer-failed' = options.onTrace
+          ? 'best-effort'
+          : 'not-configured';
+        try {
+          if (options.onTrace)
+            void Promise.resolve(
+              options.onTrace(Object.freeze({ ...trace })),
+            ).catch(() => undefined);
+        } catch {
+          traceDelivery = 'observer-failed';
+        }
+        return {
+          ...result,
+          _meta: { 'rai/trace': trace, 'rai/traceDelivery': traceDelivery },
+        };
       },
     );
   }
