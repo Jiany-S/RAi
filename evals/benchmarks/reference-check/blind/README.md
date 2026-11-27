@@ -77,3 +77,10 @@ A paper that cannot be blinded safely gets a typed error, not a leaky output.
   an entry can still be repaired by an identifier lookup.
 - Figures and other binary files are not part of the input map.
 - Support files (`.sty`, `.cls`, `.bst`) are copied as they are.
+- **Known limits.** The support-file check skips macro bodies that wrap a name
+  in `\begin{...}...\end{...}` or end it with `\relax`. For example,
+  `\newcommand{\firstAuthor}{\begin{tabular}{c}Jo Smith\end{tabular}}`
+  passes this check. Skipping these bodies avoids false refusals for standard
+  class files such as IEEEtran and llncs.
+  A single-word name macro such as `\newcommand{\me}{Smith}` also passes
+  this check.

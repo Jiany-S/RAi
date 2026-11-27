@@ -21,6 +21,7 @@ import {
 } from '../schema.js';
 import {
   TITLE_PLACEHOLDER,
+  hasLiteralMacroDefinition,
   identityEdits,
   linkEdits,
   macroBodyEdits,
@@ -112,6 +113,28 @@ const position = (text: string, offset: number) => {
   return { line: lines.length, column: lines.at(-1)!.length + 1 };
 };
 const words = (text: string) => normalizeText(text);
+
+function literalAuthorNames(value: string) {
+  const edits: { start: number; end: number; text: string }[] = [];
+  for (const { name, at } of commands(value)) {
+    if (/^and$/i.test(name)) continue;
+    const command = readCommand(value, at);
+    const nameBlock =
+      name === 'IEEEauthorblockN'
+        ? command.args.find((arg) => arg.kind === 'required')
+        : undefined;
+    if (nameBlock) {
+      edits.push({ start: at, end: nameBlock.start + 1, text: ' ' });
+      edits.push({ start: nameBlock.end - 1, end: command.end, text: ' ' });
+    } else {
+      edits.push({ start: at, end: command.end, text: ' ' });
+    }
+  }
+  return applyEdits(value, edits)
+    .text.split(/\\and\b|\\\\|,/i)
+    .map((part) => words(part).replace(/^\d+ /, ''))
+    .filter((name) => name.includes(' '));
+}
 
 function located(
   files: Record<string, string>,
@@ -229,16 +252,23 @@ function run(
   const perFile = new Map(
     original.files.map((file) => [file, identityEdits(files[file]!)]),
   );
+  const identityCommands = new Set<string>();
+  const authorNames = new Set<string>();
+  for (const { contents, authors } of perFile.values()) {
+    for (const content of contents)
+      for (const { name } of commands(content)) identityCommands.add(name);
+    for (const author of authors)
+      for (const name of literalAuthorNames(author)) authorNames.add(name);
+  }
   const rawTitle =
     [...perFile.values()].find((result) => result.title !== null)?.title ??
     null;
   // A title given through a paper-defined macro: blank the macro body.
+  const titleCommands = new Set(
+    rawTitle === null ? [] : [...commands(rawTitle)].map(({ name }) => name),
+  );
   const titleMacros = new Set(
-    rawTitle === null
-      ? []
-      : [...commands(rawTitle)]
-          .map(({ name }) => name)
-          .filter((name) => /title/i.test(name)),
+    [...titleCommands].filter((name) => /title/i.test(name)),
   );
   const titles: string[] = [];
   if (rawTitle !== null) {
@@ -277,6 +307,22 @@ function run(
     const scrubbed = applyEdits(anonymous.text, links.edits);
     follow(file, scrubbed.map);
     files[file] = scrubbed.text;
+  }
+  const identityWords = [...titles.map(words).filter(Boolean), ...authorNames];
+  for (const [file, text] of Object.entries(files)) {
+    if (!KEPT_SUPPORT_FILE.test(file)) continue;
+    const uncommented = applyEdits(text, commentEdits(text)).text;
+    const definedIdentity = hasLiteralMacroDefinition(
+      uncommented,
+      identityCommands,
+    );
+    // The original support text is retained, including its comments.
+    const supportWords = ` ${words(text)} `;
+    const containsIdentity = identityWords.some((value) =>
+      supportWords.includes(` ${value} `),
+    );
+    if (definedIdentity || containsIdentity)
+      throw new BlindFailure('IDENTITY_IN_SUPPORT_FILE', file);
   }
   const anonymous = located(files, root, 'after identity removal');
 

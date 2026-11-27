@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  hasLiteralMacroDefinition,
   identityEdits,
   linkEdits,
   macroBodyEdits,
@@ -424,6 +425,139 @@ describe('blinding an awkward paper', () => {
     ).toMatchObject({ ok: false, error: { code: 'UNLOCATED_CITATION' } });
   });
 
+  it('refuses a title defined in paper-macros.sty', () => {
+    const { injected } = awkward([], [`${B}usepackage{paper-macros}`]);
+    const files = {
+      ...injected.files,
+      'main.tex': injected.files['main.tex']!.replace(
+        `${B}title{A Very Particular Study of Things}`,
+        `${B}title{${B}paperTitle}`,
+      ),
+      'paper-macros.sty': `${B}newcommand{${B}paperTitle}{Specific Original Article Title}`,
+    };
+    expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+      ok: false,
+      error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: 'paper-macros.sty' },
+    });
+  });
+
+  it.each(['sty', 'cls', 'bst'])(
+    'refuses title words in retained .%s files',
+    (extension) => {
+      const { injected } = awkward();
+      const file = `support.${extension}`;
+      const files = {
+        ...injected.files,
+        [file]: '% A VERY PARTICULAR STUDY\n% OF THINGS',
+      };
+      expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+        ok: false,
+        error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: file },
+      });
+    },
+  );
+
+  it('refuses an author defined in paper-macros.sty', () => {
+    const { injected } = awkward([], [`${B}usepackage{paper-macros}`]);
+    const files = {
+      ...injected.files,
+      'main.tex': injected.files['main.tex']!.replace(
+        `${B}author{Jo Smith${B}thanks{Funded by the Things Fund.} ${B}and Al Jones}`,
+        `${B}author{${B}firstAuthor ${B}and Al Jones}`,
+      ),
+      'paper-macros.sty': `${B}newcommand{${B}firstAuthor}{Jo Smith}`,
+    };
+    expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+      ok: false,
+      error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: 'paper-macros.sty' },
+    });
+  });
+
+  it('refuses a literal author name in a retained style comment', () => {
+    const { injected } = awkward();
+    const files = { ...injected.files, 'style.sty': '% Contact Jo Smith' };
+    expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+      ok: false,
+      error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: 'style.sty' },
+    });
+  });
+
+  it.each([
+    {
+      name: 'IEEEtran author separator',
+      author: String.raw`\author{A Name \and B Name}`,
+      definition: String.raw`\renewcommand{\and}[1][\relax]{\if@IEEEWARNand\typeout{** WARNING: \noexpand\and is valid only
+                               when in conference or peerreviewca}\typeout{modes (line \the\inputlineno).}\fi\global\@IEEEWARNandfalse}
+\renewcommand{\and}[1][\hfill]{\end{@IEEEauthorhalign}#1\begin{@IEEEauthorhalign}}%`,
+    },
+    {
+      name: 'llncs author separator',
+      author: String.raw`\author{A Name \and B Name}`,
+      definition: String.raw` \def\and{\stepcounter{@auth}\relax
+          \ifnum\value{@auth}=\value{auco}%
+             \lastand
+          \else
+             \unskip,
+          \fi}%
+ \def\and{\par\stepcounter{@inst}%
+ \noindent$^{\the@inst}$\enspace\ignorespaces}%`,
+    },
+    {
+      name: 'llncs author affiliation marker',
+      author: String.raw`\author{A Name\inst{1}}`,
+      definition: String.raw`\def\inst#1{\unskip$^{#1}$}`,
+    },
+  ])(
+    'accepts a retained class file with an $name',
+    ({ author, definition }) => {
+      const { injected } = awkward();
+      const files = {
+        ...injected.files,
+        'main.tex': injected.files['main.tex']!.replace(
+          /^\\author\{.*\}$/m,
+          () => author,
+        ),
+        'paper-class.cls': definition,
+      };
+      expect(blindOk(files, injected.manifest).files['paper-class.cls']).toBe(
+        definition,
+      );
+    },
+  );
+
+  it('refuses a styled author name defined in a retained style file', () => {
+    const { injected } = awkward([], [`${B}usepackage{paper-macros}`]);
+    const files = {
+      ...injected.files,
+      'main.tex': injected.files['main.tex']!.replace(
+        /^\\author\{.*\}$/m,
+        () => String.raw`\author{\me}`,
+      ),
+      'paper-macros.sty': String.raw`\newcommand{\me}{\textbf{Jo Smith}}`,
+    };
+    expect(blindPaper(files, injected.manifest, { seed: 5 })).toEqual({
+      ok: false,
+      error: { code: 'IDENTITY_IN_SUPPORT_FILE', message: 'paper-macros.sty' },
+    });
+  });
+
+  it('scrubs an ICLR preprint header containing the source title', () => {
+    const { injected } = awkward(
+      [],
+      [
+        String.raw`\renewcommand{\iclrpreprintheader}{A Very Particular Study of Things}`,
+      ],
+    );
+    const result = blindOk(injected.files, injected.manifest);
+    expect(result.files['main.tex']).toContain(
+      String.raw`\renewcommand{\iclrpreprintheader}{Anonymous Manuscript}`,
+    );
+    expect(result.files['main.tex']).not.toContain(
+      'A Very Particular Study of Things',
+    );
+    expect(result.report.identity.iclrpreprintheader).toBe(1);
+  });
+
   it('refuses a paper whose title survives, and reports title words in prose', () => {
     const header = awkward(
       [],
@@ -596,6 +730,16 @@ describe('commands and identity', () => {
     const result = identityEdits(text);
     const out = applyEdits(text, result.edits).text;
     expect(result.title).toBe('The Real Title');
+    expect(result.contents).toEqual(
+      expect.arrayContaining([
+        `Ann One${B}thanks{Grant 1}`,
+        `${B}institution{Some University}`,
+        'Grant 1',
+        'ann@example.org',
+        'Thanks to all.',
+        expect.stringContaining('We thank Cy Three.'),
+      ]),
+    );
     expect(out).toContain(`${B}renewcommand{${B}author}[1]{${B}textbf{#1}}`);
     expect(out).toContain(`${B}title{Anonymous Manuscript}`);
     expect(out).toContain(`${B}author{Anonymous}`);
@@ -617,6 +761,37 @@ describe('commands and identity', () => {
       expect(out).not.toContain(gone);
     expect(result.unhandled).toEqual(['IEEEauthorblockN']);
     expect(result.handled).toMatchObject({ title: 1, author: 1, email: 1 });
+  });
+
+  it('requires a parameter-free literal body for support-file definitions', () => {
+    const names = new Set(['me']);
+    expect(
+      hasLiteralMacroDefinition(String.raw`\def\me{Jo Smith}`, names),
+    ).toBe(true);
+    for (const definition of [
+      String.raw`\newcommand{\me}[1]{Jo Smith}`,
+      String.raw`\newcommand{\me}{Jo #1 Smith}`,
+      String.raw`\newcommand{\me}{{\textbf{}}}`,
+      ...[
+        'ifdefined',
+        'else',
+        'fi',
+        'typeout',
+        'PackageWarning',
+        'ClassWarning',
+        'begin',
+        'end',
+        'def',
+        'let',
+        'csname',
+        'expandafter',
+        'relax',
+        '@internal',
+      ].map((name) => `${B}newcommand{${B}me}{${B}${name}{Jo Smith}}`),
+    ])
+      expect(hasLiteralMacroDefinition(definition, names), definition).toBe(
+        false,
+      );
   });
 
   it('replaces the body of a title macro only', () => {
