@@ -1,9 +1,10 @@
 # RC-11 development parser acceptance
 
-Recorded 2026-11-22 against RC-06 builder head `eb78852b36e461e409ca33f75a8d7a499402568e`.
+Recorded 2026-11-27 against RC-06 builder head `265f1e6fb7280519cd907ebe29315e8fcc034f8c`
+(PR #130).
 All 10 frozen development papers built, all 30 source/view inspections parsed
 without error, and every inspected BibTeX file round-tripped byte-identically.
-The deterministic development build lock also matched a second build.
+The deterministic development build lock matched a second build and the November 22 lock.
 
 ## Rerun
 
