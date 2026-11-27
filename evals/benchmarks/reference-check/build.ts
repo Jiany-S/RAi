@@ -669,6 +669,7 @@ const lockedSplitSchema = z.strictObject({
       existenceSnapshot: z.hash('sha256'),
       fallbacks: z.array(z.string()).max(3).optional(),
       fallbackSnapshot: z.hash('sha256').optional(),
+      method: z.literal('v7-bibliography-context-with-field-fixes').optional(),
     })
     .optional(),
   refusals: z
@@ -810,6 +811,7 @@ export function carrySpotCheck(
   unchanged?: ReadonlySet<string>,
   answeredOnly = false,
   assistedSheet?: string,
+  retainAssisted?: ReadonlySet<string>,
 ) {
   const rows = (sheet: string) =>
     sheet.split('\n').filter((line) => /^\|\s*\d+\s*\|/.test(line));
@@ -862,6 +864,7 @@ export function carrySpotCheck(
         ]);
       }
       redo.push({ id, kind: parts[3]! });
+      const assisted = retainAssisted?.has(id) ? (original?.[8] ?? '') : '';
       redoLines.push(
         render([
           String(redo.length),
@@ -870,14 +873,14 @@ export function carrySpotCheck(
           ...parts.slice(3, 6),
           '',
           '',
-          '',
+          assisted,
         ]),
       );
       return render([
         ...parts.slice(0, 6),
         '',
         '',
-        ...(assistedSheet ? [''] : []),
+        ...(assistedSheet ? [assisted] : []),
       ]);
     })
     .join('\n');
@@ -921,7 +924,7 @@ async function main() {
       'fluent-content': { type: 'boolean' },
       'e1-titles': { type: 'string' },
       'e1-mode': { type: 'string' },
-      'e1-version': { type: 'string', default: 'v7' },
+      'e1-version': { type: 'string', default: 'v7b' },
     },
   });
   if (
@@ -936,7 +939,9 @@ async function main() {
     const mode = values['e1-mode'];
     if (
       !values['e1-titles'] ||
-      (values['e1-version'] !== 'v7' && values['e1-version'] !== 'v8') ||
+      (values['e1-version'] !== 'v7' &&
+        values['e1-version'] !== 'v7b' &&
+        values['e1-version'] !== 'v8') ||
       (mode !== 'cold' && mode !== 'replay') ||
       values.split !== 'development' ||
       values.track !== 'injection' ||

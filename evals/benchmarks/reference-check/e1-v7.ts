@@ -45,7 +45,11 @@ import {
 } from './e1-generation.js';
 import { decodeValue, encodeValue } from './inject/bibvalue.js';
 import { poolFrom, readSources } from './inject/cli.js';
-import { fabricationEvidence, literalField } from './inject/fabricate.js';
+import {
+  fabricationEvidence,
+  literalField,
+  surnamesOf,
+} from './inject/fabricate.js';
 import { normalizeText, splitAuthors } from './inject/metadata.js';
 import { keyPart, parsePerson } from './inject/names.js';
 import { createRng, type Rng } from './inject/rng.js';
@@ -237,14 +241,17 @@ function rewriteView(
 export async function runE1V7(
   file: string,
   mode: 'cold' | 'replay',
-  version: 'v7' | 'v8',
+  version: 'v7' | 'v7b' | 'v8',
 ) {
   const v8 = version === 'v8';
-  const priorRoot = join(data, v8 ? 'benchmark-v7' : 'benchmark-v6');
+  const v7b = version === 'v7b';
+  const fixFields = v8 || v7b;
+  const priorRoot = join(data, fixFields ? 'benchmark-v7' : 'benchmark-v6');
   const templateRoot = join(data, 'benchmark-v6');
   const out = join(data, 'benchmark-' + version);
   const lockPath = join(out, 'benchmark.lock.json');
-  if (resolve(file) !== resolve(out, 'e1-generated.json'))
+  if (v7b && mode !== 'replay') throw new Error('E1_V7B_REQUIRES_REPLAY');
+  if (resolve(file) !== resolve(v7b ? priorRoot : out, 'e1-generated.json'))
     throw new Error('E1_LEDGER_PATH_INVALID');
   const corpus = corpusSchema.parse(
     await loadJson('evals/benchmarks/reference-check/corpus.json'),
@@ -284,7 +291,7 @@ export async function runE1V7(
         ...(report.controls ? { controls: report.controls } : {}),
         keymap,
       };
-      const templateManifest = v8
+      const templateManifest = fixFields
         ? goldManifestSchema.parse(
             await loadJson(join(templateRoot, id, 'gold/v0.json')),
           )
@@ -293,7 +300,7 @@ export async function runE1V7(
     }),
   );
   const priorLockPath = join(priorRoot, 'benchmark.lock.json');
-  const priorGeneration = v8
+  const priorGeneration = fixFields
     ? (await readBenchmarkLock(priorLockPath)).splits.development?.e1Generation
     : undefined;
   await checkBenchmarkLock(priorLockPath, 'development', {
@@ -335,7 +342,7 @@ export async function runE1V7(
     ),
   );
   const donors = new Map<string, string>();
-  if (v8) {
+  if (fixFields) {
     const first = new Map<
       string,
       NonNullable<BuildOptions['templateFirst']> extends ReadonlyMap<
@@ -416,7 +423,7 @@ export async function runE1V7(
           const template = own.find(({ key }) => key === templateKey);
           if (!template) throw new Error('E1_PRIOR_TEMPLATE_MISSING');
           const current = entryFrom(item.injected);
-          if (v8) {
+          if (fixFields) {
             const donor = own.find(
               ({ key }) => key === donors.get(prior.id + '/' + item.citeKey),
             );
@@ -426,12 +433,10 @@ export async function runE1V7(
             const volume = expectedVolume(current, donor, entries);
             if (literalField(current, 'volume') !== volume)
               fields.set('volume', volume);
-            for (const field of [
-              'number',
-              'articleno',
-              'article-number',
-              'eid',
-            ]) {
+            const issueFields = v8
+              ? ['number', 'articleno', 'article-number', 'eid']
+              : ['number'];
+            for (const field of issueFields) {
               const actual = literalField(current, field);
               const original = literalField(donor, field);
               if (actual && actual !== original) fields.set(field, original);
@@ -513,6 +518,7 @@ export async function runE1V7(
     ...snapshots.flatMap((snapshot) => legacyMatches(JSON.stringify(snapshot))),
   ]);
   const unchanged = new Set<string>();
+  const retainAssisted = new Set<string>();
   const consistency: {
     item: string;
     volumeYear: boolean;
@@ -543,7 +549,7 @@ export async function runE1V7(
       const content = generation.accepted.get(id)!;
       v0Text.set(item.citeKey, content);
       v2Text.set(opaque, content);
-      if (v8) {
+      if (fixFields) {
         const extra = corrections.get(id)!;
         v0Extras.set(item.citeKey, extra);
         v2Extras.set(opaque, extra);
@@ -562,7 +568,7 @@ export async function runE1V7(
       v0: rewriteView(prior.v0, v0Text, v0Legacy, v0Extras),
       v2: rewriteView(prior.v2, v2Text, v2Legacy, v2Extras),
     };
-    if (!v8) return patched;
+    if (!fixFields) return patched;
     const project = locate(patched.v0.files, root ? { root } : {});
     if (!project.ok) throw new Error('E1_PRIOR_CITATIONS_INVALID');
     const taken = new Set([
@@ -575,6 +581,24 @@ export async function runE1V7(
       ({ kind }) => kind === 'E1',
     )) {
       const entry = entryFrom(item.injected);
+      if (v7b) {
+        const original = entryFrom(
+          prior.v0.manifest.items.find(({ id }) => id === item.id)!.injected,
+        );
+        const fields = (record: Entry) =>
+          record.allFields
+            .filter(({ name }) => !/^(?:author|volume|number)$/i.test(name))
+            .map(({ name, expression }) => [name, expression]);
+        if (
+          entry.type === original.type &&
+          isDeepStrictEqual(fields(entry), fields(original)) &&
+          isDeepStrictEqual(
+            surnamesOf(literalField(entry, 'author')),
+            surnamesOf(literalField(original, 'author')),
+          )
+        )
+          retainAssisted.add(prior.id + '/' + item.id);
+      }
       const donor = own.find(
         ({ key }) => key === donors.get(prior.id + '/' + item.citeKey),
       )!;
@@ -621,6 +645,7 @@ export async function runE1V7(
   });
   const model =
     generation.model ??
+    (v7b ? priorGeneration?.model : undefined) ??
     (await readBenchmarkLock(lockPath)).splits.development?.e1Generation?.model;
   if (!model) throw new Error('E1_LOCK_MODEL_MISSING');
   const lock = {
@@ -628,6 +653,9 @@ export async function runE1V7(
     e1Generation: {
       model,
       existenceSnapshot: generation.snapshot,
+      ...(v7b
+        ? { method: 'v7-bibliography-context-with-field-fixes' as const }
+        : {}),
       ...(v8 ? { fallbacks: generation.fallbacks } : {}),
       ...(generation.fallbackSnapshot
         ? { fallbackSnapshot: generation.fallbackSnapshot }
@@ -640,6 +668,7 @@ export async function runE1V7(
     unchanged,
     false,
     await readFile(join(priorRoot, 'spotcheck-redo-development.md'), 'utf8'),
+    v7b ? retainAssisted : undefined,
   );
   if (
     sheet.carried !== 26 ||
@@ -648,7 +677,7 @@ export async function runE1V7(
   )
     throw new Error('E1_SPOT_CHECK_MISMATCH');
   const artifacts = {
-    ...(v8
+    ...(fixFields
       ? {
           'e1-consistency.json': json({
             disagreements: Object.fromEntries(
@@ -672,7 +701,16 @@ export async function runE1V7(
         .map((entry) => JSON.stringify(entry))
         .join('\n') + '\n',
   };
-  if (mode === 'replay') {
+  const firstV7bReplay =
+    v7b &&
+    (await readBenchmarkLock(lockPath).then(
+      () => false,
+      (error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
+        throw error;
+      },
+    ));
+  if (mode === 'replay' && !firstV7bReplay) {
     await checkBenchmarkLock(lockPath, 'development', lock);
     for (const [id, paper] of Object.entries(lock.papers)) {
       for (const [name, expected] of Object.entries(paper.files)) {

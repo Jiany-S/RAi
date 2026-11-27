@@ -382,6 +382,31 @@ describe('building a split', () => {
     const goldChanged = carrySpotCheck(old, current, new Set());
     expect(goldChanged.carried).toBe(0);
     expect(goldChanged.redo).toHaveLength(2);
+    const preserved = carrySpotCheck(
+      old,
+      current,
+      new Set(),
+      false,
+      withAssisted,
+      new Set(['paper-a/e02']),
+    );
+    expect(preserved.redoSheet).toContain(
+      '| paper-a/e02 | E1 | changed | item |  |  | reviewer note |',
+    );
+    expect(preserved.text).toContain(
+      '| e02 | E1 | changed | item |  |  | reviewer note |',
+    );
+    const cleared = carrySpotCheck(
+      old,
+      current,
+      new Set(),
+      false,
+      withAssisted,
+      new Set(),
+    );
+    expect(cleared.redoSheet).toContain(
+      '| paper-a/e02 | E1 | changed | item |  |  |  |',
+    );
   });
   it('builds every paper of the split and opens no other paper', async () => {
     const { results, opened } = await build();
