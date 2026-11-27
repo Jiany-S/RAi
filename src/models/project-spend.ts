@@ -26,6 +26,7 @@ export interface ProjectSpendSnapshot {
   spentUsd: number | null;
   knownSpentUsd: number;
   committedUsd: number;
+  /** True while a dispatch is unsettled, or after a permanent accounting breach. */
   blocked: boolean;
   entries: {
     id: string;
@@ -65,6 +66,14 @@ function committed(state: State) {
     state.priorSpentMicros,
   );
 }
+function dispatchBlocked(state: State) {
+  return (
+    state.blocked ||
+    state.entries.some(
+      (entry) => entry.state === 'dispatched' || entry.state === 'uncertain',
+    )
+  );
+}
 function validateState(raw: unknown): State {
   const state = stateSchema.parse(raw);
   const ids = new Set<string>();
@@ -96,6 +105,11 @@ function validateState(raw: unknown): State {
  * One shared local file for the WHOLE project, including previous expenditure.
  * Atomic replacement + exclusive lock directory coordinate local processes.
  * Never remove a stale lock automatically: an operator must investigate it.
+ * At most one dispatch may be unsettled across all processes. New reservations
+ * and dispatches are refused until that call settles. A crashed process leaves
+ * its dispatch gated after restart until the operator reconciles its true cost.
+ * Opening another instance never changes an active dispatch into a permanent
+ * failure. Unknown charges and accounting breaches still block permanently.
  * This is not a distributed ledger or a provider-side spending guarantee.
  */
 export async function createProjectSpendLedger(options: {
@@ -202,7 +216,7 @@ export async function createProjectSpendLedger(options: {
       if (!amount) throw new Error('INVALID_SPEND_AMOUNT');
       return transaction((state) => {
         if (
-          state.blocked ||
+          dispatchBlocked(state) ||
           state.entries.length >= 10_000 ||
           committed(state) + amount > state.capMicros
         )
@@ -219,7 +233,7 @@ export async function createProjectSpendLedger(options: {
     },
     markDispatched: (id) =>
       transaction((state) => {
-        if (state.blocked) throw new Error('SPEND_LEDGER_BLOCKED');
+        if (dispatchBlocked(state)) throw new Error('SPEND_LEDGER_BLOCKED');
         find(state, id, ['reserved']).state = 'dispatched';
       }),
     releaseUndispatched: (id) =>
@@ -271,7 +285,7 @@ export async function createProjectSpendLedger(options: {
               )) /
             1_000_000,
           committedUsd: committed(state) / 1_000_000,
-          blocked: state.blocked,
+          blocked: dispatchBlocked(state),
           entries: state.entries.map((entry) => ({
             id: entry.id,
             reservedUsd: entry.reservedMicros / 1_000_000,

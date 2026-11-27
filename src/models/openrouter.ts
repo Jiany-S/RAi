@@ -183,6 +183,8 @@ export function createOpenRouterModel(options: {
             max_price: {
               prompt: selected.inputUsdPerMillionTokens,
               completion: selected.outputUsdPerMillionTokens,
+              // The reservation accounts only for token charges.
+              request: 0,
             },
           },
           ...(input.jsonSchema
@@ -222,29 +224,29 @@ export function createOpenRouterModel(options: {
         ...(raw.signal ? [raw.signal] : []),
         AbortSignal.timeout(timeoutMs),
       ]);
-      let dispatched = false;
+      let dispatchMarked = false;
+      let transportInvoked = false;
       let settled = false;
       let responseReceived = false;
       try {
         await options.ledger.markDispatched(reservation);
-        dispatched = true;
-        const response = await interrupted(
-          () =>
-            transport('https://openrouter.ai/api/v1/chat/completions', {
-              method: 'POST',
-              redirect: 'error',
-              signal,
-              headers: {
-                'content-type': 'application/json',
-                authorization: 'Bearer ' + options.apiKey,
-              },
-              body,
-            }).then((response) => {
-              if (signal.aborted) void response.body?.cancel().catch(() => {});
-              return response;
-            }),
-          signal,
-        );
+        dispatchMarked = true;
+        const response = await interrupted(() => {
+          transportInvoked = true;
+          return transport('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            redirect: 'error',
+            signal,
+            headers: {
+              'content-type': 'application/json',
+              authorization: 'Bearer ' + options.apiKey,
+            },
+            body,
+          }).then((response) => {
+            if (signal.aborted) void response.body?.cancel().catch(() => {});
+            return response;
+          });
+        }, signal);
         responseReceived = true;
         if (!response.ok) {
           void response.body?.cancel().catch(() => {});
@@ -313,14 +315,24 @@ export function createOpenRouterModel(options: {
             ? 'cancelled'
             : signal.aborted
               ? 'timeout'
-              : !dispatched
+              : !dispatchMarked
                 ? 'configuration'
                 : responseReceived
                   ? 'invalid-response'
                   : 'provider-error',
         );
       } finally {
-        if (dispatched && !settled)
+        if (!transportInvoked) {
+          // A successful mark plus no function invocation establishes zero cost.
+          // If marking failed, it may have persisted despite the error: the
+          // reserved-only release rejects such an ambiguous dispatch state.
+          if (dispatchMarked)
+            await options.ledger.settle(reservation, 0).catch(() => {});
+          else
+            await options.ledger
+              .releaseUndispatched(reservation)
+              .catch(() => {});
+        } else if (!settled)
           await options.ledger.markUncertain(reservation).catch(() => {});
       }
     },

@@ -409,10 +409,13 @@ describe('bounded OpenRouter adapter (fake transport only)', () => {
   it('bounds a transport that ignores timeout and retains uncertain dispatch', async () => {
     const { ledger } = await storage();
     const transport = vi.fn<typeof fetch>(() => new Promise(() => {}));
-    expect(await model(ledger, transport, 30).complete(input)).toEqual({
+    // Leave durable ledger writes outside the short-timer scheduling race;
+    // this case must actually invoke the stalled transport.
+    expect(await model(ledger, transport, 1000).complete(input)).toEqual({
       status: 'unavailable',
       reason: 'timeout',
     });
+    expect(transport).toHaveBeenCalledTimes(1);
     expect(await ledger.snapshot()).toMatchObject({
       blocked: true,
       committedUsd: 0.1002,
@@ -445,7 +448,7 @@ describe('bounded OpenRouter adapter (fake transport only)', () => {
       async () => new Response('x'.repeat(2_000_001)),
     ]) {
       const { ledger } = await storage();
-      const result = await model(ledger, transport, 100).complete(input);
+      const result = await model(ledger, transport, 1000).complete(input);
       expect(result.status).toBe('unavailable');
       expect(await ledger.snapshot()).toMatchObject({
         blocked: true,
