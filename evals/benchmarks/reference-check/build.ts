@@ -41,6 +41,7 @@ import {
   poolNames,
   type DEFAULT_LIMITS,
   type InjectReport,
+  type InjectOptions,
 } from './inject/index.js';
 import { createRng } from './inject/rng.js';
 import { assertMaskSplit, runMaskBuild } from './mask/build.js';
@@ -94,6 +95,10 @@ export interface BuildOptions {
   bannedTitles?: Readonly<Record<string, readonly string[]>>;
   injectLimits?: Partial<typeof DEFAULT_LIMITS>;
   realistic?: boolean;
+  templateFirst?: ReadonlyMap<
+    string,
+    NonNullable<InjectOptions['templateFirst']>
+  >;
 }
 
 /**
@@ -130,6 +135,7 @@ export async function buildSplit(
     const pool = papers
       .filter((other) => other.id !== paper.id && loaded.has(other.id))
       .flatMap((other) => poolFrom(other.id, loaded.get(other.id)!.sources));
+    const templateFirst = options.templateFirst?.get(paper.id);
     const injected = injectPaper(own.sources, {
       paper: { id: paper.id, version: paper.version },
       seed,
@@ -140,6 +146,7 @@ export async function buildSplit(
         : {}),
       ...(options.injectLimits ? { limits: options.injectLimits } : {}),
       realistic: options.realistic ?? false,
+      ...(templateFirst ? { templateFirst } : {}),
     });
     if (!injected.ok) {
       results.set(paper.id, {
@@ -543,6 +550,7 @@ export function carrySpotCheck(
   oldSheet: string,
   newSheet: string,
   unchanged?: ReadonlySet<string>,
+  answeredOnly = false,
 ) {
   const rows = (sheet: string) =>
     sheet.split('\n').filter((line) => /^\|\s*\d+\s*\|/.test(line));
@@ -572,6 +580,7 @@ export function carrySpotCheck(
       const original = prior.get(id);
       if (
         original &&
+        (!answeredOnly || original.slice(6, 8).some(Boolean)) &&
         (!unchanged || unchanged.has(id)) &&
         isDeepStrictEqual(original.slice(1, 6), parts.slice(1, 6))
       ) {
@@ -628,6 +637,7 @@ async function main() {
       check: { type: 'boolean' },
       controls: { type: 'boolean' },
       realistic: { type: 'boolean' },
+      'template-first': { type: 'boolean' },
     },
   });
   if (
@@ -639,9 +649,16 @@ async function main() {
   if (values.track !== 'injection' && values.track !== 'mask')
     throw new Error('INVALID_TRACK');
   const priorControlOutput = resolve('.tools/reference-check/benchmark-ev06');
+  const previousRealisticOutput = resolve(
+    '.tools/reference-check/benchmark-v3',
+  );
   const controlOutput = values.realistic
-    ? resolve('.tools/reference-check/benchmark-v3')
+    ? values['template-first']
+      ? resolve('.tools/reference-check/benchmark-v4')
+      : previousRealisticOutput
     : priorControlOutput;
+  if (values['template-first'] && !values.realistic)
+    throw new Error('EV05R2_REQUIRES_REALISTIC');
   if (
     values.realistic &&
     (values.split !== 'development' || !values.controls || !values.offline)
@@ -730,11 +747,42 @@ async function main() {
         string[]
       >)
     : undefined;
+  const templateFirst = new Map<
+    string,
+    NonNullable<InjectOptions['templateFirst']>
+  >();
+  if (values['template-first']) {
+    for (const paper of corpus.papers.filter(
+      ({ split }) => split === 'development',
+    )) {
+      const dir = join(previousRealisticOutput, paper.id, 'gold');
+      const manifest = goldManifestSchema.parse(
+        JSON.parse(await readFile(join(dir, 'v2.json'), 'utf8')),
+      );
+      const keymap = z
+        .record(z.string(), z.string())
+        .parse(JSON.parse(await readFile(join(dir, 'keymap.json'), 'utf8')));
+      const ordinary = new Set(
+        manifest.items
+          .filter(({ kind }) => kind === 'control')
+          .map(({ citeKey }) => citeKey),
+      );
+      templateFirst.set(paper.id, {
+        ordinary: new Set(
+          Object.entries(keymap)
+            .filter(([, key]) => ordinary.has(key))
+            .map(([key]) => key),
+        ),
+        manuscriptYear: Number(paper.created.slice(0, 4)),
+      });
+    }
+  }
   let results = await buildSplit(corpus, {
     split: values.split,
     load: (paper) => loadFromDisk(join(resolve(values.sources), paper.id)),
     ...(bannedTitles ? { bannedTitles } : {}),
     realistic: values.realistic ?? false,
+    ...(values['template-first'] ? { templateFirst } : {}),
   });
   if (values.check) {
     await checkBenchmarkLock(
@@ -755,7 +803,9 @@ async function main() {
     const oldManifests = new Map<string, GoldManifest>();
     if (controlsSplit === 'development') {
       const older = values.realistic
-        ? priorControlOutput
+        ? values['template-first']
+          ? previousRealisticOutput
+          : priorControlOutput
         : resolve('.tools/reference-check/benchmark');
       if (papers.length !== 10 || results.length !== 10)
         throw new Error('EV06_DEVELOPMENT_BUILD_INCOMPLETE');
@@ -783,9 +833,10 @@ async function main() {
             if (isDeepStrictEqual(previous.get(item.id), item))
               unchanged.add(paper.id + '/' + item.id);
           const protectedItems = (manifest: GoldManifest) =>
-            manifest.items.filter(
-              ({ kind }) =>
-                kind === 'E3' || (kind.startsWith('E2-') && kind !== 'E2-id'),
+            manifest.items.filter(({ kind }) =>
+              values['template-first']
+                ? kind === 'E3' || kind === 'E4' || kind.startsWith('E2-')
+                : kind === 'E3' || (kind.startsWith('E2-') && kind !== 'E2-id'),
             );
           if (
             !isDeepStrictEqual(
@@ -794,8 +845,47 @@ async function main() {
             )
           )
             throw new Error('EV05R_PROTECTED_ITEMS_CHANGED ' + paper.id);
+          if (values['template-first']) {
+            const priorV2 = goldManifestSchema.parse(
+              JSON.parse(
+                await readFile(join(older, paper.id, 'gold/v2.json'), 'utf8'),
+              ),
+            );
+            const stable = (manifest: GoldManifest) =>
+              protectedItems(manifest).map((item) => ({
+                ...item,
+                location: null,
+              }));
+            const placements = (manifest: GoldManifest) =>
+              manifest.items
+                .filter(({ kind }) => kind === 'E1')
+                .map(({ id, citeKey, location }) => ({
+                  id,
+                  citeKey,
+                  location,
+                }));
+            if (
+              !isDeepStrictEqual(stable(priorV2), stable(paper.v2.manifest)) ||
+              !isDeepStrictEqual(
+                placements(prior),
+                placements(paper.v0.manifest),
+              ) ||
+              !isDeepStrictEqual(
+                placements(priorV2),
+                placements(paper.v2.manifest),
+              )
+            )
+              throw new Error(
+                'EV05R2_PLACEMENT_OR_PROTECTED_ITEM_CHANGED ' + paper.id,
+              );
+          }
         }
-        realismSheet = carrySpotCheck(oldSheet, newSheet, unchanged);
+        realismSheet = carrySpotCheck(
+          oldSheet,
+          newSheet,
+          unchanged,
+          values['template-first'],
+        );
       } else {
         copiedSheet = transferSpotCheck(oldSheet, newSheet);
         // The original answered sheet remains the authority for the EV-06 copy.

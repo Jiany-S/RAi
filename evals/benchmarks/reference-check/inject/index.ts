@@ -24,7 +24,12 @@ import {
   type GoldManifest,
 } from '../schema.js';
 import { encodeValue } from './bibvalue.js';
-import { fabricateEntry, useEntryTemplate } from './fabricate.js';
+import {
+  canTemplate,
+  fabricateEntry,
+  useEntryTemplate,
+  type FabricatedEntry,
+} from './fabricate.js';
 import {
   E2_KINDS,
   mutate,
@@ -73,6 +78,7 @@ export interface InjectOptions {
   bannedTitles?: readonly string[];
   limits?: Partial<typeof DEFAULT_LIMITS>;
   realistic?: boolean;
+  templateFirst?: { ordinary: ReadonlySet<string>; manuscriptYear: number };
 }
 export interface InjectReport {
   citedEntries: number;
@@ -460,6 +466,7 @@ function run(
   const hostFor = (stream: Rng) =>
     freeSites(stream).find((site) => !usedSentences.has(site.sentence));
   const e1Rng = rng.fork('E1');
+  const plannedFabrications = new Map<string, FabricatedEntry>();
   let e1Count = 0;
   const placeE1 = () => {
     const n = e1Count++;
@@ -475,9 +482,10 @@ function run(
       newline: newlineOf(original.sources[primary]!),
       maxYear: limits.maxYear,
       names,
+      keySeedOnly: Boolean(options.templateFirst),
     });
     let made = legacy;
-    if (options.realistic) {
+    if (options.realistic && !options.templateFirst) {
       try {
         made = useEntryTemplate(
           legacy,
@@ -508,6 +516,7 @@ function run(
       }
     }
     takenKeys.add(made.key);
+    if (options.templateFirst) plannedFabrications.set(made.key, made);
     ownTitles.push(made.title);
     usedSentences.add(site.sentence);
     plans.push({
@@ -590,6 +599,44 @@ function run(
         left[family]--;
         progress = true;
       } else left[family] = 0;
+    }
+  }
+
+  if (options.templateFirst) {
+    const { ordinary, manuscriptYear } = options.templateFirst;
+    const eligibleTemplates = primaryEntries.filter(
+      (entry) =>
+        seenKeys.get(entry.key) === 1 &&
+        !usedEntries.has(entry.key) &&
+        (!citing.has(entry.key) || ordinary.has(entry.key)) &&
+        canTemplate(entry, manuscriptYear),
+    );
+    if (plannedFabrications.size && !eligibleTemplates.length)
+      throw new InjectFailure(
+        'E1_NO_REAL_TEMPLATE',
+        'No eligible real entry in the bibliography',
+      );
+    const titles = new Set(
+      [...ownTitles, ...context.titles, ...(options.bannedTitles ?? [])].map(
+        normalizeText,
+      ),
+    );
+    for (const plan of plans) {
+      if (plan.family !== 'E1') continue;
+      const stream = rng.fork('EV05R2:' + plan.key);
+      const entry = stream.fork('template').pick(eligibleTemplates);
+      const made = useEntryTemplate(
+        plannedFabrications.get(plan.key)!,
+        [],
+        stream.fork('values'),
+        newlineOf(original.sources[primary]!),
+        names,
+        titles,
+        undefined,
+        { entry, bibliography: primaryEntries, manuscriptYear },
+      );
+      titles.add(normalizeText(made.title));
+      plan.source = made.source;
     }
   }
 

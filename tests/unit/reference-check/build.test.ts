@@ -78,6 +78,93 @@ const built = (results: Awaited<ReturnType<typeof buildSplit>>) =>
   results.filter((result): result is BuiltPaper => result.ok);
 
 describe('building a split', () => {
+  it('preserves non-E1 items and citation bytes when selecting templates first', async () => {
+    const { load } = recorder();
+    const settings = {
+      split: 'development' as const,
+      load,
+      injectLimits,
+      realistic: true,
+    };
+    const before = built(await buildSplit(corpus, settings));
+    const templateFirst = new Map(
+      before.map((paper) => {
+        const ordinary = new Set(
+          paper.v2.manifest.items
+            .filter(({ kind }) => kind === 'control')
+            .map(({ citeKey }) => citeKey),
+        );
+        return [
+          paper.id,
+          {
+            ordinary: new Set(
+              Object.entries(paper.keymap)
+                .filter(([, key]) => ordinary.has(key))
+                .map(([key]) => key),
+            ),
+            manuscriptYear: 2026,
+          },
+        ] as const;
+      }),
+    );
+    const after = built(
+      await buildSplit(corpus, { ...settings, templateFirst }),
+    );
+    expect(after).toHaveLength(2);
+    for (const [i, paper] of after.entries()) {
+      const old = before[i]!;
+      const protectedItems = (version: typeof old.v0, maskLocation = false) =>
+        version.manifest.items
+          .filter(
+            ({ kind }) =>
+              kind === 'E3' || kind === 'E4' || kind.startsWith('E2-'),
+          )
+          .map((item) => (maskLocation ? { ...item, location: null } : item));
+      expect(JSON.stringify(protectedItems(paper.v0))).toBe(
+        JSON.stringify(protectedItems(old.v0)),
+      );
+      expect(protectedItems(paper.v2, true)).toEqual(
+        protectedItems(old.v2, true),
+      );
+      const tex = (version: typeof old.v0) =>
+        Object.entries(version.files).filter(([path]) => path.endsWith('.tex'));
+      expect(tex(paper.v0)).toEqual(tex(old.v0));
+      expect(tex(paper.v2)).toEqual(tex(old.v2));
+      expect(
+        paper.v0.manifest.items.filter(({ kind }) => kind === 'E1'),
+      ).not.toEqual(old.v0.manifest.items.filter(({ kind }) => kind === 'E1'));
+    }
+  });
+
+  it('takes an arbitrary real template type and a venue from a different entry', () => {
+    const sources = parse(
+      '@book{real,title="A sentence case title",author={Real Person},publisher="First Press",year=2026,keywords={three, words}}' +
+        '\n@article{donor,publisher={Second Press}}',
+    );
+    if (!sources.ok) throw new Error('TEMPLATE_INVALID');
+    const result = useEntryTemplate(
+      {
+        key: 'fake',
+        title: 'Better Models for Dense Prediction',
+        source:
+          '@article{fake,title={Better Models for Dense Prediction},author={Other Person},year=2021}',
+      },
+      [],
+      createRng(15, 'fixture'),
+      '\n',
+      poolNames([]),
+      undefined,
+      undefined,
+      {
+        entry: sources.document.entries[0]!,
+        bibliography: sources.document.entries,
+        manuscriptYear: 2026,
+      },
+    );
+    expect(result.source).toMatch(/^@book\{fake,\n  title = "A [a-z ]+"/);
+    expect(result.source).toContain('publisher = "Second Press"');
+    expect(result.source).toMatch(/year = 202[56],\n  keywords = \{.{12}\}/);
+  });
   it('keeps seeded E2 and E3 items unchanged in the original-key fixture', async () => {
     const { results } = await build();
     const { load } = recorder();

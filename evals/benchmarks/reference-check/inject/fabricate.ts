@@ -198,6 +198,7 @@ export function fabricateEntry(
     newline: string;
     maxYear: number;
     names?: NameParts;
+    keySeedOnly?: boolean;
   },
 ): FabricatedEntry {
   const known = new Set([...options.titles].map(normalize));
@@ -223,13 +224,20 @@ export function fabricateEntry(
       ) ?? template;
     const authors = people.map((person) => formatName(person, true));
     const year = rng.between(options.maxYear - 6, options.maxYear - 1);
-    const journal = rng.next() < 0.25;
-    const venue = journal ? rng.pick(JOURNALS) : rng.pick(CONFERENCES);
     const word = normalize(title).split(' ')[0]!;
     const lead = keyPart(people[0]!.family) || surnames[0]!.toLowerCase();
     const base = `${lead}${year}${word}`;
     let key = base;
     for (let n = 2; options.taken.has(key); n++) key = `${base}${n}`;
+    // The template-first path needs the legacy key and fallback values only.
+    if (options.keySeedOnly)
+      return {
+        key,
+        title,
+        source: `@misc{${key}, title={${title}}, author={${authors.join(' and ')}}, year={${year}}}`,
+      };
+    const journal = rng.next() < 0.25;
+    const venue = journal ? rng.pick(JOURNALS) : rng.pick(CONFERENCES);
     const lines = [
       `@${journal ? 'article' : 'inproceedings'}{${key},`,
       `  title = {${title}},`,
@@ -245,6 +253,33 @@ export function fabricateEntry(
 }
 
 /** Keep the original key so the blinding permutation and donor order stay fixed. */
+export interface RealEntryTemplate {
+  entry: Entry;
+  bibliography: readonly Entry[];
+  manuscriptYear: number;
+}
+
+export function canTemplate(entry: Entry, manuscriptYear: number) {
+  if (entry.fields.length !== entry.allFields.length) return false;
+  const values = new Map(
+    entry.fields.map(({ name, expression }) => [
+      name.toLowerCase(),
+      decodeValue(expression),
+    ]),
+  );
+  const year = values.get('year')?.value.trim();
+  return (
+    Boolean(
+      values.get('title')?.value.trim() && values.get('author')?.value.trim(),
+    ) &&
+    [...values.values()].every(
+      (value) => value !== null && value.style !== 'concat',
+    ) &&
+    (year === undefined ||
+      (/^\d{4}$/.test(year) && Number(year) <= manuscriptYear + 1))
+  );
+}
+
 export function useEntryTemplate(
   fabricated: FabricatedEntry,
   entries: readonly Entry[],
@@ -253,6 +288,7 @@ export function useEntryTemplate(
   names: NameParts,
   knownTitles: ReadonlySet<string> = new Set(),
   percentile?: number,
+  real?: RealEntryTemplate,
 ): FabricatedEntry {
   const parsed = parse(fabricated.source);
   if (!parsed.ok) throw new Error('E1_INVALID_FABRICATION');
@@ -269,14 +305,15 @@ export function useEntryTemplate(
       value(entry, 'title') &&
       value(entry, 'author'),
   );
-  if (!sameType.length) throw new Error('E1_NO_SAME_TYPE_TEMPLATE');
+  if (!real && !sameType.length) throw new Error('E1_NO_SAME_TYPE_TEMPLATE');
   const ordered = [...sameType].sort(
     (a, b) => Number(!!value(a, 'pages')) - Number(!!value(b, 'pages')),
   );
   const template =
-    percentile === undefined
+    real?.entry ??
+    (percentile === undefined
       ? rng.fork('template').pick(ordered)
-      : ordered[Math.floor(percentile * ordered.length)]!;
+      : ordered[Math.floor(percentile * ordered.length)]!);
   const templateTitle = value(template, 'title');
   const lower = fabricated.title.toLowerCase();
   const vocabulary = [
@@ -312,7 +349,15 @@ export function useEntryTemplate(
   const title = ranked[0]?.title ?? lower[0]!.toUpperCase() + lower.slice(1);
   const oneYear = Number(value(template, 'year'));
   const year =
-    oneYear > 1900 && oneYear <= 2026 ? String(oneYear) : value(old, 'year');
+    real && oneYear
+      ? String(
+          rng
+            .fork('year')
+            .between(oneYear - 1, Math.min(oneYear + 1, real.manuscriptYear)),
+        )
+      : oneYear > 1900 && oneYear <= 2026
+        ? String(oneYear)
+        : value(old, 'year');
   const templateAuthors = value(template, 'author');
   const mixed = splitAuthors(templateAuthors).map(({ text }, i) => {
     const author = parsePerson(text);
@@ -353,6 +398,23 @@ export function useEntryTemplate(
           Math.abs(b.length - source.length),
       )[0]!;
   };
+  const venueFields = new Set([
+    'journal',
+    'booktitle',
+    'publisher',
+    'howpublished',
+    'institution',
+    'school',
+  ]);
+  function realVenue(field: string) {
+    const alternatives = real!.bibliography
+      .filter((entry) => entry !== template)
+      .map((entry) => value(entry, field))
+      .filter((text) => text.trim());
+    return alternatives.length
+      ? rng.fork('venue:' + field).pick(alternatives)
+      : value(template, field);
+  }
   const snippets = [
     'We propose a method that combines complementary representations for the task.',
     'The experimental design compares the proposed approach with established methods under common settings.',
@@ -373,6 +435,10 @@ export function useEntryTemplate(
     if (abstract.length + next.length + 1 > abstractLength) break;
     abstract += ' ' + next;
   }
+  const fitLength = (text: string, length: number) => {
+    if (length === 0) return '';
+    return text.repeat(Math.ceil(length / text.length)).slice(0, length);
+  };
   const fields = template.allFields.map(({ name, expression }) => {
     const field = name.toLowerCase();
     const decoded = decodeValue(expression);
@@ -399,7 +465,17 @@ export function useEntryTemplate(
       url: 'https://example.org/papers/' + fabricated.key,
       abstract,
     };
-    const generated = values[field];
+    const generated =
+      real && venueFields.has(field)
+        ? realVenue(field)
+        : real && field === 'abstract'
+          ? fitLength(abstractWords.join(' ') + ' ', decoded?.value.length ?? 0)
+          : real && field === 'keywords'
+            ? fitLength(
+                normalize(title).split(' ').join(', ') + ', ',
+                decoded?.value.length ?? 0,
+              )
+            : values[field];
     return (
       '  ' +
       name +

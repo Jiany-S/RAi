@@ -16,6 +16,7 @@ import {
 } from '../inject/metadata.js';
 import { bibliography } from '../mask/select.js';
 import { goldManifestSchema, paperIdSchema, type GoldItem } from '../schema.js';
+import { createRng } from '../inject/rng.js';
 
 type Features = Record<string, number>;
 const kinds = ['E1', ...E2_KINDS, 'E3', 'E4', 'hard', 'benign'] as const;
@@ -27,6 +28,7 @@ export interface AuditExample {
   venue?: string;
   surnames?: string[];
   multiOnly?: boolean;
+  bibType?: string;
 }
 export interface AuditPaper {
   id: string;
@@ -175,7 +177,14 @@ const frequencyFeatures = [
 ];
 const modelNames = ['logistic regression', 'depth-2 decision tree'] as const;
 
-export function auditShortcuts(papers: readonly AuditPaper[]) {
+export function auditShortcuts(
+  papers: readonly AuditPaper[],
+  options: {
+    kinds?: readonly Kind[];
+    logisticOnly?: boolean;
+    zero?: string;
+  } = {},
+) {
   const features = [
     ...new Set([
       ...frequencyFeatures,
@@ -185,7 +194,7 @@ export function auditShortcuts(papers: readonly AuditPaper[]) {
     ]),
   ].sort();
   const perKind = Object.fromEntries(
-    kinds.map((kind) => {
+    (options.kinds ?? kinds).map((kind) => {
       const predictions: Record<Model, Prediction[]> = {
         'logistic regression': [],
         'depth-2 decision tree': [],
@@ -224,7 +233,9 @@ export function auditShortcuts(papers: readonly AuditPaper[]) {
           } as Features;
           return {
             label: Number(row.kind === kind),
-            values: features.map((name) => values[name] ?? 0),
+            values: features.map((name) =>
+              name === options.zero ? 0 : (values[name] ?? 0),
+            ),
           };
         }
         const training = others.flatMap(subset).map(encode);
@@ -235,7 +246,9 @@ export function auditShortcuts(papers: readonly AuditPaper[]) {
           continue;
         const models = [
           logistic(training, features.length),
-          decisionTree(training, features.length),
+          ...(options.logisticOnly
+            ? []
+            : [decisionTree(training, features.length)]),
         ];
         const held = subset(paper).map(encode);
         for (const [i, model] of models.entries()) {
@@ -269,6 +282,40 @@ export function auditShortcuts(papers: readonly AuditPaper[]) {
     }),
   );
   return { perKind, features };
+}
+
+const logisticAuc = (result: ReturnType<typeof auditShortcuts>, kind: Kind) =>
+  result.perKind[kind]?.models['logistic regression']?.auc ?? null;
+
+export function nullCalibration(papers: readonly AuditPaper[], reps: number) {
+  const values = Array.from({ length: reps }, (_, i) => {
+    const relabelled = papers.map((paper) => {
+      const count = paper.examples.filter(({ kind }) => kind === 'E1').length;
+      const controls = paper.examples.filter(({ kind }) => kind === 'control');
+      if (count > controls.length)
+        throw new Error('SHORTCUT_NULL_INSUFFICIENT_CONTROLS');
+      const rng = createRng(20261127, 'shortcut-null:' + i + ':' + paper.id);
+      const positives = new Set(rng.shuffle(controls).slice(0, count));
+      return {
+        ...paper,
+        examples: controls.map((row): AuditExample =>
+          positives.has(row) ? { ...row, kind: 'E1' } : row,
+        ),
+      };
+    });
+    const value = logisticAuc(
+      auditShortcuts(relabelled, { kinds: ['E1'], logisticOnly: true }),
+      'E1',
+    );
+    if (value === null) throw new Error('SHORTCUT_NULL_UNDEFINED_AUC');
+    return value;
+  }).sort((a, b) => a - b);
+  return {
+    values,
+    mean: values.reduce((sum, value) => sum + value, 0) / values.length,
+    p95: values[Math.ceil(values.length * 0.95) - 1],
+    maximum: values.at(-1),
+  };
 }
 
 function choosingCitation(item: GoldItem, citations: readonly Citation[]) {
@@ -350,6 +397,7 @@ function paperFeatures(
     }
     byKey.set(key, {
       features,
+      bibType: entry.type.toLowerCase(),
       venue: normalizeText(field('journal') || field('booktitle')),
       surnames,
     });
@@ -392,6 +440,8 @@ async function main() {
     options: {
       split: { type: 'string' },
       'benchmark-root': { type: 'string' },
+      'null-reps': { type: 'string' },
+      ablate: { type: 'boolean' },
     },
   });
   if (values.split !== 'development')
@@ -433,6 +483,98 @@ async function main() {
   );
   const { features, perKind } = auditShortcuts(papers);
   const samples = papers.flatMap(({ examples }) => examples);
+  for (const kind of ['E1', 'control']) {
+    const rows = samples.filter((row) => row.kind === kind);
+    const types = new Map<string, number>();
+    for (const { bibType } of rows)
+      types.set(bibType!, (types.get(bibType!) ?? 0) + 1);
+    const lengths = Object.fromEntries(
+      ['journal', 'booktitle', 'publisher', 'abstract', 'title'].map((name) => [
+        name,
+        rows.reduce(
+          (sum, row) => sum + (row.features[name + ' length'] ?? 0),
+          0,
+        ) / rows.length,
+      ]),
+    );
+    process.stdout.write(
+      'Profile ' +
+        kind +
+        ' ' +
+        JSON.stringify({ types: Object.fromEntries(types), lengths }) +
+        '\n',
+    );
+  }
+  const identified = auditShortcuts(
+    papers.map((paper) => ({
+      ...paper,
+      examples: paper.examples.filter(
+        (row) =>
+          row.kind === 'E2-id' ||
+          (row.kind === 'control' &&
+            (row.features['doi present'] || row.features['eprint present'])),
+      ),
+    })),
+    { kinds: ['E2-id'] },
+  );
+  process.stdout.write(
+    'E2-id vs controls with DOI or eprint ' +
+      JSON.stringify(identified.perKind['E2-id']) +
+      '\n',
+  );
+  if (values['null-reps'] !== undefined) {
+    const reps = Number(values['null-reps']);
+    if (!Number.isSafeInteger(reps) || reps < 1)
+      throw new Error('SHORTCUT_INVALID_NULL_REPS');
+    const {
+      values: nullAucs,
+      mean,
+      p95,
+      maximum,
+    } = nullCalibration(papers, reps);
+    const observed = perKind.E1?.models['logistic regression']?.auc ?? null;
+    process.stdout.write(
+      'Null E1 ' +
+        JSON.stringify({
+          reps,
+          mean,
+          p95,
+          maximum,
+          observed,
+          atOrAbove:
+            observed === null
+              ? null
+              : nullAucs.filter((score) => score >= observed).length,
+        }) +
+        '\n',
+    );
+  }
+  if (values.ablate) {
+    const observed = perKind.E1?.models['logistic regression']?.auc;
+    if (observed === null || observed === undefined)
+      throw new Error('SHORTCUT_UNDEFINED_AUC');
+    process.stdout.write(
+      '| Feature zeroed | E1 logistic AUC | Change |\n| --- | ---: | ---: |\n',
+    );
+    for (const feature of features) {
+      const score = logisticAuc(
+        auditShortcuts(papers, {
+          kinds: ['E1'],
+          logisticOnly: true,
+          zero: feature,
+        }),
+        'E1',
+      );
+      if (score === null) throw new Error('SHORTCUT_UNDEFINED_ABLATION');
+      process.stdout.write(
+        '| ' +
+          [feature, score.toFixed(4), (score - observed).toFixed(4)].join(
+            ' | ',
+          ) +
+          ' |\n',
+      );
+    }
+  }
   process.stdout.write(
     '| Kind | Items | Only multi-key | No pages |\n| --- | ---: | ---: | ---: |\n',
   );
