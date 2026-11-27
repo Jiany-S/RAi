@@ -563,15 +563,16 @@ async function main() {
   if (values.track !== 'injection' && values.track !== 'mask')
     throw new Error('INVALID_TRACK');
   const controlOutput = resolve('.tools/reference-check/benchmark-ev06');
+  const controlsSplit = values.split === 'held-out' ? undefined : values.split;
   if (
     values.controls &&
     (values.track !== 'injection' ||
-      values.split !== 'development' ||
+      !controlsSplit ||
       values.check ||
       values['force-sheet'] ||
       (values.out && resolve(values.out) !== controlOutput))
   )
-    throw new Error('EV06_REQUIRES_SEPARATE_DEVELOPMENT_BUILD');
+    throw new Error('EV06_REQUIRES_SEPARATE_INJECTION_BUILD');
   if (values.track === 'mask') {
     assertMaskSplit(values.split);
     if (values['force-sheet']) throw new Error('MASK_FORCE_SHEET_FORBIDDEN');
@@ -663,65 +664,71 @@ async function main() {
   }
   let copiedSheet: ReturnType<typeof transferSpotCheck> | undefined;
   let sourceFindings: string | undefined;
-  if (values.controls) {
-    const older = resolve('.tools/reference-check/benchmark');
+  if (values.controls && controlsSplit) {
     const papers = results.filter((paper) => paper.ok);
-    if (papers.length !== 10 || results.length !== 10)
-      throw new Error('EV06_DEVELOPMENT_BUILD_INCOMPLETE');
-    copiedSheet = transferSpotCheck(
-      await readFile(join(older, 'development-spotcheck.md'), 'utf8'),
-      spotCheckSheet(results, corpus.seed),
-    );
-    // A prior EV-06 copy may be replaced only if it has the same reviewed rows.
-    // The original answered sheet remains the authority for the rebuilt copy.
-    try {
-      const previous = await readFile(sheetPath, 'utf8');
-      const checked = transferSpotCheck(previous, copiedSheet.text);
-      if (checked.text !== copiedSheet.text)
-        throw new Error('EV06_EXISTING_ANSWERS_CHANGED');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    }
     const oldManifests = new Map<string, GoldManifest>();
-    for (const paper of papers) {
-      const prior = goldManifestSchema.parse(
-        JSON.parse(
-          await readFile(join(older, paper.id, 'gold/v2.json'), 'utf8'),
-        ),
+    if (controlsSplit === 'development') {
+      const older = resolve('.tools/reference-check/benchmark');
+      if (papers.length !== 10 || results.length !== 10)
+        throw new Error('EV06_DEVELOPMENT_BUILD_INCOMPLETE');
+      copiedSheet = transferSpotCheck(
+        await readFile(join(older, 'development-spotcheck.md'), 'utf8'),
+        spotCheckSheet(results, corpus.seed),
       );
-      assertSameErrors(prior.items, paper.v2.manifest.items, paper.id);
-      oldManifests.set(paper.id, prior);
+      // The original answered sheet remains the authority for the EV-06 copy.
+      try {
+        const previous = await readFile(sheetPath, 'utf8');
+        const checked = transferSpotCheck(previous, copiedSheet.text);
+        if (checked.text !== copiedSheet.text)
+          throw new Error('EV06_EXISTING_ANSWERS_CHANGED');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
+      for (const paper of papers) {
+        const prior = goldManifestSchema.parse(
+          JSON.parse(
+            await readFile(join(older, paper.id, 'gold/v2.json'), 'utf8'),
+          ),
+        );
+        assertSameErrors(prior.items, paper.v2.manifest.items, paper.id);
+        oldManifests.set(paper.id, prior);
+      }
     }
     const dates = new Map(
       corpus.papers
-        .filter(({ split }) => split === 'development')
+        .filter(({ split }) => split === controlsSplit)
         .map(({ id, created }) => [id, created]),
     );
-    results = await buildControls(
-      papers,
-      dates,
-      resolve('.tools/reference-check/benchmark-mask'),
-      resolve(
-        '.tools/reference-check/cache/ev06-hard-development-empirical.json',
-      ),
-      join(out, 'hard-control-confirmation-development.json'),
-      values.offline ?? false,
-    );
+    const snapshotName =
+      controlsSplit === 'development'
+        ? 'ev06-hard-development-empirical.json'
+        : 'ev06-hard-validation.json';
+    const controlled =
+      papers.length > 0
+        ? await buildControls(
+            papers,
+            dates,
+            resolve('.tools/reference-check/benchmark-mask'),
+            resolve('.tools/reference-check/cache', snapshotName),
+            join(out, `hard-control-confirmation-${controlsSplit}.json`),
+            controlsSplit,
+            values.offline ?? false,
+          )
+        : [];
+    const byId = new Map(controlled.map((paper) => [paper.id, paper]));
     let surveyed = 0;
     let wrong = 0;
     let possiblyFabricated = 0;
-    for (const paper of results) {
-      if (!paper.ok || !paper.controls)
-        throw new Error('EV06_CONTROLS_MISSING');
+    results = results.map((result) => {
+      if (!result.ok) return result;
+      const paper = byId.get(result.id);
+      if (!paper?.controls) throw new Error('EV06_CONTROLS_MISSING');
       surveyed += paper.controls.surveyed;
       wrong += paper.controls.sourceReferenceFindings.wrongMetadata;
       possiblyFabricated +=
         paper.controls.sourceReferenceFindings.possiblyFabricated;
-      assertSameErrors(
-        oldManifests.get(paper.id)!.items,
-        paper.v2.manifest.items,
-        paper.id,
-      );
+      const original = oldManifests.get(paper.id) ?? result.v2.manifest;
+      assertSameErrors(original.items, paper.v2.manifest.items, paper.id);
       console.log(
         'EV06 ' +
           paper.id +
@@ -736,17 +743,20 @@ async function main() {
           ' eligible=' +
           paper.controls.hardEligible,
       );
+      return paper;
+    });
+    if (controlsSplit === 'development') {
+      const findings = wrong + possiblyFabricated;
+      sourceFindings =
+        findings +
+        ' of ' +
+        surveyed +
+        ' clean development entries (' +
+        ((100 * findings) / surveyed).toFixed(1) +
+        '%) were wrong or possibly fabricated in the source papers. ' +
+        'EV-13b should measure natural label noise in the ordinary controls.';
+      console.log(sourceFindings);
     }
-    const findings = wrong + possiblyFabricated;
-    sourceFindings =
-      findings +
-      ' of ' +
-      surveyed +
-      ' clean development entries (' +
-      ((100 * findings) / surveyed).toFixed(1) +
-      '%) were wrong or possibly fabricated in the source papers. ' +
-      'EV-13b should measure natural label noise in the ordinary controls.';
-    console.log(sourceFindings);
   }
   for (const result of results)
     if (result.ok) await writePaper(join(out, result.id), result);

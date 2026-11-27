@@ -1,3 +1,5 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { sanityVerdicts } from '../../../evals/baselines/reference-check/sanity.js';
@@ -7,6 +9,8 @@ import {
   applyControls,
   assertSameErrors,
   benignVariants,
+  isConfirmed,
+  loadControlConfirmations,
   renderBenign,
   selectControls,
   transferSpotCheck,
@@ -48,6 +52,62 @@ const indexedArxiv: IndexedWork = {
   publicationYear: 2025,
   publishedVersion: false,
 };
+
+const confirmationRow = {
+  paper: '2608.31046',
+  key: 'r001',
+  decision: 'confirmed',
+} as const;
+
+async function withConfirmationPath(
+  split: 'development' | 'validation' | undefined,
+  check: (path: string) => Promise<void>,
+) {
+  const dir = await mkdtemp(join(tmpdir(), 'ev06-confirmation-'));
+  const path = join(dir, 'confirmations.json');
+  try {
+    if (split)
+      await writeFile(
+        path,
+        JSON.stringify({
+          schema: 'hard-control-confirmation@1',
+          split,
+          rows: [confirmationRow],
+        }),
+      );
+    await check(path);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+describe('control confirmations by split', () => {
+  it.each(['development', 'validation'] as const)(
+    'accepts a matching %s file',
+    async (split) => {
+      await withConfirmationPath(split, async (path) => {
+        const rows = await loadControlConfirmations(path, split);
+        expect(rows.get('2608.31046/r001')).toEqual(confirmationRow);
+      });
+    },
+  );
+
+  it('refuses a file whose declared split differs from the build', async () => {
+    await withConfirmationPath('development', async (path) => {
+      await expect(
+        loadControlConfirmations(path, 'validation'),
+      ).rejects.toThrow('EV06_CONFIRMATION_SPLIT_MISMATCH');
+    });
+  });
+
+  it('confirms no unverifiable entries when the file is missing', async () => {
+    await withConfirmationPath(undefined, async (path) => {
+      const rows = await loadControlConfirmations(path, 'validation');
+      expect(rows.size).toBe(0);
+      expect(isConfirmed(rows.get('2608.31046/r001'))).toBe(false);
+    });
+  });
+});
 
 async function fixture() {
   const papers = ['paper-a', 'paper-b'].map((name) => ({

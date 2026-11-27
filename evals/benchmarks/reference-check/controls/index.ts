@@ -111,7 +111,7 @@ interface Benign {
 
 const confirmationSchema = z.object({
   schema: z.literal('hard-control-confirmation@1'),
-  split: z.literal('development'),
+  split: z.enum(['development', 'validation']),
   rows: z.array(
     z.object({
       paper: paperIdSchema,
@@ -675,22 +675,39 @@ export function transferSpotCheck(oldSheet: string, newSheet: string) {
   return { text: lines.join('\n'), rows: next.length, answers };
 }
 
+export async function loadControlConfirmations(
+  path: string,
+  split: z.infer<typeof confirmationSchema>['split'],
+) {
+  let bytes: string;
+  try {
+    bytes = await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return new Map<string, Confirmation>();
+    throw error;
+  }
+  const confirmation = confirmationSchema.parse(JSON.parse(bytes));
+  if (confirmation.split !== split)
+    throw new Error('EV06_CONFIRMATION_SPLIT_MISMATCH');
+  const confirmations = new Map(
+    confirmation.rows.map((row) => [confirmKey(row.paper, row.key), row]),
+  );
+  if (confirmations.size !== confirmation.rows.length)
+    throw new Error('EV06_DUPLICATE_CONFIRMATION');
+  return confirmations;
+}
+
 export async function buildControls(
   papers: readonly BuiltPaper[],
   dates: ReadonlyMap<string, string>,
   maskRoot: string,
   snapshotPath: string,
   confirmationPath: string,
+  split: z.infer<typeof confirmationSchema>['split'],
   offline = false,
 ) {
-  const confirmation = confirmationSchema.parse(
-    JSON.parse(await readFile(confirmationPath, 'utf8')),
-  );
-  const confirmations = new Map(
-    confirmation.rows.map((row) => [confirmKey(row.paper, row.key), row]),
-  );
-  if (confirmations.size !== confirmation.rows.length)
-    throw new Error('EV06_DUPLICATE_CONFIRMATION');
+  const confirmations = await loadControlConfirmations(confirmationPath, split);
   const live = publicMetadata();
   const selections = await Promise.all(
     papers.map(async (paper) => {
