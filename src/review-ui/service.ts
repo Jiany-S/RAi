@@ -1,0 +1,601 @@
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import type { Draft, Gap } from '../references/audit/scan.js';
+import { fingerprint, untilStopped } from '../references/audit/scan.js';
+import type {
+  SourceEvidence,
+  EvidencePreparationDependencies,
+} from '../references/audit/evidence.js';
+import {
+  prepareSourceEvidence,
+  assessSourceEvidence,
+} from '../references/audit/evidence.js';
+import { formatCitation } from '../references/audit/format.js';
+import type {
+  CitationEdit,
+  CitationPreview,
+  ConfirmedTemplate,
+} from '../references/audit/format.js';
+import { createCitationReview } from '../references/review/index.js';
+import type {
+  CitationReview,
+  HumanDecisionAccess,
+} from '../references/review/index.js';
+import {
+  applyInput,
+  assessmentInput,
+  decisionInput,
+  draftInput,
+  editInput,
+  evidenceAssessmentInput,
+  evidenceInput,
+  nextBatchInput,
+  parseInput,
+  previewInput,
+  ReviewTransportError,
+  reportInput,
+  sessionInput,
+} from './contracts.js';
+
+export interface EvidencePort {
+  prepare(
+    draft: Draft,
+    gap: Gap,
+    input: unknown,
+    signal: AbortSignal,
+  ): Promise<{
+    status: 'complete' | 'partial';
+    candidates: SourceEvidence[];
+    limitations: string[];
+  }>;
+  assess(
+    draft: Draft,
+    gap: Gap,
+    evidence: SourceEvidence,
+    answer: unknown,
+  ):
+    | { status: 'assessed'; evidence: SourceEvidence }
+    | { status: 'review-needed'; reason: string };
+}
+
+/** A deployment may inject approved indexes; document text is never sent as search terms implicitly. */
+export function deterministicEvidencePort(
+  dependencies: EvidencePreparationDependencies,
+): EvidencePort {
+  return {
+    prepare(draft, gap, raw, signal) {
+      const input = parseInput(
+        z.strictObject({
+          searchTerms: z.string().trim().min(1).max(240).optional(),
+        }),
+        raw,
+      );
+      return prepareSourceEvidence(
+        draft,
+        gap,
+        dependencies,
+        signal,
+        input.searchTerms,
+      );
+    },
+    assess: assessSourceEvidence,
+  };
+}
+
+type ProposedPreview = Extract<CitationPreview, { status: 'proposed' }> & {
+  id: string;
+};
+interface Decision {
+  generation: string;
+  revision: string;
+  claimId: string;
+  evidenceId: string;
+  action: 'accept' | 'reject';
+  actor: 'local-operator';
+  previewId?: string;
+}
+interface Session {
+  id: string;
+  generationId: string;
+  draft: Draft;
+  review: CitationReview;
+  human: HumanDecisionAccess;
+  evidence: Map<string, SourceEvidence>;
+  evidenceAttributions: Map<string, { host: string; model: string }>;
+  previews: Map<string, ProposedPreview>;
+  decisions: Decision[];
+  staleDecisions: Decision[];
+  touchedAt: number;
+  generation: AbortController;
+  busy: boolean;
+}
+const attributionAnswer = z.strictObject({
+  attribution: z.strictObject({
+    host: z.string().min(1).max(160),
+    model: z.string().min(1).max(160),
+  }),
+  answer: z.unknown(),
+});
+const copy = <T>(value: T): T => structuredClone(value);
+const artifact = (evidence: SourceEvidence) =>
+  fingerprint([
+    evidence.revision,
+    evidence.claimId,
+    evidence.identity,
+    evidence.relevance,
+    evidence.record,
+    evidence.original,
+    evidence.scope,
+    evidence.inspectedText,
+    evidence.passage?.locator,
+    evidence.inspectedWork,
+    evidence.chain,
+    evidence.role,
+    evidence.mappedReferences,
+  ]);
+const sessionRef = (value: { sessionId: string; revision: string }) => ({
+  sessionId: value.sessionId,
+  revision: value.revision,
+});
+function draftValue(value: {
+  sources: Record<string, string>;
+  root?: string | undefined;
+}): Draft {
+  return copy({
+    sources: value.sources,
+    ...(value.root === undefined ? {} : { root: value.root }),
+  });
+}
+function requireValue<T>(
+  result: { ok: true; value: T } | { ok: false; error: { code: string } },
+): T {
+  if (!result.ok) throw new ReviewTransportError(result.error.code);
+  return result.value;
+}
+
+/** Per-process, bounded, in-memory sessions. Not an authenticated multi-user store. */
+export class ReviewSessions {
+  readonly #sessions = new Map<string, Session>();
+  readonly #now: () => number;
+  constructor(
+    readonly options: {
+      evidence?: EvidencePort;
+      template?: ConfirmedTemplate;
+      now?: () => number;
+    } = {},
+  ) {
+    this.#now = options.now ?? Date.now;
+  }
+
+  #prune() {
+    for (const [id, session] of this.#sessions) {
+      if (this.#now() - session.touchedAt > 3_600_000) {
+        session.generation.abort();
+        this.#sessions.delete(id);
+      }
+    }
+  }
+  #current(sessionId: string): Session {
+    this.#prune();
+    const session = this.#sessions.get(sessionId);
+    if (!session) throw new ReviewTransportError('SESSION_NOT_FOUND');
+    session.touchedAt = this.#now();
+    return session;
+  }
+  #session(input: { sessionId: string; revision: string }): Session {
+    const session = this.#current(input.sessionId);
+    if (session.review.summary().revision !== input.revision)
+      throw new ReviewTransportError('STALE_REVISION');
+    return session;
+  }
+  #claim(session: Session, claimId: string): Gap {
+    const gap = session.review
+      .scan()
+      .findings.find((finding) => finding.id === claimId);
+    if (!gap) throw new ReviewTransportError('CLAIM_NOT_FOUND');
+    return gap;
+  }
+  #evidence(
+    session: Session,
+    claimId: string,
+    evidenceId: string,
+  ): SourceEvidence {
+    const evidence = session.evidence.get(evidenceId);
+    if (
+      !evidence ||
+      evidence.claimId !== claimId ||
+      evidence.revision !== session.review.summary().revision
+    )
+      throw new ReviewTransportError('EVIDENCE_NOT_FOUND');
+    return evidence;
+  }
+  open(raw: unknown) {
+    const draft = draftValue(parseInput(draftInput, raw));
+    this.#prune();
+    if (this.#sessions.size >= 8)
+      throw new ReviewTransportError('SESSION_LIMIT');
+    const id = randomBytes(16).toString('hex');
+    let human: HumanDecisionAccess | undefined;
+    const review = createCitationReview(draft, {
+      reviewId: id,
+      attachHumanDecisions: (access) => {
+        human = access;
+      },
+    });
+    if (!human) throw new ReviewTransportError('HUMAN_BOUNDARY_UNAVAILABLE');
+    this.#sessions.set(id, {
+      id,
+      generationId: randomBytes(16).toString('hex'),
+      draft,
+      review,
+      human,
+      evidence: new Map(),
+      evidenceAttributions: new Map(),
+      previews: new Map(),
+      decisions: [],
+      staleDecisions: [],
+      touchedAt: this.#now(),
+      generation: new AbortController(),
+      busy: false,
+    });
+    return this.report({ sessionId: id, revision: review.summary().revision });
+  }
+  list() {
+    this.#prune();
+    return [...this.#sessions.values()].map((session) => ({
+      sessionId: session.id,
+      generation: session.generationId,
+      revision: session.review.summary().revision,
+      coverage: session.review.summary().coverage,
+    }));
+  }
+  nextBatch(raw: unknown) {
+    const input = parseInput(nextBatchInput, raw),
+      session = this.#session(input);
+    return copy(
+      requireValue(
+        session.review.nextBatch({
+          ...(input.maxParagraphs === undefined
+            ? {}
+            : { maxParagraphs: input.maxParagraphs }),
+          ...(input.maxBytes === undefined ? {} : { maxBytes: input.maxBytes }),
+        }),
+      ),
+    );
+  }
+  recordAssessment(raw: unknown) {
+    const input = parseInput(assessmentInput, raw),
+      session = this.#session(input);
+    requireValue(session.review.recordAssessment(input.assessment));
+    return this.report(sessionRef(input));
+  }
+  report(raw: unknown) {
+    const input = parseInput(reportInput, raw),
+      session =
+        input.revision === undefined
+          ? this.#current(input.sessionId)
+          : this.#session({
+              sessionId: input.sessionId,
+              revision: input.revision,
+            });
+    const summary = session.review.summary();
+    return copy({
+      sessionId: session.id,
+      ...summary,
+      generation: session.generationId,
+      resolution: {
+        accepted: session.decisions.filter((d) => d.action === 'accept').length,
+        rejected: session.decisions.filter((d) => d.action === 'reject').length,
+        unresolved: summary.findings.filter(
+          (finding) =>
+            !session.decisions.some(
+              (d) => d.claimId === finding.gap.id && d.action === 'accept',
+            ),
+        ).length,
+      },
+      contexts: summary.findings.map(({ gap }) => ({
+        claimId: gap.id,
+        file: gap.file,
+        line: gap.line,
+        before:
+          session.draft.sources[gap.file]?.slice(
+            Math.max(0, gap.start - 320),
+            gap.start,
+          ) ?? '',
+        claim: gap.claim,
+        after:
+          session.draft.sources[gap.file]?.slice(gap.end, gap.end + 320) ?? '',
+      })),
+      evidence: [...session.evidence.values()].map((evidence) => ({
+        ...evidence,
+        attribution: session.evidenceAttributions.get(evidence.id) ?? null,
+      })),
+      previews: [...session.previews.values()],
+      decisions: session.decisions,
+      staleDecisions: session.staleDecisions,
+      template: this.options.template ?? null,
+      capabilities: {
+        evidence: !!this.options.evidence,
+        humanDecisions: 'local-panel-only',
+        export: 'in-memory-proposal',
+        remoteAuthenticated: false,
+      },
+    });
+  }
+  async inspectEvidence(raw: unknown, caller: AbortSignal) {
+    const input = parseInput(evidenceInput, raw),
+      session = this.#session(input),
+      gap = this.#claim(session, input.claimId);
+    if (!this.options.evidence)
+      throw new ReviewTransportError('EVIDENCE_NOT_CONFIGURED');
+    if (session.busy) throw new ReviewTransportError('SESSION_BUSY');
+    if (session.evidence.size >= 50)
+      throw new ReviewTransportError('EVIDENCE_LIMIT');
+    session.busy = true;
+    const generation = session.generation;
+    try {
+      const signal = AbortSignal.any([
+        caller,
+        generation.signal,
+        AbortSignal.timeout(60_000),
+      ]);
+      const port = this.options.evidence;
+      const result = await untilStopped(signal, () =>
+        port.prepare(copy(session.draft), copy(gap), input.input, signal),
+      );
+      signal.throwIfAborted();
+      this.#session(input);
+      if (generation !== session.generation)
+        throw new ReviewTransportError('STALE_REVISION');
+      if (result.candidates.length > 50 - session.evidence.size)
+        throw new ReviewTransportError('EVIDENCE_LIMIT');
+      for (const evidence of result.candidates) {
+        if (
+          evidence.claimId !== gap.id ||
+          evidence.revision !== input.revision ||
+          !/^[a-f0-9]{64}$/.test(evidence.id)
+        )
+          throw new ReviewTransportError('INVALID_EVIDENCE');
+        const stored = session.evidence.get(evidence.id);
+        if (stored && artifact(stored) !== artifact(evidence))
+          throw new ReviewTransportError('EVIDENCE_ID_CONFLICT');
+      }
+      for (const evidence of result.candidates) {
+        // Preparing again must not downgrade or replace evidence already assessed
+        // or inspected by the operator under this stable ID.
+        if (!session.evidence.has(evidence.id))
+          session.evidence.set(evidence.id, copy(evidence));
+      }
+      return copy({
+        ...result,
+        candidates: result.candidates.map((evidence) =>
+          session.evidence.get(evidence.id)!,
+        ),
+      });
+    } finally {
+      session.busy = false;
+    }
+  }
+  recordEvidenceAssessment(raw: unknown) {
+    const input = parseInput(evidenceAssessmentInput, raw),
+      session = this.#session(input),
+      gap = this.#claim(session, input.claimId);
+    if (!this.options.evidence)
+      throw new ReviewTransportError('EVIDENCE_NOT_CONFIGURED');
+    const current = this.#evidence(session, gap.id, input.evidenceId);
+    if (
+      [...session.previews.values()].some(
+        (preview) => preview.evidenceId === current.id,
+      ) ||
+      session.decisions.some((d) => d.evidenceId === current.id)
+    )
+      throw new ReviewTransportError('EVIDENCE_ALREADY_REVIEWED');
+    const answer = parseInput(attributionAnswer, input.assessment);
+    const result = this.options.evidence.assess(
+      copy(session.draft),
+      copy(gap),
+      copy(current),
+      answer.answer,
+    );
+    if (result.status === 'assessed') {
+      if (
+        result.evidence.id !== current.id ||
+        result.evidence.claimId !== gap.id ||
+        result.evidence.revision !== input.revision
+      )
+        throw new ReviewTransportError('INVALID_EVIDENCE');
+      session.evidence.set(current.id, copy(result.evidence));
+      session.evidenceAttributions.set(current.id, copy(answer.attribution));
+    }
+    return copy(result);
+  }
+  previewCitation(raw: unknown) {
+    const input = parseInput(previewInput, raw),
+      session = this.#session(input),
+      gap = this.#claim(session, input.claimId);
+    const evidence = this.#evidence(session, gap.id, input.evidenceId);
+    if (input.templateId !== this.options.template?.id)
+      throw new ReviewTransportError('TEMPLATE_NOT_CONFIGURED');
+    if (
+      session.decisions.some(
+        (d) =>
+          d.claimId === gap.id &&
+          d.evidenceId === evidence.id &&
+          d.action === 'reject',
+      )
+    )
+      throw new ReviewTransportError('PREVIOUSLY_REJECTED');
+    const preview = formatCitation(
+      session.draft,
+      gap,
+      evidence,
+      this.options.template,
+    );
+    if (preview.status !== 'proposed') return preview;
+    const result = {
+      ...preview,
+      id: fingerprint([session.id, session.generationId, preview]),
+    };
+    if (session.previews.size >= 50 && !session.previews.has(result.id))
+      throw new ReviewTransportError('PREVIEW_LIMIT');
+    session.previews.set(result.id, copy(result));
+    return copy(result);
+  }
+  /** Operator-only capability. Never register this method as an MCP tool. */
+  decide(raw: unknown) {
+    const input = parseInput(decisionInput, raw),
+      session = this.#session(input);
+    if (input.generation !== session.generationId)
+      throw new ReviewTransportError('STALE_PROPOSAL');
+    this.#claim(session, input.claimId);
+    this.#evidence(session, input.claimId, input.evidenceId);
+    if (session.decisions.length >= 100)
+      throw new ReviewTransportError('DECISION_LIMIT');
+    const existing = session.decisions.find(
+      (d) => d.claimId === input.claimId && d.evidenceId === input.evidenceId,
+    );
+    if (existing) throw new ReviewTransportError('DECISION_ALREADY_RECORDED');
+    if (input.action === 'accept') {
+      const preview = input.previewId
+        ? session.previews.get(input.previewId)
+        : undefined;
+      if (
+        !preview ||
+        preview.revision !== input.revision ||
+        preview.claimId !== input.claimId ||
+        preview.evidenceId !== input.evidenceId
+      )
+        throw new ReviewTransportError('PREVIEW_NOT_FOUND');
+      if (
+        session.decisions.some(
+          (d) => d.claimId === input.claimId && d.action === 'accept',
+        )
+      )
+        throw new ReviewTransportError('CLAIM_ALREADY_ACCEPTED');
+      this.#proposedSources(session, [
+        ...this.#acceptedEdits(session),
+        ...preview.edits,
+      ]);
+    }
+    // Rejecting a source suggestion leaves the underlying citation gap unresolved.
+    if (input.action === 'accept')
+      requireValue(
+        session.human.record({
+          revision: input.revision,
+          findingId: input.claimId,
+          batchId: session.review
+            .summary()
+            .findings.find((finding) => finding.gap.id === input.claimId)!
+            .batchId,
+          decision: 'confirm',
+          actor: 'local-operator',
+        }),
+      );
+    session.decisions.push({
+      generation: session.generationId,
+      revision: input.revision,
+      claimId: input.claimId,
+      evidenceId: input.evidenceId,
+      action: input.action,
+      ...(input.previewId === undefined ? {} : { previewId: input.previewId }),
+      actor: 'local-operator',
+    });
+    return this.report(sessionRef(input));
+  }
+  /** Intentional user edit invalidates all evidence/previews and their decisions. */
+  edit(raw: unknown) {
+    const input = parseInput(editInput, raw),
+      session = this.#session(input);
+    if (input.generation !== session.generationId)
+      throw new ReviewTransportError('STALE_PROPOSAL');
+    const draft = draftValue(input.draft);
+    const summary = session.review.updateDraft(draft);
+    if (summary.revision === input.revision)
+      return this.report(sessionRef(input));
+    session.generation.abort();
+    session.generation = new AbortController();
+    session.generationId = randomBytes(16).toString('hex');
+    session.staleDecisions = [
+      ...session.staleDecisions,
+      ...session.decisions,
+    ].slice(-100);
+    session.draft = draft;
+    session.evidence.clear();
+    session.evidenceAttributions.clear();
+    session.previews.clear();
+    session.decisions = [];
+    return this.report({ sessionId: session.id, revision: summary.revision });
+  }
+  /** Operator applies the accepted group to a new in-memory revision for re-review. */
+  applyAccepted(raw: unknown) {
+    const input = parseInput(applyInput, raw),
+      session = this.#session(input);
+    if (input.generation !== session.generationId)
+      throw new ReviewTransportError('STALE_PROPOSAL');
+    const edits = this.#acceptedEdits(session);
+    if (!edits.length) throw new ReviewTransportError('NO_ACCEPTED_EDITS');
+    const sources = this.#proposedSources(session, edits);
+    return this.edit({ ...input, draft: { ...session.draft, sources } });
+  }
+  #acceptedEdits(session: Session): CitationEdit[] {
+    return session.decisions
+      .filter((d) => d.action === 'accept')
+      .flatMap((d) => session.previews.get(d.previewId ?? '')?.edits ?? []);
+  }
+  #proposedSources(session: Session, edits: CitationEdit[]) {
+    const sources = { ...session.draft.sources };
+    for (const file of new Set(edits.map((edit) => edit.file))) {
+      const original = sources[file];
+      if (original === undefined)
+        throw new ReviewTransportError('EDIT_CONFLICT');
+      const sorted = edits
+        .filter((edit) => edit.file === file)
+        .sort((a, b) => b.start - a.start || b.end - a.end);
+      let next = original,
+        boundary = original.length + 1;
+      for (const edit of sorted) {
+        if (
+          edit.start < 0 ||
+          edit.end < edit.start ||
+          edit.end > original.length ||
+          edit.end > boundary ||
+          (edit.start === edit.end && edit.end === boundary) ||
+          original.slice(edit.start, edit.end) !== edit.before
+        )
+          throw new ReviewTransportError('EDIT_CONFLICT');
+        next = next.slice(0, edit.start) + edit.after + next.slice(edit.end);
+        boundary = edit.start;
+      }
+      sources[file] = next;
+    }
+    return sources;
+  }
+  export(raw: unknown) {
+    const input = parseInput(sessionInput, raw),
+      session = this.#session(input);
+    return copy({
+      schemaVersion: 'rai-citation-review-export@1',
+      status: session.decisions.length
+        ? 'human-reviewed-proposal'
+        : 'unreviewed-proposal',
+      report: this.report(input),
+      draft: session.draft,
+      proposedSources: this.#proposedSources(
+        session,
+        this.#acceptedEdits(session),
+      ),
+      limitations: [
+        'No source files were written. Inspect and apply the proposed sources yourself.',
+        'Coverage completeness does not establish correctness or resolve all findings.',
+      ],
+    });
+  }
+  draft(raw: unknown) {
+    const input = parseInput(sessionInput, raw);
+    return copy(this.#session(input).draft);
+  }
+  close() {
+    for (const session of this.#sessions.values()) session.generation.abort();
+    this.#sessions.clear();
+  }
+}
