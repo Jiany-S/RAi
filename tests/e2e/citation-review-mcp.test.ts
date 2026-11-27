@@ -4,6 +4,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createCitationReviewServer } from '../../src/mcp/tools/citation-review.js';
 import { ReviewSessions } from '../../src/review-ui/service.js';
+import { spawn } from 'node:child_process';
 const output = (result: Awaited<ReturnType<Client['callTool']>>) =>
   result.structuredContent as Record<string, unknown>;
 
@@ -163,3 +164,93 @@ it('starts the actual stdio entrypoint with its local fixture and keeps stdout v
     await client.close();
   }
 });
+
+it.each([false, true])(
+  'honors pipe EOF without a client shutdown fallback (panel-only=%s)',
+  async (panelOnly) => {
+    const child = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        'src/mcp/citation-review-main.ts',
+        '--fixture',
+        ...(panelOnly ? ['--panel-only'] : []),
+      ],
+      {
+        env: Object.fromEntries(
+          Object.entries(process.env).filter(([key]) =>
+            /^(PATH|SYSTEMROOT|WINDIR|TEMP|TMP|HOME|USERPROFILE|APPDATA|LOCALAPPDATA)$/i.test(
+              key,
+            ),
+          ),
+        ),
+        stdio: 'pipe',
+        windowsHide: true,
+      },
+    );
+    let stdout = '',
+      stderr = '';
+    let timer!: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('PIPE_EOF_DEADLINE')), 10_000);
+    });
+    const exited = new Promise<{
+      code: number | null;
+      signal: NodeJS.Signals | null;
+    }>((resolve, reject) => {
+      // Wait for pipe draining too, so late stdout cannot escape the check.
+      child.once('close', (code, signal) => resolve({ code, signal }));
+      child.once('error', reject);
+    });
+    // A spawn error may occur before the readiness promise resolves.
+    void exited.catch(() => {});
+    const ready = new Promise<string>((resolve, reject) => {
+      child.stderr.on('data', (chunk) => {
+        stderr += String(chunk);
+        const origin =
+          /RAi local-only citation review panel: (http:\/\/127\.0\.0\.1:\d+)/u.exec(
+            stderr,
+          )?.[1];
+        if (origin) resolve(origin);
+      });
+      child.once('error', reject);
+      child.once('exit', () => reject(new Error('PANEL_NOT_READY')));
+    });
+    child.stdout.on('data', (chunk) => {
+      stdout += String(chunk);
+    });
+    try {
+      const origin = await Promise.race([ready, deadline]);
+      const before = await fetch(origin, { signal: AbortSignal.timeout(1000) });
+      expect(before.status).toBe(200);
+      await before.text();
+      // No MCP Client.close(), signal, or transport shutdown fallback is used.
+      child.stdin.end();
+      if (panelOnly) {
+        const stillServing = await fetch(origin, {
+          signal: AbortSignal.timeout(1000),
+        });
+        expect(stillServing.status).toBe(200);
+        await stillServing.text();
+        expect(child.exitCode).toBeNull();
+      } else {
+        expect(await Promise.race([exited, deadline])).toEqual({
+          code: 0,
+          signal: null,
+        });
+        await expect(
+          fetch(origin, { signal: AbortSignal.timeout(1000) }),
+        ).rejects.toThrow();
+      }
+      expect(stdout).toBe('');
+      expect(stderr).not.toContain('STARTUP_FAILED');
+    } finally {
+      clearTimeout(timer);
+      // Cleanup only: the stdio assertion above must pass using EOF alone.
+      if (child.exitCode === null && child.signalCode === null)
+        child.kill('SIGKILL');
+      await exited.catch(() => {});
+    }
+  },
+);

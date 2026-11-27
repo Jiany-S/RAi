@@ -58,6 +58,8 @@ it('the MCP server starts normally with the non-secret review hash and subject p
     RAI_REVIEW_TOKEN_SHA256: reviewHash,
     RAI_REVIEW_SUBJECT: alice.subject,
   });
+  expect(child.error).toBeUndefined();
+  expect(child.status).toBe(0);
   expect(child.stderr).not.toContain('REVIEW_CREDENTIAL_NOT_ALLOWED');
   expect(child.stderr).not.toContain('INVALID_CONFIGURATION');
 });

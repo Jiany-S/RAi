@@ -93,12 +93,21 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     void close();
   });
   if (server) {
+    // Pipe closure ends a stdio session, including its associated local panel.
+    // Standalone --panel-only intentionally has no stdin lifecycle listeners.
+    process.stdin.once('end', () => {
+      void close();
+    });
+    process.stdin.once('close', () => {
+      void close();
+    });
     try {
       await server.connect(
         new StdioServerTransport(process.stdin, process.stdout, {
           maxBufferSize: 1_200_000,
         }),
       );
+      if (process.stdin.readableEnded || process.stdin.destroyed) await close();
     } catch {
       await close();
       throw new Error('MCP_STARTUP_FAILED');
