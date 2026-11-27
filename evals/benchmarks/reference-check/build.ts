@@ -103,6 +103,7 @@ export interface BuildOptions {
     NonNullable<InjectOptions['templateFirst']>
   >;
   fabricationSnapshots?: readonly unknown[];
+  fluentContent?: boolean;
 }
 
 export function renameFabricatedV0(
@@ -160,6 +161,133 @@ export function renameFabricatedV0(
     keymap: Object.fromEntries(
       Object.entries(keymap).map(([key, value]) => [names[key] ?? key, value]),
     ),
+  };
+}
+
+/** Move only fabricated records. V0 keeps the stored E2 locations stable. */
+export function positionFabricatedEntries(
+  view: BuiltPaper['v0'],
+  seed: number,
+  blinded: boolean,
+): BuiltPaper['v0'] {
+  const files = { ...view.files };
+  const items = [...view.manifest.items];
+  const fabricated = new Set(
+    items.filter(({ kind }) => kind === 'E1').map(({ citeKey }) => citeKey),
+  );
+  for (const [file, original] of Object.entries(files)) {
+    if (!/\.bib$/i.test(file)) continue;
+    const document = parse(original);
+    if (!document.ok) throw new Error('E1_REORDER_PARSE_FAILED');
+    const entries = document.document.entries;
+    const moved = entries.filter(({ key }) => fabricated.has(key));
+    const retained = entries.filter(({ key }) => !fabricated.has(key));
+    if (!moved.length || !retained.length) continue;
+    const parts = [
+      (entry: (typeof entries)[number]) => entry.key,
+      (entry: (typeof entries)[number]) =>
+        literalField(entry, 'author')
+          .split(/\s+and\s+/i)[0]!
+          .split(/\s*,\s*/)[0]!,
+      (entry: (typeof entries)[number]) => literalField(entry, 'year'),
+    ];
+    const order = blinded
+      ? undefined
+      : parts.find(
+          (get) =>
+            retained.every(
+              (entry, i) =>
+                get(entry) &&
+                (!i ||
+                  get(retained[i - 1]!).localeCompare(get(entry), 'en', {
+                    sensitivity: 'base',
+                  }) <= 0),
+            ) && new Set(retained.map(get)).size > 1,
+        );
+    const fixed = new Set(
+      items
+        .filter(
+          (item) => item.kind.startsWith('E2-') && item.location.file === file,
+        )
+        .map(({ citeKey }) => citeKey),
+    );
+    const lastFixed = blinded
+      ? -1
+      : retained.findLastIndex(({ key }) => fixed.has(key));
+    const stream = createRng(
+      seed,
+      'EV05R4:position:' + (blinded ? 'v2:' : 'v0:') + file,
+    );
+    const insertions = new Map<number, string[]>();
+    for (const entry of moved) {
+      const sorted =
+        order &&
+        retained.findIndex(
+          (other) =>
+            order(other).localeCompare(order(entry), 'en', {
+              sensitivity: 'base',
+            }) > 0,
+        );
+      const index =
+        sorted === undefined
+          ? stream.between(lastFixed + 1, retained.length)
+          : Math.max(lastFixed + 1, sorted < 0 ? retained.length : sorted);
+      const boundary = retained[index]?.span.start ?? retained.at(-1)!.span.end;
+      const blocks = insertions.get(boundary) ?? [];
+      blocks.push(original.slice(entry.span.start, entry.span.end));
+      if (order)
+        blocks.sort((left, right) => {
+          const a = parse(left);
+          const b = parse(right);
+          return a.ok && b.ok
+            ? order(a.document.entries[0]!).localeCompare(
+                order(b.document.entries[0]!),
+                'en',
+                { sensitivity: 'base' },
+              )
+            : 0;
+        });
+      insertions.set(boundary, blocks);
+    }
+    const newline = original.includes('\r\n') ? '\r\n' : '\n';
+    const edits = [
+      ...moved.map(({ span }) => ({ ...span, text: '' })),
+      ...[...insertions].map(([start, blocks]) => ({
+        start,
+        end: start,
+        text:
+          start === retained.at(-1)!.span.end
+            ? newline.repeat(2) + blocks.join(newline.repeat(2))
+            : blocks.join(newline.repeat(2)) + newline.repeat(2),
+      })),
+    ].sort((a, b) => b.start - a.start || b.end - a.end);
+    let source = original;
+    for (const { start, end, text } of edits)
+      source = source.slice(0, start) + text + source.slice(end);
+    files[file] = source;
+    const updated = parse(source);
+    if (!updated.ok) throw new Error('E1_REORDER_OUTPUT_FAILED');
+    const offsets = new Map(
+      updated.document.entries.map(({ key, span }) => [key, span.start]),
+    );
+    for (const [index, item] of items.entries()) {
+      if (item.location.file !== file) continue;
+      const at = offsets.get(item.citeKey);
+      if (at === undefined) continue;
+      const lines = source.slice(0, at).split('\n');
+      items[index] = {
+        ...item,
+        location: {
+          file,
+          line: lines.length,
+          column: lines.at(-1)!.length + 1,
+        },
+      };
+    }
+  }
+  return {
+    files,
+    manifest: goldManifestSchema.parse({ ...view.manifest, items }),
   };
 }
 
@@ -221,6 +349,7 @@ export async function buildSplit(
       realistic: options.realistic ?? false,
       ...(templateFirst ? { templateFirst } : {}),
       ...(freshContent ? { freshContent } : {}),
+      ...(options.fluentContent ? { fluentContent: true } : {}),
     });
     if (!injected.ok) {
       results.set(paper.id, {
@@ -262,8 +391,16 @@ export async function buildSplit(
       ok: true,
       id: paper.id,
       seed,
-      v0: renamed.v0,
-      v2: { files: blinded.files, manifest: blinded.manifest },
+      v0: options.fluentContent
+        ? positionFabricatedEntries(renamed.v0, seed, false)
+        : renamed.v0,
+      v2: options.fluentContent
+        ? positionFabricatedEntries(
+            { files: blinded.files, manifest: blinded.manifest },
+            seed,
+            true,
+          )
+        : { files: blinded.files, manifest: blinded.manifest },
       keymap: renamed.keymap,
       reports: { inject: injected.report, blind: blinded.report },
     });
@@ -751,6 +888,7 @@ async function main() {
       realistic: { type: 'boolean' },
       'template-first': { type: 'boolean' },
       'fresh-content': { type: 'boolean' },
+      'fluent-content': { type: 'boolean' },
     },
   });
   if (
@@ -766,17 +904,22 @@ async function main() {
     '.tools/reference-check/benchmark-v3',
   );
   const previousTemplateOutput = resolve('.tools/reference-check/benchmark-v4');
-  const controlOutput = values.realistic
-    ? values['template-first']
-      ? values['fresh-content']
-        ? resolve('.tools/reference-check/benchmark-v5')
-        : previousTemplateOutput
-      : previousRealisticOutput
-    : priorControlOutput;
+  const previousFreshOutput = resolve('.tools/reference-check/benchmark-v5');
+  const controlOutput = values['fluent-content']
+    ? resolve('.tools/reference-check/benchmark-v6')
+    : values.realistic
+      ? values['template-first']
+        ? values['fresh-content']
+          ? previousFreshOutput
+          : previousTemplateOutput
+        : previousRealisticOutput
+      : priorControlOutput;
   if (values['template-first'] && !values.realistic)
     throw new Error('EV05R2_REQUIRES_REALISTIC');
   if (values['fresh-content'] && !values['template-first'])
     throw new Error('EV05R3_REQUIRES_TEMPLATE_FIRST');
+  if (values['fluent-content'] && !values['fresh-content'])
+    throw new Error('EV05R4_REQUIRES_FRESH_CONTENT');
   if (
     values.realistic &&
     (values.split !== 'development' || !values.controls || !values.offline)
@@ -901,6 +1044,7 @@ async function main() {
     load: (paper) => loadFromDisk(join(resolve(values.sources), paper.id)),
     ...(bannedTitles ? { bannedTitles } : {}),
     realistic: values.realistic ?? false,
+    fluentContent: values['fluent-content'] ?? false,
     ...(values['template-first'] ? { templateFirst } : {}),
     ...(values['fresh-content']
       ? {
@@ -939,13 +1083,15 @@ async function main() {
     const papers = results.filter((paper) => paper.ok);
     const oldManifests = new Map<string, GoldManifest>();
     if (controlsSplit === 'development') {
-      const older = values.realistic
-        ? values['template-first']
-          ? values['fresh-content']
-            ? previousTemplateOutput
-            : previousRealisticOutput
-          : priorControlOutput
-        : resolve('.tools/reference-check/benchmark');
+      const older = values['fluent-content']
+        ? previousFreshOutput
+        : values.realistic
+          ? values['template-first']
+            ? values['fresh-content']
+              ? previousTemplateOutput
+              : previousRealisticOutput
+            : priorControlOutput
+          : resolve('.tools/reference-check/benchmark');
       if (papers.length !== 10 || results.length !== 10)
         throw new Error('EV06_DEVELOPMENT_BUILD_INCOMPLETE');
       const oldSheet = await readFile(

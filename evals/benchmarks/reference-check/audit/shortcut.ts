@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -31,6 +31,7 @@ export interface AuditExample {
   surnames?: string[];
   multiOnly?: boolean;
   bibType?: string;
+  title?: string;
 }
 export interface AuditPaper {
   id: string;
@@ -184,7 +185,7 @@ export function auditShortcuts(
   options: {
     kinds?: readonly Kind[];
     logisticOnly?: boolean;
-    zero?: string;
+    zero?: string | readonly string[];
   } = {},
 ) {
   const features = [
@@ -236,7 +237,13 @@ export function auditShortcuts(
           return {
             label: Number(row.kind === kind),
             values: features.map((name) =>
-              name === options.zero ? 0 : (values[name] ?? 0),
+              (
+                typeof options.zero === 'string'
+                  ? name === options.zero
+                  : options.zero?.includes(name)
+              )
+                ? 0
+                : (values[name] ?? 0),
             ),
           };
         }
@@ -424,6 +431,7 @@ function paperFeatures(
     byKey.set(key, {
       features,
       bibType: entry.type.toLowerCase(),
+      title,
       venue: normalizeText(field('journal') || field('booktitle')),
       surnames,
     });
@@ -468,6 +476,8 @@ async function main() {
       'benchmark-root': { type: 'string' },
       'null-reps': { type: 'string' },
       ablate: { type: 'boolean' },
+      'without-topical': { type: 'boolean' },
+      'fluency-out': { type: 'string' },
     },
   });
   if (values.split !== 'development')
@@ -507,8 +517,49 @@ async function main() {
         };
       }),
   );
-  const { features, perKind } = auditShortcuts(papers);
+  const topical = 'maximum title similarity to another entry';
+  const analysisOptions = values['without-topical'] ? { zero: topical } : {};
+  const { features, perKind } = auditShortcuts(papers, analysisOptions);
   const samples = papers.flatMap(({ examples }) => examples);
+  if (values['fluency-out']) {
+    const rng = createRng(50504, 'EV05R4:fluency');
+    const selected = papers.flatMap(({ id, examples }) => [
+      ...examples.filter(({ kind }) => kind === 'E1'),
+      ...rng
+        .fork(id)
+        .shuffle(examples.filter(({ kind }) => kind === 'control'))
+        .slice(0, 4),
+    ]);
+    if (
+      selected.length !== 60 ||
+      selected.filter(({ kind }) => kind === 'E1').length !== 20 ||
+      selected.some(({ title }) => !title)
+    )
+      throw new Error('SHORTCUT_FLUENCY_INCOMPLETE');
+    const rows = rng.shuffle(selected).map(({ title, kind }, i) => ({
+      id: 'f' + String(i + 1).padStart(3, '0'),
+      title,
+      kind,
+    }));
+    await Promise.all([
+      writeFile(
+        join(values['fluency-out'], 'fluency-check.json'),
+        JSON.stringify(
+          rows.map(({ id, title }) => ({ id, title })),
+          null,
+          2,
+        ) + '\n',
+      ),
+      writeFile(
+        join(values['fluency-out'], 'fluency-check-key.json'),
+        JSON.stringify(
+          rows.map(({ id, kind }) => ({ id, kind })),
+          null,
+          2,
+        ) + '\n',
+      ),
+    ]);
+  }
   for (const kind of ['E1', 'control']) {
     const rows = samples.filter((row) => row.kind === kind);
     const types = new Map<string, number>();
@@ -600,22 +651,29 @@ async function main() {
   }
   if (values.ablate) {
     const targets = ['E1', 'E4'] as const;
+    const models = ['logistic regression', 'depth-2 decision tree'] as const;
     process.stdout.write(
-      '| Feature zeroed | E1 logistic AUC | E1 change | E4 logistic AUC | E4 change |\n| --- | ---: | ---: | ---: | ---: |\n',
+      '| Feature zeroed | E1 logistic | Change | E1 tree | Change | E4 logistic | Change | E4 tree | Change |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n',
     );
     for (const feature of features) {
       const ablated = auditShortcuts(papers, {
         kinds: targets,
-        logisticOnly: true,
-        zero: feature,
+        zero: analysisOptions.zero ? [feature, analysisOptions.zero] : feature,
       });
-      const values = targets.flatMap((kind) => {
-        const observed = perKind[kind]?.models['logistic regression']?.auc;
-        const score = logisticAuc(ablated, kind);
-        if (observed === null || observed === undefined || score === null)
-          throw new Error('SHORTCUT_UNDEFINED_ABLATION');
-        return [score.toFixed(4), (score - observed).toFixed(4)];
-      });
+      const values = targets.flatMap((kind) =>
+        models.flatMap((model) => {
+          const observed = perKind[kind]?.models[model]?.auc;
+          const score = ablated.perKind[kind]?.models[model]?.auc;
+          if (
+            observed === null ||
+            observed === undefined ||
+            score === null ||
+            score === undefined
+          )
+            throw new Error('SHORTCUT_UNDEFINED_ABLATION');
+          return [score.toFixed(4), (score - observed).toFixed(4)];
+        }),
+      );
       process.stdout.write('| ' + [feature, ...values].join(' | ') + ' |\n');
     }
   }

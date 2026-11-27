@@ -27,6 +27,7 @@ import { encodeValue } from './bibvalue.js';
 import {
   canTemplate,
   fabricateEntry,
+  fabricateFluentContent,
   fabricateNewContent,
   literalField,
   useEntryTemplate,
@@ -89,6 +90,7 @@ export interface InjectOptions {
     manuscriptDate?: string;
   };
   freshContent?: FabricationEvidence;
+  fluentContent?: boolean;
 }
 export interface InjectReport {
   e1KeyRenames?: Record<string, string>;
@@ -658,23 +660,37 @@ function run(
           Math.floor((serial + 1) * nearShare + phase) >
           Math.floor(serial * nearShare + phase);
         serial++;
-        const made = fabricateNewContent(
-          plan.key,
-          entry,
-          primaryEntries,
-          {
-            evidence: options.freshContent,
-            foreignTitles: context.titles,
-            foreignPeople: poolPeople,
-            ordinary: realOrdinary,
-            manuscriptDate:
-              options.templateFirst.manuscriptDate ?? '2026-12-31',
-            near,
-          },
-          names,
-          stream.fork('fresh-content'),
-          newlineOf(original.sources[primary]!),
-        );
+        const content = {
+          evidence: options.freshContent,
+          foreignTitles: context.titles,
+          foreignPeople: poolPeople,
+          ordinary: realOrdinary,
+          manuscriptDate: options.templateFirst.manuscriptDate ?? '2026-12-31',
+          near,
+        };
+        const newline = newlineOf(original.sources[primary]!);
+        const fluent = options.fluentContent
+          ? fabricateFluentContent(
+              plan.key,
+              eligibleTemplates,
+              primaryEntries,
+              content,
+              names,
+              stream.fork('fluent-content'),
+              newline,
+            )
+          : undefined;
+        const made =
+          fluent ??
+          fabricateNewContent(
+            plan.key,
+            entry,
+            primaryEntries,
+            content,
+            names,
+            stream.fork('fresh-content'),
+            newline,
+          );
         const visible = visibleE1Key(made, primaryEntries, takenKeys);
         takenKeys.add(visible);
         e1KeyRenames[plan.key] = visible;
@@ -685,7 +701,13 @@ function run(
           '; own bibliography ' +
           made.localSimilarity!.toFixed(6) +
           '; template ' +
-          entry.key;
+          (fluent?.template ?? entry.key) +
+          (fluent
+            ? '; field drops ' +
+              (fluent.dropped.join(', ') || 'none') +
+              '; surname sharing target/actual ' +
+              fluent.sharing.join('/')
+            : '');
         continue;
       }
       const made = useEntryTemplate(

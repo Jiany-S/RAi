@@ -160,6 +160,183 @@ export interface FabricatedEntry {
   year?: number;
   maximumSimilarity?: number;
   localSimilarity?: number;
+  dropped?: string[];
+}
+
+const phraseBoundaries = new Set(
+  'for with via in on of from to and using towards'.split(' '),
+);
+const excludedPhraseWords = new Set(
+  'technical report overview introducing survey dataset card'.split(' '),
+);
+export type TitlePhrase = { title: number; words: string[] };
+
+export function titlePhrases(titles: readonly string[]): TitlePhrase[] {
+  return titles.flatMap((title, index) => {
+    const tokens =
+      title
+        .replace(/\\[a-zA-Z]+/g, ' ')
+        .match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*|:/gu) ?? [];
+    const phrases: TitlePhrase[] = [];
+    let start = 0;
+    for (let end = 0; end <= tokens.length; end++) {
+      const boundary = tokens[end]?.toLowerCase();
+      if (
+        boundary !== undefined &&
+        boundary !== ':' &&
+        !phraseBoundaries.has(boundary)
+      )
+        continue;
+      const span = tokens.slice(start, end);
+      const ahead = span
+        .slice(0, -1)
+        .map((word) => word[0]!.toLowerCase())
+        .join('');
+      const acronym = span.at(-1);
+      if (
+        span.length &&
+        span.length <= 4 &&
+        !span.some(
+          (word, i) =>
+            /\d/.test(word) ||
+            excludedPhraseWords.has(word.toLowerCase()) ||
+            (start + i > 0 &&
+              /^\p{Lu}/u.test(word) &&
+              !(
+                word === acronym &&
+                word.toLowerCase() === ahead &&
+                word === word.toUpperCase()
+              )),
+        )
+      )
+        phrases.push({
+          title: index,
+          words: span.map((word) => word.toLowerCase()),
+        });
+      start = end + 1;
+    }
+    return phrases;
+  });
+}
+
+const titlePatterns = [
+  { slots: 2, words: 1, render: (a: string[]) => a.join(' for ') },
+  { slots: 2, words: 1, render: (a: string[]) => a.join(' with ') },
+  { slots: 2, words: 2, render: (a: string[]) => 'towards ' + a.join(' for ') },
+  {
+    slots: 2,
+    words: 2,
+    render: (a: string[]) => 'learning ' + a.join(' from '),
+  },
+  { slots: 2, words: 1, render: (a: string[]) => a.join(' via ') },
+  {
+    slots: 3,
+    words: 1,
+    render: (a: string[]) => a[0] + ': ' + a[1] + ' for ' + a[2],
+  },
+  { slots: 2, words: 2, render: (a: string[]) => 'on ' + a.join(' in ') },
+];
+
+export function fluentTitle(
+  template: string,
+  phrases: readonly TitlePhrase[],
+  own: readonly string[][],
+  evidence: FabricationEvidence,
+  near: boolean,
+  rng: Rng,
+) {
+  const model = titleTokens(template);
+  const patterns = titlePatterns.filter(
+    (pattern) => pattern.slots !== 3 || template.includes(':'),
+  );
+  const titleCase =
+    model.slice(1).filter((word) => /^\p{Lu}/u.test(word)).length >
+    (model.length - 1) / 2;
+  let best:
+    | { title: string; maximumSimilarity: number; localSimilarity: number }
+    | undefined;
+  let bestError = Infinity;
+  for (let retry = 0; retry < 1800; retry++) {
+    const pattern = rng.pick(patterns);
+    const picked: TitlePhrase[] = [];
+    for (let slot = 0; slot < pattern.slots; slot++) {
+      const available = phrases.filter(
+        (phrase) =>
+          !picked.some((item) => item.title === phrase.title) &&
+          (pattern.slots !== 3 || slot !== 0 || phrase.words.length <= 2),
+      );
+      if (!available.length) break;
+      picked.push(rng.pick(available));
+    }
+    if (picked.length !== pattern.slots) continue;
+    const words = picked.flatMap(({ words }) => words);
+    if (
+      new Set(words).size !== words.length ||
+      Math.abs(words.length + pattern.words - model.length) > 2
+    )
+      continue;
+    const plain = pattern.render(
+      picked.map((phrase) => phrase.words.join(' ')),
+    );
+    const allWords = titleTokens(plain);
+    if (
+      new Set(allWords).size !== allWords.length ||
+      phraseBoundaries.has(allWords.at(-1)!)
+    )
+      continue;
+    const content = contentWords(plain);
+    const localSimilarity = Math.max(
+      0,
+      ...own.map((title) => wordJaccard(content, title)),
+    );
+    if (
+      localSimilarity >= 0.4 ||
+      evidence.titles.some((title) => wordJaccard(content, title) >= 0.4)
+    )
+      continue;
+    const maximumSimilarity = Math.max(
+      localSimilarity,
+      ...evidence.titles.map((title) => wordJaccard(content, title)),
+    );
+    const title = plain.replace(/[\p{L}\p{N}]+/gu, (word, i) =>
+      (i === 0 && /^\p{Lu}/u.test(model[0] ?? '')) ||
+      (titleCase && !phraseBoundaries.has(word) && word.length > 2)
+        ? word[0]!.toUpperCase() + word.slice(1)
+        : word,
+    );
+    let raw = template.trim();
+    let depth = 0;
+    while (raw.startsWith('{') && raw.endsWith('}')) {
+      raw = raw.slice(1, -1);
+      depth++;
+    }
+    const error =
+      Math.abs(localSimilarity - (near ? 0.35 : 0.2)) +
+      (localSimilarity >= 0.3 !== near ? 1 : 0);
+    if (error >= bestError) continue;
+    best = {
+      title: '{'.repeat(depth) + title + '}'.repeat(depth),
+      maximumSimilarity,
+      localSimilarity,
+    };
+    bestError = error;
+    if (error <= 0.02) break;
+  }
+  return best;
+}
+
+function wordsOfField(value: string) {
+  return value.toLowerCase().match(/\p{L}+/gu) ?? [];
+}
+
+export function junkTokens(entry: Entry, evidence: FabricationEvidence) {
+  return entry.fields
+    .filter(({ name }) => !/^(title|author)$/i.test(name))
+    .flatMap(({ expression }) =>
+      wordsOfField(decodeValue(expression)?.value ?? expression).filter(
+        (word) => !evidence.alphabetic.has(word),
+      ),
+    );
 }
 
 export const literalField = (entry: Entry, name: string) =>
@@ -195,6 +372,7 @@ export interface FabricationEvidence {
   arxiv: Set<string>;
   maxima: Map<string, number>;
   dois: Set<string>;
+  alphabetic: Set<string>;
 }
 
 const arxivPattern = /(?<!\d)(\d{4})\.(\d{4,5})(?:v\d+)?(?!\d)/gi;
@@ -209,6 +387,7 @@ export function fabricationEvidence(
     arxiv: new Set(),
     maxima: new Map(),
     dois: new Set(),
+    alphabetic: new Set(),
   };
   const addTitle = (title: string) => {
     const words = contentWords(title);
@@ -236,11 +415,16 @@ export function fabricationEvidence(
     }
   }
   for (const entry of entries)
-    for (const { name, expression } of entry.fields)
+    for (const { name, expression } of entry.fields) {
+      for (const word of wordsOfField(
+        decodeValue(expression)?.value ?? expression,
+      ))
+        evidence.alphabetic.add(word);
       scan(
         decodeValue(expression)?.value ?? expression,
         name.toLowerCase() === 'title',
       );
+    }
   for (const snapshot of snapshots) scan(snapshot);
   return evidence;
 }
@@ -319,6 +503,288 @@ export interface NewContent {
 }
 
 /** Generate content from a separate stream while retaining only the template format. */
+export function fabricateFluentContent(
+  key: string,
+  templates: readonly Entry[],
+  bibliography: readonly Entry[],
+  content: NewContent,
+  names: NameParts,
+  rng: Rng,
+  newline: string,
+) {
+  const { evidence, ordinary, near, manuscriptDate } = content;
+  const titles = bibliography.map((entry) => literalField(entry, 'title'));
+  const phrases = titlePhrases(titles);
+  const own = titles.map(contentWords);
+  const limit = Number(manuscriptDate.slice(0, 4));
+  const groups = bibliography.map((entry) =>
+    surnamesOf(literalField(entry, 'author')),
+  );
+  const shared = (group: readonly string[], selected: readonly string[]) =>
+    group.filter((name) => selected.includes(name)).length;
+  const distribution = bibliography.flatMap((entry, index) =>
+    ordinary.includes(entry)
+      ? [
+          Math.max(
+            0,
+            ...groups.map((group, i) =>
+              index === i ? 0 : shared(group, groups[index]!),
+            ),
+          ),
+        ]
+      : [],
+  );
+  const people = bibliography.flatMap((entry) =>
+    splitAuthors(withoutTail(literalField(entry, 'author')).body)
+      .map(({ text }) => parsePerson(text))
+      .filter((person): person is Person => person !== null),
+  );
+  const personKey = (family: string, given: string) =>
+    foldName(family + ', ' + given);
+  const real = new Set([
+    ...names.real,
+    ...people.map(({ family, given }) => personKey(family, given)),
+  ]);
+  const nonNames = /^(?:test|others|anonymous|team|contributors)$/i;
+  const initials = /^(?:\p{L}\.\s*)+$/u;
+  const presence = (entry: Entry) =>
+    ['volume', 'number', 'pages', 'publisher']
+      .map((field) => Boolean(literalField(entry, field)))
+      .join(',');
+  for (const template of rng.fork('template').shuffle([...templates])) {
+    const stream = rng.fork(template.key);
+    const originalTitle = literalField(template, 'title');
+    if (
+      titleTokens(originalTitle).length >
+      (originalTitle.includes(':') ? 13 : 12)
+    )
+      continue;
+    const title = fluentTitle(
+      originalTitle,
+      phrases,
+      own,
+      evidence,
+      near,
+      stream.fork('title'),
+    );
+    if (!title) continue;
+    const format = withoutTail(literalField(template, 'author'));
+    const model = splitAuthors(format.body);
+    const excluded = surnamesOf(format.body);
+    const families = new Map(
+      people
+        .filter(
+          ({ family }) =>
+            /^[\p{L}\p{M}]+(?:[- '’][\p{L}\p{M}]+)*$/u.test(family) &&
+            !nonNames.test(family) &&
+            !excluded.includes(foldName(family)),
+        )
+        .map(({ family }) => [foldName(family), family]),
+    );
+    const authors = stream.fork('authors');
+    const wanted = Math.max(
+      1,
+      Math.min(
+        model.length,
+        distribution.length ? authors.fork('sharing').pick(distribution) : 1,
+      ),
+    );
+    let author: { text: string; surname: string; target: number } | undefined;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const target = attempt < 100 ? wanted : Math.max(1, wanted - 1);
+      const anchor = authors.pick(groups);
+      const order = authors
+        .shuffle([...families.keys()])
+        .sort(
+          (a, b) => Number(anchor.includes(b)) - Number(anchor.includes(a)),
+        );
+      const selected: string[] = [];
+      const printed: string[] = [];
+      for (const { text } of model) {
+        const abbreviated = initials.test(parsePerson(text)?.given ?? '');
+        for (const surname of order) {
+          if (selected.includes(surname)) continue;
+          const family = families.get(surname)!;
+          if (
+            !selected.length &&
+            (!keyPart(family) || keyPart(family).length > key.length - 6)
+          )
+            continue;
+          if (
+            groups.some((group) => {
+              const count = shared(group, [...selected, surname]);
+              return count > target || (count > 0 && count === group.length);
+            })
+          )
+            continue;
+          const givens = people.filter(
+            (person) =>
+              foldName(person.family) !== surname &&
+              !nonNames.test(person.given) &&
+              (/^\p{L}{2,}$/u.test(person.given) ||
+                (abbreviated && initials.test(person.given))) &&
+              !real.has(personKey(family, person.given)),
+          );
+          if (!givens.length) continue;
+          selected.push(surname);
+          printed.push(
+            formatName(
+              { family, given: authors.pick(givens).given },
+              text.includes(','),
+            ),
+          );
+          break;
+        }
+      }
+      if (
+        printed.length === model.length &&
+        groups.some((group) => shared(group, selected) === target)
+      ) {
+        author = {
+          text: printed.join(' and ') + format.tail,
+          surname: families.get(selected[0]!)!,
+          target,
+        };
+        break;
+      }
+    }
+    if (!author) continue;
+    const donors = bibliography.filter((entry) => {
+      const year = Number(literalField(entry, 'year'));
+      const venue = ['journal', 'booktitle', 'howpublished', 'series']
+        .map((field) => literalField(entry, field))
+        .join(' ');
+      return (
+        entry.type === template.type &&
+        presence(entry) === presence(template) &&
+        Number.isInteger(year) &&
+        year >= 1800 &&
+        year <= limit &&
+        yearsInVenue(venue).every((date) => date === year)
+      );
+    });
+    if (!donors.length) continue;
+    const values = stream.fork('values');
+    const donor = values.pick(donors);
+    const from = (field: string) => literalField(donor, field);
+    const wants = (field: string) => Boolean(literalField(template, field));
+    const donorYear = Number(from('year'));
+    const venue = ['journal', 'booktitle', 'howpublished', 'series']
+      .map(from)
+      .join(' ');
+    const donorDoi = cleanDoi(from('doi'));
+    const arxiv =
+      wants('eprint') ||
+      arxivJournal.test(venue) ||
+      /^10\.48550\/arxiv\./i.test(donorDoi);
+    const dated =
+      yearsInVenue(venue).length || /\b\d+(?:st|nd|rd|th)\b/i.test(venue);
+    const low = Math.max(arxiv ? 2007 : 1800, donorYear - 2);
+    const high = Math.min(limit, donorYear + 2);
+    if (low > high || (arxiv && dated && donorYear < 2007)) continue;
+    const year = dated ? donorYear : values.between(low, high);
+    const eprint = arxiv
+      ? allocateArxiv(year, manuscriptDate, evidence, stream.fork('eprint'))
+      : '';
+    const digits = (value: string) =>
+      value.replace(/\d/g, () => String(values.int(10)));
+    let doi = '';
+    const slash = donorDoi.indexOf('/');
+    if (wants('doi') && slash > 0) {
+      const head = donorDoi.slice(0, slash + 1);
+      const tail = donorDoi.slice(slash + 1);
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const next = /^arxiv\./i.test(tail)
+          ? tail.slice(0, 6) + eprint
+          : tail
+              .split(/(\b(?:19|20)\d{2}\b)/)
+              .map((part, i) => (i % 2 ? String(year) : digits(part)))
+              .join('');
+        const candidate = head + next;
+        if (
+          candidate !== donorDoi &&
+          !evidence.dois.has(candidate.toLowerCase())
+        ) {
+          doi = candidate;
+          break;
+        }
+      }
+    }
+    const range = /^(\d+)(\s*[-–]+\s*)(\d+)$/.exec(from('pages'));
+    const first = range
+      ? Math.max(1, Number(range[1]) + values.between(-2, 2))
+      : 0;
+    const length = range ? Number(range[3]) - Number(range[1]) + 1 : 0;
+    const shift = (value: string) =>
+      /^\d+$/.test(value)
+        ? String(Math.max(1, Number(value) + values.between(-2, 2))).padStart(
+            value.length,
+            '0',
+          )
+        : value;
+    const fields: Record<string, string> = {
+      title: title.title,
+      author: author.text,
+      year: String(year),
+      volume: shift(from('volume')),
+      number: shift(from('number')),
+      pages:
+        range && length > 0
+          ? first + range[2]! + (first + length - 1)
+          : from('pages'),
+      numpages: length > 0 ? String(length) : '',
+      acmid: digits(from('acmid')),
+      articleno: digits(from('articleno')),
+      doi,
+      eprint,
+      date: from('date').replace(/^(?:19|20)\d{2}/, String(year)),
+      url: eprint
+        ? 'https://arxiv.org/abs/' + eprint
+        : doi
+          ? 'https://doi.org/' + doi
+          : '',
+    };
+    const dropped: string[] = [];
+    const printed = template.allFields.flatMap(({ name, expression }) => {
+      const field = name.toLowerCase();
+      const raw = fields[field] ?? from(field);
+      const replacement = ['title', 'author'].includes(field)
+        ? raw
+        : raw.replace(arxivJournal, 'arXiv:' + eprint);
+      const decoded = decodeValue(expression)!;
+      if (
+        !replacement ||
+        (!['author', 'title'].includes(field) &&
+          wordsOfField(replacement).some(
+            (word) => !evidence.alphabetic.has(word),
+          ))
+      ) {
+        dropped.push(field);
+        return [];
+      }
+      return ['  ' + name + ' = ' + encodeValue(replacement, decoded.style)];
+    });
+    if (doi) evidence.dois.add(doi.toLowerCase());
+    evidence.titles.push(contentWords(title.title));
+    return {
+      ...title,
+      key,
+      year,
+      firstSurname: author.surname,
+      template: template.key,
+      dropped,
+      sharing: [wanted, author.target],
+      source: [
+        '@' + template.type + '{' + key + ',',
+        printed.join(',' + newline),
+        '}',
+        '',
+      ].join(newline),
+    };
+  }
+  throw new Error('E1_NO_FLUENT_TEMPLATE:' + key);
+}
+
 export function fabricateNewContent(
   key: string,
   template: Entry,
