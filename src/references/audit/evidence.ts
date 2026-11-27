@@ -48,6 +48,8 @@ export interface SourceEvidence {
   support: SupportAnswer['label'] | 'not-assessed';
   passage?: { text: string; start: number; end: number; locator: string };
   evidenceQuotes?: SupportAnswer['abstractQuotes'];
+  /** Full bounded text actually supplied to the host, before selecting decisive quotes. */
+  inspectedText?: string;
   inspectedWork?: string;
   qualifications?: string;
   chain: readonly string[];
@@ -66,6 +68,18 @@ export interface EvidenceDependencies {
     signal: AbortSignal,
   ) => Promise<readonly Candidate[]>;
 }
+
+/** Retrieval and provenance only. This capability has no model dependency. */
+export type EvidencePreparationDependencies = Omit<
+  EvidenceDependencies,
+  'model'
+>;
+
+export type EvidenceResult = {
+  status: 'complete' | 'partial';
+  candidates: SourceEvidence[];
+  limitations: string[];
+};
 
 /** Convert the user's selected Zotero BibTeX export into candidates, not verified records. */
 export function candidatesFromBibtex(source: string): Candidate[] {
@@ -197,17 +211,14 @@ async function judgePassage(
   return { problem: 'invalid-evidence' } as const;
 }
 
-export async function findSourceEvidence(
+async function collectSourceEvidence(
   draft: Draft,
   gap: Gap,
-  deps: EvidenceDependencies,
+  deps: EvidencePreparationDependencies,
   signal: AbortSignal,
   terms?: string,
-): Promise<{
-  status: 'complete' | 'partial';
-  candidates: SourceEvidence[];
-  limitations: string[];
-}> {
+  model?: ModelAdapter,
+): Promise<EvidenceResult> {
   if (
     draftRevision(draft) !== gap.revision ||
     draft.sources[gap.file]?.slice(gap.start, gap.end) !== gap.claim
@@ -216,8 +227,11 @@ export async function findSourceEvidence(
   const citations: SourceEvidence[] = [];
   const limitations = new Set<string>();
   const seen = new Set<string>();
-  const judge = createSupportJudge(deps.model);
+  const judge = model ? createSupportJudge(model) : undefined;
   let attempts = 0;
+  // Reserve two candidate inspections for explicit discovery, including when an
+  // internal candidate's attribution chain would otherwise consume the budget.
+  let stageLimit = terms && deps.discover ? 3 : 5;
 
   async function inspect(candidate: Candidate, chain: readonly string[]) {
     const ids = workIdentifiers(candidate.reference);
@@ -230,7 +244,7 @@ export async function findSourceEvidence(
       ]);
     if (
       signal.aborted ||
-      attempts >= 5 ||
+      attempts >= stageLimit ||
       seen.has(key) ||
       chain.some((item) => ids.includes(item))
     )
@@ -328,12 +342,41 @@ export async function findSourceEvidence(
           p.text.trim() &&
           p.locator.trim(),
       );
+      if (!model) {
+        const text = selected?.text ?? abstract;
+        if (!selected) finding.limitations.push('full-text-unavailable');
+        if (!text?.trim()) {
+          finding.limitations.push('abstract-unavailable');
+          return;
+        }
+        if (Buffer.byteLength(text, 'utf8') > 12000) {
+          finding.limitations.push('evidence-too-large');
+          return;
+        }
+        finding.scope = selected ? 'full-text-passage' : 'abstract-only';
+        finding.inspectedText = text;
+        const inspectedWork = selected?.work ?? recordIds[0];
+        if (inspectedWork) finding.inspectedWork = inspectedWork;
+        if (selected?.role) finding.role = selected.role;
+        finding.passage = {
+          text,
+          start: 0,
+          end: text.length,
+          locator: selected?.locator ?? 'Abstract',
+        };
+        if (
+          gap.kind === 'original-attribution' &&
+          selected?.role !== 'original-result'
+        )
+          finding.limitations.push('original-source-unverified');
+        return;
+      }
       let judged: SupportAnswer | undefined;
       if (selected) {
         const result = await judgePassage(
           gap.claim,
           selected.text,
-          deps.model,
+          model,
           signal,
         );
         if (result.parsed) {
@@ -344,7 +387,7 @@ export async function findSourceEvidence(
         } else finding.limitations.push(result.problem);
       } else {
         finding.limitations.push('full-text-unavailable');
-        const result = await judge.judge(
+        const result = await judge!.judge(
           {
             sentence: gap.claim + ' [CITATION]',
             abstract: abstract ?? null,
@@ -421,7 +464,7 @@ export async function findSourceEvidence(
   ]) {
     if (
       signal.aborted ||
-      attempts >= 5 ||
+      attempts >= stageLimit ||
       citations.some((item) => item.limitations.includes('budget-exhausted'))
     )
       break;
@@ -446,6 +489,7 @@ export async function findSourceEvidence(
     attempts < 5
   ) {
     try {
+      stageLimit = 5;
       const discover = deps.discover;
       for (const candidate of (
         await untilStopped(signal, () => discover(terms, signal))
@@ -480,5 +524,91 @@ export async function findSourceEvidence(
     status: limitations.size ? 'partial' : 'complete',
     candidates: citations,
     limitations: [...limitations],
+  };
+}
+
+/** Return inspectable source text to ChatGPT without making backend model calls. */
+export function prepareSourceEvidence(
+  draft: Draft,
+  gap: Gap,
+  deps: EvidencePreparationDependencies,
+  signal: AbortSignal,
+  terms?: string,
+): Promise<EvidenceResult> {
+  return collectSourceEvidence(draft, gap, deps, signal, terms);
+}
+
+/** Legacy API-runner strategy. Host review uses prepareSourceEvidence instead. */
+export function findSourceEvidence(
+  draft: Draft,
+  gap: Gap,
+  deps: EvidenceDependencies,
+  signal: AbortSignal,
+  terms?: string,
+): Promise<EvidenceResult> {
+  return collectSourceEvidence(draft, gap, deps, signal, terms, deps.model);
+}
+
+/**
+ * Validate a host's semantic proposal against server-held prepared evidence.
+ * The caller must obtain evidence from its own session store, never from an
+ * untrusted tool argument. Valid quotes establish provenance, not correctness
+ * or human approval.
+ */
+export function assessSourceEvidence(
+  draft: Draft,
+  gap: Gap,
+  evidence: SourceEvidence,
+  answer: unknown,
+):
+  | { status: 'assessed'; evidence: SourceEvidence }
+  | { status: 'review-needed'; reason: string } {
+  const revision = draftRevision(draft);
+  if (
+    gap.revision !== revision ||
+    evidence.revision !== revision ||
+    evidence.claimId !== gap.id ||
+    draft.sources[gap.file]?.slice(gap.start, gap.end) !== gap.claim
+  )
+    return { status: 'review-needed', reason: 'stale-evidence' };
+  const source = evidence.inspectedText;
+  if (
+    evidence.identity !== 'verified' ||
+    evidence.scope === 'none' ||
+    !source ||
+    !evidence.passage
+  )
+    return { status: 'review-needed', reason: 'evidence-not-inspected' };
+  const parsed = answerSchema.safeParse(answer);
+  if (
+    !parsed.success ||
+    !parsed.data.explanation.trim() ||
+    !quotesMatch(parsed.data.sentenceQuotes, gap.claim) ||
+    !quotesMatch(parsed.data.abstractQuotes, source) ||
+    (parsed.data.label !== 'not-enough-evidence' &&
+      (!parsed.data.sentenceQuotes.length ||
+        !parsed.data.abstractQuotes.length))
+  )
+    return { status: 'review-needed', reason: 'invalid-evidence-assessment' };
+  const assessment = parsed.data;
+  const quote = assessment.abstractQuotes[0];
+  return {
+    status: 'assessed',
+    evidence: {
+      ...evidence,
+      support: assessment.label,
+      qualifications: assessment.explanation,
+      evidenceQuotes: assessment.abstractQuotes,
+      // Empty rationales retain the bounded inspected input, not an old
+      // decisive quote. The support label still blocks citation insertion.
+      passage: quote
+        ? { ...quote, locator: evidence.passage.locator }
+        : {
+            text: source,
+            start: 0,
+            end: source.length,
+            locator: evidence.passage.locator,
+          },
+    },
   };
 }
