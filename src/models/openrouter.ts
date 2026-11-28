@@ -30,12 +30,12 @@ const configurationSchema = z.strictObject({
 });
 const requestSchema = z.object({
   tier: z.enum(['small', 'mid', 'flagship']),
-  system: z.string().max(32_000),
+  system: z.string().max(128_000),
   messages: z
     .array(
       z.strictObject({
         role: z.enum(['user', 'assistant']),
-        content: z.string().max(32_000),
+        content: z.string().max(128_000),
       }),
     )
     .min(1)
@@ -134,6 +134,8 @@ async function readJson(
  * Prices are routing ceilings, not a guarantee against upstream billing changes.
  * completion_tokens includes billed reasoning tokens per OpenRouter accounting.
  * Cost comes from usage.cost; no guessed actual cost, cache discount or free retry.
+ * maxBodyBytes bounds the encoded request (default 32,000). Raising it is an
+ * explicit per-call cost choice; the reservation still uses the full token ceiling.
  */
 export function createOpenRouterModel(options: {
   configuration: OpenRouterConfiguration;
@@ -141,10 +143,16 @@ export function createOpenRouterModel(options: {
   ledger: ProjectSpendLedger;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  maxBodyBytes?: number;
 }): ModelAdapter {
   const configuration = configurationSchema.safeParse(options.configuration);
   const timeoutMs = options.timeoutMs ?? 60_000;
+  const maxBodyBytes = options.maxBodyBytes ?? 32_000;
   if (
+    !Number.isInteger(maxBodyBytes) ||
+    maxBodyBytes < 4_000 ||
+    // Stays far below the 100,000-token reservation ceiling.
+    maxBodyBytes > 128_000 ||
     !configuration.success ||
     typeof options.apiKey !== 'string' ||
     !/^[\x21-\x7e]{1,512}$/.test(options.apiKey) ||
@@ -203,7 +211,8 @@ export function createOpenRouterModel(options: {
       } catch {
         return failure('invalid-input');
       }
-      if (Buffer.byteLength(body) > 32_000) return failure('invalid-input');
+      if (Buffer.byteLength(body) > maxBodyBytes)
+        return failure('invalid-input');
       const reservationUsd =
         (selected.inputTokenCeiling * selected.inputUsdPerMillionTokens +
           input.maxOutputTokens * selected.outputUsdPerMillionTokens) /
