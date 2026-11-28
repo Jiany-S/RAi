@@ -5,7 +5,8 @@
 `owned-review` unit/real-PostgreSQL tests and `owned-review-mcp` real SDK tests exercise owner/current
 snapshot admission, raw/derived/source representation binding, exact UTF-8/root fidelity beyond a
 truncated excerpt, explicit paragraph assessments, report paging, restart/expiry, capacity reservations
-and invalidation during asynchronous work. The hosted five-tool surface is separate from the frozen
+and invalidation during asynchronous work, including delayed old-head preflights leaving newer runs
+intact. The hosted five-tool surface is separate from the frozen
 eight-tool evaluator. No model, human acceptance, durable report, PDF conversion or anonymous panel is
 added. Sources, host judgments and login ports are declared fixtures; these checks establish software
 engineering/security behavior, not semantic quality, actual ChatGPT acceptance or researcher feedback.
@@ -21,7 +22,7 @@ selected source -> owned project -> ChatGPT review, and selected ChatGPT PDF -> 
 page-linked guidance. The [first owned-intake slice](citation-project-intake.md) now implements
 authenticated account mapping, durable uploads/snapshots/receipts, exact deduplication/target choice,
 and bounded partial extraction. Track this engineering evidence separately from Jad's semantic
-comparison. Actual ChatGPT OAuth/file handoff, browser acceptance, owned review-run binding and the
+comparison. Actual ChatGPT OAuth/file handoff, full evidence/researcher-decision wiring and the
 remaining #148/#149/#146/#150/#147 scope are not completed rubric proof.
 
 | Course requirement                      | Citation-review deliverable                                                                     | Evidence boundary                                                                             |

@@ -212,7 +212,8 @@ A change during work blocks output and disposes the engine; renaming alone does 
 Foreign/missing/expired/restarted runs fail closed. Eight global/four per-owner runs include pending
 opens, expire after one idle hour and have 30-second operation deadlines. A bounded metadata-only
 preflight authorizes the current ready ZIP before retiring only that owner/project's obsolete runs;
-new revisions need not wait for stale expiry. Invalid/foreign/historical targets and valid same-head
+reclamation considers only runs present when that preflight began, so a delayed old-head read cannot
+retire a newer admitted run. New revisions need not wait for stale expiry. Invalid/foreign/historical targets and valid same-head
 runs are not evicted. Active/archive-loading reservations retain the eight/four caps. There is no durable report
 or exact resume: reopen from the saved snapshot after restart. Report/export pages preserve whole
 findings/context or return an explicit size error, with advancing cursors. Export is an unreviewed

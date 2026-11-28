@@ -220,9 +220,11 @@ export class OwnedReviewSessions {
     let engine: OwnedReviewEngine | undefined,
       entry: Entry | undefined,
       reserved = false;
+    const reclaimable = [...this.#entries.values()];
     try {
       // Metadata-only admission can reclaim obsolete runs without allocating
       // archives/engines beyond the existing active plus loading caps.
+      // A delayed read must not retire runs admitted after this preflight began.
       const head = await untilStopped(signal, () =>
         this.options.snapshots.read(actor, ref, false, signal),
       );
@@ -233,7 +235,7 @@ export class OwnedReviewSessions {
         head.snapshot.extraction?.format !== 'source_zip'
       )
         throw new OwnedReviewError('REVIEW_FORMAT_UNSUPPORTED');
-      for (const previous of this.#entries.values()) {
+      for (const previous of reclaimable) {
         if (
           previous.ownerId === actor.subject &&
           previous.binding.projectId === head.project.id &&

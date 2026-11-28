@@ -17,7 +17,7 @@ human-channel CSRF capability; do not expose that capability to MCP/model tools.
 running as the operator remain trusted. Export/preview is not remote document writeback.
 The separate owned-intake app implements authenticated remote transport, ownership, bounded temporary
 file fetching and durable upload storage. These controls are not inherited by local review sessions;
-owned review-run binding and actual ChatGPT acceptance remain separate gates.
+the owned source-review bridge adds separate binding checks below. Actual ChatGPT acceptance remains open.
 
 OpenRouter keys stay outside tracked files and outside the plugin host path. Pin provider/model
 and privacy settings, bound requests, sanitize errors, and retain unknown-charge reservations.
@@ -34,8 +34,10 @@ model. PDF remains unsupported for this source bridge; filenames/text/host label
 
 Each operation checks authority before and after work. Changed/deleted/hash-mismatched snapshots
 block output and abort/dispose the engine, including prepared asynchronous results. Foreign run IDs
-do not disclose existence. Capacity reservations precede asynchronous loading; idle expiry/restart
-has no implicit durable rehydration. Pages bound output without cutting claims/context.
+do not disclose existence. Capacity reservations precede asynchronous loading. Stale-run reclamation
+is limited to same-owner/project entries present before its metadata preflight, preventing a delayed
+old-head response from evicting a newer admitted run. Idle expiry/restart has no implicit durable
+rehydration. Pages bound output without cutting claims/context.
 
 The hosted adapter exposes only paragraph triage. It has no local `decide`, `edit` or `applyAccepted`
 capability and mounts no anonymous operator panel. Project import, host assessment, complete paragraph
@@ -65,7 +67,7 @@ Actual ChatGPT connection and browser acceptance are not established by syntheti
 Project creation is a requested application write, not citation acceptance. Import states and
 extraction hashes prove neither semantic support nor review completeness. The current extractors
 always return explicit partial scope (`PDF_TEXT_ONLY` or `SOURCE_LITERAL_ONLY`). There is no model
-approval tool and no owned snapshot-to-review integration yet. Future run/decision storage must bind
+approval tool. The source-review bridge binds ephemeral runs; future durable run/decision storage must bind
 owner/project/document/snapshot/revision and invalidate changed-draft artifacts.
 
 Intake persistence/restart and owner isolation have real PostgreSQL tests; one HTTP/JWT/portal/worker

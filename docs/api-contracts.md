@@ -9,7 +9,7 @@ belong to the historical `main` server; the intake server registers its own focu
 `projects:dev`/`projects:start` launch the separate intake app. The authoritative schemas are
 `src/citation-projects/contracts.ts`, `http.ts`, and `mcp.ts`; see [intake setup and lifecycle](citation-project-intake.md).
 This app does not mount the historical `/v1` workflows below or the local citation-review panel.
-It prepares bounded text without a model call and has no owned review-run tool yet.
+It prepares bounded text without a model call and exposes the source-ZIP review tools documented below.
 
 Browser OIDC sessions and MCP bearer credentials resolve validated issuer/subject to the same RAi
 UUID, including first use from MCP. No owner input or email-based account linking exists. Browser
@@ -248,7 +248,8 @@ Errors include `OWNED_REVIEW_NOT_FOUND` (foreign/missing/expired/restarted), `OW
 assessment errors. Snapshot invalidation disposes the run. State caps at eight global/four per owner,
 expires after one idle hour and is not restored after restart. A separate eight-global/four-owner
 metadata-only gate authorizes the requested current ready ZIP before retiring only that owner/project's
-obsolete snapshot/hash runs; forged, foreign and historical targets cannot evict valid runs. Active
+obsolete snapshot/hash runs present when the preflight began; delayed reads cannot evict later admitted
+runs. Forged, foreign and historical targets cannot evict valid runs. Active
 plus archive-loading reservations retain the eight/four caps. No durable report or human endpoint.
 
 ## Paper provider

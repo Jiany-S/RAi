@@ -513,6 +513,47 @@ it('bounds metadata preflights globally before loading any original archive', as
   h.reviews.close();
 });
 
+it('does not let a delayed old-head preflight evict a newer admitted run', async () => {
+  const h = await harness();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  h.read.mockImplementationOnce(async () => {
+    const captured = structuredClone(h.get()!);
+    captured.archive = null;
+    await gate;
+    return captured;
+  });
+  const opening = h.reviews.open(reviewOwner, h.ref, signal());
+  await vi.waitFor(() => expect(h.read).toHaveBeenCalledOnce());
+  const newer = structuredClone(h.initial);
+  newer.snapshot.id = randomUUID();
+  newer.project.activeSnapshotId = newer.snapshot.id;
+  h.set(newer);
+  try {
+    const current = await h.reviews.open(
+      reviewOwner,
+      { projectId: newer.project.id, snapshotId: newer.snapshot.id },
+      signal(),
+    );
+    const ref = { reviewId: current.reviewId, revision: current.revision };
+    expect(await h.reviews.report(reviewOwner, ref, signal())).toMatchObject({
+      reviewId: current.reviewId,
+    });
+    release();
+    await expect(opening).rejects.toMatchObject({
+      code: 'OWNED_REVIEW_NOT_FOUND',
+    });
+    expect(await h.reviews.report(reviewOwner, ref, signal())).toMatchObject({
+      reviewId: current.reviewId,
+    });
+  } finally {
+    release();
+    h.reviews.close();
+  }
+});
+
 it('rejects a colliding engine id without deleting a different existing run', async () => {
   const h = await harness(),
     firstEngine = new ReviewSessions(),
