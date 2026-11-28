@@ -1,0 +1,61 @@
+# Existing citation verification (first #144 slice)
+
+The host-driven foundation can inspect evidence for a proposed gap. This slice
+provides a separate transport-independent queue for existing LaTeX citations.
+A researcher can ask ChatGPT to check a citation even when the paragraph review
+did not report a gap.
+
+1. The trusted host creates one queue per draft generation with
+   `createCitedVerification`. It supplies an opaque review ID, the draft, the
+   configured resolver/cache, and optional authorized page or section text.
+   It replaces the queue when the draft changes, even after a revert.
+2. `list` returns paginated occurrence IDs from the literal locator. `context`
+   returns one bounded paragraph. The host selects an exact UTF-16 claim span
+   inside the occurrence's paragraph. A single citation can have more than one
+   bound claim. Custom/unlocated citations and absent paragraph context remain
+   limitations of literal coverage.
+3. `inspect` resolves just the unique bibliography entry for the occurrence.
+   It never searches from draft text or tries another bibliography candidate.
+   The resolution cache can reuse a source observation across occurrences.
+   Each pair has separate evidence and its own host judgment.
+4. `recordAssessment` validates a host-reported label and exact claim/evidence
+   quotes against the prepared record already held by the queue. It cannot
+   record approval, preview edits, or modify either source. A label is a semantic
+   proposal and the quote checks only establish literal provenance.
+
+Authorized evidence can include a selected text span from a supplied page or
+section. The receipt records the canonical DOI or exact versioned arXiv ID,
+opaque source label, host-reported access basis, SHA-256 of the supplied text
+unit, page/section and selected offsets. Support quotes are relative to the
+inspected excerpt. Add its start offset to locate the quote in that text unit.
+The host is responsible for permission and supplying the correct extraction.
+The queue never opens a URL, reads a file, extracts a PDF, or runs a model.
+
+When selected text is absent, verified metadata may carry an abstract. An
+abstract is explicitly labeled as such. A source with no text remains
+`not-assessed`, and an unresolved or ambiguous identity cannot proceed to
+semantic assessment. A missing bibliography key remains a located occurrence
+with unavailable evidence. None of these paths implies contradiction or
+fabrication.
+
+Coverage reports located, queued, attempted, inspected, unavailable, and
+unchecked occurrences separately from bound and assessed claim pairs. These
+counts do not modify gap review coverage and do not certify that the host has
+identified every claim associated with an occurrence.
+
+## Verification and follow-up
+
+```sh
+pnpm exec vitest run --project unit tests/unit/reference-check/cited-verification.test.ts
+```
+
+The fixture uses no network calls or inference. It checks two claims citing
+the same paper with opposed scripted verdicts, exact excerpt provenance, a
+cached identity lookup, abstract-only and unavailable text, a wrong arXiv
+version, and stale or mismatched anchors.
+
+The host tools and UI do not expose this queue yet. Coordinate the issued pair
+records and coverage with #143 and #145 before binding shared contracts. Source
+PDF extraction, permitted open full-text retrieval, original-reference
+follow-up, evaluated paper access and one venue template still require their
+own evidence. The existing generic formatter makes no venue-compliance claim.

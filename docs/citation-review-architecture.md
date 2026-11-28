@@ -28,6 +28,8 @@ selected decisive quote. A host support assessment is a semantic proposal with v
 quote validation is not an independent proof of semantic correctness.
 
 Coverage measures supported paragraphs actually assessed; resolution measures outstanding findings.
+The standalone [cited verification queue](citation-review-cited-verification.md) also tracks
+existing citation occurrences separately from proposed gaps. Its tool and UI binding is pending.
 Changed drafts invalidate issued batches/evidence/previews. Conservative whole-draft invalidation
 is acceptable initially, but the UI must show that another review is required. Rejected findings
 and decisions need explicit lifetime and revision rules, not silent disappearance.

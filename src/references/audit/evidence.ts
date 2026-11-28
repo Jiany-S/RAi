@@ -93,6 +93,20 @@ export type EvidenceResult = {
   limitations: string[];
 };
 
+/** A claim anchored to an existing citation occurrence, independent of gap triage. */
+export interface ExistingCitedClaim {
+  kind: 'existing-citation';
+  id: string;
+  revision: string;
+  file: string;
+  start: number;
+  end: number;
+  claim: string;
+  source: Candidate;
+}
+
+type EvidenceClaim = Gap | ExistingCitedClaim;
+
 /** Convert the user's selected Zotero BibTeX export into candidates, not verified records. */
 export function candidatesFromBibtex(source: string): Candidate[] {
   const result = parse(source);
@@ -418,7 +432,7 @@ async function judgePassage(
 
 async function collectSourceEvidence(
   draft: Draft,
-  gap: Gap,
+  gap: EvidenceClaim,
   deps: EvidencePreparationDependencies,
   signal: AbortSignal,
   terms?: string,
@@ -543,9 +557,16 @@ async function collectSourceEvidence(
       }
       const selectedFor = (record: ResolvedRecord) => {
         const recordIds = workIdentifiers(record);
+        const requiredVersion =
+          gap.kind === 'existing-citation' &&
+          requestedArxiv &&
+          requestedArxiv.version !== null
+            ? 'arxiv:' + requestedArxiv.base + 'v' + requestedArxiv.version
+            : undefined;
         return deps.passages?.find(
           (p) =>
             recordIds.includes(p.work) &&
+            (!requiredVersion || p.work === requiredVersion) &&
             (!p.work.startsWith('arxiv:') || /v[1-9]\d*$/.test(p.work)) &&
             p.text.trim() &&
             p.locator.trim(),
@@ -685,10 +706,10 @@ async function collectSourceEvidence(
     }
   }
 
-  const internal = [
-    ...extractBib(draft, gap),
-    ...(deps.selected ?? []).slice(0, 50),
-  ];
+  const internal =
+    gap.kind === 'existing-citation'
+      ? [gap.source]
+      : [...extractBib(draft, gap), ...(deps.selected ?? []).slice(0, 50)];
   const budgetExhausted = () =>
     citations.some((item) => item.limitations.includes('budget-exhausted'));
   for (const candidate of internal) {
@@ -739,7 +760,7 @@ async function collectSourceEvidence(
     if (signal.aborted || attempts >= stageLimit || budgetExhausted()) break;
     await inspect(candidate, []);
   }
-  if (!sufficient() && !discoveryEligible)
+  if (gap.kind !== 'existing-citation' && !sufficient() && !discoveryEligible)
     limitations.add(
       deps.discover && !searchTerms
         ? 'scholarly-search-not-requested'
@@ -785,6 +806,24 @@ export function prepareSourceEvidence(
   return collectSourceEvidence(draft, gap, deps, signal, terms);
 }
 
+/** Resolve only the bound bibliography entry; never discover a replacement implicitly. */
+export function prepareCitedSourceEvidence(
+  draft: Draft,
+  claim: ExistingCitedClaim,
+  deps: Pick<EvidencePreparationDependencies, 'resolution' | 'passages'>,
+  signal: AbortSignal,
+): Promise<EvidenceResult> {
+  return collectSourceEvidence(
+    draft,
+    claim,
+    {
+      resolution: deps.resolution,
+      ...(deps.passages ? { passages: deps.passages } : {}),
+    },
+    signal,
+  );
+}
+
 /** Legacy API-runner strategy. Host review uses prepareSourceEvidence instead. */
 export function findSourceEvidence(
   draft: Draft,
@@ -804,7 +843,7 @@ export function findSourceEvidence(
  */
 export function assessSourceEvidence(
   draft: Draft,
-  gap: Gap,
+  gap: EvidenceClaim,
   evidence: SourceEvidence,
   answer: unknown,
 ):
