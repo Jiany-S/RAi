@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
@@ -537,12 +537,236 @@ describe('offline citation-review pipeline', () => {
       sampleNote: 'small sample',
       recall: { estimate: 0, lower: 0, upper: 0 },
     });
+    expect(scored.pairedCompatibility).toMatchObject({
+      version: 'citation-review-pairing@1',
+      sharedFamilies: 1,
+      compatibleFamilies: 1,
+      excludedFamilies: 0,
+    });
     await expect(scoreCitationReviewRuns(spec)).rejects.toThrow(
       /^SCORE_RUNS_OUTPUT_EXISTS$/u,
     );
     expect(await readFile(join(folder, 'aggregate.json'), 'utf8')).toBe(
       aggregate,
     );
+  });
+
+  it('excludes actual 6000/5000 observation-budget runs from pairing without losing condition denominators', async () => {
+    const snapshot = await sourceSnapshot();
+    const generic = await runCase(
+      'generic',
+      snapshot,
+      fakeTransport(scriptedReview()),
+      { maxObservationBytes: 6000 },
+    );
+    const rai = await runCase(
+      'rai',
+      snapshot,
+      fakeTransport(scriptedReview()),
+      { maxObservationBytes: 5000 },
+    );
+    for (const [run, bytes] of [
+      [generic, 6000],
+      [rai, 5000],
+    ] as const)
+      expect(await parsed(join(root, run.sharedArtifact))).toMatchObject({
+        metadata: { limits: { maxObservationBytes: bytes } },
+      });
+    const scored = await scoreCitationReviewRuns(
+      await scoringSpec([generic, rai]),
+    );
+    for (const condition of ['generic', 'rai'] as const) {
+      expect(
+        scored.conditions[condition].gap.recall.endToEnd.kindCorrect,
+      ).toEqual(metric(1, 1));
+      expect(scored.conditions[condition].paragraphCoverage).toEqual(
+        metric(2, 2),
+      );
+      expect(scored.conditions[condition].bootstrap.paperFamilies).toBe(1);
+    }
+    expect(scored.pairedRaiMinusGeneric.paperFamilies).toBe(0);
+    expect(scored.pairedRaiMinusGeneric.recall.estimate).toBeNull();
+    expect(scored.pairedCompatibility.exclusions['settings-mismatch']).toBe(1);
+  });
+
+  it('excludes comparison-critical pin mismatches while retaining every condition run', async () => {
+    const snapshot = await sourceSnapshot();
+    const generic = await runCase(
+      'generic',
+      snapshot,
+      fakeTransport(scriptedReview()),
+    );
+    const rai = await runCase('rai', snapshot, fakeTransport(scriptedReview()));
+    const original = await parsed(join(root, rai.sharedArtifact));
+    const variants = [
+      ['model', ['metadata', 'model', 'id'], 'example/different'],
+      ['provider', ['metadata', 'model', 'provider'], 'Different/provider'],
+      [
+        'source snapshot',
+        ['metadata', 'sourceAccess', 'sha256'],
+        'a'.repeat(64),
+      ],
+      ['source access', ['metadata', 'sourceAccess'], { mode: 'none' }],
+      ['discovery', ['metadata', 'k'], 4],
+      [
+        'tool/view version',
+        ['metadata', 'viewVersion'],
+        'citation-review-views@different',
+      ],
+      ['code pin', ['metadata', 'gitCommit'], 'a'.repeat(40)],
+      ['lock pin', ['metadata', 'pnpmLockSha256'], 'a'.repeat(64)],
+      ['runtime', ['metadata', 'nodeVersion'], 'v24.0.0'],
+      ['context budget', ['metadata', 'limits', 'maxContextBytes'], 39999],
+      ['output budget', ['metadata', 'limits', 'maxOutputTokens'], 1024],
+      ['step budget', ['metadata', 'limits', 'maxModelSteps'], 9],
+      ['tool budget', ['metadata', 'limits', 'maxToolCalls'], 39],
+      ['deadline', ['metadata', 'limits', 'deadlineMs'], 59999],
+      ['batch budget', ['metadata', 'limits', 'maxBatchParagraphs'], 3],
+      ['result budget', ['metadata', 'limits', 'maxToolResultBytes'], 1999999],
+      ['body budget', ['metadata', 'maxBodyBytes'], 63999],
+      ['allocation', ['allocationUsd'], 1.5],
+      [
+        'pricing',
+        ['metadata', 'comparison', 'pricing', 'input', 'usdPerMillionTokens'],
+        2,
+      ],
+      [
+        'per-case ceiling',
+        ['metadata', 'comparison', 'perCaseUsdCeiling'],
+        0.4,
+      ],
+    ] as const;
+    for (const [index, [name, path, value]] of variants.entries()) {
+      function change(input: unknown, keys: readonly string[]): unknown {
+        if (!keys.length) return value;
+        const record = z.record(z.string(), z.unknown()).parse(input);
+        return {
+          ...record,
+          [keys[0]!]: change(record[keys[0]!], keys.slice(1)),
+        };
+      }
+      await save(join(root, rai.sharedArtifact), change(original, path));
+      const scored = await scoreCitationReviewRuns(
+        await scoringSpec([generic, rai], {
+          output: repoPath(join(folder, `aggregate-drift-${index}.json`)),
+        }),
+      );
+      expect(scored.conditions.generic.gap.recall.endToEnd.kindCorrect).toEqual(
+        metric(1, 1),
+      );
+      expect(scored.conditions.rai.gap.recall.endToEnd.kindCorrect).toEqual(
+        metric(1, 1),
+      );
+      expect(scored.pairedRaiMinusGeneric.paperFamilies, name).toBe(0);
+      expect(
+        scored.pairedCompatibility.exclusions['settings-mismatch'],
+        name,
+      ).toBe(1);
+    }
+  }, 60_000);
+
+  it.each(['historical', 'invalid'] as const)(
+    'keeps %s comparison metadata per-condition but unpaired',
+    async (kind) => {
+      const snapshot = await sourceSnapshot();
+      const generic = await runCase(
+        'generic',
+        snapshot,
+        fakeTransport(scriptedReview()),
+      );
+      const rai = await runCase(
+        'rai',
+        snapshot,
+        fakeTransport(scriptedReview()),
+      );
+      const shared = z
+        .object({ metadata: z.record(z.string(), z.unknown()) })
+        .passthrough()
+        .parse(await parsed(join(root, rai.sharedArtifact)));
+      if (kind === 'historical') delete shared.metadata.comparison;
+      else
+        shared.metadata.comparison = {
+          schemaVersion: 'citation-review-comparison@1',
+          perCaseUsdCeiling: -1,
+        };
+      await save(join(root, rai.sharedArtifact), shared);
+      const scored = await scoreCitationReviewRuns(
+        await scoringSpec([generic, rai]),
+      );
+      expect(scored.conditions.rai.paragraphCoverage).toEqual(metric(2, 2));
+      expect(
+        scored.pairedCompatibility.exclusions['unverifiable-settings'],
+      ).toBe(1);
+      expect(scored.pairedRaiMinusGeneric.paperFamilies).toBe(0);
+    },
+  );
+
+  it('retains a failed condition in a compatible paired family instead of excluding its outcome', async () => {
+    const snapshot = await sourceSnapshot();
+    const generic = await runCase(
+      'generic',
+      snapshot,
+      fakeTransport(scriptedReview()),
+    );
+    // A known-cost malformed response produces a stopped run, without an unknown-charge ledger block.
+    const rai = await runCase(
+      'rai',
+      snapshot,
+      fakeTransport(() => 'not-json'),
+    );
+    const scored = await scoreCitationReviewRuns(
+      await scoringSpec([generic, rai]),
+    );
+    expect(scored.conditions.rai.failures.failedRuns).toEqual(metric(1, 1));
+    expect(scored.conditions.rai.gap.recall.endToEnd.kindCorrect).toEqual(
+      metric(0, 1),
+    );
+    expect(scored.pairedCompatibility.compatibleFamilies).toBe(1);
+    expect(scored.pairedRaiMinusGeneric.paperFamilies).toBe(1);
+    expect(scored.pairedRaiMinusGeneric.recall.estimate).toBe(-1);
+  });
+
+  it('requires identical case/attempt multisets for a whole family rather than pairing a convenient subset', async () => {
+    const snapshot = await sourceSnapshot();
+    const generic = await runCase(
+      'generic',
+      snapshot,
+      fakeTransport(scriptedReview()),
+    );
+    const rai = await runCase('rai', snapshot, fakeTransport(scriptedReview()));
+    const runId = randomUUID();
+    const extra = {
+      ...generic,
+      sharedArtifact: repoPath(join(folder, 'extra-shared.json')),
+      privateArtifact: repoPath(join(folder, 'extra-private.json')),
+    };
+    const envelope = z
+      .record(z.string(), z.unknown())
+      .parse(await parsed(join(root, generic.privateArtifact)));
+    await save(join(root, extra.privateArtifact), { ...envelope, runId });
+    const shared = z
+      .record(z.string(), z.unknown())
+      .parse(await parsed(join(root, generic.sharedArtifact)));
+    await save(join(root, extra.sharedArtifact), {
+      ...shared,
+      runId,
+      privateArtifactSha256: hash(
+        await readFile(join(root, extra.privateArtifact)),
+      ),
+    });
+    const scored = await scoreCitationReviewRuns(
+      await scoringSpec([generic, rai, extra]),
+    );
+    expect(scored.conditions.generic.gap.recall.endToEnd.kindCorrect).toEqual(
+      metric(2, 2),
+    );
+    expect(scored.conditions.rai.gap.recall.endToEnd.kindCorrect).toEqual(
+      metric(1, 1),
+    );
+    expect(
+      scored.pairedCompatibility.exclusions['case-inventory-mismatch'],
+    ).toBe(1);
+    expect(scored.pairedRaiMinusGeneric.paperFamilies).toBe(0);
   });
 
   it('reconstructs an unassessed report for a real null controller report and retains recall denominators', async () => {

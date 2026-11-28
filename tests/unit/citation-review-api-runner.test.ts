@@ -631,6 +631,11 @@ describe('citation-review API runner', () => {
           pnpmLockSha256: expect.stringMatching(/^[a-f0-9]{64}$/u),
           nodeVersion: process.version,
           pnpmVersion: '10.32.1',
+          comparison: {
+            schemaVersion: 'citation-review-comparison@1',
+            pricing: manifest.pricing,
+            perCaseUsdCeiling: manifest.perCaseUsdCeiling,
+          },
         },
       });
     },

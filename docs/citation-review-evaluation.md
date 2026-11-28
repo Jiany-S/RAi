@@ -20,6 +20,14 @@ measure those differences and must say so. Match source corpus, model/provider, 
 stopping rules wherever the comparison requires equality. A deterministic metadata baseline is
 an engineering diagnostic, not an equivalent semantic reviewer.
 
+The artifact scorer's `citation-review-pairing@1` gate requires complete identical case/attempt
+inventories and matching recorded model/provider, effective limits, source/discovery, template,
+code/lock/runtime/view, pricing and spending ceilings before pairing a paper family. It preserves
+every per-condition outcome when pins differ or historical metadata is missing. Read
+`pairedCompatibility` exclusions alongside paired estimates; shared paper IDs alone do not make
+runs matched. See [scoring contracts](citation-review-capacity.md#scoring-runs) for the exact fields
+and the limitation that no independent tool-catalog/provider-checkpoint hash is recorded.
+
 Conduct a separate paired actual ChatGPT pilot with/without the plugin. Log visible model/settings
 and unavailable information honestly. OpenRouter model results are not ChatGPT product results.
 

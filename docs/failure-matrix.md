@@ -22,6 +22,13 @@ executable checks have passed. A safe abstention remains an unresolved research 
 | Report page cannot show one exact item or offset is invalid | Explicit context-limit/null; no repeated nextOffset; preserve full server report                                                           | Typed-view and real-controller oversized-finding tests  |
 | API evidence too large to show whole                        | List by size/hash; refuse assessment of unseen text                                                                                        | Readiness `EVIDENCE_NOT_SHOWN` / `VIEW_TOO_LARGE` tests |
 
+API evaluation artifacts with different observation/context/model/source/tool-version/financial
+pins, missing historical settings, or unequal case/attempt inventories retain all condition
+denominators but are excluded from paired paper-family estimates. `pairedCompatibility` gives
+static exclusion counts; zero compatible families produces null paired estimates. Actual offline
+runner regressions cover 6,000 versus 5,000 observation bytes and matched controls; scorer tests
+cover pin drift and historical artifacts. This is evaluation reliability evidence, not quality.
+
 ## Earlier platform matrix
 
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the

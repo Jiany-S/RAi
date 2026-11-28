@@ -28,6 +28,13 @@ exact item cannot fit; deferred lists stay visibly unshown, with full results re
 The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
 
+The artifact scorer validates complete case-file/hash bindings before its matched-settings gate.
+Recorded model/provider, code/runtime/tool-view, source and budget pins are artifact provenance,
+not independent proof of actual execution or human approval. Missing or invalid pins exclude a
+family from paired estimates without dropping any condition outcomes. Prices and ceilings contain
+no credentials; the gate compares planned settings and does not certify equal external ledger
+headroom. See the [pairing contract](citation-review-capacity.md#scoring-runs).
+
 ## Earlier platform analysis
 
 ## Assets

@@ -627,5 +627,19 @@ describe('citation-review scorer', () => {
       precision: { estimate: 0.75, lower: 0, upper: 1 },
       falseAlarmRate: { estimate: -0.75, lower: -1, upper: 0 },
     });
+    const restricted = aggregateCitationReview(rows, {
+      ...options,
+      pairedPaperFamilies: new Set(['small-family']),
+    });
+    expect(restricted.conditions).toEqual(scored.conditions);
+    expect(restricted.pairedRaiMinusGeneric.paperFamilies).toBe(1);
+    expect(restricted.pairedRaiMinusGeneric.recall.estimate).toBe(0);
+    const unpaired = aggregateCitationReview(rows, {
+      ...options,
+      pairedPaperFamilies: new Set(),
+    });
+    expect(unpaired.conditions).toEqual(scored.conditions);
+    expect(unpaired.pairedRaiMinusGeneric.paperFamilies).toBe(0);
+    expect(unpaired.pairedRaiMinusGeneric.recall.estimate).toBeNull();
   });
 });

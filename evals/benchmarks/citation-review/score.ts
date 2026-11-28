@@ -706,6 +706,8 @@ function bootstrap<T>(
 export interface AggregateOptions extends ScoreOptions {
   seed?: number;
   resamples?: number;
+  /** Optional pairing gate verified by the artifact caller; never filters condition totals. */
+  pairedPaperFamilies?: ReadonlySet<string>;
 }
 
 export function aggregateCitationReview(
@@ -750,6 +752,8 @@ export function aggregateCitationReview(
   const generic = condition('generic');
   const rai = condition('rai');
   const paired = [...generic.families.keys()].flatMap((family) => {
+    if (options.pairedPaperFamilies && !options.pairedPaperFamilies.has(family))
+      return [];
     const onRai = rai.families.get(family);
     return onRai
       ? [{ generic: generic.families.get(family)!, rai: onRai }]

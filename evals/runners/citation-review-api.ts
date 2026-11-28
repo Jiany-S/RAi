@@ -197,6 +197,13 @@ export const apiRunManifestSchema = z
       cases.length,
   );
 
+/** Comparison-critical financial settings, recorded without changing admission or model calls. */
+export const apiRunComparisonSchema = z.strictObject({
+  schemaVersion: z.literal('citation-review-comparison@1'),
+  pricing: apiRunManifestSchema.shape.pricing,
+  perCaseUsdCeiling: apiRunManifestSchema.shape.perCaseUsdCeiling,
+});
+
 type Manifest = z.infer<typeof apiRunManifestSchema>;
 type Draft = z.infer<typeof draftInput>;
 
@@ -825,6 +832,11 @@ async function execute(options: {
     viewVersion: citationReviewViewVersion,
     limits,
     model: manifest.model,
+    comparison: {
+      schemaVersion: 'citation-review-comparison@1',
+      pricing: manifest.pricing,
+      perCaseUsdCeiling: manifest.perCaseUsdCeiling,
+    },
     template: manifest.template,
     sourceAccess:
       manifest.sourceAccess.mode === 'frozen-snapshot'

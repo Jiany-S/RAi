@@ -202,3 +202,39 @@ same template and zero assessments. It retains the failed attempt and counts the
 reconstruction separately. The aggregate records the scoring version, file hashes,
 options, condition totals, and paper-family intervals. It contains no manuscript,
 claim, or source text. Scripted rehearsal results establish pipeline behavior only.
+
+Shared runner metadata now adds `comparison` with
+`schemaVersion: 'citation-review-comparison@1'`, the exact validated `pricing` configuration
+and `perCaseUsdCeiling`. This records existing admission settings; it changes neither model
+calls nor spending behavior. Existing model/provider, effective limits, source/discovery,
+code/lock/runtime, template, profile and body/view pins remain recorded alongside it.
+
+The artifact scorer applies `citation-review-pairing@1` before producing a paired estimate:
+
+- A paper family must have the same complete case/attempt multiset in both conditions.
+  It never selects a convenient matched subset from an otherwise incompatible family.
+- Every corresponding case must have present, valid, equal recorded model/provider,
+  all effective limits (including observation/context/output, steps/tools, deadline, batch and
+  result size), source-access mode/snapshot hash, discovery settings, code/lock/runtime/view,
+  profile/body admission settings, template, pricing/per-case ceiling and allocation ceiling.
+- Instruction/guidance metadata, manifest hash, run IDs, output paths, realized spend/usage,
+  timings and failures intentionally need not match. These differ by condition or outcome.
+- Missing/invalid historical pins are not replaced with guessed defaults. The family is
+  excluded from paired estimates, while **all runs remain in per-condition denominators**.
+
+`pairedCompatibility` reports shared/compatible/excluded/unpaired family counts and static
+exclusion reasons (`case-inventory-mismatch`, `unverifiable-settings`, `settings-mismatch`).
+Input provenance includes each run's selected comparison-settings hash, or null when
+unverifiable. No compatible families yields zero paired families and null paired estimates;
+the individual condition results remain available.
+
+This gate establishes equality of recorded settings, not proof of an independently identified
+provider checkpoint or actual runtime tool catalog. No separate tool-catalog hash is recorded;
+tool comparability is limited to matching code, dependency lock, runtime and view-version pins.
+Realized ledger balances need not match between sequential runs. This gate does not prove equal
+external ledger headroom or complete experimental fairness: admission and the frozen protocol must
+ensure both conditions have their planned case budget available. Failures, abstentions and budget
+stops remain outcomes, not pairing exclusions. Freeze a clean checkout and actual tool surface
+before experiments. Generic versus RAi guidance remains the intended difference. Offline
+mismatched-budget tests establish this gate's behavior, not model quality or live provider
+compatibility.

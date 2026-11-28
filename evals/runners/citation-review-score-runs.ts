@@ -30,6 +30,7 @@ import {
 } from '../benchmarks/citation-review/validation.js';
 import {
   apiRunManifestSchema,
+  apiRunComparisonSchema,
   PRIVATE_ARTIFACT_VERSION,
 } from './citation-review-api.js';
 
@@ -125,7 +126,8 @@ const sharedSchema = z.object({
   caseId: artifactId,
   privateArtifactSha256: sha256,
   files: z.array(fileRef).min(1).max(40),
-  metadata: z.object({ template }),
+  metadata: z.object({ template }).passthrough(),
+  allocationUsd: z.unknown().optional(),
   status: z.enum(['finished', 'stopped']),
   reason,
   coverage: coverage.nullable(),
@@ -138,6 +140,33 @@ const sharedSchema = z.object({
     toolCalls: count,
     toolErrors: count,
   }),
+});
+
+// Parse separately so older/unverifiable pins exclude pairing without dropping run denominators.
+const comparisonSchema = z.object({
+  metadata: z.object({
+    gitCommit: z.string().regex(/^[a-f0-9]{40}$/u),
+    pnpmLockSha256: sha256,
+    nodeVersion: z.string().regex(/^v\d+\.\d+\.\d+$/u),
+    pnpmVersion: z.string().regex(/^\d+\.\d+\.\d+$/u),
+    profile: apiRunManifestSchema.shape.profile,
+    maxBodyBytes: apiRunManifestSchema.shape.maxBodyBytes.unwrap(),
+    bodyAdmissionCeilingBytes: apiRunManifestSchema.shape.maxBodyBytes.unwrap(),
+    viewVersion: z.string().min(1).max(128),
+    limits: apiRunManifestSchema.shape.limits.unwrap().required(),
+    model: apiRunManifestSchema.shape.model,
+    template,
+    sourceAccess: z.discriminatedUnion('mode', [
+      z.strictObject({ mode: z.literal('none') }),
+      z.strictObject({ mode: z.literal('frozen-snapshot'), sha256 }),
+    ]),
+    discovery: z.string().min(1).max(128),
+    k: z.int().positive(),
+    k1: z.number().finite().positive(),
+    b: z.number().finite().min(0).max(1),
+    comparison: apiRunComparisonSchema,
+  }),
+  allocationUsd: apiRunManifestSchema.shape.ledger.shape.allocationUsd,
 });
 
 const id = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -435,8 +464,11 @@ async function loadRun(
   const reportSource: 'reconstructed-unassessed' | 'artifact' = reconstructed
     ? 'reconstructed-unassessed'
     : 'artifact';
+  const comparison = comparisonSchema.safeParse(shared);
+  const comparisonSettings = comparison.success ? comparison.data : null;
   return {
     entry,
+    comparisonSettings,
     identity: shared.runId + '/' + shared.caseId,
     reportSource,
     hashes: {
@@ -446,6 +478,63 @@ async function loadRun(
       sharedArtifactSha256: hash(sharedBytes),
       privateArtifactSha256: privateSha256,
       caseInputSha256: loaded.verifiedCaseFileHashes,
+      comparisonSha256: comparisonSettings
+        ? hash(Buffer.from(JSON.stringify(comparisonSettings)))
+        : null,
+    },
+  };
+}
+
+function pairing(runs: Awaited<ReturnType<typeof loadRun>>[]) {
+  const families = new Map<string, typeof runs>();
+  for (const run of runs) {
+    const id = run.entry.reviewCase.paperFamilyId;
+    const family = families.get(id) ?? [];
+    family.push(run);
+    families.set(id, family);
+  }
+  const compatible = new Set<string>();
+  const exclusions = {
+    'case-inventory-mismatch': 0,
+    'unverifiable-settings': 0,
+    'settings-mismatch': 0,
+  };
+  let sharedFamilies = 0;
+  for (const [id, family] of families) {
+    const generic = family.filter(
+      ({ entry }) => entry.run.condition === 'generic',
+    );
+    const rai = family.filter(({ entry }) => entry.run.condition === 'rai');
+    if (!generic.length || !rai.length) continue;
+    sharedFamilies++;
+    const cases = (rows: typeof runs) =>
+      rows.map(({ entry }) => entry.reviewCase.caseId).sort();
+    if (!isDeepStrictEqual(cases(generic), cases(rai))) {
+      exclusions['case-inventory-mismatch']++;
+    } else if (family.some(({ comparisonSettings }) => !comparisonSettings)) {
+      exclusions['unverifiable-settings']++;
+    } else {
+      // Match the complete case/settings multiset, including repeated attempts, within each family.
+      const pins = (rows: typeof runs) =>
+        rows
+          .map(
+            ({ entry, hashes }) =>
+              entry.reviewCase.caseId + '/' + hashes.comparisonSha256,
+          )
+          .sort();
+      if (isDeepStrictEqual(pins(generic), pins(rai))) compatible.add(id);
+      else exclusions['settings-mismatch']++;
+    }
+  }
+  return {
+    compatible,
+    summary: {
+      version: 'citation-review-pairing@1',
+      sharedFamilies,
+      compatibleFamilies: compatible.size,
+      excludedFamilies: sharedFamilies - compatible.size,
+      unpairedFamilies: families.size - sharedFamilies,
+      exclusions,
     },
   };
 }
@@ -499,9 +588,10 @@ async function execute(specPath: string) {
     overlapThreshold: spec.overlapThreshold,
     includeDisputed: spec.includeDisputed,
   };
+  const eligibility = pairing(runs);
   const score = aggregateCitationReview(
     runs.map(({ entry }) => entry),
-    options,
+    { ...options, pairedPaperFamilies: eligibility.compatible },
   );
   function reportSources(condition: RunRecord['condition']) {
     const counts = { artifact: 0, 'reconstructed-unassessed': 0 };
@@ -526,6 +616,7 @@ async function execute(specPath: string) {
       rai: { ...score.conditions.rai, reportSources: reportSources('rai') },
     },
     pairedRaiMinusGeneric: score.pairedRaiMinusGeneric,
+    pairedCompatibility: eligibility.summary,
   };
   const at = spec.output.lastIndexOf('/');
   const path = join(
