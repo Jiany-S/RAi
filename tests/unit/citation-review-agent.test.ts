@@ -280,7 +280,7 @@ describe('bounded API citation review controller', () => {
       tools: await tools(),
       model,
       instruction: { mode: 'generic' },
-      limits: { maxContextBytes: 1000 },
+      limits: { maxContextBytes: 1000, maxObservationBytes: 1000 },
     });
     expect(result).toMatchObject({
       status: 'stopped',
