@@ -12,6 +12,7 @@ const reads = new Set([
   'rai_profile',
   'rai_project_list',
   'rai_project_get',
+  'rai_project_read_text',
   'rai_project_import_status',
 ]);
 const anonymous = (body: unknown) =>

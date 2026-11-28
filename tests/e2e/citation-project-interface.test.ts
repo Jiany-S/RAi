@@ -209,7 +209,7 @@ const upload = {
   contentBase64: bytes.toString('base64'),
 };
 describe('owned project MCP SDK interface', () => {
-  it('publicly discovers five bounded tools and the current stable-profile/native-file metadata without authenticating', async () => {
+  it('publicly discovers six bounded tools and the current stable-profile/native-file metadata without authenticating', async () => {
     const auth = vi.fn(async () => {
       throw new McpAuthorizationError(
         401,
@@ -223,6 +223,7 @@ describe('owned project MCP SDK interface', () => {
         'rai_profile',
         'rai_project_list',
         'rai_project_get',
+        'rai_project_read_text',
         'rai_project_import_file',
         'rai_project_import_status',
       ]);

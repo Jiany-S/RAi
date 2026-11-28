@@ -93,24 +93,23 @@ async function main() {
           store: createMcpAuthorizationStore(database.db),
         })
       : undefined;
+    const requiredRuntimeTables = [
+      'users',
+      'user_identities',
+      'browser_sessions',
+      'login_transactions',
+      'mcp_authorizations',
+      'citation_projects',
+      'citation_assets',
+      'citation_document_snapshots',
+      'citation_import_operations',
+      'citation_import_keys',
+    ] as const;
     const readiness = {
       async check() {
-        await database.checkSchema(
-          [
-            'users',
-            'user_identities',
-            'browser_sessions',
-            'login_transactions',
-            'mcp_authorizations',
-            'citation_projects',
-            'citation_assets',
-            'citation_document_snapshots',
-            'citation_import_operations',
-            'citation_import_keys',
-          ],
-          12,
-        );
-        if (config.NODE_ENV === 'production') await database.checkRuntimeRole();
+        await database.checkSchema(requiredRuntimeTables, 12);
+        if (config.NODE_ENV === 'production')
+          await database.checkRuntimeRole(requiredRuntimeTables);
       },
     };
     const app = createCitationProjectApp({

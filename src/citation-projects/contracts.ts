@@ -45,6 +45,7 @@ export const citationProjectErrorCodes = [
   'CANCELLED',
   'STORAGE_UNAVAILABLE',
   'PROCESSING_CONFLICT',
+  'TEXT_UNAVAILABLE',
 ] as const;
 export type CitationProjectErrorCode =
   (typeof citationProjectErrorCodes)[number];

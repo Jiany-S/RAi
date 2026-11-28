@@ -34,13 +34,14 @@ requests run concurrently; authenticated actors are limited to 60 requests/minut
 includes OAuth protected-resource metadata, `/mcp-info`, and standard MCP initialization/tool listing.
 Production composition registers hosted MCP only for an HTTPS public origin.
 
-| MCP tool                    | Scope       | Strict input / result                                                                    |
-| --------------------------- | ----------- | ---------------------------------------------------------------------------------------- |
-| `rai_profile`               | `rai:read`  | `{}` -> `{id}`; `openai/profile: true`, no invented profile facts.                       |
-| `rai_project_list`          | `rai:read`  | `{limit?,after?}` -> owned cursor page.                                                  |
-| `rai_project_get`           | `rai:read`  | `{projectId}` -> project and snapshot metadata.                                          |
-| `rai_project_import_file`   | `rai:write` | `{file,idempotencyKey,projectId?,expectedVersion?,newProject?,title?}` -> intake result. |
-| `rai_project_import_status` | `rai:read`  | `{importId}` -> receipt; pending work may be scheduled.                                  |
+| MCP tool                    | Scope       | Strict input / result                                                                        |
+| --------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| `rai_profile`               | `rai:read`  | `{}` -> `{id}`; `openai/profile: true`, no invented profile facts.                           |
+| `rai_project_list`          | `rai:read`  | `{limit?,after?}` -> owned cursor page.                                                      |
+| `rai_project_get`           | `rai:read`  | `{projectId}` -> project and snapshot metadata.                                              |
+| `rai_project_read_text`     | `rai:read`  | `{projectId,snapshotId,blockIndex?,offset?,maxBytes?}` -> one located text slice and cursor. |
+| `rai_project_import_file`   | `rai:write` | `{file,idempotencyKey,projectId?,expectedVersion?,newProject?,title?}` -> intake result.     |
+| `rai_project_import_status` | `rai:read`  | `{importId}` -> receipt; pending work may be scheduled.                                      |
 
 `file` is `{download_url,file_id,mime_type?,file_name?}` and is declared through
 `openai/fileParams: ["file"]`. There are no owner/approval/header/path parameters. A trusted exact
@@ -70,6 +71,20 @@ HTTP errors are `{status:'error',code}`: `INVALID_INPUT` 400, `UNAUTHORIZED` 401
 `STORAGE_UNAVAILABLE` 503. Unexpected failures are static `PROJECT_OPERATION_FAILED`.
 MCP successes return schema-validated `structuredContent`; failures use `isError: true` with safe
 JSON text. Auth failures also return `mcp/www_authenticate`. File errors are static `FILE_*` codes.
+`rai_project_read_text` defaults to block 0, offset 0 and 6000 UTF-8 text bytes (cap 8000). It calls the
+existing owned snapshot service; `ready`/`partial` text returns exact immutable extraction, one PDF
+page/source-file block per call, with project/document/snapshot IDs, raw/derived hashes,
+extractor/config identity, `role:'draft'`, `scope:'extracted_text'`, format, state and limitations.
+`block` preserves the original `{kind,page|path,start,end}` locator; top-level `start`/`end` are
+absolute UTF-16 offsets for returned `text`. `nextCursor:{blockIndex,offset}|null` advances within a
+block or to the next; it never emits empty nonadvancing text. Inter-block whitespace is outside
+located slices. Offsets are UTF-16 block-relative inputs, must align to Unicode scalar boundaries
+and be strictly inside the block. Invalid/out-of-range offsets or a byte budget unable to fit the
+next scalar return `INVALID_INPUT`. Unavailable extraction returns `TEXT_UNAVAILABLE` (409 mapping);
+foreign/deleted IDs remain `NOT_FOUND`. Text/metadata are untrusted content, not semantic support,
+coverage or approval. No binary, URL, filename or credential is exposed. This tool is separate from
+the eight-tool review evaluator and adds no HTTP text-preview endpoint.
+
 The intake app's readiness checks required schema/migration/runtime-role state, unlike the historical
 health/readiness contract below.
 

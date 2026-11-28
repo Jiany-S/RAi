@@ -37,6 +37,10 @@ The integration owner records final `pnpm verify` evidence. Persistence, race/ro
 lease tests support engineering/QA claims; parser extraction and synthetic inputs do not demonstrate
 missing-citation usefulness, superior quality, a fair held-out comparison, or a completed live demo.
 
+Eleven stored-text tests cover exact bounded slices, Unicode/cursor progress and owned service/SDK
+access. Four restricted-login PostgreSQL regressions cover runtime grants, real intake operations
+and refusal when one privilege is missing. These checks add engineering evidence only.
+
 Multi-citation proposal regressions cover empty/existing bibliographies, deterministic append order,
 identical-key deduplication, conflicting-key/overlap rejection, and apply/re-review invalidation in
 `tests/unit/citation-review-appends.test.ts`. These are synthetic engineering checks, not citation-quality evidence.

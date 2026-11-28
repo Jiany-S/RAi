@@ -41,6 +41,14 @@ not establish actual ChatGPT OAuth/file delivery, browser acceptance, or semanti
 | Delete during pending work or delayed retry             | Purge bytes/text/title/filename, hide artifacts, retain minimal retry tombstones; reject late publication/resurrection                    | Real PG deletion/owner-disable tests                                              |
 | Revoked connection or read-only token attempts import   | Recheck local authorization/scope per request, stop before download/write                                                                 | MCP authorization tests and real PG/HTTP host test                                |
 
+### Stored-text and deployment readiness
+
+| Failure                                            | Required behavior                                                               | Validation                                            |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Foreign/deleted or unavailable snapshot text       | Authorize the snapshot first; return NOT_FOUND or TEXT_UNAVAILABLE without text | `citation-project-text-view` service/SDK tests        |
+| Invalid Unicode offset or insufficient text budget | Reject; preserve exact stored text and never emit a nonadvancing cursor         | `citation-project-text-view` Unicode/cursor tests     |
+| Restricted runtime misses one required table grant | Refuse production startup/readiness until every required CRUD grant exists      | `citation-project-runtime-role` real PostgreSQL tests |
+
 ## Remaining account/project acceptance (#143)
 
 These gates remain open under #148/#149/#146/#150/#147 and the [product plan](citation-review-product-plan.md).

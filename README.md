@@ -43,7 +43,7 @@ review. OpenRouter evaluation is explicit, budgeted, and never runs in PR CI.
 
 `pnpm projects:dev` starts the separate authenticated intake server using private `.env` configuration;
 after a build, `pnpm projects:start` uses deployment-supplied environment. The portal at `/projects`
-and five hosted MCP intake tools share a stable managed-identity account and durable PostgreSQL
+and six hosted MCP project tools share a stable managed-identity account and durable PostgreSQL
 snapshots/receipts. Portal PDF/source-ZIP upload works independently of native-file downloads, which
 default to disabled until the actual host allowlist is verified. No model calls or user AI API key
 are required. See [setup, exact limits, processing, and evidence](docs/citation-project-intake.md).

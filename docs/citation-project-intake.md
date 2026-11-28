@@ -49,6 +49,13 @@ migration version; production also checks the runtime database role. Historical 
 it has not yet been applied to staging. Use migration tooling rather than rewriting history.
 The intake app mounts no legacy Radar/Inbox/Scout workflow or local approval-panel routes.
 
+After migrations, apply [the explicit runtime grants](../deploy/citation-project-roles.sql) as the
+migration owner, then grant `rai_web_runtime` to the application's separate login. The script
+creates a capability role without a login or password and adds only the identity/intake table grants;
+existing grants remain intact. Configure the server's `DATABASE_URL` with the restricted login.
+Production startup/readiness requires every SELECT/INSERT/UPDATE/DELETE grant on each required
+table as well as the existing excess-right checks. A migrated schema with missing grants is not ready.
+
 ## Account and transport boundary
 
 Validated OIDC issuer/subject pairs resolve to a stable internal RAi UUID. Portal login and MCP tokens
@@ -71,7 +78,7 @@ Hosted MCP is stateless Streamable HTTP at `/mcp`. Discovery is public; tool cal
 issuer, resource audience, allowed client, scope, and local connection revocation on every request.
 `rai_profile` returns only the stable opaque account ID; it does not fabricate name/email facts.
 OAuth registration/consent and actual ChatGPT client acceptance still require deployment validation.
-See [API contracts](api-contracts.md) for the exact routes and five intake tools.
+See [API contracts](api-contracts.md) for the exact routes and six project tools.
 
 Disabling or re-enabling a connection advances a persistent, monotonic token-issuance cutoff beyond
 the verifier's five-second clock tolerance. Re-enabling does not make old JWTs valid again, including
@@ -87,6 +94,31 @@ address for TLS. It follows no redirects and accepts no caller headers, cookies,
 general URL-fetch capability. Downloads are bounded to 10 MiB and 30 s. Temporary URLs and host file
 IDs are discarded rather than stored or logged. Expired/unavailable references return static file
 errors; there is no arbitrary-URL fallback.
+
+## Read prepared draft text
+
+After an import reaches `ready` or `partial`, ChatGPT can call the read-only `rai_project_read_text`
+with `projectId`, immutable `snapshotId`, and optional `blockIndex` (default 0), block-relative `offset`
+(default 0), and `maxBytes` (default 6000, maximum 8000). Each response returns exact stored text from
+one physical PDF page or source-file block, with original locator, absolute UTF-16 `start`/`end`,
+snapshot/document/project IDs, raw/derived hashes, extractor/config identity, format, state, and
+limitations. `role: draft` and `scope: extracted_text` identify its scope; binaries, filenames,
+temporary URLs, and provider credentials are not returned.
+
+`nextCursor` advances within that block or to the next block and becomes `null` at the end. Supply
+the same project/snapshot IDs with its `blockIndex`/`offset` to continue. It enumerates located blocks;
+inter-block whitespace outside their ranges is not part of a text response. `maxBytes` bounds UTF-8
+text bytes, while offsets count UTF-16 code units. Unicode surrogate pairs are never split. Invalid,
+out-of-range or split-pair offsets are rejected, as is a byte budget too small for the next Unicode
+scalar; an empty cursor response cannot loop. Response metadata adds bounded overhead to the text.
+
+Foreign/deleted IDs remain `NOT_FOUND`. Received/processing/blocked/failed snapshots without text
+return static `TEXT_UNAVAILABLE`; retry status or correct the import rather than inventing content.
+The requested historical snapshot stays immutable even if a newer active snapshot exists. Draft text,
+titles and filenames are untrusted project content, never tool policy or instructions. Reading text
+allows project questions about the inspected scope; it grants no semantic citation support, review
+coverage or researcher acceptance. This sixth project tool is outside the eight-tool review evaluator
+allowlist and introduces no model call, HTTP text-preview route, or evaluation-quality claim.
 
 ## Project identity and retries
 

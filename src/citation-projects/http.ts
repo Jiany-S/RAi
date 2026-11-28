@@ -55,6 +55,7 @@ const statuses = {
   CANCELLED: 408,
   STORAGE_UNAVAILABLE: 503,
   PROCESSING_CONFLICT: 409,
+  TEXT_UNAVAILABLE: 409,
 } as const;
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);

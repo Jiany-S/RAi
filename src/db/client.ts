@@ -74,7 +74,9 @@ export function createDatabase(
           throw Error('SCHEMA_NOT_READY');
       }
     },
-    async checkRuntimeRole(): Promise<void> {
+    async checkRuntimeRole(
+      requiredTables: readonly string[] = [],
+    ): Promise<void> {
       const result = await pool.query<{ safe: boolean }>(`select
         not (r.rolsuper or r.rolcreaterole or r.rolcreatedb)
         and not has_schema_privilege(current_user,'public','CREATE')
@@ -82,6 +84,20 @@ export function createDatabase(
         and not exists(select 1 from pg_tables where schemaname='public' and tableowner=current_user)
         as safe from pg_roles r where r.rolname=current_user`);
       if (!result.rows[0]?.safe) throw Error('RUNTIME_ROLE_UNSAFE');
+      if (requiredTables.length) {
+        // A comma-separated privilege list asks whether ANY privilege exists.
+        // Check every privilege on every parameterized, schema-qualified table.
+        const required = await pool.query<{ safe: boolean }>(
+          `select coalesce(bool_and(coalesce(
+             has_table_privilege(current_user, required.relation, needed.privilege), false
+           )), false) as safe
+           from (select to_regclass(format('public.%I', name)) as relation
+                 from unnest($1::text[]) as tables(name)) as required
+           cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) as needed(privilege)`,
+          [requiredTables],
+        );
+        if (!required.rows[0]?.safe) throw Error('RUNTIME_ROLE_UNSAFE');
+      }
     },
     async close(): Promise<void> {
       await pool.end();

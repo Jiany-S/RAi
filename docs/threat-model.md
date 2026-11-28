@@ -56,6 +56,13 @@ native-file authority, actual browser usability, autonomous durable job recovery
 resumption. Connected-provider scopes/revocation/freshness, explicit ZIP multi-root selection, and owned
 review-run persistence remain separate work in the [product plan](citation-review-product-plan.md).
 
+Stored-text retrieval reuses owned snapshot validation and returns one exact located block slice,
+bounded by UTF-8 bytes with UTF-16 locators and immutable hashes. Draft text remains untrusted data;
+the read-only tool grants no citation support, coverage or approval. Unavailable text is explicit.
+Production readiness checks all required table privileges as well as the existing excess-right
+guard. The deployment grant script adds only named identity/intake grants and preserves existing
+grants; it creates no login, password, provider access, queue access or approval capability.
+
 ## Earlier platform analysis
 
 ## Assets
