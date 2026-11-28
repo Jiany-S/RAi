@@ -164,4 +164,21 @@ Set separate `output.snapshotPath` and `output.reportPath` under `results/`. Kee
 report evaluator-only. Put the snapshot path and the printed SHA-256 in the API runner's
 `sourceAccess` and use the same snapshot for both conditions.
 
-Discovery uses `snapshot-bm25@1` to rank the frozen pool by normalized title and abstract. It drops a fixed list of common English function words, treats each remaining query term once, and returns up to five positive-scoring works. Queries over 300 characters or 32 normalized tokens return no results. Generic and RAi use the same snapshot, discovery settings, and evidence-stage limits. Freeze the snapshot SHA-256 and discovery settings before held-out runs.
+Discovery uses `snapshot-bm25@1` to rank the frozen pool by normalized title and abstract. It drops a fixed list of common English function words, treats each remaining query term once, and returns up to five positive-scoring works. Queries over 300 characters or 48 normalized tokens after stopword removal produce a discovery-unavailable result. Generic and RAi use the same snapshot, discovery settings, and evidence-stage limits. Freeze the snapshot SHA-256 and discovery settings before held-out runs.
+
+## Scoring runs
+
+Run `pnpm eval:review:score path/to/spec.json` with a
+`citation-review-score-runs@1` specification. Each entry in `runs` supplies its
+`condition` and repo-relative paths for `sharedArtifact`, `privateArtifact`,
+`caseFile`, and `labelsFile`. Set `seed`, `resamples`, `overlapThreshold`, and
+`includeDisputed`, and give a new `output` path under `results/`. An optional
+`splitManifest` must cover the scored cases. Held-out cases require it to be frozen.
+
+Keep the private report and gold evaluator-side. The private envelope binds the report
+to its run and case IDs. Its exact-byte SHA-256 is stored in the shared artifact.
+When an attempted run has no report, the scorer reopens the verified draft with the
+same template and zero assessments. It retains the failed attempt and counts the
+reconstruction separately. The aggregate records the scoring version, file hashes,
+options, condition totals, and paper-family intervals. It contains no manuscript,
+claim, or source text. Scripted rehearsal results establish pipeline behavior only.

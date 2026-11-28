@@ -52,6 +52,7 @@ import {
 } from './citation-review-search.js';
 
 const version = 'citation-review-api-run@1';
+export const PRIVATE_ARTIFACT_VERSION = 'citation-review-api-private@1';
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const git = promisify(execFile);
 const inputTokenCeiling = 100_000;
@@ -666,19 +667,33 @@ async function saveArtifacts(
   outputDir: string,
   runId: string,
   caseId: string,
-  shared: unknown,
+  shared: Record<string, unknown>,
   report: unknown,
   key: string,
 ) {
-  const sharedJson = safeJson(shared, key);
-  const privateJson = safeJson(report, key);
+  const privateBytes = Buffer.from(
+    safeJson(
+      {
+        schemaVersion: PRIVATE_ARTIFACT_VERSION,
+        runId,
+        caseId,
+        report,
+      },
+      key,
+    ),
+    'utf8',
+  );
+  const sharedJson = safeJson(
+    { ...shared, privateArtifactSha256: hash(privateBytes) },
+    key,
+  );
   try {
     const [sharedDir, privateDir] = await Promise.all([
       directory(outputDir + '/runs/' + runId, 'create'),
       directory(outputDir + '/private/' + runId, 'create'),
     ]);
     const filename = caseId + '.json';
-    await writeFile(join(privateDir, filename), privateJson, {
+    await writeFile(join(privateDir, filename), privateBytes, {
       flag: 'wx',
       mode: 0o600,
     });

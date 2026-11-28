@@ -508,20 +508,26 @@ describe('citation-review API runner', () => {
       await run({ transport });
       const { sharedPath, privatePath, sharedText, privateText } =
         await artifacts();
-      const privateReport = z
-        .object({
-          findings: z
-            .array(z.object({ gap: z.object({ claim: z.string() }) }))
-            .min(1),
-          evidence: z
-            .array(
-              z.object({
-                record: z.object({ doi: z.string().nullable() }).optional(),
-              }),
-            )
-            .min(1),
+      const privateEnvelope = z
+        .strictObject({
+          schemaVersion: z.literal('citation-review-api-private@1'),
+          runId: z.uuid(),
+          caseId: z.string(),
+          report: z.object({
+            findings: z
+              .array(z.object({ gap: z.object({ claim: z.string() }) }))
+              .min(1),
+            evidence: z
+              .array(
+                z.object({
+                  record: z.object({ doi: z.string().nullable() }).optional(),
+                }),
+              )
+              .min(1),
+          }),
         })
         .parse(JSON.parse(privateText));
+      const { report: privateReport, runId, caseId } = privateEnvelope;
       const claim = privateReport.findings[0]!.gap.claim;
       expect(
         Object.values(fixturePaper.draft.sources).some((text) =>
@@ -538,6 +544,9 @@ describe('citation-review API runner', () => {
       expect(matched).toEqual([snapshotSource.doi, secondary.doi]);
       matches.push(matched);
       expect(JSON.parse(sharedText)).toMatchObject({
+        runId,
+        caseId,
+        privateArtifactSha256: hash(privateText),
         files: manifest.cases[0]!.files,
         metadata: {
           template: manifest.template,
