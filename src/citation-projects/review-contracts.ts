@@ -33,6 +33,7 @@ export const ownedReviewAssessmentInput = ownedReviewRefInput.extend({
   }),
 });
 export const ownedReviewPageInput = ownedReviewRefInput.extend({
+  section: z.enum(['findings', 'warnings']).default('findings'),
   offset: z.int().nonnegative().default(0),
   maxBytes: z.int().min(2000).max(24000).default(12000),
 });

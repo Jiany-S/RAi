@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { ReviewSessions } from '../../src/review-ui/service.js';
 import { OwnedReviewSessions } from '../../src/citation-projects/owned-review.js';
@@ -10,10 +10,11 @@ import {
   otherReviewOwner,
   sourceFiles,
   sourceReviewAccess,
+  warningHeavySources,
 } from '../helpers/owned-review.js';
 
 const signal = () => new AbortController().signal;
-async function harness(sources = sourceFiles) {
+async function harness(sources: Record<string, string> = sourceFiles) {
   let access: CurrentReviewSnapshot | undefined =
       await sourceReviewAccess(sources),
     now = 0;
@@ -60,6 +61,182 @@ async function harness(sources = sourceFiles) {
     },
   };
 }
+it('keeps warning-heavy summaries bounded and pages every complete warning through reports and exports', async () => {
+  const h = await harness(warningHeavySources());
+  try {
+    const opened = await h.reviews.open(reviewOwner, h.ref, signal());
+    const ref = { reviewId: opened.reviewId, revision: opened.revision };
+    const core = h.engines[0]!.report({
+      sessionId: ref.reviewId,
+      revision: ref.revision,
+    });
+    expect(Buffer.byteLength(JSON.stringify(core.limitations))).toBeGreaterThan(
+      24_000,
+    );
+    const source = await readOwnedSourceDraft(h.initial, signal());
+    expect(source.scope.fileCount).toBe(40);
+    expect(
+      Object.keys(source.draft.sources).every((path) => path.length === 231),
+    ).toBe(true);
+    const expected = [
+      ...source.scope.limitations.map((message) => ({
+        origin: 'parser',
+        message,
+      })),
+      ...h.initial.snapshot.limitations.map((message) => ({
+        origin: 'intake',
+        message,
+      })),
+      ...core.limitations.map((message) => ({ origin: 'review', message })),
+    ];
+    const hash = (values: unknown[]) =>
+      createHash('sha256').update(JSON.stringify(values)).digest('hex');
+    expect(opened.warnings).toMatchObject({
+      count: expected.length,
+      sha256: hash(expected),
+      origins: {
+        review: {
+          count: core.limitations.length,
+          sha256: hash(core.limitations),
+        },
+      },
+      access: { section: 'warnings', offset: 0 },
+    });
+    expect(opened.source.parserLimitations).toEqual({
+      count: source.scope.limitations.length,
+      sha256: hash(source.scope.limitations),
+    });
+    expect(opened.source.intakeLimitations).toEqual({
+      count: h.initial.snapshot.limitations.length,
+      sha256: hash(h.initial.snapshot.limitations),
+    });
+    expect(opened.reviewRepresentation.id).toBe('original-source-zip@1');
+    expect(opened.limitations).toHaveLength(3);
+    expect(JSON.stringify(opened)).not.toContain(core.limitations[0]);
+    expect(Buffer.byteLength(JSON.stringify(opened))).toBeLessThan(12_000);
+    for (const method of ['report', 'export'] as const) {
+      const findings = await h.reviews[method](reviewOwner, ref, signal());
+      expect(findings.page).toMatchObject({
+        section: 'findings',
+        items: [],
+        nextOffset: null,
+      });
+      const collected = [];
+      let offset: number | null = 0,
+        pages = 0;
+      while (offset !== null) {
+        const page: Awaited<ReturnType<OwnedReviewSessions['report']>> =
+          await h.reviews[method](
+            reviewOwner,
+            { ...ref, section: 'warnings', offset, maxBytes: 6_000 },
+            signal(),
+          );
+        if (page.page.section !== 'warnings')
+          throw Error('EXPECTED_WARNING_SECTION');
+        expect(page.warnings.sha256).toBe(opened.warnings.sha256);
+        expect(page.page.total).toBe(expected.length);
+        expect(page.page.items.length).toBeGreaterThan(0);
+        expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThanOrEqual(
+          6_000,
+        );
+        if (page.page.nextOffset !== null)
+          expect(page.page.nextOffset).toBeGreaterThan(offset);
+        collected.push(...page.page.items);
+        offset = page.page.nextOffset;
+        pages++;
+      }
+      expect(pages).toBeGreaterThan(1);
+      expect(collected).toEqual(expected);
+      expect(hash(collected)).toBe(opened.warnings.sha256);
+      const first = await h.reviews[method](
+        reviewOwner,
+        { ...ref, section: 'warnings', maxBytes: 6_000 },
+        signal(),
+      );
+      if (first.page.section !== 'warnings')
+        throw Error('EXPECTED_WARNING_SECTION');
+      const oneItem = structuredClone(first);
+      oneItem.page.items = oneItem.page.items.slice(0, 1);
+      oneItem.page.nextOffset = 1;
+      const noItemRoom = Buffer.byteLength(JSON.stringify(oneItem)) - 1;
+      expect(noItemRoom).toBeGreaterThanOrEqual(2_000);
+      await expect(
+        h.reviews[method](
+          reviewOwner,
+          { ...ref, section: 'warnings', maxBytes: noItemRoom },
+          signal(),
+        ),
+      ).rejects.toMatchObject({ code: 'REVIEW_PAGE_TOO_SMALL' });
+      expect(
+        (
+          await h.reviews[method](
+            reviewOwner,
+            { ...ref, section: 'warnings', offset: expected.length },
+            signal(),
+          )
+        ).page,
+      ).toMatchObject({ items: [], nextOffset: null });
+      await expect(
+        h.reviews[method](
+          reviewOwner,
+          { ...ref, section: 'warnings', offset: expected.length + 1 },
+          signal(),
+        ),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      await expect(
+        h.reviews[method](
+          reviewOwner,
+          { ...ref, section: 'warnings', maxBytes: 2_000 },
+          signal(),
+        ),
+      ).rejects.toMatchObject({ code: 'REVIEW_PAGE_TOO_SMALL' });
+    }
+    const issued = await h.reviews.nextBatch(
+      reviewOwner,
+      { ...ref, maxParagraphs: 1 },
+      signal(),
+    );
+    expect(issued.warnings).toEqual(opened.warnings);
+    const { batch, ...batchSummary } = issued;
+    expect(Buffer.byteLength(JSON.stringify(batchSummary))).toBeLessThan(
+      12_000,
+    );
+    expect(Buffer.byteLength(JSON.stringify(batch))).toBeLessThanOrEqual(
+      12_000,
+    );
+    const recorded = await h.reviews.recordAssessment(
+      reviewOwner,
+      {
+        ...ref,
+        assessment: {
+          batchId: issued.batch!.id,
+          revision: ref.revision,
+          attribution: { host: 'offline-warning-fixture', model: 'scripted' },
+          paragraphs: issued.batch!.paragraphs.map(({ id }) => ({
+            paragraphId: id,
+            findings: [],
+          })),
+        },
+      },
+      signal(),
+    );
+    expect(recorded.warnings).toEqual(opened.warnings);
+    expect(Buffer.byteLength(JSON.stringify(recorded))).toBeLessThan(12_000);
+    await expect(
+      h.reviews.report(
+        otherReviewOwner,
+        { ...ref, section: 'warnings' },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'OWNED_REVIEW_NOT_FOUND' });
+    h.get()!.project.activeSnapshotId = randomUUID();
+    await expect(
+      h.reviews.export(reviewOwner, { ...ref, section: 'warnings' }, signal()),
+    ).rejects.toMatchObject({ code: 'OWNED_REVIEW_STALE' });
+  } finally {
+    h.reviews.close();
+  }
+});
 it('reviews original exact UTF-8 sources/root, preserving BOM/CRLF and source beyond the truncated intake excerpt', async () => {
   const sources = {
     ...sourceFiles,
@@ -128,11 +305,12 @@ it('keeps coverage, proposed findings and byte-bounded advancing report/export p
   expect(recorded.unresolved).toBe(recorded.findings);
   expect(recorded.findings).toBeGreaterThan(0);
   const full = await h.reviews.report(
-      reviewOwner,
-      { ...ref, maxBytes: 24000 },
-      signal(),
-    ),
-    all = full.page.items;
+    reviewOwner,
+    { ...ref, maxBytes: 24000 },
+    signal(),
+  );
+  if (full.page.section !== 'findings') throw Error('EXPECTED_FINDING_SECTION');
+  const all = full.page.items;
   expect(all[0]!.finding.status).toBe('proposed');
   expect(all[0]!.context?.claim).toBe(all[0]!.finding.gap.claim);
   const one = structuredClone(full);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, it } from 'vitest';
@@ -11,6 +12,8 @@ import {
   reviewOwner,
   otherReviewOwner,
   sourceReviewAccess,
+  sourceFiles,
+  warningHeavySources,
 } from '../helpers/owned-review.js';
 import type {
   CurrentReviewSnapshot,
@@ -27,8 +30,9 @@ function code(value: Awaited<ReturnType<Client['callTool']>>) {
   return JSON.parse((value.content as { text: string }[])[0]!.text)
     .code as string;
 }
-async function harness() {
-  let access: CurrentReviewSnapshot | undefined = await sourceReviewAccess(),
+async function harness(sources: Record<string, string> = sourceFiles) {
+  let access: CurrentReviewSnapshot | undefined =
+      await sourceReviewAccess(sources),
     actor = reviewOwner,
     unauthorized = false;
   const scopes: string[] = [];
@@ -177,7 +181,7 @@ it('runs the five hosted source-review tools over the real SDK without exposing 
       }),
     );
     expect(exported).toMatchObject({
-      schemaVersion: 'rai-owned-review-export@1',
+      schemaVersion: 'rai-owned-review-export@2',
       status: 'unreviewed-proposal',
     });
     expect(
@@ -186,6 +190,108 @@ it('runs the five hosted source-review tools over the real SDK without exposing 
     ).toEqual([{ type: 'oauth2', scopes: ['rai:read'] }]);
     expect(h.scopes).toContain('rai:write');
     expect(h.scopes).toContain('rai:read');
+  } finally {
+    await h.close();
+  }
+});
+it('serves complete warning pages from a warning-heavy source ZIP through the hosted SDK contract', async () => {
+  const h = await harness(warningHeavySources());
+  type Warning = { origin: 'parser' | 'intake' | 'review'; message: string };
+  type Page = {
+    schemaVersion: string;
+    warnings: { count: number; sha256: string };
+    page: {
+      section: string;
+      offset: number;
+      total: number;
+      nextOffset: number | null;
+      items: Warning[];
+    };
+  };
+  try {
+    const opened = result<{
+      reviewId: string;
+      revision: string;
+      warnings: { count: number; sha256: string };
+    }>(
+      await h.client.callTool({
+        name: 'rai_project_review_open',
+        arguments: h.ref,
+      }),
+    );
+    const ref = { reviewId: opened.reviewId, revision: opened.revision };
+    expect(
+      h.tools.find((tool) => tool.name === 'rai_project_review_report')
+        ?._meta?.['rai/surface'],
+    ).toBe('owned-source-review@2');
+    expect(
+      result<Page>(
+        await h.client.callTool({
+          name: 'rai_project_review_report',
+          arguments: ref,
+        }),
+      ).page,
+    ).toMatchObject({ section: 'findings', items: [], nextOffset: null });
+    const warnings: Warning[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page: Page = result<Page>(
+        await h.client.callTool({
+          name: 'rai_project_review_report',
+          arguments: { ...ref, section: 'warnings', offset, maxBytes: 6_000 },
+        }),
+      );
+      expect(page.schemaVersion).toBe('rai-owned-review-report@2');
+      expect(page.page.section).toBe('warnings');
+      expect(page.page.total).toBe(opened.warnings.count);
+      expect(page.warnings.sha256).toBe(opened.warnings.sha256);
+      expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThanOrEqual(
+        6_000,
+      );
+      expect(page.page.items.length).toBeGreaterThan(0);
+      if (page.page.nextOffset !== null)
+        expect(page.page.nextOffset).toBeGreaterThan(offset);
+      warnings.push(...page.page.items);
+      offset = page.page.nextOffset;
+    }
+    expect(warnings.length).toBe(opened.warnings.count);
+    expect(
+      createHash('sha256').update(JSON.stringify(warnings)).digest('hex'),
+    ).toBe(opened.warnings.sha256);
+    expect(
+      warnings.some(
+        (warning) =>
+          warning.origin === 'review' && warning.message.length > 240,
+      ),
+    ).toBe(true);
+    const exported = result<Page>(
+      await h.client.callTool({
+        name: 'rai_project_review_export',
+        arguments: { ...ref, section: 'warnings', maxBytes: 6_000 },
+      }),
+    );
+    expect(exported.schemaVersion).toBe('rai-owned-review-export@2');
+    expect(exported.warnings.sha256).toBe(opened.warnings.sha256);
+    expect(exported.page.items).toEqual(
+      warnings.slice(0, exported.page.items.length),
+    );
+    expect(
+      code(
+        await h.client.callTool({
+          name: 'rai_project_review_export',
+          arguments: { ...ref, section: 'warnings', maxBytes: 2_000 },
+        }),
+      ),
+    ).toBe('REVIEW_PAGE_TOO_SMALL');
+    h.actor(otherReviewOwner);
+    expect(
+      code(
+        await h.client.callTool({
+          name: 'rai_project_review_report',
+          arguments: { ...ref, section: 'warnings' },
+        }),
+      ),
+    ).toBe('OWNED_REVIEW_NOT_FOUND');
   } finally {
     await h.close();
   }

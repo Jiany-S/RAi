@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { actorSchema } from '../domain/context.js';
 import type { Actor } from '../domain/context.js';
 import { untilStopped } from '../references/audit/scan.js';
@@ -61,6 +62,17 @@ interface Entry {
 }
 const bytes = (value: unknown) =>
   Buffer.byteLength(JSON.stringify(value), 'utf8');
+const descriptor = (values: readonly unknown[]) => ({
+  count: values.length,
+  sha256: createHash('sha256')
+    .update(JSON.stringify(values), 'utf8')
+    .digest('hex'),
+});
+type WarningOrigin = 'parser' | 'intake' | 'review';
+interface WarningItem {
+  origin: WarningOrigin;
+  message: string;
+}
 const limits = {
   global: 8,
   perOwner: 4,
@@ -157,6 +169,24 @@ export class OwnedReviewSessions {
           );
     }
   }
+  #source(entry: Entry) {
+    const { parserLimitations, intakeLimitations, ...binding } = entry.binding;
+    return {
+      ...structuredClone(binding),
+      parserLimitations: descriptor(parserLimitations),
+      intakeLimitations: descriptor(intakeLimitations),
+    };
+  }
+  #warnings(entry: Entry, report: CoreReport): WarningItem[] {
+    const records: [WarningOrigin, string[]][] = [
+      ['parser', entry.binding.parserLimitations],
+      ['intake', entry.binding.intakeLimitations],
+      ['review', report.limitations],
+    ];
+    return records.flatMap(([origin, messages]) =>
+      messages.map((message) => ({ origin, message })),
+    );
+  }
   #summary(entry: Entry, report: CoreReport) {
     if (report.sessionId !== entry.id || report.revision !== entry.revision) {
       this.#drop(entry);
@@ -165,7 +195,8 @@ export class OwnedReviewSessions {
     return {
       reviewId: entry.id,
       revision: entry.revision,
-      source: structuredClone(entry.binding),
+      surfaceVersion: 'owned-source-review@2' as const,
+      source: this.#source(entry),
       coverage: report.coverage,
       coverageScope: 'parsed-paragraph-triage' as const,
       findings: report.findings.length,
@@ -183,7 +214,7 @@ export class OwnedReviewSessions {
           maxBatchParagraphs: 10,
           maxBatchBytes: 24000,
         },
-        limitations: [...entry.binding.parserLimitations],
+        limitations: descriptor(entry.binding.parserLimitations),
       },
       capabilities: {
         input: 'source_zip',
@@ -191,7 +222,21 @@ export class OwnedReviewSessions {
         humanDecisions: false,
         sourceEdits: false,
       },
-      limitations: [...limitations, ...report.limitations],
+      limitations: [...limitations],
+      warnings: {
+        ...descriptor(this.#warnings(entry, report)),
+        origins: {
+          parser: descriptor(entry.binding.parserLimitations),
+          intake: descriptor(entry.binding.intakeLimitations),
+          review: descriptor(report.limitations),
+        },
+        access: {
+          section: 'warnings' as const,
+          offset: 0,
+          reportTool: 'rai_project_review_report',
+          exportTool: 'rai_project_review_export',
+        },
+      },
     };
   }
   async open(actor: Actor, raw: unknown, caller: AbortSignal) {
@@ -376,17 +421,15 @@ export class OwnedReviewSessions {
   }
   async nextBatch(actor: Actor, raw: unknown, signal: AbortSignal) {
     const input = parseOwnedReview(ownedReviewBatchInput, raw);
-    return this.#run(actor, input, signal, async (entry) => ({
-      reviewId: entry.id,
-      revision: entry.revision,
-      source: structuredClone(entry.binding),
-      batch: await entry.engine.nextBatch({
-        sessionId: entry.id,
-        revision: entry.revision,
+    return this.#run(actor, input, signal, async (entry) => {
+      const ref = { sessionId: entry.id, revision: entry.revision };
+      const batch = await entry.engine.nextBatch({
+        ...ref,
         maxParagraphs: input.maxParagraphs,
         maxBytes: input.maxBytes,
-      }),
-    }));
+      });
+      return { ...this.#summary(entry, await entry.engine.report(ref)), batch };
+    });
   }
   async recordAssessment(actor: Actor, raw: unknown, signal: AbortSignal) {
     const input = parseOwnedReview(ownedReviewAssessmentInput, raw);
@@ -404,26 +447,52 @@ export class OwnedReviewSessions {
   #page(
     entry: Entry,
     report: CoreReport,
-    input: { offset: number; maxBytes: number },
+    input: {
+      section: 'findings' | 'warnings';
+      offset: number;
+      maxBytes: number;
+    },
     exporting: boolean,
   ) {
-    if (input.offset > report.findings.length)
-      throw new OwnedReviewError('INVALID_INPUT');
     const summary = this.#summary(entry, report);
+    const schemaVersion = exporting
+      ? ('rai-owned-review-export@2' as const)
+      : ('rai-owned-review-report@2' as const);
+    if (input.section === 'warnings')
+      return this.#paginate(
+        summary,
+        this.#warnings(entry, report),
+        input,
+        'warnings',
+        schemaVersion,
+      );
     const items = report.findings.map((finding) => ({
       finding,
       context:
         report.contexts.find((context) => context.claimId === finding.gap.id) ??
         null,
     }));
-    type Item = (typeof items)[number];
+    return this.#paginate(summary, items, input, 'findings', schemaVersion);
+  }
+  #paginate<
+    Summary extends object,
+    Item,
+    Section extends 'findings' | 'warnings',
+  >(
+    summary: Summary,
+    items: Item[],
+    input: { offset: number; maxBytes: number },
+    section: Section,
+    schemaVersion: 'rai-owned-review-report@2' | 'rai-owned-review-export@2',
+  ) {
+    if (input.offset > items.length)
+      throw new OwnedReviewError('INVALID_INPUT');
     const result = {
       ...summary,
-      schemaVersion: exporting
-        ? 'rai-owned-review-export@1'
-        : 'rai-owned-review-report@1',
+      schemaVersion,
       status: 'unreviewed-proposal' as const,
       page: {
+        section,
         offset: input.offset,
         items: [] as Item[],
         total: items.length,

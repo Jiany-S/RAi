@@ -24,7 +24,7 @@ const coreCodes = new Set([
   'unbound-claim',
   'duplicate-finding',
 ]);
-/** Hosted surface v1, intentionally separate from the frozen eight-tool evaluator. */
+/** Hosted surface v2, intentionally separate from the frozen eight-tool evaluator. */
 export function registerOwnedReviewTools(
   server: McpServer,
   options: {
@@ -61,7 +61,7 @@ export function registerOwnedReviewTools(
         },
         _meta: {
           securitySchemes: [{ type: 'oauth2', scopes: [scope] }],
-          'rai/surface': 'owned-source-review@1',
+          'rai/surface': 'owned-source-review@2',
         },
       },
       async (input, extra) => {
@@ -125,7 +125,7 @@ export function registerOwnedReviewTools(
   }
   register(
     'rai_project_review_open',
-    'Start a fresh, process-local paragraph-triage run for the current owned ready/partial source-ZIP snapshot. Reads original source bytes/root. PDF review is unsupported; no model, source verification or human acceptance is performed.',
+    'Start a fresh, process-local paragraph-triage run for the current owned ready/partial source-ZIP snapshot. Reads original source bytes/root. Warning counts/hashes link to complete report/export section=warnings pages. PDF review is unsupported; no model, source verification or human acceptance is performed.',
     'rai:write',
     ownedReviewOpenInput,
     (actor, input, signal) => options.reviews.open(actor, input, signal),
@@ -147,14 +147,14 @@ export function registerOwnedReviewTools(
   );
   register(
     'rai_project_review_report',
-    'Read a byte-bounded finding/context page from a current owned review. Follow advancing nextOffset; increase maxBytes on REVIEW_PAGE_TOO_SMALL. Coverage and unresolved findings are separate.',
+    'Read a byte-bounded page from a current owned review. section=findings (default) preserves whole findings/context; section=warnings returns complete origin/message warnings. Follow nextOffset within the same section; compare warning count/hash across pages. Increase maxBytes on REVIEW_PAGE_TOO_SMALL. Coverage and unresolved findings are separate.',
     'rai:read',
     ownedReviewPageInput,
     (actor, input, signal) => options.reviews.report(actor, input, signal),
   );
   register(
     'rai_project_review_export',
-    'Export a bounded unreviewed report page plus immutable source binding. Follow nextOffset to collect the full report. Nothing is saved durably or applied; restarted/expired runs require fresh review.',
+    'Export a bounded unreviewed report page plus source binding and warning manifest. Collect both section=findings and section=warnings, following nextOffset per section and matching warning counts/hashes. Nothing is saved durably or applied; restarted/expired runs require fresh review.',
     'rai:read',
     ownedReviewPageInput,
     (actor, input, signal) => options.reviews.export(actor, input, signal),

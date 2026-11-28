@@ -207,6 +207,20 @@ preserves BOM/CRLF, and the literal root must match intake's root. PDF is explic
 the exact full review text. Macro/include/paragraph omissions remain explicit. Coverage is paragraph
 triage, not cited-source verification, literature completeness or researcher acceptance.
 
+The unreleased hosted surface is `owned-source-review@2`. Open, next-batch and assessment summaries
+carry compact warning counts/hashes instead of repeating full source/parser/review limitation arrays;
+fixed product limitations remain visible. Reports/exports default to whole finding/context pages.
+Request `section:"warnings"` on either tool to retrieve every complete `{origin,message}` warning,
+in parser/intake/review order, using an independent advancing offset. Counts include entries from
+each origin, even if text repeats across origins. Each origin hash covers its ordered string array;
+the combined hash covers the ordered warning-record array, using UTF-8 JSON serialization. The
+warning manifest and access locator are present even when there are no findings. Collect both
+sections with matching source/revision and warning manifests to assemble an export. Warning strings
+are never cut to fit; a page with no room for one whole item fails explicitly. The accepted 40-file,
+231-character-path regression exercises more than 24 KB of review warnings without making summaries
+or empty reports unusable. Finding/paragraph text, original-source representation `@1`, owner/hash
+fencing, operation/session limits and the frozen eight evaluator tools are unchanged.
+
 Before and after every operation, database ownership/live/current-head/raw/derived binding is checked.
 A change during work blocks output and disposes the engine; renaming alone does not change source.
 Foreign/missing/expired/restarted runs fail closed. Eight global/four per-owner runs include pending

@@ -38,6 +38,12 @@ do not disclose existence. Capacity reservations precede asynchronous loading. S
 is limited to same-owner/project entries present before its metadata preflight, preventing a delayed
 old-head response from evicting a newer admitted run. Idle expiry/restart has no implicit durable
 rehydration. Pages bound output without cutting claims/context.
+Long source paths can inflate parser warning metadata beyond a report budget. Hosted surface `@2`
+uses count/hash descriptors in repeated summaries and an explicit warning-page locator; complete
+origin/message records remain available through the same authenticated, source-fenced report/export
+tools. Counts preserve entries across origins. Pages either advance with whole strings or return an
+explicit size error. Warning hashes bind ordered content, not semantic validity or approval; fixed
+product limitations stay visible. Export requires collecting both sections with matching manifests.
 
 The hosted adapter exposes only paragraph triage. It has no local `decide`, `edit` or `applyAccepted`
 capability and mounts no anonymous operator panel. Project import, host assessment, complete paragraph

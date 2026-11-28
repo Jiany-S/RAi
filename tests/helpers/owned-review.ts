@@ -14,6 +14,29 @@ export const sourceFiles = {
   'references.bib':
     '@article{known, title={Known reference}, author={Researcher, A}, year={2024}}\r\n',
 };
+/** Accepted boundary fixture: forty long paths with complete parser warnings. */
+export function warningHeavySources(): Record<string, string> {
+  const root = 'r'.repeat(223) + 'main.tex';
+  const children = Array.from(
+    { length: 39 },
+    (_, index) => String(index).padStart(2, '0') + 'x'.repeat(225) + '.tex',
+  );
+  const warnings =
+    '\n\\input{missing}\n\\bibliography{missing}\n\\input{\\dynamic}\n';
+  return {
+    [root]:
+      '\\documentclass{article}\n\\begin{document}\nRoot claim.\n' +
+      children.map((path) => '\\input{' + path + '}').join('\n') +
+      warnings +
+      '\\end{document}',
+    ...Object.fromEntries(
+      children.map((path) => [
+        path,
+        'A source claim needs attribution.\n' + warnings,
+      ]),
+    ),
+  };
+}
 /** Ordinary stored ZIP entries; a fixture producer, not a source parser. */
 export function sourceZip(
   sources: Record<string, string | Uint8Array>,

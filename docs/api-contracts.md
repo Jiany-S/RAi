@@ -214,18 +214,18 @@ the adapter made no retry, not that a future connector made no retries.
 Existing DecisionStrategy, EvaluationCase/Result, MetricResult, MetricsRecorder and ReadinessProbe
 remain available; synthetic evaluation is unrelated to claims of task performance.
 
-## Owned source review surface v1
+## Owned source review surface v2
 
-Five hosted tools use `_meta['rai/surface'] = "owned-source-review@1"`; the local/evaluation eight-tool
+Five hosted tools use `_meta['rai/surface'] = "owned-source-review@2"`; the local/evaluation eight-tool
 server is unchanged. Inputs are strict: no caller owner selector, substitute draft, approval or edit.
 
-| Tool                                   | Scope       | Arguments and result                                                                                                                                 |
-| -------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rai_project_review_open`              | `rai:write` | Owned `projectId`, current `snapshotId`; fresh source-ZIP run, `reviewId`, `revision`, source binding, paragraph coverage and limits                 |
-| `rai_project_review_next_batch`        | `rai:write` | Run reference; `maxParagraphs` 1–10/default 4, `maxBytes` 1–24,000/default 12,000; exact outstanding batch or `null`                                 |
-| `rai_project_review_record_assessment` | `rai:write` | Run reference plus shared batch `assessment`; every issued paragraph exactly once, including explicit empty findings; coverage and unresolved counts |
-| `rai_project_review_report`            | `rai:read`  | Run reference, `offset` default 0, result `maxBytes` 2,000–24,000/default 12,000; whole finding/context items and advancing `nextOffset` or `null`   |
-| `rai_project_review_export`            | `rai:read`  | Same paging; `rai-owned-review-export@1` unreviewed report page/manifest, never a full-source dump or saved/accepted report                          |
+| Tool                                   | Scope       | Arguments and result                                                                                                                                                       |
+| -------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rai_project_review_open`              | `rai:write` | Owned `projectId`, current `snapshotId`; fresh source-ZIP run, `reviewId`, `revision`, source binding, paragraph coverage and limits                                       |
+| `rai_project_review_next_batch`        | `rai:write` | Run reference; `maxParagraphs` 1–10/default 4, `maxBytes` 1–24,000/default 12,000; exact outstanding batch or `null`                                                       |
+| `rai_project_review_record_assessment` | `rai:write` | Run reference plus shared batch `assessment`; every issued paragraph exactly once, including explicit empty findings; coverage and unresolved counts                       |
+| `rai_project_review_report`            | `rai:read`  | Run reference, `section` findings/default or warnings, `offset` default 0, result `maxBytes` 2,000–24,000/default 12,000; whole items and advancing `nextOffset` or `null` |
+| `rai_project_review_export`            | `rai:read`  | Same section paging; `rai-owned-review-export@2` unreviewed report page/manifest, never a full-source dump or saved/accepted report                                        |
 
 A run reference is `{reviewId, revision}`. Success is `{status:"ok",result:{...}}` in structured
 content and equivalent JSON text. Failures use `isError` and static JSON text `{status:"error",code}`
@@ -235,6 +235,31 @@ schema failures remain SDK rejections. Errors contain no raw source or upstream 
 `source.rawHash` binds the private archive; `source.extractionDerivedHash` binds stored intake text.
 `reviewRepresentation.id = "original-source-zip@1"` separately names the exact UTF-8 file/root source
 hash, parser limits and warnings. Intake's excerpt may be truncated while original source is retained.
+Every summary has `surfaceVersion:"owned-source-review@2"`. Repeated source `parserLimitations` and
+`intakeLimitations`, and representation `limitations`, are `{count,sha256}` descriptors instead of
+full arrays. Fixed product limitations remain visible in the top-level `limitations` array. The
+`warnings` manifest identifies the complete warning records with `{count,sha256}`, descriptors per
+origin, and an explicit report/export `section:"warnings",offset:0` locator. Counts are entries,
+not unique messages across origins. Descriptor SHA-256 hashes the UTF-8 `JSON.stringify` array in
+its emitted order: strings for each origin, `{origin,message}` records for the combined manifest.
+
+Report pages have `schemaVersion:"rai-owned-review-report@2"`; exports use the corresponding export
+version. `page.section` identifies the cursor's section. Default `findings` items remain
+`{finding,context}`. `warnings` items preserve each complete string as `{origin,message}` in parser,
+intake, then review order. Parser entries are the original-source parser limitation codes; intake
+entries are stored extraction limitations; review entries are the shared core's full limitation
+strings, including file paths. Equal messages from different origins remain separate entries. No
+warning string is truncated or silently discarded. Each page has at most ten whole items. Follow
+`nextOffset` in that same section; `offset === total` returns a terminal empty page, and offsets
+past the total are invalid. An item that cannot fit produces `REVIEW_PAGE_TOO_SMALL`, never an empty
+success with a repeating cursor. `maxBytes` bounds the result object, not the duplicated MCP envelope.
+The batch tool's `maxBytes` continues to bound the exact batch separately from its compact summary.
+
+Exports include the warning manifest even with no findings. Collect both sections to assemble a
+complete export, and compare source/revision and warning counts/hashes across pages. If run-state
+limitations change between requests, restart collection against the new manifest; no multi-page
+transaction or durable saved report is implied. The original-source representation stays `@1`:
+the unreleased hosted response/paging contract changed, not the inspected source or evaluator tools.
 `coverageScope:"parsed-paragraph-triage"`, `sourceVerification:"not-wired"`, `humanDecisions:false`
 and `sourceEdits:false` separate those capabilities. Whole claims and core-provided bounded context
 remain together; a page too small for an item returns `REVIEW_PAGE_TOO_SMALL`, never truncation or a

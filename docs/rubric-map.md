@@ -10,6 +10,10 @@ intact. The hosted five-tool surface is separate from the frozen
 eight-tool evaluator. No model, human acceptance, durable report, PDF conversion or anonymous panel is
 added. Sources, host judgments and login ports are declared fixtures; these checks establish software
 engineering/security behavior, not semantic quality, actual ChatGPT acceptance or researcher feedback.
+The warning-heavy accepted-ZIP regression and actual SDK checks cover bounded `@2` summaries,
+complete warning pagination, origin/count/hash preservation, zero-finding exports and nonadvancing
+page refusal. This is reliability evidence; compact metadata does not erase parser omissions or
+establish source support, researcher acceptance or evaluation quality.
 
 ## Current citation-review submission
 
