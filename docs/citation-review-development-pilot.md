@@ -161,3 +161,10 @@ main comparison should isolate cases, keep siblings/families in one split, count
 freeze prompts before new data, and add adjudicated own-result/continuing-attribution/valid-synthesis
 and unavailable-source controls. Three papers and controlled distortions cannot establish broad
 utility, natural missing-citation recall, plugin benefit or general superiority over normal GPT.
+
+## Post-run observation
+
+The first two ChatGPT responses have now been collected under the frozen protocol. See the
+[recorded development result](citation-review-development-results.md): generic label agreement was
+10/12 and RAi agreement was 7/12; both flagged 6/6 constructed errors. Semantic rationale adjudication
+remains pending. This observation does not change the frozen prompts, labels or scoring rules.
