@@ -21,7 +21,9 @@ did not report a gap.
 4. `recordAssessment` validates a host-reported label and exact claim/evidence
    quotes against the prepared record already held by the queue. It cannot
    record approval, preview edits, or modify either source. A label is a semantic
-   proposal and the quote checks only establish literal provenance.
+   proposal and the quote checks only establish literal provenance. The first
+   validated judgment for a prepared pair is retained. Another assessment of
+   that pair returns `assessment-already-recorded` and leaves it unchanged.
 
 Authorized evidence can include a selected text span from a supplied page or
 section. The receipt records the canonical DOI or exact versioned arXiv ID,
@@ -48,9 +50,12 @@ lists its work-level DataCite DOI. The bounded arXiv API probe returned the vers
 and abstract with an empty DOI field, while Crossref returned no record for that
 DataCite DOI. These are identity/access observations without a support judgment.
 
-Coverage reports located, queued, attempted, inspected, unavailable, and
-unchecked occurrences separately from bound and assessed claim pairs. These
-counts do not modify gap review coverage and do not certify that the host has
+Coverage reports located, queued, attempted, inspected, and unavailable
+occurrences separately from bound and assessed claim pairs. Unchecked counts
+only queued citations with usable paragraph context and no inspection attempt.
+Queued citations without context stay visible with a null paragraph ID and
+their own count. Occurrences beyond the queue limit are counted as unqueued.
+These counts do not modify gap review coverage or certify that the host
 identified every claim associated with an occurrence.
 
 ## Original-source follow-up
