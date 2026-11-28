@@ -38,6 +38,16 @@ semantic assessment. A missing bibliography key remains a located occurrence
 with unavailable evidence. None of these paths implies contradiction or
 fabrication.
 
+For a pinned arXiv citation, an arXiv-issued DataCite DOI can corroborate the work
+alias when it exactly corresponds to the arXiv record's base ID. The resolver
+must still return the cited revision, and text for a selected passage must use
+that exact versioned arXiv ID. Arbitrary or mismatched DOIs remain unresolved.
+[arXiv's DOI documentation](https://github.com/arXiv/arxiv-docs/blob/develop/source/help/prep.md#doi)
+explains the alias. The public v7 record for [Attention Is All You Need](https://arxiv.org/abs/1706.03762v7)
+lists its work-level DataCite DOI. The bounded arXiv API probe returned the version
+and abstract with an empty DOI field, while Crossref returned no record for that
+DataCite DOI. These are identity/access observations without a support judgment.
+
 Coverage reports located, queued, attempted, inspected, unavailable, and
 unchecked occurrences separately from bound and assessed claim pairs. These
 counts do not modify gap review coverage and do not certify that the host has

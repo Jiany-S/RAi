@@ -190,22 +190,29 @@ export function workIdentifiers(value: WorkIdentity) {
 
 function requestedIdentityMatches(
   requested: WorkIdentity,
-  observed: WorkIdentity,
+  observed: ResolvedRecord,
 ) {
-  if (
-    requested.doi &&
-    (!observed.doi ||
-      normalizeDoi(requested.doi) !== normalizeDoi(observed.doi))
-  )
-    return false;
   const wanted = arxivIdentity(requested),
     found = arxivIdentity(observed);
   if (wanted?.invalid || found?.invalid) return false;
-  return (
-    !wanted ||
-    (!!found &&
-      wanted.base === found.base &&
-      (wanted.version === null || wanted.version === found.version))
+  if (
+    wanted &&
+    (!found ||
+      wanted.base !== found.base ||
+      (wanted.version !== null && wanted.version !== found.version))
+  )
+    return false;
+  if (!requested.doi) return true;
+  const doi = normalizeDoi(requested.doi);
+  if (observed.doi) return normalizeDoi(observed.doi) === doi;
+  // An arXiv-issued registration DOI is a work alias. The Atom record can
+  // omit it. Only the exact pinned arXiv revision above can supply its text.
+  return !!(
+    observed.source === 'arxiv' &&
+    wanted &&
+    found &&
+    wanted.version !== null &&
+    doi === '10.48550/arxiv.' + found.base
   );
 }
 

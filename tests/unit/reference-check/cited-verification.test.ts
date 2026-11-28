@@ -139,6 +139,63 @@ it('never substitutes a different arXiv version for the explicitly cited version
   });
 });
 
+it('recognizes a matching arXiv registration DOI as a work alias only', async () => {
+  const arxiv: ArxivRecord = {
+    ...record,
+    doi: null,
+    arxivId: '2501.12345',
+    source: 'arxiv',
+    sourceUrl: 'https://arxiv.org/abs/2501.12345v1',
+    version: 1,
+    publishedAt: '2025-01-01T00:00:00Z',
+    updatedAt: '2025-01-01T00:00:00Z',
+    journalRef: null,
+    primaryCategory: 'cs.CL',
+    versions: [],
+    versionHistoryComplete: false,
+    abstract: passage,
+  };
+  const { resolution } = fixture(arxiv);
+  const cases = [
+    ['10.48550/arXiv.2501.12345', 'v1', 'verified'],
+    ['10.48550/arXiv.2501.12346', 'v1', 'unverified'],
+    ['10.48550/arXiv.2501.12345', 'v2', 'unverified'],
+    ['10.1234/other', 'v1', 'unverified'],
+  ] as const;
+  for (const [doi, citedVersion, identity] of cases) {
+    const queue = createCitedVerification(
+      {
+        sources: {
+          ...draft.sources,
+          'refs.bib':
+            '@misc{trial,title={Synthetic latency study},author={Lee, Sam},year={2025},eprint={2501.12345' +
+            citedVersion +
+            '},archivePrefix={arXiv},doi={' +
+            doi +
+            '}}',
+        },
+      },
+      {
+        reviewId: 'work-alias-check',
+        resolution: {
+          ...resolution,
+          resolvers: { arxiv: resolution.resolvers.crossref },
+        },
+      },
+    );
+    expect(await queue.inspect(bind(queue, 0, correct), signal)).toMatchObject({
+      ok: true,
+      value: {
+        evidence: {
+          identity,
+          support: 'not-assessed',
+          scope: identity === 'verified' ? 'abstract-only' : 'none',
+        },
+      },
+    });
+  }
+});
+
 it('checks cited claims independently of gaps and reuses identity lookup across two different judgments', async () => {
   const { resolution, queryCount } = fixture();
   const queue = createCitedVerification(draft, {
