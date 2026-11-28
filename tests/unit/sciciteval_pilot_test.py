@@ -181,6 +181,24 @@ class ScoringTests(unittest.TestCase):
             self.assertEqual(report["overall"]["labelOnlyAgreement"]["numerator"], 0)
             self.assertEqual(report["diagnostics"]["jsonParseErrors"], 1)
 
+    def test_non_json_numeric_constants_in_any_field_reject_the_entire_response(self):
+        for constant in ("NaN", "Infinity", "-Infinity"):
+            for placement in ("reason", "extra"):
+                with self.subTest(constant=constant, placement=placement):
+                    text = json.dumps(self.response)
+                    if placement == "reason":
+                        text = text.replace('"PRIVATE_RATIONALE_TEXT"', constant, 1)
+                    else:
+                        text = text[:-1] + ', "extra": ' + constant + '}'
+                    report = scorer.score_condition(text.encode(), self.inputs, self.gold)
+                    self.assertEqual(report["overall"]["unassessed"], 8)
+                    self.assertEqual(report["overall"]["FN"], 4)
+                    self.assertEqual(report["overall"]["labelOnlyAgreement"]["numerator"], 0)
+                    self.assertEqual(report["diagnostics"]["jsonParseErrors"], 1)
+        valid = copy.deepcopy(self.response)
+        valid["assessments"][0]["reason"] = "NaN, Infinity and -Infinity inside a JSON string are data."
+        self.assertTrue(self.score(valid)["strictResponseSchemaValid"])
+
     def test_false_alarms_unknown_ids_and_aggregate_privacy_are_explicit(self):
         changed = copy.deepcopy(self.response)
         correct_id = next(row["id"] for row in self.gold if row["label"] == "Correct")

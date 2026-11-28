@@ -122,9 +122,16 @@ never repairs output and emits aggregate counts/hashes only under ignored `resul
 python scripts/score-sciciteval-pilot.py --generic results/sciciteval-development-pilot-v2/responses/generic-first.txt --rai results/sciciteval-development-pilot-v2/responses/rai-first.txt
 ```
 
-The default report is `evaluator/paired-score.json`; a differing report cannot overwrite it.
+The original scorer wrote `evaluator/paired-score.json`; a differing report cannot overwrite it.
+The post-review `sciciteval-passage-score@2` writes `evaluator/paired-score-v2.json` separately.
 An explicit `--output` must remain inside `results/` and cannot overwrite either response file.
-This scorer is frozen before answers are seen. Exact response-byte hashes and the LF-canonical
+The initial scorer at `9118dfb` was frozen before answers were seen. After the first run, review found
+that Python's default decoder accepted bare `NaN`/`Infinity`/`-Infinity`. Version 2 adds a strict
+response decoder that rejects these tokens through the whole-condition parse-error path. This is
+an explicitly post-inference implementation correction to the existing malformed-JSON rule, not a
+new pre-inference freeze. The original aggregate is retained; all condition metrics and raw-response
+hashes are identical under version 2. The preparer, packet, prompts, gold and manifest are unchanged.
+Exact response-byte hashes and the LF-canonical
 scorer hash accompany the aggregate. No citation context, passage, rationale or individual case IDs
 are emitted. Human unsupported-rationale adjudication remains **PENDING**, with a null count.
 

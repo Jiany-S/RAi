@@ -9,7 +9,7 @@ import sys
 SPEC = importlib.util.spec_from_file_location("pilot_preparation", Path(__file__).with_name("prepare-sciciteval-pilot.py"))
 pilot = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(pilot)
-VERSION = "sciciteval-passage-score@1"
+VERSION = "sciciteval-passage-score@2"
 FROZEN_MANIFEST_SHA256 = "0d7ff0533c454ce2680c0c0d48207252b3078f879383b708f9b35abe803ee20d"
 FIELDS = {"id", "verdict", "claimQuote", "evidenceQuote", "reason"}
 
@@ -63,6 +63,19 @@ def ratio(numerator, denominator):
     return {"numerator": numerator, "denominator": denominator, "value": numerator / denominator if denominator else None}
 
 
+def response_json(raw):
+    # Keep the frozen packet preparer unchanged; responses need a strict JSON decoder.
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            pilot.require(key not in result, "DUPLICATE_JSON_KEY")
+            result[key] = value
+        return result
+    def reject_constant(_value):
+        raise pilot.PreparationError("NON_JSON_NUMERIC_CONSTANT")
+    return json.loads(raw.decode("utf-8", errors="strict"), object_pairs_hook=unique, parse_constant=reject_constant)
+
+
 def summarize(records):
     # Internal records contain only booleans/labels, never source/response text.
     correct = sum(row["gold"] == "Correct" for row in records)
@@ -89,7 +102,7 @@ def score_condition(raw, inputs, gold):
                    "duplicateExpectedIds": 0, "missingExpectedIds": 0, "invalidVerdictCases": 0}
     rows, wrapper_valid = [], False
     try:
-        value = pilot.parse_json(raw.decode("utf-8", errors="strict"))
+        value = response_json(raw)
         if type(value) is dict and type(value.get("assessments")) is list:
             rows = value["assessments"]
             wrapper_valid = set(value) == {"assessments"}
@@ -144,7 +157,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--generic", type=Path, required=True)
     parser.add_argument("--rai", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=pilot.OUT / "evaluator/paired-score.json")
+    parser.add_argument("--output", type=Path, default=pilot.OUT / "evaluator/paired-score-v2.json")
     args = parser.parse_args()
     output = args.output.resolve()
     pilot.require(output.is_relative_to((pilot.ROOT / "results").resolve()), "SCORING_OUTPUT_MUST_BE_IGNORED_RESULTS")

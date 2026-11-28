@@ -44,16 +44,23 @@ was a preformatted/code block. Their UTF-8 file hashes match the browser-capture
 No JSON substring extraction, fence stripping, quote repair or selection of a later answer occurred.
 Raw answers, chat URLs and capture metadata stay in ignored results, outside Git.
 
-| Frozen/captured artifact | SHA-256                                                            |
-| ------------------------ | ------------------------------------------------------------------ |
-| Input packet             | `2d56024cfa5d39219df21763a33a9a8c789a09d77952263bc38b65d69b964a8a` |
-| V2 preparation manifest  | `0d7ff0533c454ce2680c0c0d48207252b3078f879383b708f9b35abe803ee20d` |
-| Generic first reply      | `e439101b571f52d97c96669e9a9a304a6d5c6da6be5558d046caf8a9326664ae` |
-| RAi first reply          | `e60b1ffe5653ad0398016fef9b3422debe2f811f4b55bf9ce1720f1f2c88f430` |
-| Paired aggregate         | `1ee0c87212c1fd8be7370a17116ef15f483988bbb3bf8dd27a561099d0d15259` |
+| Frozen/captured artifact          | SHA-256                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
+| Input packet                      | `2d56024cfa5d39219df21763a33a9a8c789a09d77952263bc38b65d69b964a8a` |
+| V2 preparation manifest           | `0d7ff0533c454ce2680c0c0d48207252b3078f879383b708f9b35abe803ee20d` |
+| Generic first reply               | `e439101b571f52d97c96669e9a9a304a6d5c6da6be5558d046caf8a9326664ae` |
+| RAi first reply                   | `e60b1ffe5653ad0398016fef9b3422debe2f811f4b55bf9ce1720f1f2c88f430` |
+| Original paired aggregate (@1)    | `1ee0c87212c1fd8be7370a17116ef15f483988bbb3bf8dd27a561099d0d15259` |
+| Post-review paired aggregate (@2) | `356be1b0e34fba6a066ef3fc56af91f6ce4fc2494ee39d8da7bf7b619d68c6da` |
 
-The unchanged scorer reproduces the aggregate from the two first-response files with the command
-in the protocol. The source dataset is [SciCiteVal](https://aclanthology.org/2026.lrec-1.125/),
+Review after inference found that the initial Python decoder accepted bare non-JSON numeric tokens.
+Scorer `@2` rejects `NaN`, `Infinity` and `-Infinity`, including in extra fields, while preserving
+duplicate-key and strict UTF-8 rejection. It records a new scorer hash and separate aggregate without
+overwriting the original. All condition metrics and raw-response hashes were checked identical;
+neither actual reply contains those invalid tokens. This post-run correction does not alter prompts,
+gold or denominators, and is not represented as having been frozen before inference. The current
+protocol command reproduces the `@2` aggregate. Thirteen synthetic Python tests include the failing
+regression and valid quoted-token controls. The source dataset is [SciCiteVal](https://aclanthology.org/2026.lrec-1.125/),
 with rights and source/version details recorded in the [dataset survey](citation-review-datasets.md).
 This subset contains adapted QASA contexts and controlled distortions, rather than a representative
 sample of naturally wrong citations in complete drafts.

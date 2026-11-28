@@ -2,6 +2,12 @@
 
 ## Citation-review boundaries
 
+Development pilot responses are untrusted bytes. The scorer bounds files, decodes strict UTF-8 and
+rejects duplicate keys and non-JSON numeric constants before awarding any labels. It verifies frozen
+input/gold/prompt hashes and emits only aggregate metadata. A parser correction must preserve original
+answers/scores, record its new version/hash and disclose its timing; it cannot become a retroactive
+pre-inference freeze or researcher adjudication.
+
 The #141 foundation is a local developer integration, not a public multi-user private-draft service.
 MCP receives only selected draft text and bounded host proposals. Source text is untrusted data,
 never instructions or permission. Host/model attribution labels are reported metadata, not identity

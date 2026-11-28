@@ -1,5 +1,15 @@
 # Rubric map
 
+## First passage-support development observation
+
+The [recorded ChatGPT pilot](citation-review-development-results.md) reports generic 10/12 versus
+RAi-guidance 7/12 agreement with dataset labels, including every expected case. Both detected six
+controlled errors; RAi flagged more Correct-labelled cases. This is negative component-development
+evidence, with researcher adjudication pending, not full-plugin or held-out superiority. Thirteen
+synthetic Python checks cover the scorer, including a disclosed post-inference strict-JSON correction;
+the original and corrected aggregates retain identical condition metrics. Exact quotes do not prove
+semantic rationales, and these tests are not discovered by `pnpm verify`.
+
 ## Current citation-review submission
 
 The original six-page course guide was reread November 28. Path A is the selected fit. The live
