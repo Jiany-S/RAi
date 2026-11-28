@@ -90,6 +90,7 @@ export const labelSchema = z
     z.strictObject({
       ...labelFields,
       kind: z.literal('unmarked-removal'),
+      expectedSource: sourceIdentity,
       removedCitation: z.strictObject({
         key: exactText.refine((value) => /\S/u.test(value)),
         text: exactText.refine((value) => /\S/u.test(value)),

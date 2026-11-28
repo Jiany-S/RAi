@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   caseLabelsSchema,
   caseSchema,
+  labelSchema,
   splitManifestSchema,
 } from '../../evals/benchmarks/citation-review/schema.js';
 import {
@@ -17,21 +18,21 @@ const fixture = (name: string) =>
   readFileSync(new URL(`../../${prefix}${name}`, import.meta.url));
 const json = (name: string): unknown =>
   JSON.parse(fixture(name).toString('utf8'));
-const reviewCase = caseSchema.parse(json('case.json'));
-const labels = caseLabelsSchema.parse(json('labels.json'));
-const labelPath = prefix + 'labels.json';
+const reviewCase = caseSchema.parse(json('inputs/case.json'));
+const labels = caseLabelsSchema.parse(json('gold/labels.json'));
+const labelPath = prefix + 'gold/labels.json';
 const labelFiles = new Map([[labelPath, labels]]);
 const manifest = splitManifestSchema.parse(json('manifest.json'));
 const visibleFiles = new Map([
-  [reviewCase.draft.path, fixture('draft.tex')],
-  [prefix + 'references.bib', fixture('references.bib')],
+  [reviewCase.draft.path, fixture('inputs/draft.tex')],
+  [prefix + 'inputs/references.bib', fixture('inputs/references.bib')],
 ]);
-const draft = fixture('draft.tex').toString('utf8');
+const draft = fixture('inputs/draft.tex').toString('utf8');
 const draftText = new Map([[reviewCase.draft.path, draft]]);
 const evaluatorFiles = new Map([
   ...visibleFiles,
-  [prefix + 'case.json', fixture('case.json')],
-  [labelPath, fixture('labels.json')],
+  [prefix + 'inputs/case.json', fixture('inputs/case.json')],
+  [labelPath, fixture('gold/labels.json')],
 ]);
 
 describe('citation-review case contracts', () => {
@@ -84,6 +85,21 @@ describe('citation-review case contracts', () => {
     expect(
       splitManifestSchema.safeParse({ ...manifest, extra: true }).success,
     ).toBe(false);
+  });
+
+  it('requires an expected source identity only for unmarked removals', () => {
+    for (const label of labels.labels) {
+      const { expectedSource, ...withoutSource } = label;
+      if (label.kind === 'unmarked-removal') {
+        expect(expectedSource).toEqual({
+          kind: 'doi',
+          doi: '10.0000/synthetic-strips.1999',
+        });
+        expect(labelSchema.safeParse(withoutSource).success).toBe(false);
+      } else {
+        expect(labelSchema.safeParse(withoutSource).success).toBe(true);
+      }
+    }
   });
 
   it('keeps PDF and TeX variants of the same family in one split', () => {
@@ -145,11 +161,42 @@ describe('citation-review case contracts', () => {
     expect(() =>
       validateCaseInputs(
         reviewCase,
-        new Map([...visibleFiles, [labelPath, fixture('labels.json')]]),
+        new Map([...visibleFiles, [labelPath, fixture('gold/labels.json')]]),
         labelFiles,
       ),
     ).toThrow('GOLD_IN_CASE_INPUT');
   });
+
+  it.each(['gold', 'label-sharing'] as const)(
+    'rejects draft, companion and source files in %s directories',
+    (layout) => {
+      const directory =
+        layout === 'gold' ? 'private/GOLD/nested/' : 'private/annotations/';
+      const labelInventory = new Map([
+        [prefix + 'private/annotations/answers.json', labels],
+      ]);
+      const file = {
+        path: prefix + directory + 'document.tex',
+        sha256: reviewCase.draft.sha256,
+      };
+      const bytes = fixture('inputs/draft.tex');
+      for (const input of [
+        { ...reviewCase, draft: file },
+        { ...reviewCase, companionFiles: [...reviewCase.companionFiles, file] },
+        {
+          ...reviewCase,
+          sourceAccess: [{ source: file, access: 'full-text' }],
+        },
+      ]) {
+        expect(caseSchema.safeParse(input).success).toBe(true);
+        const files = new Map(visibleFiles).set(file.path, bytes);
+        if (input.draft === file) files.delete(reviewCase.draft.path);
+        expect(() => validateCaseInputs(input, files, labelInventory)).toThrow(
+          'GOLD_IN_CASE_INPUT',
+        );
+      }
+    },
+  );
 
   it('rejects removed keys and text in metadata, drafts, bibliography and rendered views', () => {
     const removal = labels.labels.find(
@@ -166,7 +213,7 @@ describe('citation-review case contracts', () => {
     ).toThrow('GOLD_IN_CASE_INPUT');
     for (const [path, leak] of [
       [reviewCase.draft.path, text],
-      [prefix + 'references.bib', key],
+      [prefix + 'inputs/references.bib', key],
     ] as const) {
       const contaminated = new Map(visibleFiles);
       contaminated.set(
@@ -189,7 +236,7 @@ describe('citation-review case contracts', () => {
     expect(() =>
       validateCaseInputs(
         reviewCase,
-        new Map([[reviewCase.draft.path, fixture('draft.tex')]]),
+        new Map([[reviewCase.draft.path, fixture('inputs/draft.tex')]]),
         labelFiles,
       ),
     ).toThrow('CASE_FILE_HASH_MISMATCH');

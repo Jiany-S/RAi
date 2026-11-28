@@ -5,12 +5,12 @@
   "split": "development",
   "format": "tex",
   "draft": {
-    "path": "evals/benchmarks/citation-review/synthetic/draft.tex",
+    "path": "evals/benchmarks/citation-review/synthetic/inputs/draft.tex",
     "sha256": "d6c331854c8dee7a10c7f5f9c0dd11d75b3c22723786c13f41b5698580a978d8"
   },
   "companionFiles": [
     {
-      "path": "evals/benchmarks/citation-review/synthetic/references.bib",
+      "path": "evals/benchmarks/citation-review/synthetic/inputs/references.bib",
       "sha256": "cdc413059dca9939803a4c4820ea9f5671e0cb46582b2f569ec7f13bf597b74a"
     }
   ],

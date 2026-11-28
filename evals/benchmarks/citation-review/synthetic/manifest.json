@@ -6,10 +6,10 @@
     "held-out": []
   },
   "files": {
-    "evals/benchmarks/citation-review/synthetic/draft.tex": "d6c331854c8dee7a10c7f5f9c0dd11d75b3c22723786c13f41b5698580a978d8",
-    "evals/benchmarks/citation-review/synthetic/references.bib": "cdc413059dca9939803a4c4820ea9f5671e0cb46582b2f569ec7f13bf597b74a",
-    "evals/benchmarks/citation-review/synthetic/case.json": "99cd963a14e31db41f4c607283b620b956c12cc9925843c0790c0fe8f8eeb9ea",
-    "evals/benchmarks/citation-review/synthetic/labels.json": "8c08e5a8baea51e8202cdb757c003b3a0937f69da246521637c2dfc914c965a1"
+    "evals/benchmarks/citation-review/synthetic/inputs/draft.tex": "d6c331854c8dee7a10c7f5f9c0dd11d75b3c22723786c13f41b5698580a978d8",
+    "evals/benchmarks/citation-review/synthetic/inputs/references.bib": "cdc413059dca9939803a4c4820ea9f5671e0cb46582b2f569ec7f13bf597b74a",
+    "evals/benchmarks/citation-review/synthetic/inputs/case.json": "8fdf3df31edfbbff55ec78483446f6ac787627ca0f620fe250ddd70a4732c0cc",
+    "evals/benchmarks/citation-review/synthetic/gold/labels.json": "1880e193d44cd16484c7e0fc3fc9892ee771872a9674d0e55c2714c8b5a8d43a"
   },
   "frozen": false
 }

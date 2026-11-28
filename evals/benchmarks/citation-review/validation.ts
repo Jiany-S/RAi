@@ -66,14 +66,25 @@ export function validateCaseInputs(
           : [],
       ),
     );
-  const labelPaths = [...labelFiles.keys()].flatMap((file) => [
-    pathText(file),
-    pathText(posix.basename(pathText(file))),
+  const labelPaths = [...labelFiles.keys()].map(pathText);
+  const labelDirectories = new Set(labelPaths.map(posix.dirname));
+  const references = fileReferences(reviewCase.data);
+  for (const { path } of references) {
+    const directory = posix.dirname(pathText(path));
+    if (
+      directory.split('/').includes('gold') ||
+      labelDirectories.has(directory)
+    )
+      throw new Error('GOLD_IN_CASE_INPUT');
+  }
+  const labelPathMarkers = labelPaths.flatMap((file) => [
+    file,
+    posix.basename(file),
   ]);
   function checkText(text: string): void {
     const normalized = pathText(text);
     if (
-      labelPaths.some((path) => normalized.includes(path)) ||
+      labelPathMarkers.some((path) => normalized.includes(path)) ||
       removed.some((value) => text.includes(value))
     )
       throw new Error('GOLD_IN_CASE_INPUT');
@@ -93,7 +104,6 @@ export function validateCaseInputs(
     checkText(Buffer.from(bytes).toString('utf8'));
   }
   for (const text of visibleText) checkText(text);
-  const references = fileReferences(reviewCase.data);
   if (visibleFiles.size !== new Set(references.map(({ path }) => path)).size)
     throw new Error('CASE_FILE_HASH_MISMATCH');
   for (const { path, sha256 } of references) {
