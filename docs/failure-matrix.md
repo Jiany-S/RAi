@@ -23,6 +23,15 @@ executable checks have passed. A safe abstention remains an unresolved research 
 | API evidence too large to show whole                                 | List by size/hash; refuse assessment of unseen text                                                                                        | Readiness `EVIDENCE_NOT_SHOWN` / `VIEW_TOO_LARGE` tests |
 | Pilot response has non-JSON numbers, duplicate keys or invalid UTF-8 | Reject the entire condition as unassessed; keep every expected case in denominators; retain the original score when correcting the parser  | `sciciteval_pilot_test.py` malformed-output regressions |
 
+## Exploratory study controls
+
+The exploratory [prompt/interface study](citation-review-prompt-study.md) fails closed on changed
+prompt/input/tool/source hashes and preserves every planned case when a response/stage is missing,
+malformed, oversized or abstained. Reviewer-only tool inputs reject label fields and cross-case
+requests. Synthetic Python/Node regressions cover these controls; they are not semantic-quality
+or researcher-adjudication evidence. Actual first replies and the original negative pilot stay
+separate from fixtures, gold and later scoring artifacts.
+
 ## Earlier platform matrix
 
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the

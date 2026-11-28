@@ -12,6 +12,12 @@ semantic rationales, and these tests are not discovered by `pnpm verify`.
 
 ## Current citation-review submission
 
+The [exploratory prompt/interface protocol](citation-review-prompt-study.md) separates six frozen
+conditions, source-first/claim-first stages, same-content tool assistance, new paper families and
+all planned failures. Hash/capture/denominator and case-local tool tests establish reproducibility
+controls only. Its actual model outcomes must be recorded separately before any performance claim;
+neither the earlier negative pilot nor a best-looking small validation arm establishes superiority.
+
 The original six-page course guide was reread November 28. Path A is the selected fit. The live
 presentation is December 5 per the team, not the older November 30 reference-checker schedule.
 These rows describe evidence needed for the current product; the validation report records results.

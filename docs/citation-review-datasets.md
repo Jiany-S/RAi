@@ -45,6 +45,21 @@ faithfulness, with original and changed/deleted-document augmentations. It is no
 bibliography benchmark. Dataset terms were not verified; group questions, evidence and augmentations.
 Its immediate language/task fit is lower for RAi.
 
+## CNCV: citation scope, evidence retrieval and severity
+
+[He et al. (2026)](https://arxiv.org/abs/2608.30145) and the
+[author dataset repository](https://github.com/IntelligentBibliometrics/CNCV) add a closer follow-up
+resource for claim normalization and full-source evidence retrieval. The repository documents
+1,154 training, 146 development and 144 test records, with 1,444 linked sentence-segmented cited
+documents. It includes original claims, citation markers, human-normalized claims/evidence and
+accurate/minor/major-error labels. Gold normalization/evidence belong evaluator-side, not in an
+automatic retrieval condition. The paper's Library and Information Science domain limits transfer.
+The repository view did not expose a data license; permissions/redistribution remain unresolved.
+Only metadata/README and the method paper were inspected: no split/corpus labels or text were
+downloaded for this study. It is a future benchmark candidate, not part of the current SciCiteVal
+experiment or an independently established RAi result. Keep all claims sharing cited documents in
+one source-family split and verify the authors' split design before reuse.
+
 Before inference, freeze canonical paper/source IDs, revisions and mutations, split manifests,
 licenses, actual asset hashes, prompts/tools/access, model settings and scoring. Keep gold inaccessible
 to agents. Report unavailability, abstentions, annotation ambiguity and incomplete retrieval honestly.

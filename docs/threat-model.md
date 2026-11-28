@@ -34,6 +34,16 @@ exact item cannot fit; deferred lists stay visibly unshown, with full results re
 The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
 
+## Exploratory study boundary
+
+Exploratory study tools receive only strict reviewer claim/passage records, with case-local search,
+hash-bound exact locators, bounded requests and no network/model access. Synthetic passage IDs and
+lexical cues cannot establish publication identity or semantic support. The data/scoring CLI pins
+the full plan and artifacts, separates evaluator labels from uploaded files and retains every
+planned outcome. Actual UI first replies remain ignored and hash-bound; fixture tests and model
+outputs never become human approval. This is attached-output assistance, not authenticated native
+ChatGPT MCP acceptance. The full run contract is in the [study protocol](citation-review-prompt-study.md).
+
 ## Earlier platform analysis
 
 ## Assets

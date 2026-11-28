@@ -14,14 +14,14 @@ Does a deterministic evidence interface help with the same available source text
 
 Six exact instruction bundles are in `evals/prompts/citation-review-study-v1/`:
 
-| ID | Procedure | Model turns per chat | Tool assistance |
-| --- | --- | --- | --- |
-| generic | Competent generic reviewer | 1 | None |
-| minimal | Short decisive-proposition decision rule | 1 | None |
-| evidence_first | Evidence-only fact inventory, then original claim/passage comparison | 2 | None |
-| normalized | Claim-only lossless atoms/scope, then original claim/passage comparison | 2 | None |
-| generic_tools | Same generic review with computed passage interface | 1 | Attached tool packet |
-| normalized_tools | Same claim-first workflow with computed passage interface at judgment | 2 | Attached tool packet |
+| ID               | Procedure                                                               | Model turns per chat | Tool assistance      |
+| ---------------- | ----------------------------------------------------------------------- | -------------------- | -------------------- |
+| generic          | Competent generic reviewer                                              | 1                    | None                 |
+| minimal          | Short decisive-proposition decision rule                                | 1                    | None                 |
+| evidence_first   | Evidence-only fact inventory, then original claim/passage comparison    | 2                    | None                 |
+| normalized       | Claim-only lossless atoms/scope, then original claim/passage comparison | 2                    | None                 |
+| generic_tools    | Same generic review with computed passage interface                     | 1                    | Attached tool packet |
+| normalized_tools | Same claim-first workflow with computed passage interface at judgment   | 2                    | Attached tool packet |
 
 Every final judgment uses the same four verdict definitions, original texts and schema. No prompt
 contains a case answer, gold label or distribution hint. Stages withhold the opposite input field
@@ -83,7 +83,9 @@ contradiction, and a matching quote/number does not establish semantic support.
 This is an attached-output/offline tool-assistance experiment. ChatGPT is not connected to these
 tools through native MCP; an operator runs the fixed public-data tool policy and uploads its exact
 output. It adds structure, not new facts or full-paper access. Every request, result, source hash
-and locator is retained. Broader source acquisition is a separate future access factor; the
+and locator is retained. These verbose packets also repeat source text and add input bytes; any
+observed benefit can reflect structure, repetition and extra processing. No equal-token efficiency
+claim or isolated BM25-retrieval advantage follows. Broader source acquisition is a separate future access factor; the
 current adapter cannot resolve a genuine whole-paper absence claim from an excerpt.
 
 ## Host, capture and scoring
