@@ -1,11 +1,11 @@
 # Application Failure Matrix
 
-Citation-addition evaluation rejects conflicting DOI/arXiv work identifiers
-before awarding located or paper-wide exact recovery. An explicitly malformed
-identifier cannot disappear into title/year fallback. Synthetic regressions
-in `tests/unit/reference-check/score-additions.test.ts` preserve matching,
-missing-identifier and work-level arXiv version controls. This establishes
+Citation-addition evaluation uses synthetic scorer regressions. These establish
 scorer behavior, not semantic citation quality or source-version support.
+
+| Failure                                             | Safe behavior                                                                                                                                             | Executable evidence                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Conflicting or malformed DOI/arXiv work identifiers | Refuse located and paper-wide exact recovery before positive identifier or title/year matching; preserve missing-ID and work-level arXiv version controls | `tests/unit/reference-check/score-additions.test.ts` |
 
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
