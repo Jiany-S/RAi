@@ -15,6 +15,12 @@ import {
 } from '../benchmarks/citation-review/schema.js';
 import type { CitationReviewCase } from '../benchmarks/citation-review/schema.js';
 import {
+  matchedSettings,
+  offlinePairVersion,
+  pairDigest,
+  pairProvenance,
+} from '../benchmarks/citation-review/pair-provenance.js';
+import {
   aggregateCitationReview,
   SPAN_OVERLAP_THRESHOLD,
 } from '../benchmarks/citation-review/score.js';
@@ -30,8 +36,10 @@ import {
 } from '../benchmarks/citation-review/validation.js';
 import {
   apiRunManifestSchema,
+  effectiveRunSettings,
   PRIVATE_ARTIFACT_VERSION,
 } from './citation-review-api.js';
+import { snapshotDiscoveryConfig } from './citation-review-search.js';
 
 const version = 'citation-review-score-runs@1';
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -75,6 +83,13 @@ const specSchema = z.strictObject({
     )
     .min(1),
   splitManifest: jsonPath.optional(),
+  matchedPair: z
+    .strictObject({
+      generic: fileRef.extend({ path: jsonPath }),
+      rai: fileRef.extend({ path: jsonPath }),
+      splitManifestSha256: sha256,
+    })
+    .optional(),
   seed: count.max(0xffffffff).default(145),
   resamples: z.int().positive().default(2_000),
   overlapThreshold: z
@@ -125,7 +140,7 @@ const sharedSchema = z.object({
   caseId: artifactId,
   privateArtifactSha256: sha256,
   files: z.array(fileRef).min(1).max(40),
-  metadata: z.object({ template }),
+  metadata: z.object({ template }).passthrough(),
   status: z.enum(['finished', 'stopped']),
   reason,
   coverage: coverage.nullable(),
@@ -439,6 +454,7 @@ async function loadRun(
     entry,
     identity: shared.runId + '/' + shared.caseId,
     reportSource,
+    shared,
     hashes: {
       condition: run.condition,
       reportSource,
@@ -447,6 +463,129 @@ async function loadRun(
       privateArtifactSha256: privateSha256,
       caseInputSha256: loaded.verifiedCaseFileHashes,
     },
+  };
+}
+
+const matchedMetadata = z.object({
+  manifestSha256: sha256,
+  gitCommit: z.string().regex(/^[a-f0-9]{40}$/u),
+  pnpmLockSha256: sha256,
+  nodeVersion: z.string().min(1),
+  pnpmVersion: z.string().min(1),
+  instruction: z.object({ version: z.string(), sha256: sha256.optional() }),
+  comparison: pairProvenance,
+});
+
+async function verifyMatchedPair(
+  plan: NonNullable<ScoreSpec['matchedPair']>,
+  runs: readonly Awaited<ReturnType<typeof loadRun>>[],
+  read: ReadFile,
+) {
+  async function frozenManifest(lane: 'generic' | 'rai') {
+    const bytes = await read(plan[lane].path);
+    if (hash(bytes) !== plan[lane].sha256)
+      fail('SCORE_RUNS_PAIR_MANIFEST_HASH_MISMATCH');
+    const manifest = apiRunManifestSchema.parse(json(bytes));
+    if (
+      manifest.condition !== lane ||
+      manifest.comparison !== offlinePairVersion
+    )
+      fail('SCORE_RUNS_PAIR_CONDITION_MISMATCH');
+    return manifest;
+  }
+  const [generic, rai] = await Promise.all([
+    frozenManifest('generic'),
+    frozenManifest('rai'),
+  ]);
+  const settingsSha256 = pairDigest(matchedSettings(generic));
+  if (settingsSha256 !== pairDigest(matchedSettings(rai)) || rai.ledger.create)
+    fail('SCORE_RUNS_PAIR_SETTINGS_MISMATCH');
+  const source = generic.sourceAccess;
+  if (source.mode !== 'frozen-snapshot')
+    return fail('SCORE_RUNS_PAIR_SOURCE_MISMATCH');
+  if (hash(await read(source.path)) !== source.sha256)
+    fail('SCORE_RUNS_PAIR_SOURCE_MISMATCH');
+
+  const expectedSettings = {
+    model: generic.model,
+    profile: generic.profile,
+    template: generic.template,
+    sourceAccess: { mode: source.mode, sha256: source.sha256 },
+    ...effectiveRunSettings(generic),
+    ...snapshotDiscoveryConfig,
+  };
+  const cases = new Map(generic.cases.map((item) => [item.caseId, item]));
+  const visited = new Set<string>();
+  const instructionByLane = new Map<
+    string,
+    { systemSha256: string; provenanceSha256: string }
+  >();
+  let commonSha256: string | undefined;
+  for (const { shared, entry } of runs) {
+    const lane = entry.run.condition;
+    const item = cases.get(shared.caseId);
+    const key = lane + '/' + shared.caseId;
+    if (!item || visited.has(key)) fail('SCORE_RUNS_PAIR_CASE_MISMATCH');
+    visited.add(key);
+    const result = matchedMetadata.safeParse(shared.metadata);
+    if (!result.success) return fail('SCORE_RUNS_PAIR_PROVENANCE_MISSING');
+    const meta = result.data;
+    if (
+      meta.manifestSha256 !== plan[lane].sha256 ||
+      meta.comparison.settingsSha256 !== settingsSha256 ||
+      !isDeepStrictEqual(shared.files, item!.files) ||
+      Object.entries(expectedSettings).some(
+        ([name, value]) =>
+          pairDigest(shared.metadata[name] ?? null) !== pairDigest(value),
+      )
+    )
+      fail('SCORE_RUNS_PAIR_ARTIFACT_SETTINGS_MISMATCH');
+    const { instructionSha256, ...sharedProvenance } = meta.comparison;
+    const laneInstruction = pairDigest({
+      instructionSha256,
+      bundle: meta.instruction,
+    });
+    if (
+      (lane === 'generic' &&
+        (!['generic@1', 'generic@2'].includes(meta.instruction.version) ||
+          meta.instruction.sha256 !== undefined)) ||
+      (lane === 'rai' &&
+        (!meta.instruction.sha256 ||
+          meta.instruction.version !==
+            'review-citations-api@1:' + meta.instruction.sha256)) ||
+      (instructionByLane.has(lane) &&
+        instructionByLane.get(lane)?.provenanceSha256 !== laneInstruction)
+    )
+      fail('SCORE_RUNS_PAIR_INSTRUCTION_MISMATCH');
+    instructionByLane.set(lane, {
+      systemSha256: instructionSha256,
+      provenanceSha256: laneInstruction,
+    });
+    const currentCommon = pairDigest({
+      ...sharedProvenance,
+      gitCommit: meta.gitCommit,
+      pnpmLockSha256: meta.pnpmLockSha256,
+      nodeVersion: meta.nodeVersion,
+      pnpmVersion: meta.pnpmVersion,
+    });
+    if (commonSha256 && commonSha256 !== currentCommon)
+      fail('SCORE_RUNS_PAIR_PROVENANCE_MISMATCH');
+    commonSha256 = currentCommon;
+  }
+  if (visited.size !== 2 * cases.size || !commonSha256)
+    return fail('SCORE_RUNS_PAIR_CASE_MISMATCH');
+  if (
+    instructionByLane.get('generic')?.systemSha256 ===
+    instructionByLane.get('rai')?.systemSha256
+  )
+    fail('SCORE_RUNS_PAIR_INSTRUCTION_MISMATCH');
+  return {
+    version: offlinePairVersion,
+    settingsSha256,
+    commonSha256,
+    genericManifestSha256: plan.generic.sha256,
+    raiManifestSha256: plan.rai.sha256,
+    instructionByCondition: Object.fromEntries(instructionByLane),
   };
 }
 
@@ -481,6 +620,13 @@ async function execute(specPath: string) {
     !splitManifest?.frozen
   )
     fail('SCORE_RUNS_HELD_OUT_REQUIRES_FROZEN_MANIFEST');
+  if (
+    spec.matchedPair &&
+    (!splitBytes ||
+      !splitManifest?.frozen ||
+      hash(splitBytes) !== spec.matchedPair.splitManifestSha256)
+  )
+    fail('SCORE_RUNS_PAIR_SPLIT_MISMATCH');
   if (splitManifest)
     validateSplitManifest(splitManifest, scoreCases, inventory);
 
@@ -493,6 +639,13 @@ async function execute(specPath: string) {
     runs.push(loaded);
   }
 
+  if (
+    !spec.matchedPair &&
+    runs.some(({ shared }) => Object.hasOwn(shared.metadata, 'comparison'))
+  )
+    fail('SCORE_RUNS_PAIR_PLAN_REQUIRED');
+  const comparison =
+    spec.matchedPair && (await verifyMatchedPair(spec.matchedPair, runs, read));
   const options = {
     seed: spec.seed,
     resamples: spec.resamples,
@@ -512,6 +665,7 @@ async function execute(specPath: string) {
   const output = {
     schemaVersion: version,
     scoreVersion: score.schemaVersion,
+    ...(comparison ? { comparison } : {}),
     options,
     inputSha256: {
       scoreSpec: hash(specBytes),

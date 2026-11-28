@@ -41,6 +41,12 @@ import {
   ReviewSessions,
 } from '../../src/review-ui/service.js';
 import { runCitationReviewAgent } from '../agents/citation-review.js';
+import { genericCitationReviewInstruction } from '../agents/citation-review-instruction.js';
+import {
+  matchedSettings,
+  offlinePairVersion,
+  pairDigest,
+} from '../benchmarks/citation-review/pair-provenance.js';
 import {
   capacityProfiles,
   packagedInstruction,
@@ -135,6 +141,7 @@ const caseSchema = z
 export const apiRunManifestSchema = z
   .strictObject({
     schemaVersion: z.literal(version),
+    comparison: z.literal(offlinePairVersion).optional(),
     model: z.strictObject({
       id: z
         .string()
@@ -636,6 +643,7 @@ async function runCase(input: {
           client.callTool(request, undefined, { signal }),
       },
       instruction: input.instruction,
+      capturePairProvenance: Boolean(input.manifest.comparison),
       limits: input.limits,
     });
   } finally {
@@ -656,6 +664,49 @@ async function gitOutput(args: string[]) {
   } catch {
     return fail('API_GIT_CHECK_FAILED');
   }
+}
+
+async function pairImplementationSha256() {
+  const paths = [
+    ...new Set(
+      (
+        await gitOutput([
+          'ls-files',
+          '--cached',
+          '--others',
+          '--exclude-standard',
+          '-z',
+          '--',
+          'src',
+          'evals/agents',
+          'evals/runners',
+          'evals/benchmarks/citation-review/pair-provenance.ts',
+          'plugins/rai-citation-review/skills/review-citations',
+          'package.json',
+          'tsconfig.json',
+        ])
+      )
+        .split('\0')
+        .filter(
+          (path) =>
+            /\.(?:ts|json)$/u.test(path) ||
+            path.startsWith(
+              'plugins/rai-citation-review/skills/review-citations/',
+            ),
+        ),
+    ),
+  ].sort();
+  // The inventory excludes dataset, label, secret and result directories.
+  const files: [string, string][] = [];
+  for (const path of paths) {
+    if (!repoPath.safeParse(path).success)
+      fail('API_PAIR_IMPLEMENTATION_UNVERIFIED');
+    const file = join(repoRoot, path);
+    if (!(await lstat(file)).isFile())
+      fail('API_PAIR_IMPLEMENTATION_UNVERIFIED');
+    files.push([path, hash(await readFile(file))]);
+  }
+  return pairDigest(files);
 }
 
 function safeJson(value: unknown, key: string) {
@@ -706,6 +757,19 @@ async function saveArtifacts(
   }
 }
 
+export function effectiveRunSettings(manifest: Manifest) {
+  const profile = capacityProfiles[manifest.profile];
+  const limits = limitsSchema.parse({
+    ...defaults,
+    ...profile.limits,
+    ...manifest.limits,
+  });
+  return {
+    limits,
+    maxBodyBytes: manifest.maxBodyBytes ?? profile.maxBodyBytes,
+  };
+}
+
 async function execute(options: {
   manifestPath: string;
   apiKey?: string;
@@ -720,17 +784,15 @@ async function execute(options: {
     options.manifestPath,
     key,
   );
+  if (manifest.comparison && manifest.sourceAccess.mode !== 'frozen-snapshot')
+    fail('API_OFFLINE_PAIR_REQUIRES_FROZEN_SNAPSHOT');
+  if (manifest.comparison && !options.dryRun && !options.transport)
+    fail('API_OFFLINE_PAIR_REQUIRES_INJECTED_TRANSPORT');
   if (!options.dryRun && manifest.sourceAccess.mode === 'none')
     fail('API_SOURCE_SNAPSHOT_REQUIRED');
-  const profile = capacityProfiles[manifest.profile];
-  const limits = limitsSchema.parse({
-    ...defaults,
-    ...profile.limits,
-    ...manifest.limits,
-  });
+  const { limits, maxBodyBytes } = effectiveRunSettings(manifest);
   if (limits.maxObservationBytes > limits.maxContextBytes)
     fail('INVALID_API_RUN_LIMITS');
-  const maxBodyBytes = manifest.maxBodyBytes ?? profile.maxBodyBytes;
   const maxOutputTokens = limits.maxOutputTokens;
   const selection = {
     model: manifest.model.id,
@@ -758,7 +820,7 @@ async function execute(options: {
         sha256: packed.sha256,
         sources: packed.sources,
       }
-    : { version: 'generic@1' };
+    : { version: genericCitationReviewInstruction.version };
   await directory(manifest.outputDir, 'validate');
   await directory(manifest.outputDir + '/runs', 'validate');
   await directory(manifest.outputDir + '/private', 'validate');
@@ -803,6 +865,13 @@ async function execute(options: {
     process.env.npm_config_user_agent ?? '',
   )?.[1];
   if (!pnpmVersion) fail('API_PNPM_RUNTIME_REQUIRED');
+  const matchedPair = manifest.comparison
+    ? {
+        version: offlinePairVersion,
+        settingsSha256: pairDigest(matchedSettings(manifest)),
+        implementationSha256: await pairImplementationSha256(),
+      }
+    : undefined;
   const metadata = {
     manifestSha256,
     gitCommit,
@@ -906,7 +975,9 @@ async function execute(options: {
         runId,
         caseId: item.caseId,
         files: item.files,
-        metadata,
+        metadata: matchedPair
+          ? { ...metadata, comparison: { ...matchedPair, ...result.pair } }
+          : metadata,
         status: result.status,
         reason: result.reason,
         coverage: result.report?.coverage ?? null,

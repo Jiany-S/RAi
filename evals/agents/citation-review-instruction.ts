@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
 
+export const genericCitationReviewInstruction = {
+  version: 'generic@2',
+  text: [
+    'Review the manuscript paragraph by paragraph for claims that need citations and for existing citations that point to the wrong work or do not support the claim as written.',
+    'Read enough surrounding text to recognize nearby attribution, common knowledge in the field, and the authors’ own results. Avoid flagging these without a specific reason.',
+    'Use the available tools to find candidate sources and check the cited work, its version, and the material you can inspect. Distinguish contradictory evidence from insufficient or unavailable evidence. Leave uncertain cases unresolved and explain why.',
+    'For supported corrections, identify the claim and propose a specific citation, replacement, or wording change. Use the available citation preview when applicable. Record the paragraphs you assessed and summarize any remaining issues or unreviewed portions.',
+  ].join(' '),
+} as const;
+
 const digest = (text: string) =>
   createHash('sha256').update(text).digest('hex');
 
