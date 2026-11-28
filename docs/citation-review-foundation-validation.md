@@ -48,6 +48,31 @@ The current-head Linux `validate` run and its exact commit are linked in #142. E
 `516b801c9d107298471d91a70ff8357a1e0d1d75` passed all required steps, including the new offline smoke
 and Docker rehearsal; that older success alone does not validate later changes.
 
+## API instruction and context readiness
+
+The final API packing changes have 30 focused controller tests, including four new readiness
+cases. They use the actual skill/policy/tool files, all eight real MCP schemas, an in-memory MCP
+server, and the real OpenRouter adapter with a fake transport/ledger. No inference or billing occurs.
+
+`evals/agents/citation-review-instruction.ts` composes those three instruction files by normalizing
+line endings and Markdown table presentation. All substantive wording and code remain. The helper
+returns separate raw-source hashes and a version/hash for the actual effective text. The measured
+composition is 11,232 bytes, SHA-256
+`fb08c9c6b3cba16a6b8d9425b5b422ee3ad4729bde7f65960ae8b4487d8781a0`.
+
+A 1,000-byte synthetic abstract workflow completes all eight tools, export, and model finish.
+Its largest controller request is **23,972 bytes**, and its largest encoded OpenRouter body is
+**24,322 bytes**, within the unchanged 24,000/32,000-byte caps. Older history is evicted only when
+needed. The latest result remains complete, and a bounded server-derived active claim preserves
+the exact claim/span/revision alongside inspected text for the semantic assessment. Revision
+changes clear that context. A dedicated eviction test verifies both texts are actually supplied;
+an oversized latest result still stops explicitly with `context-limit`.
+
+This fixture leaves only **28 bytes** at the controller cap. It does not establish whole-paper
+capacity: larger metadata, multiple findings, and accumulated evidence can exceed it. Jad's #145
+requires representative offline whole-paper checks and typed context views/pagination where
+needed before scaling paid runs. Do not silently truncate evidence or treat partial runs as complete.
+
 ## Source-access observations
 
 Two manual probes used self-authored CS examples and public identifiers, with no model calls:
@@ -101,7 +126,7 @@ open PRs are not blanket-approved. See [PR disposition](citation-review-pr-dispo
 
 Main requires current `validate`, one approving review with code-owner review enabled, and resolved
 conversations; admin enforcement is enabled. The base CODEOWNERS file was a placeholder. This PR
-names the three verified collaborators with write access. Jiany cannot approve this own-authored PR;
+names the three verified collaborators with write access. Jiany authored this PR and cannot approve it;
 Amir or Jad must provide the required independent collaborator review. No protection was bypassed.
 
 Remote HTTPS/authentication, actor isolation, durable owned sessions/deletion, ChatGPT-authorized

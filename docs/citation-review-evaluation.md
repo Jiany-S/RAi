@@ -80,6 +80,15 @@ references in that effective instruction bundle and record its hash. No manual p
 by this function: credentials, source access, prices, ledger, manifests, and artifact redaction must
 be deliberately composed by the experiment runner. Context/step/deadline limits are explicit.
 
+`evals/agents/citation-review-instruction.ts` provides `composeCitationReviewInstruction({skill,
+policy,tools})`: pass its exact `text` and `version` in RAi mode and record its effective SHA-256
+plus raw-source hashes. It removes only Markdown table presentation and normalizes line endings;
+this canonical API text is distinct from literal host Markdown loading. The controller preserves
+the latest full result and a server-derived active claim, evicting older history if required.
+Oversized latest results remain explicit context limits. The small offline readiness case is close
+to the cap; validate representative whole-paper capacity and any typed views/pagination before
+scaling, preserving exact claim/evidence text and reporting partial runs honestly.
+
 The offline `pnpm eval:review:smoke` exercises the legacy injected-model strategy using scripted
 responses, not real inference. Host/MCP controls are covered separately by the review-core,
 interface, and workflow tests. Neither establishes model citation-review quality.

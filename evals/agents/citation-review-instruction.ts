@@ -55,6 +55,11 @@ function compactTables(text: string) {
       output.push(line);
       continue;
     }
+    // Indented Markdown code is literal even when it resembles a table.
+    if (/^(?: {4}| {0,3}\t)/u.test(line)) {
+      output.push(line);
+      continue;
+    }
     const header = cells(line),
       separator = cells(lines[i + 1] ?? '');
     if (
