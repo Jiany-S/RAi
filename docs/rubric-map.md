@@ -21,6 +21,10 @@ Application teams must maintain a failure matrix. All projects need meaningful f
 appropriate threat analysis, public/authorized/synthetic data, and cost per successful task where
 applicable. Students remain responsible for understanding, testing, and maintaining AI-assisted code.
 
+Multi-citation proposal regressions cover empty/existing bibliographies, deterministic append order,
+identical-key deduplication, conflicting-key/overlap rejection, and apply/re-review invalidation in
+`tests/unit/citation-review-appends.test.ts`. These are synthetic engineering checks, not citation-quality evidence.
+
 ## Earlier platform evidence
 
 Interfaces are not evidence of production security, agent quality, or earned bonus credit.
