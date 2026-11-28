@@ -5,6 +5,12 @@ in #141, `docs/project-charter.md`, and `docs/citation-review-architecture.md`. 
 December 5, 2026. Older Radar/Inbox/Scout and opportunity-discovery plans are historical/reusable
 infrastructure, not the current product backlog. Missing-citation review is central.
 
+The account/project plan is `docs/citation-review-product-plan.md` under #143. One RAi identity
+serves the thin hub and ChatGPT. Authorized selected uploads may create owned projects; this is
+not manuscript approval. PDF is planned review-only input; LaTeX/BibTeX remains editable.
+Implement #148 -> #149 -> #146/#150, then optional #147. Hosted/file/project support remains
+planned until wired and tested on the actual account. Coordinate new contracts before eval freeze.
+
 ## Product boundaries
 
 - ChatGPT reasons; RAi prepares bounded draft context, retrieves evidence, validates provenance,

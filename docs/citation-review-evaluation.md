@@ -70,6 +70,13 @@ unknown usage/cost is not zero. Provider/model fallback must be explicit and sep
 
 ## Evidence levels
 
+Account/project onboarding in the [product plan](citation-review-product-plan.md) has its own
+acceptance track. Initially keep lifecycle tools outside the eight-tool semantic evaluator;
+provide frozen owner-authorized document snapshots to both generic and RAi conditions. PDF/TeX,
+exports and revisions of the same paper share one family split. Mutated cases must not leak the
+unmodified paper through another upload, connected source or refresh. Count ingestion/extraction
+failures separately and in end-to-end denominators. Actual ChatGPT onboarding is not an API score.
+
 The reusable API controller is `evals/agents/citation-review.ts`:
 `runCitationReviewAgent({draft, model, tools, instruction, limits, signal})`.
 It opens one session, uses the actual MCP tool list, permits only the bounded review tool surface,

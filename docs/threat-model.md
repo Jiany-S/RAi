@@ -23,6 +23,21 @@ and privacy settings, bound requests, sanitize errors, and retain unknown-charge
 The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
 
+## Planned account/project boundary (#143)
+
+The [product plan](citation-review-product-plan.md) adds separate browser/MCP identity, selected-file
+handoff, private asset storage, provider access and job-publication boundaries. These are planned
+controls, not inherited from local panel tests. Resolve owners from validated credentials; never
+link accounts by email equality or accept a model-provided owner. Limit file access to selected,
+authorized references and provider scopes; do not treat a temporary download URL as authorization.
+
+Retry keys, immutable snapshots and version fences prevent duplicate projects and stale publication.
+Enforce owner/project/snapshot binding for every read and decision. Project deletion/revocation must
+reach queued jobs and storage reads. Keep selected bytes/extracted text separate from private tokens
+and content-free traces. Project creation is a user-authorized application write, not a human
+citation-acceptance receipt. UI visibility alone does not establish an independent operator action.
+Validate these boundaries on the actual account and show interrupted/partial states honestly.
+
 ## Earlier platform analysis
 
 ## Assets

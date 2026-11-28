@@ -14,6 +14,7 @@ It supersedes the CLI-first priority, November 30 deadline, and earlier budget i
 
 - [Project charter](docs/project-charter.md): user, scope, boundaries, and success criteria.
 - [Citation-review architecture](docs/citation-review-architecture.md): host reasoning, tools, state, and interface.
+- [Account/project product plan](docs/citation-review-product-plan.md): two entry journeys, selected-file project creation, and ordered Jiany tasks (planned work).
 - [Research basis](docs/citation-review-research.md): error taxonomy, primary research, and operational rules.
 - [Evaluation protocol](docs/citation-review-evaluation.md): baselines, splits, metrics, and spending gates.
 - [PR disposition](docs/citation-review-pr-disposition.md): what is reused, deferred, or superseded.

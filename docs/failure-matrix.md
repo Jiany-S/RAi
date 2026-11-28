@@ -17,6 +17,22 @@ executable checks have passed. A safe abstention remains an unresolved research 
 | Foreign session / hostile local origin    | Reject without leaking draft or issuing human decision                 | Local Host/Origin/CSRF tests; remote auth gate separate |
 | Unknown billed model dispatch             | Retain reservation, stop further spending, do not report zero          | Persistent OpenRouter ledger/transport tests            |
 
+## Planned account/project acceptance (#143)
+
+These rows are planned tests for #148/#149/#146/#150/#147, not implemented evidence.
+See the [product plan](citation-review-product-plan.md).
+
+| Failure                                              | Required result                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| Portal/ChatGPT profile mismatch or forged owner      | Derive stable owner from validated credentials; deny foreign access      |
+| Expired/invalid selected file reference              | No arbitrary URL fallback; visible re-selection/error state              |
+| Duplicate/concurrent import or conflicting retry key | One committed receipt/project, or explicit conflict                      |
+| Partial/scanned/failed extraction                    | Explicit affected scope; no false ready/complete state                   |
+| Late import or changed source revision               | Version fence; no overwritten newer selection or reused approval         |
+| Restart during review                                | Persist projects/snapshots/reports; mark lost active state interrupted   |
+| Disconnected/deleted source or revoked access        | Stop new access/publishing; apply explicit data-retention/deletion rules |
+| GitHub mirror not refreshed from Overleaf            | Identify actual commit/freshness; never claim live editor state          |
+
 ## Earlier platform matrix
 
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the

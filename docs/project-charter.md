@@ -21,6 +21,12 @@ Findings distinguish identity/metadata problems, absent or incomplete support, m
 missing credit, indirect attribution, and broader literature omissions. These are separate tasks;
 the first release must label its actual coverage rather than imply equal support for every category.
 
+The November 28 [account/project plan](citation-review-product-plan.md), tracked in #143, adds a
+thin RAi account/project hub shared with ChatGPT. Users may select a connected project or request
+review of a selected ChatGPT upload that creates an owned project. PDF is planned review-only
+input; LaTeX/source-ZIP can retain editable-source proposals. Selected-file intake, hosted identity,
+durable ownership and a read-only source connector remain implementation gates, not current features.
+
 ## Agentic justification and boundaries
 
 The LLM interprets paragraph context, citation purpose, claim scope, and evidence. It chooses

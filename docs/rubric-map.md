@@ -6,6 +6,11 @@ The original six-page course guide was reread November 28. Path A is the selecte
 presentation is December 5 per the team, not the older November 30 reference-checker schedule.
 These rows describe evidence needed for the current product; the validation report records results.
 
+Jiany's [account/project plan](citation-review-product-plan.md) adds two real-host acceptance journeys:
+selected source -> owned project -> ChatGPT review, and selected ChatGPT PDF -> created project ->
+page-linked guidance. Track account/import/restart/failure evidence separately from Jad's semantic
+comparison. #148/#149/#146/#150/#147 are planned implementation slices, not completed rubric proof.
+
 | Course requirement                      | Citation-review deliverable                                               | Evidence boundary                                                 |
 | --------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Problem and agentic justification (20%) | Charter, research taxonomy, researcher workflow, ADR-0015                 | Literature motivation is not measured product usefulness          |
