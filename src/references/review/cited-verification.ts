@@ -107,6 +107,7 @@ type Failure =
   | 'unknown-pair'
   | 'evidence-not-inspected'
   | 'evidence-id-mismatch'
+  | 'assessment-already-recorded'
   | 'invalid-evidence-assessment'
   | 'not-secondary-attribution'
   | 'reference-not-local'
@@ -284,6 +285,10 @@ export function createCitedVerification(
     );
     occurrences.set(id, { id, citation, paragraph });
   }
+
+  const contextUnavailableOccurrences = [...occurrences.values()].filter(
+    ({ paragraph }) => !paragraph,
+  ).length;
 
   const bibliography = new Map<string, Candidate | null>();
   let bibliographyIncomplete = !!project?.warnings.some((w) =>
@@ -558,6 +563,7 @@ export function createCitedVerification(
         return fail('evidence-not-inspected');
       if (pair.evidence.id !== request.data.evidenceId)
         return fail('evidence-id-mismatch');
+      if (pair.attribution) return fail('assessment-already-recorded');
       if (!('source' in pair.claim)) return fail('evidence-not-inspected');
       const checked = assessSourceEvidence(
         draft,
@@ -588,7 +594,10 @@ export function createCitedVerification(
         attemptedOccurrences: attempted.size,
         inspectedOccurrences: inspected.size,
         unavailableOccurrences: attempted.size - inspected.size,
-        uncheckedOccurrences: citations.length - attempted.size,
+        contextUnavailableOccurrences,
+        unqueuedOccurrences: citations.length - occurrences.size,
+        uncheckedOccurrences:
+          occurrences.size - contextUnavailableOccurrences - attempted.size,
         boundClaimPairs: countBindings(rows),
         hostAssessedClaimPairs: countBindings(
           rows.filter((row) => row.attribution),
