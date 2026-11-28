@@ -37,6 +37,10 @@ The integration owner records final `pnpm verify` evidence. Persistence, race/ro
 lease tests support engineering/QA claims; parser extraction and synthetic inputs do not demonstrate
 missing-citation usefulness, superior quality, a fair held-out comparison, or a completed live demo.
 
+Multi-citation proposal regressions cover empty/existing bibliographies, deterministic append order,
+identical-key deduplication, conflicting-key/overlap rejection, and apply/re-review invalidation in
+`tests/unit/citation-review-appends.test.ts`. These are synthetic engineering checks, not citation-quality evidence.
+
 ## Earlier platform evidence
 
 Interfaces are not evidence of production security, agent quality, or earned bonus credit.
