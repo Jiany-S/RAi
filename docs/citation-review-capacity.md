@@ -101,3 +101,32 @@ real abstracts/full-text passages (up to the 12,000-byte evidence bound) may be 
 over the observation budget is listed but cannot be assessed in that profile. Eviction keeps only
 the latest few views; a real model must use `rai_view_page` to revisit earlier pages. No live
 provider, billing, latency or model-quality result is implied.
+
+## Running a paid development smoke
+
+No paid run has been made. For an authorized development smoke, prepare a
+`citation-review-api-run@1` JSON manifest with the explicit OpenRouter model and provider,
+separately verified input and output price ceilings and their dates and URLs, a capacity profile,
+optional overrides, and a per-case USD ceiling. Set the comparison condition and use the same
+case files, frozen source snapshot, template, and limits in both conditions. Each case specifies
+a repo-relative directory under `evals/` or `results/`, a root TeX file, and every allowed TeX
+and BibTeX file with its SHA-256. Keep gold outside the case directory. The source snapshot is
+`citation-review-sources@1` JSON with `records` and its own manifest SHA-256. Name the confirmed
+citation template in `template` and set `outputDir` under `results/`.
+
+Supply `OPENROUTER_API_KEY` through the environment and run
+`pnpm eval:review:api path/to/manifest.json --dry-run` first. It validates inputs and the
+ledger, reports the reservation-based upper bounds and remaining project headroom, and makes
+zero transport calls. Run the same command without `--dry-run` only after reviewing the plan.
+The runner uses the frozen snapshot for source access. It performs one case at a time and
+uses one provider attempt per model step.
+
+Set the shared ledger's absolute path, project cap, verified prior spend, and prior-spend
+provenance. The default `ledger.create: false` requires the existing ledger. Set it to `true`
+only to provision a new path, including during a dry run. Afterwards use `false`. Blocked
+or unsettled accounting stops the run, and unknown charges stay unknown. Record and reconcile
+any such charge before running again.
+
+Shared content-free JSON goes to `<outputDir>/runs/<runId>/<caseId>.json`. The full report
+goes to the Git-ignored `<outputDir>/private/<runId>/<caseId>.json` and may contain manuscript
+and source text. Keep the private directory within the authorized evaluator environment.
