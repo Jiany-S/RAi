@@ -1,7 +1,7 @@
 import { addEntry, parse, write } from '../bibtex/index.js';
 import { referenceFromBibtex, matchRecord } from '../match/index.js';
 import type { Draft, Gap } from './scan.js';
-import { draftRevision, openDraft } from './scan.js';
+import { draftRevision, openDraft, prepareCitationParagraphs } from './scan.js';
 import type { SourceEvidence } from './evidence.js';
 import { workIdentifiers } from './evidence.js';
 
@@ -15,6 +15,14 @@ export interface ConfirmedTemplate {
   /** Extra BibTeX fields required by the venue, keyed by entry type. */
   requiredBibFields?: Readonly<Record<string, readonly string[]>>;
 }
+
+/** Trusted evaluation configuration for the agreed 2608.19857v2 smoke. */
+export const fairmetaSmokeTemplate = {
+  id: 'fairmeta-plainnat-2608.19857v2-1',
+  citationCommand: 'citep',
+  punctuation: 'before',
+  required: ['authors', 'year'],
+} as const satisfies ConfirmedTemplate;
 
 export interface CitationEdit {
   file: string;
@@ -69,6 +77,12 @@ const typeFields: Record<string, [string, string | null]> = {
   'posted-content': ['misc', null],
 };
 
+function fairmetaVenueField(type: string) {
+  if (type === 'article') return 'journal';
+  if (type === 'inproceedings') return 'booktitle';
+  return undefined;
+}
+
 export function formatCitation(
   draft: Draft,
   gap: Gap,
@@ -86,6 +100,15 @@ export function formatCitation(
     )
   )
     return review('confirm-template');
+  const fairmeta = template.id === fairmetaSmokeTemplate.id;
+  if (
+    fairmeta &&
+    (template.citationCommand !== fairmetaSmokeTemplate.citationCommand ||
+      template.punctuation !== fairmetaSmokeTemplate.punctuation ||
+      (template.bibliography !== undefined &&
+        template.bibliography !== 'references.bib'))
+  )
+    return review('template-profile-mismatch');
   const revision = draftRevision(draft);
   if (
     revision !== gap.revision ||
@@ -114,6 +137,20 @@ export function formatCitation(
   const project = openDraft(draft);
   if (!project || project.warnings.length || !project.files.includes(gap.file))
     return review('ambiguous-project');
+  const root = project.proseSources[project.root]!;
+  if (
+    fairmeta &&
+    (project.root !== 'paper.tex' ||
+      project.bibliographies.length !== 1 ||
+      project.bibliographies[0] !== 'references.bib' ||
+      !/^[ \t]*\\documentclass(?:[ \t]*\[[^\]\r\n]*\])?[ \t]*\{fairmeta\}[ \t]*\r?$/mu.test(
+        root,
+      ) ||
+      !/^[ \t]*\\bibliographystyle[ \t]*\{assets\/plainnat\}[ \t]*\r?$/mu.test(
+        root,
+      ))
+  )
+    return review('template-profile-mismatch');
   const source = project.sources[gap.file]!;
   if (
     source.slice(gap.start, gap.end) !== gap.claim ||
@@ -134,6 +171,21 @@ export function formatCitation(
     )
   )
     return review('ambiguous-insertion');
+  if (fairmeta) {
+    const paragraph = prepareCitationParagraphs(draft).paragraphs.find(
+      (p) => p.file === gap.file && p.start <= gap.start && p.end > terminal,
+    );
+    const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
+    if (
+      !paragraph ||
+      ![...sentences.segment(paragraph.text)].some(
+        ({ index, segment }) =>
+          paragraph.start + index === gap.start &&
+          paragraph.start + index + segment.trimEnd().length === terminal + 1,
+      )
+    )
+      return review('author-decision-required');
+  }
   const beforePoint = project.proseSources[gap.file]!.slice(0, terminal);
   const groupDepth = [...beforePoint.matchAll(/\\.|[{}]/g)].reduce(
     (depth, token) =>
@@ -148,7 +200,16 @@ export function formatCitation(
     ...(record.year === null ? ['year'] : []),
     ...(!record.venue ? ['venue'] : []),
   ];
-  if (template.required.some((field) => unresolvedFields.includes(field)))
+  const required = fairmeta
+    ? fairmetaSmokeTemplate.required
+    : template.required;
+  if (
+    required.some((field) => unresolvedFields.includes(field)) ||
+    (fairmeta &&
+      (!record.title.trim() ||
+        record.authors.some((author) => !author.trim()) ||
+        !Number.isInteger(record.year)))
+  )
     return review('template-required-metadata');
   const ids = workIdentifiers(record);
   if (!ids.length) return review('identifier-required-for-insertion');
@@ -178,7 +239,20 @@ export function formatCitation(
         // Existing unversioned arXiv entries may identify the same work and are
         // reused unchanged. Explicit conflicting/unknown versions fail above.
         const fields = template.requiredBibFields?.[entry.type] ?? [];
-        if (fields.some((name) => !entry.fields.some((f) => f.name === name)))
+        const venueField = fairmetaVenueField(entry.type);
+        if (
+          fields.some((name) => !entry.fields.some((f) => f.name === name)) ||
+          (fairmeta &&
+            (!reference.title?.trim() ||
+              !reference.authors?.length ||
+              reference.authors.some((author) => !author.trim()) ||
+              !reference.year ||
+              (venueField &&
+                !entry.fields.some(
+                  ({ name, expression }) =>
+                    name === venueField && !/^[\s{}"]*$/u.test(expression),
+                ))))
+        )
           return review('template-required-metadata');
         existing.push(entry.key);
       }
@@ -200,6 +274,19 @@ export function formatCitation(
     if (!Object.hasOwn(typeFields, record.type))
       return review('unsupported-source-type');
     const [type, venueField] = typeFields[record.type]!;
+    if (fairmeta && fairmetaVenueField(type) && !record.venue?.trim())
+      return review('template-required-metadata');
+    let versionedArxivUrl: string | undefined;
+    if (fairmeta && type === 'misc') {
+      if (
+        !arxivId ||
+        !/^(?:\d{4}\.\d{4,5}|[a-z][a-z0-9.-]*\/\d{7})v[1-9]\d{0,4}$/u.test(
+          arxivId,
+        )
+      )
+        return review('versioned-arxiv-required');
+      versionedArxivUrl = 'https://arxiv.org/abs/' + arxivId;
+    }
     if (
       !record.title.trim() ||
       [record.doi, arxivId].some((id) => id && /[\\{}%$&#^~\s]/.test(id))
@@ -234,6 +321,7 @@ export function formatCitation(
       ...(arxivId
         ? ['eprint = {' + arxivId + '}', 'archivePrefix = {arXiv}']
         : []),
+      ...(versionedArxivUrl ? ['url = {' + versionedArxivUrl + '}'] : []),
     ];
     const added = addEntry(
       bib.document,
