@@ -83,11 +83,13 @@ be deliberately composed by the experiment runner. Context/step/deadline limits 
 `evals/agents/citation-review-instruction.ts` provides `composeCitationReviewInstruction({skill,
 policy,tools})`: pass its exact `text` and `version` in RAi mode and record its effective SHA-256
 plus raw-source hashes. It removes only Markdown table presentation and normalizes line endings;
-this canonical API text is distinct from literal host Markdown loading. The controller preserves
-the latest full result and a server-derived active claim, evicting older history if required.
-Oversized latest results remain explicit context limits. The small offline readiness case is close
-to the cap; validate representative whole-paper capacity and any typed views/pagination before
-scaling, preserving exact claim/evidence text and reporting partial runs honestly.
+this canonical API text is distinct from literal host Markdown loading. The controller shows typed,
+paginated views of server results and a server-derived active claim; it never shortens a claim,
+paragraph or inspected passage, and refuses to record an assessment of evidence whose complete text
+was not shown. Generic and RAi modes get the same observation budget, so they see the same views.
+Under the default 24 KB cap realistic paragraphs stop with an explicit `context-limit`; an explicit
+larger profile reviewed whole synthetic papers offline. See
+[whole-paper context capacity](citation-review-capacity.md) and `pnpm eval:review:capacity`.
 
 The offline `pnpm eval:review:smoke` exercises the legacy injected-model strategy using scripted
 responses, not real inference. Host/MCP controls are covered separately by the review-core,

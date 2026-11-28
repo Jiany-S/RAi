@@ -1,0 +1,103 @@
+# Citation-review API controller: whole-paper context capacity
+
+Status: offline engineering evidence for #145, measured November 28, 2026. No model was called
+and nothing was spent. These runs establish context capacity and plumbing for the API controller,
+not review quality, cost or any improvement over a generic reviewer.
+
+## Problem
+
+The #142 controller placed whole tool results in model context under a 24,000-byte request cap.
+The packaged RAi instruction (11,232 B) plus the eight tool schemas already use most of that cap,
+and full results grow with the paper:
+
+| Measured on the synthetic fixtures below | Conference (52.7 KB, 49 paragraphs) | Journal (137.9 KB, 111 paragraphs) |
+| ---------------------------------------- | ----------------------------------- | ---------------------------------- |
+| Full report after one finding/paragraph  | 91.0 KB                             | 231.9 KB                           |
+| Export (report + draft + proposed draft) | 198.0 KB                            | 511.7 KB                           |
+| Paragraph item in a batch, median / max  | 3,083 / 4,118 B                     | 3,379 / 4,522 B                    |
+| Batches refused at the old `maxBytes`    | 26 of 49                            | 89 of 111                          |
+
+A batch carries the paragraph, up to 600 characters on either side, cited-reference metadata and
+the gap instructions. The old preamble asked for 4,000-byte batches, so most realistic paragraphs
+could not be issued. The export also exceeded the old 128 KB tool-result cap.
+
+## What changed (`citation-review-agent@2`, `citation-review-views@1`)
+
+- **Typed views.** The model sees `evals/agents/citation-review-views.ts` views, not whole results.
+  Report lists (findings, evidence, previews, decisions) are summaries filled to a byte budget,
+  each with `{offset, shown, total, nextOffset}`. Exports show per-file byte counts and SHA-256
+  hashes only. Full results stay in controller memory and on the server.
+- **Nothing is cut.** Findings keep the exact server claim and span. Batches and complete evidence
+  items (including `inspectedText`) are shown whole or not at all. An evidence passage that is an
+  exact slice of `inspectedText` is shown by offsets instead of being repeated. A view that cannot
+  fit is a `context-limit` stop or an explicit listed-but-not-shown item, never a shortened copy.
+- **`rai_view_page`.** A controller-local, read-only tool pages lists from the last server
+  results, returns one claim's surrounding text, or one complete evidence item. It makes no server
+  call and is available identically in both instruction modes.
+- **Same observation budget in both modes.** `maxObservationBytes` (default 4,500) bounds the
+  model-visible observation, measured as escaped in the request. The run stops before any model
+  call if the fixed text plus this budget exceeds `maxContextBytes`. The longer RAi instruction
+  therefore costs fixed bytes, never observation room: generic and RAi runs see the same views.
+- **Controller-set batches.** `rai_review_next_batch` receives the largest batch the observation
+  budget allows (`maxBatchParagraphs`, default 4). A paragraph that cannot fit stops with
+  `context-limit` and partial coverage; the server cannot skip it.
+- **No assessment of unseen text.** `rai_review_record_evidence_assessment` is refused locally
+  with `EVIDENCE_NOT_SHOWN` unless the item's complete text was shown in this revision. Items too
+  large to show are returned in `evidenceTooLargeForContext` (IDs only).
+- **Explicit larger profiles.** `maxContextBytes` may be raised to 96,000 and the OpenRouter
+  adapter takes `maxBodyBytes` (default 32,000; 4,000–128,000). Defaults are unchanged; a larger
+  profile is a per-step cost decision. Stable context (session handle, tool catalog) now precedes
+  the changing observation so a provider may reuse a cached prefix; no cache discount is assumed
+  and the ledger still reserves the full token ceiling.
+
+## Rehearsal
+
+`pnpm eval:review:capacity` runs two deterministic synthetic projects
+(`evals/fixtures/synthetic-paper.ts`, `synthetic-paper@1`) through the real MCP server, review core,
+views and OpenRouter request encoding with a fake transport and ledger. A scripted driver acts only
+on the model-visible context: it proposes one uncited sentence per paragraph, inspects, assesses
+and previews three findings spread across the paper (so later pages must be fetched), exports and
+finishes. Its "supported" labels are plumbing, not judgments. The fixtures are self-authored
+template prose with realistic size and structure; they are not development papers or labels.
+
+| Profile                       | Paper      | Mode    | Outcome       | Coverage | Steps | Views | Previews | Fixed request | Max request | Max body | Total sent |
+| ----------------------------- | ---------- | ------- | ------------- | -------- | ----- | ----- | -------- | ------------- | ----------- | -------- | ---------- |
+| default (24 KB / 32 KB)       | conference | generic | context-limit | 2/49     | 5     | 0     | 0        | 7,819 B       | 12,030 B    | 12,385 B | 55.6 KB    |
+| default (24 KB / 32 KB)       | conference | RAi     | context-limit | 2/49     | 5     | 0     | 0        | 19,251 B      | 23,462 B    | 23,817 B | 112.7 KB   |
+| default (24 KB / 32 KB)       | journal    | generic | context-limit | 3/111    | 5     | 0     | 0        | 7,819 B       | 12,189 B    | 12,544 B | 53.1 KB    |
+| default (24 KB / 32 KB)       | journal    | RAi     | context-limit | 3/111    | 5     | 0     | 0        | 19,251 B      | 23,621 B    | 23,976 B | 110.3 KB   |
+| whole-paper-40k (40 KB/48 KB) | conference | generic | finished      | 49/49    | 48    | 5     | 3        | 7,820 B       | 27,556 B    | 27,911 B | 1.09 MB    |
+| whole-paper-40k (40 KB/48 KB) | conference | RAi     | finished      | 49/49    | 48    | 5     | 3        | 19,252 B      | 38,988 B    | 39,343 B | 1.63 MB    |
+| whole-paper-40k (40 KB/48 KB) | journal    | generic | finished      | 111/111  | 83    | 8     | 3        | 7,820 B       | 27,741 B    | 28,096 B | 1.90 MB    |
+| whole-paper-40k (40 KB/48 KB) | journal    | RAi     | finished      | 111/111  | 83    | 8     | 3        | 19,252 B      | 39,173 B    | 39,528 B | 2.84 MB    |
+
+`whole-paper-40k` uses `maxContextBytes` 40,000, `maxObservationBytes` 20,000 (batches up to
+16,533 B) and an OpenRouter body cap of 48,000 B. Tests assert that each paragraph was shown exactly
+once and byte-for-byte, that every finding's claim equals its source span, that traces contain no
+draft text, and that generic and RAi runs receive identical observations apart from random IDs.
+
+## Interpretation and decisions needed
+
+- Under the default 24 KB cap, RAi mode has about 4.7 KB per observation. That is too small for
+  realistic paragraphs with their context: both modes stop at the same early paragraph with honest
+  partial coverage. Pagination cannot fix this, because a paragraph must be shown whole.
+- An explicit 40 KB profile reviews both synthetic papers completely. The cost is per step:
+  the RAi conference run sent 1.63 MB of request bodies. As a rough planning figure (about
+  3.5–4 bytes per token for this JSON-heavy text, to be replaced by measured usage), that is
+  roughly 400k–470k input tokens per RAi whole-paper run, plus output tokens for 48 steps.
+  A real model's step count will differ from the scripted driver's.
+- Proposed for the development smoke (#145 step 4): `whole-paper-40k`, one development paper,
+  both modes, then set experiment volume from the measured `usage.cost`. Lowering the per-step cost
+  further would mean a shorter effective instruction, smaller batch context, or provider caching;
+  each changes the compared conditions and must be frozen before held-out runs.
+- Server-side pagination of `rai_review_report`/`rai_review_export` would also help the actual
+  ChatGPT host. That changes the shared tool contract and needs agreement with Jiany and Amir; the
+  controller-side views here do not change any MCP schema.
+
+## Limits
+
+Synthetic fixtures only. Real LaTeX (macros, tables, long methods paragraphs, `\input` trees) and
+real abstracts/full-text passages (up to the 12,000-byte evidence bound) may be larger. Evidence
+over the observation budget is listed but cannot be assessed in that profile. Eviction keeps only
+the latest few views; a real model must use `rai_view_page` to revisit earlier pages. No live
+provider, billing, latency or model-quality result is implied.
