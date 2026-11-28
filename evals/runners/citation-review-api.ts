@@ -189,7 +189,7 @@ export const apiRunManifestSchema = z
 type Manifest = z.infer<typeof apiRunManifestSchema>;
 type Draft = z.infer<typeof draftInput>;
 
-const frozenRecords = z.strictObject({
+export const frozenRecords = z.strictObject({
   schemaVersion: z.literal('citation-review-sources@1'),
   records: z
     .array(

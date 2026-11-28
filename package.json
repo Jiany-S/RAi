@@ -25,6 +25,7 @@
     "eval:review:api": "tsx evals/runners/citation-review-api.ts",
     "eval:review:capacity": "tsx evals/runners/citation-review-capacity.ts",
     "eval:review:smoke": "tsx evals/runners/citation-review-smoke.ts",
+    "eval:review:sources": "tsx evals/runners/citation-review-sources.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

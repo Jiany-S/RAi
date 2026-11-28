@@ -137,3 +137,29 @@ that case plus one full reservation before each call. Planning bounds are delibe
 Shared content-free JSON goes to `<outputDir>/runs/<runId>/<caseId>.json`. The full report
 goes to the Git-ignored `<outputDir>/private/<runId>/<caseId>.json` and may contain manuscript
 and source text. Keep the private directory within the authorized evaluator environment.
+
+## Building a frozen source snapshot
+
+Use `pnpm eval:review:sources path/to/spec.json` with a
+`citation-review-sources-build@1` specification. The `case` section uses the runner's
+hashed case directory, root TeX file, and declared TeX and BibTeX inputs. `cache-only`
+is the default and replays `cacheDir` with zero network requests. Live resolution requires
+`mode: "live"` and the explicit `--live` flag. It uses the bounded Crossref and arXiv
+resolvers on bibliography and candidate metadata. The builder has only been tested offline.
+
+Use an evaluator-side, hashed `candidatePool` JSON array of DOI, arXiv ID (optionally
+with a version), or title objects. Mix non-bibliography gold candidates with distractors
+before supplying the pool. Keep labels outside the builder's inputs. Exact identifiers
+and verified metadata matches can enter the snapshot. Title-only lookups cannot establish
+identity with the existing matcher. Identity conflicts are excluded. Any abstract over
+12,000 UTF-8 bytes is omitted in full.
+
+When a pool is supplied or `declaredCounts.nonBibGoldCandidates` is positive, the builder
+refuses to publish a snapshot unless the pool adds a verified work beyond the bibliography.
+It warns in the evaluator-only report when `declaredCounts.distractors` falls below
+`minimumDistractorRatio` times the declared gold-candidate count. The default ratio is five.
+These counts are evaluator declarations. The builder can verify that some works were added.
+
+Set separate `output.snapshotPath` and `output.reportPath` under `results/`. Keep the
+report evaluator-only. Put the snapshot path and the printed SHA-256 in the API runner's
+`sourceAccess` and use the same snapshot for both conditions.
