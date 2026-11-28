@@ -53,6 +53,23 @@ repair accuracy, coverage and agreement.
    probability is null or at least t. Headline numbers use no threshold
    (t = 0). A null probability is flagged at every threshold.
 
+### Mask recovery identity
+
+Located and paper-wide recovery check all supplied DOI and arXiv identifiers
+before accepting either identifier match. A conflicting DOI or arXiv work ID,
+or an explicitly malformed identifier on either side, blocks recovery even
+when another identifier or the title/year agrees. Missing identifiers still
+permit the existing title/year fallback. This is a deterministic identity
+check, not a semantic support judgment.
+
+DOI wrappers and case are normalized. arXiv wrappers, case and version suffixes
+are normalized to the work ID: v1 and v8 can recover the same work in this
+metric. Source-version support requires a separate check. Equal DOI remains
+the first matching tier, followed by equal arXiv work ID, then title/year.
+`tests/unit/reference-check/score-additions.test.ts` covers conflicting dual
+identifiers, malformed supplied values and the matching/missing controls with
+synthetic inputs; these regressions do not establish review quality.
+
 ## Metrics
 
 - **Recall** per kind (E1, each E2 sub-type, E2 overall, E3, E4, all errors):

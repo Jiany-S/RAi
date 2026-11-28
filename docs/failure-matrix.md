@@ -1,5 +1,12 @@
 # Application Failure Matrix
 
+Citation-addition evaluation rejects conflicting DOI/arXiv work identifiers
+before awarding located or paper-wide exact recovery. An explicitly malformed
+identifier cannot disappear into title/year fallback. Synthetic regressions
+in `tests/unit/reference-check/score-additions.test.ts` preserve matching,
+missing-identifier and work-level arXiv version controls. This establishes
+scorer behavior, not semantic citation quality or source-version support.
+
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
 isolation, forged/widened input, event retry/conflict races, atomic pre-commit version

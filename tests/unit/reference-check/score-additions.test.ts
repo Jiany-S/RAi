@@ -242,6 +242,26 @@ describe('EV-04 additions scoring', () => {
       name: 'a different arXiv id',
       work: { title: exact.title, year: exact.year, arxivId: '2608.54321' },
     },
+    {
+      name: 'a correct DOI but a conflicting arXiv id',
+      work: { ...exact, arxivId: '2608.54321v1' },
+    },
+    {
+      name: 'a conflicting DOI but a correct arXiv id',
+      work: {
+        ...exact,
+        doi: '10.1234/different',
+        arxivId: target.work.arxivId!,
+      },
+    },
+    {
+      name: 'a malformed DOI but a correct arXiv id',
+      work: { ...exact, doi: ' DOI: ', arxivId: target.work.arxivId! },
+    },
+    {
+      name: 'a correct DOI but a malformed arXiv id',
+      work: { ...exact, arxivId: 'https://arxiv.org/abs/' },
+    },
   ])(
     'does not recover a target through title and year when it has $name',
     ({ work }) => {
@@ -259,7 +279,19 @@ describe('EV-04 additions scoring', () => {
   );
 
   it.each([
+    {
+      name: 'both correct identifiers',
+      work: { ...exact, arxivId: target.work.arxivId! },
+    },
     { name: 'the correct DOI', work: exact },
+    {
+      name: 'the correct arXiv id',
+      work: {
+        title: exact.title,
+        year: exact.year,
+        arxivId: target.work.arxivId!,
+      },
+    },
     { name: 'no identifier', work: { title: exact.title, year: exact.year } },
   ])('recovers a target with $name', ({ work }) => {
     const suggestion = { work, rank: 1, score: null };
@@ -273,6 +305,36 @@ describe('EV-04 additions scoring', () => {
     expect(headline.locatedRecovery).toMatchObject({ value: 1, num: 1 });
     expect(headline.retrievalRecovery).toMatchObject({ value: 1, num: 1 });
   });
+
+  it.each([
+    { doi: 'not-a-doi' },
+    { arxivId: 'not-an-arxiv-id' },
+    { doi: 'doi:' },
+    { arxivId: 'arxiv:' },
+  ])(
+    'does not treat a malformed supplied identifier as missing (%j)',
+    (ids) => {
+      const suggestion = {
+        work: { title: exact.title, year: exact.year, ...ids },
+        rank: 1,
+        score: null,
+      };
+      const located = {
+        ...gap(),
+        suggestions: [{ ...suggestion, evidence: [] }],
+      };
+      const unidentified = {
+        ...target,
+        work: { ...target.work, doi: null, arxivId: null },
+      };
+      const { headline } = score(
+        [result({ gaps: [located], paperWide: [suggestion] })],
+        [unidentified],
+      );
+      expect(headline.locatedRecovery).toMatchObject({ value: 0, num: 0 });
+      expect(headline.retrievalRecovery).toMatchObject({ value: 0, num: 0 });
+    },
+  );
 
   it('matches a target once and takes the stronger identity before an earlier fuzzy hit', () => {
     const fuzzy = {
