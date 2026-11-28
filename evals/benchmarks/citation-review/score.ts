@@ -5,6 +5,7 @@ import type { CitationReviewCase, CitationReviewLabels } from './schema.js';
 
 export const SCORE_VERSION = 'citation-review-score@1';
 export const SPAN_OVERLAP_THRESHOLD = 0.5;
+export const SPAN_CONTAINMENT_MIN_OVERLAP = 0.25;
 
 type Report = ReturnType<ReviewSessions['report']>;
 type Evidence = Report['evidence'][number];
@@ -85,7 +86,11 @@ export const KIND_MAPPING: Readonly<Record<LabelKind, KindRule>> = {
 };
 
 /** Eligible half-open spans are ranked by intersection over union, including contained spans. */
-export function spanOverlap(left: ClaimSpan, right: ClaimSpan): number | null {
+export function spanOverlap(
+  left: ClaimSpan,
+  right: ClaimSpan,
+  overlapThreshold = SPAN_OVERLAP_THRESHOLD,
+): number | null {
   if (
     left.file !== right.file ||
     left.end <= left.start ||
@@ -98,24 +103,23 @@ export function spanOverlap(left: ClaimSpan, right: ClaimSpan): number | null {
   const overlap =
     intersection /
     (Math.max(left.end, right.end) - Math.min(left.start, right.start));
-  if (
-    overlap >= SPAN_OVERLAP_THRESHOLD ||
-    intersection === Math.min(left.end - left.start, right.end - right.start)
-  )
-    return overlap;
-  return null;
+  const contained =
+    intersection === Math.min(left.end - left.start, right.end - right.start);
+  const minimum = contained ? SPAN_CONTAINMENT_MIN_OVERLAP : overlapThreshold;
+  return overlap >= minimum ? overlap : null;
 }
 
 function matchSpans<T extends ClaimSpan>(
   records: readonly T[],
   labels: readonly Label[],
   compatible: (record: T, label: Label) => boolean,
+  overlapThreshold: number,
 ) {
   const edges: { record: T; label: Label; overlap: number }[] = [];
   for (const record of records) {
     for (const label of labels) {
       if (!compatible(record, label)) continue;
-      const overlap = spanOverlap(record, label);
+      const overlap = spanOverlap(record, label, overlapThreshold);
       if (overlap !== null) edges.push({ record, label, overlap });
     }
   }
@@ -170,9 +174,11 @@ function onlyDisputed<T extends ClaimSpan>(
   primary: readonly Label[],
   disputed: readonly Label[],
   compatible: (record: T, label: Label) => boolean,
+  overlapThreshold: number,
 ) {
   const hits = (label: Label) =>
-    compatible(record, label) && spanOverlap(record, label) !== null;
+    compatible(record, label) &&
+    spanOverlap(record, label, overlapThreshold) !== null;
   return disputed.some(hits) && !primary.some(hits);
 }
 
@@ -223,6 +229,7 @@ const identityStates = ['verified', 'ambiguous', 'unverified'] as const;
 function observe(
   { reviewCase, labels, run }: CaseRun,
   includeDisputed: boolean,
+  overlapThreshold: number,
 ) {
   if (reviewCase.caseId !== labels.caseId)
     throw new Error('SCORE_CASE_LABEL_MISMATCH');
@@ -245,26 +252,54 @@ function observe(
   const gapTargets = primary.filter(
     ({ kind }) => KIND_MAPPING[kind].track !== 'support',
   );
-  const verificationTargets = primary.filter(
-    (label) =>
-      KIND_MAPPING[label.kind].track === 'support' || supportsControl(label),
-  );
+  const isVerificationTarget = (label: Label) =>
+    KIND_MAPPING[label.kind].track === 'support' || supportsControl(label);
+  const verificationTargets = primary.filter(isVerificationTarget);
+  const excludedVerificationTargets = excluded.filter(isVerificationTarget);
   const excludedGapTargets = excluded.filter(
     ({ kind }) => KIND_MAPPING[kind].track !== 'support',
   );
   const findings = run.report.findings.map(({ gap }) => gap);
-  const gapMatches = matchSpans(findings, gapTargets, () => true);
+  const gapMatches = matchSpans(
+    findings,
+    gapTargets,
+    () => true,
+    overlapThreshold,
+  );
+  const verificationRecords = run.verification ?? [];
   const verificationMatches = matchSpans(
-    run.verification ?? [],
+    verificationRecords,
     verificationTargets,
     keyedVerification,
+    overlapThreshold,
   );
+  // Unlabelled flags have no assigned ground truth, so they are excluded from false alarms.
+  const unlabelledFlags = verificationRecords.filter(
+    (record) =>
+      (record.support === 'unsupported' ||
+        record.support === 'partially-supported' ||
+        record.citationVerdict === 'wrong-work') &&
+      !verificationMatches.byRecord.has(record) &&
+      !onlyDisputed(
+        record,
+        verificationTargets,
+        excludedVerificationTargets,
+        keyedVerification,
+        overlapThreshold,
+      ),
+  ).length;
   const ignoredFindings = new Set(
     findings
       .filter(
         (finding) =>
           !gapMatches.byRecord.has(finding) &&
-          onlyDisputed(finding, gapTargets, excludedGapTargets, () => true),
+          onlyDisputed(
+            finding,
+            gapTargets,
+            excludedGapTargets,
+            () => true,
+            overlapThreshold,
+          ),
       )
       .map(({ id }) => id),
   );
@@ -298,8 +333,9 @@ function observe(
     const evidence = finding ? (evidenceByClaim.get(finding.id) ?? []) : [];
     return {
       kind: label.kind,
-      detected: !failed && finding !== undefined,
-      correct: !failed && finding !== undefined && kindCorrect(finding, label),
+      failed,
+      detected: finding !== undefined,
+      correct: finding !== undefined && kindCorrect(finding, label),
       matched: finding !== undefined,
       evidence,
       identity:
@@ -348,6 +384,7 @@ function observe(
     findingOutcomes,
     gapOutcomes,
     supportOutcomes,
+    unlabelledFlags,
     controlOutcomes,
     previewOutcomes,
   };
@@ -373,6 +410,33 @@ function detectionRates(
   return {
     detected: rate(items, ({ detected }) => detected),
     kindCorrect: rate(items, ({ correct }) => correct),
+  };
+}
+
+function recallRate<T extends { failed: boolean }>(
+  items: readonly T[],
+  detected: (item: T) => boolean,
+) {
+  return {
+    endToEnd: rate(items, (item) => !item.failed && detected(item)),
+    observed: rate(items, detected),
+  };
+}
+
+function recallRates(
+  items: readonly { failed: boolean; detected: boolean; correct: boolean }[],
+) {
+  const detected = recallRate(items, (item) => item.detected);
+  const kindCorrect = recallRate(items, (item) => item.correct);
+  return {
+    endToEnd: {
+      detected: detected.endToEnd,
+      kindCorrect: kindCorrect.endToEnd,
+    },
+    observed: {
+      detected: detected.observed,
+      kindCorrect: kindCorrect.observed,
+    },
   };
 }
 
@@ -417,11 +481,11 @@ function summarize(observations: readonly Observation[]) {
           ),
         ]),
       ),
-      recall: detectionRates(gaps),
+      recall: recallRates(gaps),
       recallByLabelType: Object.fromEntries(
         gapLabelKinds.map((kind) => [
           kind,
-          detectionRates(gaps.filter((outcome) => outcome.kind === kind)),
+          recallRates(gaps.filter((outcome) => outcome.kind === kind)),
         ]),
       ),
       falseAlarms: rate(controls, ({ falseAlarm }) => falseAlarm),
@@ -445,14 +509,17 @@ function summarize(observations: readonly Observation[]) {
       },
     },
     claimCitationVerification: {
-      detected: rate(
+      detected: recallRate(
         support,
-        ({ outcome, failed }) =>
-          !failed && (outcome === 'detected' || outcome === 'correct'),
+        ({ outcome }) => outcome === 'detected' || outcome === 'correct',
       ),
-      kindCorrectAgreement: rate(
+      kindCorrectAgreement: recallRate(
         support,
-        ({ outcome, failed }) => !failed && outcome === 'correct',
+        ({ outcome }) => outcome === 'correct',
+      ),
+      unlabelledFlags: count(
+        sum(({ unlabelledFlags }) => unlabelledFlags),
+        sum(({ run }) => run.verification?.length ?? 0),
       ),
       wrongCitationSupportOnly: rate(
         support.filter(({ kind }) => kind === 'wrong-citation'),
@@ -512,6 +579,14 @@ function summarize(observations: readonly Observation[]) {
 
 export interface ScoreOptions {
   includeDisputed?: boolean;
+  /** General overlap threshold. Containment uses its own fixed floor. */
+  overlapThreshold?: number;
+}
+
+function checkedOverlapThreshold(threshold = SPAN_OVERLAP_THRESHOLD) {
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 1)
+    throw new Error('INVALID_SCORE_OVERLAP_THRESHOLD');
+  return threshold;
 }
 
 export function scoreCitationReview(
@@ -519,6 +594,7 @@ export function scoreCitationReview(
   options: ScoreOptions = {},
 ) {
   const { reviewCase, run } = input;
+  const overlapThreshold = checkedOverlapThreshold(options.overlapThreshold);
   return {
     schemaVersion: SCORE_VERSION,
     caseId: reviewCase.caseId,
@@ -526,22 +602,32 @@ export function scoreCitationReview(
     condition: run.condition,
     reason: run.reason,
     includesDisputed: options.includeDisputed ?? false,
-    ...summarize([observe(input, options.includeDisputed ?? false)]),
+    overlapThreshold,
+    ...summarize([
+      observe(input, options.includeDisputed ?? false, overlapThreshold),
+    ]),
   };
 }
 
-const bootstrapMetrics = ['recall', 'precision', 'falseAlarmRate'] as const;
+const bootstrapMetrics = [
+  'recall',
+  'observedRecall',
+  'precision',
+  'falseAlarmRate',
+] as const;
 type BootstrapMetric = (typeof bootstrapMetrics)[number];
 type Counts = ReturnType<typeof count>;
 type FamilyMetrics = Record<BootstrapMetric, Counts>;
 
 function familyCounts(observations: readonly Observation[]): FamilyMetrics {
-  // The primary precision and recall estimates use kind-correct findings.
+  // Precision and recall estimates use kind-correct findings.
+  const recall = recallRate(
+    observations.flatMap(({ gapOutcomes }) => gapOutcomes),
+    ({ correct }) => correct,
+  );
   return {
-    recall: rate(
-      observations.flatMap(({ gapOutcomes }) => gapOutcomes),
-      ({ correct }) => correct,
-    ),
+    recall: recall.endToEnd,
+    observedRecall: recall.observed,
     precision: rate(
       observations.flatMap(({ findingOutcomes }) => findingOutcomes),
       ({ correct }) => correct,
@@ -580,6 +666,7 @@ function bootstrap<T>(
   let state = seed >>> 0;
   const result = {
     recall: [] as number[],
+    observedRecall: [] as number[],
     precision: [] as number[],
     falseAlarmRate: [] as number[],
   };
@@ -610,6 +697,7 @@ function bootstrap<T>(
     seed,
     resamples,
     recall: interval('recall'),
+    observedRecall: interval('observedRecall'),
     precision: interval('precision'),
     falseAlarmRate: interval('falseAlarmRate'),
   };
@@ -634,7 +722,10 @@ export function aggregateCitationReview(
   )
     throw new Error('INVALID_SCORE_BOOTSTRAP_OPTIONS');
 
-  const observations = inputs.map((input) => observe(input, includeDisputed));
+  const overlapThreshold = checkedOverlapThreshold(options.overlapThreshold);
+  const observations = inputs.map((input) =>
+    observe(input, includeDisputed, overlapThreshold),
+  );
   function condition(name: RunRecord['condition']) {
     const rows = observations.filter(({ run }) => run.condition === name);
     const grouped = new Map<string, Observation[]>();
@@ -667,6 +758,7 @@ export function aggregateCitationReview(
   return {
     schemaVersion: SCORE_VERSION,
     includesDisputed: includeDisputed,
+    overlapThreshold,
     conditions: { generic: generic.result, rai: rai.result },
     pairedRaiMinusGeneric: bootstrap(
       paired,

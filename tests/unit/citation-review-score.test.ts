@@ -10,6 +10,7 @@ import {
   KIND_MAPPING,
   SCORE_VERSION,
   scoreCitationReview,
+  SPAN_CONTAINMENT_MIN_OVERLAP,
   SPAN_OVERLAP_THRESHOLD,
   spanOverlap,
 } from '../../evals/benchmarks/citation-review/score.js';
@@ -48,7 +49,7 @@ const finding = (
 
 async function report(
   findings: readonly ParagraphFinding[],
-  options: { partial?: boolean; sources?: boolean } = {},
+  options: { partial?: boolean; sources?: boolean; draftText?: string } = {},
 ) {
   const sessions = new ReviewSessions({
     template: {
@@ -117,7 +118,9 @@ async function report(
       sources: Object.fromEntries(
         [reviewCase.draft, ...reviewCase.companionFiles].map(({ path }) => [
           path,
-          text(path),
+          path === reviewCase.draft.path
+            ? (options.draftText ?? text(path))
+            : text(path),
         ]),
       ),
     });
@@ -224,15 +227,90 @@ function verify(
 describe('citation-review scorer', () => {
   it('uses half-open character overlap, including threshold and containment edges', () => {
     expect(SPAN_OVERLAP_THRESHOLD).toBe(0.5);
+    expect(SPAN_CONTAINMENT_MIN_OVERLAP).toBe(0.25);
     const first = { file, start: 0, end: 6 };
     expect(spanOverlap(first, { file, start: 2, end: 8 })).toBe(0.5);
     expect(spanOverlap(first, { file, start: 2, end: 9 })).toBeNull();
-    expect(spanOverlap(first, { file, start: 1, end: 2 })).toBeCloseTo(1 / 6);
+    expect(spanOverlap(first, { file, start: 1, end: 2 })).toBeNull();
+    const contained = { file, start: 2, end: 4 };
+    const containing = { file, start: 0, end: 8 };
+    expect(spanOverlap(contained, containing)).toBe(0.25);
+    expect(spanOverlap(containing, contained, 0.7)).toBe(0.25);
+    expect(spanOverlap(first, { file, start: 1, end: 2 }, 0.1)).toBeNull();
     expect(spanOverlap(first, { file, start: 6, end: 8 })).toBeNull();
     expect(spanOverlap(first, { file, start: 1, end: 1 })).toBeNull();
     expect(
       spanOverlap(first, { file: 'other.tex', start: 0, end: 6 }),
     ).toBeNull();
+  });
+
+  it('does not match a paragraph-wide finding to a sentence label below the containment floor', async () => {
+    const paragraph =
+      removal.claimText +
+      ' The remaining paragraphs report separate measurements from the experiment.'.repeat(
+        4,
+      );
+    const draftText = text(reviewCase.draft.path).replace(
+      removal.claimText,
+      paragraph,
+    );
+    const finalReport = await report([finding(paragraph)], { draftText });
+    expect(finalReport.findings.map(({ gap }) => gap.claim)).toEqual([
+      paragraph,
+    ]);
+    const input = {
+      ...entry(finalReport),
+      labels: { ...gold, labels: [removal] },
+    };
+    const scored = scoreCitationReview(input);
+    expect(scored.gap.recall.endToEnd.detected).toEqual(counts(0, 1));
+    expect(scored.gap.precision.detected).toEqual(counts(0, 1));
+  });
+
+  it('reports overlap sensitivity at 0.3, 0.5 and 0.7 on the same fixture', async () => {
+    const tail = ' The measurements were repeated with a different strip.';
+    const draftText = text(reviewCase.draft.path)
+      .replace(removal.claimText, removal.claimText + tail)
+      .replace(control.claimText, control.claimText + tail);
+    const finalReport = await report(
+      [
+        finding(removal.claimText.slice(12) + tail.slice(0, 24)),
+        finding(control.claimText.slice(20) + tail.slice(0, 40)),
+      ],
+      { draftText },
+    );
+    expect(finalReport.findings).toHaveLength(2);
+    const start = draftText.indexOf(control.claimText);
+    const secondGap = labelSchema.parse({
+      ...control,
+      kind: 'natural-gap',
+      start,
+      end: start + control.claimText.length,
+    });
+    const input = {
+      ...entry(finalReport),
+      labels: { ...gold, labels: [removal, secondGap] },
+    };
+    for (const [overlapThreshold, matches] of [
+      [0.3, 2],
+      [0.5, 1],
+      [0.7, 0],
+    ] as const) {
+      const scored = scoreCitationReview(input, { overlapThreshold });
+      const aggregate = aggregateCitationReview([input], {
+        overlapThreshold,
+        resamples: 8,
+      });
+      expect(scored.overlapThreshold).toBe(overlapThreshold);
+      expect(aggregate.overlapThreshold).toBe(overlapThreshold);
+      expect(scored.gap.recall.endToEnd.kindCorrect).toEqual(
+        counts(matches, 2),
+      );
+      expect(aggregate.conditions.rai.gap.recall).toEqual(scored.gap.recall);
+      expect(aggregate.conditions.rai.bootstrap.recall.estimate).toBe(
+        matches / 2,
+      );
+    }
   });
 
   it('expresses gap, verification and control rules explicitly', () => {
@@ -292,7 +370,7 @@ describe('citation-review scorer', () => {
     const scored = scoreCitationReview(entry(finalReport));
     expect(scored.schemaVersion).toBe(SCORE_VERSION);
     expect(scored.paragraphCoverage).toEqual(counts(2, 2));
-    expect(scored.gap.recallByLabelType['unmarked-removal']).toEqual({
+    expect(scored.gap.recallByLabelType['unmarked-removal']?.endToEnd).toEqual({
       detected: counts(1, 1),
       kindCorrect: counts(0, 1),
     });
@@ -314,7 +392,7 @@ describe('citation-review scorer', () => {
     expect(scored.gap.falseAlarms).toEqual(counts(1, 1));
     expect(scored.gap.verificationFalseAlarms).toEqual(counts(0, 0));
 
-    const shorter = removal.claimText.slice(0, 12);
+    const shorter = removal.claimText.slice(0, 18);
     const credit = labelSchema.parse({
       ...control,
       kind: 'attribution-error',
@@ -325,9 +403,9 @@ describe('citation-review scorer', () => {
     });
     const oneFinding = entry(await report([finding(removal.claimText)]));
     oneFinding.labels = { ...gold, labels: [credit, ...gold.labels] };
-    expect(scoreCitationReview(oneFinding).gap.recall.detected).toEqual(
-      counts(1, 2),
-    );
+    expect(
+      scoreCitationReview(oneFinding).gap.recall.endToEnd.detected,
+    ).toEqual(counts(1, 2));
   });
 
   it('scores verification by span and cited key, with separately counted abstentions and support-only wrong citations', async () => {
@@ -342,6 +420,9 @@ describe('citation-review scorer', () => {
         verify('unavailable', 'not-enough-evidence'),
         verify('unassessed', 'not-assessed'),
         verify('irrelevant-key', 'unsupported'),
+        verify('unlabelled-partial', 'partially-supported'),
+        verify('unlabelled-wrong-work', 'supported', 'wrong-work'),
+        verify('unlabelled-benign', 'not-enough-evidence'),
         verify('good', 'partially-supported'),
         verify('synthesis', 'unsupported'),
         { ...verify('unchecked', 'unsupported'), file: 'different.tex' },
@@ -365,8 +446,9 @@ describe('citation-review scorer', () => {
     };
     const scored = scoreCitationReview(run);
     expect(scored.claimCitationVerification).toEqual({
-      detected: counts(5, 9),
-      kindCorrectAgreement: counts(3, 9),
+      detected: { endToEnd: counts(5, 9), observed: counts(5, 9) },
+      kindCorrectAgreement: { endToEnd: counts(3, 9), observed: counts(3, 9) },
+      unlabelledFlags: counts(4, 15),
       wrongCitationSupportOnly: counts(1, 2),
       notEnoughEvidence: counts(1, 9),
       notAssessed: counts(1, 9),
@@ -375,7 +457,7 @@ describe('citation-review scorer', () => {
     expect(scored.gap.findingFalseAlarms).toEqual(counts(0, 2));
     expect(scored.gap.verificationFalseAlarms).toEqual(counts(2, 2));
     expect(scored.gap.falseAlarms).toEqual(counts(2, 2));
-    expect(scored.gap.recall.detected).toEqual(counts(0, 0));
+    expect(scored.gap.recall.endToEnd.detected).toEqual(counts(0, 0));
   });
 
   it('keeps unfinished, partial and tool-error runs in the denominators and cost totals', async () => {
@@ -383,15 +465,33 @@ describe('citation-review scorer', () => {
     const partial = await report([finding(removal.claimText)], {
       partial: true,
     });
+    const partialRun = entry(partial, {
+      usd: 0,
+      verification: [verify('no-support', 'unsupported')],
+    });
+    partialRun.labels = {
+      ...gold,
+      labels: [...gold.labels, keyed('unsupported-claim', 'no-support')],
+    };
+    const partialScore = scoreCitationReview(partialRun);
+    expect(partialScore.claimCitationVerification.detected).toEqual({
+      endToEnd: counts(0, 1),
+      observed: counts(1, 1),
+    });
+    expect(partialScore.claimCitationVerification.kindCorrectAgreement).toEqual(
+      { endToEnd: counts(0, 1), observed: counts(1, 1) },
+    );
     const failed = [
       entry(full, { reason: 'model-limit' }),
-      entry(partial, { usd: 0 }),
+      partialRun,
       entry(full, { toolErrors: 1, usd: 0.25 }),
     ];
     for (const item of failed) {
       const metrics = scoreCitationReview(item);
-      expect(metrics.gap.recall.detected).toEqual(counts(0, 1));
-      expect(metrics.gap.recall.kindCorrect).toEqual(counts(0, 1));
+      expect(metrics.gap.recall).toEqual({
+        endToEnd: { detected: counts(0, 1), kindCorrect: counts(0, 1) },
+        observed: { detected: counts(1, 1), kindCorrect: counts(1, 1) },
+      });
       expect(metrics.gap.precision.kindCorrect).toEqual(counts(1, 1));
     }
     expect(scoreCitationReview(failed[0]!).usage.usd).toEqual({
@@ -402,7 +502,10 @@ describe('citation-review scorer', () => {
     const total = aggregateCitationReview([...failed, entry(full)], {
       resamples: 16,
     }).conditions.rai;
-    expect(total.gap.recall.kindCorrect).toEqual(counts(1, 4));
+    expect(total.gap.recall.endToEnd.kindCorrect).toEqual(counts(1, 4));
+    expect(total.gap.recall.observed.kindCorrect).toEqual(counts(4, 4));
+    expect(total.bootstrap.recall.estimate).toBe(0.25);
+    expect(total.bootstrap.observedRecall.estimate).toBe(1);
     expect(total.paragraphCoverage).toEqual(counts(7, 8));
     expect(total.failures.failedRuns).toEqual(counts(3, 4));
     expect(total.failures.nonFinished).toEqual(counts(1, 4));
@@ -472,11 +575,11 @@ describe('citation-review scorer', () => {
     };
     const primary = scoreCitationReview(item);
     expect(primary.disputedLabels).toBe(1);
-    expect(primary.gap.recall.detected).toEqual(counts(0, 0));
+    expect(primary.gap.recall.endToEnd.detected).toEqual(counts(0, 0));
     expect(primary.gap.precision.kindCorrect).toEqual(counts(0, 1));
     const sensitivity = scoreCitationReview(item, { includeDisputed: true });
     expect(sensitivity.disputedLabels).toBe(1);
-    expect(sensitivity.gap.recall.kindCorrect).toEqual(counts(1, 1));
+    expect(sensitivity.gap.recall.endToEnd.kindCorrect).toEqual(counts(1, 1));
     expect(sensitivity.gap.precision.kindCorrect).toEqual(counts(1, 2));
   });
 
@@ -520,6 +623,7 @@ describe('citation-review scorer', () => {
       paperFamilies: 2,
       sampleNote: 'small sample',
       recall: { estimate: 0.75, lower: 0, upper: 1 },
+      observedRecall: { estimate: 0.75, lower: 0, upper: 1 },
       precision: { estimate: 0.75, lower: 0, upper: 1 },
       falseAlarmRate: { estimate: -0.75, lower: -1, upper: 0 },
     });
