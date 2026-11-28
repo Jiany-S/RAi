@@ -67,29 +67,24 @@ describe('frozen snapshot BM25 discovery', () => {
     expect(match[0]?.doi?.toLowerCase()).toMatch(/10\.0000\/work-0$/u);
   });
 
-  it('returns no results for empty, stopword-only, or oversized queries', () => {
+  it('filters stopwords before applying the 48-token limit and rejects oversized queries', () => {
     const source = record('10.0000/seeds', 'Seed germination');
     const search = createSnapshotSearch([source]);
     expect(search('')).toEqual([]);
     expect(search('— !')).toEqual([]);
     expect(search('the and of with')).toEqual([]);
+    expect(SNAPSHOT_QUERY_MAX_TOKENS).toBe(48);
+    expect(search('a '.repeat(50) + 'seed')).toEqual([source]);
     expect(search('seed'.padEnd(SNAPSHOT_QUERY_MAX_CHARS))).toEqual([source]);
-    expect(search('seed'.padEnd(SNAPSHOT_QUERY_MAX_CHARS + 1))).toEqual([]);
-    expect(
-      search(
-        Array.from({ length: SNAPSHOT_QUERY_MAX_TOKENS }, () => 'seed').join(
-          ' ',
-        ),
-      ),
-    ).toEqual([source]);
-    expect(
-      search(
-        Array.from(
-          { length: SNAPSHOT_QUERY_MAX_TOKENS + 1 },
-          () => 'seed',
-        ).join(' '),
-      ),
-    ).toEqual([]);
+    expect(() => search('seed'.padEnd(SNAPSHOT_QUERY_MAX_CHARS + 1))).toThrow(
+      /^SNAPSHOT_SEARCH_QUERY_TOO_LARGE$/u,
+    );
+    const terms = (count: number) =>
+      Array.from({ length: count }, () => 'seed').join(' ');
+    expect(search(terms(SNAPSHOT_QUERY_MAX_TOKENS))).toEqual([source]);
+    expect(() => search(terms(SNAPSHOT_QUERY_MAX_TOKENS + 1))).toThrow(
+      /^SNAPSHOT_SEARCH_QUERY_TOO_LARGE$/u,
+    );
     expect(createSnapshotSearch([])('seed')).toEqual([]);
   });
 

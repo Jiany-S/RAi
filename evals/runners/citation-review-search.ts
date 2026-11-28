@@ -7,7 +7,7 @@ export const SNAPSHOT_SEARCH_K = 5;
 export const SNAPSHOT_BM25_K1 = 1.2;
 export const SNAPSHOT_BM25_B = 0.75;
 export const SNAPSHOT_QUERY_MAX_CHARS = 300;
-export const SNAPSHOT_QUERY_MAX_TOKENS = 32;
+export const SNAPSHOT_QUERY_MAX_TOKENS = 48;
 
 export const snapshotDiscoveryConfig = {
   discovery: SNAPSHOT_DISCOVERY_VERSION,
@@ -99,13 +99,15 @@ export function createSnapshotSearch(records: readonly ResolvedRecord[]) {
   }
 
   return (query: string): ResolvedRecord[] => {
-    if (query.length > SNAPSHOT_QUERY_MAX_CHARS) return [];
-    const words = tokens(normalizeText(query));
-    if (words.length > SNAPSHOT_QUERY_MAX_TOKENS) return [];
+    if (query.length > SNAPSHOT_QUERY_MAX_CHARS)
+      throw new Error('SNAPSHOT_SEARCH_QUERY_TOO_LARGE');
+    const words = tokens(normalizeText(query)).filter(searchable);
+    if (words.length > SNAPSHOT_QUERY_MAX_TOKENS)
+      throw new Error('SNAPSHOT_SEARCH_QUERY_TOO_LARGE');
 
     // Sort distinct query terms to make floating-point accumulation deterministic.
     const scores = new Map<number, number>();
-    for (const term of [...new Set(words.filter(searchable))].sort()) {
+    for (const term of [...new Set(words)].sort()) {
       for (const { doc, weight } of postings.get(term) ?? [])
         scores.set(doc, (scores.get(doc) ?? 0) + weight);
     }
