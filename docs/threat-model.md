@@ -24,6 +24,24 @@ and privacy settings, bound requests, sanitize errors, and retain unknown-charge
 The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
 
+## Owned source-review bridge (#150)
+
+Private source ZIP reads require owner/live/current-head SQL admission, not caller-supplied draft,
+filesystem or URL access. Raw/extraction hashes and document/project/snapshot IDs bind each run.
+Full source has its own representation hash/root/parser limits: a truncated intake extraction does
+not attest all original review text. Safe parsing writes/executes nothing and invokes no provider or
+model. PDF remains unsupported for this source bridge; filenames/text/host labels remain data.
+
+Each operation checks authority before and after work. Changed/deleted/hash-mismatched snapshots
+block output and abort/dispose the engine, including prepared asynchronous results. Foreign run IDs
+do not disclose existence. Capacity reservations precede asynchronous loading; idle expiry/restart
+has no implicit durable rehydration. Pages bound output without cutting claims/context.
+
+The hosted adapter exposes only paragraph triage. It has no local `decide`, `edit` or `applyAccepted`
+capability and mounts no anonymous operator panel. Project import, host assessment, complete paragraph
+coverage or unreviewed export cannot create approval or establish semantic support. Amir's standalone
+verification/passage-selection queues and authenticated researcher decisions remain separate ports.
+
 ## Owned project intake boundary (#143)
 
 The [implemented intake slice](citation-project-intake.md) is a separate entry point, not a public

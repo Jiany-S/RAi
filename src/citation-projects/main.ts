@@ -19,6 +19,7 @@ async function main() {
     { createCitationProjectService },
     { createCitationImportProcessor },
     { createSelectedFileFetcher },
+    { createOwnedReviewBridge },
   ] = await Promise.all([
     import('../db/client.js'),
     import('../observability/logger.js'),
@@ -33,6 +34,7 @@ async function main() {
     import('./service.js'),
     import('./processor.js'),
     import('./file-fetch.js'),
+    import('./review-composition.js'),
   ]);
   const logger = createLogger(config.LOG_LEVEL);
   const database = createDatabase(
@@ -79,6 +81,7 @@ async function main() {
     });
     const repository = createPostgresCitationProjectRepository(database.db);
     const service = createCitationProjectService(repository);
+    const reviews = createOwnedReviewBridge(repository);
     const processor = createCitationImportProcessor({
       repository,
       onFailure: () =>
@@ -117,6 +120,7 @@ async function main() {
       readiness,
       identity,
       service,
+      reviews,
       origin: config.RAI_PUBLIC_ORIGIN,
       trustProxyHops: config.RAI_TRUST_PROXY_HOPS as 0 | 1,
       ...(authorization ? { authorization } : {}),

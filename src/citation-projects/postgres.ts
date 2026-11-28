@@ -632,6 +632,62 @@ export function createPostgresCitationProjectRepository(
         });
       });
     },
+    getCurrentReviewSnapshot(owner, projectId, id, includeArchive, signal) {
+      return transaction(owner, signal, async (tx) => {
+        const [head] = await tx
+          .select()
+          .from(projects)
+          .where(
+            and(owned(owner, projectId), eq(projects.activeSnapshotId, id)),
+          )
+          .limit(1)
+          .for('share');
+        if (!head) return undefined;
+        const [version] = await snapshotQuery(tx, owner, projectId, id).limit(
+          1,
+        );
+        if (!version) return undefined;
+        const [content] = await tx
+          .select({
+            extraction: snapshots.extraction,
+            data: includeArchive ? assets.data : sql<Buffer | null>`null`,
+          })
+          .from(snapshots)
+          .innerJoin(
+            assets,
+            and(
+              eq(assets.ownerId, snapshots.ownerId),
+              eq(assets.projectId, snapshots.projectId),
+              eq(assets.id, snapshots.assetId),
+            ),
+          )
+          .where(
+            and(
+              eq(snapshots.ownerId, owner),
+              eq(snapshots.projectId, projectId),
+              eq(snapshots.id, id),
+            ),
+          )
+          .limit(1);
+        const value = documentSnapshotSchema.parse({
+          ...snapshot(version),
+          extraction: content?.extraction ?? null,
+        });
+        if (
+          includeArchive &&
+          (!content?.data ||
+            content.data.byteLength !== value.byteLength ||
+            createHash('sha256').update(content.data).digest('hex') !==
+              value.rawHash)
+        )
+          throw new CitationProjectError('STORAGE_UNAVAILABLE');
+        return {
+          project: project(head),
+          snapshot: value,
+          archive: includeArchive ? Uint8Array.from(content!.data!) : null,
+        };
+      });
+    },
     claimProcessing(owner, id, signal) {
       return transaction(owner, signal, async (tx) => {
         const row = await operation(tx, owner, id);

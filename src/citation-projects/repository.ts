@@ -109,4 +109,24 @@ export interface CitationProjectProcessingRepository {
   ): Promise<ImportReceipt>;
 }
 export interface CitationProjectStore
-  extends CitationProjectRepository, CitationProjectProcessingRepository {}
+  extends
+    CitationProjectRepository,
+    CitationProjectProcessingRepository,
+    CitationProjectReviewRepository {}
+
+/** Private bridge capability. Raw archive bytes must never be a tool result. */
+export interface CurrentReviewSnapshot {
+  project: CitationProject;
+  snapshot: DocumentSnapshot;
+  archive: Uint8Array | null;
+}
+export interface CitationProjectReviewRepository {
+  /** Owner/live/current-head admission and the snapshot read share one transaction. */
+  getCurrentReviewSnapshot(
+    ownerId: string,
+    projectId: string,
+    snapshotId: string,
+    includeArchive: boolean,
+    signal: AbortSignal,
+  ): Promise<CurrentReviewSnapshot | undefined>;
+}

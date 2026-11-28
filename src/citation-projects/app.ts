@@ -21,6 +21,7 @@ import type { SelectedFileFetcher } from './file-fetch.js';
 import { registerCitationProjectRoutes } from './http.js';
 import { createCitationProjectServer } from './mcp.js';
 import { registerCitationProjectMcp } from './remote-mcp.js';
+import type { OwnedReviewSessions } from './owned-review.js';
 
 /** Authenticated project hub only. Historical Scout/Inbox/Radar and the local approval panel are absent. */
 export function createCitationProjectApp(options: {
@@ -33,6 +34,7 @@ export function createCitationProjectApp(options: {
   fileFetcher?: SelectedFileFetcher;
   trustProxyHops?: 0 | 1;
   onImport?: (actor: Actor, receipt: ImportReceipt) => void | Promise<void>;
+  reviews?: OwnedReviewSessions;
 }) {
   const { origin, identity, service, authorization, logger } = options;
   const app = Fastify<Server, IncomingMessage, ServerResponse>({
@@ -46,6 +48,10 @@ export function createCitationProjectApp(options: {
         ? (_address: string, hop: number) => hop < 1
         : false,
   });
+  if (options.reviews)
+    app.addHook('onClose', async () => {
+      options.reviews!.close();
+    });
   app.register(cookie);
   app.register(rateLimit, {
     max: 300,
@@ -145,6 +151,7 @@ export function createCitationProjectApp(options: {
           signal,
           ...(options.fileFetcher ? { fileFetcher: options.fileFetcher } : {}),
           ...(options.onImport ? { onImport: options.onImport } : {}),
+          ...(options.reviews ? { reviews: options.reviews } : {}),
         }),
     });
   }

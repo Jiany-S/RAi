@@ -214,6 +214,43 @@ the adapter made no retry, not that a future connector made no retries.
 Existing DecisionStrategy, EvaluationCase/Result, MetricResult, MetricsRecorder and ReadinessProbe
 remain available; synthetic evaluation is unrelated to claims of task performance.
 
+## Owned source review surface v1
+
+Five hosted tools use `_meta['rai/surface'] = "owned-source-review@1"`; the local/evaluation eight-tool
+server is unchanged. Inputs are strict: no caller owner selector, substitute draft, approval or edit.
+
+| Tool                                   | Scope       | Arguments and result                                                                                                                                 |
+| -------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rai_project_review_open`              | `rai:write` | Owned `projectId`, current `snapshotId`; fresh source-ZIP run, `reviewId`, `revision`, source binding, paragraph coverage and limits                 |
+| `rai_project_review_next_batch`        | `rai:write` | Run reference; `maxParagraphs` 1–10/default 4, `maxBytes` 1–24,000/default 12,000; exact outstanding batch or `null`                                 |
+| `rai_project_review_record_assessment` | `rai:write` | Run reference plus shared batch `assessment`; every issued paragraph exactly once, including explicit empty findings; coverage and unresolved counts |
+| `rai_project_review_report`            | `rai:read`  | Run reference, `offset` default 0, result `maxBytes` 2,000–24,000/default 12,000; whole finding/context items and advancing `nextOffset` or `null`   |
+| `rai_project_review_export`            | `rai:read`  | Same paging; `rai-owned-review-export@1` unreviewed report page/manifest, never a full-source dump or saved/accepted report                          |
+
+A run reference is `{reviewId, revision}`. Success is `{status:"ok",result:{...}}` in structured
+content and equivalent JSON text. Failures use `isError` and static JSON text `{status:"error",code}`
+without success-schema structured content. Auth failures carry `_meta['mcp/www_authenticate']`;
+schema failures remain SDK rejections. Errors contain no raw source or upstream exception.
+
+`source.rawHash` binds the private archive; `source.extractionDerivedHash` binds stored intake text.
+`reviewRepresentation.id = "original-source-zip@1"` separately names the exact UTF-8 file/root source
+hash, parser limits and warnings. Intake's excerpt may be truncated while original source is retained.
+`coverageScope:"parsed-paragraph-triage"`, `sourceVerification:"not-wired"`, `humanDecisions:false`
+and `sourceEdits:false` separate those capabilities. Whole claims and core-provided bounded context
+remain together; a page too small for an item returns `REVIEW_PAGE_TOO_SMALL`, never truncation or a
+nonadvancing success cursor. No raw archive is returned.
+
+All operations check database owner/live/current-head and raw/derived hashes before and after work.
+Errors include `OWNED_REVIEW_NOT_FOUND` (foreign/missing/expired/restarted), `OWNED_REVIEW_STALE`
+(old revision or invalidated snapshot), `OWNED_REVIEW_LIMIT`, `OWNED_REVIEW_BUSY`,
+`REVIEW_FORMAT_UNSUPPORTED` (including PDF), `SOURCE_REVIEW_UNAVAILABLE`, `SOURCE_ROOT_MISMATCH`,
+`REVIEW_PAGE_TOO_SMALL`, `INVALID_INPUT`, `CANCELLED`, `OWNED_REVIEW_UNAVAILABLE` and shared core
+assessment errors. Snapshot invalidation disposes the run. State caps at eight global/four per owner,
+expires after one idle hour and is not restored after restart. A separate eight-global/four-owner
+metadata-only gate authorizes the requested current ready ZIP before retiring only that owner/project's
+obsolete snapshot/hash runs; forged, foreign and historical targets cannot evict valid runs. Active
+plus archive-loading reservations retain the eight/four caps. No durable report or human endpoint.
+
 ## Paper provider
 
 `src/connectors/papers.ts` defines a shared live/offline `PaperProvider.search({ signal }, { query, limit })`.

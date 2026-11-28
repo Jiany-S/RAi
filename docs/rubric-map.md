@@ -1,5 +1,15 @@
 # Rubric map
 
+## Owned source-review operational slice (#150)
+
+`owned-review` unit/real-PostgreSQL tests and `owned-review-mcp` real SDK tests exercise owner/current
+snapshot admission, raw/derived/source representation binding, exact UTF-8/root fidelity beyond a
+truncated excerpt, explicit paragraph assessments, report paging, restart/expiry, capacity reservations
+and invalidation during asynchronous work. The hosted five-tool surface is separate from the frozen
+eight-tool evaluator. No model, human acceptance, durable report, PDF conversion or anonymous panel is
+added. Sources, host judgments and login ports are declared fixtures; these checks establish software
+engineering/security behavior, not semantic quality, actual ChatGPT acceptance or researcher feedback.
+
 ## Current citation-review submission
 
 The original six-page course guide was reread November 28. Path A is the selected fit. The live

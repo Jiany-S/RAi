@@ -2,11 +2,12 @@
 
 This is the first implemented account/project slice of [the product plan](citation-review-product-plan.md).
 It persists selected PDF/source-ZIP uploads under an authenticated RAi account and prepares bounded,
-located text. It does not yet connect an owned snapshot to a citation-review run. ChatGPT remains the
-reasoning host; the intake server invokes no model and requires no user AI API key.
+located text. Ready/partial source-ZIP snapshots can also start bounded, process-local paragraph
+review. PDF snapshots remain text retrieval only in this bridge. ChatGPT remains the reasoning host;
+the server invokes no model and requires no user AI API key.
 
-Actual ChatGPT OAuth and native-file handoff, browser acceptance, owned review-run binding, PDF
-semantic review, ZIP root selection, and connected GitHub/Overleaf projects remain acceptance gates.
+Actual ChatGPT OAuth and native-file handoff, authenticated researcher decisions, saved review
+reports, PDF semantic review, ZIP root selection, and connected GitHub/Overleaf remain acceptance gates.
 This slice alone does not complete #148, #149, or #150 or establish semantic review quality.
 
 ## Start the intake server
@@ -194,6 +195,40 @@ of physical erasure from PostgreSQL backups or storage media.
 
 ## Validation evidence and remaining gates
 
+### Owned source-ZIP paragraph review
+
+The five separately declared `rai_project_review_*` tools use shared paragraph batching/assessment
+and unresolved-proposal state; the evaluator's eight tools are unchanged. Opening a run requires the
+current owned ready/partial source ZIP. Original archive bytes are re-read/hash checked, strict UTF-8
+preserves BOM/CRLF, and the literal root must match intake's root. PDF is explicitly rejected.
+
+`reviewRepresentation` records the full-source hash/root/parser limits and warnings separately from
+`source.extractionDerivedHash`, which binds the possibly truncated stored excerpt rather than proving
+the exact full review text. Macro/include/paragraph omissions remain explicit. Coverage is paragraph
+triage, not cited-source verification, literature completeness or researcher acceptance.
+
+Before and after every operation, database ownership/live/current-head/raw/derived binding is checked.
+A change during work blocks output and disposes the engine; renaming alone does not change source.
+Foreign/missing/expired/restarted runs fail closed. Eight global/four per-owner runs include pending
+opens, expire after one idle hour and have 30-second operation deadlines. A bounded metadata-only
+preflight authorizes the current ready ZIP before retiring only that owner/project's obsolete runs;
+new revisions need not wait for stale expiry. Invalid/foreign/historical targets and valid same-head
+runs are not evicted. Active/archive-loading reservations retain the eight/four caps. There is no durable report
+or exact resume: reopen from the saved snapshot after restart. Report/export pages preserve whole
+findings/context or return an explicit size error, with advancing cursors. Export is an unreviewed
+report page, not a full-source dump, writeback or acceptance. No anonymous operator panel is mounted.
+Amir's #152–155 evidence queues are not yet wired. This useful source-only slice does not finish #150
+or implement #146, authenticated accept/edit/reject, saved reports or actual host acceptance.
+
+### Controlled intake browser walkthrough
+
+The intake browser walkthrough on base `561cdff` used a declared synthetic account/provider with
+real disposable PostgreSQL: duplicate PDF v1 reused the same project/revision 1, explicitly targeted
+v2 became revision 2, re-uploading old v1 did not roll back the head, and reload kept v2 current. This
+is controlled portal workflow evidence, not actual OAuth/ChatGPT acceptance or researcher feedback.
+
+### Focused automated checks
+
 Focused checks reported during this implementation are listed separately below. These counts are
 development evidence, not a combined full-suite result or a semantic quality score.
 
@@ -209,7 +244,7 @@ development evidence, not a combined full-suite result or a semantic quality sco
 
 The integration owner records the final `pnpm verify` result. Before describing this as a working
 ChatGPT product, validate actual OAuth connection/reconnect/revocation, native-file delivery and its
-verified host allowlist, portal browser behavior, and an owned snapshot-to-review workflow. Same-paper
+verified host allowlist, the source-review workflow on intended clients, and researcher decisions. Same-paper
 PDF/TeX comparisons must use an explicit shared project and frozen snapshot/extractor/tool manifests;
 intake success is not a fair semantic evaluation. ZIP multi-root selection and connected-provider
 scope/freshness remain separate work. See [failure matrix](failure-matrix.md), [threat model](threat-model.md),

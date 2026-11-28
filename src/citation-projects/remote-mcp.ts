@@ -14,6 +14,8 @@ const reads = new Set([
   'rai_project_get',
   'rai_project_read_text',
   'rai_project_import_status',
+  'rai_project_review_report',
+  'rai_project_review_export',
 ]);
 const anonymous = (body: unknown) =>
   object(body) &&

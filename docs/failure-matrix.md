@@ -50,6 +50,15 @@ not establish actual ChatGPT OAuth/file delivery, browser acceptance, or semanti
 | Invalid Unicode offset or insufficient text budget | Reject; preserve exact stored text and never emit a nonadvancing cursor         | `citation-project-text-view` Unicode/cursor tests     |
 | Restricted runtime misses one required table grant | Refuse production startup/readiness until every required CRUD grant exists      | `citation-project-runtime-role` real PostgreSQL tests |
 
+### Owned source-review bridge
+
+| Failure                                                      | Required behavior                                                                                                                                                                    | Validation                                                          |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Foreign/deleted/old snapshot or head/hash change during work | Check owner/live/current/raw+derived binding before and after; block output and dispose invalidated state                                                                            | `owned-review` unit/real-PG and `owned-review-mcp` actual SDK tests |
+| Restart/expiry/concurrent session flood                      | Bounded metadata-only gate authorizes a current ZIP before same-owner/project stale-run reclamation; active/loading reservations retain eight/four caps; no valid same-head eviction | Capacity/race/forged-target controls and real-PG five-revision loop |
+| Truncated excerpt or PDF misrepresented as source            | Re-read/hash original ZIP, preserve UTF-8 source/root and separate representation; explicitly reject PDF                                                                             | Fidelity/BOM/CRLF/beyond-excerpt and real-PG PDF regressions        |
+| Report item exceeds budget                                   | Preserve whole claim/context; explicit `REVIEW_PAGE_TOO_SMALL`; advancing success cursor only                                                                                        | Report/export pagination regression                                 |
+
 ## Remaining account/project acceptance (#143)
 
 These gates remain open under #148/#149/#146/#150/#147 and the [product plan](citation-review-product-plan.md).

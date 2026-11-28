@@ -21,6 +21,8 @@ import {
 import type { ImportReceipt } from './contracts.js';
 import type { SelectedFileFetcher } from './file-fetch.js';
 import { FileFetchError } from './file-fetch.js';
+import type { OwnedReviewSessions } from './owned-review.js';
+import { registerOwnedReviewTools } from './review-mcp.js';
 import {
   projectTextInputSchema,
   projectTextViewSchema,
@@ -32,6 +34,7 @@ export interface CitationProjectToolDependencies {
   authorize(scope: 'rai:read' | 'rai:write'): Promise<Actor>;
   fileFetcher?: SelectedFileFetcher;
   signal?: AbortSignal;
+  reviews?: OwnedReviewSessions;
   onImport?: (actor: Actor, receipt: ImportReceipt) => void | Promise<void>;
 }
 const profileSchema = z.strictObject({
@@ -254,6 +257,12 @@ export function registerCitationProjectTools(
       return receipt;
     },
   );
+  if (options.reviews)
+    registerOwnedReviewTools(server, {
+      reviews: options.reviews,
+      authorize: options.authorize,
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
 }
 
 export function createCitationProjectServer(
