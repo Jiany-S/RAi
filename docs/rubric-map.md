@@ -27,6 +27,10 @@ the 120 KB probe are covered. Exact oversized findings stop the real controller 
 while views preserve server text and report deferred lists explicitly (`citation-review-views@2`).
 These regressions support reliability and reproducibility, not model quality or live billing claims.
 
+Multi-citation proposal regressions cover empty/existing bibliographies, deterministic append order,
+identical-key deduplication, conflicting-key/overlap rejection, and apply/re-review invalidation in
+`tests/unit/citation-review-appends.test.ts`. These are synthetic engineering checks, not citation-quality evidence.
+
 ## Earlier platform evidence
 
 Interfaces are not evidence of production security, agent quality, or earned bonus credit.
