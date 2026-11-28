@@ -46,6 +46,11 @@ import {
   packagedInstruction,
 } from './citation-review-capacity.js';
 
+import {
+  createSnapshotSearch,
+  snapshotDiscoveryConfig,
+} from './citation-review-search.js';
+
 const version = 'citation-review-api-run@1';
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const git = promisify(execFile);
@@ -382,19 +387,15 @@ async function loadEvidence(access: Manifest['sourceAccess'], key: string) {
         );
       },
     };
+    const search = createSnapshotSearch(records);
     return deterministicEvidencePort({
       resolution: {
         resolvers: { crossref: resolver, arxiv: resolver },
         cache: { read: async () => undefined, write: async () => {} },
       },
       async discover(terms, signal) {
-        const found = await resolver.lookupByEntry(
-          { title: terms },
-          { signal },
-        );
-        return found.status === 'found'
-          ? found.records.map(candidateFromRecord)
-          : [];
+        signal.throwIfAborted();
+        return search(terms).map(candidateFromRecord);
       },
     });
   } catch {
@@ -794,6 +795,7 @@ async function execute(options: {
     nodeVersion: process.version,
     pnpmVersion,
     instruction: instructionMetadata,
+    ...snapshotDiscoveryConfig,
     profile: manifest.profile,
     maxBodyBytes,
     limits,

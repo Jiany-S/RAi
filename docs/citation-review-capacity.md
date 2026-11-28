@@ -163,3 +163,5 @@ These counts are evaluator declarations. The builder can verify that some works 
 Set separate `output.snapshotPath` and `output.reportPath` under `results/`. Keep the
 report evaluator-only. Put the snapshot path and the printed SHA-256 in the API runner's
 `sourceAccess` and use the same snapshot for both conditions.
+
+Discovery uses `snapshot-bm25@1` to rank the frozen pool by normalized title and abstract. It drops a fixed list of common English function words, treats each remaining query term once, and returns up to five positive-scoring works. Queries over 300 characters or 32 normalized tokens return no results. Generic and RAi use the same snapshot, discovery settings, and evidence-stage limits. Freeze the snapshot SHA-256 and discovery settings before held-out runs.

@@ -448,8 +448,28 @@ describe('citation-review API runner', () => {
     });
   });
 
-  it('uses frozen title discovery and keeps draft, findings and source text out of the shared artifact', async () => {
-    const drive = capacityDriver(0);
+  it('uses the same frozen BM25 discovery in both conditions and keeps source text private', async () => {
+    const access = manifest.sourceAccess;
+    if (access.mode !== 'frozen-snapshot')
+      throw new Error('Missing frozen fixture');
+    const secondary = {
+      ...snapshotSource,
+      title: 'Citation review of bibliographies',
+      doi: '10.0000/secondary-fixture',
+      abstract: 'Bibliography review can involve several steps.',
+    };
+    const distractor = {
+      ...snapshotSource,
+      title: 'Urban transport planning',
+      doi: '10.0000/unrelated-fixture',
+      abstract: 'Bus networks connect suburbs to the city.',
+    };
+    const snapshot = JSON.stringify({
+      schemaVersion: 'citation-review-sources@1',
+      records: [distractor, secondary, snapshotSource],
+    });
+    await writeFile(join(repo, access.path), snapshot);
+    manifest.sourceAccess = { ...access, sha256: hash(snapshot) };
     manifest.limits = { maxModelSteps: 10 };
     const inspectable = z.object({
       sessionId: z.string(),
@@ -459,65 +479,86 @@ describe('citation-review API runner', () => {
     const finding = z.object({
       findings: z.array(z.object({ gap: z.object({ id: z.string() }) })).min(1),
     });
-    const transport = fake({
-      action(content) {
-        const context = inspectable.parse(JSON.parse(content));
-        const latest = context.recent.at(-1);
-        if (latest?.tool === 'rai_review_inspect_evidence') return finish;
-        const found = finding.safeParse(latest?.result);
-        if (!found.success) return drive(content);
-        return JSON.stringify({
-          action: 'call',
-          tool: 'rai_review_inspect_evidence',
-          argumentsJson: JSON.stringify({
-            sessionId: context.sessionId,
-            revision: context.revision,
-            claimId: found.data.findings[0]!.gap.id,
-            input: { searchTerms: ' FROZEN source for citation review! ' },
-          }),
-          summary: '',
-        });
-      },
-    });
-    await run({ transport });
-    const { sharedPath, privatePath, sharedText, privateText } =
-      await artifacts();
-    const privateReport = z
-      .object({
-        findings: z
-          .array(z.object({ gap: z.object({ claim: z.string() }) }))
-          .min(1),
-        evidence: z
-          .array(z.object({ inspectedText: z.string().optional() }))
-          .min(1),
-      })
-      .parse(JSON.parse(privateText));
-    const claim = privateReport.findings[0]!.gap.claim;
-    expect(
-      Object.values(fixturePaper.draft.sources).some((text) =>
-        text.includes(claim),
-      ),
-    ).toBe(true);
-    expect(privateText).toContain(snapshotSource.abstract);
-    expect(sharedText).not.toContain(claim);
-    expect(sharedText).not.toContain(snapshotSource.abstract);
-    expect(sharedText).not.toContain(snapshotSource.title);
-    expect(JSON.parse(sharedText)).toMatchObject({
-      files: manifest.cases[0]!.files,
-      metadata: {
-        template: manifest.template,
-        sourceAccess: { mode: 'frozen-snapshot' },
-      },
-      runRecordForScorer: { condition: 'generic', reason: 'finished' },
-    });
-    const ignored = execFileSync(
-      'git',
-      ['check-ignore', '--', repoPath(sharedPath), repoPath(privatePath)],
-      { cwd: repo, encoding: 'utf8' },
-    )
-      .trim()
-      .split(/\r?\n/u);
-    expect(ignored).toEqual([repoPath(sharedPath), repoPath(privatePath)]);
+    const matches = [];
+    for (const condition of ['generic', 'rai'] as const) {
+      const drive = capacityDriver(0);
+      manifest.condition = condition;
+      manifest.ledger.path = join(folder, condition + '-ledger.json');
+      manifest.outputDir = repoPath(join(folder, condition));
+      const transport = fake({
+        action(content) {
+          const context = inspectable.parse(JSON.parse(content));
+          const latest = context.recent.at(-1);
+          if (latest?.tool === 'rai_review_inspect_evidence') return finish;
+          const found = finding.safeParse(latest?.result);
+          if (!found.success) return drive(content);
+          return JSON.stringify({
+            action: 'call',
+            tool: 'rai_review_inspect_evidence',
+            argumentsJson: JSON.stringify({
+              sessionId: context.sessionId,
+              revision: context.revision,
+              claimId: found.data.findings[0]!.gap.id,
+              input: { searchTerms: 'citation evidence from the frozen pool' },
+            }),
+            summary: '',
+          });
+        },
+      });
+      await run({ transport });
+      const { sharedPath, privatePath, sharedText, privateText } =
+        await artifacts();
+      const privateReport = z
+        .object({
+          findings: z
+            .array(z.object({ gap: z.object({ claim: z.string() }) }))
+            .min(1),
+          evidence: z
+            .array(
+              z.object({
+                record: z.object({ doi: z.string().nullable() }).optional(),
+              }),
+            )
+            .min(1),
+        })
+        .parse(JSON.parse(privateText));
+      const claim = privateReport.findings[0]!.gap.claim;
+      expect(
+        Object.values(fixturePaper.draft.sources).some((text) =>
+          text.includes(claim),
+        ),
+      ).toBe(true);
+      expect(privateText).toContain(snapshotSource.abstract);
+      expect(sharedText).not.toContain(claim);
+      expect(sharedText).not.toContain(snapshotSource.abstract);
+      expect(sharedText).not.toContain(snapshotSource.title);
+      const matched = privateReport.evidence.flatMap(({ record }) =>
+        record?.doi ? [record.doi] : [],
+      );
+      expect(matched).toEqual([snapshotSource.doi, secondary.doi]);
+      matches.push(matched);
+      expect(JSON.parse(sharedText)).toMatchObject({
+        files: manifest.cases[0]!.files,
+        metadata: {
+          template: manifest.template,
+          sourceAccess: { mode: 'frozen-snapshot', sha256: hash(snapshot) },
+          discovery: 'snapshot-bm25@1',
+          k: 5,
+          k1: 1.2,
+          b: 0.75,
+        },
+        runRecordForScorer: { condition, reason: 'finished' },
+      });
+      const ignored = execFileSync(
+        'git',
+        ['check-ignore', '--', repoPath(sharedPath), repoPath(privatePath)],
+        { cwd: repo, encoding: 'utf8' },
+      )
+        .trim()
+        .split(/\r?\n/u);
+      expect(ignored).toEqual([repoPath(sharedPath), repoPath(privatePath)]);
+    }
+    expect(matches[0]).toEqual(matches[1]);
   });
 
   it.each(['generic', 'rai'] as const)(
