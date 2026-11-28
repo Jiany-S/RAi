@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "citation-review-cases@1",
+  "caseId": "synthetic-paper-strips-tex",
+  "labels": [
+    {
+      "kind": "unmarked-removal",
+      "file": "evals/benchmarks/citation-review/synthetic/draft.tex",
+      "start": 41,
+      "end": 101,
+      "claimText": "Prewetting paper strips reduces the spread of the dye front.",
+      "acceptableAlternatives": [],
+      "annotator": "synthetic-fixture-author",
+      "adjudication": "single",
+      "disagreementNotes": [],
+      "removedCitation": {
+        "key": "syntheticStrips1999",
+        "text": "\\cite{syntheticStrips1999}"
+      }
+    },
+    {
+      "kind": "own-result",
+      "file": "evals/benchmarks/citation-review/synthetic/draft.tex",
+      "start": 103,
+      "end": 168,
+      "claimText": "In our trial, the blue strip reached the marker after 12 seconds.",
+      "acceptableAlternatives": [],
+      "annotator": "synthetic-fixture-author",
+      "adjudication": "single",
+      "disagreementNotes": []
+    }
+  ]
+}

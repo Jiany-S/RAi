@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "citation-review-cases@1",
+  "splits": {
+    "development": ["synthetic-paper-strips-tex"],
+    "validation": [],
+    "held-out": []
+  },
+  "files": {
+    "evals/benchmarks/citation-review/synthetic/draft.tex": "d6c331854c8dee7a10c7f5f9c0dd11d75b3c22723786c13f41b5698580a978d8",
+    "evals/benchmarks/citation-review/synthetic/references.bib": "cdc413059dca9939803a4c4820ea9f5671e0cb46582b2f569ec7f13bf597b74a",
+    "evals/benchmarks/citation-review/synthetic/case.json": "99cd963a14e31db41f4c607283b620b956c12cc9925843c0790c0fe8f8eeb9ea",
+    "evals/benchmarks/citation-review/synthetic/labels.json": "8c08e5a8baea51e8202cdb757c003b3a0937f69da246521637c2dfc914c965a1"
+  },
+  "frozen": false
+}
