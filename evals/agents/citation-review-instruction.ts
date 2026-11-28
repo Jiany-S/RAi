@@ -55,13 +55,17 @@ function compactTables(text: string) {
       output.push(line);
       continue;
     }
-    // Indented Markdown code is literal even when it resembles a table.
-    if (/^(?: {4}| {0,3}\t)/u.test(line)) {
+    // Compact only unindented tables. Indented content may be literal code
+    // inside a list/container even when fewer than four spaces precede it.
+    if (/^[ \t]/u.test(line)) {
       output.push(line);
       continue;
     }
     const header = cells(line),
-      separator = cells(lines[i + 1] ?? '');
+      separatorLine = lines[i + 1] ?? '',
+      separator = /^[ \t]/u.test(separatorLine)
+        ? undefined
+        : cells(separatorLine);
     if (
       !header ||
       header.length < 2 ||
@@ -75,6 +79,7 @@ function compactTables(text: string) {
     output.push(prefix + header.join('|'));
     i++;
     while (i + 1 < lines.length) {
+      if (/^[ \t]/u.test(lines[i + 1]!)) break;
       const row = cells(lines[i + 1]!);
       if (!row || row.length !== header.length) break;
       output.push(/^\s*/.exec(lines[++i]!)![0] + row.join('|'));

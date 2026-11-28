@@ -455,7 +455,10 @@ it('canonicalizes only table presentation and keeps all substantive wording and 
   const fenced = '```text\n|  Keep code  | `x | y` |\n| --- | --- |\n```';
   const indented =
     '    | Keep indented code | `x | y` |\n    | --- | --- |\n\t| Keep tabbed code | literal |\n\t| --- | --- |';
-  const skill = 'Unchanged  wording.\n' + fenced + '\n\n' + indented;
+  const listFence =
+    '- ```text\n  |  CODE_LITERAL  | value |\n  | --- | --- |\n  ```';
+  const skill =
+    'Unchanged  wording.\n' + fenced + '\n\n' + indented + '\n\n' + listFence;
   const policy =
     '| Header A     | Header B  |\n| :----------- | --------: |\n| `a | b`      | value\\|x  |\n\nAfter  table.';
   const tools = '| This is not a table | No separator |';
