@@ -90,6 +90,8 @@ beforeEach(async () => {
       projectCapUsd: 5,
       recordedPriorSpendUsd: 0.25,
       priorSpendProvenance: 'Synthetic temporary ledger',
+      allocationUsd: 2,
+      allocationProvenance: 'Synthetic development allocation',
       create: true,
     },
     sourceAccess: {
@@ -293,17 +295,58 @@ describe('citation-review API runner', () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
-  it('rejects a reservation above the ceiling before transport', async () => {
+  it('refuses a per-case ceiling below one reservation before opening the ledger', async () => {
     manifest.perCaseUsdCeiling = 0.01;
     const transport = fake();
-    await run({ transport });
+    await expect(run({ transport })).rejects.toThrow(
+      /^API_CASE_CEILING_BELOW_ONE_RESERVATION$/u,
+    );
     expect(transport).not.toHaveBeenCalled();
-    expect(JSON.parse((await artifacts()).sharedText)).toMatchObject({
-      reason: 'budget-exhausted',
-      runRecordForScorer: { usd: 0 },
-      modelSteps: [{ dispatched: false, usd: 0, reservationUsd: 0.102048 }],
+    await expect(readFile(manifest.ledger.path)).rejects.toMatchObject({
+      code: 'ENOENT',
     });
   });
+
+  it.each([0, 4.76])(
+    'rejects an invalid development allocation of %s USD',
+    async (allocationUsd) => {
+      manifest.ledger.allocationUsd = allocationUsd;
+      const transport = fake();
+      await expect(run({ transport, dryRun: true })).rejects.toThrow(
+        /^INVALID_API_RUN_MANIFEST$/u,
+      );
+      expect(transport).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [0.02, false],
+    [0.01, true],
+  ] as const)(
+    'checks whether the next case ceiling fits after a %s USD charge',
+    async (cost, fits) => {
+      manifest.ledger.allocationUsd = 0.15;
+      manifest.perCaseUsdCeiling = 0.14;
+      manifest.cases.push({ ...manifest.cases[0]!, caseId: 'second-case' });
+      const transport = fake({ cost });
+      const started = run({ transport });
+      if (fits) await started;
+      else
+        await expect(started).rejects.toThrow(
+          /^API_LEDGER_ALLOCATION_EXCEEDED$/u,
+        );
+      expect(transport).toHaveBeenCalledTimes(fits ? 2 : 1);
+      const artifact = await artifacts();
+      expect(artifact.files.sort()).toEqual(
+        fits
+          ? ['fixture-case.json', 'second-case.json']
+          : ['fixture-case.json'],
+      );
+      expect(JSON.parse(artifact.sharedText)).toMatchObject({
+        allocationUsd: 0.15,
+      });
+    },
+  );
 
   it('includes earlier known case charges in the next reservation check', async () => {
     manifest.perCaseUsdCeiling = 0.14;
@@ -358,11 +401,51 @@ describe('citation-review API runner', () => {
       perCaseUpperBoundUsd: 0.14,
       totalUpperBoundUsd: 0.28,
       remainingProjectHeadroomUsd: 4.75,
+      remainingAllocationHeadroomUsd: 2,
+      ledger: 'would-create',
+    });
+    await expect(readFile(manifest.ledger.path)).rejects.toMatchObject({
+      code: 'ENOENT',
     });
     await expect(run({ transport })).rejects.toThrow(
       /^API_SOURCE_SNAPSHOT_REQUIRED$/u,
     );
     expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('requires an existing parent for a dry-run ledger creation plan', async () => {
+    manifest.ledger.path = join(folder, 'missing', 'ledger.json');
+    const transport = fake();
+    await expect(run({ transport, dryRun: true })).rejects.toThrow(
+      /^API_LEDGER_PARENT_MISSING$/u,
+    );
+    expect(transport).not.toHaveBeenCalled();
+    await expect(readdir(dirname(manifest.ledger.path))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
+
+  it('validates an existing dry-run ledger without rewriting it and reports both balances', async () => {
+    const existing = await ledger();
+    const id = (await existing.reserve(0.1))!;
+    await existing.markDispatched(id);
+    await existing.settle(id, 0.05);
+    const before =
+      JSON.stringify(
+        JSON.parse(await readFile(manifest.ledger.path, 'utf8')),
+        null,
+        2,
+      ) + '\n';
+    await writeFile(manifest.ledger.path, before);
+    const transport = fake();
+    await run({ transport, dryRun: true });
+    expect(transport).not.toHaveBeenCalled();
+    expect(await readFile(manifest.ledger.path, 'utf8')).toBe(before);
+    expect(JSON.parse(stdout.mock.calls[0]![0])).toMatchObject({
+      ledger: 'existing',
+      remainingProjectHeadroomUsd: 4.7,
+      remainingAllocationHeadroomUsd: 1.95,
+    });
   });
 
   it('uses frozen title discovery and keeps draft, findings and source text out of the shared artifact', async () => {

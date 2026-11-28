@@ -1,7 +1,18 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rmdir,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -44,6 +55,9 @@ const hash = (value: Uint8Array) =>
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 const note = z.string().trim().min(1).max(4000);
 const spend = z.number().finite().nonnegative();
+// Ignore one floating-point unit when comparing sums of USD amounts.
+const exceedsUsd = (value: number, limit: number) =>
+  value - limit > Number.EPSILON * Math.max(value, limit);
 const windowsDevice = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:[.]|$)/iu;
 const repoPath = z
   .string()
@@ -128,13 +142,21 @@ export const apiRunManifestSchema = z
     limits: limitsSchema.partial().optional(),
     maxBodyBytes: z.int().min(4_000).max(128_000).optional(),
     perCaseUsdCeiling: spend,
-    ledger: z.strictObject({
-      path: note.refine(isAbsolute),
-      projectCapUsd: spend.lt(100),
-      recordedPriorSpendUsd: spend.max(100_000),
-      priorSpendProvenance: note,
-      create: z.boolean().default(false),
-    }),
+    ledger: z
+      .strictObject({
+        path: note.refine(isAbsolute),
+        projectCapUsd: spend.lt(100),
+        recordedPriorSpendUsd: spend.max(100_000),
+        priorSpendProvenance: note,
+        allocationUsd: spend.positive(),
+        allocationProvenance: note,
+        create: z.boolean().default(false),
+      })
+      .refine(
+        ({ allocationUsd, projectCapUsd, recordedPriorSpendUsd }) =>
+          recordedPriorSpendUsd < projectCapUsd &&
+          !exceedsUsd(recordedPriorSpendUsd + allocationUsd, projectCapUsd),
+      ),
     sourceAccess: z.discriminatedUnion('mode', [
       z.strictObject({ mode: z.literal('none') }),
       z.strictObject({
@@ -380,18 +402,25 @@ async function loadEvidence(access: Manifest['sourceAccess'], key: string) {
   }
 }
 
-async function openLedger(settings: Manifest['ledger']) {
-  let exists: boolean;
+async function ledgerFile(path: string) {
   try {
-    const entry = await lstat(settings.path);
+    const entry = await lstat(path);
     if (!entry.isFile()) fail('INVALID_API_LEDGER_FILE');
-    exists = true;
+    return entry;
   } catch (error) {
-    if (!existsError(error, 'ENOENT')) fail('INVALID_API_LEDGER_FILE');
-    exists = false;
+    if (!existsError(error, 'ENOENT')) return fail('INVALID_API_LEDGER_FILE');
+    return undefined;
   }
+}
+
+async function openLedger(settings: Manifest['ledger']) {
+  const exists = await ledgerFile(settings.path);
   if (settings.create && exists) fail('API_LEDGER_ALREADY_EXISTS');
   if (!settings.create && !exists) fail('API_LEDGER_MISSING');
+  return constructLedger(settings);
+}
+
+async function constructLedger(settings: Manifest['ledger']) {
   try {
     return await createProjectSpendLedger({
       path: settings.path,
@@ -424,6 +453,53 @@ async function ledgerSnapshot(ledger: ProjectSpendLedger) {
     return await ledger.snapshot();
   } catch {
     return fail('API_LEDGER_SNAPSHOT_FAILED');
+  }
+}
+
+async function dryRunLedger(settings: Manifest['ledger']) {
+  const existing = await ledgerFile(settings.path);
+  const prior = settings.recordedPriorSpendUsd;
+  if (settings.create) {
+    if (existing) fail('API_LEDGER_ALREADY_EXISTS');
+    try {
+      if (!(await stat(dirname(settings.path))).isDirectory())
+        fail('API_LEDGER_PARENT_MISSING');
+    } catch {
+      return fail('API_LEDGER_PARENT_MISSING');
+    }
+    return {
+      ledger: 'would-create',
+      remainingProjectHeadroomUsd: settings.projectCapUsd - prior,
+      remainingAllocationHeadroomUsd: settings.allocationUsd,
+    };
+  }
+  if (!existing) return fail('API_LEDGER_MISSING');
+  if (existing.size > 2_000_000) return fail('API_LEDGER_OPEN_FAILED');
+
+  // The existing constructor rewrites its input, so validate a private copy.
+  let temporary: string | undefined;
+  let copy: string | undefined;
+  try {
+    const bytes = await readFile(settings.path);
+    if (bytes.length > 2_000_000) fail('API_LEDGER_OPEN_FAILED');
+    temporary = await mkdtemp(join(tmpdir(), 'rai-ledger-check-'));
+    copy = join(temporary, 'state.json');
+    await writeFile(copy, bytes, { flag: 'wx', mode: 0o600 });
+    const ledger = await constructLedger({ ...settings, path: copy });
+    const snapshot = ready(await ledgerSnapshot(ledger), prior);
+    return {
+      ledger: 'existing',
+      remainingProjectHeadroomUsd: snapshot.capUsd - snapshot.committedUsd,
+      remainingAllocationHeadroomUsd:
+        settings.allocationUsd -
+        (snapshot.committedUsd - snapshot.priorSpentUsd),
+    };
+  } catch (error) {
+    if (error instanceof RunnerError) throw error;
+    return fail('API_LEDGER_OPEN_FAILED');
+  } finally {
+    if (copy) await unlink(copy).catch(() => {});
+    if (temporary) await rmdir(temporary).catch(() => {});
   }
 }
 
@@ -647,6 +723,9 @@ async function execute(options: {
     outputUsdPerMillionTokens: manifest.pricing.output.usdPerMillionTokens,
     inputTokenCeiling,
   } as const;
+  const perCallReservationUsd = reservation(selection, maxOutputTokens);
+  if (manifest.perCaseUsdCeiling < perCallReservationUsd)
+    fail('API_CASE_CEILING_BELOW_ONE_RESERVATION');
   const evidence = await loadEvidence(manifest.sourceAccess, key);
   for (const item of manifest.cases) {
     if (secretIn(await verifyDraft(item), key)) fail('INVALID_API_RUN_DRAFT');
@@ -674,15 +753,12 @@ async function execute(options: {
   ]);
   for (const path of paths)
     await gitOutput(['check-ignore', '--quiet', '--', path]);
-  const ledger = await openLedger(manifest.ledger);
-  const prior = manifest.ledger.recordedPriorSpendUsd;
-  const initial = ready(await ledgerSnapshot(ledger), prior);
-  const perCallReservationUsd = reservation(selection, maxOutputTokens);
   const perCaseUpperBoundUsd = Math.min(
     manifest.perCaseUsdCeiling,
     limits.maxModelSteps * perCallReservationUsd,
   );
   if (options.dryRun) {
+    const headroom = await dryRunLedger(manifest.ledger);
     (options.stdout ?? ((text) => process.stdout.write(text)))(
       safeJson(
         {
@@ -694,7 +770,7 @@ async function execute(options: {
           perCallReservationUsd,
           perCaseUpperBoundUsd,
           totalUpperBoundUsd: manifest.cases.length * perCaseUpperBoundUsd,
-          remainingProjectHeadroomUsd: initial.capUsd - initial.committedUsd,
+          ...headroom,
         },
         key,
       ),
@@ -702,6 +778,9 @@ async function execute(options: {
     return;
   }
 
+  const ledger = await openLedger(manifest.ledger);
+  const prior = manifest.ledger.recordedPriorSpendUsd;
+  const allocationUsd = manifest.ledger.allocationUsd;
   const gitCommit = await gitOutput(['rev-parse', 'HEAD']);
   if (!/^[a-f0-9]{40}$/u.test(gitCommit)) fail('API_GIT_CHECK_FAILED');
   const pnpmVersion = /\bpnpm\/(\d+\.\d+\.\d+)\b/u.exec(
@@ -731,6 +810,13 @@ async function execute(options: {
 
   for (const item of manifest.cases) {
     const ledgerBefore = ready(await ledgerSnapshot(ledger), prior);
+    if (
+      exceedsUsd(
+        ledgerBefore.committedUsd + manifest.perCaseUsdCeiling,
+        ledgerBefore.priorSpentUsd + allocationUsd,
+      )
+    )
+      fail('API_LEDGER_ALLOCATION_EXCEEDED');
     const draft = await verifyDraft(item);
     if (secretIn(draft, key)) fail('INVALID_API_RUN_DRAFT');
     const meter = meteredModel({
@@ -818,6 +904,7 @@ async function execute(options: {
         toolCalls: result.toolCalls,
         toolErrors,
         elapsedMs,
+        allocationUsd,
         ledgerBefore,
         ledgerAfter,
         ...(ledgerFailure ? { ledgerError: ledgerFailure.message } : {}),

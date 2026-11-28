@@ -116,16 +116,23 @@ citation template in `template` and set `outputDir` under `results/`.
 
 Supply `OPENROUTER_API_KEY` through the environment and run
 `pnpm eval:review:api path/to/manifest.json --dry-run` first. It validates inputs and the
-ledger, reports the reservation-based upper bounds and remaining project headroom, and makes
-zero transport calls. Run the same command without `--dry-run` only after reviewing the plan.
+ledger, reports the reservation-based upper bounds and remaining lifetime and allocation
+headroom, and makes zero transport calls. Run the same command without `--dry-run`
+only after reviewing the plan.
 The runner uses the frozen snapshot for source access. It performs one case at a time and
 uses one provider attempt per model step.
 
-Set the shared ledger's absolute path, project cap, verified prior spend, and prior-spend
-provenance. The default `ledger.create: false` requires the existing ledger. Set it to `true`
-only to provision a new path, including during a dry run. Afterwards use `false`. Blocked
-or unsettled accounting stops the run, and unknown charges stay unknown. Record and reconcile
-any such charge before running again.
+Set the shared ledger's absolute path, lifetime project cap, verified prior spend and provenance,
+and the development `ledger.allocationUsd` and `ledger.allocationProvenance`. The allocation must
+fit the lifetime headroom. Before each case the unspent allocation must cover its full ceiling.
+The default `ledger.create: false` requires an existing ledger. Set it to `true` to provision a
+new path on execution. A dry run shows `would-create` for an unused path with an existing parent
+and leaves the configured ledger file and any existing contents untouched. Blocked or unsettled
+accounting stops execution. Reconcile unknown charges before running again.
+
+Every call reserves the full 100,000-token input ceiling plus the configured output token
+ceiling at the verified prices. The per-case ceiling must cover spend already incurred in
+that case plus one full reservation before each call. Planning bounds are deliberately loose.
 
 Shared content-free JSON goes to `<outputDir>/runs/<runId>/<caseId>.json`. The full report
 goes to the Git-ignored `<outputDir>/private/<runId>/<caseId>.json` and may contain manuscript
