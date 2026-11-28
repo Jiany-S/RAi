@@ -218,6 +218,117 @@ it('checks cited claims independently of gaps and reuses identity lookup across 
   });
 });
 
+it('preserves the first assessment of a cited pair when a later host attempts to replace it', async () => {
+  const { resolution } = fixture();
+  const queue = createCitedVerification(draft, {
+    reviewId: 'assessment-once',
+    resolution,
+    selectedText,
+  });
+  const request = bind(queue, 0, correct);
+  const prepared = await queue.inspect(request, signal);
+  if (!prepared.ok || !prepared.value.evidence)
+    throw new Error('Fixture not prepared');
+  const assessment = {
+    revision: queue.revision,
+    pairId: prepared.value.claim.id,
+    evidenceId: prepared.value.evidence.id,
+    attribution: { host: 'first-host', model: 'scripted' },
+    answer: {
+      label: 'supported',
+      explanation: 'Reported decrease.',
+      sentenceQuotes: [quote(correct)],
+      abstractQuotes: [quote(passage)],
+    },
+  };
+  expect(queue.recordAssessment(assessment)).toMatchObject({ ok: true });
+  expect(
+    queue.recordAssessment({
+      ...assessment,
+      attribution: { host: 'second-host', model: 'scripted' },
+      answer: { ...assessment.answer, label: 'unsupported' },
+    }),
+  ).toEqual({ ok: false, reason: 'assessment-already-recorded' });
+  expect(await queue.inspect(request, signal)).toMatchObject({
+    ok: true,
+    value: {
+      evidence: { support: 'supported' },
+      attribution: assessment.attribution,
+    },
+  });
+  expect(queue.coverage().hostAssessedClaimPairs).toBe(1);
+});
+
+it('counts citations without usable context separately from issuable unchecked occurrences', async () => {
+  const { resolution, queryCount } = fixture();
+  const oversized = createCitedVerification(
+    {
+      sources: {
+        ...draft.sources,
+        'main.tex': draft.sources['main.tex'].replace(
+          correct,
+          correct + ' phrase'.repeat(1700),
+        ),
+      },
+    },
+    { reviewId: 'oversized-paragraph', resolution },
+  );
+  const [blocked, eligible] = oversized.list().occurrences;
+  expect(blocked?.paragraphId).toBeNull();
+  expect(eligible?.paragraphId).toBeTruthy();
+  expect(oversized.context(blocked!.id)).toBeNull();
+  expect(
+    await oversized.inspect(
+      {
+        revision: oversized.revision,
+        occurrenceId: blocked!.id,
+        claim: quote(correct),
+      },
+      signal,
+    ),
+  ).toEqual({ ok: false, reason: 'unsupported-context' });
+  expect(oversized.coverage()).toMatchObject({
+    locatedOccurrences: 2,
+    queuedOccurrences: 2,
+    contextUnavailableOccurrences: 1,
+    unqueuedOccurrences: 0,
+    uncheckedOccurrences: 1,
+    attemptedOccurrences: 0,
+    unavailableOccurrences: 0,
+    limitations: ['main.tex: paragraph-too-large'],
+  });
+  expect(queryCount()).toBe(0);
+});
+
+it('reports occurrences beyond the queue limit separately', () => {
+  const { resolution } = fixture();
+  const citations = Array.from({ length: 2001 }, () => claim(correct)).join(
+    '\n\n',
+  );
+  const capped = createCitedVerification(
+    {
+      sources: {
+        ...draft.sources,
+        'main.tex': [
+          '\\documentclass{article}',
+          '\\begin{document}',
+          citations,
+          '\\bibliography{refs}',
+          '\\end{document}',
+        ].join('\n'),
+      },
+    },
+    { reviewId: 'queue-limit', resolution },
+  );
+  expect(capped.coverage()).toMatchObject({
+    locatedOccurrences: 2001,
+    queuedOccurrences: 2000,
+    contextUnavailableOccurrences: 1500,
+    unqueuedOccurrences: 1,
+    uncheckedOccurrences: 500,
+  });
+});
+
 it('requires version-bound selected text even when the resolved record has a shared DOI', async () => {
   const versioned = {
     sources: {
