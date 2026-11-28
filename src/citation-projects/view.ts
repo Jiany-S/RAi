@@ -13,6 +13,7 @@ export const projectPageScript = String.raw`(() => {
   const el = id => document.getElementById(id);
   let csrf = '', projects = [], cursor, detail, busy = false, key = '', intent = '', polling = false, stopped = false;
   const pending = new Map();
+  const retired = new Set();
   const stateLabels = {received:'Queued',processing:'Reading file',ready:'Text ready',partial:'Text ready with limits',blocked:'Needs input',failed:'Could not read'};
   function stateLabel(state) { return stateLabels[state] || 'Unknown status'; }
   const limitLabels = {PDF_TEXT_ONLY:'PDF text only; figures, equations, and layout may be incomplete.',SOURCE_LITERAL_ONLY:'Literal source text only; macros and included files are not compiled.'};
@@ -54,7 +55,7 @@ export const projectPageScript = String.raw`(() => {
     for (const snapshot of detail.snapshots) {
       const item = element('li', snapshot.filename + ' — ' + stateLabel(snapshot.state) + (snapshot.id === detail.project.activeSnapshotId ? ' · current draft' : '') + (snapshot.limitations.length ? ' · ' + snapshot.limitations.map(limitLabel).join(' ') : ''));
       el('snapshots').append(item);
-      if (snapshot.state === 'received' || snapshot.state === 'processing') pending.set(snapshot.importId, snapshot.projectId);
+      if ((snapshot.state === 'received' || snapshot.state === 'processing') && !retired.has(snapshot.importId)) pending.set(snapshot.importId, snapshot.projectId);
     }
     renderProjects();
   }
@@ -85,7 +86,7 @@ export const projectPageScript = String.raw`(() => {
       if (result.status === 'needs_target') { await loadProjects(); el('target').value = ''; say('Choose an existing project or Create a new project, then import again. No project was created.'); el('upload-status').textContent = 'Destination required: ' + result.reason; }
       else {
         el('upload-status').textContent = 'Import ' + result.status + ' · ' + stateLabel(result.receipt.state) + ' · ' + result.receipt.id;
-        if (result.receipt.state === 'received' || result.receipt.state === 'processing') pending.set(result.receipt.id,result.project.id);
+        if ((result.receipt.state === 'received' || result.receipt.state === 'processing') && !retired.has(result.receipt.id)) pending.set(result.receipt.id,result.project.id);
         key = ''; intent = ''; el('file').value = ''; history.replaceState(null, '', '/projects/' + encodeURIComponent(result.project.id));
         try {
           await loadProjects(); await loadDetail(result.project.id); el('target').value = result.project.id; say('Draft stored. Extraction status is shown below.');
@@ -100,16 +101,43 @@ export const projectPageScript = String.raw`(() => {
   el('delete').addEventListener('click', async () => { if(!detail || !confirm('Delete this owned project and remove access to its draft versions?')) return; try { await api('/api/citation-projects/' + encodeURIComponent(detail.project.id), 'DELETE', {expectedVersion:detail.project.version}); location.assign('/projects'); } catch(error) { failure(error); } });
   el('more').addEventListener('click', () => { void loadProjects(true).catch(failure); });
   el('logout').addEventListener('click', async () => { try { const result=await api('/auth/logout','POST',{}); location.assign(result.redirect || '/auth/logged-out'); } catch(error) { failure(error); } });
+  function stopUnauthorizedPolling(error) {
+    if (!error || error.message !== 'UNAUTHORIZED') return false;
+    stopped = true; pending.clear(); clearInterval(timer);
+    say('Your session expired. Reload this page to sign in again.'); return true;
+  }
   async function poll() {
     if (polling || stopped || !pending.size) return; polling = true;
     try {
       for (const [id,projectId] of Array.from(pending).slice(0,5)) {
-        const receipt = await api('/api/citation-imports/' + encodeURIComponent(id)); pending.delete(id);
+        if (stopped) break;
+        // Retried entries rejoin the tail, so five failures cannot starve later work.
+        pending.delete(id);
+        let receipt;
+        try { receipt = await api('/api/citation-imports/' + encodeURIComponent(id)); }
+        catch(error) {
+          if (stopUnauthorizedPolling(error)) return;
+          if (error && error.message === 'NOT_FOUND') {
+            pending.delete(id); retired.add(id);
+            say('An import is no longer available. Other import statuses will continue updating.');
+          } else {
+            pending.set(id,projectId);
+            say('An import status could not refresh. It will retry while other imports continue.');
+          }
+          continue;
+        }
         if (receipt.state === 'received' || receipt.state === 'processing') pending.set(id,projectId);
+        else { pending.delete(id); retired.add(id); }
         el('upload-status').textContent = 'Import ' + receipt.id + ' · ' + stateLabel(receipt.state) + (receipt.errorCode ? ' · ' + receipt.errorCode : '');
-        if (detail && detail.project.id === projectId) await loadDetail(projectId);
+        if (detail && detail.project.id === projectId) {
+          try { await loadDetail(projectId); }
+          catch(error) {
+            if (stopUnauthorizedPolling(error)) return;
+            say('Import status updated. The project view could not refresh. Reload this page to see the latest details.');
+          }
+        }
       }
-    } catch(error) { failure(error); } finally { polling = false; }
+    } finally { polling = false; }
   }
   const timer = setInterval(() => { void poll(); },2500);
   addEventListener('pagehide', () => { stopped = true; clearInterval(timer); });

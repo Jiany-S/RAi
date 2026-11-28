@@ -73,7 +73,24 @@ const selectedFile: SelectedFile = {
   contentBase64: Buffer.from('%PDF-1.7 fixture').toString('base64'),
 };
 const created = { status: 200, body: { status: 'created', project, receipt } };
-async function harness() {
+interface PendingSnapshot {
+  id: string;
+  importId: string;
+  projectId: string;
+  filename: string;
+  state: string;
+  limitations: string[];
+}
+const pendingSnapshots = (count: number): PendingSnapshot[] =>
+  Array.from({ length: count }, (_, index) => ({
+    id: randomUUID(),
+    importId: randomUUID(),
+    projectId: project.id,
+    filename: 'draft-' + index + '.pdf',
+    state: 'received',
+    limitations: [],
+  }));
+async function harness(snapshots: PendingSnapshot[] = []) {
   const elements = new Map<string, Element>();
   const el = (id: string) => {
     let value = elements.get(id);
@@ -87,6 +104,10 @@ async function harness() {
     outcomes: Outcome[] = [],
     replaced: string[] = [];
   let failRefresh: 'catalog' | 'detail' | undefined;
+  let interval: (() => void) | undefined,
+    intervalCleared = false;
+  const receiptReads: string[] = [],
+    receiptOutcomes = new Map<string, Outcome[]>();
   class Upload {
     upload = {};
     status = 0;
@@ -121,11 +142,21 @@ async function harness() {
       return Response.json({ csrfToken: 'synthetic-csrf' });
     if (path === '/api/citation-account')
       return Response.json({ id: 'synthetic-owner' });
+    if (path.startsWith('/api/citation-imports/')) {
+      const id = path.slice('/api/citation-imports/'.length);
+      receiptReads.push(id);
+      const choices = receiptOutcomes.get(id);
+      const result =
+        choices && choices.length > 1 ? choices.shift() : choices?.[0];
+      if (!result) throw Error('MISSING_RECEIPT_OUTCOME');
+      if (result.networkError) throw Error('SYNTHETIC_NETWORK_FAILURE');
+      return Response.json(result.body, { status: result.status ?? 200 });
+    }
     const catalog = path.startsWith('/api/citation-projects?');
-    if (requests.length && failRefresh === (catalog ? 'catalog' : 'detail'))
+    if (failRefresh === (catalog ? 'catalog' : 'detail'))
       return Response.json({ code: 'STORAGE_UNAVAILABLE' }, { status: 503 });
     return Response.json(
-      catalog ? { projects: [project] } : { project, snapshots: [] },
+      catalog ? { projects: [project] } : { project, snapshots },
     );
   });
   new Script(projectPageScript).runInNewContext({
@@ -139,7 +170,10 @@ async function harness() {
         this.textContent = text;
       }
     },
-    location: { pathname: '/projects', assign() {} },
+    location: {
+      pathname: '/projects' + (snapshots.length ? '/' + project.id : ''),
+      assign() {},
+    },
     history: {
       replaceState: (_state: unknown, _title: string, path: string) => {
         replaced.push(path);
@@ -149,8 +183,14 @@ async function harness() {
     AbortSignal,
     FileReader: Reader,
     XMLHttpRequest: Upload,
-    setInterval: () => 1,
-    clearInterval() {},
+    setInterval: (callback: () => void) => {
+      interval = callback;
+      return 1;
+    },
+    clearInterval() {
+      interval = undefined;
+      intervalCleared = true;
+    },
     addEventListener() {},
     confirm: () => false,
     fetch,
@@ -165,6 +205,13 @@ async function harness() {
     requests,
     outcomes,
     replaced,
+    receiptReads,
+    receiptOutcomes,
+    intervalCleared: () => intervalCleared,
+    poll: async () => {
+      interval?.();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    },
     failRefresh: (value: 'catalog' | 'detail') => {
       failRefresh = value;
     },
@@ -236,3 +283,109 @@ it.each(['catalog', 'detail'] as const)(
     expect(h.el('submit')).toMatchObject({ disabled: false });
   },
 );
+
+it('retires a missing first receipt and updates the next one without resurrecting either from stale detail metadata', async () => {
+  const snapshots = pendingSnapshots(2),
+    h = await harness(snapshots),
+    [missing, valid] = snapshots;
+  h.receiptOutcomes.set(missing!.importId, [
+    { status: 404, body: { code: 'NOT_FOUND' } },
+  ]);
+  h.receiptOutcomes.set(valid!.importId, [
+    { body: { id: valid!.importId, state: 'ready' } },
+  ]);
+  await h.poll();
+  expect(h.receiptReads).toEqual([missing!.importId, valid!.importId]);
+  expect(h.el('upload-status').textContent).toBe(
+    'Import ' + valid!.importId + ' · Text ready',
+  );
+  await h.poll();
+  expect(h.receiptReads).toHaveLength(2);
+});
+
+it('retries a transient receipt failure while updating later receipts in the same bounded cycle', async () => {
+  const snapshots = pendingSnapshots(2),
+    h = await harness(snapshots),
+    [retry, valid] = snapshots;
+  h.receiptOutcomes.set(retry!.importId, [
+    { networkError: true },
+    { body: { id: retry!.importId, state: 'ready' } },
+  ]);
+  h.receiptOutcomes.set(valid!.importId, [
+    { body: { id: valid!.importId, state: 'partial' } },
+  ]);
+  await h.poll();
+  expect(h.receiptReads).toEqual([retry!.importId, valid!.importId]);
+  expect(h.el('upload-status').textContent).toContain('Text ready with limits');
+  await h.poll();
+  expect(h.receiptReads).toEqual([
+    retry!.importId,
+    valid!.importId,
+    retry!.importId,
+  ]);
+  expect(h.el('upload-status').textContent).toBe(
+    'Import ' + retry!.importId + ' · Text ready',
+  );
+});
+
+it('rotates five persistent transient failures so the sixth receipt gets polled and attempts stay bounded', async () => {
+  const snapshots = pendingSnapshots(6),
+    h = await harness(snapshots);
+  for (const snapshot of snapshots.slice(0, 5))
+    h.receiptOutcomes.set(snapshot.importId, [
+      { status: 503, body: { code: 'STORAGE_UNAVAILABLE' } },
+    ]);
+  const sixth = snapshots[5]!;
+  h.receiptOutcomes.set(sixth.importId, [
+    { body: { id: sixth.importId, state: 'ready' } },
+  ]);
+  await h.poll();
+  expect(h.receiptReads).toEqual(
+    snapshots.slice(0, 5).map((snapshot) => snapshot.importId),
+  );
+  await h.poll();
+  expect(h.receiptReads).toHaveLength(10);
+  expect(h.receiptReads[5]).toBe(sixth.importId);
+  expect(h.el('upload-status').textContent).toBe(
+    'Import ' + sixth.importId + ' · Text ready',
+  );
+  await h.poll();
+  expect(h.receiptReads).toHaveLength(15);
+  for (const snapshot of snapshots.slice(0, 5))
+    expect(
+      h.receiptReads.filter((id) => id === snapshot.importId).length,
+    ).toBeGreaterThanOrEqual(2);
+  expect(h.receiptReads.filter((id) => id === sixth.importId)).toHaveLength(1);
+});
+
+it('keeps a successful receipt status distinct from a later detail-refresh failure', async () => {
+  const snapshots = pendingSnapshots(1),
+    h = await harness(snapshots),
+    id = snapshots[0]!.importId;
+  h.receiptOutcomes.set(id, [{ body: { id, state: 'ready' } }]);
+  h.failRefresh('detail');
+  await h.poll();
+  expect(h.el('upload-status').textContent).toBe(
+    'Import ' + id + ' · Text ready',
+  );
+  expect(h.el('message').textContent).toBe(
+    'Import status updated. The project view could not refresh. Reload this page to see the latest details.',
+  );
+  await h.poll();
+  expect(h.receiptReads).toEqual([id]);
+});
+
+it('pauses polling for sign-in when the session expires instead of attempting later private receipts', async () => {
+  const snapshots = pendingSnapshots(2),
+    h = await harness(snapshots),
+    id = snapshots[0]!.importId;
+  h.receiptOutcomes.set(id, [{ status: 401, body: { code: 'UNAUTHORIZED' } }]);
+  await h.poll();
+  expect(h.receiptReads).toEqual([id]);
+  expect(h.intervalCleared()).toBe(true);
+  expect(h.el('message').textContent).toBe(
+    'Your session expired. Reload this page to sign in again.',
+  );
+  await h.poll();
+  expect(h.receiptReads).toEqual([id]);
+});
