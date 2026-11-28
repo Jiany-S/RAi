@@ -61,6 +61,8 @@ export const caseSchema = z.strictObject({
   }),
 });
 
+const citedKeys = z.array(note);
+
 const labelFields = {
   // Half-open UTF-16 code unit offsets into the exact draft text being annotated.
   file: repoPath,
@@ -68,6 +70,7 @@ const labelFields = {
   end: z.int().positive(),
   claimText: exactText,
   expectedSource: sourceIdentity.optional(),
+  citedKeys: citedKeys.optional(),
   acceptableAlternatives: z.array(sourceIdentity),
   annotator: note,
   adjudication: z.enum(['single', 'agreed', 'adjudicated', 'disputed']),
@@ -78,14 +81,12 @@ export const labelSchema = z
   .discriminatedUnion('kind', [
     z.strictObject({
       ...labelFields,
-      kind: z.enum([
-        'natural-gap',
-        'wrong-citation',
-        'unsupported-claim',
-        'inflated-claim',
-        'attribution-error',
-        'secondary-credit',
-      ]),
+      kind: z.enum(['natural-gap', 'attribution-error', 'secondary-credit']),
+    }),
+    z.strictObject({
+      ...labelFields,
+      kind: z.enum(['wrong-citation', 'unsupported-claim', 'inflated-claim']),
+      citedKeys: citedKeys.min(1),
     }),
     z.strictObject({
       ...labelFields,
@@ -98,13 +99,12 @@ export const labelSchema = z
     }),
     z.strictObject({
       ...labelFields,
-      kind: z.enum([
-        'own-result',
-        'common-knowledge',
-        'nearby-attribution',
-        'valid-synthesis',
-        'correctly-supported',
-      ]),
+      kind: z.enum(['own-result', 'common-knowledge', 'nearby-attribution']),
+    }),
+    z.strictObject({
+      ...labelFields,
+      kind: z.enum(['valid-synthesis', 'correctly-supported']),
+      citedKeys: citedKeys.min(1),
     }),
   ])
   .refine(
