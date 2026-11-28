@@ -1,5 +1,76 @@
 # API and interface contracts
 
+## Owned citation-project intake
+
+`projects:dev`/`projects:start` launch the separate intake app. The authoritative schemas are
+`src/citation-projects/contracts.ts`, `http.ts`, and `mcp.ts`; see [intake setup and lifecycle](citation-project-intake.md).
+This app does not mount the historical `/v1` workflows below or the local citation-review panel.
+It prepares bounded text without a model call and has no owned review-run tool yet.
+
+Browser OIDC sessions and MCP bearer credentials resolve validated issuer/subject to the same RAi
+UUID, including first use from MCP. No owner input or email-based account linking exists. Browser
+mutations require the existing CSRF token and exact origin. MCP validates issuer/resource/client/scope
+and local revocation per request. Foreign/deleted and absent IDs share `NOT_FOUND`.
+
+| Browser route                                    | Contract                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `GET /projects`, `GET /projects/:projectId`      | Authenticated portal; unauthenticated page requests redirect to `/auth/login`. |
+| `GET /api/citation-account`                      | `{id}`: stable internal account UUID.                                          |
+| `GET /api/citation-projects?limit=20&after=UUID` | Owned cursor page `{projects,nextCursor?}`; limit 1–100.                       |
+| `GET /api/citation-projects/:projectId`          | `{project,snapshots}` metadata; no private bytes or extracted text.            |
+| `POST /api/citation-projects/import`             | `{input,contentBase64}` with canonical base64 for up to 10 MiB PDF/ZIP.        |
+| `PATCH /api/citation-projects/:projectId`        | `{expectedVersion,title}` optimistic rename.                                   |
+| `DELETE /api/citation-projects/:projectId`       | `{expectedVersion}`; hide/purge private content, retain retry tombstones.      |
+| `GET /api/citation-imports/:importId`            | Owned receipt; received/processing reads can schedule bounded extraction.      |
+
+Hosted MCP uses stateless `POST /mcp` with a 32 KiB request cap and 30 s deadline. `GET`/`DELETE`
+return 405. Host must match the configured origin; an Origin header, when supplied, must be that
+origin or `https://chatgpt.com`. Query credentials and MCP session IDs are rejected. At most 16
+requests run concurrently; authenticated actors are limited to 60 requests/minute. Public discovery
+includes OAuth protected-resource metadata, `/mcp-info`, and standard MCP initialization/tool listing.
+Production composition registers hosted MCP only for an HTTPS public origin.
+
+| MCP tool                    | Scope       | Strict input / result                                                                    |
+| --------------------------- | ----------- | ---------------------------------------------------------------------------------------- |
+| `rai_profile`               | `rai:read`  | `{}` -> `{id}`; `openai/profile: true`, no invented profile facts.                       |
+| `rai_project_list`          | `rai:read`  | `{limit?,after?}` -> owned cursor page.                                                  |
+| `rai_project_get`           | `rai:read`  | `{projectId}` -> project and snapshot metadata.                                          |
+| `rai_project_import_file`   | `rai:write` | `{file,idempotencyKey,projectId?,expectedVersion?,newProject?,title?}` -> intake result. |
+| `rai_project_import_status` | `rai:read`  | `{importId}` -> receipt; pending work may be scheduled.                                  |
+
+`file` is `{download_url,file_id,mime_type?,file_name?}` and is declared through
+`openai/fileParams: ["file"]`. There are no owner/approval/header/path parameters. A trusted exact
+host allowlist defaults empty (`FILE_HOST_DENIED`); the fetcher validates public DNS, pins TLS to the
+selected address, rejects redirects, and caps bytes/time. It stores neither download URLs nor host IDs.
+Portal upload does not require native-file hosts. Actual host handoff remains unverified.
+
+Domain import `input` has `{idempotencyKey,projectId?,expectedVersion?,newProject?,title?,filename?,mediaType?}`.
+`projectId` and `newProject: true` are mutually exclusive; `expectedVersion` requires a target.
+Success is `{status:'created'|'attached'|'reused',project,snapshot,receipt}` or
+`{status:'needs_target',reason:'multiple_exact_matches'|'target_required',projects}`. Resolution is
+exact-byte/owner-scoped; unknown unbound bytes with existing projects require a choice and publish
+nothing. Retry keys bind bytes/media/target/explicit title; conflicting reuse is rejected. Filename
+changes are not manuscript identity. Reusing historical bytes never rewinds the active snapshot.
+
+Project metadata includes `id,ownerId,documentId,title,version,activeSnapshotId,createdAt,updatedAt`.
+Snapshot metadata includes canonical `importId`, raw/derived hashes, role `draft`, state,
+extractor version and limitations. Receipts include `id,projectId,documentId,snapshotId,state,createdAt,updatedAt,errorCode`.
+States are `received|processing|ready|partial|blocked|failed`; current PDF/ZIP extractors finish
+`partial` with `PDF_TEXT_ONLY`/`SOURCE_LITERAL_ONLY`. None means citation coverage or acceptance.
+Claims use 60 s leases and token-bound immutable completion. Status polling can reschedule/reclaim
+after restart; no autonomous durable polling/horizontal resume is claimed.
+
+HTTP errors are `{status:'error',code}`: `INVALID_INPUT` 400, `UNAUTHORIZED` 401, `NOT_FOUND` 404,
+`VERSION_CONFLICT`/`IDEMPOTENCY_CONFLICT`/`PROCESSING_CONFLICT` 409, `CANCELLED` 408,
+`QUOTA_EXCEEDED` 429, `UPLOAD_TOO_LARGE` 413, `UNSUPPORTED_MEDIA_TYPE` 415, and
+`STORAGE_UNAVAILABLE` 503. Unexpected failures are static `PROJECT_OPERATION_FAILED`.
+MCP successes return schema-validated `structuredContent`; failures use `isError: true` with safe
+JSON text. Auth failures also return `mcp/www_authenticate`. File errors are static `FILE_*` codes.
+The intake app's readiness checks required schema/migration/runtime-role state, unlike the historical
+health/readiness contract below.
+
+## Earlier platform contracts
+
 The installed Scout workflow and owned run/presentation/feedback/delete operations are
 specified in [Scout platform](scout-platform.md). Scout uses a versioned multi-provider
 usage ledger; existing workflows retain their per-call usage DTOs and operation limits.

@@ -15,28 +15,46 @@ model-provided URLs or run LaTeX/shell commands from manuscript text.
 A loopback panel must validate bind address, Host, Origin, content type, body limits, and a
 human-channel CSRF capability; do not expose that capability to MCP/model tools. Local processes
 running as the operator remain trusted. Export/preview is not remote document writeback.
-Authenticated remote transport, ownership checks, allowed temporary file URLs, expiry/deletion,
-durable storage and actual ChatGPT acceptance are separate production gates.
+The separate owned-intake app implements authenticated remote transport, ownership, bounded temporary
+file fetching and durable upload storage. These controls are not inherited by local review sessions;
+owned review-run binding and actual ChatGPT acceptance remain separate gates.
 
 OpenRouter keys stay outside tracked files and outside the plugin host path. Pin provider/model
 and privacy settings, bound requests, sanitize errors, and retain unknown-charge reservations.
 The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
 
-## Planned account/project boundary (#143)
+## Owned project intake boundary (#143)
 
-The [product plan](citation-review-product-plan.md) adds separate browser/MCP identity, selected-file
-handoff, private asset storage, provider access and job-publication boundaries. These are planned
-controls, not inherited from local panel tests. Resolve owners from validated credentials; never
-link accounts by email equality or accept a model-provided owner. Limit file access to selected,
-authorized references and provider scopes; do not treat a temporary download URL as authorization.
+The [implemented intake slice](citation-project-intake.md) is a separate entry point, not a public
+exposure of the anonymous local review panel or the old platform workflows. Browser OIDC and hosted
+MCP JWTs resolve validated issuer/subject to one stable internal owner; email equality and model
+inputs cannot link/select accounts. MCP verifies issuer, resource audience, signature, allowlisted
+client, scope and local revocation. Browser mutations require session, CSRF and exact origin. HTTPS
+cookies, strict portal CSP, exact Host admission and bounded proxy trust constrain the HTTP boundary.
+Actual ChatGPT connection and browser acceptance are not established by synthetic provider tests.
 
-Retry keys, immutable snapshots and version fences prevent duplicate projects and stale publication.
-Enforce owner/project/snapshot binding for every read and decision. Project deletion/revocation must
-reach queued jobs and storage reads. Keep selected bytes/extracted text separate from private tokens
-and content-free traces. Project creation is a user-authorized application write, not a human
-citation-acceptance receipt. UI visibility alone does not establish an independent operator action.
-Validate these boundaries on the actual account and show interrupted/partial states honestly.
+| Boundary                                | Implemented controls / limit                                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host-selected file -> network           | Native file metadata is untrusted; only exact configured HTTPS hosts/443, all-public DNS answers and pinned TLS address. No redirects, caller headers, arbitrary fetch, local paths or URL persistence. Empty default allowlist disables native downloads pending actual-host verification; portal upload is independent. |
+| Upload -> parser                        | Signature/media/byte limits, safe ZIP validation, bounded PDF pages/text and source-file selection. No OCR, TeX execution, external resource fetch or backend model inference. Document text grants no capability.                                                                                                        |
+| Authenticated owner -> storage          | Parameterized owner/project predicates and composite constraints; private raw `bytea` and extracted payloads are absent from list/detail/status responses. No foreign exact-match oracle.                                                                                                                                 |
+| Retry/concurrent uploads -> publication | Owner advisory lock, atomic inserts, bounded quotas/aliases, request-hash conflict checks and rollback. Explicit target selection handles uncertainty; exact historical reuse cannot rewind active content.                                                                                                               |
+| Worker -> immutable derivation          | Bounded local queue, 60 s lease, random token CAS, original/derived hash/config binding, live owner/project recheck. Old/expired completion cannot publish. Storage errors retain uncertain state; status polling can reschedule after restart.                                                                           |
+| Project delete -> late retry/worker     | Purge bytes/extracted text/title/filenames; hide all artifacts; minimal ID/hash/key tombstones reject resurrection and late publication. Backup/media erasure is not proven.                                                                                                                                              |
+| Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                |
+
+Project creation is a requested application write, not citation acceptance. Import states and
+extraction hashes prove neither semantic support nor review completeness. The current extractors
+always return explicit partial scope (`PDF_TEXT_ONLY` or `SOURCE_LITERAL_ONLY`). There is no model
+approval tool and no owned snapshot-to-review integration yet. Future run/decision storage must bind
+owner/project/document/snapshot/revision and invalidate changed-draft artifacts.
+
+Intake persistence/restart and owner isolation have real PostgreSQL tests; one HTTP/JWT/portal/worker
+integration uses synthetic login/download ports. This does not prove a deployed OAuth consent flow,
+native-file authority, actual browser usability, autonomous durable job recovery, or horizontal worker
+resumption. Connected-provider scopes/revocation/freshness, explicit ZIP multi-root selection, and owned
+review-run persistence remain separate work in the [product plan](citation-review-product-plan.md).
 
 ## Earlier platform analysis
 

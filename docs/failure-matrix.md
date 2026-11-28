@@ -17,21 +17,44 @@ executable checks have passed. A safe abstention remains an unresolved research 
 | Foreign session / hostile local origin    | Reject without leaking draft or issuing human decision                 | Local Host/Origin/CSRF tests; remote auth gate separate |
 | Unknown billed model dispatch             | Retain reservation, stop further spending, do not report zero          | Persistent OpenRouter ledger/transport tests            |
 
-## Planned account/project acceptance (#143)
+## Owned project intake: implemented checks
 
-These rows are planned tests for #148/#149/#146/#150/#147, not implemented evidence.
-See the [product plan](citation-review-product-plan.md).
+The [first intake slice](citation-project-intake.md) has the following executable checks. They do
+not establish actual ChatGPT OAuth/file delivery, browser acceptance, or semantic review quality.
 
-| Failure                                              | Required result                                                          |
-| ---------------------------------------------------- | ------------------------------------------------------------------------ |
-| Portal/ChatGPT profile mismatch or forged owner      | Derive stable owner from validated credentials; deny foreign access      |
-| Expired/invalid selected file reference              | No arbitrary URL fallback; visible re-selection/error state              |
-| Duplicate/concurrent import or conflicting retry key | One committed receipt/project, or explicit conflict                      |
-| Partial/scanned/failed extraction                    | Explicit affected scope; no false ready/complete state                   |
-| Late import or changed source revision               | Version fence; no overwritten newer selection or reused approval         |
-| Restart during review                                | Persist projects/snapshots/reports; mark lost active state interrupted   |
-| Disconnected/deleted source or revoked access        | Stop new access/publishing; apply explicit data-retention/deletion rules |
-| GitHub mirror not refreshed from Overleaf            | Identify actual commit/freshness; never claim live editor state          |
+| Failure                                                 | Implemented safe behavior                                                                                                                 | Validation                                                                        |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Forged owner/foreign project or receipt                 | Owner comes from validated identity; strict schemas reject selectors; foreign/deleted IDs are indistinguishable from absence              | Domain/interface tests and real PG owner predicates                               |
+| Portal/MCP account divergence                           | Same validated issuer/subject maps to one stable RAi account, including MCP-first use                                                     | `citation-project-host` real PG/HTTP/JWT test with synthetic login/download ports |
+| Expired/hostile native file link                        | Empty host allowlist fails closed; reject non-HTTPS/nonpublic DNS/redirects, pin TLS address, bound bytes/time, static errors without URL | `citation-project-file-fetch` security tests; actual host still a gate            |
+| Missing browser session/CSRF or foreign origin          | Reject before mutation; bearer credentials cannot replace browser session                                                                 | `citation-project-interface` e2e tests                                            |
+| Duplicate concurrent import with different keys         | Owner advisory lock and transaction publish one exact-byte snapshot/receipt; new keys become bounded aliases                              | `citation-projects` real PG tests across independent pools                        |
+| Lost response or conflicting retry key                  | Matching key returns committed receipt; changed request returns `IDEMPOTENCY_CONFLICT`                                                    | Real PG replay/key-race tests                                                     |
+| Ambiguous exact match or unknown unbound bytes          | Return `needs_target`; publish no project/asset/receipt until explicit choice                                                             | Real PG concurrent/default-resolution tests                                       |
+| Failure/cancellation after staging                      | Roll back project, asset, snapshot and retry-key inserts; uncertain post-commit response uses same-key replay                             | Real PG injected rollback/cancellation/lock-deadline tests                        |
+| Quota or retry-alias flood                              | Atomic project/version/storage/hour/pending limits, 64 aliases per receipt; existing-key replay remains available                         | Real PG quota/alias tests                                                         |
+| Old upload/completion after newer snapshot              | Reuse historical snapshot without moving active pointer; CAS/version fence on new attachment                                              | Real PG head-preservation/concurrent-version tests                                |
+| Worker restart, stale claim or uncertain completion     | 60 s lease reclaim via import/status scheduling; reject old/expired/repeated tokens; storage error does not overwrite unknown outcome     | Real PG lease tests and processor unit tests                                      |
+| Scanned/encrypted/malformed/oversized PDF or unsafe ZIP | Block/fail explicitly; bound pages/text/source selection; static codes and located limitations                                            | Document extraction and citation processor tests                                  |
+| Successful limited extraction                           | PDF remains `partial/PDF_TEXT_ONLY`; ZIP remains `partial/SOURCE_LITERAL_ONLY`; no review coverage or acceptance                          | Processor unit tests and real PG/HTTP host test                                   |
+| Delete during pending work or delayed retry             | Purge bytes/text/title/filename, hide artifacts, retain minimal retry tombstones; reject late publication/resurrection                    | Real PG deletion/owner-disable tests                                              |
+| Revoked connection or read-only token attempts import   | Recheck local authorization/scope per request, stop before download/write                                                                 | MCP authorization tests and real PG/HTTP host test                                |
+
+## Remaining account/project acceptance (#143)
+
+These gates remain open under #148/#149/#146/#150/#147 and the [product plan](citation-review-product-plan.md).
+The single-process worker has no autonomous durable poll; pending receipts require import/status
+activity to schedule work. Persisted intake snapshots do not imply persisted review reports.
+
+| Failure                                                         | Acceptance still needed                                                                                              |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Actual ChatGPT OAuth reconnect or native selected-file mismatch | Real-host sign-in/revocation/file delivery, verified download hosts, and safe re-selection behavior                  |
+| Browser navigation/upload/target choice/delete failure          | Browser QA of the actual portal, beyond HTTP/HTML assertions                                                         |
+| Owned draft revision changes during review                      | Bind runs to owned immutable snapshots; invalidate old batches/evidence/previews/decisions and rescan accepted edits |
+| Restart during owned review                                     | Persist reports or honestly mark interrupted state; no invented resumed coverage                                     |
+| Multi-root source archive                                       | Explicit root-selection/re-upload flow rather than guessing a root                                                   |
+| GitHub/Overleaf disconnection or stale mirror                   | Least-privilege selected project, actual commit/freshness, revocation and retention; never claim live editor state   |
+| PDF/TeX evaluation mismatch                                     | Explicit same-paper project binding and frozen input/extractor/scope manifest; compare only inspected scope          |
 
 ## Earlier platform matrix
 

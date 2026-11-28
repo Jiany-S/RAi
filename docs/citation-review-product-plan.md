@@ -1,9 +1,10 @@
 # RAi accounts, projects and ChatGPT: implementation plan
 
-Status: planned work requested November 28, 2026. Owner: **Jiany-S**, roadmap [#143](https://github.com/Jiany-S/RAi/issues/143).
+Status: implementation started November 28, 2026. Owner: **Jiany-S**, roadmap [#143](https://github.com/Jiany-S/RAi/issues/143).
 Presentation: December 5. The current foundation at `55ef93a` / #142 is local stdio/loopback.
 Hosted accounts, selected-file project creation, PDF intake and connected sources below are
-next work, not capabilities established by the foundation's tests. Check live PR state before work.
+separate work, not capabilities established by the foundation's tests. See the
+[implemented intake slice and remaining host gates](citation-project-intake.md). Check live PR state before work.
 
 ## Product contract
 
@@ -97,6 +98,13 @@ snapshot and job. Identical retries return the same receipt; conflicting key reu
 duplicate content without silently merging unrelated projects. Version checks prevent late jobs
 from replacing a newer selection. Long extraction returns a status receipt rather than holding
 an MCP call indefinitely.
+
+The first slice uses explicit project binding and exact server-side SHA-256 only. The project has
+one logical draft document with immutable versions. An untargeted exact match reuses its version;
+new bytes with existing projects produce one target/new-project choice. The first upload can
+create automatically. No filename guessing, similarity index, embeddings or inference service is
+needed for this decision. Store bounded assets and job receipts in the existing PostgreSQL
+transaction; a bounded local extraction worker uses durable claim leases and status-read retries.
 
 Proposed capabilities; review/version exact names and schemas before implementation:
 
