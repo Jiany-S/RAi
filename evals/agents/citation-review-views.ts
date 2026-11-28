@@ -10,7 +10,7 @@ import { z } from 'zod';
  * context limit. Full results stay in controller memory (and on the server),
  * never in the model context by default.
  */
-export const citationReviewViewVersion = 'citation-review-views@1';
+export const citationReviewViewVersion = 'citation-review-views@2';
 export const viewToolName = 'rai_view_page';
 
 const hex64 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -32,7 +32,7 @@ export type ViewInput = z.infer<typeof viewInput>;
 export const viewToolDescriptor = {
   name: viewToolName,
   description:
-    'Controller-local, read-only view of results the server already returned in this run; no server call. view=findings|evidence|previews|decisions pages a report list from offset. view=context returns the surrounding draft text of claimId. view=evidence-item returns one evidence item, including its complete inspected text, by evidenceId.',
+    'Read-only controller views of results already returned; no server call. findings|evidence|previews|decisions pages a list from offset. deferred=true means request that list at offset. nextOffset always advances; an item that cannot fit stops with context-limit. context returns claimId surroundings; evidence-item returns complete evidenceId text.',
   inputSchema: z.toJSONSchema(viewInput) as Record<string, unknown>,
 };
 
@@ -161,8 +161,10 @@ const summarize: Record<ListName, (item: unknown) => unknown> = {
 
 /**
  * A report view whose lists are filled greedily up to maxBytes. Every list has
- * explicit {offset, shown, total, nextOffset}. Returns null if the fixed part
- * alone cannot fit.
+ * explicit {offset, shown, total, nextOffset, deferred}. A deferred list needs
+ * its own page request at offset; nextOffset never points back to that offset.
+ * Returns null for invalid bounds, an oversized fixed part, or no progress on
+ * a nonempty requested page. Exact items are never shortened to make progress.
  */
 export function reportView(
   report: unknown,
@@ -170,6 +172,17 @@ export function reportView(
   page: { list?: ListName; offset?: number } = {},
 ) {
   const value = object(report);
+  if (
+    !Number.isSafeInteger(maxBytes) ||
+    maxBytes < 1 ||
+    (page.list !== undefined && !listNames.includes(page.list)) ||
+    !Number.isSafeInteger(page.offset ?? 0) ||
+    (page.offset ?? 0) < 0 ||
+    (page.list === undefined && (page.offset ?? 0) !== 0) ||
+    (page.list !== undefined &&
+      (page.offset ?? 0) > array(value[page.list]).length)
+  )
+    return null;
   const view: Record<string, unknown> = reportBase(report);
   const pages: Record<string, unknown> = {};
   view.pages = pages;
@@ -183,34 +196,46 @@ export function reportView(
       offset,
       shown: 0,
       total: items.length,
-      nextOffset: offset < items.length ? offset : null,
+      nextOffset: null as number | null,
+      deferred: offset < items.length,
     };
     pages[list] = meta;
     return { list, items, offset, shown, meta };
   });
   if (bytes(view) > maxBytes) return null;
+  const update = (entry: (typeof layout)[number]) => {
+    const { meta, shown, offset, items } = entry;
+    meta.shown = shown.length;
+    meta.deferred = shown.length === 0 && offset < items.length;
+    meta.nextOffset =
+      shown.length > 0 && offset + shown.length < items.length
+        ? offset + shown.length
+        : null;
+  };
   let full = false;
-  for (const { list, items, offset, shown, meta } of layout) {
+  for (const entry of layout) {
+    const { list, items, offset, shown } = entry;
     for (let index = offset; !full && index < items.length; index++) {
       shown.push(summarize[list](items[index]));
-      meta.shown = shown.length;
-      meta.nextOffset = index + 1 < items.length ? index + 1 : null;
+      update(entry);
       if (bytes(view) > maxBytes) {
         shown.pop();
-        meta.shown = shown.length;
-        meta.nextOffset = index;
+        update(entry);
         full = true;
       }
     }
   }
   // Page counters can gain a digit after a pop; drop further items if so.
-  for (const { shown, meta } of [...layout].reverse())
-    while (bytes(view) > maxBytes && shown.length) {
-      shown.pop();
-      meta.shown = shown.length;
-      meta.nextOffset = meta.offset + shown.length;
+  for (const entry of [...layout].reverse())
+    while (bytes(view) > maxBytes && entry.shown.length) {
+      entry.shown.pop();
+      update(entry);
     }
-  return bytes(view) > maxBytes ? null : view;
+  return bytes(view) > maxBytes ||
+    (layout.some(({ meta }) => meta.deferred) &&
+      layout.every(({ shown }) => shown.length === 0))
+    ? null
+    : view;
 }
 
 /** Evidence candidates: complete items while they fit, then summaries. */

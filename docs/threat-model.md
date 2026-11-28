@@ -20,6 +20,11 @@ durable storage and actual ChatGPT acceptance are separate production gates.
 
 OpenRouter keys stay outside tracked files and outside the plugin host path. Pin provider/model
 and privacy settings, bound requests, sanitize errors, and retain unknown-charge reservations.
+The API runner and adapter cap complete encoded requests at 64,000 bytes before reservation or
+dispatch against a fixed 100,000-input-token allowance. The framing margin assumes at most one
+token per encoded request byte; it is not universal upstream billing assurance. Reconcile actual
+charges and block unknown costs. Bounded report pages must advance or stop explicitly when an
+exact item cannot fit; deferred lists stay visibly unshown, with full results retained server-side.
 The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
 

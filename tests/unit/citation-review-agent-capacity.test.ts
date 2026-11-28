@@ -252,6 +252,74 @@ describe('typed citation-review views', () => {
     ]);
   });
 
+  it('refuses a zero-progress page without shortening a 2000-character claim or 600-character reason', () => {
+    const oversized = finding(0);
+    oversized.gap.claim = 'x'.repeat(2_000);
+    oversized.gap.reason = 'y'.repeat(600);
+    const exact = { ...report, findings: [oversized] };
+    expect(
+      reportView(exact, 2_000, { list: 'findings', offset: 0 }),
+    ).toBeNull();
+    expect(reportView(exact, 2_000)).toBeNull();
+    expect(oversized.gap.claim).toBe('x'.repeat(2_000));
+    expect(oversized.gap.reason).toBe('y'.repeat(600));
+    const full = reportView(exact, 10_000, { list: 'findings', offset: 0 });
+    expect(full).toMatchObject({
+      findings: [
+        { gap: { claim: oversized.gap.claim, reason: oversized.gap.reason } },
+      ],
+      pages: { findings: { shown: 1, deferred: false, nextOffset: null } },
+    });
+  });
+
+  it('marks deferred lists explicitly and advances every nonterminal page', () => {
+    const mixed = {
+      ...report,
+      evidence: [{ id: 'e'.repeat(64), claimId: 'd'.repeat(64) }],
+    };
+    const first = z
+      .object({
+        pages: z.record(
+          z.string(),
+          z.object({
+            offset: z.number(),
+            shown: z.number(),
+            total: z.number(),
+            nextOffset: z.number().nullable(),
+            deferred: z.boolean(),
+          }),
+        ),
+      })
+      .parse(reportView(mixed, 3_000));
+    expect(first.pages.evidence).toMatchObject({
+      offset: 0,
+      shown: 0,
+      total: 1,
+      nextOffset: null,
+      deferred: true,
+    });
+    for (const meta of Object.values(first.pages))
+      if (meta.nextOffset !== null)
+        expect(meta.nextOffset).toBeGreaterThan(meta.offset);
+    expect(
+      reportView(mixed, 3_000, { list: 'evidence', offset: 0 }),
+    ).toMatchObject({
+      evidence: [{ id: 'e'.repeat(64) }],
+      pages: { evidence: { shown: 1, deferred: false, nextOffset: null } },
+    });
+    expect(
+      reportView(mixed, 3_000, { list: 'findings', offset: 120 }),
+    ).toMatchObject({
+      findings: [],
+      pages: {
+        findings: { offset: 120, shown: 0, deferred: false, nextOffset: null },
+      },
+    });
+    for (const offset of [-1, 0.5, NaN, Infinity, 121])
+      expect(reportView(mixed, 3_000, { list: 'findings', offset })).toBeNull();
+    expect(reportView(mixed, 3_000, { offset: 1 })).toBeNull();
+  });
+
   it('summarizes exports by hashes without draft text', () => {
     const view = exportView({
       schemaVersion: 'rai-citation-review-export@1',

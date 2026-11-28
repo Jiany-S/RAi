@@ -21,6 +21,12 @@ Application teams must maintain a failure matrix. All projects need meaningful f
 appropriate threat analysis, public/authorized/synthetic data, and cost per successful task where
 applicable. Students remain responsible for understanding, testing, and maintaining AI-assisted code.
 
+Issue #159 adds offline admission/progress evidence: complete encoded requests at 64,000 bytes are
+accepted and 64,001 bytes are rejected before ledger reservation/transport; escaped Unicode and
+the 120 KB probe are covered. Exact oversized findings stop the real controller in both modes,
+while views preserve server text and report deferred lists explicitly (`citation-review-views@2`).
+These regressions support reliability and reproducibility, not model quality or live billing claims.
+
 ## Earlier platform evidence
 
 Interfaces are not evidence of production security, agent quality, or earned bonus credit.

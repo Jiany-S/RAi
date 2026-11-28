@@ -23,9 +23,20 @@ const close: (() => Promise<void>)[] = [];
 afterEach(async () => {
   await Promise.all(close.splice(0).map((fn) => fn()));
 });
-async function tools() {
+async function tools(
+  seed?: (
+    sessions: ReviewSessions,
+    report: ReturnType<ReviewSessions['open']>,
+  ) => ReturnType<ReviewSessions['open']>,
+) {
   const sessions = new ReviewSessions(),
     server = createCitationReviewServer(sessions);
+  if (seed) {
+    const open = sessions.open.bind(sessions);
+    vi.spyOn(sessions, 'open').mockImplementation((raw) =>
+      seed(sessions, open(raw)),
+    );
+  }
   const client = new Client({
     name: 'bounded-api-controller-test',
     version: '1',
@@ -114,6 +125,79 @@ function reviewModel() {
   });
 }
 describe('bounded API citation review controller', () => {
+  it.each(['generic', 'rai'] as const)(
+    'stops %s on an oversized exact finding and retains the full real-server report',
+    async (mode) => {
+      const exactClaim = 'x'.repeat(2_000),
+        reason = 'y'.repeat(600);
+      const port = await tools((sessions, opened) => {
+        const ref = { sessionId: opened.sessionId, revision: opened.revision };
+        const batch = z
+          .object({
+            id: z.string(),
+            paragraphs: z.array(z.object({ id: z.string() })),
+          })
+          .parse(
+            sessions.nextBatch({ ...ref, maxBytes: 10_000, maxParagraphs: 1 }),
+          );
+        return sessions.recordAssessment({
+          ...ref,
+          assessment: {
+            batchId: batch.id,
+            revision: ref.revision,
+            attribution: {
+              host: 'offline-controller',
+              model: 'synthetic-seeded-finding',
+            },
+            paragraphs: batch.paragraphs.map(({ id }) => ({
+              paragraphId: id,
+              findings: [
+                {
+                  claim: exactClaim,
+                  reason,
+                  kind: 'uncited-claim',
+                  ambiguous: false,
+                },
+              ],
+            })),
+          },
+        });
+      });
+      const model = reviewModel();
+      const result = await runCitationReviewAgent({
+        draft: {
+          root: 'main.tex',
+          sources: {
+            'main.tex':
+              '\\begin{document}\n' + exactClaim + '\n\\end{document}',
+          },
+        },
+        tools: port,
+        model,
+        instruction:
+          mode === 'generic'
+            ? { mode }
+            : {
+                mode,
+                version: 'offline-fixture@1',
+                text: 'Synthetic RAi instruction.',
+              },
+        limits: { maxObservationBytes: 2_160 },
+      });
+      expect(result).toMatchObject({
+        status: 'stopped',
+        reason: 'context-limit',
+        modelSteps: 0,
+        finalReportRead: true,
+        views: 'citation-review-views@2',
+        report: { findings: [{ gap: { claim: exactClaim, reason } }] },
+      });
+      expect(model.complete).not.toHaveBeenCalled();
+      expect(
+        vi.mocked(port.callTool).mock.calls.map(([input]) => input.name),
+      ).toEqual(['rai_review_open', 'rai_review_report']);
+    },
+  );
   it('runs a reproducible proposal-only review over real MCP and emits text-free telemetry', async () => {
     const port = await tools(),
       model = reviewModel();

@@ -24,7 +24,11 @@ import type {
 } from '../../src/connectors/resolver.js';
 import { createCitationReviewServer } from '../../src/mcp/tools/citation-review.js';
 import type { ModelAdapter } from '../../src/models/contracts.js';
-import { createOpenRouterModel } from '../../src/models/openrouter.js';
+import {
+  createOpenRouterModel,
+  OPENROUTER_INPUT_TOKEN_CEILING,
+  OPENROUTER_MAX_BODY_BYTES,
+} from '../../src/models/openrouter.js';
 import { createProjectSpendLedger } from '../../src/models/project-spend.js';
 import type {
   ProjectSpendLedger,
@@ -41,6 +45,7 @@ import {
   ReviewSessions,
 } from '../../src/review-ui/service.js';
 import { runCitationReviewAgent } from '../agents/citation-review.js';
+import { citationReviewViewVersion } from '../agents/citation-review-views.js';
 import {
   capacityProfiles,
   packagedInstruction,
@@ -55,7 +60,7 @@ const version = 'citation-review-api-run@1';
 export const PRIVATE_ARTIFACT_VERSION = 'citation-review-api-private@1';
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const git = promisify(execFile);
-const inputTokenCeiling = 100_000;
+const inputTokenCeiling = OPENROUTER_INPUT_TOKEN_CEILING;
 const hash = (value: Uint8Array) =>
   createHash('sha256').update(value).digest('hex');
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -146,7 +151,7 @@ export const apiRunManifestSchema = z
     pricing: z.strictObject({ input: price, output: price }),
     profile: z.enum(['default', 'whole-paper-40k']),
     limits: limitsSchema.partial().optional(),
-    maxBodyBytes: z.int().min(4_000).max(128_000).optional(),
+    maxBodyBytes: z.int().min(4_000).max(OPENROUTER_MAX_BODY_BYTES).optional(),
     perCaseUsdCeiling: spend,
     ledger: z
       .strictObject({
@@ -731,6 +736,7 @@ async function execute(options: {
   if (limits.maxObservationBytes > limits.maxContextBytes)
     fail('INVALID_API_RUN_LIMITS');
   const maxBodyBytes = manifest.maxBodyBytes ?? profile.maxBodyBytes;
+  if (limits.maxContextBytes > maxBodyBytes) fail('INVALID_API_RUN_LIMITS');
   const maxOutputTokens = limits.maxOutputTokens;
   const selection = {
     model: manifest.model.id,
@@ -783,6 +789,8 @@ async function execute(options: {
           cases: manifest.cases.map(({ caseId }) => caseId),
           limits,
           maxBodyBytes,
+          bodyAdmissionCeilingBytes: OPENROUTER_MAX_BODY_BYTES,
+          viewVersion: citationReviewViewVersion,
           perCallReservationUsd,
           perCaseUpperBoundUsd,
           totalUpperBoundUsd: manifest.cases.length * perCaseUpperBoundUsd,
@@ -813,6 +821,8 @@ async function execute(options: {
     ...snapshotDiscoveryConfig,
     profile: manifest.profile,
     maxBodyBytes,
+    bodyAdmissionCeilingBytes: OPENROUTER_MAX_BODY_BYTES,
+    viewVersion: citationReviewViewVersion,
     limits,
     model: manifest.model,
     template: manifest.template,

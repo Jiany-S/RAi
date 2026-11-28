@@ -198,6 +198,44 @@ async function ledger() {
 }
 
 describe('citation-review API runner', () => {
+  it.each(['generic', 'rai'] as const)(
+    'shares the adapter admission ceiling and records the view protocol for %s',
+    async (condition) => {
+      manifest.condition = condition;
+      manifest.maxBodyBytes = 64_001;
+      const transport = fake();
+      await expect(run({ transport, dryRun: true })).rejects.toThrow(
+        'INVALID_API_RUN_MANIFEST',
+      );
+      expect(transport).not.toHaveBeenCalled();
+      await expect(readFile(manifest.ledger.path)).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+      manifest.maxBodyBytes = 64_000;
+      manifest.limits = { ...manifest.limits, maxContextBytes: 64_001 };
+      await expect(run({ transport, dryRun: true })).rejects.toThrow(
+        'INVALID_API_RUN_LIMITS',
+      );
+      manifest.limits = { ...manifest.limits, maxContextBytes: 40_000 };
+      await run({ transport, dryRun: true });
+      expect(JSON.parse(stdout.mock.calls.at(-1)![0])).toMatchObject({
+        maxBodyBytes: 64_000,
+        bodyAdmissionCeilingBytes: 64_000,
+        viewVersion: 'citation-review-views@2',
+        perCallReservationUsd: 0.102048,
+      });
+      expect(transport).not.toHaveBeenCalled();
+      await run({ transport });
+      const { sharedText } = await artifacts();
+      expect(JSON.parse(sharedText)).toMatchObject({
+        metadata: {
+          maxBodyBytes: 64_000,
+          bodyAdmissionCeilingBytes: 64_000,
+          viewVersion: 'citation-review-views@2',
+        },
+      });
+    },
+  );
   it('refuses missing credentials before accessing transport or creating a ledger', async () => {
     const transport = fake();
     await writeFile(manifestPath, JSON.stringify(manifest));

@@ -21,11 +21,16 @@ A batch carries the paragraph, up to 600 characters on either side, cited-refere
 the gap instructions. The old preamble asked for 4,000-byte batches, so most realistic paragraphs
 could not be issued. The export also exceeded the old 128 KB tool-result cap.
 
-## What changed (`citation-review-agent@2`, `citation-review-views@1`)
+## What changed (`citation-review-agent@2`, `citation-review-views@2`)
 
 - **Typed views.** The model sees `evals/agents/citation-review-views.ts` views, not whole results.
   Report lists (findings, evidence, previews, decisions) are summaries filled to a byte budget,
-  each with `{offset, shown, total, nextOffset}`. Exports show per-file byte counts and SHA-256
+  each with `{offset, shown, total, nextOffset, deferred}`. A non-null `nextOffset` always advances.
+  A deferred list was not shown because an earlier list consumed the budget: request that list
+  separately at its `offset`; its null `nextOffset` does not claim completion. A requested page
+  with remaining items but no complete item that fits returns a `context-limit`, as does an initial
+  report that shows no items at all. Invalid offsets fail; `offset === total` is a terminal empty page.
+  Exports show per-file byte counts and SHA-256
   hashes only. Full results stay in controller memory and on the server.
 - **Nothing is cut.** Findings keep the exact server claim and span. Batches and complete evidence
   items (including `inspectedText`) are shown whole or not at all. An evidence passage that is an
@@ -44,11 +49,22 @@ could not be issued. The export also exceeded the old 128 KB tool-result cap.
 - **No assessment of unseen text.** `rai_review_record_evidence_assessment` is refused locally
   with `EVIDENCE_NOT_SHOWN` unless the item's complete text was shown in this revision. Items too
   large to show are returned in `evidenceTooLargeForContext` (IDs only).
-- **Explicit larger profiles.** `maxContextBytes` may be raised to 96,000 and the OpenRouter
-  adapter takes `maxBodyBytes` (default 32,000; 4,000–128,000). Defaults are unchanged; a larger
+- **Explicit larger profiles.** The controller accepts `maxContextBytes` up to 96,000, but the API
+  runner requires it to fit `maxBodyBytes`. The runner and OpenRouter adapter share a hard 64,000-byte
+  encoded request ceiling (`maxBodyBytes`, default 32,000; minimum 4,000). The whole-paper profile
+  retains its 40,000-byte context and 48,000-byte body bounds. A larger
   profile is a per-step cost decision. Stable context (session handle, tool catalog) now precedes
   the changing observation so a provider may reuse a cached prefix; no cache discount is assumed
   and the ledger still reserves the full token ceiling.
+
+The 64,000-byte ceiling is checked on the full UTF-8 JSON request, including escaping and schema,
+before ledger reservation or dispatch. Reserving 100,000 input tokens leaves a 36,000-token framing
+margin under a conservative one-token-per-request-byte assumption. This is a bounded admission
+policy, not a guarantee for every model tokenizer, provider framing or future billing change.
+Confirmed usage and cost still reconcile the ledger; unknown cost remains unknown and blocks
+further dispatch. Dry-run plans and shared run metadata record the body ceiling and view version;
+the manifest hash remains the hash of the exact supplied manifest. Freeze these values and the
+source commit before held-out execution.
 
 ## Rehearsal
 
@@ -59,6 +75,10 @@ on the model-visible context: it proposes one uncited sentence per paragraph, in
 and previews three findings spread across the paper (so later pages must be fetched), exports and
 finishes. Its "supported" labels are plumbing, not judgments. The fixtures are self-authored
 template prose with realistic size and structure; they are not development papers or labels.
+
+The following table records the earlier `citation-review-views@1` rehearsal. Its byte measurements
+are historical, not current `@2` measurements; rerun the command above for the changed catalog and
+pagination metadata. The profile bounds are unchanged.
 
 | Profile                       | Paper      | Mode    | Outcome       | Coverage | Steps | Views | Previews | Fixed request | Max request | Max body | Total sent |
 | ----------------------------- | ---------- | ------- | ------------- | -------- | ----- | ----- | -------- | ------------- | ----------- | -------- | ---------- |
