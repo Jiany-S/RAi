@@ -275,6 +275,83 @@ it('checks cited claims independently of gaps and reuses identity lookup across 
   });
 });
 
+it('requires an explicit passage for a work with multiple excerpts and counts each claim once', async () => {
+  const { resolution, queryCount } = fixture();
+  const second = 'The control group had no measured improvement.';
+  const queue = createCitedVerification(draft, {
+    reviewId: 'multiple-passages',
+    resolution,
+    selectedText: [
+      ...selectedText,
+      {
+        ...selectedText[0]!,
+        page: 7,
+        text: second,
+        start: 0,
+        end: second.length,
+      },
+      { ...selectedText[0]!, work: 'doi:10.1234/another-work', page: 9 },
+    ],
+  });
+  const [pageFour, pageSeven, unrelated] = queue.listSelections();
+  expect([pageFour?.page, pageSeven?.page, unrelated?.page]).toEqual([4, 7, 9]);
+  const request = bind(queue, 0, correct);
+  expect(await queue.inspect(request, signal)).toEqual({
+    ok: false,
+    reason: 'source-selection-required',
+  });
+  expect(
+    await queue.inspect(
+      { ...request, selectionId: unrelated!.selectionId },
+      signal,
+    ),
+  ).toEqual({
+    ok: false,
+    reason: 'selected-passage-unavailable',
+  });
+  expect(
+    await queue.inspect({ ...request, selectionId: 'f'.repeat(64) }, signal),
+  ).toEqual({
+    ok: false,
+    reason: 'unknown-source-selection',
+  });
+  const count = queryCount();
+  for (const [claim, selection, excerpt] of [
+    [request, pageFour!, passage],
+    [bind(queue, 1, wrong), pageSeven!, second],
+    [request, pageSeven!, second],
+  ] as const) {
+    const prepared = await queue.inspect(
+      { ...claim, selectionId: selection.selectionId },
+      signal,
+    );
+    if (!prepared.ok || !prepared.value.evidence)
+      throw new Error('Fixture not prepared');
+    expect(prepared.value.provenance).toEqual(selection);
+    expect(prepared.value.evidence.inspectedText).toBe(excerpt);
+    expect(
+      queue.recordAssessment({
+        revision: queue.revision,
+        pairId: prepared.value.claim.id,
+        evidenceId: prepared.value.evidence.id,
+        attribution: { host: 'fixture', model: 'scripted' },
+        answer: {
+          label: 'not-enough-evidence',
+          explanation: 'Synthetic scope check',
+          sentenceQuotes: [quote(claim.claim.text)],
+          abstractQuotes: [quote(excerpt)],
+        },
+      }),
+    ).toMatchObject({ ok: true });
+  }
+  expect(queryCount()).toBe(count);
+  expect(queue.coverage()).toMatchObject({
+    boundClaimPairs: 2,
+    hostAssessedClaimPairs: 2,
+    inspectedOccurrences: 2,
+  });
+});
+
 it('requires version-bound selected text even when the resolved record has a shared DOI', async () => {
   const versioned = {
     sources: {

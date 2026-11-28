@@ -12,6 +12,7 @@ executable checks have passed. A safe abstention remains an unresolved research 
 | Invented evidence quote or approval field                  | Reject strict schema/quote mismatch; model never approves                    | Host evidence and MCP boundary tests                    |
 | Source/abstract unavailable                                | Show inspected scope and limits; never infer contradiction/fabrication       | Evidence failure tests                                  |
 | Existing citation has stale or no evidence                 | Refuse host verdict; keep the occurrence counted as unchecked or unavailable | Cited verification tests (#144)                         |
+| Several authorized excerpts for a cited work               | Require an explicit selection and reject mismatched sources                  | Cited verification tests (#144)                         |
 | Source reference is nonlocal, cyclic or past the hop limit | Stop that follow-up and retain the direct citation and assessment            | Cited attribution tests (#144)                          |
 | Many weak bibliography candidates                          | Reserve bounded external discovery capacity                                  | Host evidence discovery regression                      |
 | Oversized/unsupported draft                                | Bound work and report partial coverage                                       | Parser/core/transport limits                            |

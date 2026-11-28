@@ -31,6 +31,15 @@ inspected excerpt. Add its start offset to locate the quote in that text unit.
 The host is responsible for permission and supplying the correct extraction.
 The queue never opens a URL, reads a file, extracts a PDF, or runs a model.
 
+The host can supply several excerpts with the same work identifier. The queue
+requires a selection ID from its own `listSelections` when that work has
+multiple excerpts, so the host can bind claims to different pages. An
+explicit ID must match the resolved cited work and any pinned revision. An
+unavailable selection returns an explicit failure. Inspection of another
+excerpt creates a separate evidence record while the occurrence and claim
+coverage count the same binding once. Follow-up requests also accept an
+explicit selection for the mapped source.
+
 When selected text is absent, verified metadata may carry an abstract. An
 abstract is explicitly labeled as such. A source with no text remains
 `not-assessed`, and an unresolved or ambiguous identity cannot proceed to

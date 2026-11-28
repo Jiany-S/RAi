@@ -70,6 +70,7 @@ const inspectInput = z.strictObject({
   revision: digest,
   occurrenceId: digest,
   claim: span,
+  selectionId: digest.optional(),
 });
 const assessmentInput = z.strictObject({
   revision: digest,
@@ -88,6 +89,7 @@ const followInput = z.strictObject({
   /** UTF-16 position in the parent's exact inspected excerpt. */
   offset: z.int().min(0).max(12_000),
   intent: z.literal('original-contribution'),
+  selectionId: digest.optional(),
 });
 const maxOccurrences = 2000;
 const maxPairs = 2000;
@@ -109,10 +111,14 @@ type Failure =
   | 'not-secondary-attribution'
   | 'reference-not-local'
   | 'reference-cycle'
-  | 'attribution-hop-limit';
+  | 'attribution-hop-limit'
+  | 'unknown-source-selection'
+  | 'source-selection-required'
+  | 'selected-passage-unavailable';
 const fail = (reason: Failure) => ({ ok: false as const, reason });
 
 interface PassageReceipt {
+  selectionId: string;
   work: string;
   sourceId: string;
   authorization: PermittedText['authorization'];
@@ -124,10 +130,15 @@ interface PassageReceipt {
   section?: string;
 }
 
-function selectPassages(textUnits: readonly PermittedText[]) {
+function selectPassages(
+  textUnits: readonly PermittedText[],
+  reviewId: string,
+  revision: string,
+) {
   if (textUnits.length > 20) throw new Error('SOURCE_SELECTION_LIMIT');
   const receipts = new Map<string, PassageReceipt>();
-  const passages: SelectedPassage[] = [];
+  const passages = new Map<string, SelectedPassage>();
+  const workCounts = new Map<string, number>();
   let total = 0;
   for (const raw of textUnits) {
     const parsed = permittedText.safeParse(raw);
@@ -148,20 +159,24 @@ function selectPassages(textUnits: readonly PermittedText[]) {
       units > 120_000 ||
       total > 1_000_000 ||
       !snippet.trim() ||
-      Buffer.byteLength(snippet, 'utf8') > 12000 ||
-      receipts.has(receipt.work)
+      Buffer.byteLength(snippet, 'utf8') > 12000
     )
       throw new Error('INVALID_SOURCE_SELECTION');
     const sourceTextSha256 = createHash('sha256')
       .update(text, 'utf8')
       .digest('hex');
-    receipts.set(receipt.work, { ...receipt, sourceTextSha256 });
-    // Including the receipt digest in the locator binds the existing prepared ID to
-    // the authorized text unit, coordinates and provenance, not just equal wording.
+    const selectionId = fingerprint([
+      reviewId,
+      revision,
+      receipt,
+      sourceTextSha256,
+    ]);
+    if (passages.has(selectionId)) throw new Error('INVALID_SOURCE_SELECTION');
+    // The locator binds the prepared evidence ID to the exact text unit and selection.
     const location = [
       receipt.page ? 'Page ' + receipt.page : '',
       receipt.section ?? '',
-      'selection ' + fingerprint({ ...receipt, sourceTextSha256 }),
+      'selection ' + selectionId,
     ]
       .filter(Boolean)
       .join(' / ');
@@ -171,7 +186,9 @@ function selectPassages(textUnits: readonly PermittedText[]) {
           offset >= receipt.start && offset + marker.length <= receipt.end,
       )
       .map((edge) => ({ ...edge, offset: edge.offset - receipt.start }));
-    passages.push({
+    receipts.set(location, { ...receipt, sourceTextSha256, selectionId });
+    workCounts.set(receipt.work, (workCounts.get(receipt.work) ?? 0) + 1);
+    passages.set(selectionId, {
       work: receipt.work,
       text: snippet,
       locator: location,
@@ -179,7 +196,7 @@ function selectPassages(textUnits: readonly PermittedText[]) {
       ...(mappings ? { references: mappings } : {}),
     });
   }
-  return { passages, receipts };
+  return { passages, receipts, workCounts };
 }
 
 interface Occurrence {
@@ -189,6 +206,8 @@ interface Occurrence {
 }
 
 interface VerificationPair {
+  /** One binding across all explicit selections for this claim–citation pair. */
+  bindingId: string;
   occurrenceId: string;
   claim: ExistingCitedClaim | Omit<ExistingCitedClaim, 'source'>;
   evidence: SourceEvidence | null;
@@ -233,7 +252,12 @@ export function createCitedVerification(
     throw new Error('INVALID_REVIEW_ID');
   const draft = structuredClone(initial);
   const revision = draftRevision(draft);
-  const { passages, receipts } = selectPassages(options.selectedText ?? []);
+  const { passages, receipts, workCounts } = selectPassages(
+    options.selectedText ?? [],
+    options.reviewId,
+    revision,
+  );
+  const defaultPassages = [...passages.values()];
   const prepared = prepareCitationParagraphs(draft);
   const project = openDraft(draft);
   const citations =
@@ -286,23 +310,50 @@ export function createCitedVerification(
   const followUps = new Map<string, AttributionFollowUp>();
   let busy = false;
   const anyPair = (id: string) => pairs.get(id) ?? followUps.get(id);
-  const prepare = (claim: ExistingCitedClaim, signal: AbortSignal) =>
-    prepareCitedSourceEvidence(
+  async function prepare(
+    claim: ExistingCitedClaim,
+    selectionId: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const selected = selectionId ? passages.get(selectionId) : undefined;
+    if (selectionId && !selected) return fail('unknown-source-selection');
+    const result = await prepareCitedSourceEvidence(
       draft,
       claim,
-      { resolution: options.resolution, passages },
+      {
+        resolution: options.resolution,
+        passages: selected ? [selected] : defaultPassages,
+      },
       signal,
     );
-  const receiptFor = (evidence: SourceEvidence | null) =>
-    evidence?.scope === 'full-text-passage' && evidence.inspectedWork
-      ? (receipts.get(evidence.inspectedWork) ?? null)
-      : null;
-  const limitationsFor = (
-    result: Awaited<ReturnType<typeof prepare>>,
-    evidence: SourceEvidence | null,
-  ) => [...new Set([...result.limitations, ...(evidence?.limitations ?? [])])];
+    if (signal.aborted) return fail('stopped');
+    const evidence = result.candidates[0] ?? null;
+    const provenance =
+      evidence?.scope === 'full-text-passage' && evidence.passage
+        ? (receipts.get(evidence.passage.locator) ?? null)
+        : null;
+    if (selectionId && provenance?.selectionId !== selectionId)
+      return fail('selected-passage-unavailable');
+    if (
+      !selectionId &&
+      provenance &&
+      (workCounts.get(provenance.work) ?? 0) > 1
+    )
+      return fail('source-selection-required');
+    return {
+      ok: true as const,
+      evidence,
+      provenance,
+      limitations: [
+        ...new Set([...result.limitations, ...(evidence?.limitations ?? [])]),
+      ],
+    };
+  }
   return {
     revision,
+    listSelections() {
+      return [...receipts.values()].map((receipt) => ({ ...receipt }));
+    },
     list(offset = 0) {
       if (
         !Number.isSafeInteger(offset) ||
@@ -356,7 +407,13 @@ export function createCitedVerification(
         paragraph.citationSpans.some((c) => start < c.end && end > c.start)
       )
         return fail('unbound-claim');
-      const id = fingerprint([occurrence.id, start, end, text]);
+      const { selectionId } = request.data;
+      if (selectionId && !passages.has(selectionId))
+        return fail('unknown-source-selection');
+      const bindingId = fingerprint([occurrence.id, start, end, text]);
+      const id = selectionId
+        ? fingerprint([bindingId, selectionId])
+        : bindingId;
       const current = pairs.get(id);
       if (current?.evidence && current.evidence.scope !== 'none')
         return { ok: true as const, value: structuredClone(current) };
@@ -374,6 +431,7 @@ export function createCitedVerification(
       };
       const source = bibliography.get(citation.key);
       const value: VerificationPair = {
+        bindingId,
         occurrenceId: occurrence.id,
         claim: bound,
         evidence: null,
@@ -393,12 +451,12 @@ export function createCitedVerification(
         try {
           const signal = AbortSignal.any([caller, AbortSignal.timeout(60000)]);
           const claim = { ...bound, source };
-          const result = await prepare(claim, signal);
-          if (signal.aborted) return fail('stopped');
+          const result = await prepare(claim, selectionId, signal);
+          if (!result.ok) return result;
           value.claim = claim;
-          value.evidence = result.candidates[0] ?? null;
-          value.limitations = limitationsFor(result, value.evidence);
-          value.provenance = receiptFor(value.evidence);
+          value.evidence = result.evidence;
+          value.limitations = result.limitations;
+          value.provenance = result.provenance;
         } finally {
           busy = false;
         }
@@ -452,7 +510,11 @@ export function createCitedVerification(
       const isAncestor = (key: string) => ancestorIdentities.includes(key);
       if (identities(candidate).some(isAncestor))
         return fail('reference-cycle');
-      const id = fingerprint([parent.claim.id, evidence.id, edge]);
+      const { selectionId } = request.data;
+      const bindingId = fingerprint([parent.bindingId, evidence.id, edge]);
+      const id = selectionId
+        ? fingerprint([bindingId, selectionId])
+        : bindingId;
       const current = followUps.get(id);
       if (current?.evidence && current.evidence.scope !== 'none')
         return { ok: true as const, value: structuredClone(current) };
@@ -463,17 +525,17 @@ export function createCitedVerification(
       busy = true;
       try {
         const signal = AbortSignal.any([caller, AbortSignal.timeout(60000)]);
-        const result = await prepare(claim, signal);
-        if (signal.aborted) return fail('stopped');
-        const child = result.candidates[0] ?? null;
-        if (identities(candidate, child).some(isAncestor))
+        const result = await prepare(claim, selectionId, signal);
+        if (!result.ok) return result;
+        if (identities(candidate, result.evidence).some(isAncestor))
           return fail('reference-cycle');
         const value: AttributionFollowUp = {
+          bindingId,
           occurrenceId: parent.occurrenceId,
           claim,
-          evidence: child,
-          provenance: receiptFor(child),
-          limitations: limitationsFor(result, child),
+          evidence: result.evidence,
+          provenance: result.provenance,
+          limitations: result.limitations,
           parentEvidenceId: evidence.id,
           parentMarker: { marker: edge.marker, offset: edge.offset },
           parentQuote: quote,
@@ -517,6 +579,9 @@ export function createCitedVerification(
           .map((row) => row.occurrenceId),
       );
       const attempted = new Set(rows.map((row) => row.occurrenceId));
+      const countBindings = (pairs: VerificationPair[]) =>
+        new Set(pairs.map((row) => row.bindingId)).size;
+      const children = [...followUps.values()];
       return {
         locatedOccurrences: citations.length,
         queuedOccurrences: occurrences.size,
@@ -524,12 +589,14 @@ export function createCitedVerification(
         inspectedOccurrences: inspected.size,
         unavailableOccurrences: attempted.size - inspected.size,
         uncheckedOccurrences: citations.length - attempted.size,
-        boundClaimPairs: rows.length,
-        hostAssessedClaimPairs: rows.filter((row) => row.attribution).length,
-        attributionFollowUps: followUps.size,
-        hostAssessedAttributionFollowUps: [...followUps.values()].filter(
-          (row) => row.attribution,
-        ).length,
+        boundClaimPairs: countBindings(rows),
+        hostAssessedClaimPairs: countBindings(
+          rows.filter((row) => row.attribution),
+        ),
+        attributionFollowUps: countBindings(children),
+        hostAssessedAttributionFollowUps: countBindings(
+          children.filter((row) => row.attribution),
+        ),
         limitations: [...limitations],
       };
     },

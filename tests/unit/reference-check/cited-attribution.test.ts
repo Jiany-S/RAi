@@ -133,12 +133,14 @@ function follow(
   queue: ReturnType<typeof setup>,
   ref: Awaited<ReturnType<typeof start>>,
   offset = quotation.length + 1,
+  selectionId?: string,
 ) {
   return queue.followReference(
     {
       revision: queue.revision,
       ...ref,
       offset,
+      ...(selectionId ? { selectionId } : {}),
       intent: 'original-contribution',
     },
     signal,
@@ -159,7 +161,10 @@ it('follows only the mapped local marker and assesses original evidence separate
       quotation.length + ' [7]. An unrelated statement '.length,
     ),
   ).toEqual({ ok: false, reason: 'reference-not-local' });
-  const child = await follow(queue, parent);
+  const selection = queue
+    .listSelections()
+    .find((source) => source.work === 'doi:10.1234/w1')!;
+  const child = await follow(queue, parent, undefined, selection.selectionId);
   expect(child).toMatchObject({
     ok: true,
     value: {
@@ -173,7 +178,11 @@ it('follows only the mapped local marker and assesses original evidence separate
         role: 'original-result',
         support: 'not-assessed',
       },
-      provenance: { work: 'doi:10.1234/w1', page: 2 },
+      provenance: {
+        work: 'doi:10.1234/w1',
+        page: 2,
+        selectionId: selection.selectionId,
+      },
     },
   });
   if (!child.ok || !child.value.evidence)
