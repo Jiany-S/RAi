@@ -114,11 +114,19 @@ const invalidDoi = (value?: string) =>
 const invalidArxiv = (value?: string) =>
   value !== undefined &&
   !/^(?:\d{4}\.\d{4,5}|[a-z][a-z0-9.-]*\/\d{7})$/u.test(value);
+const arxivDoiPrefix = '10.48550/arxiv.';
+const arxivDoi = (value?: string) => {
+  if (!value?.startsWith(arxivDoiPrefix)) return;
+  const suffix = value.slice(arxivDoiPrefix.length);
+  // A DOI suffix must be a bare ID, not one of arxiv()'s URL/PDF wrappers.
+  if (invalidArxiv(suffix.replace(/v\d+$/i, ''))) return '';
+  return arxiv(suffix);
+};
 
 /**
- * Tier 0 is an equal DOI and tier 1 an equal arXiv id. When both sides carry
- * the same kind of identifier and the values differ, neither identifier can
- * recover the target. Explicit malformed identifiers also block recovery.
+ * Tier 0 is an equal DOI and tier 1 an equal arXiv work ID, including known
+ * arXiv-issued DOI aliases. Conflicts within or across records and explicit
+ * malformed identifiers block recovery before either positive match.
  * The title and year fallback applies only when an identifier is missing.
  */
 function matchTier(work: Suggestion['work'], target: Target['work']) {
@@ -126,15 +134,23 @@ function matchTier(work: Suggestion['work'], target: Target['work']) {
   const targetIdentifier = doi(target.doi);
   const preprint = arxiv(work.arxivId);
   const targetPreprint = arxiv(target.arxivId);
+  const alias = arxivDoi(identifier);
+  const targetAlias = arxivDoi(targetIdentifier);
+  const doiIdentity = alias === undefined ? identifier : arxivDoiPrefix + alias;
+  const targetDoiIdentity =
+    targetAlias === undefined ? targetIdentifier : arxivDoiPrefix + targetAlias;
+  const preprints = [preprint, targetPreprint, alias, targetAlias];
   if (
     [identifier, targetIdentifier].some(invalidDoi) ||
-    [preprint, targetPreprint].some(invalidArxiv) ||
-    (identifier && targetIdentifier && identifier !== targetIdentifier) ||
-    (preprint && targetPreprint && preprint !== targetPreprint)
+    preprints.some(invalidArxiv) ||
+    new Set(preprints.filter((value) => value !== undefined)).size > 1 ||
+    (doiIdentity && targetDoiIdentity && doiIdentity !== targetDoiIdentity)
   )
     return null;
-  if (identifier && identifier === targetIdentifier) return 0;
-  if (preprint && preprint === targetPreprint) return 1;
+  if (doiIdentity && doiIdentity === targetDoiIdentity) return 0;
+  const workPreprint = preprint ?? alias;
+  if (workPreprint && workPreprint === (targetPreprint ?? targetAlias))
+    return 1;
   if (!work.year || !target.year || Math.abs(work.year - target.year) > 1)
     return null;
   const a = titleWords(work.title);

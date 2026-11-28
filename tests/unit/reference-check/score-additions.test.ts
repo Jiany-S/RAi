@@ -336,6 +336,159 @@ describe('EV-04 additions scoring', () => {
     },
   );
 
+  it.each([
+    {
+      name: 'reviewer mismatch across DOI and arXiv fields',
+      work: { doi: '10.48550/arXiv.2608.54321' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'matching alias without matching title or year',
+      work: {
+        doi: 'https://doi.org/10.48550/arXiv.2608.12345',
+        title: unrelated.title,
+        year: 2050,
+      },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 1,
+    },
+    {
+      name: 'matching alias with a different work-level version suffix',
+      work: { doi: '10.48550/arXiv.2608.12345v8' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 1,
+    },
+    {
+      name: 'mismatch in the reverse direction',
+      work: { arxivId: '2608.54321v1' },
+      gold: { doi: '10.48550/arXiv.2608.12345' },
+      expected: 0,
+    },
+    {
+      name: 'matching alias in the reverse direction',
+      work: { arxivId: '2608.12345v8', title: unrelated.title, year: 2050 },
+      gold: { doi: '10.48550/arXiv.2608.12345' },
+      expected: 1,
+    },
+    {
+      name: 'contradictory identifiers inside the suggestion',
+      work: { doi: '10.48550/arXiv.2608.54321', arxivId: '2608.12345v1' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'contradictory identifiers inside gold',
+      work: { arxivId: '2608.12345v1' },
+      gold: { doi: '10.48550/arXiv.2608.54321', arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'equal DOIs with an internally contradictory arXiv field',
+      work: { doi: '10.48550/arXiv.2608.12345', arxivId: '2608.54321v1' },
+      gold: { doi: '10.48550/arXiv.2608.12345' },
+      expected: 0,
+    },
+    {
+      name: 'equal work aliases across different version suffixes',
+      work: { doi: '10.48550/arXiv.2608.12345v8' },
+      gold: { doi: '10.48550/arXiv.2608.12345v1' },
+      expected: 1,
+    },
+    {
+      name: 'a matching legacy arXiv work alias',
+      work: { doi: '10.48550/arXiv.math/0611800' },
+      gold: { arxivId: 'math/0611800v2' },
+      expected: 1,
+    },
+    {
+      name: 'a publisher DOI does not supply an arXiv identifier match',
+      work: {
+        doi: '10.1234/arxiv.2608.12345',
+        title: unrelated.title,
+        year: 2050,
+      },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'a publisher DOI retains the independent title fallback',
+      work: { doi: '10.1234/arxiv.2608.54321' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 1,
+    },
+    {
+      name: 'an empty arXiv DOI suffix with a matching arXiv field',
+      work: { doi: '10.48550/arXiv.', arxivId: '2608.12345v1' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'an invalid arXiv DOI suffix',
+      work: { doi: '10.48550/arXiv.not-an-id' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'a PDF filename is not a bare arXiv DOI suffix',
+      work: { doi: '10.48550/arXiv.2608.12345.pdf' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'a URL is not a bare arXiv DOI suffix',
+      work: { doi: '10.48550/arXiv.https://arxiv.org/abs/2608.12345' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'an arxiv prefix is not a bare arXiv DOI suffix',
+      work: { doi: '10.48550/arXiv.arxiv:2608.12345' },
+      gold: { arxivId: '2608.12345v1' },
+      expected: 0,
+    },
+    {
+      name: 'an invalid arXiv DOI suffix in gold',
+      work: { arxivId: '2608.12345v1' },
+      gold: { doi: '10.48550/arXiv.not-an-id' },
+      expected: 0,
+    },
+    {
+      name: 'an equal malformed arXiv DOI on both sides',
+      work: { doi: '10.48550/arXiv.not-an-id' },
+      gold: { doi: '10.48550/arXiv.not-an-id' },
+      expected: 0,
+    },
+  ])('checks arXiv DOI aliases: $name', ({ work, gold, expected }) => {
+    const suggestion = {
+      work: { title: exact.title, year: exact.year, ...work },
+      rank: 1,
+      score: null,
+    };
+    const located = {
+      ...gap(),
+      suggestions: [{ ...suggestion, evidence: [] }],
+    };
+    const aliasTarget = {
+      ...target,
+      work: { ...target.work, doi: null, arxivId: null, ...gold },
+    };
+    const { headline } = score(
+      [result({ gaps: [located], paperWide: [suggestion] })],
+      [aliasTarget],
+    );
+    expect(headline.locatedRecovery).toMatchObject({
+      value: expected,
+      num: expected,
+      den: 1,
+    });
+    expect(headline.retrievalRecovery).toMatchObject({
+      value: expected,
+      num: expected,
+      den: 1,
+    });
+  });
+
   it('matches a target once and takes the stronger identity before an earlier fuzzy hit', () => {
     const fuzzy = {
       work: { title: target.work.title, year: 2024 },

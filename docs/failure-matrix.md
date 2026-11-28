@@ -3,9 +3,9 @@
 Citation-addition evaluation uses synthetic scorer regressions. These establish
 scorer behavior, not semantic citation quality or source-version support.
 
-| Failure                                             | Safe behavior                                                                                                                                             | Executable evidence                                  |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Conflicting or malformed DOI/arXiv work identifiers | Refuse located and paper-wide exact recovery before positive identifier or title/year matching; preserve missing-ID and work-level arXiv version controls | `tests/unit/reference-check/score-additions.test.ts` |
+| Failure                                             | Safe behavior                                                                                                                                                                                                     | Executable evidence                                  |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Conflicting or malformed DOI/arXiv work identifiers | Check known arXiv DOI aliases within and across records before positive identifier or title/year matching; refuse conflicts/malformed aliases and preserve publisher DOI, missing-ID and work-level version rules | `tests/unit/reference-check/score-additions.test.ts` |
 
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure

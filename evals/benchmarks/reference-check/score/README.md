@@ -62,13 +62,21 @@ when another identifier or the title/year agrees. Missing identifiers still
 permit the existing title/year fallback. This is a deterministic identity
 check, not a semantic support judgment.
 
+Only the known `10.48550/arxiv.<bare-id>` DOI namespace supplies an arXiv work
+alias. Validate its bare ID before work-level version normalization; nested URLs,
+`arxiv:` prefixes and `.pdf` suffixes are malformed aliases. Compare the alias
+with explicit arXiv fields within each record and across both records before
+matching. Publisher DOIs retain their independent treatment; no arbitrary
+publisher/preprint equivalence is inferred.
+
 DOI wrappers and case are normalized. arXiv wrappers, case and version suffixes
-are normalized to the work ID: v1 and v8 can recover the same work in this
-metric. Source-version support requires a separate check. Equal DOI remains
-the first matching tier, followed by equal arXiv work ID, then title/year.
+are normalized to the work ID, including known DOI aliases: v1 and v8 can
+recover the same work in this metric. Source-version support requires a
+separate check. Equal DOI remains the first matching tier, followed by equal
+arXiv work ID, then title/year.
 `tests/unit/reference-check/score-additions.test.ts` covers conflicting dual
-identifiers, malformed supplied values and the matching/missing controls with
-synthetic inputs; these regressions do not establish review quality.
+identifiers and aliases, malformed supplied values and the matching/missing
+controls with synthetic inputs; these regressions do not establish review quality.
 
 ## Metrics
 
