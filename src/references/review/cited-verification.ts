@@ -3,6 +3,9 @@ import { z } from 'zod';
 import {
   assessSourceEvidence,
   prepareCitedSourceEvidence,
+  referenceTargetSchema,
+  sourceCandidateKey,
+  workIdentifiers,
 } from '../audit/evidence.js';
 import type {
   Candidate,
@@ -51,6 +54,17 @@ const permittedText = z.strictObject({
   text: z.string().min(1).max(120_000),
   start: z.int().min(0).max(120_000),
   end: z.int().positive().max(120_000),
+  role: z.enum(['original-result', 'secondary-report', 'synthesis']).optional(),
+  references: z
+    .array(
+      z.strictObject({
+        marker: z.string().min(1).max(160),
+        offset: z.int().min(0).max(120_000),
+        target: referenceTargetSchema,
+      }),
+    )
+    .max(20)
+    .optional(),
 });
 const inspectInput = z.strictObject({
   revision: digest,
@@ -66,6 +80,14 @@ const assessmentInput = z.strictObject({
     model: z.string().trim().min(1).max(120),
   }),
   answer: z.unknown(),
+});
+const followInput = z.strictObject({
+  revision: digest,
+  pairId: digest,
+  evidenceId: digest,
+  /** UTF-16 position in the parent's exact inspected excerpt. */
+  offset: z.int().min(0).max(12_000),
+  intent: z.literal('original-contribution'),
 });
 const maxOccurrences = 2000;
 const maxPairs = 2000;
@@ -83,7 +105,11 @@ type Failure =
   | 'unknown-pair'
   | 'evidence-not-inspected'
   | 'evidence-id-mismatch'
-  | 'invalid-evidence-assessment';
+  | 'invalid-evidence-assessment'
+  | 'not-secondary-attribution'
+  | 'reference-not-local'
+  | 'reference-cycle'
+  | 'attribution-hop-limit';
 const fail = (reason: Failure) => ({ ok: false as const, reason });
 
 interface PassageReceipt {
@@ -106,7 +132,7 @@ function selectPassages(textUnits: readonly PermittedText[]) {
   for (const raw of textUnits) {
     const parsed = permittedText.safeParse(raw);
     if (!parsed.success) throw new Error('INVALID_SOURCE_SELECTION');
-    const { text, page, section, ...selection } = parsed.data;
+    const { text, page, section, role, references, ...selection } = parsed.data;
     const receipt = {
       ...selection,
       ...(page !== undefined ? { page } : {}),
@@ -139,7 +165,19 @@ function selectPassages(textUnits: readonly PermittedText[]) {
     ]
       .filter(Boolean)
       .join(' / ');
-    passages.push({ work: receipt.work, text: snippet, locator: location });
+    const mappings = references
+      ?.filter(
+        ({ offset, marker }) =>
+          offset >= receipt.start && offset + marker.length <= receipt.end,
+      )
+      .map((edge) => ({ ...edge, offset: edge.offset - receipt.start }));
+    passages.push({
+      work: receipt.work,
+      text: snippet,
+      locator: location,
+      ...(role ? { role } : {}),
+      ...(mappings ? { references: mappings } : {}),
+    });
   }
   return { passages, receipts };
 }
@@ -157,6 +195,25 @@ interface VerificationPair {
   provenance: PassageReceipt | null;
   limitations: string[];
   attribution?: z.infer<typeof assessmentInput>['attribution'];
+}
+
+interface AttributionFollowUp extends VerificationPair {
+  parentEvidenceId: string;
+  parentMarker: { marker: string; offset: number };
+  parentQuote: NonNullable<SourceEvidence['evidenceQuotes']>[number];
+  hop: number;
+  ancestorIdentities: string[];
+}
+
+function identities(
+  candidate: Candidate,
+  evidence?: SourceEvidence | null,
+): string[] {
+  return [
+    sourceCandidateKey(candidate),
+    ...workIdentifiers(candidate.reference),
+    ...(evidence?.record ? workIdentifiers(evidence.record) : []),
+  ];
 }
 
 /**
@@ -226,7 +283,24 @@ export function createCitedVerification(
     }
   }
   const pairs = new Map<string, VerificationPair>();
+  const followUps = new Map<string, AttributionFollowUp>();
   let busy = false;
+  const anyPair = (id: string) => pairs.get(id) ?? followUps.get(id);
+  const prepare = (claim: ExistingCitedClaim, signal: AbortSignal) =>
+    prepareCitedSourceEvidence(
+      draft,
+      claim,
+      { resolution: options.resolution, passages },
+      signal,
+    );
+  const receiptFor = (evidence: SourceEvidence | null) =>
+    evidence?.scope === 'full-text-passage' && evidence.inspectedWork
+      ? (receipts.get(evidence.inspectedWork) ?? null)
+      : null;
+  const limitationsFor = (
+    result: Awaited<ReturnType<typeof prepare>>,
+    evidence: SourceEvidence | null,
+  ) => [...new Set([...result.limitations, ...(evidence?.limitations ?? [])])];
   return {
     revision,
     list(offset = 0) {
@@ -319,27 +393,12 @@ export function createCitedVerification(
         try {
           const signal = AbortSignal.any([caller, AbortSignal.timeout(60000)]);
           const claim = { ...bound, source };
-          const result = await prepareCitedSourceEvidence(
-            draft,
-            claim,
-            { resolution: options.resolution, passages },
-            signal,
-          );
+          const result = await prepare(claim, signal);
           if (signal.aborted) return fail('stopped');
           value.claim = claim;
           value.evidence = result.candidates[0] ?? null;
-          value.limitations = [
-            ...new Set([
-              ...result.limitations,
-              ...(value.evidence?.limitations ?? []),
-            ]),
-          ];
-          if (
-            value.evidence?.scope === 'full-text-passage' &&
-            value.evidence.inspectedWork
-          )
-            value.provenance =
-              receipts.get(value.evidence.inspectedWork) ?? null;
+          value.limitations = limitationsFor(result, value.evidence);
+          value.provenance = receiptFor(value.evidence);
         } finally {
           busy = false;
         }
@@ -347,11 +406,91 @@ export function createCitedVerification(
       pairs.set(id, value);
       return { ok: true as const, value: structuredClone(value) };
     },
+    async followReference(raw: unknown, caller: AbortSignal) {
+      const request = followInput.safeParse(raw);
+      if (!request.success) return fail('invalid-request');
+      if (request.data.revision !== revision) return fail('stale-revision');
+      const parent = anyPair(request.data.pairId);
+      if (!parent) return fail('unknown-pair');
+      const evidence = parent.evidence;
+      if (!evidence || evidence.id !== request.data.evidenceId)
+        return fail('evidence-id-mismatch');
+      if (
+        !('source' in parent.claim) ||
+        !parent.attribution ||
+        evidence.scope !== 'full-text-passage' ||
+        evidence.role !== 'secondary-report' ||
+        (evidence.support !== 'supported' &&
+          evidence.support !== 'partially-supported')
+      )
+        return fail('not-secondary-attribution');
+      const previous = followUps.get(parent.claim.id);
+      const hop = (previous?.hop ?? 0) + 1;
+      if (hop > 2) return fail('attribution-hop-limit');
+      const edges =
+        evidence.mappedReferences?.filter(
+          (edge) => edge.offset === request.data.offset,
+        ) ?? [];
+      if (edges.length !== 1) return fail('reference-not-local');
+      const edge = edges[0]!;
+      const excerpt = evidence.inspectedText!;
+      const quote = evidence.evidenceQuotes?.find(
+        ({ start, end }) =>
+          (edge.offset >= start && edge.offset + edge.marker.length <= end) ||
+          (edge.offset >= end &&
+            edge.offset - end <= 24 &&
+            /^[\s.,;:()[\]]*$/u.test(excerpt.slice(end, edge.offset))),
+      );
+      if (!quote) return fail('reference-not-local');
+      const candidate = { reference: edge.target };
+      const ancestorIdentities = [
+        ...new Set([
+          ...(previous?.ancestorIdentities ?? []),
+          ...identities(parent.claim.source, evidence),
+        ]),
+      ];
+      const isAncestor = (key: string) => ancestorIdentities.includes(key);
+      if (identities(candidate).some(isAncestor))
+        return fail('reference-cycle');
+      const id = fingerprint([parent.claim.id, evidence.id, edge]);
+      const current = followUps.get(id);
+      if (current?.evidence && current.evidence.scope !== 'none')
+        return { ok: true as const, value: structuredClone(current) };
+      if (caller.aborted) return fail('stopped');
+      if (busy) return fail('busy');
+      if (!current && followUps.size >= maxPairs) return fail('pair-limit');
+      const claim = { ...parent.claim, id, source: candidate };
+      busy = true;
+      try {
+        const signal = AbortSignal.any([caller, AbortSignal.timeout(60000)]);
+        const result = await prepare(claim, signal);
+        if (signal.aborted) return fail('stopped');
+        const child = result.candidates[0] ?? null;
+        if (identities(candidate, child).some(isAncestor))
+          return fail('reference-cycle');
+        const value: AttributionFollowUp = {
+          occurrenceId: parent.occurrenceId,
+          claim,
+          evidence: child,
+          provenance: receiptFor(child),
+          limitations: limitationsFor(result, child),
+          parentEvidenceId: evidence.id,
+          parentMarker: { marker: edge.marker, offset: edge.offset },
+          parentQuote: quote,
+          hop,
+          ancestorIdentities,
+        };
+        followUps.set(id, value);
+        return { ok: true as const, value: structuredClone(value) };
+      } finally {
+        busy = false;
+      }
+    },
     recordAssessment(raw: unknown) {
       const request = assessmentInput.safeParse(raw);
       if (!request.success) return fail('invalid-request');
       if (request.data.revision !== revision) return fail('stale-revision');
-      const pair = pairs.get(request.data.pairId);
+      const pair = anyPair(request.data.pairId);
       if (!pair) return fail('unknown-pair');
       if (!pair.evidence || pair.evidence.scope === 'none')
         return fail('evidence-not-inspected');
@@ -387,6 +526,10 @@ export function createCitedVerification(
         uncheckedOccurrences: citations.length - attempted.size,
         boundClaimPairs: rows.length,
         hostAssessedClaimPairs: rows.filter((row) => row.attribution).length,
+        attributionFollowUps: followUps.size,
+        hostAssessedAttributionFollowUps: [...followUps.values()].filter(
+          (row) => row.attribution,
+        ).length,
         limitations: [...limitations],
       };
     },

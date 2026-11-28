@@ -260,7 +260,7 @@ export function candidateFromRecord(record: ResolvedRecord): Candidate {
   };
 }
 
-const referenceTargetSchema = z
+export const referenceTargetSchema = z
   .strictObject({
     title: z.string().trim().min(1).max(4096).optional(),
     authors: z.array(z.string().min(1).max(4096)).max(100).optional(),

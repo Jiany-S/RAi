@@ -1,4 +1,4 @@
-# Existing citation verification (first #144 slice)
+# Existing citation verification
 
 The host-driven foundation can inspect evidence for a proposed gap. This slice
 provides a separate transport-independent queue for existing LaTeX citations.
@@ -53,19 +53,38 @@ unchecked occurrences separately from bound and assessed claim pairs. These
 counts do not modify gap review coverage and do not certify that the host has
 identified every claim associated with an occurrence.
 
-## Verification and follow-up
+## Original-source follow-up
+
+A trusted host can supply the role of a selected passage and map its local
+reference markers to bibliography entries. A follow-up for original
+contribution requires a full-text passage marked as a secondary report and a
+validated host assessment of supported or partially supported. The selected
+marker must be mapped unambiguously inside a validated quote or immediately
+after it. RAi records the parent evidence ID, marker, excerpt offset and
+quote. It then resolves only the mapped candidate and prepares separate
+evidence for the same manuscript claim.
+
+For example, when a secondary report states a result and cites [7], the
+host can request inspection of [7]. If its text is unavailable, the follow-up
+stays unassessed. If its text is available, the host judges that evidence
+separately. The secondary source's assessment and the draft remain unchanged.
+Synthesis passages do not trigger this route. A path is limited to two hops
+and rejects cycles through known publication identities. Follow-up counts
+are separate from the draft's direct citation coverage.
+
+## Verification
 
 ```sh
-pnpm exec vitest run --project unit tests/unit/reference-check/cited-verification.test.ts
+pnpm exec vitest run --project unit tests/unit/reference-check/cited-{verification,attribution}.test.ts
 ```
 
 The fixture uses no network calls or inference. It checks two claims citing
 the same paper with opposed scripted verdicts, exact excerpt provenance, a
 cached identity lookup, abstract-only and unavailable text, a wrong arXiv
-version, and stale or mismatched anchors.
+version, stale or mismatched anchors, claim-local attribution, synthesis
+retention, cycles, and the hop limit.
 
 The host tools and UI do not expose this queue yet. Coordinate the issued pair
 records and coverage with #143 and #145 before binding shared contracts. Source
-PDF extraction, permitted open full-text retrieval, original-reference
-follow-up, evaluated paper access and one venue template still require their
-own evidence. The existing generic formatter makes no venue-compliance claim.
+PDF extraction, permitted open full-text retrieval, evaluated paper access,
+and one venue template still require their own evidence. The existing generic formatter makes no venue-compliance claim.
