@@ -35,6 +35,44 @@ Official references:
 - [ACM author template instructions](https://authors.acm.org/binaries/content/assets/publications/taps/acm_master_article_template_instructions.pdf)
   and [ACM Hypertext source-type examples](https://ht.acm.org/ht2026/open-calls/submission-instructions/reference-styles-for-acm-papers/).
 
+## Confirmed 2608.19857v2 development template
+
+The initial development smoke uses the round author–year setup shipped with
+the approved arXiv revision. Before configuring the profile, the trusted
+operator freezes the authorized TeX inputs and checks the template artifacts:
+
+| Shipped file          | SHA-256                                                            |
+| --------------------- | ------------------------------------------------------------------ |
+| `fairmeta.cls`        | `a4f1c98255bd0ac51a68559b7472aba947ea22823f80ca40290864bc51fe1603` |
+| `assets/plainnat.bst` | `cda3c943b0cff4f3e73e14379df98226ca191775529a6a8407748b4276907c71` |
+
+Configure the existing server-owned template in both smoke conditions:
+
+```json
+{
+  "id": "fairmeta-plainnat-2608.19857v2-1",
+  "citationCommand": "citep",
+  "punctuation": "before",
+  "required": ["authors", "year"]
+}
+```
+
+The formatter checks the literal class and style declarations in `paper.tex`
+and the sole linked `references.bib`. It leaves the class/style hash check to
+the trusted operator because the review input carries TeX and BibTeX bytes.
+The profile uses parenthetical placement immediately before simple sentence
+punctuation. Clause spans and changes to narrative wording need author review.
+A matched existing entry keeps its key and bytes. New entries require a verified
+title, credited authors and year, with a journal or proceedings title where
+applicable. Missing values remain unresolved. A new preprint requires an exact
+arXiv version. BibTeX keeps the observed DOI and eprint, and the versioned URL
+keeps the revision visible in the shipped style.
+
+This configuration is for one development smoke. The formatter only previews
+source edits and runs no TeX or BibTeX. Venue compliance and citation support are
+evaluated separately. [Agreed smoke scope](https://github.com/Jiany-S/RAi/issues/145#issuecomment-7241320636).
+[Natbib reference](https://www.ctan.org/tex-archive/macros/latex/contrib/natbib/).
+
 ## Local tool host
 
 Create `createCitationAuditServer({ draft, dependencies, template })` from
