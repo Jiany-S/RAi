@@ -10,6 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createPublicIndexEvidence } from '../review-ui/live-evidence.js';
 import type { ConfirmedTemplate } from '../references/audit/format.js';
+import { loadSourceSnapshot } from '../review-ui/source-snapshot-file.js';
+import { createCorpusEvidencePort } from '../review-ui/corpus-evidence.js';
+import { ReviewSourceSessions } from '../review-ui/source-review.js';
+import { registerCitedReviewTools } from './tools/cited-review.js';
 
 export async function runCitationReview(args = process.argv.slice(2)) {
   if (
@@ -17,6 +21,7 @@ export async function runCitationReview(args = process.argv.slice(2)) {
       (arg) =>
         !['--demo', '--fixture', '--panel-only', '--live'].includes(arg) &&
         !/^--panel-port=\d{1,5}$/.test(arg) &&
+        !/^--source-snapshot=[^\u0000-\u001f]{1,4096}$/u.test(arg) &&
         !/^--citation-command=(?:cite|citep|parencite|autocite)$/.test(arg),
     )
   )
@@ -26,11 +31,22 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   );
   const fixture = args.includes('--demo') || args.includes('--fixture');
   const live = args.includes('--live');
+  const sourceArgs = args.filter((arg) => arg.startsWith('--source-snapshot='));
+  if (sourceArgs.length > 1) throw new Error('INVALID_ARGUMENT');
+  if (sourceArgs.length && (fixture || live))
+    throw new Error('CONFLICTING_ARGUMENTS');
+  const sourceSnapshot = sourceArgs[0]
+    ? await loadSourceSnapshot(sourceArgs[0].slice('--source-snapshot='.length))
+    : undefined;
   const command = args
     .find((arg) => arg.startsWith('--citation-command='))
     ?.split('=')[1] as ConfirmedTemplate['citationCommand'] | undefined;
   if (fixture && (live || command)) throw new Error('CONFLICTING_ARGUMENTS');
-  const evidence = live ? createPublicIndexEvidence() : undefined;
+  const evidence = sourceSnapshot
+    ? createCorpusEvidencePort(sourceSnapshot)
+    : live
+      ? createPublicIndexEvidence()
+      : undefined;
   const template: ConfirmedTemplate | undefined = command
     ? {
         id: 'operator-latex-' + command + '@1',
@@ -59,6 +75,10 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     process.stderr.write(
       'Public Crossref/arXiv metadata enabled; bounded requests, no backend model or automatic full-text access.\n',
     );
+  if (sourceSnapshot)
+    process.stderr.write(
+      'Host-selected source snapshot enabled; local retrieval and cited-claim proposals, no network/model or remote ownership claim.\n',
+    );
   const server = args.includes('--panel-only')
     ? undefined
     : createCitationReviewServer(sessions, {
@@ -68,6 +88,15 @@ export async function runCitationReview(args = process.argv.slice(2)) {
           );
         },
       });
+  if (server && sourceSnapshot) {
+    registerCitedReviewTools(
+      server,
+      new ReviewSourceSessions(sessions, {
+        resolution: sourceSnapshot.resolution,
+        sources: () => sourceSnapshot.documents,
+      }),
+    );
+  }
   let closing = false;
   const close = async () => {
     if (closing) return;

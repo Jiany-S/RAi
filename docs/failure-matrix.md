@@ -108,3 +108,24 @@ OpenAlex additionally bounds total time, request/body time, pages, record counts
 and response bytes. Malformed optional metadata is omitted with INCOMPLETE_METADATA; unusable rows
 are counted as INVALID_RECORDS. Provider faults after a usable page preserve explicitly partial
 evidence; cancellation/deadline fails without returning stale success. See [validation](openalex.md).
+
+## Selected-source retrieval extension (#172)
+
+| Failure                                                      | Enforced behavior                                                                                                               | Evidence                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Relevant result lies beyond initial excerpt                  | Index the complete bounded supplied text and return exact advancing windows; no normalized-prefix truncation.                   | source-corpus.test.ts; cited-review-retrieval.test.ts |
+| Bibliography order exhausts gap candidate budget             | Opt-in corpus candidates precede unrelated bibliography entries; existing cited sources remain fixed.                           | cited-review-retrieval.test.ts                        |
+| Abstract mistaken for full text; no lexical hit              | Preserve source kind; abstract uses metadata-only evidence; no-hit does not establish absence.                                  | source-corpus.test.ts; cited-review-retrieval.test.ts |
+| Wrong version/identifier/origin or cache injection           | Conjunctive exact IDs/version; preserve observed provider; immutable snapshot-only lookup.                                      | source-snapshot.test.ts; cited-verification.test.ts   |
+| Edit/revert or source revoke/regrant during inspect          | Reject stale generation or latched source revocation before returning evidence.                                                 | cited-review-retrieval.test.ts                        |
+| Warning-heavy accepted draft or byte-edge page               | Compact count/hash descriptor; all original warnings remain in advancing exact pages; account for the whole structured payload. | cited-review-retrieval.test.ts                        |
+| Excerpt absence or uncertain materiality asserted as problem | Return scope-review-required with no stored verdict; semantic truth remains unverified.                                         | cited-review-retrieval.test.ts                        |
+| Malformed/oversize host snapshot or mixed live flag          | Bounded regular-file UTF-8 read and static errors; no source text/path leakage or implicit network fallback.                    | source-snapshot-file.test.ts                          |
+
+Additional regression cases retain all 114 observed authors under the bounded metadata schema,
+preserve matched-record cache times despite newer unrelated records, avoid fabricated cached
+negative observations, and isolate known BibTeX duplicate ambiguity to affected entries. Unique
+claim/quote text is located exactly on the server; repeated text fails instead of guessing offsets.
+
+These are synthetic software checks, separate from the fresh-paper quality study and actual
+researcher/host acceptance. Test paths are under tests/unit/reference-check or tests/e2e.

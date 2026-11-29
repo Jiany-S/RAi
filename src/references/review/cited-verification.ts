@@ -95,6 +95,8 @@ const maxOccurrences = 2000;
 const maxPairs = 2000;
 
 type PermittedText = z.infer<typeof permittedText>;
+/** Supplied only by a trusted host/extractor, never by a model tool argument. */
+export type AuthorizedSourceSelection = PermittedText;
 type Failure =
   | 'stale-revision'
   | 'invalid-request'
@@ -258,7 +260,10 @@ export function createCitedVerification(
     options.reviewId,
     revision,
   );
-  const defaultPassages = [...passages.values()];
+  let selectedBytes = (options.selectedText ?? []).reduce(
+    (total, unit) => total + Buffer.byteLength(unit.text, 'utf8'),
+    0,
+  );
   const prepared = prepareCitationParagraphs(draft);
   const project = openDraft(draft);
   const citations =
@@ -298,14 +303,23 @@ export function createCitedVerification(
   );
   for (const file of project?.bibliographies ?? []) {
     const bib = parse(draft.sources[file]!);
-    if (!bib.ok || bib.document.warnings.length) {
+    if (
+      !bib.ok ||
+      bib.document.warnings.some(
+        (warning) =>
+          warning.code !== 'DUPLICATE_ENTRY' &&
+          warning.code !== 'DUPLICATE_FIELD',
+      )
+    ) {
       bibliographyIncomplete = true;
       continue;
     }
     for (const entry of bib.document.allEntries) {
+      const fields = entry.allFields.map((field) => field.name.toLowerCase());
+      const ambiguousFields = new Set(fields).size !== fields.length;
       bibliography.set(
         entry.key,
-        bibliography.has(entry.key)
+        bibliography.has(entry.key) || ambiguousFields
           ? null
           : { file, key: entry.key, reference: referenceFromBibtex(entry) },
       );
@@ -327,7 +341,7 @@ export function createCitedVerification(
       claim,
       {
         resolution: options.resolution,
-        passages: selected ? [selected] : defaultPassages,
+        passages: selected ? [selected] : [...passages.values()],
       },
       signal,
     );
@@ -356,6 +370,35 @@ export function createCitedVerification(
   }
   return {
     revision,
+    /** Admit a bounded retrieval window from the trusted source corpus. No fetching. */
+    addSelections(units: readonly AuthorizedSourceSelection[]) {
+      const added = selectPassages(units, options.reviewId, revision);
+      let bytes = 0;
+      let count = 0;
+      for (const [id, value] of added.passages) {
+        const existing = passages.get(id);
+        if (existing) {
+          if (JSON.stringify(existing) !== JSON.stringify(value))
+            throw new Error('SOURCE_SELECTION_CONFLICT');
+          continue;
+        }
+        count++;
+        bytes += Buffer.byteLength(value.text, 'utf8');
+      }
+      if (passages.size + count > 200 || selectedBytes + bytes > 1_000_000)
+        throw new Error('SOURCE_SELECTION_LIMIT');
+      for (const [location, receipt] of added.receipts) {
+        if (passages.has(receipt.selectionId)) continue;
+        receipts.set(location, receipt);
+        passages.set(
+          receipt.selectionId,
+          added.passages.get(receipt.selectionId)!,
+        );
+        workCounts.set(receipt.work, (workCounts.get(receipt.work) ?? 0) + 1);
+      }
+      selectedBytes += bytes;
+      return [...added.receipts.values()].map((receipt) => ({ ...receipt }));
+    },
     listSelections() {
       return [...receipts.values()].map((receipt) => ({ ...receipt }));
     },

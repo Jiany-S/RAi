@@ -130,3 +130,21 @@ remain available; synthetic evaluation is unrelated to claims of task performanc
 Results reuse `paperSchema` and `usageSchema` unchanged, with explicit retrieval status, warnings,
 publication-date metadata and fault/latency counters. This is a provider contract for Radar, not a
 new HTTP/MCP endpoint or a ranking result. See [OpenAlex](openalex.md) for budgets and integration.
+
+## Opt-in local source retrieval
+
+The [source retrieval contract](citation-review-source-retrieval.md) defines
+`rai-source-snapshot@1` and the five-tool `rai-cited-source-review@1` extension.
+`review:mcp --source-snapshot=...` explicitly selects a bounded host file; it conflicts with
+live/fixture modes. Default eight-tool registration remains unchanged.
+
+Source-text windows are hash/version/UTF-16-bound selections; abstract windows are explicitly
+abstract and cannot become full-text SelectedPassage objects. Existing-citation verification
+does not require an invented gap. Scope/materiality fields remain host semantic proposals,
+with inconsistent absence/problem requests refused rather than silently relabeled.
+
+Cited reports have separate pairs/warnings sections, ordered warning hashes, exact complete
+warning-item pages and advancing cursors. Read all sections for a complete export. Row and
+constant metadata sizes are included in structured-payload budgets; oversize results fail
+explicitly. A source-grant change fences pending cited replies even if the same grant is restored.
+The independent frozen CLI gap port is not a shared remote revocation/ownership service.

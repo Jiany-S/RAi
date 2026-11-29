@@ -305,6 +305,18 @@ export class ReviewSessions {
       coverage: session.review.summary().coverage,
     }));
   }
+  /** Trusted composition port. Never registered as a model tool or ownership proof. */
+  trustedSnapshot(raw: unknown) {
+    const input = parseInput(sessionInput, raw);
+    const session = this.#session(input);
+    return {
+      sessionId: session.id,
+      revision: input.revision,
+      generation: session.generationId,
+      draft: copy(session.draft),
+      signal: session.generation.signal,
+    };
+  }
   nextBatch(raw: unknown) {
     const input = parseInput(nextBatchInput, raw),
       session = this.#session(input);

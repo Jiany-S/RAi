@@ -98,7 +98,10 @@ cached identity lookup, abstract-only and unavailable text, a wrong arXiv
 version, stale or mismatched anchors, claim-local attribution, synthesis
 retention, cycles, and the hop limit.
 
-The host tools and UI do not expose this queue yet. Coordinate the issued pair
-records and coverage with #143 and #145 before binding shared contracts. Source
+The default eight-tool host surface and its gap UI do not expose this queue.
+The opt-in local [source retrieval extension](citation-review-source-retrieval.md)
+adds five tools for bounded cited context, source search/read, inspection, assessment and
+paged reports. Its model proposals remain separate from researcher acceptance and remote ownership.
+Coordinate the issued pair records and coverage with #143 and #145 before hosted integration. Source
 PDF extraction, permitted open full-text retrieval, evaluated paper access,
 and one venue template still require their own evidence. The existing generic formatter makes no venue-compliance claim.

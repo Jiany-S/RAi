@@ -1,0 +1,30 @@
+# Prospective retrieval-study execution amendment
+
+This supplements the frozen selection protocol in
+`docs/citation-review-retrieval-study.md` (canonical LF SHA256
+`fea652888ac4e11507dfedfff7413788a9bc6266c952ed873637c4d4bd6a62e7`).
+The selection manifest and its original protocol remain unchanged. Freeze this amendment and
+the assembled reviewer instructions before the first measured model response. No measured
+responses existed when this amendment was written; target grounding was already in progress.
+
+## Feasible sweep scheduling
+
+Operator step 3's aim of finishing the sweep in responses 1–6 is replaced by responses 1–7.
+At twenty paragraphs per batch, the 119–120 paragraph papers require six issued batches and
+at least seven responses to request and assess them without inventing future batch IDs.
+Independent evidence work may still be interleaved once its real IDs are available.
+
+This corrects scheduling arithmetic, not a measured failure. Every paragraph must still receive
+an explicit assessment or remain visibly incomplete. The ten-response, sixty-MCP-call and
+sixty-minute ceilings, maximum six requests per response, source corpus, paper selection,
+controls and scoring do not change. Apply the same feasible scheduling to both MCP arms.
+
+## Shared meaning of support labels
+
+All three conditions receive the same concise support-label definitions in `common.md`.
+In particular, an inaccessible source or absence from an inspected excerpt is insufficient
+evidence, rather than conflicting evidence. This is the common task contract; the additional
+RAi policy remains the experimental workflow intervention. Hash each complete delivered
+instruction assembly and pin this evaluator-only amendment separately before the first
+measured response. Do not deliver the method, amendment or target-construction records
+to the reviewer.

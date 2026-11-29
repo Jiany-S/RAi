@@ -84,3 +84,22 @@ Use separate runtime/migration roles and rotated scoped credentials.
 
 Review on each connector/transport/data/effect change. On disclosure, stop processing, revoke
 credentials, preserve sanitized evidence, notify privately, and add a regression/failure row.
+
+## Selected source-snapshot development boundary
+
+The optional cited-review extension reads a trusted operator-selected host snapshot before
+startup. Model arguments cannot add a source, select a filesystem path, fetch a URL, populate
+the frozen metadata cache or create approval. Source text/reference mappings are inert data.
+Pinned work/version, exact text hashes and offsets bind issued windows to later assessments;
+they do not prove that a supplied text belongs to its claimed publication or semantically supports it.
+
+Check draft generation and cited source binding before/after asynchronous work. Latch observed
+revocation so regrant cannot release a pending old reply. Keep complete parser warnings behind
+bounded hashed pages; never suppress a warning to satisfy a response cap. Host file reads and
+serialized source/model views have independent byte limits.
+
+This local source-snapshot CLI is not multi-user authorization or a durable remote store.
+Its gap port is independently frozen; a hosted composition must share authenticated
+owner/source/revocation lifetimes across gap and cited paths before exposure. Scope-ground
+fields are declarations, not a semantic oracle, and final model prose can still ignore a rejected
+proposal. Evaluate that prose separately; no model-produced artifact is human acceptance.

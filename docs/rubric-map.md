@@ -52,3 +52,11 @@ REST/MCP run separates synthetic data, fixture review and live OpenAlex; see [de
 See [latest closeout](sprint-1-closeout.md) for operator-review state and built-image validation.
 Real-model/expert-labeled task quality remains pending and distinct from engineering evidence.
 No research quality, performance improvement or bonus credit is claimed by platform checks.
+
+The [source retrieval extension](citation-review-source-retrieval.md) adds real-SDK synthetic
+evidence for whole-supplied-text retrieval, separate cited/gap coverage, exact version/quote
+provenance, scope refusals, generation/revocation fencing and complete bounded warning exports.
+It reuses the deterministic ranker and existing verification queue, adding no model/vector
+service. The [fresh-paper method](citation-review-retrieval-study.md) is separately frozen before
+targets and inference. Engineering checks, delegated source selection and Codex annotations are
+not researcher acceptance, human gold, native hosted ChatGPT execution or task-quality gains.

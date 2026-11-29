@@ -73,6 +73,8 @@ export interface EvidenceDependencies {
   model: ModelAdapter;
   resolution: Parameters<typeof resolveReferences>[1];
   selected?: readonly Candidate[];
+  /** Trusted local retrieval order; never changes a bound existing citation's source. */
+  preferred?: readonly Candidate[];
   passages?: readonly SelectedPassage[];
   /** Opt-in scholarly discovery. Only the supplied search terms leave the draft. */
   discover?: (
@@ -716,7 +718,11 @@ async function collectSourceEvidence(
   const internal =
     gap.kind === 'existing-citation'
       ? [gap.source]
-      : [...extractBib(draft, gap), ...(deps.selected ?? []).slice(0, 50)];
+      : [
+          ...(deps.preferred ?? []).slice(0, 5),
+          ...extractBib(draft, gap),
+          ...(deps.selected ?? []).slice(0, 50),
+        ];
   const budgetExhausted = () =>
     citations.some((item) => item.limitations.includes('budget-exhausted'));
   for (const candidate of internal) {
@@ -778,7 +784,8 @@ async function collectSourceEvidence(
     deferred.size ||
     internal.some((c) => !seen.has(sourceCandidateKey(c))) ||
     discovered.some((c) => !seen.has(sourceCandidateKey(c))) ||
-    (deps.selected?.length ?? 0) > 50
+    (deps.selected?.length ?? 0) > 50 ||
+    (deps.preferred?.length ?? 0) > 5
   )
     limitations.add('candidate-limit');
   for (const item of citations) {

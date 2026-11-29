@@ -45,9 +45,11 @@ resolver's exact match verifies consistency with a retrieved record, not the tru
 Search terms are explicit and bounded. Candidate budgets reserve capacity for external discovery.
 Unavailable full text is displayed; an abstract assessment never becomes a full-text assessment.
 
-The first host path supports supplied source passages/abstracts. Automated full-text reading and
-claim-specific reference tracing require their own provenance and failure tests. The existing
-GROBID reference-list client does not implement them.
+The default host path supports supplied passages/abstracts. An explicit local
+[source-snapshot extension](citation-review-source-retrieval.md) adds bounded supplied-text
+retrieval and Amir's claim-local existing-citation/reference queue without backend inference.
+This does not automatically download full papers, extract source PDFs or establish authenticated
+remote ownership. The existing GROBID reference-list client does not implement those capabilities.
 
 Citation additions use the existing formatter with a confirmed template and exact revision. It
 refuses ambiguous placements, incomplete required fields, unsupported complex claims, and unsafe
