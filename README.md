@@ -14,6 +14,8 @@ It supersedes the CLI-first priority, November 30 deadline, and earlier budget i
 
 - [Project charter](docs/project-charter.md): user, scope, boundaries, and success criteria.
 - [Citation-review architecture](docs/citation-review-architecture.md): host reasoning, tools, state, and interface.
+- [Account/project product plan](docs/citation-review-product-plan.md): two entry journeys and the remaining integration work.
+- [Owned project intake](docs/citation-project-intake.md): implemented authenticated upload/storage/extraction slice and actual-host acceptance gates.
 - [Research basis](docs/citation-review-research.md): error taxonomy, primary research, and operational rules.
 - [Evaluation protocol](docs/citation-review-evaluation.md): baselines, splits, metrics, and spending gates.
 - [PR disposition](docs/citation-review-pr-disposition.md): what is reused, deferred, or superseded.
@@ -36,6 +38,19 @@ The citation-review development path is intentionally separate from the older Po
 See [plugin setup and interface contracts](docs/citation-review-plugin.md) for supported commands,
 input limits, local review, and the remote deployment gate. It requires no paid model key for host
 review. OpenRouter evaluation is explicit, budgeted, and never runs in PR CI.
+
+## Owned project intake development
+
+`pnpm projects:dev` starts the separate authenticated intake server using private `.env` configuration;
+after a build, `pnpm projects:start` uses deployment-supplied environment. The portal at `/projects`
+and six hosted MCP project tools share a stable managed-identity account and durable PostgreSQL
+snapshots/receipts. Portal PDF/source-ZIP upload works independently of native-file downloads, which
+default to disabled until the actual host allowlist is verified. No model calls or user AI API key
+are required. See [setup, exact limits, processing, and evidence](docs/citation-project-intake.md).
+
+This slice prepares limited text; owned review-run binding, actual ChatGPT OAuth/file handoff,
+browser acceptance, PDF semantic review, and connected providers remain open. The local review
+commands above and historical platform commands below are separate entry points.
 
 ## Earlier platform implementation
 

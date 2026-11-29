@@ -1,25 +1,60 @@
 # Rubric map
 
+## Owned source-review operational slice (#150)
+
+`owned-review` unit/real-PostgreSQL tests and `owned-review-mcp` real SDK tests exercise owner/current
+snapshot admission, raw/derived/source representation binding, exact UTF-8/root fidelity beyond a
+truncated excerpt, explicit paragraph assessments, report paging, restart/expiry, capacity reservations
+and invalidation during asynchronous work, including delayed old-head preflights leaving newer runs
+intact. The hosted five-tool surface is separate from the frozen
+eight-tool evaluator. No model, human acceptance, durable report, PDF conversion or anonymous panel is
+added. Sources, host judgments and login ports are declared fixtures; these checks establish software
+engineering/security behavior, not semantic quality, actual ChatGPT acceptance or researcher feedback.
+The warning-heavy accepted-ZIP regression and actual SDK checks cover bounded `@2` summaries,
+complete warning pagination, origin/count/hash preservation, zero-finding exports and nonadvancing
+page refusal. This is reliability evidence; compact metadata does not erase parser omissions or
+establish source support, researcher acceptance or evaluation quality.
+
 ## Current citation-review submission
 
 The original six-page course guide was reread November 28. Path A is the selected fit. The live
 presentation is December 5 per the team, not the older November 30 reference-checker schedule.
 These rows describe evidence needed for the current product; the validation report records results.
 
-| Course requirement                      | Citation-review deliverable                                               | Evidence boundary                                                 |
-| --------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Problem and agentic justification (20%) | Charter, research taxonomy, researcher workflow, ADR-0015                 | Literature motivation is not measured product usefulness          |
-| Performance/evaluation (20%)            | Frozen baseline/tool/workflow comparison, expert labels, per-type metrics | Synthetic smoke is plumbing; held-out quality remains pending     |
-| AgentOps/observability (15%)            | Revision/batch/tool traces, latency/errors, API usage/cost ledger         | ChatGPT host tokens/cost may be unavailable and must stay so      |
-| Reliability/QA/security (15%)           | Failure matrix, threat model, stale/invalid/injection/access tests        | Local loopback controls are not remote multi-user authorization   |
-| Engineering quality (10%)               | Pure review domain, injected evidence/model ports, strict schemas, CI     | Keep integration small and review prerequisite branches           |
-| Poster/live demo (10%)                  | Real draft review, evidence, decision/export, realistic failure           | Prepared happy path alone is insufficient                         |
-| Documentation/reproducibility (10%)     | Setup, contracts, manifests, exact commands, report, limitations          | Another person must reproduce main results with reasonable effort |
-| Bonus (up to 10%)                       | Demonstrated CI/evaluation/versioning/tracing/security practice           | Tool installation or PR count does not earn bonus by itself       |
+Jiany's [account/project plan](citation-review-product-plan.md) adds two real-host acceptance journeys:
+selected source -> owned project -> ChatGPT review, and selected ChatGPT PDF -> created project ->
+page-linked guidance. The [first owned-intake slice](citation-project-intake.md) now implements
+authenticated account mapping, durable uploads/snapshots/receipts, exact deduplication/target choice,
+and bounded partial extraction. Track this engineering evidence separately from Jad's semantic
+comparison. Actual ChatGPT OAuth/file handoff, full evidence/researcher-decision wiring and the
+remaining #148/#149/#146/#150/#147 scope are not completed rubric proof.
+
+| Course requirement                      | Citation-review deliverable                                                                     | Evidence boundary                                                                             |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Problem and agentic justification (20%) | Charter, research taxonomy, researcher workflow, ADR-0015                                       | Literature motivation is not measured product usefulness                                      |
+| Performance/evaluation (20%)            | Frozen baseline/tool/workflow comparison, expert labels, per-type metrics                       | Synthetic smoke is plumbing; held-out quality remains pending                                 |
+| AgentOps/observability (15%)            | Revision/batch/tool traces, latency/errors, API usage/cost ledger                               | ChatGPT host tokens/cost may be unavailable and must stay so                                  |
+| Reliability/QA/security (15%)           | Failure matrix, threat model, stale/invalid/injection/access tests; owned intake PG/HTTP checks | Local loopback evidence and synthetic provider ports are distinct from actual-host acceptance |
+| Engineering quality (10%)               | Pure review domain, injected evidence/model ports, strict schemas, CI                           | Keep integration small and review prerequisite branches                                       |
+| Poster/live demo (10%)                  | Real draft review, evidence, decision/export, realistic failure                                 | Prepared happy path alone is insufficient                                                     |
+| Documentation/reproducibility (10%)     | Setup, contracts, manifests, exact commands, report, limitations                                | Another person must reproduce main results with reasonable effort                             |
+| Bonus (up to 10%)                       | Demonstrated CI/evaluation/versioning/tracing/security practice                                 | Tool installation or PR count does not earn bonus by itself                                   |
 
 Application teams must maintain a failure matrix. All projects need meaningful failure analysis,
 appropriate threat analysis, public/authorized/synthetic data, and cost per successful task where
 applicable. Students remain responsible for understanding, testing, and maintaining AI-assisted code.
+
+Intake evidence includes 22 domain checks, 46 interface/download checks, 27 real PostgreSQL tests,
+and one real PG/HTTP/JWT/portal/worker test, with identity (35), document extraction (45), and processor
+(4) checks reported separately. These are focused development results, not a total full-suite count.
+The host integration uses synthetic login/provider and download ports, not actual ChatGPT OAuth.
+The integration owner records final `pnpm verify` evidence. Persistence, race/rollback/deletion and
+lease tests support engineering/QA claims; parser extraction and synthetic inputs do not demonstrate
+missing-citation usefulness, superior quality, a fair held-out comparison, or a completed live demo.
+
+Eleven stored-text tests cover exact bounded slices, Unicode/cursor progress and owned service/SDK
+access. Four restricted-login PostgreSQL regressions cover runtime grants, real intake operations
+and refusal when one privilege is missing. These checks add engineering evidence only.
 
 Multi-citation proposal regressions cover empty/existing bibliographies, deterministic append order,
 identical-key deduplication, conflicting-key/overlap rejection, and apply/re-review invalidation in

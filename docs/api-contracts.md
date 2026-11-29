@@ -1,5 +1,95 @@
 # API and interface contracts
 
+The current hosted project-intake entry point and its browser-session/OAuth contracts are described
+in [owned citation-project intake](citation-project-intake.md). The older platform routes below
+belong to the historical `main` server; the intake server registers its own focused routes.
+
+## Owned citation-project intake
+
+`projects:dev`/`projects:start` launch the separate intake app. The authoritative schemas are
+`src/citation-projects/contracts.ts`, `http.ts`, and `mcp.ts`; see [intake setup and lifecycle](citation-project-intake.md).
+This app does not mount the historical `/v1` workflows below or the local citation-review panel.
+It prepares bounded text without a model call and exposes the source-ZIP review tools documented below.
+
+Browser OIDC sessions and MCP bearer credentials resolve validated issuer/subject to the same RAi
+UUID, including first use from MCP. No owner input or email-based account linking exists. Browser
+mutations require the existing CSRF token and exact origin. MCP validates issuer/resource/client/scope
+and local revocation per request. Foreign/deleted and absent IDs share `NOT_FOUND`.
+
+| Browser route                                    | Contract                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `GET /projects`, `GET /projects/:projectId`      | Authenticated portal; unauthenticated page requests redirect to `/auth/login`. |
+| `GET /api/citation-account`                      | `{id}`: stable internal account UUID.                                          |
+| `GET /api/citation-projects?limit=20&after=UUID` | Owned cursor page `{projects,nextCursor?}`; limit 1–100.                       |
+| `GET /api/citation-projects/:projectId`          | `{project,snapshots}` metadata; no private bytes or extracted text.            |
+| `POST /api/citation-projects/import`             | `{input,contentBase64}` with canonical base64 for up to 10 MiB PDF/ZIP.        |
+| `PATCH /api/citation-projects/:projectId`        | `{expectedVersion,title}` optimistic rename.                                   |
+| `DELETE /api/citation-projects/:projectId`       | `{expectedVersion}`; hide/purge private content, retain retry tombstones.      |
+| `GET /api/citation-imports/:importId`            | Owned receipt; received/processing reads can schedule bounded extraction.      |
+
+Hosted MCP uses stateless `POST /mcp` with a 32 KiB request cap and 30 s deadline. `GET`/`DELETE`
+return 405. Host must match the configured origin; an Origin header, when supplied, must be that
+origin or `https://chatgpt.com`. Query credentials and MCP session IDs are rejected. At most 16
+requests run concurrently; authenticated actors are limited to 60 requests/minute. Public discovery
+includes OAuth protected-resource metadata, `/mcp-info`, and standard MCP initialization/tool listing.
+Production composition registers hosted MCP only for an HTTPS public origin.
+
+| MCP tool                    | Scope       | Strict input / result                                                                        |
+| --------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| `rai_profile`               | `rai:read`  | `{}` -> `{id}`; `openai/profile: true`, no invented profile facts.                           |
+| `rai_project_list`          | `rai:read`  | `{limit?,after?}` -> owned cursor page.                                                      |
+| `rai_project_get`           | `rai:read`  | `{projectId}` -> project and snapshot metadata.                                              |
+| `rai_project_read_text`     | `rai:read`  | `{projectId,snapshotId,blockIndex?,offset?,maxBytes?}` -> one located text slice and cursor. |
+| `rai_project_import_file`   | `rai:write` | `{file,idempotencyKey,projectId?,expectedVersion?,newProject?,title?}` -> intake result.     |
+| `rai_project_import_status` | `rai:read`  | `{importId}` -> receipt; pending work may be scheduled.                                      |
+
+`file` is `{download_url,file_id,mime_type?,file_name?}` and is declared through
+`openai/fileParams: ["file"]`. There are no owner/approval/header/path parameters. A trusted exact
+host allowlist defaults empty (`FILE_HOST_DENIED`); the fetcher validates public DNS, pins TLS to the
+selected address, rejects redirects, and caps bytes/time. It stores neither download URLs nor host IDs.
+Portal upload does not require native-file hosts. Actual host handoff remains unverified.
+
+Domain import `input` has `{idempotencyKey,projectId?,expectedVersion?,newProject?,title?,filename?,mediaType?}`.
+`projectId` and `newProject: true` are mutually exclusive; `expectedVersion` requires a target.
+Success is `{status:'created'|'attached'|'reused',project,snapshot,receipt}` or
+`{status:'needs_target',reason:'multiple_exact_matches'|'target_required',projects}`. Resolution is
+exact-byte/owner-scoped; unknown unbound bytes with existing projects require a choice and publish
+nothing. Retry keys bind bytes/media/target/explicit title; conflicting reuse is rejected. Filename
+changes are not manuscript identity. Reusing historical bytes never rewinds the active snapshot.
+
+Project metadata includes `id,ownerId,documentId,title,version,activeSnapshotId,createdAt,updatedAt`.
+Snapshot metadata includes canonical `importId`, raw/derived hashes, role `draft`, state,
+extractor version and limitations. Receipts include `id,projectId,documentId,snapshotId,state,createdAt,updatedAt,errorCode`.
+States are `received|processing|ready|partial|blocked|failed`; current PDF/ZIP extractors finish
+`partial` with `PDF_TEXT_ONLY`/`SOURCE_LITERAL_ONLY`. None means citation coverage or acceptance.
+Claims use 60 s leases and token-bound immutable completion. Status polling can reschedule/reclaim
+after restart; no autonomous durable polling/horizontal resume is claimed.
+
+HTTP errors are `{status:'error',code}`: `INVALID_INPUT` 400, `UNAUTHORIZED` 401, `NOT_FOUND` 404,
+`VERSION_CONFLICT`/`IDEMPOTENCY_CONFLICT`/`PROCESSING_CONFLICT` 409, `CANCELLED` 408,
+`QUOTA_EXCEEDED` 429, `UPLOAD_TOO_LARGE` 413, `UNSUPPORTED_MEDIA_TYPE` 415, and
+`STORAGE_UNAVAILABLE` 503. Unexpected failures are static `PROJECT_OPERATION_FAILED`.
+MCP successes return schema-validated `structuredContent`; failures use `isError: true` with safe
+JSON text. Auth failures also return `mcp/www_authenticate`. File errors are static `FILE_*` codes.
+`rai_project_read_text` defaults to block 0, offset 0 and 6000 UTF-8 text bytes (cap 8000). It calls the
+existing owned snapshot service; `ready`/`partial` text returns exact immutable extraction, one PDF
+page/source-file block per call, with project/document/snapshot IDs, raw/derived hashes,
+extractor/config identity, `role:'draft'`, `scope:'extracted_text'`, format, state and limitations.
+`block` preserves the original `{kind,page|path,start,end}` locator; top-level `start`/`end` are
+absolute UTF-16 offsets for returned `text`. `nextCursor:{blockIndex,offset}|null` advances within a
+block or to the next; it never emits empty nonadvancing text. Inter-block whitespace is outside
+located slices. Offsets are UTF-16 block-relative inputs, must align to Unicode scalar boundaries
+and be strictly inside the block. Invalid/out-of-range offsets or a byte budget unable to fit the
+next scalar return `INVALID_INPUT`. Unavailable extraction returns `TEXT_UNAVAILABLE` (409 mapping);
+foreign/deleted IDs remain `NOT_FOUND`. Text/metadata are untrusted content, not semantic support,
+coverage or approval. No binary, URL, filename or credential is exposed. This tool is separate from
+the eight-tool review evaluator and adds no HTTP text-preview endpoint.
+
+The intake app's readiness checks required schema/migration/runtime-role state, unlike the historical
+health/readiness contract below.
+
+## Earlier platform contracts
+
 The installed Scout workflow and owned run/presentation/feedback/delete operations are
 specified in [Scout platform](scout-platform.md). Scout uses a versioned multi-provider
 usage ledger; existing workflows retain their per-call usage DTOs and operation limits.
@@ -123,6 +213,69 @@ the adapter made no retry, not that a future connector made no retries.
 
 Existing DecisionStrategy, EvaluationCase/Result, MetricResult, MetricsRecorder and ReadinessProbe
 remain available; synthetic evaluation is unrelated to claims of task performance.
+
+## Owned source review surface v2
+
+Five hosted tools use `_meta['rai/surface'] = "owned-source-review@2"`; the local/evaluation eight-tool
+server is unchanged. Inputs are strict: no caller owner selector, substitute draft, approval or edit.
+
+| Tool                                   | Scope       | Arguments and result                                                                                                                                                       |
+| -------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rai_project_review_open`              | `rai:write` | Owned `projectId`, current `snapshotId`; fresh source-ZIP run, `reviewId`, `revision`, source binding, paragraph coverage and limits                                       |
+| `rai_project_review_next_batch`        | `rai:write` | Run reference; `maxParagraphs` 1–10/default 4, `maxBytes` 1–24,000/default 12,000; exact outstanding batch or `null`                                                       |
+| `rai_project_review_record_assessment` | `rai:write` | Run reference plus shared batch `assessment`; every issued paragraph exactly once, including explicit empty findings; coverage and unresolved counts                       |
+| `rai_project_review_report`            | `rai:read`  | Run reference, `section` findings/default or warnings, `offset` default 0, result `maxBytes` 2,000–24,000/default 12,000; whole items and advancing `nextOffset` or `null` |
+| `rai_project_review_export`            | `rai:read`  | Same section paging; `rai-owned-review-export@2` unreviewed report page/manifest, never a full-source dump or saved/accepted report                                        |
+
+A run reference is `{reviewId, revision}`. Success is `{status:"ok",result:{...}}` in structured
+content and equivalent JSON text. Failures use `isError` and static JSON text `{status:"error",code}`
+without success-schema structured content. Auth failures carry `_meta['mcp/www_authenticate']`;
+schema failures remain SDK rejections. Errors contain no raw source or upstream exception.
+
+`source.rawHash` binds the private archive; `source.extractionDerivedHash` binds stored intake text.
+`reviewRepresentation.id = "original-source-zip@1"` separately names the exact UTF-8 file/root source
+hash, parser limits and warnings. Intake's excerpt may be truncated while original source is retained.
+Every summary has `surfaceVersion:"owned-source-review@2"`. Repeated source `parserLimitations` and
+`intakeLimitations`, and representation `limitations`, are `{count,sha256}` descriptors instead of
+full arrays. Fixed product limitations remain visible in the top-level `limitations` array. The
+`warnings` manifest identifies the complete warning records with `{count,sha256}`, descriptors per
+origin, and an explicit report/export `section:"warnings",offset:0` locator. Counts are entries,
+not unique messages across origins. Descriptor SHA-256 hashes the UTF-8 `JSON.stringify` array in
+its emitted order: strings for each origin, `{origin,message}` records for the combined manifest.
+
+Report pages have `schemaVersion:"rai-owned-review-report@2"`; exports use the corresponding export
+version. `page.section` identifies the cursor's section. Default `findings` items remain
+`{finding,context}`. `warnings` items preserve each complete string as `{origin,message}` in parser,
+intake, then review order. Parser entries are the original-source parser limitation codes; intake
+entries are stored extraction limitations; review entries are the shared core's full limitation
+strings, including file paths. Equal messages from different origins remain separate entries. No
+warning string is truncated or silently discarded. Each page has at most ten whole items. Follow
+`nextOffset` in that same section; `offset === total` returns a terminal empty page, and offsets
+past the total are invalid. An item that cannot fit produces `REVIEW_PAGE_TOO_SMALL`, never an empty
+success with a repeating cursor. `maxBytes` bounds the result object, not the duplicated MCP envelope.
+The batch tool's `maxBytes` continues to bound the exact batch separately from its compact summary.
+
+Exports include the warning manifest even with no findings. Collect both sections to assemble a
+complete export, and compare source/revision and warning counts/hashes across pages. If run-state
+limitations change between requests, restart collection against the new manifest; no multi-page
+transaction or durable saved report is implied. The original-source representation stays `@1`:
+the unreleased hosted response/paging contract changed, not the inspected source or evaluator tools.
+`coverageScope:"parsed-paragraph-triage"`, `sourceVerification:"not-wired"`, `humanDecisions:false`
+and `sourceEdits:false` separate those capabilities. Whole claims and core-provided bounded context
+remain together; a page too small for an item returns `REVIEW_PAGE_TOO_SMALL`, never truncation or a
+nonadvancing success cursor. No raw archive is returned.
+
+All operations check database owner/live/current-head and raw/derived hashes before and after work.
+Errors include `OWNED_REVIEW_NOT_FOUND` (foreign/missing/expired/restarted), `OWNED_REVIEW_STALE`
+(old revision or invalidated snapshot), `OWNED_REVIEW_LIMIT`, `OWNED_REVIEW_BUSY`,
+`REVIEW_FORMAT_UNSUPPORTED` (including PDF), `SOURCE_REVIEW_UNAVAILABLE`, `SOURCE_ROOT_MISMATCH`,
+`REVIEW_PAGE_TOO_SMALL`, `INVALID_INPUT`, `CANCELLED`, `OWNED_REVIEW_UNAVAILABLE` and shared core
+assessment errors. Snapshot invalidation disposes the run. State caps at eight global/four per owner,
+expires after one idle hour and is not restored after restart. A separate eight-global/four-owner
+metadata-only gate authorizes the requested current ready ZIP before retiring only that owner/project's
+obsolete snapshot/hash runs present when the preflight began; delayed reads cannot evict later admitted
+runs. Forged, foreign and historical targets cannot evict valid runs. Active
+plus archive-loading reservations retain the eight/four caps. No durable report or human endpoint.
 
 ## Paper provider
 

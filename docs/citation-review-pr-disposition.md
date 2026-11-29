@@ -57,3 +57,17 @@ The next implementation tracks are assigned in [#143 (Jiany: actual ChatGPT inte
 [#145 (Jad: frozen comparison/results)](https://github.com/Jiany-S/RAi/issues/145).
 Keep the broad older PRs open for targeted reuse; this disposition does not silently close or
 approve deferred work.
+
+## November 28 implementation and review update
+
+| PR       | Current disposition                                                                                                                                                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #142     | Compatible bibliography appends fixed at `49d849d`; exact-head Linux CI passes. Approving collaborator review remains required.                                                                                                          |
+| #151     | Planning content is included in #158; retain the history and use the implementation contracts.                                                                                                                                           |
+| #152–155 | Keep the explicit evidence-stack order. Latest heads preserve the first judgment and distinguish unavailable or unqueued context from unchecked citations; 63 focused tests pass. Shared MCP/UI/full-text/venue work remains under #144. |
+| #156     | Hold for the cost-reservation and nonadvancing-view fixes recorded in [#159](https://github.com/Jiany-S/RAi/issues/159), plus the foundation conflict and new exact-head checks.                                                         |
+| #157     | Targeted fix stacked on #140: reject conflicting work identifiers before awarding recovery. Linux full verification and exact-head CI pass; preserve arXiv work-level version normalization.                                             |
+| #158     | Owned project/PDF/source intake and bounded text retrieval. Actual ChatGPT file/OAuth acceptance and owned review-run binding remain gates.                                                                                              |
+
+These are engineering review results. Green checks, internal AI review and synthetic probes do not
+constitute code-owner approval, a live researcher pilot, or superior citation-review performance.

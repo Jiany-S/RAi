@@ -3,6 +3,18 @@
 Status: implementation foundation under #141. This document describes the intended boundaries;
 the validation report must state which are demonstrated and which remain deployment gates.
 
+The next integration is the [account/project product plan](citation-review-product-plan.md) and
+[ADR-0016](adr/ADR-0016-owned-projects-and-selected-file-intake.md): one RAi identity, two entry
+journeys, selected-file project creation and immutable owned snapshots. #148/#149/#146/#150/#147
+are Jiany's ordered slices. The local citation core and hosted ownership/file adapters are separate;
+earlier authentication code does not automatically authorize current in-memory review sessions.
+
+The [owned intake slice](citation-project-intake.md) adds a separate authenticated project hub
+and five project/profile MCP tools. It stores exact file hashes, immutable snapshots and extraction
+receipts in PostgreSQL. It does not expose the process-local review sessions remotely or turn
+extraction status into review coverage. Actual ChatGPT authorization/file handoff and owned review
+run integration remain separate acceptance gates.
+
 ## Components
 
 1. A packaged review skill tells ChatGPT how to inspect context, retrieve evidence, record bounded

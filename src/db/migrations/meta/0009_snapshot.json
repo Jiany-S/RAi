@@ -1,0 +1,2501 @@
+{
+  "id": "01394ac8-bd68-4e19-a545-14470aed62cf",
+  "prevId": "616c6ac2-e028-4b69-bc67-96c24174f942",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.connection_consents": {
+      "name": "connection_consents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "policy_version": {
+          "name": "policy_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "connection_consents_owner_id_connection_id_research_connections_owner_id_id_fk": {
+          "name": "connection_consents_owner_id_connection_id_research_connections_owner_id_id_fk",
+          "tableFrom": "connection_consents",
+          "tableTo": "research_connections",
+          "columnsFrom": ["owner_id", "connection_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "consent_action": {
+          "name": "consent_action",
+          "value": "\"connection_consents\".\"action\" in ('connect','disconnect')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.connection_transactions": {
+      "name": "connection_transactions",
+      "schema": "",
+      "columns": {
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_digest": {
+          "name": "session_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "epoch": {
+          "name": "epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encrypted": {
+          "name": "encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "connection_transactions_expiry": {
+          "name": "connection_transactions_expiry",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "connection_transactions_owner_id_connection_id_research_connections_owner_id_id_fk": {
+          "name": "connection_transactions_owner_id_connection_id_research_connections_owner_id_id_fk",
+          "tableFrom": "connection_transactions",
+          "tableTo": "research_connections",
+          "columnsFrom": ["owner_id", "connection_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.research_connections": {
+      "name": "research_connections",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "epoch": {
+          "name": "epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "encrypted": {
+          "name": "encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consent_version": {
+          "name": "consent_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consent_at": {
+          "name": "consent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lease_id": {
+          "name": "lease_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoke_pending": {
+          "name": "revoke_pending",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "connections_account": {
+          "name": "connections_account",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "connections_owner_page": {
+          "name": "connections_owner_page",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "research_connections_owner_id_users_id_fk": {
+          "name": "research_connections_owner_id_users_id_fk",
+          "tableFrom": "research_connections",
+          "tableTo": "users",
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "connections_owned_id": {
+          "name": "connections_owned_id",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "connections_status": {
+          "name": "connections_status",
+          "value": "\"research_connections\".\"status\" in ('pending','active','expired','reconnect_required','revoking','revoked','error')"
+        },
+        "connections_provider": {
+          "name": "connections_provider",
+          "value": "\"research_connections\".\"provider\" in ('google_drive','overleaf','microsoft365')"
+        },
+        "connections_versions": {
+          "name": "connections_versions",
+          "value": "\"research_connections\".\"revision\">0 and \"research_connections\".\"epoch\">0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.document_selections": {
+      "name": "document_selections",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "epoch": {
+          "name": "epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "checkpoint": {
+          "name": "checkpoint",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_selections_owner_id_users_id_fk": {
+          "name": "document_selections_owner_id_users_id_fk",
+          "tableFrom": "document_selections",
+          "tableTo": "users",
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "document_selections_owner_id_project_id_projects_owner_id_id_fk": {
+          "name": "document_selections_owner_id_project_id_projects_owner_id_id_fk",
+          "tableFrom": "document_selections",
+          "tableTo": "projects",
+          "columnsFrom": ["owner_id", "project_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "document_selections_owner_id_document_id_selected_documents_owner_id_id_fk": {
+          "name": "document_selections_owner_id_document_id_selected_documents_owner_id_id_fk",
+          "tableFrom": "document_selections",
+          "tableTo": "selected_documents",
+          "columnsFrom": ["owner_id", "document_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_selections_owned_id": {
+          "name": "document_selections_owned_id",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "id"]
+        },
+        "document_selections_project_document": {
+          "name": "document_selections_project_document",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "project_id", "document_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "document_selections_bounds": {
+          "name": "document_selections_bounds",
+          "value": "\"document_selections\".\"epoch\">=0 and \"document_selections\".\"revision\">0 and (\"document_selections\".\"checkpoint\" is null or octet_length(\"document_selections\".\"checkpoint\"::text)<=16384)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.selected_document_versions": {
+      "name": "selected_document_versions",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remote_revision": {
+          "name": "remote_revision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_content_hash": {
+          "name": "raw_content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "observed_at": {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "modified_at": {
+          "name": "modified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_media_type": {
+          "name": "provider_media_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_path": {
+          "name": "provider_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extracted": {
+          "name": "extracted",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "selected_document_versions_owner_id_document_id_selected_documents_owner_id_id_fk": {
+          "name": "selected_document_versions_owner_id_document_id_selected_documents_owner_id_id_fk",
+          "tableFrom": "selected_document_versions",
+          "tableTo": "selected_documents",
+          "columnsFrom": ["owner_id", "document_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "selected_document_versions_owner_id_document_id_remote_revision_pk": {
+          "name": "selected_document_versions_owner_id_document_id_remote_revision_pk",
+          "columns": ["owner_id", "document_id", "remote_revision"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "selected_versions_bounds": {
+          "name": "selected_versions_bounds",
+          "value": "length(\"selected_document_versions\".\"remote_revision\") between 1 and 128 and \"selected_document_versions\".\"content_hash\" ~ '^[a-f0-9]{64}$' and \"selected_document_versions\".\"raw_content_hash\" ~ '^[a-f0-9]{64}$' and \"selected_document_versions\".\"mode\" in ('live','manual','fixture') and length(\"selected_document_versions\".\"provider_media_type\") between 1 and 256 and (\"selected_document_versions\".\"provider_path\" is null or length(\"selected_document_versions\".\"provider_path\") between 1 and 512) and octet_length(\"selected_document_versions\".\"extracted\"::text)<=1048576"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.selected_documents": {
+      "name": "selected_documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_item_id": {
+          "name": "provider_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_revision": {
+          "name": "current_revision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_epoch": {
+          "name": "current_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "available": {
+          "name": "available",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "selected_documents_owner_id_users_id_fk": {
+          "name": "selected_documents_owner_id_users_id_fk",
+          "tableFrom": "selected_documents",
+          "tableTo": "users",
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "selected_documents_owner_id_connection_id_research_connections_owner_id_id_fk": {
+          "name": "selected_documents_owner_id_connection_id_research_connections_owner_id_id_fk",
+          "tableFrom": "selected_documents",
+          "tableTo": "research_connections",
+          "columnsFrom": ["owner_id", "connection_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "selected_documents_current_version": {
+          "name": "selected_documents_current_version",
+          "tableFrom": "selected_documents",
+          "tableTo": "selected_document_versions",
+          "columnsFrom": ["owner_id", "id", "current_revision"],
+          "columnsTo": ["owner_id", "document_id", "remote_revision"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "selected_documents_owned_id": {
+          "name": "selected_documents_owned_id",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "id"]
+        },
+        "selected_documents_provider_item": {
+          "name": "selected_documents_provider_item",
+          "nullsNotDistinct": true,
+          "columns": [
+            "owner_id",
+            "provider",
+            "connection_id",
+            "provider_item_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "selected_documents_source": {
+          "name": "selected_documents_source",
+          "value": "\"selected_documents\".\"provider\" in ('google_drive','overleaf','manual_zip') and length(\"selected_documents\".\"provider_item_id\") between 1 and 512 and \"selected_documents\".\"current_epoch\">=0 and ((\"selected_documents\".\"provider\"='manual_zip' and \"selected_documents\".\"connection_id\" is null) or (\"selected_documents\".\"provider\"<>'manual_zip' and \"selected_documents\".\"connection_id\" is not null)) and (not \"selected_documents\".\"available\" or \"selected_documents\".\"current_revision\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.human_review_proofs": {
+      "name": "human_review_proofs",
+      "schema": "",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "varchar(64)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "draft_id": {
+          "name": "draft_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_version": {
+          "name": "project_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_id": {
+          "name": "decision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "human_review_proofs_owner_id_project_id_draft_id_reply_drafts_owner_id_project_id_id_fk": {
+          "name": "human_review_proofs_owner_id_project_id_draft_id_reply_drafts_owner_id_project_id_id_fk",
+          "tableFrom": "human_review_proofs",
+          "tableTo": "reply_drafts",
+          "columnsFrom": ["owner_id", "project_id", "draft_id"],
+          "columnsTo": ["owner_id", "project_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "proof_owner_decision_unique": {
+          "name": "proof_owner_decision_unique",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "decision_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "proof_valid_state": {
+          "name": "proof_valid_state",
+          "value": "\"human_review_proofs\".\"project_version\" > 0 and \"human_review_proofs\".\"expires_at\" > \"human_review_proofs\".\"created_at\" and \"human_review_proofs\".\"content_hash\" ~ '^[a-f0-9]{64}$' and \"human_review_proofs\".\"token_hash\" ~ '^[a-f0-9]{64}$' and ((\"human_review_proofs\".\"consumed_at\" is null) = (\"human_review_proofs\".\"decision_id\" is null))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reply_drafts": {
+      "name": "reply_drafts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_id": {
+          "name": "email_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_version": {
+          "name": "project_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending_review'"
+        },
+        "usage": {
+          "name": "usage",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision_id": {
+          "name": "decision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "reply_drafts_owner_id_project_id_email_id_project_emails_owner_id_project_id_email_id_fk": {
+          "name": "reply_drafts_owner_id_project_id_email_id_project_emails_owner_id_project_id_email_id_fk",
+          "tableFrom": "reply_drafts",
+          "tableTo": "project_emails",
+          "columnsFrom": ["owner_id", "project_id", "email_id"],
+          "columnsTo": ["owner_id", "project_id", "email_id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "draft_owner_project_id_unique": {
+          "name": "draft_owner_project_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "project_id", "id"]
+        },
+        "draft_owner_decision_unique": {
+          "name": "draft_owner_decision_unique",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "decision_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "draft_valid_state": {
+          "name": "draft_valid_state",
+          "value": "\"reply_drafts\".\"project_version\" > 0 and \"reply_drafts\".\"expires_at\" > \"reply_drafts\".\"created_at\" and \"reply_drafts\".\"mode\" in ('pretrained', 'offline_template') and \"reply_drafts\".\"status\" in ('pending_review', 'approved', 'rejected') and length(\"reply_drafts\".\"content\") between 1 and 8000 and \"reply_drafts\".\"content_hash\" ~ '^[a-f0-9]{64}$' and ((\"reply_drafts\".\"status\" = 'pending_review' and \"reply_drafts\".\"decision_id\" is null and \"reply_drafts\".\"decided_at\" is null) or (\"reply_drafts\".\"status\" in ('approved', 'rejected') and \"reply_drafts\".\"decision_id\" is not null and \"reply_drafts\".\"decided_at\" is not null))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.imported_emails": {
+      "name": "imported_emails",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "identity_hash": {
+          "name": "identity_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "emails_owner_identity_idx": {
+          "name": "emails_owner_identity_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "identity_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "emails_owner_id_idx": {
+          "name": "emails_owner_id_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.project_emails": {
+      "name": "project_emails",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_id": {
+          "name": "email_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_version": {
+          "name": "project_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "authorized": {
+          "name": "authorized",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "authorized_at": {
+          "name": "authorized_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "project_emails_owner_id_project_id_projects_owner_id_id_fk": {
+          "name": "project_emails_owner_id_project_id_projects_owner_id_id_fk",
+          "tableFrom": "project_emails",
+          "tableTo": "projects",
+          "columnsFrom": ["owner_id", "project_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "project_emails_owner_id_email_id_imported_emails_owner_id_id_fk": {
+          "name": "project_emails_owner_id_email_id_imported_emails_owner_id_id_fk",
+          "tableFrom": "project_emails",
+          "tableTo": "imported_emails",
+          "columnsFrom": ["owner_id", "email_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "project_emails_owner_id_project_id_email_id_pk": {
+          "name": "project_emails_owner_id_project_id_email_id_pk",
+          "columns": ["owner_id", "project_id", "email_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "project_emails_authorized_version": {
+          "name": "project_emails_authorized_version",
+          "value": "\"project_emails\".\"authorized\" = true and \"project_emails\".\"project_version\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.foundation_probe": {
+      "name": "foundation_probe",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.browser_sessions": {
+      "name": "browser_sessions",
+      "schema": "",
+      "columns": {
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "csrf_digest": {
+          "name": "csrf_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idle_expires_at": {
+          "name": "idle_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sessions_user": {
+          "name": "sessions_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_expiry": {
+          "name": "sessions_expiry",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "browser_sessions_user_id_users_id_fk": {
+          "name": "browser_sessions_user_id_users_id_fk",
+          "tableFrom": "browser_sessions",
+          "tableTo": "users",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user_identities": {
+      "name": "user_identities",
+      "schema": "",
+      "columns": {
+        "issuer": {
+          "name": "issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "identities_issuer_subject": {
+          "name": "identities_issuer_subject",
+          "columns": [
+            {
+              "expression": "issuer",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "identities_user": {
+          "name": "identities_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "user_identities_user_id_users_id_fk": {
+          "name": "user_identities_user_id_users_id_fk",
+          "tableFrom": "user_identities",
+          "tableTo": "users",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.login_transactions": {
+      "name": "login_transactions",
+      "schema": "",
+      "columns": {
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "state_digest": {
+          "name": "state_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encrypted": {
+          "name": "encrypted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "login_expiry": {
+          "name": "login_expiry",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "users_status": {
+          "name": "users_status",
+          "value": "\"users\".\"status\" in ('active','disabled','deleted')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mcp_authorizations": {
+      "name": "mcp_authorizations",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "not_before": {
+          "name": "not_before",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'epoch'::timestamptz"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "mcp_authorizations_owner_id_users_id_fk": {
+          "name": "mcp_authorizations_owner_id_users_id_fk",
+          "tableFrom": "mcp_authorizations",
+          "tableTo": "users",
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "mcp_authorizations_owner_id_client_id_pk": {
+          "name": "mcp_authorizations_owner_id_client_id_pk",
+          "columns": ["owner_id", "client_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.memory_decisions": {
+      "name": "memory_decisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "proposal_id": {
+          "name": "proposal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "memory_decisions_owner_id_project_id_proposal_id_memory_proposals_owner_id_project_id_id_fk": {
+          "name": "memory_decisions_owner_id_project_id_proposal_id_memory_proposals_owner_id_project_id_id_fk",
+          "tableFrom": "memory_decisions",
+          "tableTo": "memory_proposals",
+          "columnsFrom": ["owner_id", "project_id", "proposal_id"],
+          "columnsTo": ["owner_id", "project_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "memory_decisions_owner_id_project_id_id_pk": {
+          "name": "memory_decisions_owner_id_project_id_id_pk",
+          "columns": ["owner_id", "project_id", "id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "memory_decisions_bounds": {
+          "name": "memory_decisions_bounds",
+          "value": "\"memory_decisions\".\"request_hash\" ~ '^[a-f0-9]{64}$' and octet_length(\"memory_decisions\".\"result\"::text)<=4096"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.memory_proposals": {
+      "name": "memory_proposals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "memory_proposals_owner_id_project_id_projects_owner_id_id_fk": {
+          "name": "memory_proposals_owner_id_project_id_projects_owner_id_id_fk",
+          "tableFrom": "memory_proposals",
+          "tableTo": "projects",
+          "columnsFrom": ["owner_id", "project_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "memory_proposals_owner_id_project_id_document_id_document_selections_owner_id_project_id_document_id_fk": {
+          "name": "memory_proposals_owner_id_project_id_document_id_document_selections_owner_id_project_id_document_id_fk",
+          "tableFrom": "memory_proposals",
+          "tableTo": "document_selections",
+          "columnsFrom": ["owner_id", "project_id", "document_id"],
+          "columnsTo": ["owner_id", "project_id", "document_id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "memory_proposals_owned_id": {
+          "name": "memory_proposals_owned_id",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "project_id", "id"]
+        },
+        "memory_proposals_fingerprint": {
+          "name": "memory_proposals_fingerprint",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "project_id", "document_id", "fingerprint"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "memory_proposals_bindings": {
+          "name": "memory_proposals_bindings",
+          "value": "\"memory_proposals\".\"fingerprint\" ~ '^[a-f0-9]{64}$' and octet_length(\"memory_proposals\".\"body\"::text)<=32768 and \"memory_proposals\".\"body\"->>'id'=\"memory_proposals\".\"id\"::text and \"memory_proposals\".\"body\"->>'ownerId'=\"memory_proposals\".\"owner_id\"::text and \"memory_proposals\".\"body\"->>'projectId'=\"memory_proposals\".\"project_id\"::text and \"memory_proposals\".\"body\"->>'documentId'=\"memory_proposals\".\"document_id\"::text and \"memory_proposals\".\"body\"->>'fingerprint'=\"memory_proposals\".\"fingerprint\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.projects": {
+      "name": "projects",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "profile": {
+          "name": "profile",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "projects_owner_id_id_idx": {
+          "name": "projects_owner_id_id_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "projects_owner_id_unique_idx": {
+          "name": "projects_owner_id_unique_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "projects_positive_version": {
+          "name": "projects_positive_version",
+          "value": "\"projects\".\"version\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_candidates": {
+      "name": "scout_candidates",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "researcher_id": {
+          "name": "researcher_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scout_candidates_run_fk": {
+          "name": "scout_candidates_run_fk",
+          "tableFrom": "scout_candidates",
+          "tableTo": "scout_runs",
+          "columnsFrom": ["owner_id", "project_id", "run_id"],
+          "columnsTo": ["owner_id", "project_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scout_candidates_pk": {
+          "name": "scout_candidates_pk",
+          "columns": ["owner_id", "project_id", "run_id", "researcher_id"]
+        }
+      },
+      "uniqueConstraints": {
+        "scout_candidate_order": {
+          "name": "scout_candidate_order",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "project_id", "run_id", "ordinal"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "scout_candidate_valid": {
+          "name": "scout_candidate_valid",
+          "value": "\"scout_candidates\".\"ordinal\" between 1 and 10 and \"scout_candidates\".\"researcher_id\" ~ '^https://openalex.org/A[1-9][0-9]*$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_exposure_items": {
+      "name": "scout_exposure_items",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exposure_id": {
+          "name": "exposure_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recommendation_id": {
+          "name": "recommendation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scout_exposure_items_exposure_fk": {
+          "name": "scout_exposure_items_exposure_fk",
+          "tableFrom": "scout_exposure_items",
+          "tableTo": "scout_exposures",
+          "columnsFrom": ["owner_id", "project_id", "run_id", "exposure_id"],
+          "columnsTo": ["owner_id", "project_id", "run_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "scout_exposure_items_recommendation_fk": {
+          "name": "scout_exposure_items_recommendation_fk",
+          "tableFrom": "scout_exposure_items",
+          "tableTo": "scout_recommendations",
+          "columnsFrom": [
+            "owner_id",
+            "project_id",
+            "run_id",
+            "recommendation_id"
+          ],
+          "columnsTo": ["owner_id", "project_id", "run_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scout_exposure_items_pk": {
+          "name": "scout_exposure_items_pk",
+          "columns": [
+            "owner_id",
+            "project_id",
+            "run_id",
+            "exposure_id",
+            "recommendation_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "scout_exposure_item_order": {
+          "name": "scout_exposure_item_order",
+          "nullsNotDistinct": false,
+          "columns": [
+            "owner_id",
+            "project_id",
+            "run_id",
+            "exposure_id",
+            "ordinal"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "scout_exposure_item_valid": {
+          "name": "scout_exposure_item_valid",
+          "value": "\"scout_exposure_items\".\"ordinal\" between 1 and 3"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_exposures": {
+      "name": "scout_exposures",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scout_exposures_run_fk": {
+          "name": "scout_exposures_run_fk",
+          "tableFrom": "scout_exposures",
+          "tableTo": "scout_runs",
+          "columnsFrom": ["owner_id", "project_id", "run_id"],
+          "columnsTo": ["owner_id", "project_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scout_exposures_pk": {
+          "name": "scout_exposures_pk",
+          "columns": ["owner_id", "project_id", "run_id", "id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "scout_exposure_valid": {
+          "name": "scout_exposure_valid",
+          "value": "\"scout_exposures\".\"actor_id\" = \"scout_exposures\".\"owner_id\" and \"scout_exposures\".\"payload\"->>'schemaVersion' = '1' and \"scout_exposures\".\"payload\"->>'provenance' in ('human_acknowledged','synthetic_fixture')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_feedback": {
+      "name": "scout_feedback",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exposure_id": {
+          "name": "exposure_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recommendation_id": {
+          "name": "recommendation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "other_recommendation_id": {
+          "name": "other_recommendation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scout_feedback_subject_fk": {
+          "name": "scout_feedback_subject_fk",
+          "tableFrom": "scout_feedback",
+          "tableTo": "scout_exposure_items",
+          "columnsFrom": [
+            "owner_id",
+            "project_id",
+            "run_id",
+            "exposure_id",
+            "recommendation_id"
+          ],
+          "columnsTo": [
+            "owner_id",
+            "project_id",
+            "run_id",
+            "exposure_id",
+            "recommendation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "scout_feedback_preference_fk": {
+          "name": "scout_feedback_preference_fk",
+          "tableFrom": "scout_feedback",
+          "tableTo": "scout_exposure_items",
+          "columnsFrom": [
+            "owner_id",
+            "project_id",
+            "run_id",
+            "exposure_id",
+            "other_recommendation_id"
+          ],
+          "columnsTo": [
+            "owner_id",
+            "project_id",
+            "run_id",
+            "exposure_id",
+            "recommendation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scout_feedback_pk": {
+          "name": "scout_feedback_pk",
+          "columns": ["owner_id", "project_id", "run_id", "id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "scout_feedback_valid": {
+          "name": "scout_feedback_valid",
+          "value": "\"scout_feedback\".\"actor_id\" = \"scout_feedback\".\"owner_id\" and \"scout_feedback\".\"payload\"->>'schemaVersion' = '1' and \"scout_feedback\".\"payload\"->>'kind' in ('rating','correction','rejection','preference') and octet_length(\"scout_feedback\".\"payload\"::text) < 8192"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_outcomes": {
+      "name": "scout_outcomes",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verifier_id": {
+          "name": "verifier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scout_outcomes_run_fk": {
+          "name": "scout_outcomes_run_fk",
+          "tableFrom": "scout_outcomes",
+          "tableTo": "scout_runs",
+          "columnsFrom": ["owner_id", "project_id", "run_id"],
+          "columnsTo": ["owner_id", "project_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scout_outcomes_pk": {
+          "name": "scout_outcomes_pk",
+          "columns": ["owner_id", "project_id", "run_id", "id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "scout_outcome_valid": {
+          "name": "scout_outcome_valid",
+          "value": "\"scout_outcomes\".\"verifier_id\" = \"scout_outcomes\".\"owner_id\" and \"scout_outcomes\".\"payload\"->>'schemaVersion' = '1' and \"scout_outcomes\".\"payload\"->>'verificationStatus' = 'verified' and octet_length(\"scout_outcomes\".\"payload\"::text) < 8192"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_recommendations": {
+      "name": "scout_recommendations",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "researcher_id": {
+          "name": "researcher_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rank": {
+          "name": "rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "score": {
+          "name": "score",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scout_recommendations_candidate_fk": {
+          "name": "scout_recommendations_candidate_fk",
+          "tableFrom": "scout_recommendations",
+          "tableTo": "scout_candidates",
+          "columnsFrom": ["owner_id", "project_id", "run_id", "researcher_id"],
+          "columnsTo": ["owner_id", "project_id", "run_id", "researcher_id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scout_recommendations_pk": {
+          "name": "scout_recommendations_pk",
+          "columns": ["owner_id", "project_id", "run_id", "id"]
+        }
+      },
+      "uniqueConstraints": {
+        "scout_recommendation_order": {
+          "name": "scout_recommendation_order",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "project_id", "run_id", "rank"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "scout_recommendation_valid": {
+          "name": "scout_recommendation_valid",
+          "value": "\"scout_recommendations\".\"rank\" between 1 and 3 and \"scout_recommendations\".\"id\" ~ '^R-[0-9]{1,3}$' and \"scout_recommendations\".\"content_hash\" ~ '^[a-f0-9]{64}$' and \"scout_recommendations\".\"score\" not in ('NaN'::float8,'Infinity'::float8,'-Infinity'::float8)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_responses": {
+      "name": "scout_responses",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transport": {
+          "name": "transport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recommendation_ids": {
+          "name": "recommendation_ids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scout_responses_run_fk": {
+          "name": "scout_responses_run_fk",
+          "tableFrom": "scout_responses",
+          "tableTo": "scout_runs",
+          "columnsFrom": ["owner_id", "project_id", "run_id"],
+          "columnsTo": ["owner_id", "project_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scout_responses_pk": {
+          "name": "scout_responses_pk",
+          "columns": ["owner_id", "project_id", "run_id", "id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "scout_response_valid": {
+          "name": "scout_response_valid",
+          "value": "\"scout_responses\".\"transport\" in ('rest','mcp','internal') and \"scout_responses\".\"status\" = 'prepared' and jsonb_typeof(\"scout_responses\".\"recommendation_ids\") = 'array' and jsonb_array_length(\"scout_responses\".\"recommendation_ids\") <= 3 and \"scout_responses\".\"content_hash\" ~ '^[a-f0-9]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_runs": {
+      "name": "scout_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_version": {
+          "name": "project_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "schema_version": {
+          "name": "schema_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deadline_at": {
+          "name": "deadline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output": {
+          "name": "output",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "scout_runs_retention_idx": {
+          "name": "scout_runs_retention_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "scout_runs_project_fk": {
+          "name": "scout_runs_project_fk",
+          "tableFrom": "scout_runs",
+          "tableTo": "projects",
+          "columnsFrom": ["owner_id", "project_id"],
+          "columnsTo": ["owner_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "scout_run_scope": {
+          "name": "scout_run_scope",
+          "nullsNotDistinct": false,
+          "columns": ["owner_id", "project_id", "id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "scout_run_valid": {
+          "name": "scout_run_valid",
+          "value": "\"scout_runs\".\"schema_version\" = 1 and \"scout_runs\".\"project_version\" > 0 and length(\"scout_runs\".\"correlation_id\") between 1 and 64 and \"scout_runs\".\"status\" in ('running','completed','partial','abstained','escalated','failed','cancelled','timed_out','budget_exhausted','stale_project') and ((\"scout_runs\".\"status\" = 'running' and \"scout_runs\".\"finished_at\" is null and \"scout_runs\".\"output\" is null) or (\"scout_runs\".\"status\" <> 'running' and \"scout_runs\".\"finished_at\" is not null and (\"scout_runs\".\"output\" is not null or \"scout_runs\".\"status\" in ('failed','timed_out','cancelled')))) and \"scout_runs\".\"expires_at\" > \"scout_runs\".\"started_at\" and \"scout_runs\".\"deadline_at\" > \"scout_runs\".\"started_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scout_steps": {
+      "name": "scout_steps",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_sequence": {
+          "name": "parent_sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scout_steps_run_fk": {
+          "name": "scout_steps_run_fk",
+          "tableFrom": "scout_steps",
+          "tableTo": "scout_runs",
+          "columnsFrom": ["owner_id", "project_id", "run_id"],
+          "columnsTo": ["owner_id", "project_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "scout_steps_parent_fk": {
+          "name": "scout_steps_parent_fk",
+          "tableFrom": "scout_steps",
+          "tableTo": "scout_steps",
+          "columnsFrom": [
+            "owner_id",
+            "project_id",
+            "run_id",
+            "parent_sequence"
+          ],
+          "columnsTo": ["owner_id", "project_id", "run_id", "sequence"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scout_steps_pk": {
+          "name": "scout_steps_pk",
+          "columns": ["owner_id", "project_id", "run_id", "sequence"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "scout_step_valid": {
+          "name": "scout_step_valid",
+          "value": "\"scout_steps\".\"sequence\" between 0 and 31 and (\"scout_steps\".\"parent_sequence\" is null or \"scout_steps\".\"parent_sequence\" < \"scout_steps\".\"sequence\") and \"scout_steps\".\"payload\"->>'schemaVersion' = '1' and octet_length(\"scout_steps\".\"payload\"::text) < 8192"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

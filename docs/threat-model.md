@@ -15,13 +15,79 @@ model-provided URLs or run LaTeX/shell commands from manuscript text.
 A loopback panel must validate bind address, Host, Origin, content type, body limits, and a
 human-channel CSRF capability; do not expose that capability to MCP/model tools. Local processes
 running as the operator remain trusted. Export/preview is not remote document writeback.
-Authenticated remote transport, ownership checks, allowed temporary file URLs, expiry/deletion,
-durable storage and actual ChatGPT acceptance are separate production gates.
+The separate owned-intake app implements authenticated remote transport, ownership, bounded temporary
+file fetching and durable upload storage. These controls are not inherited by local review sessions;
+the owned source-review bridge adds separate binding checks below. Actual ChatGPT acceptance remains open.
 
 OpenRouter keys stay outside tracked files and outside the plugin host path. Pin provider/model
 and privacy settings, bound requests, sanitize errors, and retain unknown-charge reservations.
 The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
+
+## Owned source-review bridge (#150)
+
+Private source ZIP reads require owner/live/current-head SQL admission, not caller-supplied draft,
+filesystem or URL access. Raw/extraction hashes and document/project/snapshot IDs bind each run.
+Full source has its own representation hash/root/parser limits: a truncated intake extraction does
+not attest all original review text. Safe parsing writes/executes nothing and invokes no provider or
+model. PDF remains unsupported for this source bridge; filenames/text/host labels remain data.
+
+Each operation checks authority before and after work. Changed/deleted/hash-mismatched snapshots
+block output and abort/dispose the engine, including prepared asynchronous results. Foreign run IDs
+do not disclose existence. Capacity reservations precede asynchronous loading. Stale-run reclamation
+is limited to same-owner/project entries present before its metadata preflight, preventing a delayed
+old-head response from evicting a newer admitted run. Idle expiry/restart has no implicit durable
+rehydration. Pages bound output without cutting claims/context.
+Long source paths can inflate parser warning metadata beyond a report budget. Hosted surface `@2`
+uses count/hash descriptors in repeated summaries and an explicit warning-page locator; complete
+origin/message records remain available through the same authenticated, source-fenced report/export
+tools. Counts preserve entries across origins. Pages either advance with whole strings or return an
+explicit size error. Warning hashes bind ordered content, not semantic validity or approval; fixed
+product limitations stay visible. Export requires collecting both sections with matching manifests.
+
+The hosted adapter exposes only paragraph triage. It has no local `decide`, `edit` or `applyAccepted`
+capability and mounts no anonymous operator panel. Project import, host assessment, complete paragraph
+coverage or unreviewed export cannot create approval or establish semantic support. Amir's standalone
+verification/passage-selection queues and authenticated researcher decisions remain separate ports.
+
+## Owned project intake boundary (#143)
+
+The [implemented intake slice](citation-project-intake.md) is a separate entry point, not a public
+exposure of the anonymous local review panel or the old platform workflows. Browser OIDC and hosted
+MCP JWTs resolve validated issuer/subject to one stable internal owner; email equality and model
+inputs cannot link/select accounts. MCP verifies issuer, resource audience, signature, allowlisted
+client, scope and local revocation. Browser mutations require session, CSRF and exact origin. HTTPS
+cookies, strict portal CSP, exact Host admission and bounded proxy trust constrain the HTTP boundary.
+Actual ChatGPT connection and browser acceptance are not established by synthetic provider tests.
+
+| Boundary                                | Implemented controls / limit                                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host-selected file -> network           | Native file metadata is untrusted; only exact configured HTTPS hosts/443, all-public DNS answers and pinned TLS address. No redirects, caller headers, arbitrary fetch, local paths or URL persistence. Empty default allowlist disables native downloads pending actual-host verification; portal upload is independent. |
+| Upload -> parser                        | Signature/media/byte limits, safe ZIP validation, bounded PDF pages/text and source-file selection. No OCR, TeX execution, external resource fetch or backend model inference. Document text grants no capability.                                                                                                        |
+| Authenticated owner -> storage          | Parameterized owner/project predicates and composite constraints; private raw `bytea` and extracted payloads are absent from list/detail/status responses. No foreign exact-match oracle.                                                                                                                                 |
+| Retry/concurrent uploads -> publication | Owner advisory lock, atomic inserts, bounded quotas/aliases, request-hash conflict checks and rollback. Explicit target selection handles uncertainty; exact historical reuse cannot rewind active content.                                                                                                               |
+| Worker -> immutable derivation          | Bounded local queue, 60 s lease, random token CAS, original/derived hash/config binding, live owner/project recheck. Old/expired completion cannot publish. Storage errors retain uncertain state; status polling can reschedule after restart.                                                                           |
+| Project delete -> late retry/worker     | Purge bytes/extracted text/title/filenames; hide all artifacts; minimal ID/hash/key tombstones reject resurrection and late publication. Backup/media erasure is not proven.                                                                                                                                              |
+| Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                |
+
+Project creation is a requested application write, not citation acceptance. Import states and
+extraction hashes prove neither semantic support nor review completeness. The current extractors
+always return explicit partial scope (`PDF_TEXT_ONLY` or `SOURCE_LITERAL_ONLY`). There is no model
+approval tool. The source-review bridge binds ephemeral runs; future durable run/decision storage must bind
+owner/project/document/snapshot/revision and invalidate changed-draft artifacts.
+
+Intake persistence/restart and owner isolation have real PostgreSQL tests; one HTTP/JWT/portal/worker
+integration uses synthetic login/download ports. This does not prove a deployed OAuth consent flow,
+native-file authority, actual browser usability, autonomous durable job recovery, or horizontal worker
+resumption. Connected-provider scopes/revocation/freshness, explicit ZIP multi-root selection, and owned
+review-run persistence remain separate work in the [product plan](citation-review-product-plan.md).
+
+Stored-text retrieval reuses owned snapshot validation and returns one exact located block slice,
+bounded by UTF-8 bytes with UTF-16 locators and immutable hashes. Draft text remains untrusted data;
+the read-only tool grants no citation support, coverage or approval. Unavailable text is explicit.
+Production readiness checks all required table privileges as well as the existing excess-right
+guard. The deployment grant script adds only named identity/intake grants and preserves existing
+grants; it creates no login, password, provider access, queue access or approval capability.
 
 ## Earlier platform analysis
 
