@@ -80,6 +80,10 @@ sources leave sourceEvidence empty; do not create a quotation. No-issue checks m
 material cases actually reviewed, rather than repeating every harmless sentence. Include
 every proposed problem and unresolved decision. For repeated claim/quote text, supply validated
 start/end UTF-16 offsets or a paragraph ID that disambiguates the exact occurrence.
+In this final-review format, claim offsets are absolute within the named virtual draft file;
+source quote offsets, if supplied, are relative to the declared sourceId's complete supplied
+text unit. These are half-open ranges. Tool calls use their own actual schemas and offset bases.
+Prefer exact text without offsets when it is unique; do not guess a numeric location.
 
 Use the same support meanings in every condition: supported means the inspected evidence
 supports the material proposition with its qualifications; partially-supported means it supports
