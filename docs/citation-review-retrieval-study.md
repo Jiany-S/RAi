@@ -183,16 +183,20 @@ dispatched actions separately. No implicit retries, repair prompts or extra crit
    literal existing IDs; never supplies an evaluator-chosen claim, source, query or judgment.
    Batch requests may use at most six calls per response and may not reference an ID that has not
    yet been returned. Invalid requests get static errors and consume their model turn.
-3. Use turns 1–6 for a complete sweep of every parser-issued supported paragraph, with explicit
-   no-issue/finding/defer assessment and surrounding context. B/C use the same batching limits
-   (`maxParagraphs: 8`, at most 20,000 bytes where it fits); never shorten a paragraph to force fit.
+3. Aim to finish the sweep in turns 1–6, with explicit no-issue/finding/defer assessment for every
+   parser-issued supported paragraph and its surrounding context. B/C use the same batching limits
+   (`maxParagraphs: 20`, at most 40,000 bytes where it fits); never shorten a paragraph to force fit.
    Queue claims for later evidence work. A uses the same neutral paragraph inventory and reports
    its explicit coverage; label this self-reported and exact-span-audited, distinct from B/C's
    server-bound assessment coverage. Coverage does not establish correct review or issue resolution.
-4. Use remaining turns 7–9 for the reviewer's own prioritized queue: cited-work identity/version,
+4. Use remaining turns through 9 for the reviewer's own prioritized queue: cited-work identity/version,
    material support/scope, and candidate discovery for citation gaps. The same per-run corpus and
    tool budgets apply to B/C. Record unavailable text, unshown blocks, unresolved credit and
    competing citation-set interpretations. A receives no operator-picked relevant passage.
+   Independent evidence/catalog calls may be interleaved with the sweep after their actual claim
+   or occurrence IDs are known. This changes scheduling, not the complete-sweep requirement or
+   the shared ten-response/sixty-call ceilings. This batching amendment follows only the 119-
+   paragraph development feasibility observation, before target construction or any model result.
 5. Reserve response 10 for a final report and proposal/export. `rai_review_report` and
    `rai_review_export` must fit inside the 60-call ceiling. Record final coverage and unresolved
    queue even if the model stops early or cannot complete the sweep. Model proposals and previews
