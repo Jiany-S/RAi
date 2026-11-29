@@ -11,11 +11,27 @@ These establish intake/transport behavior, not a complete actual-client review.
 
 The legacy ChatGPT plugin retains its historical catalog and its refresh sends a non-JSON request.
 A permissive parser did not resolve that request, so the candidate retains the standard JSON MCP
-transport. A fresh **RAi Citation Review** connection discovered the current server and Auth0
-endpoints; sign-in is blocked by an Auth0 callback mismatch for
-`https://chatgpt.com/connector_platform_oauth_redirect`. The administrator dashboard requires
-human MFA enrollment before that client configuration can be reviewed. No callback, MFA setting,
-grant or source-download allowlist was changed. Full ChatGPT/native-file acceptance remains open.
+transport. The fresh **RAi Citation Review** connection now authenticates against the existing
+tenant/client after adding the exact callback `https://chatgpt.com/connector_platform_oauth_redirect`;
+the legacy callback and redirect protection were preserved. Its first native run opened a review
+but then expired: the API issued five-minute access tokens without refresh. With explicit operator
+authorization, the existing client now permits rotating refresh tokens with a one-hour maximum and
+15-minute idle lifetime; access tokens remain five minutes. Dashboard reloads verified the settings
+and a fresh consent/reconnection succeeded. No client secret, MFA factor, issuer or model key changed.
+
+The actual-account retry assessed all four parser units (three prose paragraphs and a command
+block), recorded one attribution-placement proposal, inspected five candidates and saved/exported
+an unresolved report. It correctly refused a citation preview when the intended source was marked
+ambiguous. A fresh public diagnostic reproduced the cause: the exact 2015 arXiv v1 record was
+being vetoed by an unlinked 2016 conference title-search result, and vice versa. The follow-up fix
+preserves exact identifier/version evidence and discloses unlinked alternatives; real conflicts
+carrying a requested identifier still block verification. Regression fixtures cover both directions,
+same-identifier contradictions, version conflicts and unavailable exact evidence. Keep the failed
+native attempts separate from subsequent retests and quality comparisons; #150 records live progress.
+
+Native attachment import returned `FILE_HOST_DENIED`; the identical owned portal ZIP was reused
+without creating a duplicate. Download hosts remain empty until an actual native host is verified.
+Full native-file acceptance, genuine researcher decisions and the scientific comparison remain open.
 
 ## Researcher workflow
 

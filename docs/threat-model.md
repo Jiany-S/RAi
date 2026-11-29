@@ -10,6 +10,18 @@ Raw headers, authorization values, URLs and request bodies remain excluded from 
 the standard JSON transport; browser/import parsing, origin and authentication checks remain in
 force. Evidence pages recheck owner/current revision and exact claim binding before delivery.
 
+An unlinked title-search record cannot veto an exact DOI or pinned arXiv record merely because
+another publication has different metadata. It remains an explicitly unverified alternative,
+never an inferred work alias or inspected text for the requested source. Contradictory metadata
+carrying a requested identifier, explicit arXiv version differences and absent exact evidence
+remain blocking controls.
+
+The November 29 staging connection keeps five-minute access tokens. The operator explicitly
+authorized rotating refresh tokens limited to one hour total and 15 minutes idle for its existing
+ChatGPT client; dashboard readback and renewed consent are separate deployment evidence. The
+backend still checks scope, owner, expiry and durable revocation per operation. Refresh does not
+create researcher decisions or extend an old source revision's authority.
+
 Private checkpoints are bounded, owner-filtered and tied to immutable raw/derived hashes. Writes
 serialize owner/project admission; reads require the active source; deletion removes private
 reports in the project deletion transaction. Active state is ephemeral. Failed writes are visibly

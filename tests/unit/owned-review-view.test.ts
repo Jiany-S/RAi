@@ -12,6 +12,7 @@ class Element {
   value = '';
   hidden = false;
   disabled = false;
+  dataset: Record<string, string> = {};
   children: (Element | string)[] = [];
   onclick?: () => Promise<void> | void;
   onchange?: () => Promise<void> | void;
@@ -126,6 +127,7 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
         nextOffset: null,
       },
     };
+    let failNextView = false;
     const context = createContext({
       document: {
         visibilityState: 'visible',
@@ -157,6 +159,13 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
           ...(body ? { body } : {}),
           ...(options?.headers ? { headers: options.headers } : {}),
         });
+        if (path.endsWith('/view') && failNextView) {
+          failNextView = false;
+          return {
+            ok: false,
+            json: async () => ({ code: 'OWNED_REVIEW_BUSY' }),
+          };
+        }
         return {
           ok: true,
           json: async () =>
@@ -202,6 +211,17 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
         .some((n) => n.tag === 'img'),
     ).toBe(false);
     expect(calls.some((c) => c.path.endsWith('/decision'))).toBe(false);
+    failNextView = true;
+    await elements.get('refresh')!.onclick!();
+    expect(elements.get('status')!.textContent).toBe(
+      'The review is updating. Refresh shortly.',
+    );
+    await elements.get('refresh')!.onclick!();
+    expect(elements.get('status')!.textContent).toBe(
+      'Review findings update here while ChatGPT works.',
+    );
+    expect(elements.get('findings')!.allText).toContain(hostile);
+    expect(load.textContent).toBe('All source evidence displayed');
     const accept = elements
       .get('findings')!
       .descendants()

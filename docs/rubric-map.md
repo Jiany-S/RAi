@@ -10,6 +10,12 @@ legacy reports with missing scope explicitly; this is report reliability, not se
 Multi-lookup long-source regressions page all evidence without hiding its finding. The transport
 boundary test retains private-call MIME, origin, body-size and browser-parser restrictions.
 
+The actual-account native development retry now records four assessed parser units, one proposed
+gap, five evidence candidates and a durable unresolved export. It exposed and retained a false
+metadata-conflict failure, so no supported citation preview or quality gain is inferred from it.
+The follow-up identifier/manifestation regression and bounded OAuth repair are engineering work;
+native-file acceptance and genuine researcher feedback remain separate gates in #150/#112.
+
 The canonical release candidate is #174; [current delivery ownership](delivery-plan.md) replaces
 the historical issue stacks. CI includes the citation offline pair, Python study tests, the
 default citation-project container build and explicit legacy regressions. All remain engineering

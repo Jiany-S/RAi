@@ -1,5 +1,12 @@
 # API and interface contracts
 
+Evidence identity checks retain an exact requested DOI/arXiv record when a different index's
+title-search record has no identifier in the requested namespace. The evidence discloses
+`unlinked-metadata-alternative`; it does not establish a work alias, change the cited version or
+borrow the alternative's text. Same-identifier metadata conflicts, explicit version disagreements
+and absent exact evidence still prevent verification. Hosted actual-account traces and bounded
+OAuth settings are recorded in [the journey](citation-review-hosted-journey.md) and #150.
+
 ## Owned review interface v3
 
 [The hosted journey](citation-review-hosted-journey.md) defines the fifteen-tool hosted profile,

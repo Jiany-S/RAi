@@ -114,6 +114,7 @@ export const reviewPageScript = String.raw`(() => {
     const target={...ref};
     const report=await api(base+'/view','POST',{...target,offset,maxBytes:128000});
     if(!ref || report.reviewId!==ref.reviewId || report.revision!==ref.revision) return;
+    if(el('status').textContent===errors.OWNED_REVIEW_BUSY) say('Review findings update here while ChatGPT works.');
     nextOffset=report.page.nextOffset;
     el('progress').max=Math.max(1,report.coverage.total); el('progress').value=report.coverage.assessed;
     el('coverage').textContent=report.coverage.assessed+' / '+report.coverage.total+' paragraphs assessed · '+report.findings+' findings · '+report.resolution.accepted+' accepted corrections · '+report.resolution.unresolved+' unresolved gaps · '+(report.reportPersistence.state==='saved'?'Report saved':'Changes not saved yet');

@@ -25,3 +25,11 @@ eight-tool evaluator and local thirteen-tool source extension.
 Evidence: actual SDK/HTTP/browser-session/SQL fixture journey, owner/CSRF/stale tests, checkpoint
 restart/deletion checks, failed-save and retrieval-revocation tests, and inert DOM rendering tests.
 These fixtures supply neither actual user approval nor semantic quality evidence.
+
+Actual-client follow-up exposed two deployment settings and an identity-selection defect. Preserve
+the existing OAuth client/issuer and exact callback allowlist; the operator separately authorized
+bounded rotating refresh rather than increasing access-token lifetime. An exact identifier record
+must not be vetoed by an unlinked title-search manifestation. Preserve that alternative as a
+limitation without asserting equivalence; retain blocking same-identifier/version conflict controls.
+The failed native run is retained before fresh retesting. See the hosted journey and #150 for
+live progress, not the synthetic tests as a substitute for actual acceptance.

@@ -218,6 +218,23 @@ function requestedIdentityMatches(
   );
 }
 
+/** A title-search alternative without the requested identifier namespace cannot
+ * contradict its exact record. This does not establish an alias between works.
+ * Explicit DOI/arXiv disagreements remain conflicts, including version changes.
+ */
+function unlinkedIdentifierAlternative(
+  requested: WorkIdentity,
+  observed: WorkIdentity,
+) {
+  const wantsDoi = !!requested.doi?.trim();
+  const wantsArxiv = !!arxivIdentity(requested);
+  return (
+    (wantsDoi || wantsArxiv) &&
+    !(wantsDoi && observed.doi?.trim()) &&
+    !(wantsArxiv && arxivIdentity(observed))
+  );
+}
+
 function identifierConflict(a: WorkIdentity, b: WorkIdentity) {
   if (a.doi && b.doi && normalizeDoi(a.doi) !== normalizeDoi(b.doi))
     return true;
@@ -540,14 +557,28 @@ async function collectSourceEvidence(
           (a.year !== null && b.year !== null && a.year !== b.year)
         );
       };
+      const competingRecords = indexes
+        .filter(
+          (index) =>
+            index.bestRecord && index.match?.classification !== 'no-match',
+        )
+        .map((index) => index.bestRecord!);
+      if (
+        matches.length &&
+        competingRecords.some(
+          (record) =>
+            unlinkedIdentifierAlternative(candidate.reference, record) &&
+            materialConflict(matches[0]!, record),
+        )
+      )
+        finding.limitations.push('unlinked-metadata-alternative');
       if (
         !matches.length ||
         matches.some((m) => materialConflict(matches[0]!, m)) ||
-        indexes.some(
-          (index) =>
-            index.bestRecord &&
-            index.match?.classification !== 'no-match' &&
-            materialConflict(matches[0]!, index.bestRecord),
+        competingRecords.some(
+          (record) =>
+            !unlinkedIdentifierAlternative(candidate.reference, record) &&
+            materialConflict(matches[0]!, record),
         )
       ) {
         if (matches.length) finding.identity = 'ambiguous';
