@@ -6,7 +6,10 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { z } from 'zod';
 import { runCitationReviewAgent } from '../agents/citation-review.js';
 import type { CitationReviewAgentLimits } from '../agents/citation-review.js';
-import { composeCitationReviewInstruction } from '../agents/citation-review-instruction.js';
+import {
+  composeCitationReviewInstruction,
+  genericCitationReviewInstruction,
+} from '../agents/citation-review-instruction.js';
 import { viewToolName } from '../agents/citation-review-views.js';
 import {
   syntheticPaper,
@@ -483,7 +486,9 @@ export async function runCapacityRehearsal(options: {
         },
         mode: options.mode,
         instructionSha256:
-          options.mode === 'rai' ? instruction.sha256 : 'generic@1',
+          options.mode === 'rai'
+            ? instruction.sha256
+            : genericCitationReviewInstruction.version,
         profile: options.profile,
         maxBodyBytes: profile.maxBodyBytes,
         agent: result.version,

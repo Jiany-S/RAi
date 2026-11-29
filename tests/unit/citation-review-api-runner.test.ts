@@ -617,7 +617,7 @@ describe('citation-review API runner', () => {
       const packed = await packagedInstruction();
       const instruction =
         condition === 'generic'
-          ? { version: 'generic@1' }
+          ? { version: 'generic@2' }
           : {
               version: packed.version,
               sha256: packed.sha256,

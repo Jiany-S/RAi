@@ -23,6 +23,7 @@
     "review:ui": "tsx src/review-ui/main.ts",
     "demo:review": "tsx src/review-ui/main.ts --fixture",
     "eval:review:api": "tsx evals/runners/citation-review-api.ts",
+    "eval:review:offline-pair": "tsx evals/runners/citation-review-offline-pair.ts",
     "eval:review:capacity": "tsx evals/runners/citation-review-capacity.ts",
     "eval:review:score": "tsx evals/runners/citation-review-score-runs.ts",
     "eval:review:smoke": "tsx evals/runners/citation-review-smoke.ts",

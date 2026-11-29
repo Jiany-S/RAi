@@ -218,6 +218,16 @@ describe('bounded API citation review controller', () => {
         unresolvedFindings: [],
       },
     });
+    expect(result.instructionVersion).toBe('generic@2');
+    const system = vi.mocked(model.complete).mock.calls[0]![0].system;
+    expect(system).toContain('existing citations that point to the wrong work');
+    expect(system).toContain(
+      'Distinguish contradictory evidence from insufficient or unavailable evidence.',
+    );
+    expect(system).toContain(
+      'Use the available citation preview when applicable.',
+    );
+    expect(system).not.toContain('RAi skill');
     const serialized = JSON.stringify(result.trace);
     expect(serialized).not.toContain('PRIVATE_DOCUMENT_SENTINEL');
     expect(serialized).not.toContain('PRIVATE_SUMMARY_SENTINEL');
