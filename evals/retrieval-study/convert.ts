@@ -1,0 +1,343 @@
+import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import { decode, receipt, writeJson } from './capture.js';
+import { pairInput, prepareInputs } from './observations.js';
+import {
+  collectRelay,
+  optionalBytes,
+  response,
+  type Response,
+} from './relay-input.js';
+
+import { results } from './workspace.js';
+
+const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/u);
+const path = z.string().min(1);
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
+const pin = z.strictObject({ path, sha256, bytes: z.int().nonnegative() });
+const slotBase = { id, draftId: id, reason: z.string().min(1).optional() };
+const ordinary = z.strictObject({
+  ...slotBase,
+  arm: z.literal('A'),
+  reply: path,
+});
+const tool = z.strictObject({
+  ...slotBase,
+  arm: z.enum(['B', 'C']),
+  relayRun: path,
+  operatorSession: path,
+  observedFinalTurns: z.array(z.int().min(1).max(10)).optional(),
+  observedLockedCaptureFinal: z.boolean().optional(),
+});
+const planInput = z.strictObject({
+  kind: z.literal('citation-review-observation-plan@1'),
+  drafts: z
+    .array(
+      z.strictObject({
+        id,
+        draft: pin,
+        revision: sha256,
+        snapshot: pin,
+        citedPairs: z.array(pairInput).optional(),
+      }),
+    )
+    .min(1),
+  attempts: z.array(z.union([ordinary, tool])).min(1),
+});
+
+function requireUnique(values: string[], kind: string) {
+  if (
+    new Set(values.map((value) => value.toLowerCase())).size !== values.length
+  )
+    throw new Error('DUPLICATE_' + kind);
+}
+
+async function capturePath(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    const parent = dirname(path);
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || parent === path)
+      throw error;
+    return join(await capturePath(parent), basename(path));
+  }
+}
+
+async function rejectReusedInputs(
+  base: string,
+  slots: z.infer<typeof planInput>['attempts'],
+) {
+  const owners = new Map<string, string>();
+  for (const slot of slots) {
+    const paths =
+      slot.arm === 'A' ? [slot.reply] : [slot.relayRun, slot.operatorSession];
+    for (const path of paths) {
+      const canonical = await capturePath(resolve(base, path));
+      const pathKey =
+        process.platform === 'win32' ? canonical.toLowerCase() : canonical;
+      const entry = await stat(canonical, {
+        bigint: true,
+        throwIfNoEntry: false,
+      });
+      const keys = ['path:' + pathKey];
+      if (entry?.ino) keys.push('file:' + entry.dev + ':' + entry.ino);
+      for (const key of keys) {
+        const owner = owners.get(key);
+        if (owner && owner !== slot.id)
+          throw new Error('DUPLICATE_CAPTURE_INPUT: ' + owner + ', ' + slot.id);
+        owners.set(key, slot.id);
+      }
+    }
+  }
+}
+
+async function pinnedJson(base: string, binding: z.infer<typeof pin>) {
+  const bytes = await readFile(resolve(base, binding.path));
+  const actual = receipt(bytes);
+  if (actual.bytes !== binding.bytes || actual.sha256 !== binding.sha256)
+    throw new Error('PLAN_INPUT_HASH_MISMATCH');
+  return JSON.parse(decode(bytes)) as unknown;
+}
+
+export async function convert(planPath: string, outputId: string) {
+  const planBytes = await readFile(planPath);
+  const plan = planInput.parse(JSON.parse(decode(planBytes)));
+  const base = dirname(resolve(planPath));
+  requireUnique(
+    plan.drafts.map((draft) => draft.id),
+    'DRAFT_ID',
+  );
+  requireUnique(
+    plan.attempts.map((slot) => slot.id),
+    'ATTEMPT_ID',
+  );
+  await rejectReusedInputs(base, plan.attempts);
+  type BoundDraft = {
+    pins: z.infer<typeof planInput>['drafts'][number];
+    inputs: ReturnType<typeof prepareInputs>;
+  };
+  const drafts = new Map<string, BoundDraft>();
+  for (const row of plan.drafts) {
+    const draft = await pinnedJson(base, row.draft);
+    const snapshot = await pinnedJson(base, row.snapshot);
+    drafts.set(row.id, {
+      pins: row,
+      inputs: prepareInputs(draft, snapshot, row.revision, row.citedPairs),
+    });
+  }
+  if (plan.attempts.some((item) => !drafts.has(item.draftId)))
+    throw new Error('UNKNOWN_PLANNED_DRAFT');
+
+  const root = join(results, 'observations');
+  const directory = join(root, id.parse(outputId));
+  await mkdir(root, { recursive: true });
+  await mkdir(directory);
+  await writeFile(join(directory, 'operator-plan.json'), planBytes, {
+    flag: 'wx',
+  });
+
+  const attempts = [];
+  for (const slot of plan.attempts) {
+    const bound = drafts.get(slot.draftId)!;
+    const attemptDir = join(directory, slot.id);
+    await mkdir(attemptDir);
+    const { revision, draft, snapshot } = bound.pins;
+    let responses: Response[] = [];
+    let accepted: Response | null = null;
+    let server: Awaited<ReturnType<typeof collectRelay>>['server'] = null;
+    let terminal: Awaited<ReturnType<typeof collectRelay>>['terminal'] = {
+      reason: null,
+      code: null,
+      relayReason: null,
+      relayFinalReceived: null,
+    };
+    let present = false;
+    let locked = false;
+    let issues: string[] = [];
+    let integrityReasons: string[] = [];
+    if (slot.arm === 'A') {
+      const bytes = await optionalBytes(resolve(base, slot.reply));
+      if (bytes) {
+        present = true;
+        responses = [response('ordinary-file', null, slot.reply, bytes)];
+      }
+    } else {
+      const collected = await collectRelay(
+        resolve(base, slot.relayRun),
+        resolve(base, slot.operatorSession),
+        {
+          arm: slot.arm,
+          revision,
+          draftSha256: draft.sha256,
+          snapshotSha256: snapshot.sha256,
+        },
+        slot.observedFinalTurns ?? [],
+        slot.observedLockedCaptureFinal ?? false,
+      );
+      ({
+        responses,
+        accepted,
+        server,
+        terminal,
+        present,
+        locked,
+        issues,
+        integrityReasons,
+      } = collected);
+    }
+    const raw = await Promise.all(
+      responses.map(async (item, index) => {
+        const path =
+          slot.id +
+          '/response-' +
+          String(index + 1).padStart(2, '0') +
+          '.reply';
+        await writeFile(join(directory, path), item.bytes, { flag: 'wx' });
+        return {
+          turn: item.turn,
+          channel: item.channel,
+          path,
+          original: item.original,
+          ...receipt(item.bytes),
+          intent: item.intent,
+          intentBasis: item.intentBasis,
+          parseError: item.inspected.error,
+        };
+      }),
+    );
+    const firstIndex = responses.findIndex(
+      (item) => item.intent === 'final-review',
+    );
+    const acceptedIndex = accepted ? responses.indexOf(accepted) : -1;
+    const earlierUnclassified = raw.filter(
+      (item, index) =>
+        item.intent === 'unclassified' &&
+        (firstIndex < 0 || index < firstIndex),
+    );
+    function final(index: number) {
+      const candidate = responses[index];
+      if (!candidate) return null;
+      const observations =
+        integrityReasons.length > 0
+          ? {
+              status: 'unscoreable' as const,
+              reason: 'capture-integrity-failure',
+              paragraphs: null,
+              citedClaims: null,
+              checks: [],
+            }
+          : bound.inputs.observe(candidate.inspected);
+      return { capture: raw[index]!, observations };
+    }
+    const firstFinal = final(firstIndex);
+    const relayAcceptedFinal = final(acceptedIndex);
+    const differs = slot.arm !== 'A' && firstIndex !== acceptedIndex;
+    const undecided =
+      differs || (slot.arm !== 'A' && earlierUnclassified.length > 0);
+    const status =
+      integrityReasons.length > 0
+        ? 'integrity-failure'
+        : locked
+          ? 'locked'
+          : !present
+            ? 'missing'
+            : slot.arm !== 'A' && !relayAcceptedFinal
+              ? 'stopped'
+              : undecided
+                ? 'final-disagreement'
+                : firstFinal?.observations.status === 'valid'
+                  ? 'completed'
+                  : 'invalid';
+    const fallbacks = {
+      locked: 'capture-failure',
+      missing: 'missing-capture',
+      completed: 'final-review',
+      invalid:
+        firstFinal?.observations.status === 'invalid'
+          ? firstFinal.observations.reason
+          : 'invalid-review',
+      stopped: 'relay-without-accepted-final',
+      'integrity-failure': 'capture-integrity-failure',
+      'final-disagreement': 'final-selection-undecided',
+    };
+    attempts.push({
+      id: slot.id,
+      arm: slot.arm,
+      draftId: slot.draftId,
+      revision,
+      draftSha256: draft.sha256,
+      sourceSnapshotSha256: snapshot.sha256,
+      status,
+      integrity: {
+        status: integrityReasons.length
+          ? ('failed' as const)
+          : ('no-failure-recorded' as const),
+        reasons: integrityReasons,
+      },
+      terminal: {
+        ...terminal,
+        reason: terminal.reason ?? slot.reason ?? fallbacks[status],
+        operatorNote: slot.reason ?? null,
+      },
+      planned: bound.inputs.planned,
+      raw,
+      firstFinal,
+      relayAcceptedFinal,
+      finalComparison: {
+        differs,
+        status:
+          slot.arm === 'A'
+            ? 'ordinary-file-only'
+            : differs
+              ? accepted
+                ? 'different-attempts'
+                : 'first-final-not-accepted'
+              : earlierUnclassified.length
+                ? 'earlier-intent-unclassified'
+                : accepted
+                  ? 'same-attempt'
+                  : 'no-final',
+        earlierUnclassified,
+        scoringRule: undecided ? 'undecided' : null,
+      },
+      issues,
+      server,
+    });
+  }
+  const report = {
+    kind: 'citation-review-observations@1',
+    rules: 'proposed-rules',
+    plan: receipt(planBytes),
+    plannedAttempts: plan.attempts.length,
+    attempts,
+  };
+  await writeJson(join(directory, 'observations.json'), report);
+  return { directory, report };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [plan, run, ...extra] = process.argv.slice(2);
+  if (!plan || !run || extra.length) {
+    console.error('Usage: convert.ts <operator-plan.json> <new-run-id>');
+    process.exitCode = 2;
+  } else {
+    try {
+      const { directory, report } = await convert(plan, run);
+      console.log(
+        JSON.stringify({
+          directory,
+          rules: report.rules,
+          plannedAttempts: report.plannedAttempts,
+          finalDisagreements: report.attempts.filter(
+            (item) => item.finalComparison.differs,
+          ).length,
+        }),
+      );
+    } catch (error) {
+      console.error('CONVERSION_FAILED', (error as Error).message);
+      process.exitCode = 1;
+    }
+  }
+}

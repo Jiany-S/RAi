@@ -1,0 +1,179 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decode, receipt, writeJson } from './capture.js';
+import { score, type ObservationReport } from './score.js';
+
+import { results } from './workspace.js';
+
+function cell(value: unknown) {
+  return String(value ?? '—')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\|/g, '\\|');
+}
+const ratio = (count: unknown, total: unknown) =>
+  count == null || total == null ? '—' : count + '/' + total;
+
+export function tables(report: ReturnType<typeof score>) {
+  const sections = [
+    '# Citation-review results',
+    '',
+    '**Proposed rules.** Each family is shown separately. Rows marked unselected are diagnostic views.',
+    'Pending support and control counts depend on an undecided rule about claim-level citation binding.',
+    '',
+  ];
+  const headings = [
+    'Attempt',
+    'Arm',
+    'View',
+    'Attempt state',
+    'Eligibility',
+    'Terminal reason',
+    'Review reason',
+    'Gaps detected',
+    'Gap kinds correct',
+    'Support detected',
+    'Support correct',
+    'Support outcomes',
+    'Grounded support',
+    'Gap-only support flags',
+    'Control alarms',
+    'Finding alarms',
+    'Verification alarms',
+    'Supported suggestions',
+    'Grounded quotes',
+    'Paragraphs',
+    'Cited claims',
+    'Unresolved',
+    'Unchecked',
+    'Support pending',
+    'Control pending',
+    'Server paragraphs',
+    'Server cited pairs',
+    'Tool errors',
+  ];
+  for (const family of report.families) {
+    sections.push(
+      '## ' + cell(family.id) + ' (' + family.split + ')',
+      '',
+      'Inapplicable slots — ' + family.inapplicable.length + '.',
+      '',
+      '| ' + headings.join(' | ') + ' |',
+      '| ' +
+        headings.map((_, index) => (index < 7 ? '---' : '---:')).join(' | ') +
+        ' |',
+    );
+    for (const attempt of family.attempts)
+      for (const view of attempt.views) {
+        const { planned, metrics, coverage } = view;
+        const serverParagraphs = attempt.server?.paragraphs.report?.coverage;
+        const serverCited = attempt.server?.citedClaims.report?.coverage;
+        const suffix =
+          view.view === attempt.selectedView
+            ? ' (selected)'
+            : attempt.finalComparison.scoringRule === 'undecided' ||
+                attempt.finalComparison.differs
+              ? ' (unselected)'
+              : '';
+        sections.push(
+          '| ' +
+            [
+              attempt.id,
+              attempt.arm,
+              view.view + suffix,
+              attempt.status,
+              view.eligibility,
+              attempt.terminal.reason,
+              view.reviewReason,
+              ratio(metrics.gapDetections, planned.gap),
+              ratio(metrics.gapCorrect, planned.gap),
+              ratio(metrics.supportDetections, planned.support),
+              ratio(metrics.supportCorrect, planned.support),
+              Object.entries(metrics.supportOutcomes)
+                .filter(([, count]) => count)
+                .map(([outcome, count]) => outcome + ' ' + count)
+                .join(', ') || '—',
+              ratio(metrics.groundedSupportDetections, planned.support),
+              metrics.gapOnlySupportFlags,
+              ratio(metrics.falseAlarms, planned.control),
+              ratio(metrics.findingFalseAlarms, planned.control),
+              ratio(
+                metrics.verificationFalseAlarms,
+                planned.verificationControls,
+              ),
+              ratio(metrics.supportedSuggestions, planned.gap),
+              ratio(metrics.groundedQuotes, metrics.reportedQuotes),
+              ratio(coverage.paragraphs, planned.paragraphs),
+              ratio(coverage.citedClaims, planned.citedClaims),
+              metrics.unresolved,
+              metrics.unchecked,
+              metrics.supportScopePending,
+              metrics.controlScopePending,
+              ratio(serverParagraphs?.assessed, serverParagraphs?.total),
+              ratio(
+                serverCited?.hostAssessedClaimPairs,
+                serverCited?.boundClaimPairs,
+              ),
+              attempt.server?.toolErrors.reduce(
+                (sum, error) => sum + error.count,
+                0,
+              ),
+            ]
+              .map(cell)
+              .join(' | ') +
+            ' |',
+        );
+      }
+    sections.push('');
+  }
+  sections.push(
+    'Server cited-pair counts use the relay binding denominator. Reported cited-claim counts use the frozen operator inventory.',
+    '',
+  );
+  return sections.join('\n');
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [observations, targetPlan, outputId, ...extra] = process.argv.slice(2);
+  if (!observations || !targetPlan || !outputId || extra.length) {
+    console.error(
+      'Usage: tables.ts <observations.json> <target-plan.json> <new-output-id>',
+    );
+    process.exitCode = 2;
+  } else {
+    try {
+      const reportBytes = await readFile(observations);
+      const planBytes = await readFile(targetPlan);
+      const output = score(
+        JSON.parse(decode(reportBytes)) as ObservationReport,
+        JSON.parse(decode(planBytes)),
+      );
+      const root = join(results, 'scores');
+      if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/u.test(outputId))
+        throw new Error('INVALID_OUTPUT_ID');
+      const directory = join(root, outputId);
+      await mkdir(root, { recursive: true });
+      await mkdir(directory);
+      await writeJson(join(directory, 'scores.json'), {
+        ...output,
+        inputs: {
+          observations: receipt(reportBytes),
+          targetPlan: receipt(planBytes),
+        },
+      });
+      await writeFile(join(directory, 'tables.md'), tables(output), {
+        flag: 'wx',
+      });
+      console.log(
+        JSON.stringify({
+          directory,
+          rules: output.rules,
+          plannedAttempts: output.plannedAttempts,
+        }),
+      );
+    } catch (error) {
+      console.error('SCORING_FAILED', (error as Error).message);
+      process.exitCode = 1;
+    }
+  }
+}

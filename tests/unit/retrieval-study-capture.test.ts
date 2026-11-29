@@ -1,0 +1,345 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { test, type TestContext } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { receipt } from '../../evals/retrieval-study/capture.js';
+import {
+  checkSession,
+  difference,
+} from '../../evals/retrieval-study/check-session.js';
+
+import { results } from '../../evals/retrieval-study/workspace.js';
+
+const source = fileURLToPath(
+  new URL('../../evals/retrieval-study/', import.meta.url),
+);
+const fixture = (name: string) => join(source, 'fixtures', name);
+const readJson = async (path: string) =>
+  JSON.parse(await readFile(path, 'utf8'));
+
+async function start(t: TestContext, label: string, preload?: string) {
+  const id = label + '-' + randomUUID().slice(0, 8);
+  const path = join(results, 'sessions', id);
+  const child = spawn(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      ...(preload ? ['--import', preload] : []),
+      join(source, 'operate.ts'),
+      '--session=' + id,
+      '--condition=mcp-generic',
+      '--draft=' + fixture('draft.json'),
+      '--source-snapshot=' + fixture('snapshot.json'),
+    ],
+    { stdio: ['pipe', 'pipe', 'pipe'] },
+  );
+  t.onTestFinished(() => {
+    if (child.exitCode === null) child.kill();
+  });
+  const closed = once(child, 'close');
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', (value: string) => {
+    stderr += value;
+  });
+  const lines = createInterface({ input: child.stdout })[
+    Symbol.asyncIterator
+  ]();
+  async function expectLine(pattern: RegExp) {
+    const result = await lines.next();
+    assert.equal(result.done, false, stderr);
+    assert.match(result.value, pattern);
+  }
+  await expectLine(/^FRAME frame-01\.json relay-bootstrap/);
+  await expectLine(/^READY /);
+  const send = (file: string) => child.stdin.write('send "' + file + '"\n');
+  const expectExit = async (code: number) =>
+    assert.equal((await closed)[0], code, stderr);
+  return { path, child, expectLine, send, expectExit };
+}
+
+async function checkFrames(path: string, kinds: string[]) {
+  for (const [index, kind] of kinds.entries()) {
+    const key = 'frame-' + String(index + 1).padStart(2, '0');
+    const file = key + '.json';
+    const raw = await readFile(join(path, file));
+    assert.equal(raw.at(-1), 10);
+    assert.equal(JSON.parse(raw.toString()).kind, kind);
+    assert.deepEqual(await readJson(join(path, key + '-receipt.json')), {
+      file,
+      kind,
+      ...receipt(raw),
+    });
+  }
+}
+
+test(
+  'synthetic B keeps one relay open across malformed, tool request and BOM/CRLF final replies',
+  { timeout: 30000 },
+  async (t) => {
+    const { path, expectLine, send, expectExit } = await start(
+      t,
+      'synthetic-b',
+    );
+    const boot = await readJson(join(path, 'frame-01.json'));
+    assert.equal(boot.condition, 'mcp-generic');
+    assert.equal(boot.counts.bootstrap, 2);
+    assert.equal(boot.limits.deadlineMs, 3600000);
+    assert.equal(boot.configuration.previewTemplate.citationCommand, 'cite');
+
+    send(fixture('malformed.reply'));
+    await expectLine(
+      /^FRAME frame-02\.json relay-error INVALID_RESPONSE_JSON$/,
+    );
+    await expectLine(/^VERIFIED 01/);
+    assert.deepEqual(
+      await readFile(join(path, 'relay', 'turn-01-response.txt')),
+      await readFile(fixture('malformed.reply')),
+    );
+
+    const request = join(path, 'synthetic-request.reply');
+    await writeFile(
+      request,
+      JSON.stringify({
+        kind: 'tool-requests',
+        requests: [
+          {
+            name: 'rai_review_next_batch',
+            arguments: { ...boot.handle, maxParagraphs: 20, maxBytes: 40000 },
+          },
+        ],
+      }),
+    );
+    send(request);
+    await expectLine(/^FRAME frame-03\.json tool-results/);
+    await expectLine(/^VERIFIED 02/);
+    const frame = await readJson(join(path, 'frame-03.json'));
+    assert.equal(frame.counts.turns, 2);
+    assert.equal(frame.counts.dispatched, 3);
+    assert.ok(frame.results[0].result);
+    assert.ok(!frame.results[0].result.isError);
+    const batch = frame.results[0].result.structuredContent.result;
+    assert.equal(typeof batch.id, 'string');
+    assert.ok(batch.paragraphs.length > 0);
+
+    const final = join(path, 'synthetic-bom-crlf.reply');
+    const valid = await readFile(fixture('valid.reply'), 'utf8');
+    const original = Buffer.from('\ufeff' + valid.replace(/\n/g, '\r\n'));
+    await writeFile(final, original);
+    send(final);
+    await expectLine(/^FRAME frame-04\.json final-retained/);
+    await expectLine(/^VERIFIED 03/);
+    await expectLine(/^FRAME frame-05\.json relay-closed final-review$/);
+    await expectExit(0);
+    assert.deepEqual(
+      await readFile(join(path, 'relay', 'turn-03-response.txt')),
+      original,
+    );
+    assert.deepEqual(
+      await readJson(join(path, 'capture-03-verification.json')).then(
+        (row) => row.expected.response,
+      ),
+      receipt(original),
+    );
+    await checkFrames(path, [
+      'relay-bootstrap',
+      'relay-error',
+      'tool-results',
+      'final-retained',
+      'relay-closed',
+    ]);
+  },
+);
+
+test(
+  'invalid UTF-8 locks the attempt and refuses a replacement send',
+  { timeout: 30000 },
+  async (t) => {
+    const { path, child, expectLine, send, expectExit } = await start(
+      t,
+      'synthetic-lock-regression',
+    );
+    const invalid = join(path, 'invalid-utf8.reply');
+    await writeFile(invalid, Buffer.from([0xff]));
+    send(invalid);
+    await expectLine(/^CAPTURE_FAILURE 01 INVALID_UTF8/);
+    send(fixture('valid.reply'));
+    await expectLine(/^ATTEMPT_LOCKED INVALID_UTF8/);
+    child.stdin.write('stop\n');
+    await expectLine(/^FRAME frame-02\.json relay-closed input-ended$/);
+    await expectExit(1);
+    assert.equal(
+      (await readJson(join(path, 'relay', 'summary.json'))).counts.turns,
+      0,
+    );
+    assert.deepEqual(
+      await readFile(join(path, 'capture-01.reply')),
+      Buffer.from([0xff]),
+    );
+    assert.ok(!(await readdir(path)).includes('capture-02.reply'));
+    const summary = await readJson(join(path, 'operator-summary.json'));
+    assert.equal(summary.reason, 'capture-failure');
+    assert.equal(summary.failure.code, 'INVALID_UTF8');
+    assert.equal(summary.relayReason, 'input-ended');
+  },
+);
+
+const rejectedCaptures = [
+  {
+    label: 'response-limit',
+    bytes: Buffer.alloc(2_000_001, 0x61),
+    code: 'RESPONSE_LIMIT',
+  },
+  {
+    label: 'line-limit',
+    bytes: Buffer.alloc(1_100_000, 0x5c),
+    code: 'CAPTURE_LINE_LIMIT',
+  },
+  { label: 'unreadable', bytes: null, code: 'RAW_COPY_FAILED' },
+];
+for (const { label, bytes, code } of rejectedCaptures) {
+  test(
+    label + ' locks without consuming a relay turn',
+    { timeout: 30000 },
+    async (t) => {
+      const { path, child, expectLine, send, expectExit } = await start(
+        t,
+        'synthetic-' + label,
+      );
+      const file = join(path, 'input.reply');
+      if (bytes) await writeFile(file, bytes);
+      send(file);
+      await expectLine(new RegExp('^CAPTURE_FAILURE 01 ' + code));
+      const recorded = await readJson(join(path, 'capture-01.json'));
+      assert.equal(recorded.status, 'capture-failure');
+      assert.equal(recorded.intendedTurn, 1);
+      if (bytes) {
+        assert.equal(recorded.sha256, receipt(bytes).sha256);
+        assert.deepEqual(await readFile(join(path, recorded.rawFile)), bytes);
+      } else {
+        assert.equal(recorded.error, 'ENOENT');
+      }
+      send(fixture('valid.reply'));
+      await expectLine(new RegExp('^ATTEMPT_LOCKED ' + code));
+      child.stdin.write('other command\n');
+      await expectLine(new RegExp('^ATTEMPT_LOCKED ' + code));
+      child.stdin.write('stop\n');
+      await expectLine(/^FRAME frame-02\.json relay-closed input-ended$/);
+      await expectExit(1);
+      assert.ok(
+        (await readdir(join(path, 'relay'))).every(
+          (name) => !name.startsWith('turn-'),
+        ),
+      );
+      assert.equal(
+        (await readJson(join(path, 'operator-summary.json'))).failure.code,
+        code,
+      );
+    },
+  );
+}
+
+test(
+  'relay byte mismatch locks against a subsequent send',
+  { timeout: 30000 },
+  async (t) => {
+    // Inject a differing read of the first synthetic relay response in the verifier process.
+    const hook = Buffer.from(
+      `
+    import fs from 'node:fs/promises';
+    import { syncBuiltinESMExports } from 'node:module';
+    const read = fs.readFile;
+    fs.readFile = async (path, ...options) => {
+      const bytes = await read(path, ...options);
+      return String(path).includes('synthetic-mismatch-') &&
+        String(path).endsWith('turn-01-response.txt') ? Buffer.concat([bytes, Buffer.from('!')]) : bytes;
+    };
+    syncBuiltinESMExports();
+  `,
+    ).toString('base64');
+    const { path, child, expectLine, send, expectExit } = await start(
+      t,
+      'synthetic-mismatch',
+      'data:text/javascript;base64,' + hook,
+    );
+    send(fixture('malformed.reply'));
+    await expectLine(
+      /^FRAME frame-02\.json relay-error INVALID_RESPONSE_JSON$/,
+    );
+    await expectLine(/^CAPTURE_FAILURE 01 RELAY_BYTE_MISMATCH/);
+    send(fixture('valid.reply'));
+    await expectLine(/^ATTEMPT_LOCKED RELAY_BYTE_MISMATCH/);
+    child.stdin.write('stop\n');
+    await expectLine(/^FRAME frame-03\.json relay-closed input-ended$/);
+    await expectExit(1);
+    const summary = await readJson(join(path, 'operator-summary.json'));
+    assert.equal(summary.reason, 'capture-failure');
+    assert.equal(summary.failure.code, 'RELAY_BYTE_MISMATCH');
+    assert.equal(summary.finalReceived, false);
+    assert.equal(
+      (await readJson(join(path, 'relay', 'summary.json'))).counts.turns,
+      1,
+    );
+    assert.deepEqual(
+      await readFile(join(path, 'relay', 'turn-01-response.txt')),
+      await readFile(fixture('malformed.reply')),
+    );
+  },
+);
+
+test(
+  'operator stop closes stdin and preserves the incomplete run',
+  { timeout: 30000 },
+  async (t) => {
+    const { path, child, expectLine, expectExit } = await start(
+      t,
+      'synthetic-stop',
+    );
+    child.stdin.write('stop\n');
+    await expectLine(/^FRAME frame-02\.json relay-closed input-ended$/);
+    await expectExit(1);
+    const summary = await readJson(join(path, 'relay', 'summary.json'));
+    assert.equal(summary.finalReceived, false);
+    assert.equal(summary.counts.turns, 0);
+  },
+);
+
+test('real-session verifier distinguishes identity, line endings and content for both exports', async () => {
+  for (const name of ['valid', 'malformed'] as const) {
+    const result = await checkSession(name, [
+      fixture(name + '.reply'),
+      fixture(name + '.reply'),
+    ]);
+    assert.equal(result.result, 'PASS');
+    assert.equal(result.betweenRoutes, 'identical');
+    assert.equal(
+      result.expected.outcome,
+      name === 'valid' ? 'final-review' : 'INVALID_RESPONSE_JSON',
+    );
+  }
+  assert.equal(
+    difference(Buffer.from('a\nb'), Buffer.from('a\r\nb')),
+    'line-endings-only',
+  );
+  assert.equal(
+    difference(Buffer.from('a\nb'), Buffer.from('z\r\nb')),
+    'content-difference',
+  );
+  assert.equal(
+    difference(Buffer.from('a\nb'), Buffer.from('\ufeffa\nb')),
+    'content-difference',
+  );
+  const result = await checkSession('valid', [
+    fixture('valid.reply'),
+    fixture('malformed.reply'),
+  ]);
+  assert.equal(result.result, 'FAIL');
+  assert.equal(result.exports[0]?.result, 'PASS');
+  assert.equal(result.exports[1]?.result, 'FAIL');
+  assert.equal(result.betweenRoutes, 'content-difference');
+});
