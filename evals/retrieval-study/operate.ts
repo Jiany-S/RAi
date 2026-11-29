@@ -40,15 +40,24 @@ async function main() {
   const { values } = parseArgs({
     options: {
       session: { type: 'string' },
+      rehearsal: { type: 'string' },
       draft: { type: 'string' },
       'source-snapshot': { type: 'string' },
       condition: { type: 'string' },
     },
   });
-  const { session, draft, 'source-snapshot': snapshot, condition } = values;
+  const {
+    session,
+    rehearsal,
+    draft,
+    'source-snapshot': snapshot,
+    condition,
+  } = values;
   if (
     !session ||
     !/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(session) ||
+    (rehearsal !== undefined &&
+      !/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(rehearsal)) ||
     !draft ||
     !snapshot ||
     (condition !== 'mcp-generic' && condition !== 'mcp-rai')
@@ -57,7 +66,9 @@ async function main() {
       'Usage: operate.ts --session=<new-id> --draft=<file> --source-snapshot=<file> --condition=mcp-generic|mcp-rai',
     );
   }
-  const sessions = join(results, 'sessions');
+  const sessions = rehearsal
+    ? join(results, 'rehearsals', rehearsal, 'captures')
+    : join(results, 'sessions');
   await mkdir(sessions, { recursive: true });
   const directory = join(sessions, session);
   await mkdir(directory);

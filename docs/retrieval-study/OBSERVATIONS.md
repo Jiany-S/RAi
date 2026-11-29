@@ -5,10 +5,10 @@
 Run from the worktree root with a trusted operator plan and a new output ID.
 
 ```powershell
-node --import tsx evals/retrieval-study/convert.ts PATH_TO_OPERATOR_PLAN OBSERVATION_RUN_ID
+node --import tsx evals/retrieval-study/convert.ts PATH_TO_OPERATOR_PLAN OBSERVATION_RUN_ID --freeze results/retrieval-study/freezes/FREEZE_ID
 ```
 
-The converter creates `results/retrieval-study/observations/OBSERVATION_RUN_ID/`. It preserves the exact plan and available raw reply bytes in that directory and emits `observations.json`. Exclusive writes refuse an existing output ID. A missing capture stays in its planned slot. Reusing a reply file, relay run, or operator session across attempts is rejected, including resolved path aliases. Input pin mismatches fail conversion. For a failed conversion, keep the existing output directory and use a new ID for another invocation.
+The converter creates `results/retrieval-study/observations/OBSERVATION_RUN_ID/`. It preserves the exact plan and available raw reply bytes in that directory and emits `observations.json`. Exclusive writes refuse an existing output ID. Conversion verifies the freeze, requires the original pinned operator plan, checks the nine ordered slots, and records the freeze digest. A missing capture stays in its planned slot. Reusing a reply file, relay run, or operator session across attempts is rejected, including resolved path aliases. Input pin mismatches fail conversion. For a failed conversion, keep the existing output directory and use a new ID for another invocation.
 
 ## Trusted operator plan
 

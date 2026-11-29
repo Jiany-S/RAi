@@ -2,9 +2,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decode, receipt, writeJson } from './capture.js';
-import { score, type ObservationReport } from './score.js';
+import { score, scoreFrozen } from './score.js';
+import type { ObservationReport, ScoreReport } from './score.js';
+import { safeFile } from './study-pins.js';
 
-import { results } from './workspace.js';
+import { results, worktree } from './workspace.js';
 
 function cell(value: unknown) {
   return String(value ?? '—')
@@ -14,10 +16,13 @@ function cell(value: unknown) {
 const ratio = (count: unknown, total: unknown) =>
   count == null || total == null ? '—' : count + '/' + total;
 
-export function tables(report: ReturnType<typeof score>) {
+export function tables(report: ScoreReport) {
   const sections = [
     '# Citation-review results',
     '',
+    report.mode === 'diagnostic'
+      ? '**Diagnostic only. No verified freeze.**'
+      : '**Freeze:** `' + report.freezeSha256 + '` (' + report.mode + ').',
     '**Proposed rules.** Each family is shown separately. Rows marked unselected are diagnostic views.',
     'Pending support and control counts depend on an undecided rule about claim-level citation binding.',
     '',
@@ -134,20 +139,27 @@ export function tables(report: ReturnType<typeof score>) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [observations, targetPlan, outputId, ...extra] = process.argv.slice(2);
-  if (!observations || !targetPlan || !outputId || extra.length) {
+  const [observations, targetPlan, outputId, flag, freeze, ...extra] =
+    process.argv.slice(2);
+  if (
+    !observations ||
+    !targetPlan ||
+    !outputId ||
+    extra.length ||
+    !((flag === '--diagnostic' && !freeze) || (flag === '--freeze' && freeze))
+  ) {
     console.error(
-      'Usage: tables.ts <observations.json> <target-plan.json> <new-output-id>',
+      'Usage: tables.ts <observations.json> <target-plan.json> <new-output-id> (--freeze <relative-freeze-dir> | --diagnostic)',
     );
     process.exitCode = 2;
   } else {
     try {
       const reportBytes = await readFile(observations);
       const planBytes = await readFile(targetPlan);
-      const output = score(
-        JSON.parse(decode(reportBytes)) as ObservationReport,
-        JSON.parse(decode(planBytes)),
-      );
+      const report = JSON.parse(decode(reportBytes)) as ObservationReport;
+      const output = freeze
+        ? await scoreFrozen(report, planBytes, await safeFile(worktree, freeze))
+        : score(report, JSON.parse(decode(planBytes)));
       const root = join(results, 'scores');
       if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/u.test(outputId))
         throw new Error('INVALID_OUTPUT_ID');

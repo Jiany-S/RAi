@@ -6,7 +6,7 @@ import { test, type TestContext } from 'vitest';
 import { createRelay } from '../../scripts/citation-review-relay.js';
 import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
 import { receipt, writeJson } from '../../evals/retrieval-study/capture.js';
-import { convert } from '../../evals/retrieval-study/convert.js';
+import { convertDiagnostic as convert } from '../../evals/retrieval-study/convert.js';
 
 import { results } from '../../evals/retrieval-study/workspace.js';
 const sample = 'A same synthetic claim.';

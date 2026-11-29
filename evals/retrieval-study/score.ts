@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import {
   KIND_MAPPING,
@@ -9,7 +10,14 @@ import {
   CASES_VERSION,
   labelSchema,
 } from '../benchmarks/citation-review/schema.js';
+import { reconvertFrozen } from './convert.js';
 import type { convert } from './convert.js';
+import { decode } from './capture.js';
+import { verifyFreezeReceipt } from './freeze.js';
+import {
+  requireAttemptInventory,
+  requirePinnedBytes,
+} from './freeze-binding.js';
 
 export type ObservationReport = Awaited<ReturnType<typeof convert>>['report'];
 type Attempt = ObservationReport['attempts'][number];
@@ -419,7 +427,7 @@ function scoreView(
   };
 }
 
-export function score(report: ObservationReport, rawPlan: unknown) {
+function evaluate(report: ObservationReport, rawPlan: unknown) {
   const plan = targetPlan.parse(rawPlan);
   if (
     report.kind !== 'citation-review-observations@1' ||
@@ -521,3 +529,100 @@ export function score(report: ObservationReport, rawPlan: unknown) {
     families,
   };
 }
+
+export function score(report: ObservationReport, targets: unknown) {
+  return {
+    ...evaluate(report, targets),
+    mode: 'diagnostic' as const,
+    freezeSha256: null,
+  };
+}
+
+export async function scoreFrozen(
+  report: ObservationReport,
+  targetBytes: Buffer,
+  freezeDirectory: string,
+  root?: Parameters<typeof verifyFreezeReceipt>[1],
+  environment?: Parameters<typeof verifyFreezeReceipt>[2],
+) {
+  const frozen = await verifyFreezeReceipt(freezeDirectory, root, environment);
+  const { manifest, sha256 } = frozen;
+  requireAttemptInventory(manifest.recipe.attempts, report.attempts);
+  const inputs = manifest.scoringInputs;
+  if (
+    report.freezeSha256 !== sha256 ||
+    report.mode !== manifest.mode ||
+    report.plan.sha256 !== inputs.operatorPlan.sha256 ||
+    report.plan.bytes !== inputs.operatorPlan.bytes
+  ) {
+    throw new Error('FROZEN_OBSERVATION_RECEIPT');
+  }
+  requirePinnedBytes(targetBytes, inputs.targets, 'TARGET_PLAN');
+  const targets = targetPlan.parse(JSON.parse(decode(targetBytes)));
+  for (const row of report.attempts) {
+    const family = inputs.families.find(({ id }) => id === row.draftId)!;
+    if (
+      row.revision !== family.revision ||
+      row.draftSha256 !== family.draftSha256 ||
+      row.sourceSnapshotSha256 !== family.sourceSnapshotSha256 ||
+      row.paragraphInventorySha256 !==
+        manifest.families.find(({ id }) => id === row.draftId)?.inventory
+          .sha256 ||
+      row.citedPairsSha256 !== family.citedPairsSha256 ||
+      row.planned.citedClaims !== family.citedPairIds.length
+    )
+      throw new Error('FROZEN_OBSERVATION_BINDING');
+    for (const final of [row.firstFinal, row.relayAcceptedFinal]) {
+      const view = final?.observations;
+      if (view?.status !== 'valid') continue;
+      const ids = [
+        ...view.citedClaims.reportedPairIds,
+        ...view.checks.flatMap((check) =>
+          check.status === 'located'
+            ? [
+                ...check.citationBinding.pairIds,
+                ...check.citationBinding.candidateIds,
+              ]
+            : [],
+        ),
+      ];
+      if (
+        view.citedClaims.planned !== family.citedPairIds.length ||
+        ids.some((id) => !family.citedPairIds.includes(id))
+      ) {
+        throw new Error('FROZEN_OBSERVATION_CITED_PAIRS');
+      }
+    }
+  }
+  for (const family of targets.families) {
+    const bound = inputs.families.find(({ id }) => id === family.draftId);
+    if (
+      !bound ||
+      family.id !== bound.id ||
+      family.slots.some(
+        (slot) =>
+          slot.status === 'applicable' &&
+          slot.citedPairIds.some((id) => !bound.citedPairIds.includes(id)),
+      )
+    )
+      throw new Error('FROZEN_TARGET_CITED_PAIRS');
+  }
+  const reconverted = await reconvertFrozen(frozen, root);
+  // Compare the serialized representation because observations can also arrive from JSON.
+  if (
+    !isDeepStrictEqual(
+      JSON.parse(JSON.stringify(report)),
+      JSON.parse(JSON.stringify(reconverted)),
+    )
+  ) {
+    throw new Error('FROZEN_OBSERVATIONS_DIFFER_FROM_CAPTURES');
+  }
+  return {
+    ...evaluate(reconverted, targets),
+    mode: manifest.mode,
+    freezeSha256: sha256,
+  };
+}
+
+export type ScoreReport =
+  ReturnType<typeof score> | Awaited<ReturnType<typeof scoreFrozen>>;

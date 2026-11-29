@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createRelay } from '../../scripts/citation-review-relay.js';
 import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
 import { receipt, writeJson } from './capture.js';
-import { convert } from './convert.js';
+import { convertDiagnostic } from './convert.js';
 
 import { results } from './workspace.js';
 
@@ -357,7 +357,7 @@ export async function makeExample(fixtureId = 'worked-example') {
       slots,
     })),
   });
-  const converted = await convert(input, 'example-' + fixtureId);
+  const converted = await convertDiagnostic(input, 'example-' + fixtureId);
   return {
     targetPlan,
     observations: join(converted.directory, 'observations.json'),

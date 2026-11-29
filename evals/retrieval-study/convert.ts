@@ -11,7 +11,13 @@ import {
   type Response,
 } from './relay-input.js';
 
-import { results } from './workspace.js';
+import { results, worktree } from './workspace.js';
+import { verifyFreezeReceipt } from './freeze.js';
+import {
+  requireAttemptInventory,
+  requirePinnedBytes,
+} from './freeze-binding.js';
+import { jsonHash, safeFile } from './study-pins.js';
 
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/u);
 const path = z.string().min(1);
@@ -101,9 +107,65 @@ async function pinnedJson(base: string, binding: z.infer<typeof pin>) {
   return JSON.parse(decode(bytes)) as unknown;
 }
 
-export async function convert(planPath: string, outputId: string) {
+export async function convert(
+  planPath: string,
+  outputId: string,
+  freezeDirectory: string,
+  rehearsalId?: string,
+) {
+  return convertReport(
+    planPath,
+    outputId,
+    await verifyFreezeReceipt(freezeDirectory),
+    rehearsalId,
+  );
+}
+
+export async function convertDiagnostic(planPath: string, outputId: string) {
+  return convertReport(planPath, outputId);
+}
+
+type VerifiedFreeze = Awaited<ReturnType<typeof verifyFreezeReceipt>>;
+
+async function convertReport(
+  planPath: string,
+  outputId: string,
+  frozen?: VerifiedFreeze,
+  rehearsalId?: string,
+) {
+  const root = rehearsalId
+    ? join(results, 'rehearsals', id.parse(rehearsalId), 'observations')
+    : join(results, 'observations');
+  const directory = join(root, id.parse(outputId));
+  const report = await deriveReport(planPath, worktree, frozen, directory);
+  return { directory, report };
+}
+
+export function reconvertFrozen(frozen: VerifiedFreeze, root = worktree) {
+  return deriveReport(
+    join(root, frozen.manifest.scoringInputs.operatorPlan.path),
+    root,
+    frozen,
+  );
+}
+
+async function deriveReport(
+  planPath: string,
+  repository: string,
+  frozen?: VerifiedFreeze,
+  directory?: string,
+) {
   const planBytes = await readFile(planPath);
   const plan = planInput.parse(JSON.parse(decode(planBytes)));
+  if (frozen) {
+    const binding = frozen.manifest.scoringInputs.operatorPlan;
+    if (
+      (await realpath(planPath)) !== (await safeFile(repository, binding.path))
+    )
+      throw new Error('FROZEN_OPERATOR_PLAN_PATH');
+    requirePinnedBytes(planBytes, binding, 'OPERATOR_PLAN');
+    requireAttemptInventory(frozen.manifest.recipe.attempts, plan.attempts);
+  }
   const base = dirname(resolve(planPath));
   requireUnique(
     plan.drafts.map((draft) => draft.id),
@@ -130,19 +192,18 @@ export async function convert(planPath: string, outputId: string) {
   if (plan.attempts.some((item) => !drafts.has(item.draftId)))
     throw new Error('UNKNOWN_PLANNED_DRAFT');
 
-  const root = join(results, 'observations');
-  const directory = join(root, id.parse(outputId));
-  await mkdir(root, { recursive: true });
-  await mkdir(directory);
-  await writeFile(join(directory, 'operator-plan.json'), planBytes, {
-    flag: 'wx',
-  });
+  if (directory) {
+    await mkdir(dirname(directory), { recursive: true });
+    await mkdir(directory);
+    await writeFile(join(directory, 'operator-plan.json'), planBytes, {
+      flag: 'wx',
+    });
+  }
 
   const attempts = [];
   for (const slot of plan.attempts) {
     const bound = drafts.get(slot.draftId)!;
-    const attemptDir = join(directory, slot.id);
-    await mkdir(attemptDir);
+    if (directory) await mkdir(join(directory, slot.id));
     const { revision, draft, snapshot } = bound.pins;
     let responses: Response[] = [];
     let accepted: Response | null = null;
@@ -194,7 +255,8 @@ export async function convert(planPath: string, outputId: string) {
           '/response-' +
           String(index + 1).padStart(2, '0') +
           '.reply';
-        await writeFile(join(directory, path), item.bytes, { flag: 'wx' });
+        if (directory)
+          await writeFile(join(directory, path), item.bytes, { flag: 'wx' });
         return {
           turn: item.turn,
           channel: item.channel,
@@ -269,6 +331,13 @@ export async function convert(planPath: string, outputId: string) {
       revision,
       draftSha256: draft.sha256,
       sourceSnapshotSha256: snapshot.sha256,
+      paragraphInventorySha256:
+        frozen?.manifest.families.find(({ id }) => id === slot.draftId)
+          ?.inventory.sha256 ?? null,
+      citedPairsSha256:
+        bound.pins.citedPairs === undefined
+          ? null
+          : jsonHash(bound.pins.citedPairs),
       status,
       integrity: {
         status: integrityReasons.length
@@ -308,23 +377,31 @@ export async function convert(planPath: string, outputId: string) {
   }
   const report = {
     kind: 'citation-review-observations@1',
+    mode: frozen?.manifest.mode ?? 'diagnostic',
+    freezeSha256: frozen?.sha256 ?? null,
     rules: 'proposed-rules',
     plan: receipt(planBytes),
     plannedAttempts: plan.attempts.length,
     attempts,
   };
-  await writeJson(join(directory, 'observations.json'), report);
-  return { directory, report };
+  if (directory) await writeJson(join(directory, 'observations.json'), report);
+  return report;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [plan, run, ...extra] = process.argv.slice(2);
-  if (!plan || !run || extra.length) {
-    console.error('Usage: convert.ts <operator-plan.json> <new-run-id>');
+  const [plan, run, flag, freeze, ...extra] = process.argv.slice(2);
+  if (!plan || !run || flag !== '--freeze' || !freeze || extra.length) {
+    console.error(
+      'Usage: convert.ts <operator-plan.json> <new-run-id> --freeze <relative-freeze-dir>',
+    );
     process.exitCode = 2;
   } else {
     try {
-      const { directory, report } = await convert(plan, run);
+      const { directory, report } = await convert(
+        plan,
+        run,
+        await safeFile(worktree, freeze),
+      );
       console.log(
         JSON.stringify({
           directory,

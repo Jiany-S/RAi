@@ -9,8 +9,10 @@ From the worktree root, use fresh IDs. Names beginning with `overlap-` build the
 ```powershell
 $example = 'overlap-rehearsal'
 node --import tsx evals/retrieval-study/make-example.ts $example
-node --import tsx evals/retrieval-study/tables.ts "results/retrieval-study/observations/example-$example/observations.json" "results/retrieval-study/examples/$example/target-plan.json" overlap-rehearsal-tables
+node --import tsx evals/retrieval-study/tables.ts "results/retrieval-study/observations/example-$example/observations.json" "results/retrieval-study/examples/$example/target-plan.json" overlap-rehearsal-tables --diagnostic
 ```
+
+The example command is diagnostic. For freeze-bound results, use `--freeze results/retrieval-study/freezes/FREEZE_ID`. The scorer checks the observation freeze digest, operator plan receipt, exact nine assignments, family hashes, cited pairs, and target plan bytes before scoring. It then reconverts the retained captures from the frozen operator plan, refuses any differing observations, and scores the reconverted data.
 
 Applicable labels in `citation-review-proposed-target-plan@1` use `citation-review-cases@1`. Each family binds a converter draft ID, revision, draft hash and snapshot hash. Target cited-pair IDs refer to the frozen neutral operator inventory. Inapplicable slots remain visible without entering applicable denominators.
 
