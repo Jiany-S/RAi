@@ -8,7 +8,7 @@ test. The native ChatGPT pilot, genuine researcher feedback and semantic compari
 Warning-heavy checkpoint/download tests retain complete extraction scope after restart and mark
 legacy reports with missing scope explicitly; this is report reliability, not semantic accuracy.
 Multi-lookup long-source regressions page all evidence without hiding its finding. The transport
-compatibility test retains private-call MIME, origin, body-size and browser-parser boundaries.
+boundary test retains private-call MIME, origin, body-size and browser-parser restrictions.
 
 The canonical release candidate is #174; [current delivery ownership](delivery-plan.md) replaces
 the historical issue stacks. CI includes the citation offline pair, Python study tests, the

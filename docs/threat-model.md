@@ -6,11 +6,9 @@ the recorded actor comes from verified credentials. MCP can save existing decisi
 create one. Browser authentication is a channel, not proof of physical human presence. Model
 support labels and validated quote positions are still proposals, not scientific ground truth.
 
-Transport diagnostics log only an allowlisted media-type category for invalid MCP discovery
-requests. Raw headers, authorization values, URLs and request bodies remain excluded from logs.
-MCP-scoped fallback parsing permits bounded JSON for public discovery only. Non-JSON tool calls
-and mixed batches are rejected; browser/import parsers and all origin/authentication checks remain
-in force. Evidence pages recheck owner/current revision and exact claim binding before delivery.
+Raw headers, authorization values, URLs and request bodies remain excluded from logs. MCP retains
+the standard JSON transport; browser/import parsing, origin and authentication checks remain in
+force. Evidence pages recheck owner/current revision and exact claim binding before delivery.
 
 Private checkpoints are bounded, owner-filtered and tied to immutable raw/derived hashes. Writes
 serialize owner/project admission; reads require the active source; deletion removes private

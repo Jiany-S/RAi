@@ -4,15 +4,18 @@ Implementation profile: `owned-source-review@3`, under #150 and dependent on rel
 Local fixtures establish engineering behavior. Actual-account sign-in, native-file transfer,
 deployment and the first ChatGPT comparison must be recorded separately before claiming acceptance.
 
-Staging check on November 29: commit `61937cf` passed Linux CI, deployed successfully with all
-15 tools, and accepted a labelled synthetic source ZIP through the actual authenticated portal.
-A fresh ChatGPT conversation listed that same owned project. Its review tool catalog remains old:
-metadata-refresh requests receive HTTP 415. Full actual-client review and native-file acceptance
-remain open; a successful upload/project lookup is not an end-to-end citation review.
-The compatibility fix parses bounded JSON only within the MCP router and canonicalizes media types
-for already-public discovery methods. Tool calls and mixed batches still require JSON, authentication
-and the original origin/scope checks. Browser/import parsers are unchanged; actual refresh retesting
-is required before claiming the blocker resolved.
+Staging checks on November 29: the host advertised 15 tools, accepted a labelled synthetic source
+ZIP through the authenticated portal and reused its exact duplicate. A fresh ChatGPT conversation
+listed/retrieved that same owned project. A real SDK connected over HTTPS and listed all 15 tools.
+These establish intake/transport behavior, not a complete actual-client review.
+
+The legacy ChatGPT plugin retains its historical catalog and its refresh sends a non-JSON request.
+A permissive parser did not resolve that request, so the candidate retains the standard JSON MCP
+transport. A fresh **RAi Citation Review** connection discovered the current server and Auth0
+endpoints; sign-in is blocked by an Auth0 callback mismatch for
+`https://chatgpt.com/connector_platform_oauth_redirect`. The administrator dashboard requires
+human MFA enrollment before that client configuration can be reviewed. No callback, MFA setting,
+grant or source-download allowlist was changed. Full ChatGPT/native-file acceptance remains open.
 
 ## Researcher workflow
 

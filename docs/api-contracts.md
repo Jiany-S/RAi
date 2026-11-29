@@ -16,7 +16,7 @@ warning records and scope limitations. Legacy `@1` reads explicitly disclose mis
 Browser findings carry an evidence count/hash. The authenticated POST `evidence` route pages one
 claim's sources independently. Evidence pages replace exact duplicated abstract/passage text with
 explicit references to `inspectedText`; internal evidence and saved exports retain the original.
-Only already-public MCP discovery accepts a normalized media type; actual calls remain JSON-only.
+MCP retains the standard JSON transport; malformed/non-JSON requests are not promoted to discovery.
 
 ## Release entry points
 

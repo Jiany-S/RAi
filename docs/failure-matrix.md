@@ -4,8 +4,9 @@
 
 Long evidence must remain navigable independently of finding rows, with advancing source pages
 and one exact inspected text. The multi-lookup long-abstract and browser-script regressions check it.
-Non-JSON host discovery is normalized only for public methods; the scoped transport boundary test
-rejects non-JSON tool calls/mixed batches, invalid origins, malformed and oversized bodies.
+The transport boundary test rejects non-JSON tool calls/mixed batches, invalid origins, malformed
+and oversized bodies. Actual-account callback mismatch/MFA is recorded as an external acceptance
+blocker; working public SDK discovery does not complete that gate.
 
 | Failure                                                             | Required behavior                                                                                               | Evidence                                                                |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |

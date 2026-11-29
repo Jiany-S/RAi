@@ -21,9 +21,6 @@ const safeLogSchema = z.object({
     .optional(),
   durationMs: z.number().nonnegative().optional(),
   retries: z.number().int().nonnegative().optional(),
-  mcpMediaType: z
-    .enum(['missing', 'json', 'duplicate-json', 'other'])
-    .optional(),
   operation: z
     .enum([
       'project_create',

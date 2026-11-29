@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { registerCitationProjectMcp } from '../../src/citation-projects/remote-mcp.js';
 import { mcpOAuthHarness } from '../helpers/mcp-oauth.js';
 
-it('normalizes only public discovery while preserving strict call MIME, origin, size and portal parsing boundaries', async () => {
+it('keeps discovery and private calls on the standard JSON transport with origin, size and parser boundaries', async () => {
   const h = await mcpOAuthHarness(),
     app = Fastify();
   let calls = 0;
@@ -42,25 +42,26 @@ it('normalizes only public discovery while preserving strict call MIME, origin, 
     params: { name: 'read_fixture', arguments: {} },
   };
   try {
-    for (const type of [
-      'application/json',
-      'text/plain',
-      'application/octet-stream',
-      'application/json-rpc',
-    ]) {
+    for (const [type, status] of [
+      ['application/json', 200],
+      ['text/plain', 401],
+      ['application/octet-stream', 415],
+      ['application/json-rpc', 415],
+    ] as const) {
       const response = await app.inject({
         method: 'POST',
         url: '/mcp',
         headers: { ...headers, 'content-type': type },
         payload: JSON.stringify(metadata),
       });
-      expect(response.statusCode, response.body).toBe(200);
-      expect(response.json().result.tools[0].name).toBe('read_fixture');
+      expect(response.statusCode, response.body).toBe(status);
+      if (status === 200)
+        expect(response.json().result.tools[0].name).toBe('read_fixture');
     }
     const initialize = await app.inject({
       method: 'POST',
       url: '/mcp',
-      headers: { ...headers, 'content-type': 'text/plain' },
+      headers: { ...headers, 'content-type': 'application/json' },
       payload: JSON.stringify({
         jsonrpc: '2.0',
         id: 3,
@@ -109,7 +110,7 @@ it('normalizes only public discovery while preserving strict call MIME, origin, 
         await app.inject({
           method: 'POST',
           url: '/mcp',
-          headers: { ...headers, 'content-type': 'text/plain' },
+          headers: { ...headers, 'content-type': 'application/json' },
           payload: '{malformed',
         })
       ).statusCode,
