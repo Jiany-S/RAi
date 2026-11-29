@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { OwnedReviewSessions } from '../../src/citation-projects/owned-review.js';
 import { readOwnedSourceDraft } from '../../src/citation-projects/review-source.js';
 import type { ReviewJournal } from '../../src/citation-projects/review-journal.js';
@@ -13,7 +14,9 @@ import {
   otherReviewOwner,
 } from '../helpers/owned-review.js';
 
-async function fixture(mode: 'normal' | 'revoke' | 'storage-failure') {
+async function fixture(
+  mode: 'normal' | 'revoke' | 'storage-failure' | 'large',
+) {
   const synthetic = createSyntheticDemoSessions(),
     original = await seedSyntheticDemo(synthetic);
   let access: Awaited<ReturnType<typeof sourceReviewAccess>> | undefined =
@@ -44,6 +47,28 @@ async function fixture(mode: 'normal' | 'revoke' | 'storage-failure') {
     ) {
       preparations++;
       const result = await synthetic.options.evidence!.prepare(...args);
+      if (mode === 'large') {
+        const base = result.candidates.find((e) => e.identity === 'verified')!;
+        if (!base.record) throw Error('EXPECTED_FIXTURE_RECORD');
+        const text = 'Declared synthetic source text. '.repeat(380);
+        return {
+          ...result,
+          candidates: Array.from({ length: 3 }, (_, index) => ({
+            ...structuredClone(base),
+            id: createHash('sha256')
+              .update(JSON.stringify([base.id, preparations, index]))
+              .digest('hex'),
+            record: { ...base.record!, abstract: text },
+            inspectedText: text,
+            passage: {
+              text,
+              start: 0,
+              end: text.length,
+              locator: 'Declared synthetic abstract',
+            },
+          })),
+        };
+      }
       if (mode === 'revoke') access = undefined;
       return result;
     },
@@ -109,6 +134,76 @@ async function fixture(mode: 'normal' | 'revoke' | 'storage-failure') {
     },
   };
 }
+it('keeps a finding and every long source navigable after repeated accepted evidence lookups', async () => {
+  const h = await fixture('large');
+  try {
+    for (let i = 0; i < 2; i++) {
+      const result = await h.runs.inspectEvidence(
+        reviewOwner,
+        { ...h.ref, claimId: h.claimId, input: {} },
+        h.signal(),
+      );
+      expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThanOrEqual(
+        128000,
+      );
+    }
+    const view = await h.runs.operatorView(
+      reviewOwner,
+      { ...h.ref, maxBytes: 128000 },
+      h.signal(),
+    );
+    expect(view.page.items[0]!.evidenceCount).toBe(6);
+    expect(view.page.items[0]!.finding.gap.id).toBe(h.claimId);
+    expect(Buffer.byteLength(JSON.stringify(view))).toBeLessThan(24000);
+    for (const operator of [true, false]) {
+      let offset: number | null = 0;
+      const ids: string[] = [];
+      while (offset !== null) {
+        const page:
+          | Awaited<ReturnType<OwnedReviewSessions['operatorEvidence']>>
+          | Awaited<ReturnType<OwnedReviewSessions['report']>> = operator
+          ? await h.runs.operatorEvidence(
+              reviewOwner,
+              { ...h.ref, claimId: h.claimId, offset, maxBytes: 24000 },
+              h.signal(),
+            )
+          : await h.runs.report(
+              reviewOwner,
+              { ...h.ref, section: 'evidence', offset, maxBytes: 24000 },
+              h.signal(),
+            );
+        expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThanOrEqual(
+          24000,
+        );
+        if (page.page.section !== 'evidence')
+          throw Error('EXPECTED_EVIDENCE_PAGE');
+        for (const candidate of page.page.items) {
+          expect(candidate.inspectedText).toBe(
+            'Declared synthetic source text. '.repeat(380),
+          );
+          expect(candidate.passage).toMatchObject({
+            textSource: 'inspectedText',
+            start: 0,
+            end: candidate.inspectedText!.length,
+          });
+          expect(candidate.record).toMatchObject({
+            abstractSource: 'inspectedText',
+          });
+          expect(candidate.passage?.text).toBeUndefined();
+          expect(candidate.record?.abstract).toBeUndefined();
+          ids.push(candidate.id);
+        }
+        expect(
+          page.page.nextOffset === null || page.page.nextOffset > offset,
+        ).toBe(true);
+        offset = page.page.nextOffset;
+      }
+      expect(new Set(ids).size).toBe(6);
+    }
+  } finally {
+    h.close();
+  }
+});
 it('checks owner before evidence access and discards an evidence result after source revocation during retrieval', async () => {
   const h = await fixture('revoke');
   try {

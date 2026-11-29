@@ -118,7 +118,7 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
           {
             finding: report.findings[0],
             context: report.contexts[0],
-            evidence: report.evidence,
+            evidenceCount: report.evidence.length,
             previews: report.previews,
             decisions: [],
           },
@@ -164,14 +164,37 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
               ? { csrfToken: 'declared-fixture-csrf' }
               : path.endsWith('/view')
                 ? value
-                : manifest,
+                : path.endsWith('/evidence')
+                  ? {
+                      page: {
+                        items: report.evidence.slice(0, 1),
+                        nextOffset: body?.offset === 0 ? 1 : null,
+                      },
+                    }
+                  : manifest,
         };
       },
     });
     new Script(reviewPageScript).runInContext(context);
     await vi.waitFor(() =>
-      expect(elements.get('findings')!.allText).toContain(hostile),
+      expect(elements.get('findings')!.allText).toContain(
+        'Inspect source evidence',
+      ),
     );
+    const load = elements
+      .get('findings')!
+      .descendants()
+      .find((n) => n.textContent.startsWith('Inspect source evidence'))!;
+    await load.onclick!();
+    expect(elements.get('findings')!.allText).toContain(hostile);
+    expect(load.textContent).toBe('Inspect more source evidence');
+    await load.onclick!();
+    expect(load.textContent).toBe('All source evidence displayed');
+    expect(
+      calls
+        .filter((c) => c.path.endsWith('/evidence'))
+        .map((c) => c.body?.offset),
+    ).toEqual([0, 1]);
     expect(
       elements
         .get('findings')!

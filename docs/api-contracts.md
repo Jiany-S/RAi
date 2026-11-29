@@ -13,6 +13,10 @@ Active sessions remain process-local; migration 0012 stores bounded report check
 storage is explicit and unsaved changes remain distinguishable/downloadable.
 Checkpoint `rai-owned-review-checkpoint@2` includes the owned source descriptor, full origin-tagged
 warning records and scope limitations. Legacy `@1` reads explicitly disclose missing source scope.
+Browser findings carry an evidence count/hash. The authenticated POST `evidence` route pages one
+claim's sources independently. Evidence pages replace exact duplicated abstract/passage text with
+explicit references to `inspectedText`; internal evidence and saved exports retain the original.
+Only already-public MCP discovery accepts a normalized media type; actual calls remain JSON-only.
 
 ## Release entry points
 

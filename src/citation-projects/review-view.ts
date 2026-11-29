@@ -70,7 +70,22 @@ export const reviewPageScript = String.raw`(() => {
     const f=item.finding, block=node('article',undefined,'finding');
     block.append(node('span',f.gap.kind || 'Citation concern','tag'),node('span',(item.context && item.context.file || f.gap.file)+' · line '+f.gap.line,'note'),node('p',f.gap.claim,'claim'),node('p',f.gap.reason));
     if(item.context) { const nearby=node('details'); nearby.append(node('summary','Read nearby source text'),node('p',item.context.before),node('mark',item.context.claim),node('p',item.context.after)); block.append(nearby); }
-    for(const evidence of item.evidence) {
+    const evidenceList=node('div'); block.append(evidenceList);
+    if(item.evidenceCount) {
+      const load=node('button','Inspect source evidence ('+item.evidenceCount+')'); load.type='button';
+      let evidenceOffset=0;
+      load.onclick=async()=>{load.disabled=true;try{
+        const page=await api(base+'/evidence','POST',{reviewId:report.reviewId,revision:report.revision,claimId:f.gap.id,offset:evidenceOffset,maxBytes:128000});
+        if(!ref||ref.reviewId!==report.reviewId||ref.revision!==report.revision)return;
+        for(const evidence of page.page.items) evidenceList.append(renderEvidence(evidence,item,report));
+        evidenceOffset=page.page.nextOffset;load.textContent=evidenceOffset===null?'All source evidence displayed':'Inspect more source evidence';
+      }catch(error){failure(error);}finally{load.disabled=evidenceOffset===null;}};
+      block.append(load);
+    } else block.append(node('p','No supporting source has been inspected yet. Ask ChatGPT to use the evidence tools for this finding.','note'));
+    return block;
+  }
+  function renderEvidence(evidence,item,report) {
+      const f=item.finding;
       const section=node('div',undefined,'source');
       const record=evidence.record || {};
       section.append(node('h3',record.title || 'Unverified source candidate'),node('p','Identity: '+evidence.identity+' · Inspected scope: '+evidence.scope+' · Model support proposal: '+evidence.support,'note'));
@@ -92,10 +107,7 @@ export const reviewPageScript = String.raw`(() => {
         }
         section.append(buttons);
       }
-      block.append(section);
-    }
-    if(!item.evidence.length) block.append(node('p','No supporting source has been inspected yet. Ask ChatGPT to use the evidence tools for this finding.','note'));
-    return block;
+      return section;
   }
   async function loadView() {
     if(!ref) return;
@@ -107,6 +119,9 @@ export const reviewPageScript = String.raw`(() => {
     el('coverage').textContent=report.coverage.assessed+' / '+report.coverage.total+' paragraphs assessed · '+report.findings+' findings · '+report.resolution.accepted+' accepted corrections · '+report.resolution.unresolved+' unresolved gaps · '+(report.reportPersistence.state==='saved'?'Report saved':'Changes not saved yet');
     el('scope').textContent='Source root: '+report.source.root+' · '+report.warnings.count+' recorded extraction/review warnings. Literal source only; figures, macros and compiled layout are not inspected.';
     if(warningsHash!==report.warnings.sha256){warningsHash=report.warnings.sha256;warningOffset=0;el('limits').replaceChildren();el('warnings').disabled=report.warnings.count===0;el('warnings').textContent='Read extraction warnings';}
+    const signature=JSON.stringify([report.reviewId,report.revision,report.generation,report.page,report.reportPersistence,report.capabilities]);
+    if(el('findings').dataset && el('findings').dataset.signature===signature) return;
+    if(el('findings').dataset) el('findings').dataset.signature=signature;
     el('findings').replaceChildren();
     for(const item of report.page.items) el('findings').append(renderFinding(item,report));
     if(!report.page.items.length) el('findings').append(node('p',report.coverage.remaining?'Review in progress. No findings recorded yet.':'No citation gaps proposed in the assessed paragraphs. Existing-source support and literature completeness remain separate checks.'));

@@ -2,6 +2,11 @@
 
 ## Hosted review v3 (#150)
 
+Long evidence must remain navigable independently of finding rows, with advancing source pages
+and one exact inspected text. The multi-lookup long-abstract and browser-script regressions check it.
+Non-JSON host discovery is normalized only for public methods; the scoped transport boundary test
+rejects non-JSON tool calls/mixed batches, invalid origins, malformed and oversized bodies.
+
 | Failure                                                             | Required behavior                                                                                               | Evidence                                                                |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Model bearer token or missing/wrong CSRF at operator decision route | Reject; model tools cannot accept/apply                                                                         | `owned-review-journey` real SQL/HTTP/SDK fixture                        |

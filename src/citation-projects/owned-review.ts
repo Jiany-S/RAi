@@ -22,6 +22,7 @@ import {
   ownedReviewPreviewInput,
   ownedReviewDecisionInput,
   ownedReviewOperatorPageInput,
+  ownedReviewOperatorEvidenceInput,
   parseOwnedReview,
 } from './review-contracts.js';
 
@@ -78,6 +79,38 @@ interface Entry {
 }
 const bytes = (value: unknown) =>
   Buffer.byteLength(JSON.stringify(value), 'utf8');
+/** Keep exact inspected text once; explicit references preserve the omitted duplicate's meaning. */
+function evidenceView(evidence: CoreReport['evidence'][number]) {
+  const { record, passage, ...rest } = evidence;
+  return {
+    ...rest,
+    ...(record
+      ? {
+          record:
+            record.abstract !== undefined &&
+            record.abstract === evidence.inspectedText
+              ? {
+                  ...record,
+                  abstract: undefined,
+                  abstractSource: 'inspectedText' as const,
+                }
+              : record,
+        }
+      : {}),
+    ...(passage
+      ? {
+          passage:
+            passage.text === evidence.inspectedText
+              ? {
+                  ...passage,
+                  text: undefined,
+                  textSource: 'inspectedText' as const,
+                }
+              : passage,
+        }
+      : {}),
+  };
+}
 const descriptor = (values: readonly unknown[]) => ({
   count: values.length,
   sha256: createHash('sha256')
@@ -738,7 +771,12 @@ export class OwnedReviewSessions {
         finding,
         context:
           report.contexts.find((c) => c.claimId === finding.gap.id) ?? null,
-        evidence: report.evidence.filter((e) => e.claimId === finding.gap.id),
+        evidenceCount: report.evidence.filter(
+          (e) => e.claimId === finding.gap.id,
+        ).length,
+        evidenceHash: descriptor(
+          report.evidence.filter((e) => e.claimId === finding.gap.id),
+        ).sha256,
         previews: report.previews.filter((p) => p.claimId === finding.gap.id),
         decisions: report.decisions.filter((d) => d.claimId === finding.gap.id),
       }));
@@ -747,6 +785,27 @@ export class OwnedReviewSessions {
         items,
         input,
         'findings',
+        'rai-owned-review-report@3',
+      );
+    });
+  }
+  /** Source candidates page independently so a supported retrieval cannot hide its finding. */
+  async operatorEvidence(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedReviewOperatorEvidenceInput, raw);
+    return this.#run(actor, input, signal, async (entry) => {
+      const report = await entry.engine.report({
+        sessionId: entry.id,
+        revision: entry.revision,
+      });
+      if (!report.findings.some((f) => f.gap.id === input.claimId))
+        throw new ReviewTransportError('CLAIM_NOT_FOUND');
+      return this.#paginate(
+        this.#summary(entry, report),
+        report.evidence
+          .filter((e) => e.claimId === input.claimId)
+          .map(evidenceView),
+        input,
+        'evidence',
         'rai-owned-review-report@3',
       );
     });
@@ -801,7 +860,7 @@ export class OwnedReviewSessions {
     if (input.section === 'evidence')
       return this.#paginate(
         summary,
-        report.evidence,
+        report.evidence.map(evidenceView),
         input,
         'evidence',
         schemaVersion,

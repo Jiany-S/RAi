@@ -9,6 +9,10 @@ Staging check on November 29: commit `61937cf` passed Linux CI, deployed success
 A fresh ChatGPT conversation listed that same owned project. Its review tool catalog remains old:
 metadata-refresh requests receive HTTP 415. Full actual-client review and native-file acceptance
 remain open; a successful upload/project lookup is not an end-to-end citation review.
+The compatibility fix parses bounded JSON only within the MCP router and canonicalizes media types
+for already-public discovery methods. Tool calls and mixed batches still require JSON, authentication
+and the original origin/scope checks. Browser/import parsers are unchanged; actual refresh retesting
+is required before claiming the blocker resolved.
 
 ## Researcher workflow
 
@@ -62,6 +66,9 @@ The browser page is `/projects/:projectId/review`. Its API is under
 `/api/citation-projects/:projectId/reviews`: GET lists active/saved runs; POST `view`, `warnings`,
 `decision`, `save`, `download` uses strict revision-bound bodies; GET `saved/:reviewId` retrieves
 only a still-current owned checkpoint. Neither HTTP nor MCP offers automatic source application.
+Finding rows expose an evidence count/hash; POST `evidence` pages sources for one exact claim
+independently of the finding. Serialized evidence omits only exact duplicate abstract/passage text
+with an explicit `abstractSource`/`textSource: inspectedText` reference. No inspected text is truncated.
 
 ## Configuration and migration
 

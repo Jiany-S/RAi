@@ -73,6 +73,11 @@ export const ownedReviewOperatorPageInput = ownedReviewRefInput.extend({
   offset: z.int().nonnegative().default(0),
   maxBytes: z.int().min(4000).max(128000).default(64000),
 });
+export const ownedReviewOperatorEvidenceInput = ownedReviewRefInput.extend({
+  claimId: z.string().regex(/^[a-f0-9]{64}$/),
+  offset: z.int().nonnegative().default(0),
+  maxBytes: z.int().min(4000).max(128000).default(24000),
+});
 export const ownedReviewErrorCodes = [
   'INVALID_INPUT',
   'CANCELLED',

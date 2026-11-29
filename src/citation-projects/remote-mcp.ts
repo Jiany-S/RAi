@@ -43,9 +43,45 @@ export function registerCitationProjectMcp(
     ) => McpServer;
   },
 ) {
+  app.register(async (scope) => {
+    // Some host discovery requests send JSON with a non-JSON media type. Parse only
+    // in this MCP scope; browser/import routes keep their original content-type policy.
+    const parseDiscovery = (
+      _request: unknown,
+      body: string | Buffer,
+      done: (error: Error | null, value?: unknown) => void,
+    ) => {
+      try {
+        done(null, JSON.parse(body.toString()));
+      } catch {
+        done(Object.assign(new Error('INVALID_JSON'), { statusCode: 400 }));
+      }
+    };
+    scope.removeContentTypeParser('text/plain');
+    scope.addContentTypeParser(
+      'text/plain',
+      { parseAs: 'string' },
+      parseDiscovery,
+    );
+    scope.addContentTypeParser('*', { parseAs: 'string' }, parseDiscovery);
+    registerMcpRoutes(scope, options);
+  });
+}
+function registerMcpRoutes(
+  app: FastifyInstance,
+  options: {
+    origin: string;
+    authorization: McpAuthorization;
+    createServer: (
+      authorize: (scope: McpScope) => Promise<Actor>,
+      signal: AbortSignal,
+    ) => McpServer;
+  },
+) {
   const { origin, authorization } = options;
   // Categorize invalid discovery headers without recording headers, URLs or credentials.
-  app.addHook('onRequest', async (request) => {
+  app.addHook('onResponse', async (request, reply) => {
+    if (reply.statusCode !== 415) return;
     if (request.method !== 'POST' || request.url.split('?')[0] !== '/mcp')
       return;
     const raw = request.headers['content-type'];
@@ -109,6 +145,28 @@ export function registerCitationProjectMcp(
       request.headers['mcp-session-id']
     )
       return reply.code(403).send({ code: 'FORBIDDEN' });
+    const discovery = anonymous(request.body);
+    const type = request.headers['content-type']
+      ?.split(';')[0]
+      ?.trim()
+      .toLowerCase();
+    if (!discovery && type !== 'application/json')
+      return reply.code(415).send({ code: 'MCP_JSON_REQUIRED' });
+    if (discovery) {
+      // Canonicalize only already-public discovery. Never normalize a tools/call or
+      // mixed batch; authenticated calls still undergo the SDK's original MIME checks.
+      request.raw.headers['content-type'] = 'application/json';
+      const headers: string[] = [];
+      for (let i = 0; i < request.raw.rawHeaders.length; i += 2) {
+        if (request.raw.rawHeaders[i]!.toLowerCase() !== 'content-type')
+          headers.push(
+            request.raw.rawHeaders[i]!,
+            request.raw.rawHeaders[i + 1]!,
+          );
+      }
+      headers.push('content-type', 'application/json');
+      request.raw.rawHeaders = headers;
+    }
     try {
       if (
         request.headers.authorization !== undefined ||

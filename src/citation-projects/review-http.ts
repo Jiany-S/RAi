@@ -89,6 +89,7 @@ export function registerOwnedReviewRoutes(
     for (const operation of [
       'view',
       'warnings',
+      'evidence',
       'decision',
       'save',
       'download',
@@ -111,6 +112,12 @@ export function registerOwnedReviewRoutes(
             return options.reviews.operatorView(actor, request.body, signal);
           case 'warnings':
             return options.reviews.report(actor, request.body, signal);
+          case 'evidence':
+            return options.reviews.operatorEvidence(
+              actor,
+              request.body,
+              signal,
+            );
           case 'decision':
             return options.reviews.decide(actor, request.body, signal);
           case 'save':

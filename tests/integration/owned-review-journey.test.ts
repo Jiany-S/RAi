@@ -233,7 +233,15 @@ it('connects owned upload, SDK evidence/preview, authenticated browser decision,
     const view = (await readView()).json<
       Awaited<ReturnType<OwnedReviewSessions['operatorView']>>
     >();
-    expect(view.page.items[0]!.evidence[0]!.inspectedText).toBe(claim);
+    expect(view.page.items[0]!.evidenceCount).toBeGreaterThan(0);
+    const inspectedPage = await app.inject({
+      method: 'POST',
+      url: base + '/evidence',
+      headers: alice.headers,
+      payload: { ...ref, claimId: gap.id, maxBytes: 24000 },
+    });
+    expect(inspectedPage.statusCode, inspectedPage.body).toBe(200);
+    expect(inspectedPage.json().page.items[0].inspectedText).toBe(claim);
     const decision = {
       ...ref,
       generation: view.generation,
@@ -284,6 +292,25 @@ it('connects owned upload, SDK evidence/preview, authenticated browser decision,
     });
     expect(accepted.statusCode, accepted.body).toBe(200);
     expect(accepted.json().resolution.accepted).toBe(1);
+    const browserEvidence = await app.inject({
+      method: 'POST',
+      url: base + '/evidence',
+      headers: alice.headers,
+      payload: { ...ref, claimId: decision.claimId, maxBytes: 24000 },
+    });
+    expect(browserEvidence.statusCode, browserEvidence.body).toBe(200);
+    expect(browserEvidence.json().page.section).toBe('evidence');
+    expect(browserEvidence.json().page.total).toBeGreaterThan(0);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: base + '/evidence',
+          headers: bob.headers,
+          payload: { ...ref, claimId: decision.claimId },
+        })
+      ).statusCode,
+    ).toBe(404);
     const saved = await reviews.readSaved(
       alice.actor,
       made.project.id,

@@ -8,6 +8,9 @@ support labels and validated quote positions are still proposals, not scientific
 
 Transport diagnostics log only an allowlisted media-type category for invalid MCP discovery
 requests. Raw headers, authorization values, URLs and request bodies remain excluded from logs.
+MCP-scoped fallback parsing permits bounded JSON for public discovery only. Non-JSON tool calls
+and mixed batches are rejected; browser/import parsers and all origin/authentication checks remain
+in force. Evidence pages recheck owner/current revision and exact claim binding before delivery.
 
 Private checkpoints are bounded, owner-filtered and tied to immutable raw/derived hashes. Writes
 serialize owner/project admission; reads require the active source; deletion removes private
