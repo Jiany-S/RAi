@@ -9,6 +9,7 @@ import {
   citationImportKeys as keys,
   citationImportOperations as imports,
   citationProjects as projects,
+  citationReviewCheckpoints,
 } from '../db/schema/citation-projects.js';
 import {
   CitationProjectError,
@@ -564,6 +565,14 @@ export function createPostgresCitationProjectRepository(
           scope = and(
             eq(snapshots.ownerId, owner),
             eq(snapshots.projectId, row.id),
+          );
+        await tx
+          .delete(citationReviewCheckpoints)
+          .where(
+            and(
+              eq(citationReviewCheckpoints.ownerId, owner),
+              eq(citationReviewCheckpoints.projectId, row.id),
+            ),
           );
         await tx
           .update(assets)

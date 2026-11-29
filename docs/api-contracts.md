@@ -1,5 +1,17 @@
 # API and interface contracts
 
+## Owned review interface v3
+
+[The hosted journey](citation-review-hosted-journey.md) defines the fifteen-tool hosted profile,
+strict quote/preview/checkpoint contracts, browser-only decisions and source-version-bound report
+sections. It supersedes the earlier five-tool paragraph-only slice below. The eight-tool evaluator
+and thirteen-tool local source profile remain separate. No model tool approves or applies an edit.
+Report pages now include evidence, previews and decisions as well as findings/warnings; each page
+retains whole items and an advancing cursor within its explicit byte budget. Text-only quotes
+resolve only when exact and unique; explicit offsets still undergo the core exact-match check.
+Active sessions remain process-local; migration 0012 stores bounded report checkpoints. Missing
+storage is explicit and unsaved changes remain distinguishable/downloadable.
+
 ## Release entry points
 
 Default dev/start and the Docker runtime target the managed-identity citation-project host.

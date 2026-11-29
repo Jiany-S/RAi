@@ -1,5 +1,18 @@
 # Application Failure Matrix
 
+## Hosted review v3 (#150)
+
+| Failure                                                             | Required behavior                                                                                               | Evidence                                                                |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Model bearer token or missing/wrong CSRF at operator decision route | Reject; model tools cannot accept/apply                                                                         | `owned-review-journey` real SQL/HTTP/SDK fixture                        |
+| Source revoked/changed during evidence preparation                  | Discard result and invalidate the active run                                                                    | `owned-review-evidence` delayed retrieval control                       |
+| Storage fails after a requested browser decision                    | Explicit storage error; mark active report/decision unsaved; retain downloadable guidance                       | Failed-journal control and UI persistence labels                        |
+| Server restart                                                      | Saved guidance remains; no false active-engine resume                                                           | Real SQL restart fixture                                                |
+| New draft/deletion after checkpoint                                 | Reject old active suggestions; disable stale saved downloads; delete stored private reports on project deletion | SQL version/deletion fixtures                                           |
+| Quote is absent/repeated or has invalid explicit offsets            | Refuse support assessment or require disambiguation; do not guess offsets                                       | Unicode/text-anchor and existing quote-validator tests                  |
+| Hostile source HTML/policy text                                     | Render inertly; never submit a decision without a browser action                                                | Actual static-script DOM fixture                                        |
+| Browser session revoked during a private response                   | Reauthenticate before serialization; no authenticated result after revocation                                   | Browser-route serialization guard; actual-account test remains required |
+
 Release navigation defaults to the citation-project host and local citation MCP. Historical
 platform launches require explicit legacy commands/profile/image target. Managed identity uses
 a separate private env file; native file downloads remain disabled by default. CI builds the

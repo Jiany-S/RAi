@@ -107,6 +107,7 @@ export function createCitationProjectApp(options: {
     identity,
     origin,
     ...(options.onImport ? { onImport: options.onImport } : {}),
+    ...(options.reviews ? { reviews: options.reviews } : {}),
   });
   if (authorization) {
     app.get('/auth/mcp-authorizations', async (request) => {
@@ -147,6 +148,7 @@ export function createCitationProjectApp(options: {
       createServer: (authorize, signal) =>
         createCitationProjectServer({
           service,
+          origin,
           authorize,
           signal,
           ...(options.fileFetcher ? { fileFetcher: options.fileFetcher } : {}),

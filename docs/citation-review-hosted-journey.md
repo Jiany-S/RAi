@@ -1,0 +1,88 @@
+# Authenticated citation-review journey
+
+Implementation profile: `owned-source-review@3`, under #150 and dependent on release #174.
+Local fixtures establish engineering behavior. Actual-account sign-in, native-file transfer,
+deployment and the first ChatGPT comparison must be recorded separately before claiming acceptance.
+
+## Researcher workflow
+
+1. Sign in at the RAi project hub and upload a selected LaTeX/BibTeX source ZIP. Exact duplicate
+   uploads reuse the existing project/version; changed files need the explicit existing destination.
+2. Open **Citation review**, copy its review prompt into a fresh ChatGPT conversation with RAi
+   enabled, or import an authorized native ChatGPT file when the actual file host is configured.
+3. ChatGPT uses bounded paragraph batches, then evidence inspection and support proposals. The
+   authenticated page updates coverage and findings; it shows exact claims, nearby text, inspected
+   passages, identity/scope limitations, proposed edits and separate researcher decisions.
+4. Accept or reject through the signed-in RAi browser page. Model tools cannot invoke this route.
+   Accepting records a proposal; it does not modify the original source. A rejected source leaves
+   the citation gap unresolved. Download guidance and proposed source text for author review.
+5. Save the report. Restart/expiry requires a fresh active run, while saved reports and decisions
+   survive in PostgreSQL. Changed/deleted drafts invalidate old suggestions. A failed save leaves
+   the active guidance downloadable and clearly **unsaved**, rather than pretending it is durable.
+
+PDF intake and bounded page-text reading remain available. This source-review profile does not
+convert PDF text into fictitious TeX locations or certify whole-draft PDF citation review (#146).
+Existing-citation verification and authorized private full-text/source chains remain #144's
+separate integration; public abstract inspection is not that capability.
+
+## Tools and authorization
+
+The host has six project/profile tools and nine review tools:
+
+| Tool suffix after `rai_project_review_`   | Role                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `open`, `next_batch`, `record_assessment` | Owned current source snapshot and explicit paragraph coverage                  |
+| `inspect_evidence`                        | Explicitly configured evidence adapter; no hidden model call                   |
+| `record_evidence_assessment`              | Host semantic proposal with validated exact quotes                             |
+| `preview_citation`                        | Supported proposal and configured generic template; no acceptance              |
+| `report`, `export`                        | Paginated findings/evidence/previews/decisions/warnings with advancing cursors |
+| `save`                                    | Persist current report, including only already-recorded operator decisions     |
+
+Quote objects may contain `{text}`: RAi locates a unique exact match in the claim/inspected text.
+Repeated or absent text is rejected; explicit UTF-16 offsets can disambiguate a repeated quote and
+still undergo the core quote check. Quote matching does not prove semantic correctness.
+
+Every model call authenticates its scope; every owned operation checks owner/current source before
+and after asynchronous work. New browser review routes inherit the portal's exact-origin,
+browser-session and CSRF checks, and reauthenticate before serializing private results. Bearer
+credentials cannot act as browser approval. The authenticated actor is server-derived, not a
+model-authored boolean; browser authentication does not prove physical human presence.
+
+The browser page is `/projects/:projectId/review`. Its API is under
+`/api/citation-projects/:projectId/reviews`: GET lists active/saved runs; POST `view`, `warnings`,
+`decision`, `save`, `download` uses strict revision-bound bodies; GET `saved/:reviewId` retrieves
+only a still-current owned checkpoint. Neither HTTP nor MCP offers automatic source application.
+
+## Configuration and migration
+
+The host makes no public-index calls by default. Set `RAI_REVIEW_PUBLIC_METADATA=true` explicitly
+to enable existing Crossref/arXiv metadata and available abstracts. The process dispatch ceiling
+is `RAI_REVIEW_PUBLIC_REQUESTS` (default 100, maximum 250); it includes retries. No implicit draft
+search terms, full-text download, model calls or paid search is added. The selected adapter remains
+replaceable by #144's owner/grant-aware source port.
+
+Set `RAI_CITATION_COMMAND=cite|citep|parencite|autocite` only after confirming the draft command.
+It enables an operator-selected generic template, not APA/IEEE/ACM venue certification. Keep native
+download hosts empty until verified through the actual ChatGPT file handoff.
+
+Migration `0012_citation_review_checkpoints` adds a private bounded report journal; earlier applied
+migrations remain unchanged. `pnpm projects:migrate` now uses the citation migration entry point,
+without loading the historical local-token configuration. The compiled operator command is
+`node dist/citation-projects/migrate.js --grant-runtime`, with a migration-owner `DATABASE_URL` and
+the existing restricted `RAI_RUNTIME_LOGIN`. It applies narrow grants, never creates credentials.
+Production readiness requires all 13 migrations and CRUD on the required identity/intake/journal
+tables. The journal allows at most 20 saved runs per project, 1 MiB per record and 10 MB per owner.
+Project deletion removes saved private reports in the same deletion transaction.
+
+## Starting the practical comparison
+
+The review page offers a competent ordinary-GPT prompt and a RAi prompt for the same objective.
+Use identical original input files in two new conversations, the same visible model/settings,
+and separate enabled/disabled RAi conditions. Retain first outputs and failures. File processing,
+available tools/sources and compute may differ; report those confounds. Do not infer superiority
+from the synthetic journey, quote checks, a working connection or paragraph counters. Jad's #145
+owns the separately frozen controlled comparison; its old eight-tool adapter is not this profile.
+
+Primary host documentation checked November 29:
+[connection/refresh testing](https://developers.openai.com/plugins/deploy/connect-chatgpt),
+[native file schema](https://developers.openai.com/plugins/reference).

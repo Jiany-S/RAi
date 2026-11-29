@@ -18,6 +18,7 @@ import {
 import type { PgTableExtraConfigValue } from 'drizzle-orm/pg-core';
 import { users } from './identity.js';
 import type { ExtractionPayload } from '../../citation-projects/contracts.js';
+import type { ReviewCheckpoint } from '../../citation-projects/review-journal.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => 'bytea',
@@ -235,6 +236,40 @@ export const citationImportKeys = pgTable(
     check(
       'citation_import_keys_bounds',
       sql`length(${t.key}) between 1 and 128 and ${t.requestHash} ~ '^[a-f0-9]{64}$'`,
+    ),
+  ],
+);
+
+/** Bounded saved reports/decisions; source snapshots remain immutable and engine state stays ephemeral. */
+export const citationReviewCheckpoints = pgTable(
+  'citation_review_checkpoints',
+  {
+    ownerId: uuid('owner_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    documentId: uuid('document_id').notNull(),
+    snapshotId: uuid('snapshot_id').notNull(),
+    reviewId: varchar('review_id', { length: 32 }).notNull(),
+    revision: varchar('revision', { length: 64 }).notNull(),
+    rawHash: varchar('raw_hash', { length: 64 }).notNull(),
+    derivedHash: varchar('derived_hash', { length: 64 }).notNull(),
+    artifact: jsonb('artifact').$type<ReviewCheckpoint>().notNull(),
+    savedAt: at('saved_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ownerId, t.reviewId] }),
+    index('citation_review_checkpoints_project').on(t.ownerId, t.projectId),
+    foreignKey({
+      columns: [t.ownerId, t.projectId, t.documentId, t.snapshotId],
+      foreignColumns: [
+        citationDocumentSnapshots.ownerId,
+        citationDocumentSnapshots.projectId,
+        citationDocumentSnapshots.documentId,
+        citationDocumentSnapshots.id,
+      ],
+    }),
+    check(
+      'citation_review_checkpoint_bounds',
+      sql`${t.reviewId} ~ '^[a-f0-9]{32}$' and ${t.revision} ~ '^[a-f0-9]{64}$' and ${t.rawHash} ~ '^[a-f0-9]{64}$' and ${t.derivedHash} ~ '^[a-f0-9]{64}$' and jsonb_typeof(${t.artifact})='object' and octet_length(${t.artifact}::text)<=1048576`,
     ),
   ],
 );

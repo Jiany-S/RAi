@@ -18,6 +18,8 @@ import {
 } from './contracts.js';
 import type { ImportReceipt } from './contracts.js';
 import type { CitationProjectService } from './service.js';
+import type { OwnedReviewSessions } from './owned-review.js';
+import { registerOwnedReviewRoutes } from './review-http.js';
 import {
   projectPageHtml,
   projectPageScript,
@@ -25,6 +27,7 @@ import {
 } from './view.js';
 
 export interface CitationProjectHttpDependencies {
+  reviews?: OwnedReviewSessions;
   service: CitationProjectService;
   identity: IdentityService;
   origin: string;
@@ -102,6 +105,16 @@ export function registerCitationProjectRoutes<Log extends FastifyBaseLogger>(
     }
   }
   app.register(async (scope) => {
+    if (options.reviews)
+      registerOwnedReviewRoutes(scope, {
+        service: options.service,
+        reviews: options.reviews,
+        context,
+        reauthorize: (request) =>
+          options.identity.authenticate(
+            browserCredentials(request, options.identity.sessionCookieName),
+          ),
+      });
     scope.setErrorHandler((error, _request, reply) => {
       const fastifyCode = (error as { code?: string }).code;
       const code =

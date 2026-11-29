@@ -20,6 +20,8 @@ async function main() {
     { createCitationImportProcessor },
     { createSelectedFileFetcher },
     { createOwnedReviewBridge },
+    { createPublicIndexEvidence },
+    { createPostgresReviewJournal },
   ] = await Promise.all([
     import('../db/client.js'),
     import('../observability/logger.js'),
@@ -35,6 +37,8 @@ async function main() {
     import('./processor.js'),
     import('./file-fetch.js'),
     import('./review-composition.js'),
+    import('../review-ui/live-evidence.js'),
+    import('./review-journal-postgres.js'),
   ]);
   const logger = createLogger(config.LOG_LEVEL);
   const database = createDatabase(
@@ -81,7 +85,26 @@ async function main() {
     });
     const repository = createPostgresCitationProjectRepository(database.db);
     const service = createCitationProjectService(repository);
-    const reviews = createOwnedReviewBridge(repository);
+    const reviews = createOwnedReviewBridge(repository, {
+      journal: createPostgresReviewJournal(database.db),
+      ...(config.RAI_REVIEW_PUBLIC_METADATA === 'true'
+        ? {
+            evidence: createPublicIndexEvidence({
+              maxRequests: config.RAI_REVIEW_PUBLIC_REQUESTS,
+            }),
+          }
+        : {}),
+      ...(config.RAI_CITATION_COMMAND
+        ? {
+            template: {
+              id: `operator-generic-${config.RAI_CITATION_COMMAND}@1`,
+              citationCommand: config.RAI_CITATION_COMMAND,
+              punctuation: 'before' as const,
+              required: ['authors', 'year'] as const,
+            },
+          }
+        : {}),
+    });
     const processor = createCitationImportProcessor({
       repository,
       onFailure: () =>
@@ -107,10 +130,11 @@ async function main() {
       'citation_document_snapshots',
       'citation_import_operations',
       'citation_import_keys',
+      'citation_review_checkpoints',
     ] as const;
     const readiness = {
       async check() {
-        await database.checkSchema(requiredRuntimeTables, 12);
+        await database.checkSchema(requiredRuntimeTables, 13);
         if (config.NODE_ENV === 'production')
           await database.checkRuntimeRole(requiredRuntimeTables);
       },

@@ -30,7 +30,7 @@ ChatGPT connection. Private drafts and source text belong outside Git and logs.
 | Owned project hub, PDF/ZIP intake, snapshots and duplicate reuse  | Implemented with PostgreSQL and managed identity; actual-account acceptance remains required |
 | Hosted source-ZIP paragraph review                                | Implemented; separate from the local evidence profile                                        |
 | Whole-draft PDF citation review                                   | Unfinished; current PDF intake provides bounded extracted text                               |
-| Hosted evidence/decision workflow and saved review reports        | Integration work in #150/#144                                                                |
+| Hosted gap evidence, authenticated decisions and saved reports    | Implemented in owned profile v3; deployment/actual-account acceptance pending                |
 | Better citation-review performance than GPT                       | Unproven; exploratory results are preserved                                                  |
 
 These are distinct profiles. The API evaluator uses its eight-tool/source contract; the local
@@ -63,6 +63,7 @@ citation MCP catalog/open/report inside isolated containers. They do not validat
 ## Evidence and documentation
 
 - [Delivery plan and owners](docs/delivery-plan.md) · [Architecture](docs/citation-review-architecture.md)
+- [Authenticated upload/review/export journey](docs/citation-review-hosted-journey.md)
 - [Research basis and taxonomy](docs/citation-review-research.md) · [Evaluation protocol](docs/citation-review-evaluation.md)
 - [Source retrieval contract](docs/citation-review-source-retrieval.md) · [Owned intake](docs/citation-project-intake.md)
 - [Fresh-paper study method](docs/citation-review-retrieval-study.md) · [Prospective amendments](docs/citation-review-retrieval-run-amendments.md)

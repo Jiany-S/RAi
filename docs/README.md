@@ -2,6 +2,10 @@
 
 Start with the [delivery plan](delivery-plan.md) and [canonical board #141](https://github.com/Jiany-S/RAi/issues/141).
 
+For current implementation of upload → ChatGPT review → authenticated decisions/export, read
+[the hosted journey](citation-review-hosted-journey.md). Actual deployment/client acceptance is
+recorded separately from local fixture checks.
+
 | Need                            | Read                                                                                                                                                               |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Scope, user and boundaries      | [Charter](project-charter.md), [architecture](citation-review-architecture.md)                                                                                     |

@@ -61,6 +61,16 @@ const schema = z
         )
         .max(10),
     ).default([]),
+    RAI_REVIEW_PUBLIC_METADATA: z.enum(['true', 'false']).default('false'),
+    RAI_REVIEW_PUBLIC_REQUESTS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(250)
+      .default(100),
+    RAI_CITATION_COMMAND: z
+      .enum(['cite', 'citep', 'parencite', 'autocite'])
+      .optional(),
     SHUTDOWN_TIMEOUT_MS: z.coerce
       .number()
       .int()

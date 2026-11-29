@@ -96,7 +96,7 @@ interface Decision {
   claimId: string;
   evidenceId: string;
   action: 'accept' | 'reject';
-  actor: 'local-operator';
+  actor: string;
   previewId?: string;
 }
 interface Session {
@@ -217,6 +217,8 @@ export class ReviewSessions {
     readonly options: {
       evidence?: EvidencePort;
       template?: ConfirmedTemplate;
+      /** Trusted composition only; model tools cannot invoke decide or choose this actor. */
+      decisionActor?: string;
       now?: () => number;
       /** Trusted-host batch cap; the domain validates it against its hard maximum. */
       maxBatchParagraphs?: number;
@@ -389,7 +391,9 @@ export class ReviewSessions {
       template: this.options.template ?? null,
       capabilities: {
         evidence: !!this.options.evidence,
-        humanDecisions: 'local-panel-only',
+        humanDecisions: this.options.decisionActor
+          ? 'authenticated-operator-channel'
+          : 'local-panel-only',
         export: 'in-memory-proposal',
         remoteAuthenticated: false,
       },
@@ -561,7 +565,7 @@ export class ReviewSessions {
             .findings.find((finding) => finding.gap.id === input.claimId)!
             .batchId,
           decision: 'confirm',
-          actor: 'local-operator',
+          actor: this.options.decisionActor ?? 'local-operator',
         }),
       );
     session.decisions.push({
@@ -571,7 +575,7 @@ export class ReviewSessions {
       evidenceId: input.evidenceId,
       action: input.action,
       ...(input.previewId === undefined ? {} : { previewId: input.previewId }),
-      actor: 'local-operator',
+      actor: this.options.decisionActor ?? 'local-operator',
     });
     return this.report(sessionRef(input));
   }

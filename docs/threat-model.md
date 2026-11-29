@@ -1,5 +1,18 @@
 # Lightweight threat model
 
+Hosted review v3 composes owned snapshot authority with the existing evidence/preview engine.
+Only browser-session routes with exact origin and CSRF can invoke the operator decision capability;
+the recorded actor comes from verified credentials. MCP can save existing decisions but cannot
+create one. Browser authentication is a channel, not proof of physical human presence. Model
+support labels and validated quote positions are still proposals, not scientific ground truth.
+
+Private checkpoints are bounded, owner-filtered and tied to immutable raw/derived hashes. Writes
+serialize owner/project admission; reads require the active source; deletion removes private
+reports in the project deletion transaction. Active state is ephemeral. Failed writes are visibly
+unsaved and retain recoverable guidance. Host text uses textContent; no private data enters static
+HTML/assets/logs. Public metadata is an explicit adapter; private source-grant revocation and cited
+verification remain separate #144 integration gates, not implied by this public adapter.
+
 The default release process/image is the managed-identity citation-project host. Historical
 local-token workflows require explicit legacy commands and separate configuration. This
 separation does not authorize sources or prove actual ChatGPT integration. The anonymous local

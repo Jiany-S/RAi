@@ -101,20 +101,27 @@ async function harness(sources: Record<string, string> = sourceFiles) {
     },
   };
 }
-it('runs the five hosted source-review tools over the real SDK without exposing local approval or arbitrary-draft tools', async () => {
+it('runs the nine hosted review tools over the real SDK without exposing approval or arbitrary-draft tools', async () => {
   const h = await harness();
   try {
     expect(
       h.tools
         .filter((tool) => tool.name.startsWith('rai_project_review_'))
-        .map((tool) => tool.name),
-    ).toEqual([
-      'rai_project_review_open',
-      'rai_project_review_next_batch',
-      'rai_project_review_record_assessment',
-      'rai_project_review_report',
-      'rai_project_review_export',
-    ]);
+        .map((tool) => tool.name)
+        .sort(),
+    ).toEqual(
+      [
+        'rai_project_review_save',
+        'rai_project_review_inspect_evidence',
+        'rai_project_review_record_evidence_assessment',
+        'rai_project_review_preview_citation',
+        'rai_project_review_open',
+        'rai_project_review_next_batch',
+        'rai_project_review_record_assessment',
+        'rai_project_review_report',
+        'rai_project_review_export',
+      ].sort(),
+    );
     expect(
       h.tools.some(
         (tool) =>
@@ -181,7 +188,7 @@ it('runs the five hosted source-review tools over the real SDK without exposing 
       }),
     );
     expect(exported).toMatchObject({
-      schemaVersion: 'rai-owned-review-export@2',
+      schemaVersion: 'rai-owned-review-export@3',
       status: 'unreviewed-proposal',
     });
     expect(
@@ -223,7 +230,7 @@ it('serves complete warning pages from a warning-heavy source ZIP through the ho
     expect(
       h.tools.find((tool) => tool.name === 'rai_project_review_report')
         ?._meta?.['rai/surface'],
-    ).toBe('owned-source-review@2');
+    ).toBe('owned-source-review@3');
     expect(
       result<Page>(
         await h.client.callTool({
@@ -241,7 +248,7 @@ it('serves complete warning pages from a warning-heavy source ZIP through the ho
           arguments: { ...ref, section: 'warnings', offset, maxBytes: 6_000 },
         }),
       );
-      expect(page.schemaVersion).toBe('rai-owned-review-report@2');
+      expect(page.schemaVersion).toBe('rai-owned-review-report@3');
       expect(page.page.section).toBe('warnings');
       expect(page.page.total).toBe(opened.warnings.count);
       expect(page.warnings.sha256).toBe(opened.warnings.sha256);
@@ -270,7 +277,7 @@ it('serves complete warning pages from a warning-heavy source ZIP through the ho
         arguments: { ...ref, section: 'warnings', maxBytes: 6_000 },
       }),
     );
-    expect(exported.schemaVersion).toBe('rai-owned-review-export@2');
+    expect(exported.schemaVersion).toBe('rai-owned-review-export@3');
     expect(exported.warnings.sha256).toBe(opened.warnings.sha256);
     expect(exported.page.items).toEqual(
       warnings.slice(0, exported.page.items.length),

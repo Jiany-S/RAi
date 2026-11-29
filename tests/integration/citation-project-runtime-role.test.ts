@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -22,6 +23,7 @@ const requiredTables = [
   'citation_document_snapshots',
   'citation_import_operations',
   'citation_import_keys',
+  'citation_review_checkpoints',
 ] as const;
 const login = 'rai_intake_test_login';
 let container: StartedPostgreSqlContainer;
@@ -91,7 +93,7 @@ it('fails without CRUD grants, then runs identity/project intake under the restr
     runtime.checkRuntimeRole(requiredTables),
   ).resolves.toBeUndefined();
   await expect(
-    runtime.checkSchema(requiredTables, 12),
+    runtime.checkSchema(requiredTables, 13),
   ).resolves.toBeUndefined();
   const capability = await owner.pool.query<{ rolcanlogin: boolean }>(
     "select rolcanlogin from pg_roles where rolname='rai_web_runtime'",
@@ -233,6 +235,57 @@ it('retains the legacy guard against human-approval INSERT rights', async () => 
   } finally {
     await owner.pool.query(
       `REVOKE INSERT ON public.human_review_proofs FROM ${login}`,
+    );
+  }
+});
+
+it('runs the citation-only migration command and refuses mismatched applied SQL before changing schema', async () => {
+  const run = (arg: string) =>
+    spawnSync(
+      process.execPath,
+      ['--import', 'tsx', 'src/citation-projects/migrate.ts', arg],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 30000,
+        env: {
+          PATH: process.env.PATH ?? '',
+          ...(process.env.SystemRoot
+            ? { SystemRoot: process.env.SystemRoot }
+            : {}),
+          DATABASE_URL: container.getConnectionUri(),
+          RAI_RUNTIME_LOGIN: login,
+        },
+      },
+    );
+  const granted = run('--grant-runtime');
+  expect(granted.status, granted.stderr).toBe(0);
+  expect(granted.stdout).toContain('"status":"complete"');
+  const [first] = (
+    await owner.pool.query<{ id: number; hash: string }>(
+      'select id,hash from drizzle.__drizzle_migrations order by id limit 1',
+    )
+  ).rows;
+  await owner.pool.query(
+    'update drizzle.__drizzle_migrations set hash=$1 where id=$2',
+    ['0'.repeat(64), first!.id],
+  );
+  try {
+    const refused = run('--check-only');
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('"code":"MIGRATION_FAILED"');
+    expect(
+      (
+        await owner.pool.query(
+          'select count(*)::int as n from drizzle.__drizzle_migrations',
+        )
+      ).rows[0].n,
+    ).toBe(13);
+  } finally {
+    await owner.pool.query(
+      'update drizzle.__drizzle_migrations set hash=$1 where id=$2',
+      [first!.hash, first!.id],
     );
   }
 });

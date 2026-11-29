@@ -1,5 +1,10 @@
 # Owned citation-project intake
 
+Current extension: [hosted review v3](citation-review-hosted-journey.md) adds gap evidence, strict
+support proposals, previews, authenticated browser decisions and saved reports. Earlier paragraph-
+only v2 descriptions below are retained component history. Actual-account and native-file
+acceptance, whole-PDF review and #144's private/cited-source composition remain separate gates.
+
 This is the first implemented account/project slice of [the product plan](citation-review-product-plan.md).
 It persists selected PDF/source-ZIP uploads under an authenticated RAi account and prepares bounded,
 located text. Ready/partial source-ZIP snapshots can also start bounded, process-local paragraph

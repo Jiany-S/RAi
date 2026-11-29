@@ -26,7 +26,7 @@
     "demo:review": "tsx src/review-ui/main.ts --fixture",
     "projects:dev": "tsx --env-file=.env.citation-projects src/citation-projects/main.ts",
     "projects:start": "node dist/citation-projects/main.js",
-    "projects:migrate": "tsx --env-file=.env.citation-projects src/db/migrate.ts",
+    "projects:migrate": "tsx --env-file=.env.citation-projects src/citation-projects/migrate.ts",
     "eval:review:smoke": "tsx evals/runners/citation-review-smoke.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

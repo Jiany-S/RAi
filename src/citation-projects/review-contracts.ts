@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { projectIdSchema } from './contracts.js';
 import { paragraphAssessmentSchema } from '../references/audit/scan.js';
+import { anchoredSupportAnswerSchema } from '../references/support/quote-anchors.js';
+import {
+  evidenceInput,
+  evidenceAssessmentInput,
+  previewInput,
+  decisionInput,
+  ReviewTransportError,
+} from '../review-ui/contracts.js';
 
 export const ownedReviewOpenInput = z.strictObject({
   projectId: projectIdSchema,
@@ -33,9 +41,37 @@ export const ownedReviewAssessmentInput = ownedReviewRefInput.extend({
   }),
 });
 export const ownedReviewPageInput = ownedReviewRefInput.extend({
-  section: z.enum(['findings', 'warnings']).default('findings'),
+  section: z
+    .enum(['findings', 'warnings', 'evidence', 'previews', 'decisions'])
+    .default('findings'),
   offset: z.int().nonnegative().default(0),
-  maxBytes: z.int().min(2000).max(24000).default(12000),
+  maxBytes: z.int().min(2000).max(128000).default(12000),
+});
+export const ownedReviewEvidenceInput = evidenceInput
+  .omit({ sessionId: true })
+  .extend(ownedReviewRefInput.shape);
+export const ownedReviewEvidenceAssessmentInput = evidenceAssessmentInput
+  .omit({ sessionId: true })
+  .extend({
+    ...ownedReviewRefInput.shape,
+    assessment: z.strictObject({
+      attribution: z.strictObject({
+        host: z.string().trim().min(1).max(120),
+        model: z.string().trim().min(1).max(120),
+      }),
+      answer: anchoredSupportAnswerSchema,
+    }),
+  });
+export const ownedReviewPreviewInput = previewInput
+  .omit({ sessionId: true })
+  .extend(ownedReviewRefInput.shape);
+/** Browser-session route only. Never register as an MCP tool. */
+export const ownedReviewDecisionInput = decisionInput
+  .omit({ sessionId: true })
+  .extend(ownedReviewRefInput.shape);
+export const ownedReviewOperatorPageInput = ownedReviewRefInput.extend({
+  offset: z.int().nonnegative().default(0),
+  maxBytes: z.int().min(4000).max(128000).default(64000),
 });
 export const ownedReviewErrorCodes = [
   'INVALID_INPUT',
@@ -49,11 +85,54 @@ export const ownedReviewErrorCodes = [
   'SOURCE_REVIEW_UNAVAILABLE',
   'SOURCE_ROOT_MISMATCH',
   'REVIEW_PAGE_TOO_SMALL',
+  'REVIEW_CAPABILITY_UNAVAILABLE',
+  'REVIEW_EVIDENCE_TOO_LARGE',
+  'REVIEW_STORAGE_UNAVAILABLE',
+  'REVIEW_STORAGE_LIMIT',
+  'REVIEW_QUOTE_NOT_UNIQUE',
 ] as const;
 export class OwnedReviewError extends Error {
   constructor(readonly code: (typeof ownedReviewErrorCodes)[number]) {
     super(code);
   }
+}
+const coreCodes = new Set([
+  'invalid-limits',
+  'batch-too-small',
+  'invalid-assessment',
+  'assessment-too-large',
+  'stale-revision',
+  'unknown-batch',
+  'replayed-batch',
+  'paragraph-mismatch',
+  'unbound-claim',
+  'duplicate-finding',
+  'INVALID_INPUT',
+  'CLAIM_NOT_FOUND',
+  'EVIDENCE_NOT_FOUND',
+  'EVIDENCE_NOT_CONFIGURED',
+  'SESSION_BUSY',
+  'EVIDENCE_LIMIT',
+  'INVALID_EVIDENCE',
+  'EVIDENCE_ID_CONFLICT',
+  'EVIDENCE_ALREADY_REVIEWED',
+  'TEMPLATE_NOT_CONFIGURED',
+  'PREVIOUSLY_REJECTED',
+  'PREVIEW_LIMIT',
+  'STALE_REVISION',
+  'STALE_PROPOSAL',
+  'DECISION_LIMIT',
+  'DECISION_ALREADY_RECORDED',
+  'PREVIEW_NOT_FOUND',
+  'CLAIM_ALREADY_ACCEPTED',
+  'EDIT_CONFLICT',
+]);
+export function safeOwnedReviewError(error: unknown): string {
+  return error instanceof OwnedReviewError
+    ? error.code
+    : error instanceof ReviewTransportError && coreCodes.has(error.code)
+      ? error.code
+      : 'OWNED_REVIEW_UNAVAILABLE';
 }
 export function parseOwnedReview<T>(schema: z.ZodType<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
