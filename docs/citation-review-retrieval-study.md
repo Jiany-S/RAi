@@ -115,6 +115,15 @@ originals in first-citation order. Resolve identity/version explicitly, skipping
 work only under a logged, predeclared rule until eight are obtained. Require at least four.
 Keep unavailable/ambiguous records visible with their reason; do not invent missing text.
 
+Before target preparation, clarify the access basis: an original manuscript selected for
+modified study copies still needs the verified redistribution license above. Cited sources
+may also be publicly downloadable copies selected for private study under the user's research
+request. Record those as operator-selected with the actual access/version/license observations
+and selectionMethod frozen-programmatic-private-study; do not assert an open license or physical
+human selection. Retain earlier license-unconfirmed checks. No paywall/login bypass or observed
+processing prohibition is overridden, and raw third-party source text stays outside Git/public
+redistribution. An unavailable source remains unavailable.
+
 Add four non-bibliography works by fixed BM25 title/abstract retrieval from a separately pinned
 public metadata pool, using only the draft title and author keywords; break ties by canonical
 work ID. Exclude reserved held-out manuscript families and other study target manuscripts from
