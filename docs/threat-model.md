@@ -21,6 +21,11 @@ the owned source-review bridge adds separate binding checks below. Actual ChatGP
 
 OpenRouter keys stay outside tracked files and outside the plugin host path. Pin provider/model
 and privacy settings, bound requests, sanitize errors, and retain unknown-charge reservations.
+The API runner and adapter cap complete encoded requests at 64,000 bytes before reservation or
+dispatch against a fixed 100,000-input-token allowance. The framing margin assumes at most one
+token per encoded request byte; it is not universal upstream billing assurance. Reconcile actual
+charges and block unknown costs. Bounded report pages must advance or stop explicitly when an
+exact item cannot fit; deferred lists stay visibly unshown, with full results retained server-side.
 The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
 
@@ -88,6 +93,13 @@ the read-only tool grants no citation support, coverage or approval. Unavailable
 Production readiness checks all required table privileges as well as the existing excess-right
 guard. The deployment grant script adds only named identity/intake grants and preserves existing
 grants; it creates no login, password, provider access, queue access or approval capability.
+
+The artifact scorer validates complete case-file/hash bindings before its matched-settings gate.
+Recorded model/provider, code/runtime/tool-view, source and budget pins are artifact provenance,
+not independent proof of actual execution or human approval. Missing or invalid pins exclude a
+family from paired estimates without dropping any condition outcomes. Prices and ceilings contain
+no credentials; the gate compares planned settings and does not certify equal external ledger
+headroom. See the [pairing contract](citation-review-capacity.md#scoring-runs).
 
 ## Earlier platform analysis
 

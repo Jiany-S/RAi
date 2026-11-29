@@ -47,7 +47,12 @@
     "demo:workflows": "node --env-file=.env scripts/demo-workflows.mjs",
     "demo:rehearsal": "node scripts/rehearse-workflows.mjs",
     "drafts:review": "tsx --env-file=.env src/cli/review-draft.ts",
-    "verify": "node scripts/validate.mjs"
+    "verify": "node scripts/validate.mjs",
+    "eval:review:api": "tsx evals/runners/citation-review-api.ts",
+    "eval:review:offline-pair": "tsx evals/runners/citation-review-offline-pair.ts",
+    "eval:review:capacity": "tsx evals/runners/citation-review-capacity.ts",
+    "eval:review:score": "tsx evals/runners/citation-review-score-runs.ts",
+    "eval:review:sources": "tsx evals/runners/citation-review-sources.ts"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1149.0",

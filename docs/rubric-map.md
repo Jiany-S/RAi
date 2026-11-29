@@ -56,6 +56,18 @@ Eleven stored-text tests cover exact bounded slices, Unicode/cursor progress and
 access. Four restricted-login PostgreSQL regressions cover runtime grants, real intake operations
 and refusal when one privilege is missing. These checks add engineering evidence only.
 
+Issue #159 adds offline admission/progress evidence: complete encoded requests at 64,000 bytes are
+accepted and 64,001 bytes are rejected before ledger reservation/transport; escaped Unicode and
+the 120 KB probe are covered. Exact oversized findings stop the real controller in both modes,
+while views preserve server text and report deferred lists explicitly (`citation-review-views@2`).
+These regressions support reliability and reproducibility, not model quality or live billing claims.
+
+PR #164's matched-run follow-up records validated pricing/per-case ceilings and excludes families
+with unequal recorded settings or case/attempt inventories from paired estimates. Offline actual
+runner tests reproduce the 6,000/5,000 observation-budget mismatch while retaining all condition
+denominators; matched controls still pair. Missing historical pins remain explicitly unpaired.
+This supports fair-comparison plumbing and failure analysis; it is not a semantic quality result.
+
 Multi-citation proposal regressions cover empty/existing bibliographies, deterministic append order,
 identical-key deduplication, conflicting-key/overlap rejection, and apply/re-review invalidation in
 `tests/unit/citation-review-appends.test.ts`. These are synthetic engineering checks, not citation-quality evidence.

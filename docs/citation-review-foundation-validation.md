@@ -72,6 +72,9 @@ This fixture leaves only **28 bytes** at the controller cap. It does not establi
 capacity: larger metadata, multiple findings, and accumulated evidence can exceed it. Jad's #145
 requires representative offline whole-paper checks and typed context views/pagination where
 needed before scaling paid runs. Do not silently truncate evidence or treat partial runs as complete.
+Follow-up: the #145 controller views and offline whole-paper measurements are recorded in
+[citation-review-capacity.md](citation-review-capacity.md); the byte figures above describe the
+#142 controller.
 
 ## Source-access observations
 

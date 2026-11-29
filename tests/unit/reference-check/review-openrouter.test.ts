@@ -2,7 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createOpenRouterModel } from '../../../src/models/openrouter.js';
+import {
+  createOpenRouterModel,
+  OPENROUTER_MAX_BODY_BYTES,
+} from '../../../src/models/openrouter.js';
 import { createProjectSpendLedger } from '../../../src/models/project-spend.js';
 
 const directories: string[] = [];
@@ -36,6 +39,79 @@ const input = {
   messages: [{ role: 'user', content: 'Synthetic text' }],
   maxOutputTokens: 100,
 } as const;
+
+it.each(['plain', 'é😀\\\n"'])(
+  'bounds the complete encoded %s request before reserving or dispatching',
+  async (prefix) => {
+    const { spend } = await ledger();
+    const reserve = vi.fn((usd: number) => spend.reserve(usd));
+    const bodies: string[] = [];
+    const transport = vi.fn<typeof fetch>(async (_url, request) => {
+      bodies.push(String(request?.body));
+      return Response.json({
+        model: selection.model,
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: { role: 'assistant', content: 'Fixture' },
+          },
+        ],
+        usage: {
+          prompt_tokens: 10,
+          completion_tokens: 1,
+          total_tokens: 11,
+          cost: 0.000012,
+        },
+      });
+    });
+    const adapter = createOpenRouterModel({
+      configuration: {
+        models: { small: selection, mid: selection, flagship: selection },
+      },
+      apiKey: 'FAKE',
+      ledger: { ...spend, reserve },
+      fetch: transport,
+      maxBodyBytes: OPENROUTER_MAX_BODY_BYTES,
+    });
+    const request = (content: string) => ({
+      ...input,
+      messages: [{ role: 'user' as const, content }],
+    });
+    expect((await adapter.complete(request(prefix))).status).toBe('completed');
+    const padding = OPENROUTER_MAX_BODY_BYTES - Buffer.byteLength(bodies[0]!);
+    const boundary = prefix + 'x'.repeat(padding);
+    expect((await adapter.complete(request(boundary))).status).toBe(
+      'completed',
+    );
+    expect(Buffer.byteLength(bodies[1]!)).toBe(64_000);
+    expect(await adapter.complete(request(boundary + 'x'))).toEqual({
+      status: 'unavailable',
+      reason: 'invalid-input',
+    });
+    expect(await adapter.complete(request('?'.repeat(120_000)))).toEqual({
+      status: 'unavailable',
+      reason: 'invalid-input',
+    });
+    expect(reserve).toHaveBeenCalledTimes(2);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(await spend.snapshot()).toMatchObject({
+      blocked: false,
+      spentUsd: 0.000024,
+    });
+    expect((await spend.snapshot()).entries).toHaveLength(2);
+    expect(() =>
+      createOpenRouterModel({
+        configuration: {
+          models: { small: selection, mid: selection, flagship: selection },
+        },
+        apiKey: 'FAKE',
+        ledger: spend,
+        fetch: transport,
+        maxBodyBytes: 64_001,
+      }),
+    ).toThrow('INVALID_OPENROUTER_CONFIGURATION');
+  },
+);
 
 it('fails closed on unknown dispatched cost after reopening the ledger', async () => {
   const { options, spend } = await ledger();

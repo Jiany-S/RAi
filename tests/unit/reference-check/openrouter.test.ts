@@ -252,6 +252,36 @@ describe('bounded OpenRouter adapter (fake transport only)', () => {
     expect((await ledger.snapshot()).entries).toHaveLength(0);
   });
 
+  it('bounds the encoded body by an explicit, validated maxBodyBytes', async () => {
+    const { ledger } = await storage();
+    const transport = vi.fn<typeof fetch>(async () => response());
+    const create = (maxBodyBytes: number) =>
+      createOpenRouterModel({
+        configuration,
+        apiKey: 'FAKE_KEY_SENTINEL',
+        ledger,
+        fetch: transport,
+        maxBodyBytes,
+      });
+    for (const invalid of [3_999, 128_001, 40_000.5])
+      expect(() => create(invalid)).toThrow('INVALID_OPENROUTER_CONFIGURATION');
+    const large = { ...input, system: 'x'.repeat(40_000) };
+    expect(await model(ledger, transport).complete(large)).toMatchObject({
+      reason: 'invalid-input',
+    });
+    expect(await create(39_000).complete(large)).toMatchObject({
+      reason: 'invalid-input',
+    });
+    expect(transport).not.toHaveBeenCalled();
+    expect(await create(48_000).complete(large)).toMatchObject({
+      status: 'completed',
+    });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(
+      Buffer.byteLength(String(transport.mock.calls[0]![1]?.body)),
+    ).toBeLessThanOrEqual(48_000);
+  });
+
   it('releases a reservation on cancellation known to precede dispatch', async () => {
     const { ledger } = await storage();
     const controller = new AbortController();

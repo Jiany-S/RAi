@@ -3,6 +3,9 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CompletionResult, ModelAdapter, ModelTier } from './contracts.js';
 import type { ProjectSpendLedger } from './project-spend.js';
 
+export const OPENROUTER_INPUT_TOKEN_CEILING = 100_000;
+export const OPENROUTER_MAX_BODY_BYTES = 64_000;
+
 const count = z.number().int().nonnegative().safe();
 const selectionSchema = z.strictObject({
   // Disallow auto routers, presets and dynamic model-variant routing.
@@ -15,7 +18,7 @@ const selectionSchema = z.strictObject({
   inputUsdPerMillionTokens: z.number().finite().positive().max(1000),
   outputUsdPerMillionTokens: z.number().finite().positive().max(1000),
   // Reserve a whole short-context allowance, never a token heuristic/cache hit.
-  inputTokenCeiling: z.literal(100_000),
+  inputTokenCeiling: z.literal(OPENROUTER_INPUT_TOKEN_CEILING),
 });
 export type OpenRouterModelSelection = z.infer<typeof selectionSchema>;
 export interface OpenRouterConfiguration {
@@ -30,12 +33,12 @@ const configurationSchema = z.strictObject({
 });
 const requestSchema = z.object({
   tier: z.enum(['small', 'mid', 'flagship']),
-  system: z.string().max(32_000),
+  system: z.string().max(OPENROUTER_MAX_BODY_BYTES),
   messages: z
     .array(
       z.strictObject({
         role: z.enum(['user', 'assistant']),
-        content: z.string().max(32_000),
+        content: z.string().max(OPENROUTER_MAX_BODY_BYTES),
       }),
     )
     .min(1)
@@ -134,6 +137,11 @@ async function readJson(
  * Prices are routing ceilings, not a guarantee against upstream billing changes.
  * completion_tokens includes billed reasoning tokens per OpenRouter accounting.
  * Cost comes from usage.cost; no guessed actual cost, cache discount or free retry.
+ * maxBodyBytes bounds the encoded request (default 32,000). Raising it is an
+ * explicit per-call cost choice; the reservation still uses the full token ceiling.
+ * The hard 64,000-byte ceiling leaves 36,000 tokens for provider framing under
+ * a conservative one-token-per-byte assumption. This is an admission policy,
+ * not a universal tokenizer or upstream billing guarantee.
  */
 export function createOpenRouterModel(options: {
   configuration: OpenRouterConfiguration;
@@ -141,10 +149,15 @@ export function createOpenRouterModel(options: {
   ledger: ProjectSpendLedger;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  maxBodyBytes?: number;
 }): ModelAdapter {
   const configuration = configurationSchema.safeParse(options.configuration);
   const timeoutMs = options.timeoutMs ?? 60_000;
+  const maxBodyBytes = options.maxBodyBytes ?? 32_000;
   if (
+    !Number.isInteger(maxBodyBytes) ||
+    maxBodyBytes < 4_000 ||
+    maxBodyBytes > OPENROUTER_MAX_BODY_BYTES ||
     !configuration.success ||
     typeof options.apiKey !== 'string' ||
     !/^[\x21-\x7e]{1,512}$/.test(options.apiKey) ||
@@ -203,7 +216,8 @@ export function createOpenRouterModel(options: {
       } catch {
         return failure('invalid-input');
       }
-      if (Buffer.byteLength(body) > 32_000) return failure('invalid-input');
+      if (Buffer.byteLength(body) > maxBodyBytes)
+        return failure('invalid-input');
       const reservationUsd =
         (selected.inputTokenCeiling * selected.inputUsdPerMillionTokens +
           input.maxOutputTokens * selected.outputUsdPerMillionTokens) /

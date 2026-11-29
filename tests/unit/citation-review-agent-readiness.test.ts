@@ -249,11 +249,11 @@ it('packs the actual skill, references and eight MCP schemas through a 1KB evide
     } else if (index === 3) {
       const source = z
         .object({
-          candidates: z.array(
+          complete: z.array(
             z.object({ id: z.string(), inspectedText: z.string() }),
           ),
         })
-        .parse(latest).candidates[0]!;
+        .parse(latest).complete[0]!;
       if (!data.activeClaim) throw new Error('ACTIVE_CLAIM_MISSING');
       const current = data.activeClaim,
         start = source.inspectedText.indexOf(current.claim);
@@ -396,38 +396,47 @@ it('packs the actual skill, references and eight MCP schemas through a 1KB evide
   }));
   expect(
     contexts.every(
-      (data) => JSON.stringify(data.tools) === JSON.stringify(schemas),
+      (data) =>
+        JSON.stringify(data.tools.slice(0, 8)) === JSON.stringify(schemas) &&
+        data.tools[8]?.name === 'rai_view_page' &&
+        data.tools.length === 9,
     ),
   ).toBe(true);
   const support = contexts[3]!,
     source = z
-      .object({ candidates: z.array(z.object({ inspectedText: z.string() })) })
-      .parse(support.recent.at(-1)!.result).candidates[0]!;
+      .object({ complete: z.array(z.object({ inspectedText: z.string() })) })
+      .parse(support.recent.at(-1)!.result).complete[0]!;
   expect(support.activeClaim).toMatchObject({
     claim,
     revision: support.revision,
     file: 'main.tex',
   });
   expect(source.inspectedText).toBe(abstract);
+  // The export view carries hashes, never the draft or proposed sources; the
+  // complete export stays with the controller and server.
   const afterExport = contexts[7]!;
-  expect(afterExport.recent).toHaveLength(1);
-  const finalEvidence = z
+  const exportedView = z
     .object({
-      report: z.object({
-        findings: z.array(
-          z.object({
-            gap: z.object({ claim: z.string(), revision: z.string() }),
-          }),
-        ),
-        evidence: z.array(z.object({ inspectedText: z.string() })),
-      }),
+      view: z.literal('export'),
+      files: z.array(
+        z.object({
+          file: z.string(),
+          draftSha256: z.string(),
+          changed: z.boolean(),
+        }),
+      ),
     })
-    .parse(afterExport.recent[0]!.result);
-  expect(finalEvidence.report.findings[0]!.gap).toMatchObject({
-    claim,
-    revision: afterExport.revision,
-  });
-  expect(finalEvidence.report.evidence[0]!.inspectedText).toBe(abstract);
+    .parse(afterExport.recent.at(-1)!.result);
+  expect(exportedView.files.map((file) => file.file)).toEqual([
+    'main.tex',
+    'refs.bib',
+  ]);
+  expect(JSON.stringify(exportedView)).not.toContain(claim);
+  expect(result.report?.evidence).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ inspectedText: abstract }),
+    ]),
+  );
   expect(requests.every((request) => request.system.endsWith(text))).toBe(true);
   expect(
     requests.every(
@@ -547,11 +556,11 @@ it('keeps the exact server-derived claim with full evidence after evicting its o
       } else if (index === 3) {
         const source = z
           .object({
-            candidates: z.array(
+            complete: z.array(
               z.object({ id: z.string(), inspectedText: z.string() }),
             ),
           })
-          .parse(latest).candidates[0]!;
+          .parse(latest).complete[0]!;
         if (!data.activeClaim) throw new Error('ACTIVE_CLAIM_MISSING');
         const active = data.activeClaim,
           start = source.inspectedText.indexOf(active.claim);
@@ -592,7 +601,7 @@ it('keeps the exact server-derived claim with full evidence after evicting its o
       version: instruction.version,
       text: instruction.text,
     },
-    limits: { maxContextBytes: 23_000 },
+    limits: { maxContextBytes: 23_000, maxObservationBytes: 3_700 },
   });
   expect(result).toMatchObject({
     status: 'finished',
@@ -600,6 +609,7 @@ it('keeps the exact server-derived claim with full evidence after evicting its o
     finalReportRead: true,
   });
   const judge = contexts[3]!;
+  // The older report view is evicted to keep the exact claim and evidence.
   expect(judge.recent.map((entry) => entry.tool)).toEqual([
     'rai_review_inspect_evidence',
   ]);
@@ -622,8 +632,8 @@ it('keeps the exact server-derived claim with full evidence after evicting its o
   expect(judge.activeClaim).toEqual(before);
   expect(
     z
-      .object({ candidates: z.array(z.object({ inspectedText: z.string() })) })
-      .parse(judge.recent[0]!.result).candidates[0]!.inspectedText,
+      .object({ complete: z.array(z.object({ inspectedText: z.string() })) })
+      .parse(judge.recent[0]!.result).complete[0]!.inspectedText,
   ).toBe(abstract);
   expect(result.report?.evidence).toEqual(
     expect.arrayContaining([
@@ -635,7 +645,8 @@ it('keeps the exact server-derived claim with full evidence after evicting its o
   );
 });
 
-it('keeps an explicit context limit when the latest complete evidence and exact active claim cannot fit', async () => {
+it('lists evidence too large for the observation budget without showing a cut copy, and refuses to assess unseen text', async () => {
+  let unshown = '';
   const abstract = claim + ' ' + 'Oversized inspected source. '.repeat(180),
     { tools } = await setup(abstract),
     instruction = await bundle(),
@@ -683,7 +694,7 @@ it('keeps an explicit context limit when the latest complete evidence and exact 
             })),
           },
         });
-      } else {
+      } else if (index === 2) {
         const report = z
           .object({
             findings: z.array(z.object({ gap: z.object({ id: z.string() }) })),
@@ -694,6 +705,49 @@ it('keeps an explicit context limit when the latest complete evidence and exact 
           claimId: report.findings[0]!.gap.id,
           input: {},
         });
+      } else if (index === 3) {
+        // The candidate is listed by size and hash only; try to assess it anyway.
+        const listed = z
+          .object({
+            view: z.literal('evidence-candidates'),
+            complete: z.array(z.unknown()).length(0),
+            notShownInFull: z.array(z.string()).length(1),
+            candidates: z.array(
+              z.object({ id: z.string(), inspectedBytes: z.number() }),
+            ),
+          })
+          .parse(latest);
+        unshown = listed.candidates[0]!.id;
+        next = action('rai_review_record_evidence_assessment', {
+          ...ref,
+          claimId: data.activeClaim!.id,
+          evidenceId: unshown,
+          assessment: {
+            attribution: { host: 'offline', model: 'scripted' },
+            answer: {
+              label: 'supported',
+              explanation: 'Must be refused: text was never shown.',
+              sentenceQuotes: [{ start: 0, end: 9, text: claim.slice(0, 9) }],
+              abstractQuotes: [{ start: 0, end: 9, text: claim.slice(0, 9) }],
+            },
+          },
+        });
+      } else if (index === 4) {
+        expect(latest).toMatchObject({
+          view: 'controller-error',
+          code: 'EVIDENCE_NOT_SHOWN',
+        });
+        next = action('rai_view_page', {
+          sessionId: ref.sessionId,
+          view: 'evidence-item',
+          evidenceId: unshown,
+        });
+      } else {
+        expect(latest).toMatchObject({
+          view: 'controller-error',
+          code: 'VIEW_TOO_LARGE',
+        });
+        next = action();
       }
       return {
         status: 'completed',
@@ -711,11 +765,20 @@ it('keeps an explicit context limit when the latest complete evidence and exact 
     instruction: { mode: 'rai', version: instruction.version, text },
   });
   expect(result).toMatchObject({
-    status: 'stopped',
-    reason: 'context-limit',
-    modelSteps: 3,
+    status: 'finished',
+    reason: 'finished',
+    modelSteps: 6,
+    viewCalls: 1,
+    controllerErrors: 2,
     finalReportRead: true,
   });
+  expect(result.evidenceTooLargeForContext).toHaveLength(1);
+  // No model-visible observation ever carried a shortened copy of the source.
+  expect(
+    contexts.some((data) =>
+      JSON.stringify(data.recent).includes('Oversized inspected source.'),
+    ),
+  ).toBe(false);
   expect(result.report?.evidence).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -731,9 +794,121 @@ it('keeps an explicit context limit when the latest complete evidence and exact 
         ([input]) => input.name === 'rai_review_record_evidence_assessment',
       ),
   ).toBe(false);
-  expect(contexts).toHaveLength(3);
+  expect(contexts).toHaveLength(6);
   expect(JSON.stringify(result.trace)).not.toContain(claim);
   expect(JSON.stringify(result.trace)).not.toContain(
     'Oversized inspected source.',
   );
+});
+
+it('serves a complete evidence item, with its exact inspected text, from the controller view', async () => {
+  const abstract = claim + ' ' + 'Item view context. '.repeat(40).slice(0, 700);
+  const { tools } = await setup(abstract),
+    instruction = await bundle(),
+    contexts: z.infer<typeof contextSchema>[] = [];
+  let evidenceId = '';
+  const model: ModelAdapter = {
+    async complete(request) {
+      const data = contextSchema.parse(
+          JSON.parse(request.messages[0]!.content),
+        ),
+        index = contexts.length;
+      contexts.push(data);
+      const ref = { sessionId: data.sessionId, revision: data.revision },
+        latest = data.recent.at(-1)!.result;
+      let next: ReturnType<typeof action>;
+      if (index === 0) next = action('rai_review_next_batch', ref);
+      else if (index === 1) {
+        const batch = z
+          .object({
+            id: z.string(),
+            paragraphs: z.array(z.object({ id: z.string(), text: z.string() })),
+          })
+          .parse(latest);
+        next = action('rai_review_record_assessment', {
+          ...ref,
+          assessment: {
+            batchId: batch.id,
+            revision: ref.revision,
+            attribution: { host: 'offline', model: 'scripted' },
+            paragraphs: batch.paragraphs.map((paragraph) => ({
+              paragraphId: paragraph.id,
+              findings: [
+                {
+                  claim,
+                  kind: 'uncited-claim',
+                  reason: 'Synthetic fixture.',
+                  ambiguous: false,
+                },
+              ],
+            })),
+          },
+        });
+      } else if (index === 2) {
+        const report = z
+          .object({
+            findings: z.array(z.object({ gap: z.object({ id: z.string() }) })),
+          })
+          .parse(latest);
+        next = action('rai_review_inspect_evidence', {
+          ...ref,
+          claimId: report.findings[0]!.gap.id,
+          input: {},
+        });
+      } else if (index === 3) {
+        evidenceId = z
+          .object({ complete: z.array(z.object({ id: z.string() })) })
+          .parse(latest).complete[0]!.id;
+        next = action('rai_view_page', {
+          sessionId: ref.sessionId,
+          view: 'evidence-item',
+          evidenceId,
+        });
+      } else next = action();
+      return {
+        status: 'completed',
+        model: 'scripted-no-inference',
+        text: JSON.stringify(next),
+        usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
+        usd: 0,
+      };
+    },
+  };
+  const result = await runCitationReviewAgent({
+    draft,
+    tools,
+    model,
+    instruction: {
+      mode: 'rai',
+      version: instruction.version,
+      text: instruction.text,
+    },
+  });
+  expect(result).toMatchObject({
+    status: 'finished',
+    viewCalls: 1,
+    controllerErrors: 0,
+  });
+  const item = z
+    .object({
+      view: z.literal('evidence-item'),
+      item: z.object({
+        id: z.string(),
+        identity: z.string(),
+        inspectedText: z.string(),
+        passage: z.object({
+          start: z.number(),
+          end: z.number(),
+          textIsInspectedTextSlice: z.literal(true),
+        }),
+      }),
+    })
+    .parse(contexts[4]!.recent.at(-1)!.result).item;
+  expect(item).toMatchObject({
+    id: evidenceId,
+    identity: 'verified',
+    inspectedText: abstract,
+  });
+  expect(abstract.slice(item.passage.start, item.passage.end)).toBe(abstract);
+  expect(contexts[4]!.activeClaim).toMatchObject({ claim });
 });
