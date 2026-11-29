@@ -255,11 +255,14 @@ export function createCitedVerification(
     throw new Error('INVALID_REVIEW_ID');
   const draft = structuredClone(initial);
   const revision = draftRevision(draft);
-  const { passages, receipts, workCounts } = selectPassages(
-    options.selectedText ?? [],
-    options.reviewId,
-    revision,
-  );
+  const {
+    passages,
+    receipts,
+    workCounts: initialWorkCounts,
+  } = selectPassages(options.selectedText ?? [], options.reviewId, revision);
+  // Constructor-authorized selections preserve the pure queue's default behavior.
+  // Retrieval admissions require their explicit selection ID on each inspection.
+  const initialPassages = [...passages.values()];
   let selectedBytes = (options.selectedText ?? []).reduce(
     (total, unit) => total + Buffer.byteLength(unit.text, 'utf8'),
     0,
@@ -341,7 +344,7 @@ export function createCitedVerification(
       claim,
       {
         resolution: options.resolution,
-        passages: selected ? [selected] : [...passages.values()],
+        passages: selected ? [selected] : initialPassages,
       },
       signal,
     );
@@ -356,7 +359,7 @@ export function createCitedVerification(
     if (
       !selectionId &&
       provenance &&
-      (workCounts.get(provenance.work) ?? 0) > 1
+      (initialWorkCounts.get(provenance.work) ?? 0) > 1
     )
       return fail('source-selection-required');
     return {
@@ -394,7 +397,6 @@ export function createCitedVerification(
           receipt.selectionId,
           added.passages.get(receipt.selectionId)!,
         );
-        workCounts.set(receipt.work, (workCounts.get(receipt.work) ?? 0) + 1);
       }
       selectedBytes += bytes;
       return [...added.receipts.values()].map((receipt) => ({ ...receipt }));

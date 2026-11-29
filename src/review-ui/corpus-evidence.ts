@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   assessSourceEvidence,
   prepareSourceEvidence,
+  sourceCandidateKey,
   workIdentifiers,
 } from '../references/audit/evidence.js';
 import type {
@@ -68,16 +69,25 @@ export function createCorpusEvidencePort(options: {
           byWork.set(window.work, window);
       }
       const unique = [...byWork.values()];
+      const seenCandidates = new Set<string>();
+      const preferred = unique
+        .flatMap((window) =>
+          options.candidates.filter((item) =>
+            workIdentifiers(item.reference).includes(window.work),
+          ),
+        )
+        .filter((candidate) => {
+          const key = sourceCandidateKey(candidate);
+          if (seenCandidates.has(key)) return false;
+          seenCandidates.add(key);
+          return true;
+        });
       const result = await prepareSourceEvidence(
         draft,
         gap,
         {
           resolution: options.resolution,
-          preferred: unique.flatMap((window) =>
-            options.candidates.filter((item) =>
-              workIdentifiers(item.reference).includes(window.work),
-            ),
-          ),
+          preferred,
           passages: unique
             .filter((window) => window.kind === 'source-text')
             .map(passageFromSourceWindow),

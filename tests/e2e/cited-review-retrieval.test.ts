@@ -69,15 +69,19 @@ const span = (text: string, needle: string) => {
 const resultOf = <T>(value: Awaited<ReturnType<Client['callTool']>>) =>
   (value.structuredContent as { result: T }).result;
 const signal = () => new AbortController().signal;
-function fixture(beforeLookup: () => Promise<void> = async () => {}) {
+function fixture(
+  beforeLookup: () => Promise<void> = async () => {},
+  otherRecords: readonly ResolvedRecord[] = [],
+) {
   const cache = new Map<string, Observation>();
   const queries: string[] = [];
   const resolver: ReferenceResolver = {
     async lookupById({ doi }) {
       await beforeLookup();
       queries.push(doi ?? '');
-      return doi === record.doi
-        ? { status: 'found', records: [record] }
+      const found = [record, ...otherRecords].find((item) => item.doi === doi);
+      return found
+        ? { status: 'found', records: [found] }
         : { status: 'not-found' };
     },
     async lookupByEntry() {
@@ -275,7 +279,13 @@ it('uses real MCP tools to recover tail evidence and separately assess two cited
 });
 
 it('prioritizes retrieved candidates before unrelated bibliography entries consume the gap budget', async () => {
-  const f = fixture();
+  const otherRecord = {
+    ...record,
+    doi: '10.1234/second',
+    title: 'Second latency study',
+    url: 'https://doi.org/10.1234/second',
+  };
+  const f = fixture(async () => {}, [otherRecord]);
   const claim = lower + '.';
   const input = {
     sources: {
@@ -306,10 +316,23 @@ it('prioritizes retrieved candidates before unrelated bibliography entries consu
     citationKeys: [],
     contextHash: fingerprint(claim),
   };
+  const corpus = createSourceCorpus([
+    source,
+    { ...source, sourceId: 'second-source', work: 'doi:10.1234/second' },
+  ]);
+  const rankedWork = corpus.search({ query: 'latency fell', maxResults: 5 })
+    .hits[0]!.work;
+  const rankedRecords =
+    rankedWork === source.work ? [record, otherRecord] : [otherRecord, record];
   const port = createCorpusEvidencePort({
-    corpus: createSourceCorpus([source]),
+    corpus,
     resolution: f.resolution,
-    candidates: [candidateFromRecord(record)],
+    candidates: [
+      ...Array.from({ length: 5 }, () =>
+        candidateFromRecord(rankedRecords[0]!),
+      ),
+      candidateFromRecord(rankedRecords[1]!),
+    ],
   });
   const prepared = await port.prepare(
     input,
@@ -317,7 +340,7 @@ it('prioritizes retrieved candidates before unrelated bibliography entries consu
     { searchTerms: 'latency fell' },
     signal(),
   );
-  expect(f.queries[0]).toBe('10.1234/latency');
+  expect(f.queries.slice(0, 2)).toEqual(rankedRecords.map((item) => item.doi));
   expect(prepared.candidates[0]).toMatchObject({
     identity: 'verified',
     support: 'not-assessed',
@@ -326,6 +349,81 @@ it('prioritizes retrieved candidates before unrelated bibliography entries consu
   expect(prepared.candidates[0]!.inspectedText).toContain(sourceResult);
   expect(prepared.limitations).toContain('source-corpus-only');
   expect(f.queries.length).toBeLessThanOrEqual(5);
+});
+
+it('requires an explicit retrieved selection even after a matching source read', async () => {
+  const f = fixture();
+  const server = createCitationReviewServer(f.sessions);
+  registerCitedReviewTools(server, f.sources);
+  const client = new Client({ name: 'explicit-window-fixture', version: '1' });
+  const [left, right] = InMemoryTransport.createLinkedPair();
+  try {
+    await server.connect(right);
+    await client.connect(left);
+    const opened = resultOf<Ref>(
+      await client.callTool({ name: 'rai_review_open', arguments: { draft } }),
+    );
+    const handle = { sessionId: opened.sessionId, revision: opened.revision };
+    const row = resultOf<Context>(
+      await client.callTool({
+        name: 'rai_review_cited_context',
+        arguments: handle,
+      }),
+    ).occurrences[0]!;
+    const found = resultOf<Search>(
+      await client.callTool({
+        name: 'rai_review_source_text',
+        arguments: {
+          ...handle,
+          request: {
+            operation: 'search',
+            query: 'latency fell',
+            maxResults: 1,
+          },
+        },
+      }),
+    );
+    const request = {
+      operation: 'inspect',
+      occurrenceId: row.id,
+      claim: { text: lower },
+    };
+    const omitted = resultOf<Inspection>(
+      await client.callTool({
+        name: 'rai_review_inspect_cited',
+        arguments: { ...handle, request },
+      }),
+    );
+    expect(omitted).toMatchObject({
+      ok: true,
+      value: {
+        evidence: { scope: 'abstract-only', inspectedText: record.abstract },
+        provenance: null,
+      },
+    });
+    expect(omitted.value.evidence.inspectedText).not.toContain(sourceResult);
+    const selected = resultOf<Inspection>(
+      await client.callTool({
+        name: 'rai_review_inspect_cited',
+        arguments: {
+          ...handle,
+          request: { ...request, selectionId: found.hits[0]!.selectionId },
+        },
+      }),
+    );
+    expect(selected).toMatchObject({
+      ok: true,
+      value: {
+        evidence: { scope: 'full-text-passage' },
+        provenance: { selectionId: found.hits[0]!.selectionId },
+      },
+    });
+    expect(selected.value.evidence.inspectedText).toContain(sourceResult);
+    expect(selected.value.claim.id).not.toBe(omitted.value.claim.id);
+  } finally {
+    await client.close();
+    await server.close();
+  }
 });
 
 it('invalidates old selections across edits and a same-hash revert', async () => {
