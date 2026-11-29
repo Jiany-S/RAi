@@ -170,6 +170,11 @@ Each run has **at most 10 assistant/model responses and 60 dispatched local MCP 
 initial listing/opening, status checks and final export. These are ceilings, not targets. A has
 zero RAi calls; its product-internal file operations remain unknown. Record requested, denied and
 dispatched actions separately. No implicit retries, repair prompts or extra critic passes.
+Freeze a common 60-minute wall ceiling for all arms, including operator delivery overhead; it is
+not model latency. The relay must explicitly use deadline-ms 3600000, rather than its ordinary
+20-minute development default. Pin both resolved settings in the run manifest. All arms use the
+same explicitly operator-selected generic LaTeX cite preview template, study-latex-cite@1, with
+authors/year required and punctuation before. This certifies neither a venue style nor human approval.
 
 1. Preflight delivery using synthetic TeX/JSON with backslashes, quotes, Unicode, formulas and
    fence characters. Use a single fenced JSON payload for model requests/final reports. Freeze
