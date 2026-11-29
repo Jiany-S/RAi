@@ -127,5 +127,10 @@ preserve matched-record cache times despite newer unrelated records, avoid fabri
 negative observations, and isolate known BibTeX duplicate ambiguity to affected entries. Unique
 claim/quote text is located exactly on the server; repeated text fails instead of guessing offsets.
 
+Fresh-paper mechanical preflight exposed a transport/domain batch-cap mismatch: twenty was
+schema-valid but exceeded ordinary sessions' configured ten. The explicit source profile and
+relay now inject a twenty-paragraph domain cap and pin it in relay configuration; default
+sessions retain ten. citation-review-relay.test.ts checks actual MCP issuance and the old default.
+
 These are synthetic software checks, separate from the fresh-paper quality study and actual
 researcher/host acceptance. Test paths are under tests/unit/reference-check or tests/e2e.

@@ -28,3 +28,20 @@ RAi policy remains the experimental workflow intervention. Hash each complete de
 instruction assembly and pin this evaluator-only amendment separately before the first
 measured response. Do not deliver the method, amendment or target-construction records
 to the reviewer.
+
+## Source-profile batch composition
+
+The first offline mechanical preflight on the development manuscript returned invalid-limits
+for next_batch with maxParagraphs 20/maxBytes 40000: the transport admitted twenty but the
+session still used the domain's default ten-paragraph cap. Preserve that first failure.
+Before any measured response, the explicit source-snapshot CLI and relay now inject a twenty-
+paragraph domain cap; ordinary sessions retain ten. Pin the new implementation and the relay's
+resolved reviewLimits configuration at the final tool freeze. Paper selection, targets, source
+text and study ceilings do not change. A real-MCP regression checks the twenty-paragraph relay
+and the unchanged ordinary cap.
+
+The existing assessment tool has no deferred outcome. Empty findings advances server coverage
+and must not be represented as a deferred semantic decision. Measured reviewers leave unread
+paragraphs unassessed and list them as deferred in final output. Separately labeled mechanical
+fixtures may use scripted empty assessments to traverse batches, but all their semantic
+decisions remain unassessed; neither server coverage nor scripted reports count as model work.

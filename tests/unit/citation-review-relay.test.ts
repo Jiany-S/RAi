@@ -11,6 +11,7 @@ import type * as FsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
+import { ReviewSessions } from '../../src/review-ui/service.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   createRelay,
@@ -278,6 +279,83 @@ it('enforces ten captures, six requests and sixty dispatched MCP calls inclusive
   await expect(
     value.submit({ response: '{"kind":"final-review"}' }),
   ).rejects.toThrow('RELAY_CLOSED');
+});
+
+it('issues twenty paragraphs through the source relay while ordinary sessions retain their ten-paragraph cap', async () => {
+  const largeDraft = {
+    root: 'main.tex',
+    sources: {
+      'main.tex':
+        '\\documentclass{article}\n\\begin{document}\n' +
+        Array.from(
+          { length: 21 },
+          (_, i) => `Synthetic paragraph ${i + 1}.`,
+        ).join('\n\n') +
+        '\n\\end{document}',
+    },
+  };
+  const ordinary = new ReviewSessions();
+  try {
+    const handle = ordinary.open(largeDraft);
+    expect(() =>
+      ordinary.nextBatch({
+        sessionId: handle.sessionId,
+        revision: handle.revision,
+        maxParagraphs: 20,
+        maxBytes: 40_000,
+      }),
+    ).toThrow('invalid-limits');
+    expect(
+      ordinary.nextBatch({
+        sessionId: handle.sessionId,
+        revision: handle.revision,
+        maxBytes: 40_000,
+      })?.paragraphs,
+    ).toHaveLength(10);
+  } finally {
+    ordinary.close();
+  }
+  const parent = await directory();
+  const value = await createRelay({
+    draft: largeDraft,
+    sourceSnapshot,
+    runDir: join(parent, 'run'),
+    condition: 'mcp-generic',
+  });
+  closers.push(value.close);
+  expect(value.bootstrap.configuration).toMatchObject({
+    reviewLimits: { maxBatchParagraphs: 20 },
+  });
+  const sourceHandle = value.bootstrap.handle as {
+    sessionId: string;
+    revision: string;
+  };
+  const frame = await value.submit({
+    response: JSON.stringify({
+      kind: 'tool-requests',
+      requests: [
+        {
+          name: 'rai_review_next_batch',
+          arguments: {
+            ...sourceHandle,
+            maxParagraphs: 20,
+            maxBytes: 40_000,
+          },
+        },
+      ],
+    }),
+  });
+  const rows = frame.results as {
+    result?: {
+      isError?: boolean;
+      structuredContent?: { status: string; result: { paragraphs: unknown[] } };
+    };
+  }[];
+  expect(rows[0]?.result?.isError).not.toBe(true);
+  expect(rows[0]?.result?.structuredContent?.status).toBe('ok');
+  expect(rows[0]?.result?.structuredContent?.result.paragraphs).toHaveLength(
+    20,
+  );
 });
 
 it('retains malformed envelopes and denies oversized batches before dispatch or retries', async () => {

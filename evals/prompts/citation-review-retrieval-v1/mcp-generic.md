@@ -22,6 +22,11 @@ Copy the current sessionId/revision. Use actual reported host/model labels for a
 these labels do not establish verified identity or approval.
 
 Record an assessment for every issued paragraph. Read source evidence before deciding support.
+This source profile permits up to twenty paragraphs per batch; use maxParagraphs 20 and
+maxBytes 40000 for the sweep, subject to the actual returned bounds. Never shorten a paragraph
+to force it into a batch. The assessment tool has no deferred state: empty findings means an
+assessed paragraph with no gap finding. If you cannot assess it, leave it unassessed and report
+the paragraph as deferred in your final review rather than using empty findings as a placeholder.
 Request both gap and cited reports and the relevant exports within the same call ceiling.
 Final review must distinguish proposed problems, supported checks and unresolved decisions.
 Do not report a successful preview/export merely because you intended to call its tool.

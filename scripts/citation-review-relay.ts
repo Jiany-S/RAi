@@ -315,6 +315,7 @@ export async function createRelay(options: RelayOptions) {
     hostConfirmedTemplate: template !== undefined,
     venueCertification: false,
     researcherAcceptance: false,
+    reviewLimits: { maxBatchParagraphs: 20 },
     limits: { ...RELAY_LIMITS, deadlineMs },
   };
   const draft = draftInput.safeParse(options.draft);
@@ -379,6 +380,7 @@ export async function createRelay(options: RelayOptions) {
     );
   const sessions = new ReviewSessions({
     evidence: createCorpusEvidencePort(access),
+    maxBatchParagraphs: 20,
     ...(template === undefined ? {} : { template }),
   });
   const server = createCitationReviewServer(sessions);

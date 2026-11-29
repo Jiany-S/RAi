@@ -54,6 +54,11 @@ It does not block distinct, unaffected keys. Missing/malformed/unknown bibliogra
 still fails closed, and the complete warning list remains visible; this does not certify the
 whole bibliography as clean.
 
+The source-snapshot CLI and study relay explicitly configure the domain batch cap to twenty
+paragraphs. Requests remain bounded by their actual serialized byte limit. Ordinary sessions
+retain the existing ten-paragraph cap. The relay records its resolved cap in the hashed run
+configuration; accepting twenty in a transport schema alone does not configure the domain.
+
 ## Five additional MCP tools
 
 Every call uses the current sessionId/revision. The extension is `rai-cited-source-review@1`.

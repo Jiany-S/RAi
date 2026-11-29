@@ -58,6 +58,7 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   const sessions = fixture
     ? createSyntheticDemoSessions()
     : new ReviewSessions({
+        ...(sourceSnapshot ? { maxBatchParagraphs: 20 } : {}),
         ...(evidence ? { evidence } : {}),
         ...(template ? { template } : {}),
       });
