@@ -103,3 +103,8 @@ Its gap port is independently frozen; a hosted composition must share authentica
 owner/source/revocation lifetimes across gap and cited paths before exposure. Scope-ground
 fields are declarations, not a semantic oracle, and final model prose can still ignore a rejected
 proposal. Evaluate that prose separately; no model-produced artifact is human acceptance.
+
+Admitting a retrieved window is not selection for a later claim. Require its selectionId rather
+than silently upgrading an omitted selection to full text. Deduplicate repeated metadata before
+candidate limits, and retain counted binding IDs plus exact follow-up parent edges in exports;
+otherwise consumers could confuse retrieval observations, direct citations and source chains.

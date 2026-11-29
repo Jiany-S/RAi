@@ -105,3 +105,9 @@ paged reports. Its model proposals remain separate from researcher acceptance an
 Coordinate the issued pair records and coverage with #143 and #145 before hosted integration. Source
 PDF extraction, permitted open full-text retrieval, evaluated paper access,
 and one venue template still require their own evidence. The existing generic formatter makes no venue-compliance claim.
+
+Constructor-supplied selections remain the standalone queue's implicit defaults. Later retrieval
+admissions require an explicit selectionId; omitting it cannot reuse an admitted window. The MCP
+extension starts without constructor selections, so omission retains metadata/abstract evidence.
+Paged pair reports expose bindingId and followUp provenance, including exact parent quote/marker,
+offsets and hop, rather than presenting a followed source as a direct manuscript citation.

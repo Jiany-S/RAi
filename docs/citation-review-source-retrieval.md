@@ -44,6 +44,9 @@ bibliography order consumes the five-candidate budget. It retains ordinary sourc
 checks. No model or network discovery is added. An abstract may rank a candidate but never becomes
 a SelectedPassage: inspected evidence still comes from the actual metadata abstract and retains
 abstract-only scope. Search silence is not contradiction, nonexistence or fabrication.
+Metadata observations for one candidate work are deduplicated by the existing canonical
+candidate key before the five-candidate limit, so repeated providers do not displace another
+retrieved work.
 
 Metadata preserves up to 1,000 complete author names per record within the aggregate byte budget.
 An unrelated newer record cannot refresh an older cached observation. Missing registry entries
@@ -79,6 +82,10 @@ occurrence's paragraph. Cited assessment quotes can likewise be {text} when uniq
 server-held claim/inspected text. The server computes UTF-16 offsets without normalization.
 Ambiguous/missing text is refused; explicit validated spans remain available. This removes
 model arithmetic without changing the source, choosing the claim or judging its meaning.
+Reading/searching a window does not implicitly select it for an inspection: each dynamically
+admitted window requires its explicit selectionId. Omission retains the metadata/abstract-only
+fallback. The pure queue's constructor-supplied host selections retain their original default
+behavior; dynamic additions do not change that initial selection set or its ambiguity count.
 At most 200 selected windows/1 MB of retained excerpt text are admitted per queue; repeated
 identical selections reuse their receipt. Original-source follow-up retains Amir's local-marker,
 validated-parent, cycle and two-hop checks. A synthesis citation is not automatically replaced.
@@ -95,6 +102,11 @@ are represented by their count and ordered hash. Fetch cited_report section warn
 every original string and index; section pairs pages proposals. Both sections have advancing
 cursors and explicit terminal pages. Export both sections and match their source/revision/hash
 bindings. No warning, decisive quote or unsupported paragraph is silently truncated.
+Pair rows include bindingId and a followUp field: null for direct inspection, otherwise the
+parent evidence ID, exact marker/offset, exact parent quote and hop. Offsets remain relative
+to the actual inspected parent text; combine them with its saved source window receipt when
+locating the original supplied text. A followed primary source must not appear as a direct
+manuscript citation, and multiple excerpt rows do not create additional counted bindings.
 
 ## Lifetime and trust
 

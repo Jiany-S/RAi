@@ -132,5 +132,12 @@ schema-valid but exceeded ordinary sessions' configured ten. The explicit source
 relay now inject a twenty-paragraph domain cap and pin it in relay configuration; default
 sessions retain ten. citation-review-relay.test.ts checks actual MCP issuance and the old default.
 
+Review regressions cover repeated metadata observations displacing another retrieved work,
+implicit reuse of a dynamically read window when selectionId is omitted, and followed-source
+reports losing binding/parent-marker/quote/hop provenance. Candidate deduplication happens before
+the limit, retrieval windows require explicit selection, and paged exports preserve the chain.
+Evidence: cited-review-retrieval.test.ts and cited-review-provenance-report.test.ts (real SDK,
+scripted judgments; no semantic-quality or researcher-acceptance claim).
+
 These are synthetic software checks, separate from the fresh-paper quality study and actual
 researcher/host acceptance. Test paths are under tests/unit/reference-check or tests/e2e.

@@ -60,3 +60,7 @@ It reuses the deterministic ranker and existing verification queue, adding no mo
 service. The [fresh-paper method](citation-review-retrieval-study.md) is separately frozen before
 targets and inference. Engineering checks, delegated source selection and Codex annotations are
 not researcher acceptance, human gold, native hosted ChatGPT execution or task-quality gains.
+
+Review regressions additionally cover metadata deduplication before candidate limits, explicit
+retrieval selection and paged two-hop source lineage (binding, parent evidence, exact quote/marker
+and hop). These preserve auditability; they do not establish semantic accuracy.

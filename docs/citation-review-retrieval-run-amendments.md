@@ -45,3 +45,17 @@ and must not be represented as a deferred semantic decision. Measured reviewers 
 paragraphs unassessed and list them as deferred in final output. Separately labeled mechanical
 fixtures may use scripted empty assessments to traverse batches, but all their semantic
 decisions remain unassessed; neither server coverage nor scripted reports count as model work.
+
+## Review hardening before the final tool freeze
+
+PR #173 review found candidate-budget crowding by duplicate metadata observations, implicit reuse
+of dynamically admitted windows, and missing follow-up lineage in exported pair rows. Regression
+fixes deduplicate before the limit, require explicit retrieved selection IDs, and retain counted
+bindings plus exact parent/marker/quote/hop provenance. No measured model outputs existed.
+
+The original selection manifest's preparation-code hashes remain immutable. The original queue
+implementation is available in commit 457891996cf736d703a0e4e468113188ba6d3d39; the selection verifier
+must explicitly distinguish that historical preparation receipt from the later current tool
+implementation. Revalidate native bindings and preserve all reviewer/source/annotation hashes.
+Pin the final executable implementation separately before inference; do not treat a historical
+preparation hash as proof that the current tools are identical.

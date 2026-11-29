@@ -527,6 +527,10 @@ export class ReviewSourceSessions {
         throw new ReviewTransportError('CITED_REPORT_TOO_LARGE');
       return result;
     }
+    type FollowedPair = Extract<
+      Awaited<ReturnType<Queue['followReference']>>,
+      { ok: true }
+    >['value'];
     const records = [...state.records.values()];
     const rows = [];
     for (const pair of records.slice(
@@ -536,9 +540,21 @@ export class ReviewSourceSessions {
       const window = pair.provenance
         ? state.windows.get(pair.provenance.selectionId)
         : undefined;
+      // Only the domain follow-reference result carries this server-held lineage.
+      const followUp =
+        'parentEvidenceId' in pair ? (pair as FollowedPair) : null;
       const row = {
         pairId: pair.claim.id,
+        bindingId: pair.bindingId,
         occurrenceId: pair.occurrenceId,
+        followUp: followUp
+          ? {
+              parentEvidenceId: followUp.parentEvidenceId,
+              parentMarker: { ...followUp.parentMarker },
+              parentQuote: { ...followUp.parentQuote },
+              hop: followUp.hop,
+            }
+          : null,
         claim: {
           id: pair.claim.id,
           revision: pair.claim.revision,

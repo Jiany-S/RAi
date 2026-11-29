@@ -148,3 +148,9 @@ warning-item pages and advancing cursors. Read all sections for a complete expor
 constant metadata sizes are included in structured-payload budgets; oversize results fail
 explicitly. A source-grant change fences pending cited replies even if the same grant is restored.
 The independent frozen CLI gap port is not a shared remote revocation/ownership service.
+
+Retrieved windows require explicit selectionId on inspection; omitting it does not select a
+previously read window. Pair reports retain bindingId and followUp (null for direct inspection,
+otherwise parentEvidenceId, parentMarker, parentQuote and hop) so exports preserve original-source
+lineage and coverage denominators. Parent quote/marker offsets use the inspected parent text.
+Preferred metadata observations are deduplicated by candidate identity before their bounded limit.
