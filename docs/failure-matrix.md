@@ -35,6 +35,7 @@ executable checks have passed. A safe abstention remains an unresolved research 
 | API request exceeds reserved admission policy                                            | Reject full encoded body over 64,000 B before reservation/dispatch; runner uses same cap                                                   | OpenRouter byte-boundary and API-runner tests           |
 | Report page cannot show one exact item or offset is invalid                              | Explicit context-limit/null; no repeated nextOffset; preserve full server report                                                           | Typed-view and real-controller oversized-finding tests  |
 | API evidence too large to show whole                                                     | List by size/hash; refuse assessment of unseen text                                                                                        | Readiness `EVIDENCE_NOT_SHOWN` / `VIEW_TOO_LARGE` tests |
+| Pilot response has non-JSON numbers, duplicate keys or invalid UTF-8 | Reject the entire condition as unassessed; keep every expected case in denominators; retain the original score when correcting the parser  | `sciciteval_pilot_test.py` malformed-output regressions |
 
 ## Owned project intake: implemented checks
 
@@ -89,6 +90,16 @@ denominators but are excluded from paired paper-family estimates. `pairedCompati
 static exclusion counts; zero compatible families produces null paired estimates. Actual offline
 runner regressions cover 6,000 versus 5,000 observation bytes and matched controls; scorer tests
 cover pin drift and historical artifacts. This is evaluation reliability evidence, not quality.
+
+
+## Exploratory study controls
+
+The exploratory [prompt/interface study](citation-review-prompt-study.md) fails closed on changed
+prompt/input/tool/source hashes and preserves every planned case when a response/stage is missing,
+malformed, oversized or abstained. Reviewer-only tool inputs reject label fields and cross-case
+requests. Synthetic Python/Node regressions cover these controls; they are not semantic-quality
+or researcher-adjudication evidence. Actual first replies and the original negative pilot stay
+separate from fixtures, gold and later scoring artifacts.
 
 ## Earlier platform matrix
 

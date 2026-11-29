@@ -2,6 +2,12 @@
 
 ## Citation-review boundaries
 
+Development pilot responses are untrusted bytes. The scorer bounds files, decodes strict UTF-8 and
+rejects duplicate keys and non-JSON numeric constants before awarding any labels. It verifies frozen
+input/gold/prompt hashes and emits only aggregate metadata. A parser correction must preserve original
+answers/scores, record its new version/hash and disclose its timing; it cannot become a retroactive
+pre-inference freeze or researcher adjudication.
+
 The #141 foundation is a local developer integration, not a public multi-user private-draft service.
 MCP receives only selected draft text and bounded host proposals. Source text is untrusted data,
 never instructions or permission. Host/model attribution labels are reported metadata, not identity
@@ -100,6 +106,16 @@ not independent proof of actual execution or human approval. Missing or invalid 
 family from paired estimates without dropping any condition outcomes. Prices and ceilings contain
 no credentials; the gate compares planned settings and does not certify equal external ledger
 headroom. See the [pairing contract](citation-review-capacity.md#scoring-runs).
+
+## Exploratory study boundary
+
+Exploratory study tools receive only strict reviewer claim/passage records, with case-local search,
+hash-bound exact locators, bounded requests and no network/model access. Synthetic passage IDs and
+lexical cues cannot establish publication identity or semantic support. The data/scoring CLI pins
+the full plan and artifacts, separates evaluator labels from uploaded files and retains every
+planned outcome. Actual UI first replies remain ignored and hash-bound; fixture tests and model
+outputs never become human approval. This is attached-output assistance, not authenticated native
+ChatGPT MCP acceptance. The full run contract is in the [study protocol](citation-review-prompt-study.md).
 
 ## Earlier platform analysis
 

@@ -15,7 +15,23 @@ complete warning pagination, origin/count/hash preservation, zero-finding export
 page refusal. This is reliability evidence; compact metadata does not erase parser omissions or
 establish source support, researcher acceptance or evaluation quality.
 
+## First passage-support development observation
+
+The [recorded ChatGPT pilot](citation-review-development-results.md) reports generic 10/12 versus
+RAi-guidance 7/12 agreement with dataset labels, including every expected case. Both detected six
+controlled errors; RAi flagged more Correct-labelled cases. This is negative component-development
+evidence, with researcher adjudication pending, not full-plugin or held-out superiority. Thirteen
+synthetic Python checks cover the scorer, including a disclosed post-inference strict-JSON correction;
+the original and corrected aggregates retain identical condition metrics. Exact quotes do not prove
+semantic rationales, and these tests are not discovered by `pnpm verify`.
+
 ## Current citation-review submission
+
+The [exploratory prompt/interface protocol](citation-review-prompt-study.md) separates six frozen
+conditions, source-first/claim-first stages, same-content tool assistance, new paper families and
+all planned failures. Hash/capture/denominator and case-local tool tests establish reproducibility
+controls only. Its actual model outcomes must be recorded separately before any performance claim;
+neither the earlier negative pilot nor a best-looking small validation arm establishes superiority.
 
 The original six-page course guide was reread November 28. Path A is the selected fit. The live
 presentation is December 5 per the team, not the older November 30 reference-checker schedule.
