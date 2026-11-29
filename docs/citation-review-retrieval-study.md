@@ -69,7 +69,7 @@ predeclared feasibility filters, recording every rejection before model outcomes
 2. Official PDF and TeX source access plus a verified redistribution license. Prefer CC BY 4.0.
    No affiliation, abstract claim or published status is evidence that citations are correct.
 3. At most 16 PDF pages in total, at most 40 selected TeX/BibTeX files, at most 1 MB of selected
-   text, and at most 40 paragraphs issued by the frozen draft parser. Include the complete root
+   text, and at most 128 paragraphs issued by the frozen draft parser. Include the complete root
    closure and appendices; do not silently drop sections to meet the bound. Unsupported tables,
    macros, figures or extraction failures remain explicit limitations.
 4. At least four cited originals with lawful, version-bound full text retrievable for the corpus.
@@ -79,6 +79,14 @@ predeclared feasibility filters, recording every rejection before model outcomes
 After the method commit, mechanical archive/page/paragraph checks may resolve pending eligibility.
 Select the first passing development family and first two passing validation families, then freeze
 their IDs. Never replace a paper because a model stops, finds few issues or scores poorly.
+
+Feasibility amendment before targets or inference: the original method at `4da5441` limited this
+to 40 supported paragraphs. The first new development candidate (`2608.18656v1`) has 12 PDF pages,
+10 closure files, 210,288 source bytes and 119 supported paragraphs. Raise only the paragraph cap
+to 128 and rerun the same ranked selection from its beginning. Retain the original 40-paragraph
+rejections and this amendment; no target label, mutation or model outcome informed it. With up to
+six independent batch requests per response, the existing 10-response/60-call ceiling remains
+unchanged. If a run cannot finish, retain its incomplete coverage.
 
 The metadata-only front-runners below are **provisional**, not generated validation examples.
 Official pages and license links were checked; all three advertise PDF, HTML and TeX source.
