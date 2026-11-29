@@ -1,5 +1,10 @@
 # Citation-review foundation: evidence and team handoff
 
+This records component evidence at its named historical commits. The consolidated release is
+#174 and must pass its own exact-head checks; [the delivery plan](delivery-plan.md) defines
+current ownership and unfinished actual-host/evaluation acceptance. Historical pass counts are
+not a total for the new release or evidence of model superiority.
+
 As of November 28, 2026, RAi has a runnable **local citation-review foundation** in
 [#142](https://github.com/Jiany-S/RAi/pull/142), on `codex/plugin-foundation`.
 It has not been deployed as an authenticated ChatGPT service, and no improvement over a baseline

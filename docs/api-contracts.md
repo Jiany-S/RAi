@@ -1,5 +1,15 @@
 # API and interface contracts
 
+## Release entry points
+
+Default dev/start and the Docker runtime target the managed-identity citation-project host.
+Default mcp:dev/mcp:start select local citation-review stdio/loopback development; review:mcp
+remains the explicit configurable local entry point. Private managed identity uses
+.env.citation-projects in development, separate from the old local-token .env workflow.
+Historical commands and Compose app require the legacy prefix/profile/target. This navigation
+change does not merge the eight-tool API, thirteen-tool source and hosted owned-review schemas.
+Actual authenticated-host composition and acceptance remain tracked in #150/#144.
+
 The current hosted project-intake entry point and its browser-session/OAuth contracts are described
 in [owned citation-project intake](citation-project-intake.md). The older platform routes below
 belong to the historical `main` server; the intake server registers its own focused routes.

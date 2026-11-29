@@ -1,5 +1,9 @@
 # RAi accounts, projects and ChatGPT: implementation plan
 
+This preserves the architecture and November 28 implementation breakdown. Current execution,
+ownership and consolidated acceptance are [the delivery plan](delivery-plan.md) and #141/#150;
+the original smaller issues are historical context rather than parallel active work.
+
 Status: implementation started November 28, 2026. Owner: **Jiany-S**, roadmap [#143](https://github.com/Jiany-S/RAi/issues/143).
 Presentation: December 5. The current foundation at `55ef93a` / #142 is local stdio/loopback.
 Hosted accounts, selected-file project creation, PDF intake and connected sources below are

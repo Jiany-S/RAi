@@ -1,5 +1,10 @@
 # Pending PR disposition for the plugin foundation
 
+**Historical November 28 analysis.** The November 29 consolidation in #174 and
+[the current audit](repo-consolidation.md) supersede the instructions below to keep old PRs open.
+Branches and provenance remain preserved, including unique code explicitly deferred. Use
+[the delivery plan](delivery-plan.md) and #141 for the active backlog and current merge gates.
+
 Reviewed against the November 28 direction in #141. Presentation: December 5. This is a scope and
 dependency decision, not a blanket approval of every line in the open PRs. Keep authorship/history
 and exact prerequisite SHAs. Integration on a feature branch is not a main-branch merge.

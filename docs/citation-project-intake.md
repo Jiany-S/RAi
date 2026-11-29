@@ -16,15 +16,21 @@ Use Node 24+ and pnpm 10.32.1. Provide PostgreSQL and private identity configura
 with the migration role, then run:
 
 ```sh
-pnpm db:migrate
+pnpm projects:migrate
 pnpm projects:dev
 # Or, after pnpm build, with environment supplied by the deployment:
 pnpm projects:start
 ```
 
-`projects:dev` loads the ignored `.env`; `projects:start` reads its process environment. Both launch
+For a disposable local database, copy `config/citation-projects.env.example` to ignored
+`.env.citation-projects`, replace the example password and identity/key placeholders, and run
+`docker compose --env-file .env.citation-projects up -d postgres` before migrating. Compose's
+default `.env` belongs to the historical platform; pass the current environment file explicitly.
+Production uses a separately provisioned database and the restricted runtime login below.
+
+`projects:dev` loads the ignored `.env.citation-projects`; `projects:start` reads its process environment. Both launch
 `src/citation-projects/main.ts`, separate from the historical platform `main` and the local
-`review:mcp`/`demo:review` entry points. Do not use the historical `auth:init` local-token flow for this
+`review:mcp`/`demo:review` entry points. Do not use the historical `legacy:auth:init` local-token flow for this
 server. Startup rejects `RAI_AUTH_TOKENS`, `RAI_MCP_TOKEN`, `RAI_REVIEW_TOKEN`, and operator review
 credentials. The browser and MCP use the existing managed identity system instead.
 

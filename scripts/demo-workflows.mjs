@@ -159,7 +159,7 @@ export async function runWorkflowDemo(env = process.env, live = false) {
           }
         : {}),
       humanReview: 'Pending; no human decision is simulated by this command',
-      next: `pnpm drafts:review ${project.id} ${draft.draftId}`,
+      next: `pnpm legacy:drafts:review ${project.id} ${draft.draftId}`,
     };
   } finally {
     await client.close();

@@ -28,7 +28,14 @@ jobs:
       - run: pnpm test:security
       - run: pnpm test:failures
       - run: pnpm test:integration
+      - run: pnpm test:study
       - run: pnpm eval:smoke
-      - run: pnpm eval:review:smoke
+      - run: pnpm eval:review:offline-pair
+      - run: pnpm legacy:eval:smoke
       - run: pnpm build
-      - run: pnpm demo:rehearsal
+      - name: Build the default citation-project image
+        run: pnpm container:build
+      - name: Check isolated citation runtime startup and MCP
+        run: pnpm container:smoke
+      - name: Retained legacy workflow regression rehearsal
+        run: pnpm legacy:demo:rehearsal

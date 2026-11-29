@@ -1,5 +1,10 @@
 # Rubric map
 
+The canonical release candidate is #174; [current delivery ownership](delivery-plan.md) replaces
+the historical issue stacks. CI includes the citation offline pair, Python study tests, the
+default citation-project container build and explicit legacy regressions. All remain engineering
+evidence until actual-host and researcher evaluation gates are met.
+
 ## Owned source-review operational slice (#150)
 
 `owned-review` unit/real-PostgreSQL tests and `owned-review-mcp` real SDK tests exercise owner/current

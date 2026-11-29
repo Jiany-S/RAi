@@ -1,5 +1,10 @@
 # Lightweight threat model
 
+The default release process/image is the managed-identity citation-project host. Historical
+local-token workflows require explicit legacy commands and separate configuration. This
+separation does not authorize sources or prove actual ChatGPT integration. The anonymous local
+review panel remains loopback-only and cannot become the hosted decision channel.
+
 ## Citation-review boundaries
 
 Development pilot responses are untrusted bytes. The scorer bounds files, decodes strict UTF-8 and

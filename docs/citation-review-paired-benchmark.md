@@ -1,5 +1,10 @@
 # #145 paired citation-review benchmark
 
+This is the retained eight-tool API/offline proposal and rehearsal contract. The current
+[delivery plan](delivery-plan.md) and #145 govern new execution. The local thirteen-tool source
+profile and hosted owned review need an explicit versioned adapter before this runner can measure
+them. Proposed provider routes and old case choices below are not new paid-run authorization.
+
 ## Scope and comparison
 
 Compare two conditions on the same API model. Generic receives competent instructions to check attribution, seek evidence, retain uncertainty, and offer corrections. RAi receives the versioned RAi workflow and evidence rubric. Both receive the same draft, sources, tools, template, limits, provider route, and settings. Record the exact instructions for each condition. Create fresh sessions with no state carried between arms.
@@ -16,7 +21,7 @@ Before the first real development run, review the exact Generic prompt against t
 
 ## Proposed split and labels
 
-Reuse the 60-paper CC BY 4.0 [reference-check catalog](../evals/benchmarks/reference-check/corpus.json) and its existing family memberships. The catalog SHA-256 is 3abbdca68d16ce1be067478371431643434dc549a0319710938569c0248e0965. Eligibility for the new citation-review task still needs confirmation. Keep all versions, formats, and mutations of a family in its assigned split. Record any exclusions and why before freezing.
+Reuse the existing 60-paper [reference-check metadata catalog](../evals/benchmarks/reference-check/corpus.json) and its family memberships. Its current SHA-256 is 1b99241a806598359238cdb43cb493189f71bd6d3d67f8090bf6f443089a4dc3. Verify actual access/license and task eligibility for selected source versions before use. Keep all versions, formats and mutations of a family in its assigned split. Record exclusions and reasons before freezing.
 
 | Split           | Families | Permitted use                                                                                                                                                                          |
 | --------------- | -------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

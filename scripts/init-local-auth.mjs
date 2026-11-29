@@ -14,7 +14,7 @@ const path = resolve('.env');
 const reviewPath = resolve('.env.review');
 const reviewOnly = process.argv.slice(2).includes('--review-only');
 if (process.argv.slice(2).some((arg) => arg !== '--review-only')) {
-  process.stderr.write('Usage: auth:init [--review-only]\n');
+  process.stderr.write('Usage: legacy:auth:init [--review-only]\n');
   process.exit(1);
 }
 
@@ -89,7 +89,7 @@ function serializeEnv(env) {
     .join('');
 }
 const reviewHeader =
-  '# Human review secret for pnpm drafts:review only. Never load this file into REST, MCP or\n' +
+  '# Human review secret for pnpm legacy:drafts:review only. Never load this file into REST, MCP or\n' +
   '# agent processes, and never commit it. Its SHA-256 and the subject are kept in .env.\n';
 const reviewFileHasToken = () =>
   existsSync(reviewPath) &&
@@ -115,7 +115,7 @@ if (reviewOnly) {
   // Add or replace the review credential for an existing setup, including the earlier layout that
   // kept RAI_REVIEW_TOKEN and a second RAI_AUTH_TOKENS entry in .env.
   if (!existsSync(path))
-    fail('No .env found; run pnpm auth:init without --review-only.');
+    fail('No .env found; run pnpm legacy:auth:init without --review-only.');
   if (reviewFileHasToken())
     fail(
       'A review token already exists in .env.review; refusing to rotate it.',

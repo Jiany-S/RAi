@@ -11,8 +11,14 @@ for (const command of [
   'format:check',
   'test',
   'test:integration',
+  'test:study',
   'eval:smoke',
+  'eval:review:offline-pair',
+  'legacy:eval:smoke',
   'build',
+  'container:build',
+  'container:smoke',
+  'legacy:demo:rehearsal',
 ]) {
   const result = spawnSync(process.execPath, [pnpmPath, command], {
     stdio: 'inherit',

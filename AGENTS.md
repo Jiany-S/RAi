@@ -5,11 +5,16 @@ in #141, `docs/project-charter.md`, and `docs/citation-review-architecture.md`. 
 December 5, 2026. Older Radar/Inbox/Scout and opportunity-discovery plans are historical/reusable
 infrastructure, not the current product backlog. Missing-citation review is central.
 
-The account/project plan is `docs/citation-review-product-plan.md` under #143. One RAi identity
-serves the thin hub and ChatGPT. Authorized selected uploads may create owned projects; this is
-not manuscript approval. PDF is planned review-only input; LaTeX/BibTeX remains editable.
-Implement #148 -> #149 -> #146/#150, then optional #147. Hosted/file/project support remains
-planned until wired and tested on the actual account. Coordinate new contracts before eval freeze.
+The canonical delivery board is #141 and `docs/delivery-plan.md`. One RAi identity serves the thin
+hub and ChatGPT. Authorized uploads may create owned projects; this is not manuscript approval.
+Jiany owns #150 (host/interface/release), Amir #144 (owned evidence/source integration) and #112
+(annotation/pilot), and Jad #145 (measured comparison/report). #146 retains bounded PDF guidance;
+the first complete source-ZIP journey precedes connector breadth. PDF extraction is implemented;
+whole-draft PDF citation review and actual-host acceptance remain unfinished.
+Use `docs/repo-consolidation.md` for retained commits and superseded/deferred PRs. Work from the
+canonical release candidate/main after merge, not a closed historical feature stack. Keep the
+existing eight-tool evaluator, thirteen-tool local source profile and hosted owned-review profile
+explicitly distinct until a versioned integration and its checks actually connect them.
 
 ## Product boundaries
 
@@ -35,6 +40,8 @@ User authorization to merge does not waive main's required checks or approving c
 Never manufacture approvals or route your own changes through another author's PR to bypass review.
 
 Use Node 24+ and pnpm 10.32.1 (`packageManager` is pinned); system defaults may be older/newer.
+Default dev/start launch the citation-project host; the local citation MCP uses mcp:dev/mcp:start.
+Historical platform commands use the legacy: prefix and are not the current product backlog.
 Run `pnpm format` and `pnpm verify`; the full check needs Docker/Linux containers. Run focused
 behavior/failure tests during development and report exact skipped/failed checks. The offline
 walkthrough is `pnpm demo:review`; `pnpm review:mcp` starts stdio plus a loopback panel.
@@ -54,6 +61,7 @@ default plugin path. A paid run requires explicit model/pricing, a shared persis
 verified prior spend, bounded steps, and actual/unknown cost accounting. Never reset unknown costs
 to zero or silently change providers. Secrets and private drafts stay outside Git and logs.
 
-Use `docs/citation-review-pr-disposition.md` for old PR decisions and the active owner-specific
-GitHub issues for next work. Update contracts, failure matrix, threat model, and rubric evidence
+Use `docs/repo-consolidation.md` and `docs/delivery-plan.md` for current PR/issue decisions.
+The earlier `docs/citation-review-pr-disposition.md` remains historical reuse analysis.
+Update contracts, failure matrix, threat model, and rubric evidence
 with behavior changes. Keep this project focused on a defensible researcher workflow.
