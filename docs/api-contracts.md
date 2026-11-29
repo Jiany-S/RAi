@@ -11,6 +11,8 @@ retains whole items and an advancing cursor within its explicit byte budget. Tex
 resolve only when exact and unique; explicit offsets still undergo the core exact-match check.
 Active sessions remain process-local; migration 0012 stores bounded report checkpoints. Missing
 storage is explicit and unsaved changes remain distinguishable/downloadable.
+Checkpoint `rai-owned-review-checkpoint@2` includes the owned source descriptor, full origin-tagged
+warning records and scope limitations. Legacy `@1` reads explicitly disclose missing source scope.
 
 ## Release entry points
 

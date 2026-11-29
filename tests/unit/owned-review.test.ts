@@ -5,6 +5,10 @@ import { OwnedReviewSessions } from '../../src/citation-projects/owned-review.js
 import type { OwnedReviewEngine } from '../../src/citation-projects/owned-review.js';
 import { readOwnedSourceDraft } from '../../src/citation-projects/review-source.js';
 import type { CurrentReviewSnapshot } from '../../src/citation-projects/repository.js';
+import type {
+  ReviewJournal,
+  StoredReviewCheckpoint,
+} from '../../src/citation-projects/review-journal.js';
 import {
   reviewOwner,
   otherReviewOwner,
@@ -14,7 +18,10 @@ import {
 } from '../helpers/owned-review.js';
 
 const signal = () => new AbortController().signal;
-async function harness(sources: Record<string, string> = sourceFiles) {
+async function harness(
+  sources: Record<string, string> = sourceFiles,
+  journal?: ReviewJournal,
+) {
   let access: CurrentReviewSnapshot | undefined =
       await sourceReviewAccess(sources),
     now = 0;
@@ -34,6 +41,7 @@ async function harness(sources: Record<string, string> = sourceFiles) {
         : undefined,
   );
   const options = {
+    ...(journal ? { journal } : {}),
     snapshots: { read },
     readSource: readOwnedSourceDraft,
     createEngine: () => {
@@ -61,6 +69,77 @@ async function harness(sources: Record<string, string> = sourceFiles) {
     },
   };
 }
+it('preserves full warning-heavy source scope after restart and labels legacy saved guidance as incomplete', async () => {
+  let stored: StoredReviewCheckpoint | undefined;
+  const journal: ReviewJournal = {
+    async save(_actor, checkpoint) {
+      stored = structuredClone(checkpoint);
+    },
+    async list() {
+      return [];
+    },
+    async read() {
+      return structuredClone(stored);
+    },
+  };
+  const h = await harness(warningHeavySources(), journal);
+  let restarted: OwnedReviewSessions | undefined;
+  try {
+    const opened = await h.reviews.open(reviewOwner, h.ref, signal());
+    const ref = { reviewId: opened.reviewId, revision: opened.revision };
+    await h.reviews.checkpoint(reviewOwner, ref, signal());
+    const download = await h.reviews.download(reviewOwner, ref, signal());
+    h.reviews.close();
+    restarted = new OwnedReviewSessions(h.options);
+    const saved = await restarted.readSaved(
+      reviewOwner,
+      h.ref.projectId,
+      ref.reviewId,
+      signal(),
+    );
+    if (saved.schemaVersion !== 'rai-owned-review-checkpoint@2')
+      throw Error('EXPECTED_CURRENT_CHECKPOINT');
+    expect(saved.sourceScopeAvailable).toBe(true);
+    expect(saved.source).toEqual(opened.source);
+    expect(saved.warnings.length).toBe(opened.warnings.count);
+    expect(
+      createHash('sha256').update(JSON.stringify(saved.warnings)).digest('hex'),
+    ).toBe(opened.warnings.sha256);
+    expect(saved.warnings).toContainEqual({
+      origin: 'intake',
+      message: 'SOURCE_LITERAL_ONLY',
+    });
+    expect(saved.warnings.some((w) => w.origin === 'parser')).toBe(true);
+    expect(saved.limitations).toEqual(opened.limitations);
+    expect(download.ownedWarnings).toEqual(saved.warnings);
+    expect(download.ownedLimitations).toEqual(saved.limitations);
+    stored = {
+      schemaVersion: 'rai-owned-review-checkpoint@1',
+      reviewId: saved.reviewId,
+      revision: saved.revision,
+      projectId: saved.projectId,
+      snapshotId: saved.snapshotId,
+      rawHash: saved.rawHash,
+      derivedHash: saved.derivedHash,
+      report: saved.report,
+      savedBy: saved.savedBy,
+      savedAt: saved.savedAt,
+    };
+    const old = await restarted.readSaved(
+      reviewOwner,
+      h.ref.projectId,
+      ref.reviewId,
+      signal(),
+    );
+    expect(old.sourceScopeAvailable).toBe(false);
+    expect(old.limitations.join(' ')).toContain(
+      'did not retain the owned source scope',
+    );
+  } finally {
+    h.reviews.close();
+    restarted?.close();
+  }
+});
 it('keeps warning-heavy summaries bounded and pages every complete warning through reports and exports', async () => {
   const h = await harness(warningHeavySources());
   try {

@@ -28,6 +28,22 @@ it('allowlists log/output fields and removes secrets at any unknown depth', () =
   expect(JSON.stringify(sanitizeLogFields({ event: secret }))).not.toContain(
     secret,
   );
+  expect(
+    sanitizeLogFields({
+      event: 'request_error',
+      mcpMediaType: 'duplicate-json',
+      headers: { authorization: secret },
+    }),
+  ).toEqual({
+    event: 'request_error',
+    service: 'rai',
+    mcpMediaType: 'duplicate-json',
+  });
+  expect(
+    JSON.stringify(
+      sanitizeLogFields({ event: 'request_error', mcpMediaType: secret }),
+    ),
+  ).not.toContain(secret);
 });
 
 it('redacts credential keys and omits raw request/exception data from Pino', () => {

@@ -18,7 +18,7 @@ import {
 import type { PgTableExtraConfigValue } from 'drizzle-orm/pg-core';
 import { users } from './identity.js';
 import type { ExtractionPayload } from '../../citation-projects/contracts.js';
-import type { ReviewCheckpoint } from '../../citation-projects/review-journal.js';
+import type { StoredReviewCheckpoint } from '../../citation-projects/review-journal.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => 'bytea',
@@ -252,7 +252,7 @@ export const citationReviewCheckpoints = pgTable(
     revision: varchar('revision', { length: 64 }).notNull(),
     rawHash: varchar('raw_hash', { length: 64 }).notNull(),
     derivedHash: varchar('derived_hash', { length: 64 }).notNull(),
-    artifact: jsonb('artifact').$type<ReviewCheckpoint>().notNull(),
+    artifact: jsonb('artifact').$type<StoredReviewCheckpoint>().notNull(),
     savedAt: at('saved_at'),
   },
   (t) => [

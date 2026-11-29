@@ -292,6 +292,15 @@ it('connects owned upload, SDK evidence/preview, authenticated browser decision,
     );
     expect(saved.report.decisions[0]!.actor).toBe(alice.actor.subject);
     expect(saved.savedBy).toBe(alice.actor.subject);
+    expect(saved.schemaVersion).toBe('rai-owned-review-checkpoint@2');
+    expect(saved.sourceScopeAvailable).toBe(true);
+    if (saved.schemaVersion !== 'rai-owned-review-checkpoint@2')
+      throw Error('EXPECTED_CURRENT_CHECKPOINT');
+    expect(saved.source.snapshotId).toBe(made.receipt.snapshotId);
+    expect(saved.warnings).toContainEqual({
+      origin: 'intake',
+      message: 'SOURCE_LITERAL_ONLY',
+    });
     const exported = await app.inject({
       method: 'POST',
       url: base + '/download',
@@ -316,14 +325,15 @@ it('connects owned upload, SDK evidence/preview, authenticated browser decision,
     expect(restored.statusCode, restored.body).toBe(200);
     expect(restored.json().active).toEqual([]);
     expect(restored.json().saved).toHaveLength(1);
-    expect(
-      (
-        await restarted.inject({
-          url: base + '/saved/' + ref.reviewId,
-          headers: alice.headers,
-        })
-      ).json().resume,
-    ).toBe('fresh-run-required-after-restart');
+    const restoredReport = (
+      await restarted.inject({
+        url: base + '/saved/' + ref.reviewId,
+        headers: alice.headers,
+      })
+    ).json();
+    expect(restoredReport.resume).toBe('fresh-run-required-after-restart');
+    expect(restoredReport.source).toEqual(saved.source);
+    expect(restoredReport.warnings).toEqual(saved.warnings);
     const changed = await app.inject({
       method: 'POST',
       url: '/api/citation-projects/import',

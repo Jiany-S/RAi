@@ -44,6 +44,30 @@ export function registerCitationProjectMcp(
   },
 ) {
   const { origin, authorization } = options;
+  // Categorize invalid discovery headers without recording headers, URLs or credentials.
+  app.addHook('onRequest', async (request) => {
+    if (request.method !== 'POST' || request.url.split('?')[0] !== '/mcp')
+      return;
+    const raw = request.headers['content-type'];
+    const types = raw
+      ?.split(',')
+      .map((part) => part.split(';')[0]?.trim().toLowerCase());
+    const kind = !raw
+      ? 'missing'
+      : types?.length === 1 && types[0] === 'application/json'
+        ? 'json'
+        : types &&
+            types.length > 1 &&
+            types.every((type) => type === 'application/json')
+          ? 'duplicate-json'
+          : 'other';
+    if (kind !== 'json')
+      request.log.warn({
+        event: 'request_error',
+        errorCode: 'REQUEST_ERROR',
+        mcpMediaType: kind,
+      });
+  });
   const metadata = async (
     _request: unknown,
     reply: { header(name: string, value: string): unknown },

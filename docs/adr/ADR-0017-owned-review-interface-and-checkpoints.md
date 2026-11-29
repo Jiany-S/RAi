@@ -12,6 +12,8 @@ capability, with server-derived identity, CSRF and source-version checks. Persis
 decisions with their report; downloads remain proposals and source files remain immutable. Failed
 storage is explicit and leaves recoverable, unsaved guidance. Checkpoint reads and deletion retain
 the current owner/source lifecycle. Saved data does not rehydrate an engine or authorize an old edit.
+Checkpoint v2 retains the owned source descriptor and every parser/intake/review warning, so saved
+guidance remains interpretable after restart. Legacy v1 reports disclose missing extraction scope.
 
 Tradeoffs: plain DOM assets avoid a frontend framework/build dependency; an authenticated review
 link works when inline MCP Apps UI is unavailable. Active sessions remain bounded and process-local.

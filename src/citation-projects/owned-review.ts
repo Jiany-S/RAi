@@ -630,13 +630,16 @@ export class OwnedReviewSessions {
     if (!this.options.journal)
       throw new OwnedReviewError('REVIEW_STORAGE_UNAVAILABLE');
     const checkpoint: ReviewCheckpoint = {
-      schemaVersion: 'rai-owned-review-checkpoint@1',
+      schemaVersion: 'rai-owned-review-checkpoint@2',
       reviewId: entry.id,
       revision: entry.revision,
       projectId: entry.binding.projectId,
       snapshotId: entry.binding.snapshotId,
       rawHash: entry.binding.rawHash,
       derivedHash: entry.binding.extractionDerivedHash,
+      source: this.#source(entry),
+      warnings: this.#warnings(entry, report),
+      limitations: [...limitations],
       report,
       savedBy: actor.subject,
       savedAt: new Date(this.#now()).toISOString(),
@@ -710,6 +713,15 @@ export class OwnedReviewSessions {
       throw new OwnedReviewError('OWNED_REVIEW_STALE');
     return {
       ...checkpoint,
+      sourceScopeAvailable:
+        checkpoint.schemaVersion === 'rai-owned-review-checkpoint@2',
+      limitations:
+        checkpoint.schemaVersion === 'rai-owned-review-checkpoint@1'
+          ? [
+              ...limitations,
+              'This legacy saved report did not retain the owned source scope or complete extraction warnings. Start a fresh review before interpreting its coverage.',
+            ]
+          : checkpoint.limitations,
       resume: 'fresh-run-required-after-restart',
       sourceEditsApplied: false,
     };
@@ -752,6 +764,8 @@ export class OwnedReviewSessions {
       const result = {
         ...artifact,
         ownedSource: this.#source(entry),
+        ownedWarnings: this.#warnings(entry, artifact.report),
+        ownedLimitations: [...limitations],
         reportPersistence: {
           state: entry.needsSave ? 'unsaved' : 'saved',
           savedAt: entry.savedAt,

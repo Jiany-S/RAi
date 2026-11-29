@@ -6,6 +6,9 @@ the recorded actor comes from verified credentials. MCP can save existing decisi
 create one. Browser authentication is a channel, not proof of physical human presence. Model
 support labels and validated quote positions are still proposals, not scientific ground truth.
 
+Transport diagnostics log only an allowlisted media-type category for invalid MCP discovery
+requests. Raw headers, authorization values, URLs and request bodies remain excluded from logs.
+
 Private checkpoints are bounded, owner-filtered and tied to immutable raw/derived hashes. Writes
 serialize owner/project admission; reads require the active source; deletion removes private
 reports in the project deletion transaction. Active state is ephemeral. Failed writes are visibly

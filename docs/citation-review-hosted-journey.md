@@ -4,6 +4,12 @@ Implementation profile: `owned-source-review@3`, under #150 and dependent on rel
 Local fixtures establish engineering behavior. Actual-account sign-in, native-file transfer,
 deployment and the first ChatGPT comparison must be recorded separately before claiming acceptance.
 
+Staging check on November 29: commit `61937cf` passed Linux CI, deployed successfully with all
+15 tools, and accepted a labelled synthetic source ZIP through the actual authenticated portal.
+A fresh ChatGPT conversation listed that same owned project. Its review tool catalog remains old:
+metadata-refresh requests receive HTTP 415. Full actual-client review and native-file acceptance
+remain open; a successful upload/project lookup is not an end-to-end citation review.
+
 ## Researcher workflow
 
 1. Sign in at the RAi project hub and upload a selected LaTeX/BibTeX source ZIP. Exact duplicate
@@ -19,6 +25,10 @@ deployment and the first ChatGPT comparison must be recorded separately before c
 5. Save the report. Restart/expiry requires a fresh active run, while saved reports and decisions
    survive in PostgreSQL. Changed/deleted drafts invalidate old suggestions. A failed save leaves
    the active guidance downloadable and clearly **unsaved**, rather than pretending it is durable.
+   Checkpoints `rai-owned-review-checkpoint@2` retain the owned source descriptor, full parser/intake/
+   review warning records and owned scope limitations. Active downloads retain those warnings too.
+   Legacy `@1` saved reports are labelled as missing source scope and require a fresh review for
+   interpreting coverage; they are not silently upgraded with invented extraction evidence.
 
 PDF intake and bounded page-text reading remain available. This source-review profile does not
 convert PDF text into fictitious TeX locations or certify whole-draft PDF citation review (#146).
