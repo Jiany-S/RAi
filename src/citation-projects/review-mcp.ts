@@ -127,7 +127,7 @@ export function registerOwnedReviewTools(
   );
   register(
     'rai_project_review_inspect_evidence',
-    'Prepare source candidates for an exact proposed citation gap in the current owned draft. Uses only the explicitly configured evidence adapter; public metadata/available abstracts are not full text. Supply searchTerms only when the user has authorized scholarly discovery. No model judgment, researcher acceptance or automatic edit is made.',
+    'Inspect evidence for a proposed citation gap in the current owned draft. When the public index adapter is enabled and the user authorizes discovery, send input {searchTerms, discoveryOnly:true} to obtain unverified leads. Then verify a selected lead with input {candidateId} using a returned ID for this claim. The adapter reports metadata and abstract coverage. Claim support assessment, citation preview and researcher approval are separate steps.',
     'rai:write',
     ownedReviewEvidenceInput,
     (actor, input, signal) =>

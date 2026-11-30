@@ -106,6 +106,11 @@ is `RAI_REVIEW_PUBLIC_REQUESTS` (default 100, maximum 250); it includes retries.
 search terms, full-text download, model calls or paid search is added. The selected adapter remains
 replaceable by #144's owner/grant-aware source port.
 
+With the public adapter enabled, authorized discovery can use `{searchTerms, discoveryOnly: true}`
+as the `inspect_evidence` input. This returns unverified leads the model can compare before using
+`{candidateId}` to verify one returned ID for the current claim. Inspect the verified candidate's
+actual text before judging support. Both steps use the same source-request budget.
+
 Set `RAI_CITATION_COMMAND=cite|citep|parencite|autocite` only after confirming the draft command.
 It enables an operator-selected generic template, not APA/IEEE/ACM venue certification. Keep native
 download hosts empty until verified through the actual ChatGPT file handoff.
