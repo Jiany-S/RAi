@@ -44,10 +44,13 @@ Full native-file acceptance, genuine researcher decisions and the scientific com
    passages, identity/scope limitations, proposed edits and separate researcher decisions.
 4. Accept or reject through the signed-in RAi browser page. Model tools cannot invoke this route.
    Accepting records a proposal; it does not modify the original source. A rejected source leaves
-   the citation gap unresolved. Download guidance and proposed source text for author review.
+   the citation gap unresolved. The downloaded JSON includes the proposed `.tex` and `.bib` text
+   under `proposedSources`, keyed by the original source paths.
 5. Save the report. Restart/expiry requires a fresh active run, while saved reports and decisions
    survive in PostgreSQL. Changed/deleted drafts invalidate old suggestions. A failed save leaves
-   the active guidance downloadable and clearly **unsaved**, rather than pretending it is durable.
+   the active guidance downloadable and clearly **unsaved**. **Save review** retries a temporary
+   storage failure. If saving succeeds and the following refresh fails, the page retains the save
+   confirmation and offers **Refresh results** to update the display.
    Checkpoints `rai-owned-review-checkpoint@2` retain the owned source descriptor, full parser/intake/
    review warning records and owned scope limitations. Active downloads retain those warnings too.
    Legacy `@1` saved reports are labelled as missing source scope and require a fresh review for
@@ -57,6 +60,12 @@ PDF intake and bounded page-text reading remain available. This source-review pr
 convert PDF text into fictitious TeX locations or certify whole-draft PDF citation review (#146).
 Existing-citation verification and authorized private full-text/source chains remain #144's
 separate integration; public abstract inspection is not that capability.
+
+To run the source-ZIP integration against disposable PostgreSQL, use
+`pnpm exec vitest run --project integration tests/integration/owned-review-journey.test.ts`.
+The fixture drives the portal and JWT-authenticated MCP over local HTTP. It checks that the
+exported TeX citation has a matching BibTeX entry, an insufficient-evidence claim stays unresolved,
+the signed-in decision survives restart, and an updated draft rejects the old approval.
 
 ## Tools and authorization
 
