@@ -1,0 +1,110 @@
+{
+  "version": "fresh-metadata-acquisition-pilot@1",
+  "family": "doi:10.21105/joss.00388",
+  "split": "new development family relative to searched artifacts, now exposed",
+  "inquiry": "Neutral numerical-tools/shared-orbit-code question; no planted error or necessary-citation label",
+  "input": {
+    "representation": "Explicit complete publisher PDF to generic TeX/BibTeX",
+    "publisherPdfSha256": "3851c92a3efeb8aea666dd2e85849384ea9460245d8c1968ff44aa7a300642d6",
+    "issuedUnits": 6,
+    "mainParagraphs": 3,
+    "acknowledgementParagraphs": 1,
+    "headings": 2,
+    "references": 5,
+    "citationOccurrences": 5,
+    "sharedPublisherPreparationHttp": 3,
+    "initialAcquiredSources": 0
+  },
+  "model": {
+    "requestedModel": "gpt-6.1-sol",
+    "requestedReasoning": "high",
+    "provider": "Codex-subagent-subscription-proxy",
+    "servedRevision": null,
+    "tokens": null,
+    "totalUsd": null
+  },
+  "limits": {
+    "maxModelSteps": 8,
+    "maxToolCalls": 16,
+    "maxHttpDispatchesPerArm": 12,
+    "maxContextBytes": 750000,
+    "maxToolResultBytes": 196000,
+    "maxOutputTokens": 7000,
+    "deadlineMs": 1200000
+  },
+  "conditions": [
+    {
+      "condition": "ordinary-index-adapters",
+      "reason": "finished",
+      "reviewStatus": "partial",
+      "deliveredUnits": 6,
+      "modelActionResponses": 5,
+      "toolCalls": 7,
+      "httpDispatches": 7,
+      "returnedRecords": 26,
+      "abstractObservationsIncludingRepeats": 15,
+      "metadataOnlyObservations": 11,
+      "usefulQuotedWorks": 2,
+      "assertions": 13,
+      "exactAssertionSpans": 13,
+      "evidenceQuotes": 3,
+      "exactEvidenceQuotes": 3,
+      "newCitationsProposed": 0
+    },
+    {
+      "condition": "existing-rai-public-preparation",
+      "reason": "finished",
+      "reviewStatus": "partial",
+      "deliveredUnits": 6,
+      "modelActionResponses": 2,
+      "toolCalls": 1,
+      "httpDispatches": 12,
+      "returnedRecords": 5,
+      "abstractObservationsIncludingRepeats": 0,
+      "metadataOnlyObservations": 5,
+      "usefulQuotedWorks": 0,
+      "assertions": 13,
+      "exactAssertionSpans": 13,
+      "evidenceQuotes": 0,
+      "exactEvidenceQuotes": 0,
+      "newCitationsProposed": 0
+    }
+  ],
+  "http": {
+    "responses": 19,
+    "all200": true,
+    "scopeRefusals": 0,
+    "fullTextAcquired": false
+  },
+  "adjudication": {
+    "status": "condition-masked model judgment, not human gold",
+    "ordinaryUtility": "narrowly useful pre-2017 abstract examples",
+    "raiUtility": "no inspectable passages",
+    "broadQuantifiersEstablished": false,
+    "requiredNewCitationEstablished": false,
+    "bothPartialOutcomesAppropriate": true
+  },
+  "integrity": {
+    "firstResponses": 7,
+    "capturesMatched": 7,
+    "codePinsMatched": true,
+    "inputPinsMatched": true,
+    "packetPinsMatched": true,
+    "catalogPinsMatched": true,
+    "httpHashesMatched": true
+  },
+  "accounting": {
+    "knownUsdSubtotal": 0,
+    "unknownCostResponses": 7,
+    "totalUsd": null,
+    "paidProjectApiInferenceUsed": false
+  },
+  "limitations": [
+    "One neutral inquiry; no missing-citation precision/recall",
+    "Different query sequences and live results confound causal isolation",
+    "No general web/full-text tool; not native ChatGPT comparison",
+    "No human annotation, acceptance, review-time or superiority claim",
+    "Public summary is not clean-checkout independent inference replication"
+  ],
+  "next": "Discovery metadata/abstract inspection and relevance selection before selected identity verification; new frozen family after development."
+}

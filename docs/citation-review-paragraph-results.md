@@ -59,6 +59,10 @@ the earlier provisional labels. It judged the core results equivalent:
   possibility, not superiority of every listed alternative. RAi also labeled its credit unclear
   too readily. This is an additional calibration weakness outside the two predeclared controls.
 
+That source comparison supports the literal generic reading. Intended differential-evolution or
+kombine-specific superiority remains unverified, so a carefully scoped author-intent question
+can still be appropriate; the model adjudication is not a universal necessity label.
+
 The last point suggests a small, testable review rule: match the evidence obligation to the
 claim's actual quantifier and scope. A relevant example can support a generic possibility; do not
 silently demand an application-specific guarantee or a new benchmark. Inspect likely existing
@@ -82,6 +86,8 @@ well as model/tool actions. Test relevance selection before eager verification, 
 identity/provenance or changing the paragraph review's selected-source grant. Freeze newly
 acquired snapshots before starting semantic review. Researcher-confirmed natural gaps and actual
 review time remain unmeasured; the result here does not close #112/#145 or justify superiority.
+The subsequent [fresh Gala metadata pilot](citation-review-acquisition-results.md) now tests
+that next phase and preserves its negative acquisition result separately.
 
 Private artifacts: `.tools/performance-next/v6` contains the frozen driver/protocol, first outputs,
 receipts, complete RAi export, audit, masked reviews, adjudication and acquisition preflight.
