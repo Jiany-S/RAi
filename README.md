@@ -17,9 +17,25 @@ pnpm install --frozen-lockfile
 pnpm demo:review
 ```
 
-This opens a local synthetic review walkthrough. It needs no database, model key or paid call.
-It demonstrates review/evidence/preview/decision/export behavior, not model accuracy or a hosted
-ChatGPT connection. Private drafts and source text belong outside Git and logs.
+Open the printed loopback URL and select the seeded review. Inspect the claim, evidence and
+citation preview. Accept the proposal in the panel and download the report. The proposed copy
+contains one added citation and the original draft remains separately available. Choose **Use
+reviewed proposal as next draft** to start a fresh review of the new revision.
+
+The walkthrough uses synthetic input and scripted judgments. It needs no database, credentials
+or inference. Keep private drafts and source text outside Git and logs.
+
+For the authenticated source-ZIP workflow, follow the [portal and ChatGPT walkthrough](docs/citation-review-hosted-journey.md).
+To reproduce the success and stale-revision failure against disposable PostgreSQL, run this from a
+clean checkout with Docker running:
+
+```sh
+pnpm exec vitest run --project integration tests/integration/owned-review-journey.test.ts
+```
+
+On Windows, clone with `git -c core.autocrlf=false -c core.eol=lf clone ...` when the
+system uses automatic CRLF conversion. Prettier and the recorded study hashes require the original
+LF bytes.
 
 ## Current capabilities and limits
 
@@ -71,9 +87,10 @@ citation MCP catalog/open/report inside isolated containers. They do not validat
 - [Failure matrix](docs/failure-matrix.md) · [Threat model](docs/threat-model.md) · [Course rubric](docs/rubric-map.md)
 - [All current docs](docs/README.md) · [PR consolidation audit](docs/repo-consolidation.md)
 
-The three fresh-paper packets and provisional annotations are hash-pinned; semantic evaluation
-and independent researcher adjudication remain pending. Scripted coverage counters, exact quotes
-and green CI establish software behavior, not supported scientific judgments or user acceptance.
+The [three-paper model pilot](docs/citation-review-fresh-results.md) found equivalent labeled issue
+counts among delivered reviews and higher overall tool use for RAi. The [public-index pilot](docs/citation-review-acquisition-results.md)
+exposed a source-acquisition failure that left the review unresolved. Both studies retain failed
+attempts. The authenticated researcher pilot and timed acceptance measurements are tracked in [#112](https://github.com/Jiany-S/RAi/issues/112).
 
 Historical Radar/Inbox/Scout commands have a `legacy:` prefix. Their code and evidence remain
 available through the [history index](docs/history/README.md), outside this delivery backlog.

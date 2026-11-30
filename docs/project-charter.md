@@ -5,8 +5,17 @@
 Researchers preparing a manuscript must check citation identity, support, attribution, coverage,
 and formatting across a draft, bibliography, search indexes, and cited papers. This fragmented work
 is slow and can leave plausible but unsupported references or uncited borrowed contributions.
-RAi is a Path A application-oriented course project: a ChatGPT citation-review plugin with a
-structured review interface and an empirical comparison against a competent general LLM reviewer.
+RAi is a Path A application-oriented course project for researchers revising LaTeX manuscripts.
+It pairs a structured ChatGPT review with an evidence and approval interface and compares that
+workflow with a competent general LLM reviewer.
+
+A published revision illustrates the task. The authors of ID10M-JAM requested a correction
+after omitting one relevant work from a related-work citation group. Review of this paragraph
+requires checking the scope of the new reference and preserving the group's valid citations.
+[CitationR](https://aclanthology.org/2024.lrec-main.1196.pdf) found reviewer-identified missing
+citations in 7,528 of 21,598 ICLR and NeurIPS submissions (about 35% in that collection).
+The observed rates of citation gaps and review time for RAi's intended users are separate
+evaluation questions. [Published author correction](https://github.com/acl-org/acl-anthology/issues/10007).
 
 ## Current scope
 
