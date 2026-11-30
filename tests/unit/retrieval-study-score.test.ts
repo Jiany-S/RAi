@@ -864,7 +864,7 @@ test('last round 3 normalizes named sections and leaves unsupported section numb
     ['Page 4 / calibration / ' + selection, 'match', 'match', 1],
     ['calibration   section.', 'match', 'match', 1],
     ['Section 3.', 'uncheckable', 'uncheckable', 0],
-    ['Section Methods, page 4', 'mismatch', 'mismatch', 0],
+    ['Section Methods, page 4', 'match', 'uncheckable', 1],
   ] as const) {
     source.locator = locator;
     const input = await observeChecks(checks, true, 4, frozenSection);
@@ -879,5 +879,71 @@ test('last round 3 normalizes named sections and leaves unsupported section numb
       sectionStatus,
     );
     assert.equal(firstView(input).metrics.quoteGroundedSuggestions, credit);
+  }
+});
+
+test('locator wording regression 1 only explicit names can contradict the frozen section', async () => {
+  const checks = originalChecks();
+  const source = checks[0]!.sourceEvidence[0]!;
+  for (const [locator, status, section, credit] of [
+    ['page 4, in this section', 'match', 'uncheckable', 1],
+    ['page 4, section on calibration', 'match', 'uncheckable', 1],
+    ['page 4, Methods section', 'match', 'uncheckable', 1],
+    ['Methods section', 'uncheckable', 'uncheckable', 0],
+    ['page 4, Section: Methods', 'mismatch', 'mismatch', 0],
+  ] as const) {
+    source.locator = locator;
+    const input = await observeChecks(checks, true, 4);
+    const observation = input.attempts[0]!.firstFinal!.observations;
+    assert.equal(observation.status, 'valid');
+    const row = observation.checks[0]!;
+    assert.equal(row.status, 'located');
+    assert.equal(row.evidence[0]!.provenance.locator, status, locator);
+    assert.equal(
+      row.evidence[0]!.locatorParts.find(({ kind }) => kind === 'section')
+        ?.status,
+      section,
+      locator,
+    );
+    assert.equal(
+      firstView(input).metrics.quoteGroundedSuggestions,
+      credit,
+      locator,
+    );
+  }
+});
+
+test('locator wording regression 2 matches a numbered section by title alone', async () => {
+  const checks = originalChecks();
+  const source = checks[0]!.sourceEvidence[0]!;
+  const selection = 'selection ' + 'a'.repeat(64);
+  for (const [locator, status, credit] of [
+    ['page 4, Calibration section', 'match', 1],
+    ['Section: Calibration', 'match', 1],
+    ['Page 4 / Calibration / ' + selection, 'match', 1],
+    ['Section: 3 Calibration', 'match', 1],
+    ['Page 4 / Methods / ' + selection, 'mismatch', 0],
+    ['Section: Methods', 'mismatch', 0],
+    ['Section: 2 Calibration', 'mismatch', 0],
+    ['Section 2, page 4', 'mismatch', 0],
+  ] as const) {
+    source.locator = locator;
+    const input = await observeChecks(checks, true, 4, '3 Calibration');
+    const observation = input.attempts[0]!.firstFinal!.observations;
+    assert.equal(observation.status, 'valid');
+    const row = observation.checks[0]!;
+    assert.equal(row.status, 'located');
+    assert.equal(row.evidence[0]!.provenance.locator, status, locator);
+    assert.equal(
+      row.evidence[0]!.locatorParts.find(({ kind }) => kind === 'section')
+        ?.status,
+      status,
+      locator,
+    );
+    assert.equal(
+      firstView(input).metrics.quoteGroundedSuggestions,
+      credit,
+      locator,
+    );
   }
 });

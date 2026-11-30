@@ -211,14 +211,18 @@ function checkLocator(
   const locator = reported.trim();
   const section =
     frozen?.section === undefined ? null : normalizeSection(frozen.section);
-  const sectionNumber =
-    /^(?:section:? )?(\d+(?:\.\d+)*)(?=$|[ :)-]|\.(?!\d))/u.exec(
-      section ?? '',
-    )?.[1] ?? null;
+  const numberedTitle =
+    /^(?:section:? )?(\d+(?:\.\d+)*)(?=$|[ :)-]|\.(?!\d))/u.exec(section ?? '');
+  const sectionNumber = numberedTitle?.[1] ?? null;
+  const unnumberedTitle = numberedTitle
+    ? section?.slice(numberedTitle[0].length).replace(/^[ .:)-]+/u, '')
+    : undefined;
   const knownSection = (value: string) => {
     const name = normalizeSection(value);
     return (
-      name === section || (frozen?.kind === 'abstract' && name === 'abstract')
+      name === section ||
+      (!!unnumberedTitle && name === unnumberedTitle) ||
+      (frozen?.kind === 'abstract' && name === 'abstract')
     );
   };
   const slashParts = locator.split(/\s+\/\s+/u);
@@ -270,17 +274,22 @@ function checkLocator(
     if (/^selection\s+\S/iu.test(value))
       return part('selection', 'uncheckable');
     const normalized = normalizeSection(value);
-    const namedSection =
-      /^section(?:\s*:\s*|\s+)(\S.*)$/u.exec(normalized)?.[1] ??
+    const explicitName = /^section\s*:\s*(\S.*)$/u.exec(normalized)?.[1];
+    const looseName =
+      /^section (\S.*)$/u.exec(normalized)?.[1] ??
       /^(\S.*) section$/u.exec(normalized)?.[1];
-    const name = namedSection ?? normalized;
+    const name = explicitName ?? looseName ?? normalized;
     if (/^\d+(?:\.\d+)*$/u.test(name))
       return part('section', compareProvenance(name, sectionNumber));
-    if (namedSection || index === toolSectionIndex)
+    if (explicitName || looseName || index === toolSectionIndex) {
+      if (knownSection(name)) return part('section', 'match');
       return part(
         'section',
-        knownSection(name) ? 'match' : compareProvenance(name, section),
+        explicitName || index === toolSectionIndex
+          ? compareProvenance(name, section)
+          : 'uncheckable',
       );
+    }
     return part('free-text', 'uncheckable');
   });
   const status: ProvenanceCheck = parts.some(

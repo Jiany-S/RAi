@@ -73,6 +73,16 @@ Full key binding still gates primary verification credit on support targets. The
 | A fully bound wrong-work check accompanies a supported check                                           | 1/2 identity false alarms                                                   | 1/2 in either order. Identity is counted independently of the verification alarm.                                 |
 | The same wrong-work check also reports an invented key                                                 | 0/2 identity false alarms                                                   | 1/2, with incomplete binding recorded. A check with only the invented key stays at 0/2.                           |
 | The exact quote reports `Section 3, page 4` against an unnumbered section titled Calibration on page 4 | 0/1 quote-grounded suggestions                                              | 1/1. The page matches and the number is uncheckable.                                                              |
-| The exact quote reports `section calibration` or uses lowercase `calibration` in the tool locator      | 0/1 quote-grounded suggestions                                              | 1/1. The name matches regardless of case and spacing. A conflicting name stays at 0/1.                            |
+| The exact quote reports `section calibration` or uses lowercase `calibration` in the tool locator      | 0/1 quote-grounded suggestions                                              | 1/1. The name matches regardless of case and spacing. The section slot of a tool locator remains strict.          |
 
 Primary support checks still use one-to-one assignment and require complete binding. The partial-key rule for control alarms is open for team review.
+
+## Loose wording and numbered titles
+
+| Synthetic locator against page 4                                                                                 | At `5fc8d27`                                  | Current proposed rule                     |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------- |
+| `page 4, in this section`, `page 4, section on calibration` or `Section Methods, page 4` against Calibration     | Mismatch, 0/1 quote-grounded suggestions each | Page match, section uncheckable, 1/1 each |
+| `page 4, Calibration section`, `Section: Calibration` or the tool locator with Calibration against 3 Calibration | Mismatch, 0/1 each                            | Section match, 1/1 each                   |
+| Explicit `Section: Methods` or `Section: 2 Calibration` against 3 Calibration                                    | Mismatch, 0/1 each                            | Mismatch, 0/1 each                        |
+
+A loose wrong name can earn quote-grounded credit from an agreeing page. This limit remains open for team review.
