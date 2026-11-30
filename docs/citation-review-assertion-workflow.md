@@ -129,3 +129,6 @@ producing unknown, valid own results/attribution/synthesis and unsupported causa
 
 Run `pnpm format` then `pnpm verify` with Node 24+, pnpm 10.32.1 and Docker. The dated study report
 records actual results; passing software tests alone never demonstrates superior manuscript review.
+
+See the [dated development results](citation-review-assertion-results.md) for matched reviews,
+literal-binding checks, operational failures and the limits of the observed calibration difference.
