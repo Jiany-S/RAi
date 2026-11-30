@@ -69,6 +69,11 @@ Source preparation reports cumulative `sourceUsage`. It does not retrieve full-t
 tables/images, call models, or guarantee comprehensive search. Outages/absent abstracts remain
 explicit evidence limitations. The opt-in is incompatible with `--fixture`.
 
+The `--live` MCP catalog advertises the selective discovery inputs for `rai_review_inspect_evidence`.
+Use `{searchTerms, discoveryOnly: true}` to inspect unverified leads when discovery is authorized,
+then `{candidateId}` to verify a selected lead for the current claim. The default catalog retains
+the eight-tool evaluator's pinned description.
+
 `--citation-command=cite|citep|parencite|autocite` explicitly selects the existing LaTeX command,
 before-period placement, and a generic operator template requiring author/year. It preserves the
 project's bibliography style; it does not certify APA/IEEE/ACM compliance or fill missing metadata.

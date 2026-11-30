@@ -40,11 +40,6 @@ not establish support. Separate identity conflicts, unavailable text, and semant
 Check `capabilities.evidence` in the report. If no adapter is configured, retain unresolved findings
 and explain the missing capability instead of repeatedly calling unavailable evidence tools.
 
-When using the public-index adapter for a broad search, request `discoveryOnly: true`. Refine
-the search if the results lack useful evidence. Verify a chosen observation with its returned
-`candidateId` in the same claim and review generation. Use the verified evidence for support
-assessment. Check cumulative `sourceUsage` before further searches.
-
 Inspect the returned text, its source/version, locator, scope, qualifications, and limitations.
 When appropriate, use mapped local references to locate the original contribution and inspect
 that source; a mapped reference alone proves neither relevance nor primary authorship. Bound
