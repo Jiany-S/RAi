@@ -90,7 +90,8 @@ citation MCP catalog/open/report inside isolated containers. They do not validat
 The [three-paper model pilot](docs/citation-review-fresh-results.md) found equivalent labeled issue
 counts among delivered reviews and higher overall tool use for RAi. The [public-index pilot](docs/citation-review-acquisition-results.md)
 exposed a source-acquisition failure that left the review unresolved. Both studies retain failed
-attempts. The authenticated researcher pilot and timed acceptance measurements are tracked in [#112](https://github.com/Jiany-S/RAi/issues/112).
+attempts. A [follow-up on publicly documented corrections](docs/citation-review-fresh-results.md#follow-up-with-citation-issues-documented-in-public-revisions) found and reproduced an evidence-ID conflict. Its fix preserves review state during query refinement. The model retests still stopped at the fixed proxy deadline.
+The authenticated researcher pilot and timed acceptance measurements are tracked in [#112](https://github.com/Jiany-S/RAi/issues/112).
 
 Historical Radar/Inbox/Scout commands have a `legacy:` prefix. Their code and evidence remain
 available through the [history index](docs/history/README.md), outside this delivery backlog.

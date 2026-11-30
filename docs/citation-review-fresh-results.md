@@ -232,3 +232,42 @@ review's immutability check included it. The second observation was refused as a
 Refusing silent replacement was appropriate. The failure exposed an incomplete binding in the
 generated identity, which blocked further review. The first attempts and their failures are
 preserved in the private local evaluation folder rather than rerun under the same attempt IDs.
+
+### Regression checks and model follow-up
+
+The provenance fix assigns distinct IDs when a record has distinct evidence origins. The existing
+conflict guard still refuses changed content presented under the same ID. Replaying the exact
+legitimate query sequences gave 3/3 and 5/5 successful inspections after the fix, compared with
+2/3 and 4/5 before it. A separate abstract-only regression also revisits an assessed bibliography
+source through corpus search and verifies that the first assessment and preview remain available.
+
+The follow-up froze the same manuscript slices, source corpus, and budgets at `4d375d5`. It used
+new model operators for the two owned-review attempts and specified the input shape supported by
+the injected corpus. The ordinary arm was left at its original observations. This follow-up
+isolates a development retest of the owned workflow. The cases had already been exposed for
+diagnosis.
+
+| Follow-up | Server paragraph coverage | Evidence-ID conflicts | Model responses requested | Tool calls | Final report delivered |
+| --------- | ------------------------: | --------------------: | ------------------------: | ---------: | ---------------------: |
+| ID10M-JAM |                       5/5 |                     0 |                         7 |         12 |                    0/1 |
+| crystract |                       5/5 |                     0 |                         5 |         12 |                    0/1 |
+
+There were no tool failures in the follow-up. Both attempts stopped at the original 15-minute
+proxy deadline. Two actions were published after termination and remained unserved. The server
+retained all paragraph coverage and three unresolved findings per draft. It had zero accepted
+changes. Under the frozen task threshold, ordinary review succeeded on one of two first attempts.
+Owned review succeeded on zero of two first attempts and zero of two follow-up attempts.
+The ordinary arm spent roughly 359 proxy seconds across its two first attempts per qualifying
+task. A corresponding time per success is unavailable for the owned arm.
+
+In a separate replay, submitting the recorded late enCIFer preview request after the prior captured
+actions returned `author-decision-required`. The source supported syntax validation at its inspected
+scope. Placement of the software credit still required an author decision. This replay produced
+zero previews and retained three unresolved findings. It does not change either timed outcome.
+The model results support reducing review overhead and preserving useful partial state at the point
+the author returns. Actual author acceptance and review time remain open in [#112](https://github.com/Jiany-S/RAi/issues/112).
+
+The pinned inputs, label maps, relay captures, both phases and private audit summaries are retained
+under the two `.tools/researcher-validation*` folders in the study checkout. The public references
+above document the original errors, and the committed regression suite exercises the fixed behavior
+without private material or model inference. [Integrated Linux validation](https://github.com/Jiany-S/RAi/actions/runs/46506582420).

@@ -136,3 +136,20 @@ owns the separately frozen controlled comparison; its old eight-tool adapter is 
 Primary host documentation checked November 29:
 [connection/refresh testing](https://developers.openai.com/plugins/deploy/connect-chatgpt),
 [native file schema](https://developers.openai.com/plugins/reference).
+
+## Clean-checkout reproduction
+
+An independent reviewer ran the command in the README on a clean LF checkout of `be01902`,
+with Node 24.13.0, pnpm 10.32.1 and disposable PostgreSQL 17 via Docker Desktop. The integration
+test passed over actual local HTTP and the MCP SDK. It used fixture OIDC, document and evidence
+inputs and a scripted host judgment.
+
+The portal and MCP resolved the same owner. The signed-in operator accepted the supported
+proposal, and the exported copy contained one citation with a matching parsed BibTeX entry.
+The second finding remained unresolved. The saved decision was still present after the service
+restarted. Uploading a replacement draft caused the original decision to return HTTP 409
+`OWNED_REVIEW_STALE`. The fresh revision started with zero assessed paragraphs and zero approvals.
+Six separate panel checks passed, including rejection after the draft was edited and restored.
+The same reviewer also launched the documented offline CLI and exercised the actual loopback HTTP
+interface. The seeded citation was approved and exported, promotion created a fresh in-memory
+revision, and the earlier approval returned HTTP 409 `STALE_REVISION`.
