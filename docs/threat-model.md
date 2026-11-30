@@ -1,5 +1,15 @@
 # Lightweight threat model
 
+The experimental [paragraph profile](citation-review-paragraph-workflow.md) is local selected-corpus
+tooling, separate from hosted authorization. Reuse requires retained actual receipt/window IDs,
+exact quotes and current revision/generation/catalog. Scope drift fails before cache reuse or
+submission and after async work; this is not a hosted change-and-restore revocation epoch.
+Atomic composition cannot leave partial decisions after rejection. Semantic judgments and human
+acceptance stay separate. Schema errors expose static codes/trusted paths, never rejected values
+or exception messages. Batch calls do not interpolate handles or repair failures. Exclusive relay
+publication requires a matching request and preserves first bytes. Citation previews are syntax,
+not support, placement or edit permission.
+
 Hosted review v3 composes owned snapshot authority with the existing evidence/preview engine.
 Only browser-session routes with exact origin and CSRF can invoke the operator decision capability;
 the recorded actor comes from verified credentials. MCP can save existing decisions but cannot

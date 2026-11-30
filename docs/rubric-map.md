@@ -1,5 +1,11 @@
 # Rubric map
 
+The [paragraph experiment](citation-review-paragraph-workflow.md) reduces scripted SDK bookkeeping
+(8 to 4 calls; 2 to 1 actual reads) with identical proposals and structural decisions. Tests cover
+atomicity, actual evidence reuse, safe schema recovery, final byte budgets, literal formatting,
+batching and first-response publication. No inference service, dependencies or approval are added.
+This is engineering evidence; fresh acquisition accuracy and researcher benefit are unestablished.
+
 The [owned hosted journey](citation-review-hosted-journey.md) adds an authenticated review UI,
 evidence/preview tools and PostgreSQL checkpoints. Its SQL/SDK/browser-session fixture exercises
 upload through decision/export, restart, stale draft and foreign-owner failures. DOM tests execute

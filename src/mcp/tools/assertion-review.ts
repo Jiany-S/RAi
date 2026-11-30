@@ -102,6 +102,8 @@ function page(
 
 /** A separate, experimental, single-review stdio profile. No hosted auth claim. */
 export function createAssertionReviewServer(workflow: AssertionWorkflow) {
+  if (workflow.summary().version !== ASSERTION_WORKFLOW_VERSION)
+    throw new Error('INVALID_ASSERTION_PROFILE');
   const server = new McpServer(
     { name: 'rai-assertion-review-experiment', version: '0.1.0' },
     {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  assertionBatchActionVersion,
   assertionExperimentVersion,
   runAssertionReviewExperiment,
 } from '../../evals/agents/assertion-review-experiment.js';
@@ -130,6 +131,376 @@ function withWorkflow() {
     },
   };
 }
+
+function batched<T extends ReturnType<typeof setup>>(run: T) {
+  return {
+    ...run,
+    protocol: {
+      ...run.protocol,
+      actionProfile:
+        assertionBatchActionVersion as typeof assertionBatchActionVersion,
+    },
+  };
+}
+
+describe('versioned opt-in batch actions', () => {
+  it('keeps the original one-call schema and rejects an unselected batch without dispatching', async () => {
+    const run = setup();
+    const text = JSON.stringify({
+      action: 'batch',
+      calls: [{ tool: 'source_search', arguments: {} }],
+    });
+    run.model.complete = vi.fn(async () => run.completed(text));
+    expect(await runAssertionReviewExperiment(run)).toMatchObject({
+      reason: 'invalid-action',
+      modelSteps: 1,
+      toolCalls: 0,
+    });
+    expect(run.tools.callTool).not.toHaveBeenCalled();
+    expect(
+      JSON.stringify(
+        run.events.find(({ kind }) => kind === 'model-dispatch')!.value,
+      ),
+    ).not.toContain('"batch"');
+    expect(
+      run.events.find(({ kind }) => kind === 'model-response')!.value,
+    ).toMatchObject({ text });
+  });
+
+  it.each(['whole-paragraph-generic', 'assertion-workflow'] as const)(
+    'executes up to eight literal calls sequentially in %s without inferring dependencies',
+    async (condition) => {
+      const run = batched(setup());
+      run.protocol.limits.maxToolCalls = 8;
+      const calls = Array.from({ length: 8 }, (_, index) => ({
+        tool: 'source_search',
+        arguments: { query: `query-${index}`, handle: '$previous.receiptId' },
+      }));
+      const text = '  ' + JSON.stringify({ action: 'batch', calls }) + '\n';
+      run.model.complete = vi
+        .fn()
+        .mockResolvedValueOnce(run.completed(text))
+        .mockImplementation(run.model.complete);
+      let active = false;
+      const tools = {
+        ...run.tools,
+        callTool: vi.fn(
+          async (input: {
+            name: string;
+            arguments: Record<string, unknown>;
+          }) => {
+            expect(active).toBe(false);
+            active = true;
+            await Promise.resolve();
+            active = false;
+            return {
+              receiptId: 'issued-but-never-substituted',
+              query: input.arguments.query,
+            };
+          },
+        ),
+      };
+      expect(
+        await runAssertionReviewExperiment({
+          ...run,
+          tools,
+          protocol: { ...run.protocol, condition },
+        }),
+      ).toMatchObject({
+        reason: 'finished',
+        modelSteps: 2,
+        toolCalls: 8,
+        accounting: { unknownCostCalls: 2, totalUsd: null },
+      });
+      expect(tools.callTool.mock.calls.map(([input]) => input)).toEqual(
+        calls.map(({ tool, arguments: arguments_ }) => ({
+          name: tool,
+          arguments: arguments_,
+        })),
+      );
+      expect(
+        run.events.find(({ kind }) => kind === 'model-response')!.value,
+      ).toMatchObject({ text });
+      expect(
+        run.events.find(({ kind }) => kind === 'batch-response')!.value,
+      ).toEqual({
+        version: assertionBatchActionVersion,
+        status: 'complete',
+        requestedCalls: 8,
+        attemptedCalls: 8,
+        retainedResults: 8,
+        skippedCalls: 0,
+        reason: 'completed',
+      });
+      const second = run.events.filter(
+        ({ kind }) => kind === 'model-dispatch',
+      )[1]!.value as { observation: { transcript: { kind: string }[] } };
+      expect(
+        second.observation.transcript.filter(({ kind }) => kind === 'tool'),
+      ).toHaveLength(8);
+      expect(second.observation.transcript.at(-1)).toMatchObject({
+        kind: 'batch',
+        status: 'complete',
+      });
+    },
+  );
+
+  it.each([0, 9])(
+    'rejects %i calls before any partial dispatch',
+    async (size) => {
+      const run = batched(setup());
+      const text = JSON.stringify({
+        action: 'batch',
+        calls: Array.from({ length: size }, () => ({
+          tool: 'source_search',
+          arguments: {},
+        })),
+      });
+      run.model.complete = vi.fn(async () => run.completed(text));
+      expect(await runAssertionReviewExperiment(run)).toMatchObject({
+        reason: 'invalid-action',
+        toolCalls: 0,
+        accounting: { unknownCostCalls: 1, totalUsd: null },
+      });
+      expect(run.tools.callTool).not.toHaveBeenCalled();
+      expect(
+        run.events.find(({ kind }) => kind === 'model-response')!.value,
+      ).toMatchObject({ text });
+    },
+  );
+
+  it('retains partial results and exports retained state when the per-call budget stops a batch', async () => {
+    const run = batched(withWorkflow());
+    run.model.complete = vi.fn(async () =>
+      run.completed(
+        JSON.stringify({
+          action: 'batch',
+          calls: Array.from({ length: 3 }, () => ({
+            tool: 'source_search',
+            arguments: {},
+          })),
+        }),
+      ),
+    );
+    expect(await runAssertionReviewExperiment(run)).toMatchObject({
+      reason: 'tool-limit',
+      modelSteps: 1,
+      toolCalls: 2,
+      finalReview: null,
+      workflowReport: { status: 'recorded', matchesProtocol: true },
+    });
+    expect(run.tools.callTool).toHaveBeenCalledTimes(2);
+    expect(
+      run.events.filter(({ kind }) => kind === 'tool-response'),
+    ).toHaveLength(2);
+    expect(
+      run.events.find(({ kind }) => kind === 'batch-response')!.value,
+    ).toMatchObject({
+      status: 'partial',
+      requestedCalls: 3,
+      attemptedCalls: 2,
+      retainedResults: 2,
+      skippedCalls: 1,
+      reason: 'tool-limit',
+    });
+  });
+
+  it('stops the remaining batch at a recoverable error and leaves the next action to the model', async () => {
+    const run = batched(setup());
+    run.protocol.limits.maxToolCalls = 4;
+    const calls = ['first', 'rejected', 'must-not-run'].map((query) => ({
+      tool: 'source_search',
+      arguments: { query },
+    }));
+    run.model.complete = vi
+      .fn()
+      .mockResolvedValueOnce(
+        run.completed(JSON.stringify({ action: 'batch', calls })),
+      )
+      .mockImplementation(run.model.complete);
+    const tools = {
+      ...run.tools,
+      callTool: vi
+        .fn()
+        .mockResolvedValueOnce({ hits: ['first retained result'] })
+        .mockResolvedValueOnce({
+          isError: true,
+          structuredContent: {
+            status: 'error',
+            code: 'invalid-input',
+            message: 'PRIVATE_SCHEMA_ERROR',
+            fields: ['PRIVATE_FIELD_HINT'],
+          },
+        }),
+    };
+    expect(await runAssertionReviewExperiment({ ...run, tools })).toMatchObject(
+      {
+        reason: 'finished',
+        modelSteps: 2,
+        toolCalls: 2,
+      },
+    );
+    expect(tools.callTool).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(run.events)).not.toContain('PRIVATE_SCHEMA_ERROR');
+    expect(JSON.stringify(run.events)).not.toContain('PRIVATE_FIELD_HINT');
+    const second = run.events.filter(
+      ({ kind }) => kind === 'model-dispatch',
+    )[1]!.value;
+    expect(JSON.stringify(second)).toContain('first retained result');
+    expect(JSON.stringify(second)).toContain('invalid-input');
+    expect(
+      run.events.find(({ kind }) => kind === 'batch-response')!.value,
+    ).toMatchObject({
+      status: 'partial',
+      attemptedCalls: 2,
+      retainedResults: 2,
+      skippedCalls: 1,
+      reason: 'recoverable-input-state',
+    });
+  });
+
+  it.each(['unknown-code', 'thrown-sdk-error'] as const)(
+    'keeps %s fatal without parsing private error text or dispatching later calls',
+    async (failure) => {
+      const run = batched(setup());
+      run.model.complete = vi
+        .fn()
+        .mockResolvedValueOnce(
+          run.completed(
+            JSON.stringify({
+              action: 'batch',
+              calls: [
+                { tool: 'source_search', arguments: {} },
+                { tool: 'source_search', arguments: {} },
+              ],
+            }),
+          ),
+        )
+        .mockImplementation(run.model.complete);
+      const tools = {
+        ...run.tools,
+        callTool: vi.fn(async () => {
+          if (failure === 'thrown-sdk-error')
+            throw new Error('Invalid arguments: PRIVATE_SCHEMA_ERROR');
+          return {
+            ok: false,
+            error: {
+              code: 'source-scope-changed',
+              message: 'PRIVATE_SCHEMA_ERROR',
+            },
+          };
+        }),
+      };
+      expect(
+        await runAssertionReviewExperiment({ ...run, tools }),
+      ).toMatchObject({
+        reason: 'tool-error',
+        modelSteps: 1,
+        toolCalls: 1,
+        finalReview: null,
+      });
+      expect(tools.callTool).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(run.events)).not.toContain('PRIVATE_SCHEMA_ERROR');
+      expect(JSON.stringify(run.events)).not.toContain('source-scope-changed');
+      expect(
+        run.events.find(({ kind }) => kind === 'batch-response')!.value,
+      ).toMatchObject({
+        status: 'partial',
+        skippedCalls: 1,
+        reason: 'tool-error',
+      });
+    },
+  );
+
+  it('fences a revision change between calls and exports the new retained state', async () => {
+    const run = batched(withWorkflow());
+    run.model.complete = vi.fn(async () =>
+      run.completed(
+        JSON.stringify({
+          action: 'batch',
+          calls: [
+            { tool: 'source_search', arguments: {} },
+            { tool: 'source_search', arguments: {} },
+          ],
+        }),
+      ),
+    );
+    const tools = {
+      ...run.tools,
+      callTool: vi.fn(async () => {
+        run.workflow.updateDraft({
+          ...run.draft,
+          sources: {
+            'main.tex': run.draft.sources['main.tex'].replace('four', 'five'),
+          },
+        });
+        return { hits: [] };
+      }),
+    };
+    expect(await runAssertionReviewExperiment({ ...run, tools })).toMatchObject(
+      {
+        reason: 'stale-revision',
+        toolCalls: 1,
+        finalReview: null,
+        workflowReport: { status: 'recorded', matchesProtocol: false },
+      },
+    );
+    expect(tools.callTool).toHaveBeenCalledTimes(1);
+    expect(
+      run.events.find(({ kind }) => kind === 'workflow-report')!.value,
+    ).toEqual(run.workflow.summary());
+    expect(
+      run.events.find(({ kind }) => kind === 'batch-response')!.value,
+    ).toMatchObject({
+      status: 'partial',
+      skippedCalls: 1,
+      reason: 'stale-revision',
+    });
+  });
+
+  it.each(['cancelled', 'tool-output-limit'] as const)(
+    'retains the partial batch and skips subsequent calls on %s',
+    async (reason) => {
+      const run = batched(withWorkflow());
+      const controller = new AbortController();
+      run.model.complete = vi.fn(async () =>
+        run.completed(
+          JSON.stringify({
+            action: 'batch',
+            calls: [
+              { tool: 'source_search', arguments: {} },
+              { tool: 'source_search', arguments: {} },
+            ],
+          }),
+        ),
+      );
+      const tools = {
+        ...run.tools,
+        callTool: vi.fn(async () => {
+          if (reason === 'cancelled') controller.abort();
+          return { text: 'x'.repeat(run.protocol.limits.maxToolResultBytes) };
+        }),
+      };
+      expect(
+        await runAssertionReviewExperiment({
+          ...run,
+          tools,
+          signal: controller.signal,
+        }),
+      ).toMatchObject({
+        reason,
+        toolCalls: 1,
+        modelSteps: 1,
+        finalReview: null,
+        workflowReport: { status: 'recorded', matchesProtocol: true },
+      });
+      expect(tools.callTool).toHaveBeenCalledTimes(1);
+      expect(
+        run.events.find(({ kind }) => kind === 'batch-response')!.value,
+      ).toMatchObject({ status: 'partial', skippedCalls: 1, reason });
+    },
+  );
+});
 
 describe('opt-in controller checkpoint and report', () => {
   it('injects bounded navigation and exports the complete retained report without model report calls', async () => {

@@ -345,6 +345,15 @@ Preferred metadata observations are deduplicated by candidate identity before th
 
 ## Experimental assertion review
 
+The opt-in [paragraph experiment](citation-review-paragraph-workflow.md) provides
+`rai-paragraph-local-mcp@1` over `rai-paragraph-workflow@1`: context, inspection, atomic submission
+and selected-key syntax previews. Actual review receipts are reusable only in that profile;
+the six-tool assertion profile retains assertion-specific receipts. Catalog drift, foreign IDs,
+stale generations and inexact quotes fail. Native schema errors return static codes, bounded
+trusted field paths and checkpoint without reflecting rejected values. Evaluator option
+`actionProfile: assertion-batch-actions@1` allows eight literal sequential calls with original
+budgets and stops on the first failure. Legacy default action shapes remain unchanged.
+
 The [assertion workflow](citation-review-assertion-workflow.md) defines the separate six-tool
 `rai-assertion-local-mcp@2` profile (version 1 remains historical). Strict nested inputs, revision/generation fences, monotonic
 inventory refinement, terminal assessments and whole-item paging are required. Inventory

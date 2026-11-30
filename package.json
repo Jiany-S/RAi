@@ -23,6 +23,7 @@
     "review:mcp": "tsx src/mcp/citation-review-main.ts",
     "review:mcp:start": "node dist/mcp/citation-review-main.js",
     "review:assertions": "tsx src/mcp/assertion-review-main.ts",
+    "review:paragraphs": "tsx src/mcp/assertion-review-main.ts --profile=paragraph",
     "review:ui": "tsx src/review-ui/main.ts",
     "demo:review": "tsx src/review-ui/main.ts --fixture",
     "projects:dev": "tsx --env-file=.env.citation-projects src/citation-projects/main.ts",

@@ -269,3 +269,18 @@ researcher/host acceptance. Test paths are under tests/unit/reference-check or t
 | Model ends early or private report sink fails                     | Export full retained partial state; expose export failure separately               | Controller unit/real-SDK tests       |
 
 These verify structural behavior, not host discovery, semantic accuracy or researcher benefit.
+
+## Paragraph submission experiment
+
+| Failure                                      | Expected behavior                               | Evidence                                 |
+| -------------------------------------------- | ----------------------------------------------- | ---------------------------------------- |
+| Invalid second assertion/compound aggregate  | Roll back paragraph; retain earlier evidence    | `paragraph-workflow.test.ts`             |
+| Reuse inspected passage for another claim    | Permit explicit mapping without a new read      | Paragraph domain and SDK tests           |
+| Foreign/stale receipt, changed quote/catalog | Static failure, no decision committed           | `paragraph-workflow.test.ts`             |
+| Inquiry-state transition crosses byte cap    | Check projected final state before commit       | Paragraph domain tests for both profiles |
+| Evidence array serialized as null/object     | Safe invalid-input/checkpoint; no silent repair | `paragraph-review-mcp.test.ts`           |
+| Unselected key/template or stale preview     | Explicit refusal; no invented bibliography/edit | `paragraph-review-mcp.test.ts`           |
+| Batch error/stale/cancellation/budget        | Retain attempted results, skip tail             | `assertion-review-experiment.test.ts`    |
+| Unrequested/duplicate/oversized response     | Refuse publication, preserve first response     | `assertion-review-publish.test.ts`       |
+
+These are engineering checks, not a new model-quality or fresh acquisition result.

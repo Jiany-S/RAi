@@ -46,6 +46,16 @@ export type CitationPreview =
     };
 
 const keyPattern = /^[A-Za-z0-9:._/-]{1,160}$/;
+/** Syntax only. This does not establish support, bibliography identity or author approval. */
+export function citationCommand(
+  command: ConfirmedTemplate['citationCommand'],
+  key: string,
+): string | null {
+  return ['cite', 'citep', 'parencite', 'autocite'].includes(command) &&
+    keyPattern.test(key)
+    ? '\\' + command + '{' + key + '}'
+    : null;
+}
 const safeText = (s: string) =>
   s.replace(
     /[\\{}%$&#_^~\x00-\x1f]/gu,
@@ -356,7 +366,7 @@ export function formatCitation(
     start,
     end: start,
     before: '',
-    after: ' \\' + template.citationCommand + '{' + key + '}',
+    after: ' ' + citationCommand(template.citationCommand, key)!,
   });
   return {
     status: 'proposed',

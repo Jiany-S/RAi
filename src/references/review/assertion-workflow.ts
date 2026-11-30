@@ -17,6 +17,7 @@ import { quotesMatch } from '../support/index.js';
 
 /** Experimental local profile. Structural guards never certify host semantics. */
 export const ASSERTION_WORKFLOW_VERSION = 'rai-assertion-workflow@1';
+export const PARAGRAPH_WORKFLOW_VERSION = 'rai-paragraph-workflow@1';
 const digest = z.string().regex(/^[a-f0-9]{64}$/u);
 const key = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/u);
 const scalarText = (text: string) =>
@@ -189,6 +190,41 @@ export const assertionAssessmentSchema = z.strictObject({
     .max(20),
   authorClarificationRequired: z.boolean(),
 });
+/** The host supplies semantic judgments; generated handles are server bookkeeping. */
+export const paragraphSubmissionSchema = z.strictObject({
+  ...binding,
+  paragraphId: digest,
+  declaredComplete: z.boolean(),
+  reason,
+  assertions: z
+    .array(
+      z.strictObject({
+        span: spanSchema,
+        scopeDeclaredComplete: z.boolean(),
+        overallSupport: support,
+        contributionRole: assertionAssessmentSchema.shape.contributionRole,
+        credit: assertionAssessmentSchema.shape.credit,
+        authorClarificationRequired: z.boolean(),
+        parts: z
+          .array(
+            z.strictObject({
+              span: spanSchema,
+              material: z.boolean(),
+              ...assertionAssessmentSchema.shape.parts.element.omit({
+                partId: true,
+              }).shape,
+            }),
+          )
+          .min(1)
+          .max(20),
+      }),
+    )
+    .max(20),
+});
+export const reviewInspectionSchema = z.strictObject({
+  ...binding,
+  request: evidenceRequest,
+});
 export type AssertionInventoryInput = z.infer<typeof assertionInventorySchema>;
 export type AssertionInquiryInput = z.infer<typeof assertionInquirySchema>;
 export type AssertionEvidenceRequest = z.infer<
@@ -260,6 +296,7 @@ export type AssertionWorkflowError =
   | 'inquiry-not-open'
   | 'question-limit'
   | 'source-call-in-progress'
+  | 'source-scope-changed'
   | 'replayed-evidence-request'
   | 'source-access-unavailable'
   | 'source-timeout'
@@ -308,13 +345,16 @@ export interface AssertionInquiry extends AssertionInquiryInput {
   state: 'open' | 'evidence-ready' | 'blocked' | 'stopped' | 'closed';
   calls: number;
   stopReason: AssertionWorkflowError | 'no-new-evidence' | null;
+  /** Present only for an automatically composed paragraph submission. No source call. */
+  origin?: 'paragraph-submission';
 }
 export interface AssertionEvidenceReceipt {
   id: string;
   revision: string;
   generation: number;
-  inquiryId: string;
-  assertionId: string;
+  /** Null means an actual review-level inspection, not an assertion-specific inquiry. */
+  inquiryId: string | null;
+  assertionId: string | null;
   request: AssertionEvidenceRequest['request'];
   windows: SourceWindow[];
   status: 'new-evidence' | 'no-new-evidence';
@@ -340,7 +380,8 @@ export interface AssertionDecision {
   researcherAcceptance: 'not-established';
 }
 export interface AssertionWorkflowSnapshot {
-  version: typeof ASSERTION_WORKFLOW_VERSION;
+  version:
+    typeof ASSERTION_WORKFLOW_VERSION | typeof PARAGRAPH_WORKFLOW_VERSION;
   reviewId: string;
   revision: string;
   generation: number;
@@ -380,6 +421,12 @@ export interface AssertionWorkflow {
     input: unknown,
   ): Promise<AssertionWorkflowResult<AssertionEvidenceReceipt>>;
   recordAssessment(input: unknown): AssertionWorkflowResult<AssertionDecision>;
+  inspectEvidence(
+    input: unknown,
+  ): Promise<AssertionWorkflowResult<AssertionEvidenceReceipt>>;
+  submitParagraph(
+    input: unknown,
+  ): AssertionWorkflowResult<AssertionWorkflowSnapshot>;
   updateDraft(draft: Draft): AssertionWorkflowResult<AssertionWorkflowSnapshot>;
 }
 
@@ -440,6 +487,8 @@ export function createAssertionReview(
     reviewId: string;
     sourceAccess: AssertionSourceAccess;
     limits?: Partial<AssertionWorkflowLimits>;
+    /** Opt in explicitly. The original assertion profile retains its old receipt scope. */
+    mode?: 'paragraph';
   },
 ): AssertionWorkflow {
   const checked = limitsSchema.safeParse({ ...defaults, ...options.limits });
@@ -449,6 +498,19 @@ export function createAssertionReview(
   const reviewId = options.reviewId;
   const sourceAccess = options.sourceAccess;
   const catalog = copy(sourceAccess.metadata());
+  const paragraphMode = options.mode === 'paragraph';
+  const catalogHash = fingerprint(catalog);
+  let sourceScopeInvalidated = false;
+  function sourceScopeUnchanged() {
+    if (sourceScopeInvalidated) return false;
+    try {
+      sourceScopeInvalidated =
+        fingerprint(sourceAccess.metadata()) !== catalogHash;
+    } catch {
+      sourceScopeInvalidated = true;
+    }
+    return !sourceScopeInvalidated;
+  }
   const documents = catalog.documents;
   if (
     size(catalog) > 64_000 ||
@@ -576,7 +638,11 @@ export function createAssertionReview(
     assertionId: string,
   ): AssertionWorkflowError | undefined {
     const receipt = receipts.find(
-      (r) => r.id === quote.receiptId && r.assertionId === assertionId,
+      (r) =>
+        r.id === quote.receiptId &&
+        r.revision === prepared.revision &&
+        r.generation === generation &&
+        (paragraphMode || r.assertionId === assertionId),
     );
     const window = receipt?.windows.find((w) => w.id === quote.windowId);
     if (!receipt || !window) return 'unknown-evidence';
@@ -605,7 +671,9 @@ export function createAssertionReview(
         ? 'declared-accounted'
         : 'incomplete';
     return copy({
-      version: ASSERTION_WORKFLOW_VERSION,
+      version: paragraphMode
+        ? PARAGRAPH_WORKFLOW_VERSION
+        : ASSERTION_WORKFLOW_VERSION,
       reviewId,
       revision: prepared.revision,
       generation,
@@ -831,20 +899,65 @@ export function createAssertionReview(
     if (!inquiry) return fail('unknown-inquiry');
     if (inquiry.state !== 'open' && inquiry.state !== 'evidence-ready')
       return fail('inquiry-not-open');
+    return acquireInspected(value, inquiry);
+  }
+  async function inspectEvidence(
+    raw: unknown,
+  ): Promise<AssertionWorkflowResult<AssertionEvidenceReceipt>> {
+    if (!paragraphMode) return fail('invalid-input');
+    const checked = checkInput(reviewInspectionSchema, raw);
+    if (!checked.ok) return checked;
+    return acquireInspected(checked.value);
+  }
+  async function acquireInspected(
+    value: z.infer<typeof reviewInspectionSchema>,
+    inquiry?: AssertionInquiry,
+  ): Promise<AssertionWorkflowResult<AssertionEvidenceReceipt>> {
     if (active) return fail('source-call-in-progress');
-    const requestId = fingerprint([inquiry.id, value.request]);
+    if (paragraphMode && !sourceScopeUnchanged())
+      return fail('source-scope-changed');
+    // A cached receipt retains the original actual inspection. It does not invent a new read.
+    if (!inquiry) {
+      const previous = receipts.find(
+        (r) =>
+          r.inquiryId === null &&
+          fingerprint(r.request) === fingerprint(value.request),
+      );
+      if (previous) return { ok: true, value: copy(previous) };
+    }
+    const mark = (
+      state: AssertionInquiry['state'],
+      stopReason: AssertionInquiry['stopReason'],
+    ) => {
+      if (
+        inquiry &&
+        fits({
+          inventories,
+          inquiries: inquiries.map((i) =>
+            i === inquiry ? { ...i, state, stopReason } : i,
+          ),
+          receipts,
+          decisions,
+        })
+      ) {
+        inquiry.state = state;
+        inquiry.stopReason = stopReason;
+      }
+    };
+    const requestId = fingerprint([
+      inquiry?.id ?? 'review-inspection',
+      value.request,
+    ]);
     if (requested.has(requestId)) {
-      inquiry.state = 'stopped';
-      inquiry.stopReason = 'replayed-evidence-request';
+      mark('stopped', 'replayed-evidence-request');
       return fail('replayed-evidence-request');
     }
     if (
       sourceCalls >= limits.maxSourceCalls ||
-      inquiry.calls >= limits.maxCallsPerInquiry ||
+      (inquiry !== undefined && inquiry.calls >= limits.maxCallsPerInquiry) ||
       evidenceBytes >= limits.maxEvidenceBytes
     ) {
-      inquiry.state = 'stopped';
-      inquiry.stopReason = 'budget-exhausted';
+      mark('stopped', 'budget-exhausted');
       return fail('budget-exhausted');
     }
     const request = value.request;
@@ -854,12 +967,23 @@ export function createAssertionReview(
         request.work !== undefined &&
         !documents.some((d) => d.work === request.work))
     ) {
-      inquiry.state = 'blocked';
-      inquiry.stopReason = 'source-access-unavailable';
+      mark('blocked', 'source-access-unavailable');
       return fail('source-access-unavailable');
     }
+    if (
+      inquiry &&
+      !fits({
+        inventories,
+        inquiries: inquiries.map((i) =>
+          i === inquiry ? { ...i, calls: i.calls + 1 } : i,
+        ),
+        receipts,
+        decisions,
+      })
+    )
+      return fail('budget-exhausted');
     sourceCalls++;
-    inquiry.calls++;
+    if (inquiry) inquiry.calls++;
     requested.add(requestId);
     const controller = new AbortController();
     active = controller;
@@ -889,9 +1013,10 @@ export function createAssertionReview(
         prepared.revision !== value.revision
       )
         return fail('stale-revision');
+      if (paragraphMode && !sourceScopeUnchanged())
+        return fail('source-scope-changed');
       if (size(result) > limits.maxCallBytes) {
-        inquiry.state = 'stopped';
-        inquiry.stopReason = 'budget-exhausted';
+        mark('stopped', 'budget-exhausted');
         return fail('budget-exhausted');
       }
       let windows: SourceWindow[],
@@ -900,8 +1025,7 @@ export function createAssertionReview(
       if (request.kind === 'read') {
         const parsed = readResultSchema.safeParse(result);
         if (!parsed.success) {
-          inquiry.state = 'blocked';
-          inquiry.stopReason = 'invalid-source-result';
+          mark('blocked', 'invalid-source-result');
           return fail('invalid-source-result');
         }
         const read = parsed.data;
@@ -919,8 +1043,7 @@ export function createAssertionReview(
               read.nextStart !== null)) ||
           (read.status === 'complete') !== (read.nextStart === null)
         ) {
-          inquiry.state = 'blocked';
-          inquiry.stopReason = 'invalid-source-result';
+          mark('blocked', 'invalid-source-result');
           return fail('invalid-source-result');
         }
         windows = read.window ? [nativeWindow(read.window)] : [];
@@ -935,8 +1058,7 @@ export function createAssertionReview(
             (w) => request.work !== undefined && w.work !== request.work,
           )
         ) {
-          inquiry.state = 'blocked';
-          inquiry.stopReason = 'invalid-source-result';
+          mark('blocked', 'invalid-source-result');
           return fail('invalid-source-result');
         }
         windows = parsed.data.hits.map(nativeWindow);
@@ -947,12 +1069,11 @@ export function createAssertionReview(
         windows.some((w) => !validateWindow(w)) ||
         new Set(windows.map((w) => w.id)).size !== windows.length
       ) {
-        inquiry.state = 'blocked';
-        inquiry.stopReason = 'invalid-source-result';
+        mark('blocked', 'invalid-source-result');
         return fail('invalid-source-result');
       }
       const previous = receipts
-        .filter((r) => r.assertionId === inquiry.assertionId)
+        .filter((r) => paragraphMode || r.assertionId === inquiry?.assertionId)
         .flatMap((r) => r.windows);
       const hasNew = windows.some(
         (w) =>
@@ -968,14 +1089,14 @@ export function createAssertionReview(
         id: fingerprint([
           reviewId,
           generation,
-          inquiry.id,
+          inquiry?.id ?? 'review-inspection',
           requestId,
           windows.map((w) => w.id),
         ]),
         revision: value.revision,
         generation,
-        inquiryId: inquiry.id,
-        assertionId: inquiry.assertionId,
+        inquiryId: inquiry?.id ?? null,
+        assertionId: inquiry?.assertionId ?? null,
         request,
         windows,
         status: hasNew ? 'new-evidence' : 'no-new-evidence',
@@ -988,18 +1109,37 @@ export function createAssertionReview(
       };
       const receiptBytes = size(receipt);
       const next = [...receipts, receipt];
+      const nextInquiries = inquiry
+        ? inquiries.map((i) =>
+            i === inquiry
+              ? {
+                  ...i,
+                  state: hasNew
+                    ? ('evidence-ready' as const)
+                    : ('stopped' as const),
+                  stopReason: hasNew ? null : ('no-new-evidence' as const),
+                }
+              : i,
+          )
+        : inquiries;
       if (
         evidenceBytes + receiptBytes > limits.maxEvidenceBytes ||
-        !fits({ inventories, inquiries, receipts: next, decisions })
+        !fits({
+          inventories,
+          inquiries: nextInquiries,
+          receipts: next,
+          decisions,
+        })
       ) {
-        inquiry.state = 'stopped';
-        inquiry.stopReason = 'budget-exhausted';
+        mark('stopped', 'budget-exhausted');
         return fail('budget-exhausted');
       }
       receipts = copy(next);
       evidenceBytes += receiptBytes;
-      inquiry.state = hasNew ? 'evidence-ready' : 'stopped';
-      inquiry.stopReason = hasNew ? null : 'no-new-evidence';
+      mark(
+        hasNew ? 'evidence-ready' : 'stopped',
+        hasNew ? null : 'no-new-evidence',
+      );
       return { ok: true, value: copy(receipt) };
     } catch {
       if (
@@ -1010,8 +1150,7 @@ export function createAssertionReview(
       const code = controller.signal.aborted
         ? 'source-timeout'
         : 'source-access-unavailable';
-      inquiry.state = 'blocked';
-      inquiry.stopReason = code;
+      mark('blocked', code);
       return fail(code);
     } finally {
       clearTimeout(timer);
@@ -1025,6 +1164,8 @@ export function createAssertionReview(
     if (!checked.ok) return checked;
     const value = checked.value;
     if (active) return fail('source-call-in-progress');
+    if (paragraphMode && !sourceScopeUnchanged())
+      return fail('source-scope-changed');
     const bound = assertion(value.assertionId);
     if (!bound) return fail('unknown-assertion');
     const inquiry = inquiries.find(
@@ -1148,11 +1289,95 @@ export function createAssertionReview(
       researcherAcceptance: 'not-established',
     };
     const next = [...decisions, decision];
-    if (!fits({ inventories, inquiries, receipts, decisions: next }))
+    const nextInquiries = inquiries.map((i) =>
+      i === inquiry ? { ...i, state: 'closed' as const } : i,
+    );
+    if (
+      !fits({
+        inventories,
+        inquiries: nextInquiries,
+        receipts,
+        decisions: next,
+      })
+    )
       return fail('budget-exhausted');
     decisions = copy(next);
-    inquiry.state = 'closed';
+    inquiries = nextInquiries;
     return { ok: true, value: copy(decision) };
+  }
+  function submitParagraph(
+    raw: unknown,
+  ): AssertionWorkflowResult<AssertionWorkflowSnapshot> {
+    if (!paragraphMode) return fail('invalid-input');
+    const checked = checkInput(paragraphSubmissionSchema, raw);
+    if (!checked.ok) return checked;
+    if (active) return fail('source-call-in-progress');
+    if (!sourceScopeUnchanged()) return fail('source-scope-changed');
+    const value = checked.value;
+    if (inventories.some((i) => i.paragraphId === value.paragraphId))
+      return fail('inventory-already-recorded');
+    // Synchronous composition, with no source/provider call or externally visible half-commit.
+    // Existing inquiry objects are untouched: this submission creates a new paragraph inventory.
+    const before = { inventories, inquiries, decisions };
+    const rollback = (result: AssertionWorkflowResult<never>) => {
+      inventories = before.inventories;
+      inquiries = before.inquiries;
+      decisions = before.decisions;
+      return result;
+    };
+    const declared = declareInventory({
+      revision: value.revision,
+      generation: value.generation,
+      paragraphId: value.paragraphId,
+      declaredComplete: value.declaredComplete,
+      reason: value.reason,
+      assertions: value.assertions.map((a, i) => ({
+        key: `claim-${i}`,
+        span: a.span,
+        parts: a.parts.map((p, j) => ({
+          key: `part-${j}`,
+          span: p.span,
+          material: p.material,
+        })),
+      })),
+    });
+    if (!declared.ok) return rollback(declared);
+    const inventory = inventories.find(
+      (i) => i.paragraphId === value.paragraphId,
+    )!;
+    for (const [index, proposed] of value.assertions.entries()) {
+      const bound = inventory.bindings[index]!;
+      const opened = openInquiry({
+        revision: value.revision,
+        generation: value.generation,
+        assertionId: bound.id,
+        question:
+          'Record the host-proposed paragraph assessment. This bookkeeping entry is not a source inspection.',
+        stopCondition: 'Paragraph submission performs no source work.',
+      });
+      if (!opened.ok) return rollback(opened);
+      inquiries.find((i) => i.id === opened.value.id)!.origin =
+        'paragraph-submission';
+      const assessed = recordAssessment({
+        revision: value.revision,
+        generation: value.generation,
+        assertionId: bound.id,
+        inquiryId: opened.value.id,
+        scopeDeclaredComplete: proposed.scopeDeclaredComplete,
+        overallSupport: proposed.overallSupport,
+        contributionRole: proposed.contributionRole,
+        credit: proposed.credit,
+        authorClarificationRequired: proposed.authorClarificationRequired,
+        parts: proposed.parts.map((p, i) => ({
+          partId: bound.parts[i]!.id,
+          status: p.status,
+          reason: p.reason,
+          evidence: p.evidence,
+        })),
+      });
+      if (!assessed.ok) return rollback(assessed);
+    }
+    return { ok: true, value: summary() };
   }
   return {
     context: summary,
@@ -1161,6 +1386,8 @@ export function createAssertionReview(
     openInquiry,
     acquireEvidence,
     recordAssessment,
+    inspectEvidence,
+    submitParagraph,
     updateDraft(value) {
       if (draftRevision(value) === prepared.revision)
         return { ok: true, value: summary() };

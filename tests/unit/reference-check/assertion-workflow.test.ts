@@ -1335,11 +1335,14 @@ describe('revision, replay, mutation isolation and bounded inquiry failures', ()
       'acquireEvidence',
       'context',
       'declareInventory',
+      'inspectEvidence',
       'openInquiry',
       'recordAssessment',
+      'submitParagraph',
       'summary',
       'updateDraft',
     ]);
+    hasError(fx.review.submitParagraph({}), 'invalid-input');
     hasError(
       fx.review.recordAssessment({ ...assess(fx), researcherAccepted: true }),
       'invalid-input',

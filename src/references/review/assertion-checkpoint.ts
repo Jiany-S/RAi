@@ -1,4 +1,5 @@
 import { fingerprint } from '../audit/scan.js';
+import { PARAGRAPH_WORKFLOW_VERSION } from './assertion-workflow.js';
 import type { AssertionWorkflowSnapshot } from './assertion-workflow.js';
 
 export const ASSERTION_CHECKPOINT_VERSION = 'rai-assertion-checkpoint@1';
@@ -38,16 +39,36 @@ export function assertionReviewCheckpoint(
   const decision = snapshot.decisions.find(
     (item) => item.proposal.assertionId === selected?.id,
   );
+  const sharedReceiptIds =
+    snapshot.version === PARAGRAPH_WORKFLOW_VERSION
+      ? new Set([
+          ...(decision?.proposal.parts.flatMap((p) =>
+            p.evidence.map((e) => e.receiptId),
+          ) ?? []),
+          ...(decision?.proposal.credit.grounds.flatMap((g) =>
+            g.kind === 'source' ? [g.receiptId] : [],
+          ) ?? []),
+        ])
+      : new Set<string>();
   const evidence = snapshot.receipts.filter(
-    (item) => item.assertionId === selected?.id,
+    (item) =>
+      item.assertionId === selected?.id || sharedReceiptIds.has(item.id),
   );
   const latestEvidence = evidence.at(-1);
   const sourceBudgetRemains =
     snapshot.usage.sourceCalls < snapshot.limits.maxSourceCalls &&
     snapshot.usage.evidenceBytes < snapshot.limits.maxEvidenceBytes;
   const steps: string[] = [];
+  const paragraphMode = snapshot.version === PARAGRAPH_WORKFLOW_VERSION;
   if (snapshot.sourceCallInProgress) steps.push('wait-for-source');
-  else if (decision) steps.push('read-assessment');
+  else if (paragraphMode) {
+    if (nextParagraph)
+      steps.push(
+        ...(sourceBudgetRemains ? ['inspect-as-needed'] : []),
+        'submit-paragraph',
+      );
+    else steps.push('reconcile-report');
+  } else if (decision) steps.push('read-assessment');
   else if (selected) {
     const pending = inquiries.some(
       (item) => item.state === 'open' || item.state === 'evidence-ready',
@@ -175,6 +196,20 @@ export function assertionReviewCheckpoint(
         }
       : null,
     suggestedOperations: steps,
+    ...(paragraphMode
+      ? {
+          reviewEvidence: {
+            retainedReceipts: snapshot.receipts.length,
+            latest: snapshot.receipts.length
+              ? {
+                  receiptId: snapshot.receipts.at(-1)!.id,
+                  offset: snapshot.receipts.length - 1,
+                  windowIds: snapshot.receipts.at(-1)!.windows.map((w) => w.id),
+                }
+              : null,
+          },
+        }
+      : {}),
     semanticCompleteness: 'unverified' as const,
     researcherAcceptance: snapshot.researcherAcceptance,
   };

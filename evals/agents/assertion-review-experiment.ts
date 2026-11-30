@@ -13,6 +13,7 @@ import type {
 } from '../../src/references/review/assertion-workflow.js';
 
 export const assertionExperimentVersion = 'assertion-review-experiment@1';
+export const assertionBatchActionVersion = 'assertion-batch-actions@1';
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 export const assertionExperimentLimits = z.strictObject({
   maxModelSteps: z.int().min(1).max(80),
@@ -55,6 +56,8 @@ export const assertionExperimentProtocol = z
       costVisibility: z.enum(['known', 'unknown']),
     }),
     permittedTools: z.array(z.string().min(1)).max(80),
+    /** Explicit opt-in; existing one-call action schemas and studies stay unchanged. */
+    actionProfile: z.literal(assertionBatchActionVersion).optional(),
     /** Explicit opt-in; old transcript-only experiments keep their original path. */
     reviewState: z
       .strictObject({
@@ -139,6 +142,21 @@ const action = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('finish'),
     review: assertionExperimentReview,
+  }),
+]);
+const batchAction = z.discriminatedUnion('action', [
+  ...action.options,
+  z.strictObject({
+    action: z.literal('batch'),
+    calls: z
+      .array(
+        z.strictObject({
+          tool: z.string().min(1),
+          arguments: z.record(z.string(), z.unknown()),
+        }),
+      )
+      .min(1)
+      .max(8),
   }),
 ]);
 const usage = z.strictObject({
@@ -347,6 +365,7 @@ export async function runAssertionReviewExperiment(options: {
   signal?: AbortSignal;
 }) {
   const protocol = assertionExperimentProtocol.parse(options.protocol);
+  const actionSchema = protocol.actionProfile ? batchAction : action;
   const matchesReview = (snapshot: AssertionWorkflowSnapshot) => {
     const pin = protocol.reviewState;
     return (
@@ -456,7 +475,7 @@ export async function runAssertionReviewExperiment(options: {
       const request = {
         instruction: options.instruction,
         observation,
-        actionSchema: z.toJSONSchema(action),
+        actionSchema: z.toJSONSchema(actionSchema),
         maxOutputTokens: protocol.limits.maxOutputTokens,
       };
       if (
@@ -511,9 +530,9 @@ export async function runAssertionReviewExperiment(options: {
         return await finish('model-setting-mismatch');
       if (options.workflow && !matchesReview(options.workflow.summary()))
         return await finish('stale-revision');
-      let next: z.infer<typeof action>;
+      let next: z.infer<typeof batchAction>;
       try {
-        next = action.parse(JSON.parse(result.text));
+        next = actionSchema.parse(JSON.parse(result.text));
       } catch {
         return await finish('invalid-action');
       }
@@ -522,49 +541,102 @@ export async function runAssertionReviewExperiment(options: {
         finalReview = next.review;
         return await finish('finished');
       }
-      if (!protocol.permittedTools.includes(next.tool))
-        return await finish('forbidden-tool');
-      if (toolCalls >= protocol.limits.maxToolCalls)
-        return await finish('tool-limit');
-      toolCalls++;
-      await save('tool-dispatch', next);
-      let toolResult: unknown;
-      try {
-        toolResult = await untilStopped(signal, () =>
-          options.tools.callTool(
-            { name: next.tool, arguments: next.arguments },
-            signal,
-          ),
+      const isBatch = next.action === 'batch';
+      // Literal independent calls only. A later action needing an issued handle
+      // must wait for the next model response; no substitution or replay occurs.
+      const calls =
+        next.action === 'batch'
+          ? next.calls.map((call) => ({ action: 'call' as const, ...call }))
+          : [next];
+      let attemptedCalls = 0;
+      let retainedResults = 0;
+      const recordBatch = async (
+        reason: Stop | 'completed' | 'recoverable-input-state',
+      ) => {
+        if (!isBatch) return;
+        const batch = {
+          version: assertionBatchActionVersion,
+          status: reason === 'completed' ? 'complete' : 'partial',
+          requestedCalls: calls.length,
+          attemptedCalls,
+          retainedResults,
+          skippedCalls: calls.length - attemptedCalls,
+          reason,
+        };
+        await save('batch-response', batch);
+        transcript.push({ kind: 'batch', ...batch });
+      };
+      const stopBatch = async (reason: Stop) => {
+        await recordBatch(reason);
+        return await finish(reason);
+      };
+      let recovered = false;
+      for (const [index, call] of calls.entries()) {
+        if (isBatch) {
+          if (options.workflow && !matchesReview(options.workflow.summary()))
+            return await stopBatch('stale-revision');
+          if (signal.aborted)
+            return await stopBatch(
+              options.signal?.aborted ? 'cancelled' : 'timeout',
+            );
+        }
+        if (!protocol.permittedTools.includes(call.tool))
+          return await stopBatch('forbidden-tool');
+        if (toolCalls >= protocol.limits.maxToolCalls)
+          return await stopBatch('tool-limit');
+        toolCalls++;
+        attemptedCalls++;
+        await save(
+          'tool-dispatch',
+          isBatch ? { ...call, batch: { index, total: calls.length } } : call,
         );
-      } catch {
-        await save('tool-failure', {
-          code: signal.aborted ? 'TOOL_INTERRUPTED' : 'TOOL_ADAPTER_FAILED',
+        let toolResult: unknown;
+        try {
+          toolResult = await untilStopped(signal, () =>
+            options.tools.callTool(
+              { name: call.tool, arguments: call.arguments },
+              signal,
+            ),
+          );
+        } catch {
+          await save('tool-failure', {
+            code: signal.aborted ? 'TOOL_INTERRUPTED' : 'TOOL_ADAPTER_FAILED',
+          });
+          return await stopBatch(
+            signal.aborted
+              ? options.signal?.aborted
+                ? 'cancelled'
+                : 'timeout'
+              : 'tool-error',
+          );
+        }
+        const failure = toolFailure(toolResult);
+        const retainedResult = failure ? safeToolFailure(failure) : toolResult;
+        await save('tool-response', retainedResult);
+        retainedResults++;
+        if (failure) {
+          await save('tool-failure', safeToolFailure(failure));
+          if (failure.reason !== null) return await stopBatch(failure.reason);
+        }
+        if (
+          Buffer.byteLength(JSON.stringify(retainedResult)) >
+          protocol.limits.maxToolResultBytes
+        )
+          return await stopBatch('tool-output-limit');
+        transcript.push({
+          kind: 'tool',
+          name: call.tool,
+          result: retainedResult,
         });
-        return await finish(
-          signal.aborted
-            ? options.signal?.aborted
-              ? 'cancelled'
-              : 'timeout'
-            : 'tool-error',
-        );
+        if (isBatch && failure) {
+          // Remaining calls may depend on a rejected action. Retain the partial
+          // batch and let the model explicitly choose its next bounded action.
+          await recordBatch('recoverable-input-state');
+          recovered = true;
+          break;
+        }
       }
-      const failure = toolFailure(toolResult);
-      const retainedResult = failure ? safeToolFailure(failure) : toolResult;
-      await save('tool-response', retainedResult);
-      if (failure) {
-        await save('tool-failure', safeToolFailure(failure));
-        if (failure.reason !== null) return await finish(failure.reason);
-      }
-      if (
-        Buffer.byteLength(JSON.stringify(retainedResult)) >
-        protocol.limits.maxToolResultBytes
-      )
-        return await finish('tool-output-limit');
-      transcript.push({
-        kind: 'tool',
-        name: next.tool,
-        result: retainedResult,
-      });
+      if (!recovered) await recordBatch('completed');
     }
     return await finish('model-limit');
   } catch {

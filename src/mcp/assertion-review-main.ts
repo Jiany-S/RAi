@@ -7,6 +7,10 @@ import { draftInput } from '../review-ui/contracts.js';
 import { loadSourceSnapshot } from '../review-ui/source-snapshot-file.js';
 import { createAssertionReview } from '../references/review/assertion-workflow.js';
 import { createAssertionReviewServer } from './tools/assertion-review.js';
+import { createParagraphReviewServer } from './tools/paragraph-review.js';
+import { openDraft } from '../references/audit/scan.js';
+import { parse } from '../references/bibtex/index.js';
+import type { ConfirmedTemplate } from '../references/audit/format.js';
 
 /** Trusted operator file selection, never a model-controlled tool argument. */
 async function loadDraft(path: string) {
@@ -47,12 +51,20 @@ async function loadDraft(path: string) {
 
 export async function runAssertionReview(args = process.argv.slice(2)) {
   if (
-    args.length !== 2 ||
-    !args.every((arg) =>
-      /^--(?:draft|source-snapshot)=[^\u0000-\u001f]{1,4096}$/u.test(arg),
+    args.length < 2 ||
+    args.length > 4 ||
+    !args.every(
+      (arg) =>
+        /^--(?:draft|source-snapshot)=[^\u0000-\u001f]{1,4096}$/u.test(arg) ||
+        arg === '--profile=paragraph' ||
+        /^--citation-command=(?:cite|citep|parencite|autocite)$/u.test(arg),
     ) ||
     args.filter((arg) => arg.startsWith('--draft=')).length !== 1 ||
-    args.filter((arg) => arg.startsWith('--source-snapshot=')).length !== 1
+    args.filter((arg) => arg.startsWith('--source-snapshot=')).length !== 1 ||
+    args.filter((arg) => arg === '--profile=paragraph').length > 1 ||
+    args.filter((arg) => arg.startsWith('--citation-command=')).length > 1 ||
+    (args.some((arg) => arg.startsWith('--citation-command=')) &&
+      !args.includes('--profile=paragraph'))
   )
     throw new Error('INVALID_ARGUMENT');
   const draftPath = args
@@ -68,15 +80,47 @@ export async function runAssertionReview(args = process.argv.slice(2)) {
   const workflow = createAssertionReview(draft, {
     reviewId: randomUUID(),
     sourceAccess: sources.corpus,
+    ...(args.includes('--profile=paragraph')
+      ? { mode: 'paragraph' as const }
+      : {}),
   });
-  const server = createAssertionReviewServer(workflow);
+  const command = args
+    .find((arg) => arg.startsWith('--citation-command='))
+    ?.slice('--citation-command='.length) as
+    ConfirmedTemplate['citationCommand'] | undefined;
+  const project = command ? openDraft(draft) : null;
+  const keys: string[] = [];
+  if (project && !project.warnings.length) {
+    for (const file of project.bibliographies) {
+      const bibliography = parse(project.sources[file]!);
+      if (!bibliography.ok || bibliography.document.warnings.length)
+        throw new Error('INVALID_PARAGRAPH_BIBLIOGRAPHY');
+      keys.push(...bibliography.document.entries.map((e) => e.key));
+    }
+    if (new Set(keys).size !== keys.length)
+      throw new Error('INVALID_PARAGRAPH_BIBLIOGRAPHY');
+  }
+  const server = args.includes('--profile=paragraph')
+    ? createParagraphReviewServer(
+        workflow,
+        command
+          ? {
+              template: {
+                id: 'operator-selected-generic-' + command,
+                citationCommand: command,
+              },
+              keys,
+            }
+          : undefined,
+      )
+    : createAssertionReviewServer(workflow);
   let closed = false;
   const close = async () => {
     if (closed) return;
     closed = true;
     await server.close();
   };
-  server.server.onclose = () => {
+  ('server' in server ? server.server : server).onclose = () => {
     void close();
   };
   process.once('SIGINT', () => {
