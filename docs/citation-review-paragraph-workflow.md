@@ -5,6 +5,10 @@ The pilot did not establish an accuracy advantage. This change tests a narrower 
 retain the evidence guards while removing model-facing inventory/inquiry/part bookkeeping.
 It adds no dependencies, backend inference, public endpoint or researcher approval.
 
+The [model development regression](citation-review-paragraph-results.md) completed both arms
+without tool failures and tied on its two targets/controls. RAi still used more total calls;
+no accuracy advantage was established.
+
 ## Local use
 
 Use Node 24 and pnpm 10.32.1:
@@ -40,6 +44,7 @@ requests reuse that receipt without a provider call. Foreign/stale IDs, changed 
 catalog/work/version/hash/scope drift fail. Check scope before reuse/submission and after async
 work. Drift is fatal, not a permission refresh. This local snapshot check is not hosted
 revocation or an epoch that detects change-and-restore between observations.
+Once drift is observed, this review remains invalid even if the catalog is restored.
 
 Exported zero-call inquiries with `origin: paragraph-submission` are internal bookkeeping,
 explicitly not source inspections or hidden semantic questions. Materiality, roles, semantics
@@ -49,6 +54,9 @@ Unavailable text is neither fabrication nor conflict. No tool applies edits or c
 Strict schemas are advertised through the public SDK. Public low-level call handlers keep
 schema errors inside the safe result contract: `invalid-input`, at most eight trusted field
 paths and a checkpoint. Rejected values/keys and exception messages are not reflected.
+Malformed MCP envelopes remain SDK protocol errors, distinct from nested tool-field rejection.
+Checkpoint byte/offset limits apply; selected citation keys have separate bounded pages. Formatting
+selection is bound to the original revision/generation and requires refresh after a draft change.
 The old six-tool profile remains separately available with assertion-specific receipts.
 Both receipt and assessment commits now check the final inquiry-state byte size before retention.
 
