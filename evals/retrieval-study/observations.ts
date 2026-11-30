@@ -58,6 +58,7 @@ const fileCheck = z.object({
     z.object({
       work: words,
       sourceId: words.nullish(),
+      version: z.union([words, z.int().positive()]).nullish(),
       scope: z.enum(['abstract-only', 'full-text-passage']),
       quote: quotedText,
       locator: words,
@@ -157,6 +158,139 @@ function locate(
   return another >= 0 && another + quote.text.length <= paragraph.end
     ? null
     : { start, end };
+}
+
+type ProvenanceCheck = 'match' | 'mismatch' | 'uncheckable';
+
+function workIdentity(work: string) {
+  const normalized = work.trim().toLowerCase();
+  const arxiv = /^(arxiv:.+?)(v[1-9]\d*)?$/u.exec(normalized);
+  return {
+    identity: arxiv?.[1] ?? normalized,
+    version: arxiv?.[2] ?? null,
+  };
+}
+
+function compareProvenance(
+  reported: string,
+  frozen: string | null,
+): ProvenanceCheck {
+  return frozen === null
+    ? 'uncheckable'
+    : reported === frozen
+      ? 'match'
+      : 'mismatch';
+}
+
+type LocatorKind =
+  'page' | 'section' | 'source-window' | 'selection' | 'free-text';
+
+function normalizeSection(value: string) {
+  return value
+    .trim()
+    .replace(/\.$/u, '')
+    .trim()
+    .replace(/\s+/gu, ' ')
+    .toLowerCase();
+}
+
+function checkLocator(
+  reported: string,
+  frozen:
+    | {
+        sourceId: string;
+        sourceTextSha256: string;
+        section?: string;
+        page?: number;
+        kind: 'source-text' | 'abstract';
+      }
+    | undefined,
+  textLength: number | undefined,
+  span: { start: number; end: number } | null,
+) {
+  const locator = reported.trim();
+  const section =
+    frozen?.section === undefined ? null : normalizeSection(frozen.section);
+  const sectionNumber =
+    /^(?:section:? )?(\d+(?:\.\d+)*)(?=$|[ :)-]|\.(?!\d))/u.exec(
+      section ?? '',
+    )?.[1] ?? null;
+  const knownSection = (value: string) => {
+    const name = normalizeSection(value);
+    return (
+      name === section || (frozen?.kind === 'abstract' && name === 'abstract')
+    );
+  };
+  const slashParts = locator.split(/\s+\/\s+/u);
+  const toolSectionIndex =
+    (slashParts.length === 2 || slashParts.length === 3) &&
+    /^selection\s+[a-f0-9]{64}$/iu.test(slashParts.at(-1)!)
+      ? slashParts.length - 2
+      : -1;
+  const parts = (
+    knownSection(locator)
+      ? [locator]
+      : slashParts.length > 1
+        ? slashParts
+        : locator.split(/\s*,\s*/u)
+  ).map((value, index) => {
+    const part = (kind: LocatorKind, status: ProvenanceCheck) => ({
+      kind,
+      reported: value,
+      status,
+    });
+    if (knownSection(value)) return part('section', 'match');
+    const page = /^(?:page|p\.?)\s+(\d+)\.?$/iu.exec(value);
+    if (page)
+      return part(
+        'page',
+        compareProvenance(
+          String(Number(page[1])),
+          frozen?.page === undefined ? null : String(frozen.page),
+        ),
+      );
+    const window =
+      /^Source (\S+) sha256 ([a-f0-9]{64}) UTF16 (\d+):(\d+)$/iu.exec(value);
+    if (window) {
+      if (!frozen || textLength === undefined)
+        return part('source-window', 'uncheckable');
+      const start = Number(window[3]);
+      const end = Number(window[4]);
+      return part(
+        'source-window',
+        window[1] === frozen.sourceId &&
+          window[2]!.toLowerCase() === frozen.sourceTextSha256 &&
+          start < end &&
+          end <= textLength &&
+          (!span || (start <= span.start && end >= span.end))
+          ? 'match'
+          : 'mismatch',
+      );
+    }
+    if (/^selection\s+\S/iu.test(value))
+      return part('selection', 'uncheckable');
+    const normalized = normalizeSection(value);
+    const namedSection =
+      /^section(?:\s*:\s*|\s+)(\S.*)$/u.exec(normalized)?.[1] ??
+      /^(\S.*) section$/u.exec(normalized)?.[1];
+    const name = namedSection ?? normalized;
+    if (/^\d+(?:\.\d+)*$/u.test(name))
+      return part('section', compareProvenance(name, sectionNumber));
+    if (namedSection || index === toolSectionIndex)
+      return part(
+        'section',
+        knownSection(name) ? 'match' : compareProvenance(name, section),
+      );
+    return part('free-text', 'uncheckable');
+  });
+  const status: ProvenanceCheck = parts.some(
+    (part) => part.status === 'mismatch',
+  )
+    ? 'mismatch'
+    : parts.some((part) => part.status === 'match')
+      ? 'match'
+      : 'uncheckable';
+  return { status, parts };
 }
 
 export function prepareInputs(
@@ -345,19 +479,70 @@ export function prepareInputs(
           : undefined;
         const bound = unit ? metadata.get(unit.sourceId) : undefined;
         const span = unit ? locate(unit.text, evidence.quote) : null;
+        const locator = checkLocator(
+          evidence.locator,
+          bound,
+          unit?.text.length,
+          span,
+        );
+        const reportedWork = workIdentity(evidence.work);
+        const frozenWork = bound ? workIdentity(bound.work) : null;
+        const explicitVersion =
+          evidence.version == null
+            ? null
+            : String(evidence.version)
+                .trim()
+                .toLowerCase()
+                .replace(/^(\d+)$/u, 'v$1');
+        const version = explicitVersion ?? reportedWork.version;
+        const scope = bound
+          ? bound.kind === 'abstract'
+            ? 'abstract-only'
+            : 'full-text-passage'
+          : null;
         return {
           sourceId: unit?.sourceId ?? null,
           grounded: span !== null,
           span,
-          work: bound?.work ?? null,
-          version: bound?.work.startsWith('arxiv:')
-            ? (/v\d+$/u.exec(bound.work)?.[0] ?? null)
-            : null,
-          scope: bound
-            ? bound.kind === 'abstract'
-              ? 'abstract-only'
-              : 'full-text-passage'
-            : null,
+          locatorParts: locator.parts,
+          reported: {
+            work: evidence.work,
+            version: evidence.version ?? reportedWork.version,
+            scope: evidence.scope,
+            locator: evidence.locator,
+          },
+          frozen: {
+            work: bound?.work ?? null,
+            version: frozenWork?.version ?? null,
+            scope,
+            locator:
+              bound && unit
+                ? {
+                    section: bound.section ?? null,
+                    page: bound.page ?? null,
+                    sourceTextSha256: bound.sourceTextSha256,
+                    utf16Length: unit.text.length,
+                  }
+                : null,
+          },
+          provenance: {
+            work: compareProvenance(
+              reportedWork.identity,
+              frozenWork?.identity ?? null,
+            ),
+            version:
+              explicitVersion !== null &&
+              reportedWork.version !== null &&
+              explicitVersion !== reportedWork.version
+                ? ('mismatch' as const)
+                : version === null && frozenWork?.version == null
+                  ? ('not-applicable' as const)
+                  : version === null
+                    ? ('uncheckable' as const)
+                    : compareProvenance(version, frozenWork?.version ?? null),
+            scope: compareProvenance(evidence.scope, scope),
+            locator: locator.status,
+          },
         };
       }),
     };
@@ -382,6 +567,7 @@ export function prepareInputs(
       ...new Set(
         rows.flatMap((row) =>
           row.status === 'located' &&
+          row.citationBinding.status === 'bound' &&
           (row.verification ||
             (!row.listedOnly && row.citationVerdict !== null))
             ? row.citationBinding.pairIds

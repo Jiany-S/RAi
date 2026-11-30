@@ -2,6 +2,14 @@
 
 Allow about **20–25 minutes** for six first replies, including 8–10 minutes for outbound capture and 10–15 minutes for inbound delivery. Use the intended browser and the study's visible settings in fresh Temporary chats. No study packets are needed.
 
+## Findings from preflight-01
+
+The operator's local `results/retrieval-study/exports/preflight-01/RECORD.md` records one Chrome browser on Windows and an account without a paid plan. Model and reasoning settings were unrecorded. No native whole-reply download was reported.
+
+Whole-message Copy failed the exact-byte gate on both official first replies. It changed their Markdown fences, and the malformed export also gained a blank line. Line endings stayed LF. Code block Copy matched the inner text in both diagnostic comparisons and omitted the fence and outside text. On the malformed probe, that omission left text that the relay parsed as a final review. The [proposed line-ending amendment](PROPOSED-CLIPBOARD-AMENDMENT.md) does not match these observations. The exact-byte gate remains in force. Any alternate capture rule needs team agreement.
+
+Both long pastes became attachments. Across the four first inbound trials, three marker checks passed. The first attached bootstrap failed the reply parser. The request for a fenced JSON response was added after that first trial. A later attached bootstrap retry with that request passed. Its reply is byte-identical to the long-paste bootstrap reply, so the file alone cannot identify the chat it came from. The first failure stands. Neither paste trial demonstrated plain-text delivery, and marker matches establish only recovery of the requested markers. Native attachment is a candidate for B/C, pending agreement and verification with study packets and recorded settings.
+
 ## Outbound capture
 
 Run one reply per fixture. The files include quotation, combining accent, supplementary Unicode, TeX and literal-fence probes.

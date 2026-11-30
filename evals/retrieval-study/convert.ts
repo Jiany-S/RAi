@@ -296,8 +296,6 @@ async function deriveReport(
     const firstFinal = final(firstIndex);
     const relayAcceptedFinal = final(acceptedIndex);
     const differs = slot.arm !== 'A' && firstIndex !== acceptedIndex;
-    const undecided =
-      differs || (slot.arm !== 'A' && earlierUnclassified.length > 0);
     const status =
       integrityReasons.length > 0
         ? 'integrity-failure'
@@ -307,7 +305,7 @@ async function deriveReport(
             ? 'missing'
             : slot.arm !== 'A' && !relayAcceptedFinal
               ? 'stopped'
-              : undecided
+              : differs
                 ? 'final-disagreement'
                 : firstFinal?.observations.status === 'valid'
                   ? 'completed'
@@ -322,7 +320,7 @@ async function deriveReport(
           : 'invalid-review',
       stopped: 'relay-without-accepted-final',
       'integrity-failure': 'capture-integrity-failure',
-      'final-disagreement': 'final-selection-undecided',
+      'final-disagreement': 'first-and-relay-final-differ',
     };
     attempts.push({
       id: slot.id,
@@ -369,7 +367,7 @@ async function deriveReport(
                   ? 'same-attempt'
                   : 'no-final',
         earlierUnclassified,
-        scoringRule: undecided ? 'undecided' : null,
+        scoringRule: 'first-identifiable-final' as const,
       },
       issues,
       server,

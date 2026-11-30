@@ -23,7 +23,9 @@ export function tables(report: ScoreReport) {
     report.mode === 'diagnostic'
       ? '**Diagnostic only. No verified freeze.**'
       : '**Freeze:** `' + report.freezeSha256 + '` (' + report.mode + ').',
-    '**Proposed rules.** Each family is shown separately. Rows marked unselected are diagnostic views.',
+    '**Proposed rules.** Each family is shown separately. The first identifiable final is primary. Later relay-accepted views are diagnostic.',
+    'Semantic claim support is pending a separate judgment linking the passage to the claim.',
+    'Contradictory support dispositions are listed in the JSON. Their control alarm treatment remains an open question.',
     'Pending support and control counts depend on an undecided rule about claim-level citation binding.',
     '',
   ];
@@ -40,13 +42,14 @@ export function tables(report: ScoreReport) {
     'Support detected',
     'Support correct',
     'Support outcomes',
-    'Grounded support',
+    'Quote-grounded support detections',
     'Gap-only support flags',
     'Control alarms',
     'Finding alarms',
     'Verification alarms',
-    'Supported suggestions',
-    'Grounded quotes',
+    'Identity false alarms',
+    'Quote-grounded suggestions',
+    'Exact quote matches',
     'Paragraphs',
     'Cited claims',
     'Unresolved',
@@ -56,6 +59,7 @@ export function tables(report: ScoreReport) {
     'Server paragraphs',
     'Server cited pairs',
     'Tool errors',
+    'Earlier unclear turns',
   ];
   for (const family of report.families) {
     sections.push(
@@ -75,10 +79,9 @@ export function tables(report: ScoreReport) {
         const serverCited = attempt.server?.citedClaims.report?.coverage;
         const suffix =
           view.view === attempt.selectedView
-            ? ' (selected)'
-            : attempt.finalComparison.scoringRule === 'undecided' ||
-                attempt.finalComparison.differs
-              ? ' (unselected)'
+            ? ' (primary)'
+            : view.view === 'relay-accepted'
+              ? ' (diagnostic)'
               : '';
         sections.push(
           '| ' +
@@ -98,7 +101,7 @@ export function tables(report: ScoreReport) {
                 .filter(([, count]) => count)
                 .map(([outcome, count]) => outcome + ' ' + count)
                 .join(', ') || '—',
-              ratio(metrics.groundedSupportDetections, planned.support),
+              ratio(metrics.quoteGroundedSupportDetections, planned.support),
               metrics.gapOnlySupportFlags,
               ratio(metrics.falseAlarms, planned.control),
               ratio(metrics.findingFalseAlarms, planned.control),
@@ -106,8 +109,9 @@ export function tables(report: ScoreReport) {
                 metrics.verificationFalseAlarms,
                 planned.verificationControls,
               ),
-              ratio(metrics.supportedSuggestions, planned.gap),
-              ratio(metrics.groundedQuotes, metrics.reportedQuotes),
+              ratio(metrics.identityFalseAlarms, planned.verificationControls),
+              ratio(metrics.quoteGroundedSuggestions, planned.gap),
+              ratio(metrics.exactQuoteMatches, metrics.reportedQuotes),
               ratio(coverage.paragraphs, planned.paragraphs),
               ratio(coverage.citedClaims, planned.citedClaims),
               metrics.unresolved,
@@ -123,6 +127,9 @@ export function tables(report: ScoreReport) {
                 (sum, error) => sum + error.count,
                 0,
               ),
+              attempt.finalComparison.earlierUnclassified
+                .map(({ turn }) => turn)
+                .join(', ') || null,
             ]
               .map(cell)
               .join(' | ') +

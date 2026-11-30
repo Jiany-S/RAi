@@ -8,7 +8,7 @@ Can a reviewer find grounded citation issues and avoid false alarms across a who
 
 ## Methods panel
 
-Show the three-arm flow from the frozen multi-file draft, paragraph inventory and source snapshot, through the first saved replies, to separate family results. Balance the order as A/B/C, B/C/A and C/A/B. Retain invalid, incomplete and missing attempts in the planned inventory. Show supported suggestions, false alarms, paragraph coverage and cited-claim coverage independently.
+Show the three-arm flow from the frozen multi-file draft, paragraph inventory and source snapshot, through the first saved replies, to separate family results. Balance the order as A/B/C, B/C/A and C/A/B. Retain invalid, incomplete and missing attempts in the planned inventory. Score the first identifiable final in each arm, retain later relay-accepted finals as diagnostics and flag earlier unclear replies. Show quote-grounded suggestions, control alarms, identity false alarms, paragraph coverage and cited-claim coverage independently.
 
 Use one panel per family. The figures are planned denominators. Populate result panels from the [empty scorer tables](REPORT-DRAFT.md#empty-result-tables).
 
@@ -27,7 +27,7 @@ Jiany-S reported an exploratory supplied-passage study that did not demonstrate 
 ## Interpretation panel
 
 - B versus C holds the tool profile fixed for the guidance question. File access changes with A, so A versus B compares workflows. Actual reading of attachments is unobserved.
-- Final-review coverage is self-reported. Separate relay records show tool-assessed coverage for B/C. Keep grounded text and support judgment distinct.
+- Final-review coverage is self-reported. Separate relay records show tool-assessed coverage for B/C. Semantic claim support is pending a separate judgment linking the passage to the claim. Gap-only support flags, incomplete citation bindings and contradictory dispositions on support targets yield diagnostics without credit. Treatment of contradictory control alarms remains open.
 - One planned attempt per arm per family, with no repeats. Record visible settings. Any unexposed served model ID or revision remains unknown.
 - Prepared labels are provisional. Each validation family has at most one prepared gap target. Show family results independently and limit any gap-detection claim to those slots.
 

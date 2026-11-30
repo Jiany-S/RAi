@@ -323,13 +323,36 @@ test('the same BOM/CRLF multi-file review has identical proposed observations in
   assert.deepEqual(grounded.evidence[0], {
     sourceId: 'fixture-unit',
     grounded: true,
+    locatorParts: [
+      { kind: 'section', reported: 'Synthetic abstract', status: 'match' },
+    ],
     span: {
       start: sourceText.lastIndexOf(sourceQuote),
       end: sourceText.length,
     },
-    work: 'arxiv:2608.12345v2',
-    version: 'v2',
-    scope: 'abstract-only',
+    reported: {
+      work: 'self-reported-work',
+      version: null,
+      scope: 'full-text-passage',
+      locator: 'Synthetic abstract',
+    },
+    frozen: {
+      work: 'arxiv:2608.12345v2',
+      version: 'v2',
+      scope: 'abstract-only',
+      locator: {
+        section: 'Synthetic abstract',
+        page: null,
+        sourceTextSha256: receipt(Buffer.from(sourceText)).sha256,
+        utf16Length: sourceText.length,
+      },
+    },
+    provenance: {
+      work: 'mismatch',
+      version: 'uncheckable',
+      scope: 'mismatch',
+      locator: 'match',
+    },
   });
   assert.ok(
     ambiguous?.status === 'located' &&
@@ -384,7 +407,7 @@ for (const arm of ['B', 'C'] as const) {
       assert.equal(row.relayAcceptedFinal?.observations.status, 'valid');
       assert.equal(row.finalComparison.status, 'different-attempts');
       assert.equal(row.finalComparison.differs, true);
-      assert.equal(row.finalComparison.scoringRule, 'undecided');
+      assert.equal(row.finalComparison.scoringRule, 'first-identifiable-final');
       assert.equal(row.server?.relayErrors[0]?.code, 'INVALID_RESPONSE_JSON');
       assert.deepEqual(
         await readFile(join(directory, row.raw[0]!.path)),
@@ -414,7 +437,7 @@ test('an opaque earlier reply is flagged and the operator can record observed fi
   );
   assert.equal(
     unknown.report.attempts[0]!.finalComparison.scoringRule,
-    'undecided',
+    'first-identifiable-final',
   );
   const labeled = await convert(
     await plan([{ ...slot, observedFinalTurns: [1] }], 'labeled.json'),
@@ -541,7 +564,7 @@ test('a verification lock retains operator bytes when they differ from the relay
   assert.equal(row.firstFinal?.capture.channel, 'locked-input');
   assert.equal(row.relayAcceptedFinal?.capture.channel, 'relay');
   assert.equal(row.finalComparison.differs, true);
-  assert.equal(row.finalComparison.scoringRule, 'undecided');
+  assert.equal(row.finalComparison.scoringRule, 'first-identifiable-final');
   assert.deepEqual(
     await readFile(join(directory, row.firstFinal!.capture.path)),
     original,

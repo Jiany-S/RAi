@@ -101,23 +101,41 @@ function counts(family: Family, planned: Attempt['planned']) {
   return totals;
 }
 
-function quoteSupports(row: Located, label: Label) {
+function quoteGroundsSuggestion(row: Located, label: Label) {
   const allowed = [label.expectedSource, ...label.acceptableAlternatives];
   return row.evidence.some(
     (quote) =>
       quote.grounded &&
+      quote.provenance?.work === 'match' &&
+      (quote.provenance.version === 'match' ||
+        quote.provenance.version === 'not-applicable') &&
+      quote.provenance.scope === 'match' &&
+      quote.provenance.locator === 'match' &&
       allowed.some((source) => {
         if (!source) return false;
         if (source.kind === 'arxiv')
           return (
-            quote.work === 'arxiv:' + source.arxivId + 'v' + source.version
+            quote.frozen.work ===
+            'arxiv:' + source.arxivId + 'v' + source.version
           );
         return (
-          quote.work === 'doi:' + source.doi.toLowerCase() &&
-          (source.version === undefined || quote.version === source.version)
+          quote.frozen.work === 'doi:' + source.doi.toLowerCase() &&
+          (source.version === undefined ||
+            quote.frozen.version === source.version)
         );
       }),
   );
+}
+
+function adverseSupport(row: Located) {
+  return (
+    row.check.support === 'unsupported' ||
+    row.check.support === 'partially-supported'
+  );
+}
+
+function contradictoryDisposition(row: Located) {
+  return adverseSupport(row) && row.check.disposition !== 'problem';
 }
 
 const outcomeNames = [
@@ -131,7 +149,13 @@ const outcomeNames = [
 ] as const;
 type Outcome = (typeof outcomeNames)[number];
 type MatchTrack =
-  'finding' | 'verification' | 'citation-scope-pending' | 'gap-only-support';
+  | 'finding'
+  | 'verification'
+  | 'verification-alarm'
+  | 'identity-alarm'
+  | 'citation-scope-pending'
+  | 'contradictory-disposition'
+  | 'gap-only-support';
 type Edge = { row: Located; slot: Slot; overlap: number; track: MatchTrack };
 
 function verificationOutcome(label: Label, row: Located | undefined): Outcome {
@@ -152,8 +176,10 @@ function verificationOutcome(label: Label, row: Located | undefined): Outcome {
 function collectMatches(rows: Located[], slots: Slot[]) {
   const findingEdges: Edge[] = [];
   const verificationEdges: Edge[] = [];
+  const verificationAlarmEdges: Edge[] = [];
+  const identityEdges: Edge[] = [];
   const diagnostic: Edge[] = [];
-  const verificationCandidates = new Set<Slot>();
+  const gapOnlyEdges: Edge[] = [];
   for (const row of rows)
     for (const slot of slots) {
       const overlap = spanOverlap(
@@ -165,7 +191,7 @@ function collectMatches(rows: Located[], slots: Slot[]) {
       const rule = KIND_MAPPING[slot.label.kind];
       if (row.gapKind) {
         if (rule.track === 'support')
-          diagnostic.push({ row, slot, overlap, track: 'gap-only-support' });
+          gapOnlyEdges.push({ row, slot, overlap, track: 'gap-only-support' });
         else findingEdges.push({ row, slot, overlap, track: 'finding' });
         continue;
       }
@@ -183,26 +209,46 @@ function collectMatches(rows: Located[], slots: Slot[]) {
       const keyed = row.citationBinding.pairIds.some((id) =>
         slot.citedPairIds.includes(id),
       );
-      if (keyed) {
-        verificationCandidates.add(slot);
-        verificationEdges.push({ row, slot, overlap, track: 'verification' });
-      } else if (row.citationBinding.status !== 'bound') {
-        verificationCandidates.add(slot);
+      if (rule.track === 'control' && keyed) {
+        if (adverseSupport(row))
+          verificationAlarmEdges.push({
+            row,
+            slot,
+            overlap,
+            track: 'verification-alarm',
+          });
+        if (row.citationVerdict === 'wrong-work')
+          identityEdges.push({ row, slot, overlap, track: 'identity-alarm' });
+      }
+      if (row.citationBinding.status !== 'bound') {
         diagnostic.push({
           row,
           slot,
           overlap,
           track: 'citation-scope-pending',
         });
+        continue;
       }
+      if (!keyed) continue;
+      if (rule.track === 'support' && contradictoryDisposition(row)) {
+        diagnostic.push({
+          row,
+          slot,
+          overlap,
+          track: 'contradictory-disposition',
+        });
+        continue;
+      }
+      verificationEdges.push({ row, slot, overlap, track: 'verification' });
     }
-  function assign(edges: Edge[]) {
+  function assign(edges: Edge[], singleUse = true) {
     const assigned = new Map<Slot, Edge>();
     const used = new Set<number>();
     // Stable ties retain check order, then target order, as in the tracked matcher.
     edges.sort((left, right) => right.overlap - left.overlap);
     for (const edge of edges) {
-      if (assigned.has(edge.slot) || used.has(edge.row.index)) continue;
+      if (assigned.has(edge.slot) || (singleUse && used.has(edge.row.index)))
+        continue;
       assigned.set(edge.slot, edge);
       used.add(edge.row.index);
     }
@@ -210,10 +256,16 @@ function collectMatches(rows: Located[], slots: Slot[]) {
   }
   const findings = assign(findingEdges);
   const verifications = assign(verificationEdges);
+  // Qualifying alarms are per control. Overlap selects the trace among alarms.
+  const verificationAlarms = assign(verificationAlarmEdges, false);
+  const identities = assign(identityEdges, false);
   const used = new Set(
-    [...findings.values(), ...verifications.values()].map(
-      (edge) => edge.row.index,
-    ),
+    [
+      ...findings.values(),
+      ...verifications.values(),
+      ...verificationAlarms.values(),
+      ...identities.values(),
+    ].map((edge) => edge.row.index),
   );
   const diagnostics = assign(
     diagnostic.filter(
@@ -221,12 +273,26 @@ function collectMatches(rows: Located[], slots: Slot[]) {
         !used.has(edge.row.index) &&
         !findings.has(edge.slot) &&
         !verifications.has(edge.slot) &&
-        (edge.track !== 'gap-only-support' ||
-          !verificationCandidates.has(edge.slot)),
+        !verificationAlarms.has(edge.slot) &&
+        !identities.has(edge.slot),
     ),
   );
   for (const edge of diagnostics.values()) used.add(edge.row.index);
-  return { findings, verifications, diagnostics, used };
+  const gapOnly = assign(
+    gapOnlyEdges.filter(
+      (edge) => !used.has(edge.row.index) && !verifications.has(edge.slot),
+    ),
+  );
+  for (const edge of gapOnly.values()) used.add(edge.row.index);
+  return {
+    findings,
+    verifications,
+    verificationAlarms,
+    identities,
+    diagnostics,
+    gapOnly,
+    used,
+  };
 }
 
 function matchTrace(edge: Edge | undefined) {
@@ -239,7 +305,10 @@ function inspectTarget(
   slot: Slot,
   findingEdge: Edge | undefined,
   verificationEdge: Edge | undefined,
+  verificationAlarmEdge: Edge | undefined,
+  identityEdge: Edge | undefined,
   diagnostic: Edge | undefined,
+  gapOnlyEdge: Edge | undefined,
 ) {
   const label = slot.label;
   const kind = label.kind as Kind;
@@ -258,23 +327,20 @@ function inspectTarget(
     !!finding?.gapKind &&
     rule.findings.includes(finding.gapKind);
   const findingAlarm = track === 'control' && !!finding;
-  const verificationAlarm =
-    track === 'control' &&
-    (record?.check.support === 'unsupported' ||
-      record?.check.support === 'partially-supported');
+  const verificationAlarm = !!verificationAlarmEdge;
   const falseAlarm = findingAlarm || verificationAlarm;
-  const supportedSuggestion =
+  const quoteGroundedSuggestion =
     track === 'gap' &&
     !!finding &&
     !!finding.check.proposedFix?.trim() &&
     finding.check.support === 'supported' &&
-    quoteSupports(finding, label);
-  const groundedSupport =
+    quoteGroundsSuggestion(finding, label);
+  const quoteGroundedSupportDetection =
     track === 'support' &&
     detected &&
     !!record?.evidence.some((quote) => quote.grounded);
   const scopePending = diagnostic?.track === 'citation-scope-pending';
-  const gapOnlySupportFlag = diagnostic?.track === 'gap-only-support';
+  const gapOnlySupportFlag = !!gapOnlyEdge;
   const unresolved =
     !detected &&
     !falseAlarm &&
@@ -284,7 +350,9 @@ function inspectTarget(
       record.check.support === 'not-enough-evidence' ||
       record.check.support === 'not-assessed');
   const findingMatch = matchTrace(findingEdge);
-  const verificationMatch = matchTrace(verificationEdge);
+  const verificationMatch = matchTrace(
+    verificationEdge ?? verificationAlarmEdge,
+  );
   return {
     id: slot.id,
     kind,
@@ -295,14 +363,23 @@ function inspectTarget(
     falseAlarm,
     findingAlarm,
     verificationAlarm,
-    supportedSuggestion,
-    groundedSupport,
+    identityAlarm: !!identityEdge,
+    quoteGroundedSuggestion,
+    quoteGroundedSupportDetection,
     scopePending,
     gapOnlySupportFlag,
     match: findingMatch ?? verificationMatch,
     findingMatch,
     verificationMatch,
-    diagnosticMatch: matchTrace(diagnostic),
+    verificationBindingStatus:
+      (record ?? verificationAlarmEdge?.row)?.citationBinding.status ?? null,
+    verificationAlarmMatch: matchTrace(verificationAlarmEdge),
+    verificationAlarmBindingStatus:
+      verificationAlarmEdge?.row.citationBinding.status ?? null,
+    identityMatch: matchTrace(identityEdge),
+    identityBindingStatus: identityEdge?.row.citationBinding.status ?? null,
+    diagnosticMatch: matchTrace(diagnostic ?? gapOnlyEdge),
+    gapOnlySupportMatch: matchTrace(gapOnlyEdge),
     unboundCitationChecks:
       scopePending && diagnostic
         ? [
@@ -315,7 +392,13 @@ function inspectTarget(
           ]
         : [],
     unresolved,
-    unchecked: !finding && !record && !diagnostic,
+    unchecked:
+      !finding &&
+      !record &&
+      !verificationAlarm &&
+      !identityEdge &&
+      !diagnostic &&
+      !gapOnlyEdge,
   };
 }
 
@@ -343,16 +426,24 @@ function scoreView(
   const slots = family.slots.filter(
     (slot): slot is Slot => slot.status === 'applicable',
   );
-  const { findings, verifications, diagnostics, used } = collectMatches(
-    rows,
-    slots,
-  );
+  const {
+    findings,
+    verifications,
+    verificationAlarms,
+    identities,
+    diagnostics,
+    gapOnly,
+    used,
+  } = collectMatches(rows, slots);
   const targets = slots.map((slot) =>
     inspectTarget(
       slot,
       findings.get(slot),
       verifications.get(slot),
+      verificationAlarms.get(slot),
+      identities.get(slot),
       diagnostics.get(slot),
+      gapOnly.get(slot),
     ),
   );
   const unassignedProblemCheckIndexes = rows
@@ -397,8 +488,8 @@ function scoreView(
       supportOutcomes,
       gapOnlySupportFlags: targets.filter((target) => target.gapOnlySupportFlag)
         .length,
-      groundedSupportDetections: targets.filter(
-        (target) => target.groundedSupport,
+      quoteGroundedSupportDetections: targets.filter(
+        (target) => target.quoteGroundedSupportDetection,
       ).length,
       falseAlarms: targets.filter((target) => target.falseAlarm).length,
       findingFalseAlarms: targets.filter((target) => target.findingAlarm)
@@ -406,10 +497,12 @@ function scoreView(
       verificationFalseAlarms: targets.filter(
         (target) => target.verificationAlarm,
       ).length,
-      supportedSuggestions: targets.filter(
-        (target) => target.supportedSuggestion,
+      identityFalseAlarms: targets.filter((target) => target.identityAlarm)
+        .length,
+      quoteGroundedSuggestions: targets.filter(
+        (target) => target.quoteGroundedSuggestion,
       ).length,
-      groundedQuotes: evidence.filter((quote) => quote.grounded).length,
+      exactQuoteMatches: evidence.filter((quote) => quote.grounded).length,
       reportedQuotes: evidence.length,
       unresolved: targets.filter((target) => target.unresolved).length,
       unchecked: targets.filter((target) => target.unchecked).length,
@@ -424,6 +517,9 @@ function scoreView(
     },
     targets,
     unassignedProblemCheckIndexes,
+    contradictoryDispositionCheckIndexes: rows
+      .filter(contradictoryDisposition)
+      .map((row) => row.index),
   };
 }
 
@@ -483,9 +579,6 @@ function evaluate(report: ObservationReport, rawPlan: unknown) {
           attempt.planned.citedClaims !== planned.citedClaims
         )
           throw new Error('TARGET_FAMILY_BINDING_MISMATCH');
-        const undecided =
-          attempt.finalComparison.differs ||
-          attempt.finalComparison.scoringRule === 'undecided';
         const first = scoreView(
           family,
           attempt,
@@ -493,7 +586,7 @@ function evaluate(report: ObservationReport, rawPlan: unknown) {
           'first-final',
         );
         const views = [first];
-        if (undecided)
+        if (attempt.finalComparison.differs && attempt.relayAcceptedFinal)
           views.push(
             scoreView(
               family,
@@ -510,7 +603,9 @@ function evaluate(report: ObservationReport, rawPlan: unknown) {
           terminal: attempt.terminal,
           finalComparison: attempt.finalComparison,
           selectedView:
-            undecided || first.eligibility !== 'valid' ? null : first.view,
+            first.eligibility === 'valid' || first.eligibility === 'invalid'
+              ? first.view
+              : null,
           server: attempt.server,
           views,
         };
@@ -521,6 +616,8 @@ function evaluate(report: ObservationReport, rawPlan: unknown) {
     kind: 'citation-review-proposed-scores@1' as const,
     rules: 'proposed-rules' as const,
     citationScopeRule: 'undecided' as const,
+    semanticClaimSupport: 'pending' as const,
+    contradictoryControlAlarmRule: 'open-question' as const,
     overlap: {
       standard: SPAN_OVERLAP_THRESHOLD,
       containment: SPAN_CONTAINMENT_MIN_OVERLAP,
