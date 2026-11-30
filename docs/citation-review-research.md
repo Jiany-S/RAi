@@ -82,3 +82,9 @@ conditional engineering adaptations. In particular, decomposition must preserve 
 relations; secondary-source role cannot replace a support judgment; a cluster can jointly support
 clauses; unknown evidence must remain separate from positive conflict. The experiment does not
 claim formal guarantees, novel research results or improved natural-manuscript accuracy.
+
+The [discovery-first rationale](citation-review-discovery-first.md) additionally applies adaptive
+scientific retrieval, context-preserving claim verification and evidence-sufficiency research to
+the measured acquisition bottleneck. A short evidence frontier guides ChatGPT; deterministic tools
+retain observations, exact inspected windows, budgets and versions. This is a testable adaptation,
+not evidence that more elaborate instructions improve the same model.

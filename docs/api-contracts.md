@@ -367,3 +367,19 @@ SDK schema errors need an explicit checkpoint read. No new tool is registered.
 The evaluator's optional workflow port requires matching frozen `reviewState` pins. It injects
 current checkpoints and exports the complete snapshot through the existing private recorder,
 including failed/partial runs. No implicit filesystem sink or backend inference is introduced.
+
+## Experimental source acquisition
+
+The [discovery-first contract](citation-review-discovery-first.md) adds an injected
+`createSourceAcquisition` port: `search`, `lookup`, `read`, `verify`, `exportSources` and diagnostics
+`context`. These are domain/application APIs, not newly registered MCP tools. Observations retain
+provider, actual versions/dates, bounded abstract preview/continuation, opaque IDs and optional
+primary consistency results. Unknown canonical identity stays readable but cannot be invented for
+export. Query/observation/byte ceilings, stale-binding fences and static errors apply. Snapshot
+lineage describes available text and actual provided ranges, without semantic approval.
+
+`prepareArxivSourceText` explicitly prepares one trusted-host-selected versioned source. Success
+returns snapshot, manifest/hash and scope. Preserve them together: generic `rai-source-snapshot@1`
+alone does not carry PDF warnings. A fixed-route bounded transport feeds the unchanged extractor.
+No arbitrary URL, default registration or hot grant extension is provided. Evaluator protocols may
+explicitly identify `split: frozen-validation`; historical exposed protocols remain unchanged.

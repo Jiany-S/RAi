@@ -271,3 +271,25 @@ own port after sanitized recoverable failures. Full reports go only to the delib
 private recorder, never a model-chosen file, telemetry, stderr or MCP stdout. Report collection
 is an engineering artifact and cannot create researcher acceptance. No restart durability or
 hosted authentication is established by this local state/export feature.
+
+## Explicit discovery and selected PDF preparation
+
+The [discovery-first port](citation-review-discovery-first.md) retains provider observations before
+optional primary consistency checks. An observation/verified ID is not semantic support or a grant.
+Opaque observation IDs bind the local acquisition revision/generation/scope. Observed drift latches;
+restoring a previous head does not promote a late response. Unknown identity does not erase text,
+but no fabricated canonical identity may be exported.
+
+The selected-PDF adapter is trusted-host composition only. Derive one allowed arXiv PDF URL from a
+consistent explicit version; metadata URLs/model text cannot redirect acquisition. Bound bytes,
+time/pages/text with the existing worker (no OCR, external resources or TeX execution). Worker
+isolation is not an OS sandbox. Check raw/text hashes, page coverage and exact unit offsets. Keep
+partial extraction, unavailable tails and graphics/table/reading-order limitations alongside every
+derived snapshot; a snapshot without its manifest does not attest full-paper evidence.
+
+Acquisition does not mutate an active review's catalog/grants. Freeze a new selected snapshot before
+creating a new review. Public metadata/PDF access is not a hosted ownership or revocation service.
+Private evaluation capture uses an explicit directory, fixed public routes, pre-dispatch intent,
+bounded decoded streams, cancelled abandoned bodies and static failures. Unknown interrupted
+dispatch/cost remains unknown. No provider credentials, private draft or arbitrary error text belongs
+in these public transport logs. No default network/model/telemetry path is introduced.

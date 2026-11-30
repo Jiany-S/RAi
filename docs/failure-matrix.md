@@ -284,3 +284,19 @@ These verify structural behavior, not host discovery, semantic accuracy or resea
 | Unrequested/duplicate/oversized response     | Refuse publication, preserve first response     | `assertion-review-publish.test.ts`       |
 
 These are engineering checks, not a new model-quality or fresh acquisition result.
+
+## Discovery-first acquisition
+
+| Failure                                                   | Required behavior                                                     | Engineering evidence         |
+| --------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------- |
+| Topical inquiry sent to exact-title resolver              | Separate typed topical search; retain literal title resolver          | `discovery.test.ts`          |
+| Irrelevant candidates consume verification budget         | Return observed previews before selected-primary checks               | `source-acquisition.test.ts` |
+| Known ID differs or plausible identities compete          | Preserve conflict/ambiguity; no silent replacement/export             | `source-acquisition.test.ts` |
+| Unknown identity or partial preview                       | Actual text remains readable; export has truthful provided ranges     | `source-acquisition.test.ts` |
+| Revision/scope changes then is restored                   | Permanently fence late acquisition results                            | `source-acquisition.test.ts` |
+| Network cap reached with cached text available            | Refuse new dispatch; preserve cached query/read access                | `source-acquisition.test.ts` |
+| Invalid PDF selection, redirect, oversize or cancellation | Static failure, versioned canonical route, bounded transport          | `arxiv-source-text.test.ts`  |
+| PDF text/page/hash/coverage mismatch or partial tail      | Reject inconsistent extraction; preserve legitimate partial scope     | `arxiv-source-text.test.ts`  |
+| Evaluation fetch hangs, exceeds cap or arrives late       | Persist intent/bounded bytes; cancel abandoned bodies; retain failure | `acquisition-http.test.ts`   |
+
+These establish software boundaries, separately from the matched acquisition quality comparison.

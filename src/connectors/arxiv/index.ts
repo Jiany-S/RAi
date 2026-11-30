@@ -7,6 +7,8 @@ import type {
   ResolverResult,
 } from '../resolver.js';
 import { parseAtom } from './atom.js';
+import { scholarlySearchSchema } from '../discovery.js';
+import type { ScholarlySearchInput } from '../discovery.js';
 
 export interface ArxivRecord extends ResolvedRecord {
   publishedAt: string;
@@ -22,6 +24,11 @@ type Result =
   | Exclude<ResolverResult, { status: 'found' }>
   | { status: 'found'; records: ArxivRecord[] };
 export interface ArxivResolver extends ReferenceResolver {
+  /** Topical metadata/abstract discovery, separate from reference identity lookup. */
+  search: (
+    input: ScholarlySearchInput,
+    options?: ResolverOptions,
+  ) => Promise<Result>;
   lookupById: (
     input: { doi?: string; arxivId?: string },
     options?: ResolverOptions,
@@ -132,6 +139,7 @@ export function createArxivResolver(options: ArxivOptions = {}): ArxivResolver {
     url: URL,
     expected: { id: string; version: number | null } | null,
     caller?: AbortSignal,
+    maxResults = 5,
   ): Promise<Result> {
     if (queued >= 256) return unavailable('busy');
     queued++;
@@ -222,6 +230,8 @@ export function createArxivResolver(options: ArxivOptions = {}): ArxivResolver {
         }
         try {
           const feed = parseAtom(await read(response, attemptSignal));
+          if (feed.entries.length > maxResults)
+            throw new Error('INVALID_RESPONSE');
           const records = feed.entries.map((entry): ArxivRecord => {
             if (!/^https?:\/\/(?:www\.)?arxiv\.org\/abs\//i.test(entry.id))
               throw new Error('INVALID_RESPONSE');
@@ -299,6 +309,25 @@ export function createArxivResolver(options: ArxivOptions = {}): ArxivResolver {
     }
   }
   return {
+    async search(input, settings = {}) {
+      const parsed = scholarlySearchSchema.safeParse(input);
+      if (!parsed.success) return unavailable('invalid-input');
+      const value = parsed.data;
+      const clauses = value.terms.map((term) => 'all:' + phrase(term));
+      // The API filters first submission, not the date of the returned revision.
+      // Preserve publishedAt, updatedAt and the observed version independently.
+      if (value.beforeYear !== undefined)
+        clauses.push(
+          'submittedDate:[100001010000 TO ' +
+            (value.beforeYear - 1) +
+            '12312359]',
+        );
+      const url = new URL('https://export.arxiv.org/api/query');
+      url.searchParams.set('search_query', clauses.join(' AND '));
+      url.searchParams.set('start', '0');
+      url.searchParams.set('max_results', String(value.limit));
+      return lookup(url, null, settings.signal, value.limit);
+    },
     async lookupById(input, settings = {}) {
       const value = z
         .strictObject({ doi: text.optional(), arxivId: text.optional() })

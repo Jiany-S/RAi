@@ -33,7 +33,9 @@ export const assertionExperimentProtocol = z
       'evidence-complete-diagnostic',
       'evidence-incomplete-retrieval',
     ]),
-    split: z.literal('development-exposed'),
+    // The caller must freeze fresh validation inputs, prompts and access before use.
+    // Existing exposed studies retain their original literal and behavior.
+    split: z.enum(['development-exposed', 'frozen-validation']),
     packetSha256: sha256,
     sourcePoolSha256: sha256,
     instructionSha256: sha256,

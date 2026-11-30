@@ -174,3 +174,10 @@ condition-masked judging and immutable first-response auditing. Completed review
 targeted issues; one guided report failed serialization and state-management calls dominated RAi
 overhead. This is provisional development evidence, not human gold, natural-gap recall, native
 ChatGPT performance or a superiority claim. It motivates a simpler model-facing interface.
+
+The [discovery-first work](citation-review-discovery-first.md) ties the observed acquisition failure
+to typed topical search, readable observations before selected verification, bounded source memory
+and optional versioned PDF text. Focused ambiguity/quota/stale/coverage/cancellation tests provide
+engineering evidence. Matched ordinary/guided capabilities, frozen family eligibility, retained
+failures and source-grounded judgments are required before claiming usefulness or advantage.
+Neither course-inspired prompts nor additional inspected text alone establish citation accuracy.
