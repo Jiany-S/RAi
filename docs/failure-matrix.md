@@ -263,5 +263,9 @@ researcher/host acceptance. Test paths are under tests/unit/reference-check or t
 | Large valid inventory                                             | Manifests plus exact assertion pages, advancing cursors                            | `assertion-review-mcp.test.ts`       |
 | Native masking or supplied record abstract                        | Preserve native representation and abstract-only scope                             | `assertion-review-preflight.test.ts` |
 | Invalid first output, fatal tool error or unknown cost            | Preserve failure; no repair or zero-cost substitution                              | Assertion evaluator and relay tests  |
+| Lost handle or stopped inquiry after a tool error                 | Current checkpoint; no revived inquiry or invented success                         | Checkpoint domain and real-SDK tests |
+| Draft changes during inference, including edit/revert             | Stop before next dispatch; export current state; retain first response             | Assertion evaluator tests            |
+| Many assertions or undersized checkpoint request                  | One bounded focus with exact page offsets; explicit too-small error                | Checkpoint and real-SDK tests        |
+| Model ends early or private report sink fails                     | Export full retained partial state; expose export failure separately               | Controller unit/real-SDK tests       |
 
 These verify structural behavior, not host discovery, semantic accuracy or researcher benefit.

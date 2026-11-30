@@ -12,8 +12,9 @@ import type {
   AssertionWorkflowResult,
   AssertionWorkflowSnapshot,
 } from '../../references/review/assertion-workflow.js';
+import { assertionReviewCheckpoint } from '../../references/review/assertion-checkpoint.js';
 
-export const ASSERTION_MCP_PROFILE = 'rai-assertion-local-mcp@1';
+export const ASSERTION_MCP_PROFILE = 'rai-assertion-local-mcp@2';
 const paging = {
   offset: z.int().nonnegative().max(10_000).default(0),
   maxBytes: z.int().min(2000).max(96_000).default(24_000),
@@ -109,7 +110,7 @@ export function createAssertionReviewServer(workflow: AssertionWorkflow) {
       maxToolInputElements: 10_000,
     },
   );
-  function register<T>(
+  function register(
     name: string,
     description: string,
     schema: z.ZodObject,
@@ -117,9 +118,9 @@ export function createAssertionReviewServer(workflow: AssertionWorkflow) {
     action: (
       input: Record<string, unknown>,
     ) =>
-      | AssertionWorkflowResult<T>
+      | AssertionWorkflowResult<unknown>
       | { ok: false; code: string }
-      | Promise<AssertionWorkflowResult<T>>,
+      | Promise<AssertionWorkflowResult<unknown>>,
   ) {
     server.registerTool(
       name,
@@ -146,6 +147,21 @@ export function createAssertionReviewServer(workflow: AssertionWorkflow) {
                 profile: ASSERTION_MCP_PROFILE,
                 status: 'error',
                 code: 'error' in result ? result.error.code : result.code,
+                ...(!readOnly
+                  ? {
+                      checkpoint: assertionReviewCheckpoint(
+                        workflow.summary(),
+                        {
+                          ...(typeof input.assertionId === 'string'
+                            ? { assertionId: input.assertionId }
+                            : {}),
+                          ...(typeof input.inquiryId === 'string'
+                            ? { inquiryId: input.inquiryId }
+                            : {}),
+                        },
+                      ),
+                    }
+                  : {}),
               };
           return {
             ...(!result.ok ? { isError: true } : {}),
@@ -179,11 +195,32 @@ export function createAssertionReviewServer(workflow: AssertionWorkflow) {
   }
   register(
     'rai_assertion_context',
-    'Page exact native paragraphs or selected source metadata. Paragraph spans are file-local UTF-16; masked prose and nativeText are distinct. Follow nextOffset until null in both sections. Declared accounting never proves all material assertions were discovered.',
-    z.strictObject({ section: z.enum(['paragraphs', 'sources']), ...paging }),
+    'Page exact native paragraphs or selected source metadata; section checkpoint returns compact current handles, outstanding work, budget and navigation suggestions (optional assertionId). Checkpoint is not evidence or authorization. Use it after a schema error; stopped inquiries stay stopped. Paragraph spans are file-local UTF-16; masked prose and nativeText are distinct. Follow nextOffset until null in paged sections. Declared accounting never proves all material assertions were discovered.',
+    z.strictObject({
+      section: z.enum(['paragraphs', 'sources', 'checkpoint']),
+      assertionId: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/u)
+        .optional(),
+      ...paging,
+    }),
     true,
     (input) => {
       const snapshot = workflow.context();
+      if (input.section === 'checkpoint') {
+        if (input.offset !== 0) return { ok: false, code: 'INVALID_PAGE' };
+        const checkpoint = assertionReviewCheckpoint(
+          snapshot,
+          typeof input.assertionId === 'string'
+            ? { assertionId: input.assertionId }
+            : undefined,
+        );
+        return byteSize(checkpoint) > Number(input.maxBytes)
+          ? { ok: false, code: 'PAGE_TOO_SMALL' }
+          : { ok: true, value: checkpoint };
+      }
+      if (input.assertionId !== undefined)
+        return { ok: false, code: 'INVALID_INPUT' };
       return page(
         snapshot,
         String(input.section),

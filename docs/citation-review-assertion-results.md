@@ -141,3 +141,37 @@ Private research artifacts remain outside Git under `.tools/performance-next/v4/
 and source maps, exact model responses, read receipts, condition-masked adjudication, integrity
 checks, independent code review and complete verification logs. These are available in the working
 environment; this public summary alone is not a clean-checkout reproduction of the private study.
+
+## Checkpoint/export engineering diagnostic
+
+The next implementation adds compact current state and controller-side report collection. The
+six-tool local catalog is now `rai-assertion-local-mcp@2`; earlier model attempts used version 1.
+An authored offline real-SDK fixture executes identical context, declaration, inquiry, source-read
+and assessment actions, then compares model-driven report pagination with automatic collection:
+
+| Scripted operational path   | Tool calls | Scripted model steps | Source calls |
+| --------------------------- | ---------: | -------------------: | -----------: |
+| Manual seven-section export |         13 |                   14 |            1 |
+| Controller export           |          6 |                    7 |            1 |
+
+Both paths retain the same final review, complete domain snapshot, exact receipt, terminal
+assessment and all seven report sections. This establishes seven avoided administrative turns
+in that fixture. It is not a new GPT run, accuracy gain, measured latency improvement or model
+cost estimate. The previous semantic results remain unchanged. No paid inference is involved.
+
+Regression coverage also exercises stopped-handle recovery, unknown/stale IDs, an in-flight
+source call, bounded checkpoint size with 680 declared assertions, missing state pins, an edit
+or content-identical revert during inference, retained unknown-cost accounting, invalid output
+and private report-sink failure. A stale review cannot dispatch its next proposed tool call.
+An incomplete report stays incomplete; automatic export cannot create semantic completeness
+or researcher acceptance.
+
+The export comparison is reproducible from a clean checkout with the pinned runtime:
+
+```powershell
+pnpm exec vitest run --project e2e tests/e2e/assertion-review-controller.test.ts
+```
+
+See [checkpoint contracts](citation-review-assertion-workflow.md#compact-working-state-and-controller-export).
+Targeted acquisition and fresh-paper semantic comparisons remain the next performance work;
+the administrative-call diagnostic does not answer whether RAi catches more citation errors.

@@ -154,3 +154,10 @@ independent support/credit proposals, bounded source receipts and declared-state
 Domain/real-SDK regressions and native evaluator preflight are software evidence. Shared-tool
 subscription-proxy development comparisons remain distinct from hosted ChatGPT execution,
 independent human labels and researcher benefit; neither layer alone proves superiority.
+
+The version-2 assertion checkpoint and injected report collector reduce model bookkeeping.
+An offline paired real-SDK fixture checks identical proposals, receipts, decisions and all seven
+report sections: manual export uses 13 tool calls/14 scripted model steps, automatic export
+6/7. This establishes seven avoided report turns, not latency, token-cost savings or scientific
+accuracy. Checkpoint/error/stale-generation/export-failure tests preserve the existing evidence
+and approval boundaries. No new inference service or dependencies are required.

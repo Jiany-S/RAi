@@ -249,3 +249,15 @@ Materiality, ownership, support and credit remain host proposals even when exact
 Explicit unknown parts cannot become full support, but a host can still omit or misjudge facts.
 Expose that remaining risk. Quotas bound calls and state. Private evaluator first-byte captures
 are separate from telemetry and do not establish real researcher feedback.
+
+The version-2 assertion context checkpoint is a projection of current retained state. It does
+not attest semantic truth, grant source access or revive stopped inquiries. Source/draft text
+remains untrusted even when embedded in a question. Exact passage inspection is still required.
+The optional evaluator state port is a trusted controller dependency and must refer to the same
+workflow as its tool adapter; matching hashes alone do not attest independent server ownership.
+It requires pinned review/revision/generation/catalog before inference and fences drift before
+subsequent dispatch. Error-envelope checkpoints are not trusted by the evaluator: it reads its
+own port after sanitized recoverable failures. Full reports go only to the deliberately supplied
+private recorder, never a model-chosen file, telemetry, stderr or MCP stdout. Report collection
+is an engineering artifact and cannot create researcher acceptance. No restart durability or
+hosted authentication is established by this local state/export feature.

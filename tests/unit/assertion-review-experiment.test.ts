@@ -8,6 +8,9 @@ import type {
   AssertionExperimentRecorder,
 } from '../../evals/agents/assertion-review-experiment.js';
 import { assertionDigest } from '../../evals/agents/assertion-review-preflight.js';
+import { createAssertionReview } from '../../src/references/review/assertion-workflow.js';
+import { createSourceCorpus } from '../../src/references/retrieval/source-corpus.js';
+import { assertionReviewCheckpoint } from '../../src/references/review/assertion-checkpoint.js';
 
 function setup() {
   const events: { kind: string; step: number; value: unknown }[] = [];
@@ -96,6 +99,212 @@ function setup() {
     completed,
   };
 }
+
+function withWorkflow() {
+  const run = setup();
+  const draft = {
+    root: 'main.tex',
+    sources: {
+      'main.tex':
+        '\\begin{document}\n' + run.packet.paragraph + '\n\\end{document}',
+    },
+  };
+  const workflow = createAssertionReview(draft, {
+    reviewId: 'controller-state-fixture',
+    sourceAccess: createSourceCorpus([]),
+  });
+  const state = assertionReviewCheckpoint(workflow.summary());
+  return {
+    ...run,
+    draft,
+    workflow,
+    protocol: {
+      ...run.protocol,
+      reviewState: {
+        version: state.version,
+        reviewId: state.reviewId,
+        revision: state.revision,
+        generation: state.generation,
+        sourceCatalogSha256: state.sourceCatalogSha256,
+      },
+    },
+  };
+}
+
+describe('opt-in controller checkpoint and report', () => {
+  it('injects bounded navigation and exports the complete retained report without model report calls', async () => {
+    const run = withWorkflow();
+    const result = await runAssertionReviewExperiment(run);
+    expect(result).toMatchObject({
+      reason: 'finished',
+      modelSteps: 1,
+      toolCalls: 0,
+      workflowReport: { status: 'recorded', matchesProtocol: true },
+      semanticCompleteness: 'unverified',
+      researcherAcceptance: 'not-established',
+    });
+    expect(run.tools.callTool).not.toHaveBeenCalled();
+    const dispatch = run.events.find(({ kind }) => kind === 'model-dispatch')!
+      .value as { observation: { checkpoint: unknown } };
+    expect(dispatch.observation.checkpoint).toEqual(
+      assertionReviewCheckpoint(run.workflow.summary()),
+    );
+    expect(
+      run.events.find(({ kind }) => kind === 'workflow-report')!.value,
+    ).toEqual(run.workflow.summary());
+    const kinds = run.events.map(({ kind }) => kind);
+    expect(kinds.indexOf('model-response')).toBeLessThan(
+      kinds.indexOf('workflow-report'),
+    );
+    expect(kinds.indexOf('workflow-report')).toBeLessThan(
+      kinds.indexOf('outcome'),
+    );
+  });
+
+  it('leaves transcript-only runs unchanged unless the state port and its pins are both selected', async () => {
+    const old = setup();
+    const result = await runAssertionReviewExperiment(old);
+    expect(result).not.toHaveProperty('workflowReport');
+    expect(old.events.some(({ kind }) => kind === 'workflow-report')).toBe(
+      false,
+    );
+    expect(
+      JSON.stringify(
+        old.events.find(({ kind }) => kind === 'model-dispatch')!.value,
+      ),
+    ).not.toContain('checkpoint');
+    const missingPin = withWorkflow();
+    await expect(
+      runAssertionReviewExperiment({
+        ...missingPin,
+        protocol: setup().protocol,
+      }),
+    ).rejects.toThrow('ASSERTION_EXPERIMENT_PIN_MISMATCH');
+    const missingPort = { ...setup(), protocol: withWorkflow().protocol };
+    await expect(runAssertionReviewExperiment(missingPort)).rejects.toThrow(
+      'ASSERTION_EXPERIMENT_PIN_MISMATCH',
+    );
+    const badPin = withWorkflow();
+    badPin.protocol.reviewState.sourceCatalogSha256 = '0'.repeat(64);
+    await expect(runAssertionReviewExperiment(badPin)).rejects.toThrow(
+      'ASSERTION_EXPERIMENT_PIN_MISMATCH',
+    );
+    expect(badPin.model.complete).not.toHaveBeenCalled();
+  });
+
+  it.each(['edit', 'edit-revert', 'edit-before-call'] as const)(
+    'fences a %s during inference and preserves the first output plus current report',
+    async (change) => {
+      const run = withWorkflow();
+      const original = run.model.complete;
+      run.model.complete = vi.fn(async (input) => {
+        run.workflow.updateDraft({
+          ...run.draft,
+          sources: {
+            'main.tex': run.draft.sources['main.tex'].replace('four', 'five'),
+          },
+        });
+        if (change === 'edit-revert') run.workflow.updateDraft(run.draft);
+        return change === 'edit-before-call'
+          ? run.completed(
+              JSON.stringify({
+                action: 'call',
+                tool: 'source_search',
+                arguments: {},
+              }),
+            )
+          : original(input);
+      });
+      const result = await runAssertionReviewExperiment(run);
+      expect(result).toMatchObject({
+        reason: 'stale-revision',
+        finalReview: null,
+        accounting: { unknownCostCalls: 1, totalUsd: null },
+        workflowReport: { status: 'recorded', matchesProtocol: false },
+      });
+      expect(run.events.some(({ kind }) => kind === 'model-response')).toBe(
+        true,
+      );
+      expect(
+        run.events.find(({ kind }) => kind === 'workflow-report')!.value,
+      ).toEqual(run.workflow.summary());
+      expect(run.tools.callTool).not.toHaveBeenCalled();
+    },
+  );
+
+  it('exports partial state on invalid model output instead of dropping the failed attempt', async () => {
+    const run = withWorkflow();
+    run.model.complete = vi.fn(async () => run.completed('not JSON'));
+    expect(await runAssertionReviewExperiment(run)).toMatchObject({
+      reason: 'invalid-action',
+      finalReview: null,
+      workflowReport: { status: 'recorded', matchesProtocol: true },
+    });
+    expect(
+      run.events.find(({ kind }) => kind === 'model-response')!.value,
+    ).toMatchObject({ text: 'not JSON' });
+  });
+
+  it('makes report export failure explicit and keeps private sink errors out of the outcome', async () => {
+    const run = withWorkflow();
+    const original = run.recorder.append;
+    run.recorder.append = async (event) => {
+      if (event.kind === 'workflow-report')
+        throw new Error('PRIVATE_SINK_ERROR_SENTINEL');
+      await original(event);
+    };
+    const result = await runAssertionReviewExperiment(run);
+    expect(result).toMatchObject({
+      reason: 'report-export-failed',
+      workflowReport: { status: 'failed', matchesProtocol: null },
+    });
+    expect(run.events.some(({ kind }) => kind === 'model-response')).toBe(true);
+    expect(JSON.stringify(run.events)).not.toContain(
+      'PRIVATE_SINK_ERROR_SENTINEL',
+    );
+  });
+
+  it('uses retained state after a recoverable error and never trusts a tool-supplied checkpoint', async () => {
+    const run = withWorkflow();
+    const original = run.model.complete;
+    let step = 0;
+    run.model.complete = vi.fn(async (input) =>
+      ++step === 1
+        ? run.completed(
+            JSON.stringify({
+              action: 'call',
+              tool: 'source_search',
+              arguments: {},
+            }),
+          )
+        : original(input),
+    );
+    const tools = {
+      ...run.tools,
+      callTool: vi.fn(async () => ({
+        isError: true,
+        structuredContent: {
+          status: 'error',
+          code: 'unknown-inquiry',
+          checkpoint: { revision: 'FAKE_PRIVATE_CHECKPOINT' },
+        },
+      })),
+    };
+    const result = await runAssertionReviewExperiment({ ...run, tools });
+    expect(result).toMatchObject({
+      reason: 'finished',
+      modelSteps: 2,
+      toolCalls: 1,
+    });
+    const second = run.events.filter(
+      ({ kind }) => kind === 'model-dispatch',
+    )[1]!.value as { observation: { checkpoint: unknown } };
+    expect(second.observation.checkpoint).toEqual(
+      assertionReviewCheckpoint(run.workflow.summary()),
+    );
+    expect(JSON.stringify(run.events)).not.toContain('FAKE_PRIVATE_CHECKPOINT');
+  });
+});
 
 describe('deliberately injected assertion experiment', () => {
   it.each([

@@ -79,11 +79,12 @@ Separate quotas bound bytes, calls, questions, follow-ups and generations. Dupli
 retrieval stops. Edits/reversions invalidate old state, including when an old content hash returns.
 Exact bounded native neighbors support continuing attribution.
 
-The separate `rai-assertion-local-mcp@1` profile has strict nested input schemas:
+The separate `rai-assertion-local-mcp@2` profile has strict nested input schemas. Version 1
+remains the historical profile used in the dated development study; this changes its catalog.
 
 | Tool                     | Purpose                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------- |
-| `rai_assertion_context`  | Page native paragraphs or selected-source metadata                               |
+| `rai_assertion_context`  | Page native paragraphs/source metadata, or read a compact current checkpoint     |
 | `rai_assertion_declare`  | Declare/refine neutral inventories                                               |
 | `rai_assertion_inquire`  | Open a bounded question before alleging an error                                 |
 | `rai_assertion_evidence` | Read/search selected sources and issue exact receipts                            |
@@ -101,6 +102,58 @@ pnpm review:assertions --draft=C:/private/draft.json --source-snapshot=C:/privat
 Use the existing LaTeX/BibTeX draft DTO and `rai-source-snapshot@1`. This CLI indexes `documents`,
 not metadata records as full text. It starts no public listener/panel and supplies no hosted
 ownership, shared remote revocation or durable reports.
+
+## Compact working state and controller export
+
+`rai_assertion_context({section: "checkpoint"})` returns `rai-assertion-checkpoint@1`.
+An optional `assertionId` focuses an issued binding; an unknown or obsolete ID returns no focus.
+The default selects the next unassessed assertion, then an unresolved terminal assessment.
+It includes revision/generation, source-catalog hash, counts, remaining byte/call quotas, current
+part IDs/statuses, the latest question/stop reason, and exact-text/evidence page offsets. It
+does not copy draft/source passages. Read those pages before judging or quoting their content.
+
+Navigation suggestions are conservative hints; every mutation still runs its existing guards.
+A stopped inquiry cannot be revived by reading a checkpoint. A new question must be distinct
+and within its original quotas. An in-flight source request suggests waiting. A terminal
+assessment points to its retained decision; it cannot be replaced. Mutation errors include a
+current checkpoint where possible. SDK input-schema errors occur before the adapter callback;
+recover with the context checkpoint instead of treating the error as a successful result.
+Checkpoint reads accept offset zero and respect `maxBytes`, returning `PAGE_TOO_SMALL` explicitly.
+
+For the injected evaluator, attach the **same** workflow used by the tool server as the optional
+`workflow` read port, and freeze `protocol.reviewState` before inference:
+
+```typescript
+const state = assertionReviewCheckpoint(workflow.summary());
+const reviewState = {
+  version: state.version,
+  reviewId: state.reviewId,
+  revision: state.revision,
+  generation: state.generation,
+  sourceCatalogSha256: state.sourceCatalogSha256,
+};
+// runAssertionReviewExperiment({ ...inputs,
+//   protocol: { ...frozenProtocol, reviewState }, workflow });
+```
+
+The controller supplies a fresh compact checkpoint in each model observation and records the
+complete retained snapshot as `workflow-report` in the explicitly selected private recorder at
+every stop, including invalid/partial attempts. The selected instructions should tell the model
+to finish its review and disclose unresolved work; report-pagination calls are unnecessary for
+export. The original transcript and first outputs remain intact. This is working memory, not
+automatic transcript compaction or semantic reassessment. Old transcript-only runs retain their
+path when neither port nor pin is selected; selecting only one is refused.
+
+Changed review, draft generation or source-catalog binding stops the run as stale, including an
+edit/revert and a change during inference before the next tool dispatch. A stale final judgment
+is not returned as current; its first response remains in the trace. Export failure is explicit
+(`report-export-failed`), not a successful export. `workflowReport.matchesProtocol` describes the
+captured snapshot binding and is null when export cannot be established. A finished model action
+does not prove the exported accounting is complete. Inspect reconciliation and unknowns.
+
+The collector uses the existing recorder; no model tool selects an output path or writes a file.
+The stdio CLI still keeps state in memory and does not implicitly persist private manuscripts.
+No new tools, dependencies, backend inference, vector store or durable memory service are added.
 
 ## Evaluation boundaries
 

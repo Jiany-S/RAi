@@ -346,7 +346,15 @@ Preferred metadata observations are deduplicated by candidate identity before th
 ## Experimental assertion review
 
 The [assertion workflow](citation-review-assertion-workflow.md) defines the separate six-tool
-`rai-assertion-local-mcp@1` profile. Strict nested inputs, revision/generation fences, monotonic
+`rai-assertion-local-mcp@2` profile (version 1 remains historical). Strict nested inputs, revision/generation fences, monotonic
 inventory refinement, terminal assessments and whole-item paging are required. Inventory
 manifests identify exact bindings in the separate `assertions` report section; export both.
 Declared accounting does not certify semantics or acceptance. Existing profiles are unchanged.
+
+Context section `checkpoint` projects bounded current IDs, outstanding counts, latest inquiry,
+budget and exact-item offsets; optional assertionId never revives obsolete bindings. Suggestions
+are navigation, not authorization or evidence. Mutation errors may include this projection;
+SDK schema errors need an explicit checkpoint read. No new tool is registered.
+The evaluator's optional workflow port requires matching frozen `reviewState` pins. It injects
+current checkpoints and exports the complete snapshot through the existing private recorder,
+including failed/partial runs. No implicit filesystem sink or backend inference is introduced.

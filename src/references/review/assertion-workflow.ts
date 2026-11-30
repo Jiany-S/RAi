@@ -344,6 +344,7 @@ export interface AssertionWorkflowSnapshot {
   reviewId: string;
   revision: string;
   generation: number;
+  sourceCallInProgress: boolean;
   paragraphs: AssertionParagraph[];
   sourceCatalog: Catalog;
   inventories: (AssertionInventoryInput & { bindings: AssertionBinding[] })[];
@@ -608,6 +609,7 @@ export function createAssertionReview(
       reviewId,
       revision: prepared.revision,
       generation,
+      sourceCallInProgress: active !== undefined,
       paragraphs,
       sourceCatalog: catalog,
       inventories,

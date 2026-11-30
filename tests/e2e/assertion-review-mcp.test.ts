@@ -342,6 +342,133 @@ it('returns advancing whole-item pages, explicit too-small errors and sanitized 
   }
 });
 
+it('recovers stopped handles through a checkpoint while keeping stale state and schema errors fenced', async () => {
+  const fixture = await connect();
+  const { workflow, client } = fixture;
+  try {
+    const snapshot = workflow.context();
+    const paragraph = snapshot.paragraphs[0]!;
+    const ref = {
+      revision: snapshot.revision,
+      generation: snapshot.generation,
+    };
+    const span = {
+      start: paragraph.start,
+      end: paragraph.end,
+      text: paragraph.nativeText,
+    };
+    const declared = value<{ inventory: { bindings: AssertionBinding[] } }>(
+      await client.callTool({
+        name: 'rai_assertion_declare',
+        arguments: {
+          ...ref,
+          paragraphId: paragraph.id,
+          declaredComplete: true,
+          reason: 'Operational fixture, no semantic verdict.',
+          assertions: [
+            {
+              key: 'review',
+              span,
+              parts: [{ key: 'claim', span, material: true }],
+            },
+          ],
+        },
+      }),
+    );
+    const binding = declared.inventory.bindings[0]!;
+    const inquiry = value<AssertionInquiry>(
+      await client.callTool({
+        name: 'rai_assertion_inquire',
+        arguments: {
+          ...ref,
+          assertionId: binding.id,
+          question: '🧪'.repeat(500),
+          stopCondition: '🧪'.repeat(500),
+        },
+      }),
+    );
+    const evidence = {
+      ...ref,
+      inquiryId: inquiry.id,
+      request: {
+        kind: 'search',
+        query: 'no_matching_fixture_token',
+        maxResults: 1,
+      },
+    };
+    value(
+      await client.callTool({
+        name: 'rai_assertion_evidence',
+        arguments: evidence,
+      }),
+    );
+    const stopped = await client.callTool({
+      name: 'rai_assertion_evidence',
+      arguments: evidence,
+    });
+    expect(stopped.isError).toBe(true);
+    expect(stopped.structuredContent).toMatchObject({
+      profile: 'rai-assertion-local-mcp@2',
+      code: 'replayed-evidence-request',
+      checkpoint: {
+        focus: {
+          assertionId: binding.id,
+          inquiry: {
+            id: inquiry.id,
+            state: 'stopped',
+            stopReason: 'replayed-evidence-request',
+          },
+        },
+        suggestedOperations: ['open-inquiry', 'record-assessment'],
+      },
+    });
+    expect(workflow.summary().usage.sourceCalls).toBe(1);
+    const invalid = await client.callTool({
+      name: 'rai_assertion_evidence',
+      arguments: { ...evidence, inquiryId: null },
+    });
+    expect(invalid.isError).toBe(true);
+    const checkpoint = value<{
+      focus: { assertionId: string; inquiry: { id: string } };
+    }>(
+      await client.callTool({
+        name: 'rai_assertion_context',
+        arguments: { section: 'checkpoint' },
+      }),
+    );
+    expect(checkpoint.focus.inquiry.id).toBe(inquiry.id);
+    expect(checkpoint.focus.assertionId).toBe(binding.id);
+    const tooSmall = await client.callTool({
+      name: 'rai_assertion_context',
+      arguments: { section: 'checkpoint', maxBytes: 2000 },
+    });
+    expect(tooSmall.structuredContent).toMatchObject({
+      code: 'PAGE_TOO_SMALL',
+    });
+    workflow.updateDraft({
+      ...draft,
+      sources: {
+        'main.tex': draft.sources['main.tex'].replace('remote', 'local'),
+      },
+    });
+    const stale = await client.callTool({
+      name: 'rai_assertion_evidence',
+      arguments: evidence,
+    });
+    expect(stale.structuredContent).toMatchObject({
+      code: 'stale-revision',
+      checkpoint: {
+        generation: 1,
+        focus: null,
+        focusSelection: 'requested-not-found',
+      },
+    });
+    expect(workflow.summary().usage.sourceCalls).toBe(1);
+  } finally {
+    await fixture.close();
+  }
+});
+
 it('runs the selected-file stdio composition and leaves default profiles separate', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'rai-assertion-stdio-'));
   const draftPath = join(directory, 'draft.json');

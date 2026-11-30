@@ -1,8 +1,16 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
-import { untilStopped } from '../../src/references/audit/scan.js';
+import { fingerprint, untilStopped } from '../../src/references/audit/scan.js';
 import { assertionDigest } from './assertion-review-preflight.js';
+import {
+  ASSERTION_CHECKPOINT_VERSION,
+  assertionReviewCheckpoint,
+} from '../../src/references/review/assertion-checkpoint.js';
+import type {
+  AssertionWorkflow,
+  AssertionWorkflowSnapshot,
+} from '../../src/references/review/assertion-workflow.js';
 
 export const assertionExperimentVersion = 'assertion-review-experiment@1';
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -47,6 +55,16 @@ export const assertionExperimentProtocol = z
       costVisibility: z.enum(['known', 'unknown']),
     }),
     permittedTools: z.array(z.string().min(1)).max(80),
+    /** Explicit opt-in; old transcript-only experiments keep their original path. */
+    reviewState: z
+      .strictObject({
+        version: z.literal(ASSERTION_CHECKPOINT_VERSION),
+        reviewId: z.string().min(1).max(128),
+        revision: sha256,
+        generation: z.int().nonnegative().max(100),
+        sourceCatalogSha256: sha256,
+      })
+      .optional(),
     limits: assertionExperimentLimits,
   })
   .refine(
@@ -204,7 +222,8 @@ type Stop =
   | 'model-unavailable'
   | 'budget-exhausted'
   | 'model-setting-mismatch'
-  | 'tool-catalog-mismatch';
+  | 'tool-catalog-mismatch'
+  | 'report-export-failed';
 
 /**
  * These are bounded request/state corrections, not retries by the controller.
@@ -323,14 +342,29 @@ export async function runAssertionReviewExperiment(options: {
   model: AssertionExperimentModel;
   tools: AssertionExperimentTools;
   recorder: AssertionExperimentRecorder;
+  /** Trusted controller binding, never a model tool or a model-chosen file sink. */
+  workflow?: Pick<AssertionWorkflow, 'summary'>;
   signal?: AbortSignal;
 }) {
   const protocol = assertionExperimentProtocol.parse(options.protocol);
+  const matchesReview = (snapshot: AssertionWorkflowSnapshot) => {
+    const pin = protocol.reviewState;
+    return (
+      pin !== undefined &&
+      snapshot.reviewId === pin.reviewId &&
+      snapshot.revision === pin.revision &&
+      snapshot.generation === pin.generation &&
+      fingerprint(snapshot.sourceCatalog) === pin.sourceCatalogSha256
+    );
+  };
   if (
     assertionDigest(JSON.stringify(options.packet)) !== protocol.packetSha256 ||
     assertionDigest(options.instruction) !== protocol.instructionSha256 ||
     options.tools.sourcePoolSha256 !== protocol.sourcePoolSha256 ||
-    protocol.runtime !== process.versions.node
+    protocol.runtime !== process.versions.node ||
+    Boolean(protocol.reviewState) !== Boolean(options.workflow) ||
+    (options.workflow !== undefined &&
+      !matchesReview(options.workflow.summary()))
   )
     throw new Error('ASSERTION_EXPERIMENT_PIN_MISMATCH');
   const signal = AbortSignal.any([
@@ -346,6 +380,28 @@ export async function runAssertionReviewExperiment(options: {
   const save = (kind: string, value: unknown) =>
     options.recorder.append({ kind, step: modelSteps, value });
   const finish = async (reason: Stop) => {
+    let workflowReport:
+      | { status: 'recorded' | 'failed'; matchesProtocol: boolean | null }
+      | undefined;
+    if (options.workflow) {
+      try {
+        const snapshot = options.workflow.summary();
+        const matchesProtocol = matchesReview(snapshot);
+        if (!matchesProtocol) {
+          reason = 'stale-revision';
+          finalReview = null;
+        }
+        await save('workflow-report', snapshot);
+        workflowReport = { status: 'recorded', matchesProtocol };
+        if (!matchesReview(options.workflow.summary())) {
+          reason = 'stale-revision';
+          finalReview = null;
+        }
+      } catch {
+        workflowReport = { status: 'failed', matchesProtocol: null };
+        reason = 'report-export-failed';
+      }
+    }
     const result = {
       version: assertionExperimentVersion,
       attemptId: protocol.attemptId,
@@ -353,6 +409,7 @@ export async function runAssertionReviewExperiment(options: {
       modelSteps,
       toolCalls,
       finalReview,
+      ...(workflowReport ? { workflowReport } : {}),
       accounting: {
         knownUsd,
         unknownCostCalls,
@@ -385,10 +442,16 @@ export async function runAssertionReviewExperiment(options: {
     if (assertionDigest(JSON.stringify(catalog)) !== protocol.toolCatalogSha256)
       return await finish('tool-catalog-mismatch');
     while (modelSteps < protocol.limits.maxModelSteps) {
+      const snapshot = options.workflow?.summary();
+      if (snapshot && !matchesReview(snapshot))
+        return await finish('stale-revision');
       const observation = {
         packet: options.packet,
         tools: catalog,
         transcript,
+        ...(snapshot
+          ? { checkpoint: assertionReviewCheckpoint(snapshot) }
+          : {}),
       };
       const request = {
         instruction: options.instruction,
@@ -446,6 +509,8 @@ export async function runAssertionReviewExperiment(options: {
           result.servedRevision !== protocol.model.servedRevision)
       )
         return await finish('model-setting-mismatch');
+      if (options.workflow && !matchesReview(options.workflow.summary()))
+        return await finish('stale-revision');
       let next: z.infer<typeof action>;
       try {
         next = action.parse(JSON.parse(result.text));
