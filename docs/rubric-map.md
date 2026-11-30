@@ -161,3 +161,10 @@ report sections: manual export uses 13 tool calls/14 scripted model steps, autom
 6/7. This establishes seven avoided report turns, not latency, token-cost savings or scientific
 accuracy. Checkpoint/error/stale-generation/export-failure tests preserve the existing evidence
 and approval boundaries. No new inference service or dependencies are required.
+
+The [fresh manuscript pilot](citation-review-fresh-results.md) adds nine actual subscription-proxy
+model attempts on three short article families, matched prepared sources, frozen model prelabels,
+condition-masked judging and immutable first-response auditing. Completed reviews tied on five
+targeted issues; one guided report failed serialization and state-management calls dominated RAi
+overhead. This is provisional development evidence, not human gold, natural-gap recall, native
+ChatGPT performance or a superiority claim. It motivates a simpler model-facing interface.

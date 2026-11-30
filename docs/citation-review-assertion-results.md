@@ -175,3 +175,8 @@ pnpm exec vitest run --project e2e tests/e2e/assertion-review-controller.test.ts
 See [checkpoint contracts](citation-review-assertion-workflow.md#compact-working-state-and-controller-export).
 Targeted acquisition and fresh-paper semantic comparisons remain the next performance work;
 the administrative-call diagnostic does not answer whether RAi catches more citation errors.
+
+The subsequent [fresh-manuscript model pilot](citation-review-fresh-results.md) executed nine
+attempts on three new article families. Completed reviews tied on the labeled issues, with
+substantial structural bookkeeping and one retained guided relay/controller failure. Its model
+adjudication and scope limitations remain separate from this earlier exposed-paragraph study.
