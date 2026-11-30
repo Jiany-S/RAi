@@ -355,21 +355,31 @@ export function sourceCandidateKey(candidate: Candidate) {
   );
 }
 
-function preparedEvidenceId(item: SourceEvidence) {
-  return fingerprint([
-    'prepared-source-evidence@1',
+/** The immutable provenance shared by prepared IDs and the session conflict check. */
+export function sourceEvidenceArtifact(
+  item: SourceEvidence,
+): readonly unknown[] {
+  return [
     item.revision,
     item.claimId,
-    sourceCandidateKey(item.original),
-    item.record ? workIdentifiers(item.record) : [],
+    item.identity,
+    item.relevance,
+    item.record,
+    item.original,
     item.scope,
-    item.inspectedWork,
     item.inspectedText,
     item.passage?.locator,
-    item.role,
+    item.inspectedWork,
     item.chain,
-    item.mappedReferences ?? [],
-    item.record,
+    item.role,
+    item.mappedReferences,
+  ];
+}
+
+function preparedEvidenceId(item: SourceEvidence) {
+  return fingerprint([
+    'prepared-source-evidence@2',
+    sourceEvidenceArtifact(item),
   ]);
 }
 

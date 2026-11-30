@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest';
 import { createContext, Script } from 'node:vm';
+import { createCorpusEvidencePort } from '../../src/review-ui/corpus-evidence.js';
+import { createSnapshotSourceAccess } from '../../src/review-ui/source-snapshot.js';
+import { ReviewSessions } from '../../src/review-ui/service.js';
 import { panelScript } from '../../src/review-ui/view.js';
 import {
   createSyntheticDemoSessions,
@@ -181,6 +184,85 @@ it('retains assessed evidence and refuses a changed artifact under an existing e
         assessment: { approved: true },
       }),
     ).toThrow('EVIDENCE_ALREADY_REVIEWED');
+  } finally {
+    sessions.close();
+  }
+});
+
+it('preserves a bibliography preview when a corpus refinement returns the same resolved abstract', async () => {
+  const text = 'Synthetic exposure improved recall.';
+  const work = '10.0000/rai.synthetic.example';
+  const snapshot = createSnapshotSourceAccess({
+    schemaVersion: 'rai-source-snapshot@1',
+    documents: [
+      {
+        sourceId: 'exposure-study',
+        work: 'doi:' + work,
+        authorization: 'operator-selected',
+        kind: 'abstract',
+        text,
+      },
+    ],
+    records: [
+      {
+        title: 'Synthetic exposure improves recall',
+        authors: ['Demo, Alex'],
+        year: 2026,
+        venue: 'Synthetic Fixture Journal',
+        type: 'journal-article',
+        doi: work,
+        arxivId: null,
+        source: 'crossref',
+        sourceUrl: 'https://example.invalid/rai-synthetic',
+        retrievedAt: '2026-11-28T00:00:00Z',
+        abstract: text,
+      },
+    ],
+  });
+  const sessions = new ReviewSessions({
+    evidence: createCorpusEvidencePort(snapshot),
+    template: {
+      id: 'synthetic-demo-template',
+      citationCommand: 'cite',
+      punctuation: 'before',
+      bibliography: 'refs.bib',
+      required: ['authors', 'year', 'venue'],
+    },
+  });
+  try {
+    const ref = await seedSyntheticDemo(sessions);
+    const initial = sessions.report(ref);
+    const bibliography = initial.evidence[0]!;
+    const preview = initial.previews[0]!;
+    expect(bibliography.original).toMatchObject({
+      file: 'refs.bib',
+      key: 'synthetic',
+    });
+    expect(bibliography.support).toBe('supported');
+    const inspect = (searchTerms: string) =>
+      sessions.inspectEvidence(
+        { ...ref, claimId: preview.claimId, input: { searchTerms } },
+        new AbortController().signal,
+      );
+    const refined = (await inspect('exposure recall')).candidates[0]!;
+    expect(refined).toMatchObject({
+      identity: 'verified',
+      scope: 'abstract-only',
+      inspectedText: bibliography.inspectedText,
+      record: bibliography.record,
+      support: 'not-assessed',
+    });
+    expect(refined.original.file).toBeUndefined();
+    expect(refined.id).not.toBe(bibliography.id);
+    const repeated = (await inspect('improved recall')).candidates[0]!;
+    expect(repeated.id).toBe(refined.id);
+    const after = sessions.report(ref);
+    expect(after.evidence).toEqual([
+      bibliography,
+      { ...refined, attribution: null },
+    ]);
+    expect(after.previews).toEqual([preview]);
+    expect(after.decisions).toEqual(initial.decisions);
   } finally {
     sessions.close();
   }

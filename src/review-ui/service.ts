@@ -14,6 +14,7 @@ import type {
 import {
   prepareSourceEvidence,
   assessSourceEvidence,
+  sourceEvidenceArtifact,
 } from '../references/audit/evidence.js';
 import { formatCitation } from '../references/audit/format.js';
 import type {
@@ -134,21 +135,7 @@ const attributionAnswer = z.strictObject({
 });
 const copy = <T>(value: T): T => structuredClone(value);
 const artifact = (evidence: SourceEvidence) =>
-  fingerprint([
-    evidence.revision,
-    evidence.claimId,
-    evidence.identity,
-    evidence.relevance,
-    evidence.record,
-    evidence.original,
-    evidence.scope,
-    evidence.inspectedText,
-    evidence.passage?.locator,
-    evidence.inspectedWork,
-    evidence.chain,
-    evidence.role,
-    evidence.mappedReferences,
-  ]);
+  fingerprint(sourceEvidenceArtifact(evidence));
 const sessionRef = (value: { sessionId: string; revision: string }) => ({
   sessionId: value.sessionId,
   revision: value.revision,
