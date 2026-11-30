@@ -212,7 +212,7 @@ export function createCitationReviewServer(
   );
   register(
     'rai_review_inspect_evidence',
-    'Prepare bounded source evidence for a current claim using the configured deterministic evidence adapter. Returns inspected scope and limitations; no model is called.',
+    'Prepare bounded source evidence for a current claim using the configured deterministic evidence adapter. With public-index access, input {searchTerms,discoveryOnly:true} returns unconfirmed observations. Refine terms as needed, then pass input {candidateId} from this review generation and claim to verify one lead. Only verified evidence can support a proposed citation.',
     evidenceInput,
     false,
     (input, signal) => sessions.inspectEvidence(input, signal),

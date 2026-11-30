@@ -24,7 +24,11 @@ The full tool envelope is
 `{sessionId, revision, assessment: {batchId, revision, attribution, paragraphs}}`.
 The outer and inner revisions must both be current. For preparation send
 `{sessionId, revision, claimId, input: {}}`, or put explicit search terms inside
-`input: {searchTerms: "..."}` rather than at the top level.
+`input: {searchTerms: "..."}` rather than at the top level. With public-index access, use
+`input: {searchTerms: "...", discoveryOnly: true}` to review provider observations without
+verifying each lead. Refine the query or pass `input: {candidateId: "<returned id>"}` to verify
+one observation in the current claim and review generation. Use the verified evidence ID for
+subsequent assessment or preview.
 
 Evidence records contain the session/revision/claim/evidence IDs and
 `assessment: {attribution: {host, model}, answer: {label, explanation, sentenceQuotes, abstractQuotes}}`.

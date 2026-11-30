@@ -96,3 +96,32 @@ Private artifacts under `.tools/performance-next/v7-acquisition` retain original
 and exclusion checks, protocol/adapter, first outputs, raw HTTP bodies, partial reviews, audit
 and masked judgment. The [public machine summary](evidence/citation-acquisition-v7.json) is a
 report, not independent clean-checkout inference replication.
+
+## Follow-up using the recorded index responses
+
+The public-index adapter now supports discovery before exact identity verification. The first
+call returns bounded provider observations. A second call verifies one observation selected by
+its claim- and generation-bound ID. Combined discovery and verification remains available.
+Citation approval requires verified support and a researcher decision.
+
+The replay used the original Gala broad query and byte-checked response bodies. The fixed
+refinement was `galactic dynamics` from the ordinary arm's capture. All requests matched their
+recorded URL. No new index responses or model outputs were generated.
+
+| Path and dispatch ceiling | Broad dispatches | Broad observations with abstract | Total dispatches after refinement | Refined observations with abstract |
+| ------------------------- | ---------------- | -------------------------------- | --------------------------------- | ---------------------------------- |
+| Combined, 12              | 12               | 0/5                              | 12                                | Unavailable at ceiling             |
+| Discovery first, 12       | 2                | 0/5                              | 4                                 | 2/5                                |
+| Discovery first, 2        | 2                | 0/5                              | 2                                 | 0 candidates                       |
+
+The combined call verified five identities. The discovery calls returned unverified
+observations. The counts measure retrieved text. Usefulness and citation accuracy require a fresh
+review. A separate deterministic application regression exercises the explicit selection.
+With six dispatches the exact selected fixture returned its abstract. Under a four-dispatch
+ceiling the same selection remained unverified with no inspected text. The same regression
+suite rejects foreign and reverted handles before dispatch and tests the owned response-size
+bound.
+
+```powershell
+pnpm exec vitest run --project unit tests/unit/citation-review-live.test.ts
+```

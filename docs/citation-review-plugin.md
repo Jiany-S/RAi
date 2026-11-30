@@ -117,8 +117,17 @@ core assessment as `assessment`:
 For evidence preparation use `{sessionId,revision,claimId,input:{}}`, or explicit
 `input:{searchTerms:"..."}` where discovery is configured. Never send private
 draft text as search terms implicitly. Metadata resolution uses bibliography
-metadata; configured index adapters may send those fields to their providers.
+metadata. Configured index adapters may send those fields to their providers.
 `openWorldHint` is true on the evidence preparation tool for that reason.
+
+With the public-index adapter, broad searches can use `input:{searchTerms:"...",discoveryOnly:true}`.
+This returns up to five provider observations, with an exact bounded abstract when available.
+An observation remains unverified and cannot support a citation preview. Refine the query if the
+returned leads lack useful material. Then send `input:{candidateId:"<returned id>"}` in the same
+claim and review generation to verify one observation. Only the resulting verified evidence ID
+is eligible for support assessment and preview. The two modes share the cumulative `sourceUsage`
+budget, including upstream retries. Candidate IDs expire on draft changes. The search-terms-only
+form retains combined discovery and verification.
 
 For support, pass `{sessionId,revision,claimId,evidenceId,assessment:{attribution,
 answer}}`. The answer follows the existing `SupportAnswer` contract:

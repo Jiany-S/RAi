@@ -37,6 +37,7 @@ import {
   nextBatchInput,
   parseInput,
   previewInput,
+  revisionId,
   ReviewTransportError,
   reportInput,
   sessionInput,
@@ -48,11 +49,20 @@ export interface EvidencePort {
     gap: Gap,
     input: unknown,
     signal: AbortSignal,
+    /** Scope provisional observation handles to the active review generation. */
+    observationScope?: string,
   ): Promise<{
     status: 'complete' | 'partial';
     candidates: SourceEvidence[];
     limitations: string[];
   }>;
+  /** Verify one discovery observation from this claim's own session. */
+  prepareSelected?(
+    draft: Draft,
+    gap: Gap,
+    candidate: SourceEvidence,
+    signal: AbortSignal,
+  ): ReturnType<EvidencePort['prepare']>;
   assess(
     draft: Draft,
     gap: Gap,
@@ -114,6 +124,7 @@ interface Session {
   generation: AbortController;
   busy: boolean;
 }
+const selectedEvidenceInput = z.strictObject({ candidateId: revisionId });
 const attributionAnswer = z.strictObject({
   attribution: z.strictObject({
     host: z.string().min(1).max(160),
@@ -417,9 +428,29 @@ export class ReviewSessions {
         AbortSignal.timeout(60_000),
       ]);
       const port = this.options.evidence;
-      const result = await untilStopped(signal, () =>
-        port.prepare(copy(session.draft), copy(gap), input.input, signal),
-      );
+      const selection = selectedEvidenceInput.safeParse(input.input);
+      const result = await untilStopped(signal, () => {
+        if (selection.success && port.prepareSelected) {
+          const candidate = this.#evidence(
+            session,
+            gap.id,
+            selection.data.candidateId,
+          );
+          return port.prepareSelected(
+            copy(session.draft),
+            copy(gap),
+            copy(candidate),
+            signal,
+          );
+        }
+        return port.prepare(
+          copy(session.draft),
+          copy(gap),
+          input.input,
+          signal,
+          session.generationId,
+        );
+      });
       signal.throwIfAborted();
       this.#session(input);
       if (generation !== session.generation)
