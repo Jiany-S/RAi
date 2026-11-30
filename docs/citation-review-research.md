@@ -72,3 +72,13 @@ Authoritative starting points: [APA missing information](https://apastyle.apa.or
 [IEEE reference guide](https://journals.ieeeauthorcenter.ieee.org/wp-content/uploads/sites/7/IEEE_Reference_Guide.pdf),
 [ACM template instructions](https://authors.acm.org/binaries/content/assets/publications/taps/acm_master_article_template_instructions.pdf).
 This checklist is not a claim that all three formatting systems or all source types are implemented.
+
+## Context and assertion experiment
+
+The [November 30 assertion workflow](citation-review-assertion-workflow.md) links primary work on
+claim extraction/decomposition, counterexample-guided refinement, assurance defeaters, database
+provenance, metareasoning and metamorphic testing to concrete citation-review failures. These are
+conditional engineering adaptations. In particular, decomposition must preserve context and
+relations; secondary-source role cannot replace a support judgment; a cluster can jointly support
+clauses; unknown evidence must remain separate from positive conflict. The experiment does not
+claim formal guarantees, novel research results or improved natural-manuscript accuracy.

@@ -148,3 +148,9 @@ not researcher acceptance, human gold, native hosted ChatGPT execution or task-q
 Review regressions additionally cover metadata deduplication before candidate limits, explicit
 retrieval selection and paged two-hop source lineage (binding, parent evidence, exact quote/marker
 and hop). These preserve auditability; they do not establish semantic accuracy.
+
+The [assertion experiment](citation-review-assertion-workflow.md) adds context-bound inventories,
+independent support/credit proposals, bounded source receipts and declared-state reconciliation.
+Domain/real-SDK regressions and native evaluator preflight are software evidence. Shared-tool
+subscription-proxy development comparisons remain distinct from hosted ChatGPT execution,
+independent human labels and researcher benefit; neither layer alone proves superiority.

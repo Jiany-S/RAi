@@ -249,3 +249,19 @@ scripted judgments; no semantic-quality or researcher-acceptance claim).
 
 These are synthetic software checks, separate from the fresh-paper quality study and actual
 researcher/host acceptance. Test paths are under tests/unit/reference-check or tests/e2e.
+
+## Experimental assertion workflow
+
+| Failure                                                           | Expected behavior                                                                  | Evidence                             |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------ |
+| Unknown material part, whole supported requested                  | Refuse inconsistent aggregate; retain component states                             | Assertion domain and real-SDK tests  |
+| Secondary-role shortcut or every-source/every-clause demand       | Role does not decide support; joint allocation passes                              | `assertion-workflow.test.ts`         |
+| Later sweep notices another assertion                             | Append stable bindings; new assertion stays unassessed; refuse destructive rewrite | `assertion-workflow.test.ts`         |
+| Fabricated/cross-assertion receipt or changed quote/version/hash  | Static failure; no proposal recorded                                               | Assertion domain and real-SDK tests  |
+| Edit/revert, delayed reply, repeated evidence or quota exhaustion | Fence obsolete state; preserve consumed budget; explicit stop                      | `assertion-workflow.test.ts`         |
+| Own result, synthesis or nearby attribution                       | No automatic external citation                                                     | `assertion-workflow.test.ts`         |
+| Large valid inventory                                             | Manifests plus exact assertion pages, advancing cursors                            | `assertion-review-mcp.test.ts`       |
+| Native masking or supplied record abstract                        | Preserve native representation and abstract-only scope                             | `assertion-review-preflight.test.ts` |
+| Invalid first output, fatal tool error or unknown cost            | Preserve failure; no repair or zero-cost substitution                              | Assertion evaluator and relay tests  |
+
+These verify structural behavior, not host discovery, semantic accuracy or researcher benefit.

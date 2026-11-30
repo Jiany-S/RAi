@@ -236,3 +236,16 @@ Admitting a retrieved window is not selection for a later claim. Require its sel
 than silently upgrading an omitted selection to full text. Deduplicate repeated metadata before
 candidate limits, and retain counted binding IDs plus exact follow-up parent edges in exports;
 otherwise consumers could confuse retrieval observations, direct citations and source chains.
+
+## Experimental assertion profile
+
+The opt-in single-review stdio composition loads operator-selected draft/source files before
+startup. Tools cannot select paths/URLs, register grants, replace drafts, apply edits or create
+acceptance. There is no public listener. Publication labels and source ports are trusted local
+inputs; hashes establish internal consistency, not publication authenticity. Hosted ownership,
+shared revocation and durable reports are outside this profile.
+
+Materiality, ownership, support and credit remain host proposals even when exact spans validate.
+Explicit unknown parts cannot become full support, but a host can still omit or misjudge facts.
+Expose that remaining risk. Quotas bound calls and state. Private evaluator first-byte captures
+are separate from telemetry and do not establish real researcher feedback.

@@ -342,3 +342,11 @@ previously read window. Pair reports retain bindingId and followUp (null for dir
 otherwise parentEvidenceId, parentMarker, parentQuote and hop) so exports preserve original-source
 lineage and coverage denominators. Parent quote/marker offsets use the inspected parent text.
 Preferred metadata observations are deduplicated by candidate identity before their bounded limit.
+
+## Experimental assertion review
+
+The [assertion workflow](citation-review-assertion-workflow.md) defines the separate six-tool
+`rai-assertion-local-mcp@1` profile. Strict nested inputs, revision/generation fences, monotonic
+inventory refinement, terminal assessments and whole-item paging are required. Inventory
+manifests identify exact bindings in the separate `assertions` report section; export both.
+Declared accounting does not certify semantics or acceptance. Existing profiles are unchanged.
