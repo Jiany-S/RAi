@@ -226,7 +226,17 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       .get('findings')!
       .descendants()
       .find((n) => n.textContent === 'Accept suggested correction')!;
+    const reject = elements
+      .get('findings')!
+      .descendants()
+      .find((n) => n.textContent === 'Reject source suggestion')!;
+    failNextView = true;
     await accept.onclick!();
+    expect(elements.get('status')!.textContent).toBe(
+      'Decision saved from your signed-in RAi browser session. Use Refresh results to update the page.',
+    );
+    expect(accept.disabled).toBe(true);
+    expect(reject.disabled).toBe(true);
     const sent = calls.find((c) => c.path.endsWith('/decision'))!;
     expect(sent.headers?.['x-csrf-token']).toBe('declared-fixture-csrf');
     expect(sent.body).toEqual({

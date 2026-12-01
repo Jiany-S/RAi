@@ -25,7 +25,7 @@ export const reviewPageScript = String.raw`(() => {
   const preferred = query.get('reviewId');
   const node = (tag, text, cls) => { const n = document.createElement(tag); if(text !== undefined) n.textContent = text; if(cls) n.className = cls; return n; };
   const say = text => { el('status').textContent = text; };
-  const errors = {OWNED_REVIEW_STALE:'The draft changed. Start a fresh review of the current version.', OWNED_REVIEW_NOT_FOUND:'This active review expired or the server restarted. Open a saved report or start a fresh review.', OWNED_REVIEW_BUSY:'The review is updating. Refresh shortly.', REVIEW_PAGE_TOO_SMALL:'This finding is too large to display as one evidence group. The review remains unresolved.', REVIEW_STORAGE_LIMIT:'Saved-review storage is full or this report exceeds the limit.', REVIEW_STORAGE_UNAVAILABLE:'The review could not be saved. No successful durable decision is confirmed.', UNAUTHORIZED:'Your session expired. Sign in again from Your projects.'};
+  const errors = {OWNED_REVIEW_STALE:'The draft changed. Start a fresh review of the current version.', OWNED_REVIEW_NOT_FOUND:'This active review expired or the server restarted. Open a saved report or start a fresh review.', OWNED_REVIEW_BUSY:'The review is updating. Refresh shortly.', REVIEW_PAGE_TOO_SMALL:'This finding is too large to display as one evidence group. The review remains unresolved.', REVIEW_STORAGE_LIMIT:'Saved-review storage is full or this report exceeds the limit. Download the current guidance before leaving.', REVIEW_STORAGE_UNAVAILABLE:'The review could not be saved. Try Save review again or download the current guidance.', UNAUTHORIZED:'Your session expired. Sign in again from Your projects.'};
   function failure(error) { say(errors[error.message] || 'The operation could not finish: ' + error.message); if(error.message === 'UNAUTHORIZED') stopped = true; }
   async function api(path, method = 'GET', body) {
     const response = await fetch(path,{method,credentials:'same-origin',headers:{...(body ? {'content-type':'application/json'} : {}),...(method !== 'GET' ? {'x-csrf-token':csrf} : {})},...(body ? {body:JSON.stringify(body)} : {}),signal:AbortSignal.timeout(20000)});
@@ -103,7 +103,19 @@ export const reviewPageScript = String.raw`(() => {
         const buttons=node('div',undefined,'actions');
         for(const action of ['accept','reject']) {
           const button=node('button',action==='accept'?'Accept suggested correction':'Reject source suggestion',action); button.type='button'; button.disabled=action==='accept'&&!preview;
-          button.onclick=async()=>{button.disabled=true;try{await api(base+'/decision','POST',{reviewId:report.reviewId,revision:report.revision,generation:report.generation,claimId:f.gap.id,evidenceId:evidence.id,action,...(action==='accept'?{previewId:preview.id}:{})});say('Decision saved from your signed-in RAi browser session.');await refresh();}catch(error){failure(error);await refresh().catch(()=>undefined);}finally{button.disabled=action==='accept'&&!preview;}}; buttons.append(button);
+          button.onclick=async()=>{
+            for(const choice of buttons.children) choice.disabled=true;
+            try {
+              await api(base+'/decision','POST',{reviewId:report.reviewId,revision:report.revision,generation:report.generation,claimId:f.gap.id,evidenceId:evidence.id,action,...(action==='accept'?{previewId:preview.id}:{})});
+            } catch(error) {
+              failure(error);
+              await refresh().catch(()=>undefined);
+              for(const choice of buttons.children) choice.disabled=choice.className==='accept'&&!preview;
+              return;
+            }
+            await refreshAfterSave('Decision saved from your signed-in RAi browser session.');
+          };
+          buttons.append(button);
         }
         section.append(buttons);
       }
@@ -130,6 +142,11 @@ export const reviewPageScript = String.raw`(() => {
     el('previous').hidden=previousOffsets.length===0;
   }
   async function refresh() { if(busy) return; busy=true; try{await loadManifest();await loadView();}finally{busy=false;} }
+  async function refreshAfterSave(message) {
+    say(message);
+    try { await refresh(); }
+    catch { say(message+' Use Refresh results to update the page.'); }
+  }
   el('refresh').onclick=()=>refresh().catch(failure);
   el('runs').onchange=()=>{const run=manifest.active.find(r=>r.reviewId===el('runs').value); ref=run?{reviewId:run.reviewId,revision:run.revision}:undefined; offset=0;previousOffsets=[];void loadView().catch(failure);};
   el('more').onclick=()=>{previousOffsets.push(offset);offset=nextOffset;return loadView().catch(failure);};
@@ -137,7 +154,12 @@ export const reviewPageScript = String.raw`(() => {
   el('warnings').onclick=async()=>{if(!ref)return;try{const page=await api(base+'/warnings','POST',{...ref,section:'warnings',offset:warningOffset,maxBytes:24000});for(const warning of page.page.items)el('limits').append(node('li',warning.origin+': '+warning.message));warningOffset=page.page.nextOffset;el('warnings').disabled=warningOffset===null;el('warnings').textContent=warningOffset===null?'All warnings displayed':'Read more warnings';}catch(error){failure(error);}};
   el('copy-review').onclick=()=>{if(manifest)void copy(prompt(true));};
   el('copy-baseline').onclick=()=>{if(manifest)void copy(prompt(false));};
-  el('save').onclick=async()=>{try{if(ref){await api(base+'/save','POST',ref);say('Review saved. Restarting requires a fresh active run; the report remains available.');await loadManifest();}}catch(error){failure(error);}};
+  el('save').onclick=async()=>{
+    if(!ref) return;
+    try { await api(base+'/save','POST',ref); }
+    catch(error) { failure(error); return; }
+    await refreshAfterSave('Review saved. Restarting requires a fresh active run; the report remains available.');
+  };
   el('download').onclick=async()=>{try{if(ref)download(await api(base+'/download','POST',ref),'rai-citation-review.json');}catch(error){failure(error);}};
   window.addEventListener('pagehide',()=>{stopped=true;});
   async function poll(){if(stopped)return;try{if(document.visibilityState==='visible')await refresh();}catch(error){failure(error);}if(!stopped)setTimeout(poll,5000);}

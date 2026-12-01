@@ -82,6 +82,7 @@ export function createCitationReviewServer(
   sessions: ReviewSessions,
   options: {
     onTrace?: (trace: Readonly<CitationReviewTrace>) => void | Promise<void>;
+    publicIndexDiscovery?: boolean;
   } = {},
 ): McpServer {
   const server = new McpServer(
@@ -212,7 +213,9 @@ export function createCitationReviewServer(
   );
   register(
     'rai_review_inspect_evidence',
-    'Prepare bounded source evidence for a current claim using the configured deterministic evidence adapter. Returns inspected scope and limitations; no model is called.',
+    options.publicIndexDiscovery
+      ? 'Prepare bounded source evidence for a current claim using the public index adapter. With authorization, input {searchTerms,discoveryOnly:true} returns unconfirmed observations. Refine terms as needed, then pass input {candidateId} from this review generation and claim to verify one lead. Only verified evidence can support a proposed citation.'
+      : 'Prepare bounded source evidence for a current claim using the configured deterministic evidence adapter. Returns inspected scope and limitations; no model is called.',
     evidenceInput,
     false,
     (input, signal) => sessions.inspectEvidence(input, signal),

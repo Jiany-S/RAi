@@ -83,6 +83,7 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   const server = args.includes('--panel-only')
     ? undefined
     : createCitationReviewServer(sessions, {
+        publicIndexDiscovery: live,
         onTrace(trace) {
           process.stderr.write(
             JSON.stringify({ event: 'citation_review_tool', ...trace }) + '\n',

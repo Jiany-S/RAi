@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPublicIndexEvidence } from '../../src/review-ui/live-evidence.js';
+import { ReviewSessions } from '../../src/review-ui/service.js';
 import { draftRevision, fingerprint } from '../../src/references/audit/scan.js';
 import type { Draft, Gap } from '../../src/references/audit/scan.js';
 
@@ -59,6 +60,36 @@ function transport() {
         headers: { 'content-type': 'application/atom+xml' },
       });
     throw new Error('UNEXPECTED_ORIGIN');
+  };
+  return { urls, request };
+}
+
+const broadQuery = 'distributed system workloads';
+const focusedQuery = 'Latency of distributed queues';
+function discoveryTransport() {
+  const urls: URL[] = [];
+  const request: typeof fetch = async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    urls.push(url);
+    if (url.origin === 'https://export.arxiv.org')
+      return new Response(emptyFeed);
+    if (url.origin !== 'https://api.crossref.org')
+      throw new Error('UNEXPECTED_ORIGIN');
+    if (!url.search) return Response.json(crossref);
+    const items =
+      url.searchParams.get('query.bibliographic') === broadQuery
+        ? Array.from({ length: 5 }, (_, index) => ({
+            ...crossref.message,
+            DOI: '10.1234/metadata.' + index,
+            title: ['Metadata-only candidate ' + index],
+            abstract: undefined,
+          }))
+        : [crossref.message];
+    return Response.json({
+      status: 'ok',
+      'message-type': 'work-list',
+      message: { items },
+    });
   };
   return { urls, request };
 }
@@ -200,5 +231,257 @@ describe('opt-in public-index evidence composition', () => {
     const cancelled = await port.prepare(draft, gap, {}, AbortSignal.abort());
     expect(cancelled.limitations).toContain('stopped');
     expect(urls).toHaveLength(0);
+  });
+
+  it.each([4, 6])(
+    'leaves room to refine five metadata-only leads and verify a chosen source at a %i-request ceiling',
+    async (maxRequests) => {
+      const { request, urls } = discoveryTransport();
+      const port = createPublicIndexEvidence({ fetch: request, maxRequests });
+      const signal = new AbortController().signal;
+      const broad = await port.prepare(
+        draft,
+        gap,
+        { searchTerms: broadQuery, discoveryOnly: true },
+        signal,
+      );
+      expect(broad).toMatchObject({
+        status: 'partial',
+        limitations: ['discovery-only', 'candidate-selection-required'],
+        sourceUsage: { totalRequests: 2, maxRequests },
+      });
+      expect(broad.candidates).toHaveLength(5);
+      expect(
+        broad.candidates.every(
+          (candidate) =>
+            candidate.identity === 'unverified' && candidate.scope === 'none',
+        ),
+      ).toBe(true);
+      expect(urls.every((url) => url.search.length > 0)).toBe(true);
+
+      const refined = await port.prepare(
+        draft,
+        gap,
+        { searchTerms: focusedQuery, discoveryOnly: true },
+        signal,
+      );
+      expect(refined.sourceUsage.totalRequests).toBe(4);
+      expect(refined.candidates).toHaveLength(1);
+      const lead = refined.candidates[0]!;
+      expect(lead).toMatchObject({
+        identity: 'unverified',
+        scope: 'abstract-only',
+        support: 'not-assessed',
+        inspectedText: claim,
+        record: { doi: '10.1234/queues', source: 'crossref' },
+      });
+
+      const selected = await port.prepareSelected(draft, gap, lead, signal);
+      expect(selected.candidates).toHaveLength(1);
+      expect(selected.sourceUsage.totalRequests).toBe(maxRequests);
+      expect(urls).toHaveLength(maxRequests);
+      if (maxRequests === 4) {
+        expect(selected).toMatchObject({
+          status: 'partial',
+          candidates: [
+            { identity: 'unverified', scope: 'none', support: 'not-assessed' },
+          ],
+        });
+      } else {
+        expect(selected).toMatchObject({
+          status: 'complete',
+          candidates: [
+            {
+              identity: 'verified',
+              scope: 'abstract-only',
+              support: 'not-assessed',
+              inspectedText: claim,
+            },
+          ],
+        });
+        expect(selected.candidates[0]!.id).not.toBe(lead.id);
+        expect(urls[4]!.pathname).toBe('/works/10.1234%2Fqueues');
+      }
+      const exhausted = await port.prepare(
+        draft,
+        gap,
+        { searchTerms: 'follow-up query', discoveryOnly: true },
+        signal,
+      );
+      expect(exhausted).toMatchObject({
+        status: 'partial',
+        candidates: [],
+        limitations: ['discovery-only', 'public-index-budget-exhausted'],
+        sourceUsage: { totalRequests: maxRequests, maxRequests },
+      });
+      expect(urls).toHaveLength(maxRequests);
+    },
+  );
+
+  it('keeps an available observation when an oversized result cannot fit the hosted response', async () => {
+    const { request } = discoveryTransport();
+    const port = createPublicIndexEvidence({
+      fetch: async (input, init) => {
+        const url = new URL(
+          input instanceof Request ? input.url : String(input),
+        );
+        if (url.origin !== 'https://api.crossref.org')
+          return request(input, init);
+        return Response.json({
+          status: 'ok',
+          'message-type': 'work-list',
+          message: {
+            items: [
+              {
+                ...crossref.message,
+                DOI: '10.1234/long-metadata',
+                author: Array.from({ length: 32 }, (_, index) => ({
+                  family: 'x'.repeat(4000) + index,
+                })),
+              },
+              crossref.message,
+            ],
+          },
+        });
+      },
+    });
+    const result = await port.prepare(
+      draft,
+      gap,
+      { searchTerms: focusedQuery, discoveryOnly: true },
+      new AbortController().signal,
+    );
+    expect(result).toMatchObject({
+      status: 'partial',
+      candidates: [{ record: { doi: '10.1234/queues' } }],
+      sourceUsage: { totalRequests: 2 },
+    });
+    expect(result.limitations).toContain('discovery-result-limit');
+    expect(Buffer.byteLength(JSON.stringify(result), 'utf8')).toBeLessThan(
+      128_000,
+    );
+  });
+
+  it('rejects foreign and reverted discovery handles and requires verified evidence for support', async () => {
+    const { request, urls } = discoveryTransport();
+    const sessions = new ReviewSessions({
+      evidence: createPublicIndexEvidence({ fetch: request }),
+    });
+    const attribution = { host: 'fixture', model: 'no-model' };
+    function recordClaim(reference: { sessionId: string; revision: string }) {
+      const batch = sessions.nextBatch(reference)!;
+      sessions.recordAssessment({
+        ...reference,
+        assessment: {
+          batchId: batch.id,
+          revision: reference.revision,
+          attribution,
+          paragraphs: batch.paragraphs.map((paragraph) => ({
+            paragraphId: paragraph.id,
+            findings: paragraph.text.includes(claim)
+              ? [
+                  {
+                    claim,
+                    kind: 'uncited-claim',
+                    reason: 'Synthetic fixture.',
+                    ambiguous: false,
+                  },
+                ]
+              : [],
+          })),
+        },
+      });
+      const claimId = sessions.report(reference).findings[0]!.gap.id;
+      return { ...reference, claimId };
+    }
+    try {
+      const original = sessions.open(draft);
+      const reference = {
+        sessionId: original.sessionId,
+        revision: original.revision,
+      };
+      const first = recordClaim(reference);
+      const foreign = sessions.open(draft);
+      const second = recordClaim({
+        sessionId: foreign.sessionId,
+        revision: foreign.revision,
+      });
+      const request = { searchTerms: focusedQuery, discoveryOnly: true };
+      const signal = new AbortController().signal;
+      const lead = (
+        await sessions.inspectEvidence({ ...first, input: request }, signal)
+      ).candidates[0]!;
+      const ownLead = (
+        await sessions.inspectEvidence({ ...second, input: request }, signal)
+      ).candidates[0]!;
+      expect(ownLead.id).not.toBe(lead.id);
+      const select = { input: { candidateId: lead.id } };
+      await expect(
+        sessions.inspectEvidence({ ...second, ...select }, signal),
+      ).rejects.toThrow('EVIDENCE_NOT_FOUND');
+      expect(urls).toHaveLength(4);
+
+      const quote = { text: claim, start: 0, end: claim.length };
+      const assessment = {
+        attribution,
+        answer: {
+          label: 'supported',
+          explanation: 'Synthetic test of exact evidence anchoring.',
+          sentenceQuotes: [quote],
+          abstractQuotes: [quote],
+        },
+      };
+      expect(
+        sessions.recordEvidenceAssessment({
+          ...first,
+          evidenceId: lead.id,
+          assessment,
+        }),
+      ).toEqual({ status: 'review-needed', reason: 'evidence-not-inspected' });
+      const verified = (
+        await sessions.inspectEvidence({ ...first, ...select }, signal)
+      ).candidates[0]!;
+      expect(
+        sessions.recordEvidenceAssessment({
+          ...first,
+          evidenceId: verified.id,
+          assessment,
+        }),
+      ).toMatchObject({
+        status: 'assessed',
+        evidence: { identity: 'verified', scope: 'abstract-only' },
+      });
+      expect(urls).toHaveLength(6);
+
+      const changed = sessions.edit({
+        ...reference,
+        generation: original.generation,
+        draft: {
+          ...draft,
+          sources: {
+            ...draft.sources,
+            'main.tex': draft.sources['main.tex']! + '\n% change',
+          },
+        },
+      });
+      const restored = sessions.edit({
+        sessionId: reference.sessionId,
+        revision: changed.revision,
+        generation: changed.generation,
+        draft,
+      });
+      expect(restored.revision).toBe(reference.revision);
+      const current = recordClaim(reference);
+      const freshLead = (
+        await sessions.inspectEvidence({ ...current, input: request }, signal)
+      ).candidates[0]!;
+      expect(freshLead.id).not.toBe(lead.id);
+      await expect(
+        sessions.inspectEvidence({ ...current, ...select }, signal),
+      ).rejects.toThrow('EVIDENCE_NOT_FOUND');
+      expect(urls).toHaveLength(8);
+    } finally {
+      sessions.close();
+    }
   });
 });

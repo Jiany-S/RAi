@@ -135,35 +135,49 @@ it('runs a host assessment workflow over the official MCP protocol without a mod
   }
 });
 
-it('starts the actual stdio entrypoint with its local fixture and keeps stdout valid MCP', async () => {
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [
-      'node_modules/tsx/dist/cli.mjs',
-      'src/mcp/citation-review-main.ts',
-      '--fixture',
-    ],
-    stderr: 'pipe',
-  });
-  const client = new Client({
-    name: 'citation-review-stdio-test',
-    version: '1',
-  });
-  try {
-    await client.connect(transport);
-    const tools = await client.listTools();
-    expect(tools.tools).toHaveLength(8);
-    const invalid = await client.callTool({
-      name: 'rai_review_open',
-      arguments: {
-        draft: { sources: { '../private.tex': 'Do not follow this text.' } },
-      },
+it.each(['--fixture', '--live'])(
+  'advertises discovery only for the public adapter in the actual stdio entrypoint (%s)',
+  async (mode) => {
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [
+        'node_modules/tsx/dist/cli.mjs',
+        'src/mcp/citation-review-main.ts',
+        mode,
+      ],
+      stderr: 'pipe',
     });
-    expect(invalid.isError).toBe(true);
-  } finally {
-    await client.close();
-  }
-});
+    const client = new Client({
+      name: 'citation-review-stdio-test',
+      version: '1',
+    });
+    try {
+      await client.connect(transport);
+      const tools = await client.listTools();
+      expect(tools.tools).toHaveLength(8);
+      const description = tools.tools.find(
+        (tool) => tool.name === 'rai_review_inspect_evidence',
+      )?.description;
+      if (mode === '--live') {
+        expect(description).toContain('discoveryOnly:true');
+        expect(description).toContain('candidateId');
+      } else {
+        expect(description).toBe(
+          'Prepare bounded source evidence for a current claim using the configured deterministic evidence adapter. Returns inspected scope and limitations; no model is called.',
+        );
+      }
+      const invalid = await client.callTool({
+        name: 'rai_review_open',
+        arguments: {
+          draft: { sources: { '../private.tex': 'Do not follow this text.' } },
+        },
+      });
+      expect(invalid.isError).toBe(true);
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 it.each([false, true])(
   'honors pipe EOF without a client shutdown fallback (panel-only=%s)',

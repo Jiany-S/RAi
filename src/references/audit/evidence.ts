@@ -355,21 +355,31 @@ export function sourceCandidateKey(candidate: Candidate) {
   );
 }
 
-function preparedEvidenceId(item: SourceEvidence) {
-  return fingerprint([
-    'prepared-source-evidence@1',
+/** The immutable provenance shared by prepared IDs and the session conflict check. */
+export function sourceEvidenceArtifact(
+  item: SourceEvidence,
+): readonly unknown[] {
+  return [
     item.revision,
     item.claimId,
-    sourceCandidateKey(item.original),
-    item.record ? workIdentifiers(item.record) : [],
+    item.identity,
+    item.relevance,
+    item.record,
+    item.original,
     item.scope,
-    item.inspectedWork,
     item.inspectedText,
     item.passage?.locator,
-    item.role,
+    item.inspectedWork,
     item.chain,
-    item.mappedReferences ?? [],
-    item.record,
+    item.role,
+    item.mappedReferences,
+  ];
+}
+
+function preparedEvidenceId(item: SourceEvidence) {
+  return fingerprint([
+    'prepared-source-evidence@2',
+    sourceEvidenceArtifact(item),
   ]);
 }
 
@@ -463,6 +473,7 @@ async function collectSourceEvidence(
   signal: AbortSignal,
   terms?: string,
   model?: ModelAdapter,
+  selectedCandidate?: Candidate,
 ): Promise<EvidenceResult> {
   if (
     draftRevision(draft) !== gap.revision ||
@@ -749,11 +760,13 @@ async function collectSourceEvidence(
   const internal =
     gap.kind === 'existing-citation'
       ? [gap.source]
-      : [
-          ...(deps.preferred ?? []).slice(0, 5),
-          ...extractBib(draft, gap),
-          ...(deps.selected ?? []).slice(0, 50),
-        ];
+      : selectedCandidate
+        ? [selectedCandidate]
+        : [
+            ...(deps.preferred ?? []).slice(0, 5),
+            ...extractBib(draft, gap),
+            ...(deps.selected ?? []).slice(0, 50),
+          ];
   const budgetExhausted = () =>
     citations.some((item) => item.limitations.includes('budget-exhausted'));
   for (const candidate of internal) {
@@ -804,7 +817,12 @@ async function collectSourceEvidence(
     if (signal.aborted || attempts >= stageLimit || budgetExhausted()) break;
     await inspect(candidate, []);
   }
-  if (gap.kind !== 'existing-citation' && !sufficient() && !discoveryEligible)
+  if (
+    gap.kind !== 'existing-citation' &&
+    !selectedCandidate &&
+    !sufficient() &&
+    !discoveryEligible
+  )
     limitations.add(
       deps.discover && !searchTerms
         ? 'scholarly-search-not-requested'
@@ -849,6 +867,25 @@ export function prepareSourceEvidence(
   terms?: string,
 ): Promise<EvidenceResult> {
   return collectSourceEvidence(draft, gap, deps, signal, terms);
+}
+
+/** Verify one authorized, claim-bound selection without inspecting other bibliography entries. */
+export function prepareSelectedSourceEvidence(
+  draft: Draft,
+  gap: Gap,
+  candidate: Candidate,
+  resolution: EvidencePreparationDependencies['resolution'],
+  signal: AbortSignal,
+): Promise<EvidenceResult> {
+  return collectSourceEvidence(
+    draft,
+    gap,
+    { resolution },
+    signal,
+    undefined,
+    undefined,
+    candidate,
+  );
 }
 
 /** Resolve only the bound bibliography entry; never discover a replacement implicitly. */

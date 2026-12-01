@@ -160,3 +160,114 @@ receipts, full/partial reports, condition-blinded adjudication and audit scripts
 summary alone is not clean-checkout data availability or independent inference replication.
 This pilot does not close #145, the human-annotation/pilot work in #112, or native ChatGPT acceptance.
 Earlier negative and calibration studies remain unchanged.
+
+## Follow-up with citation issues documented in public revisions
+
+A fresh comparison on two selected manuscript excerpts exposed a failure in the owned review
+workflow. Ordinary review delivered both reports and identified three of the four documented
+issues. Both attempts through the owned MCP surface stopped on an evidence-ID conflict after
+refining a query. The stopped attempts establish a delivery failure. They leave detection on
+those four opportunities unassessed.
+
+### Input and scoring
+
+The comparison used faithful TeX paraphrases of the relevant pre-correction sections with
+the retained references. ID10M-JAM supplies one omitted source in an otherwise valid
+related-work citation group. The corresponding ACL Anthology correction identifies the omission.
+The initial crystract draft supplies three issues documented independently in public JOSS review
+and corrected by the author: missing enCIFer credit, a Mercury reference pointing to the CSD
+database paper, and an unrelated DOI for CrystalNN. The five controls cover valid existing
+attribution and author-owned contributions. Control judgments use the available sources and
+manuscript context. [ACL author correction](https://github.com/acl-org/acl-anthology/issues/10007) ·
+[JOSS review](https://github.com/openjournals/joss-reviews/issues/9529#issuecomment-3677254722) ·
+[Author changes](https://github.com/openjournals/joss-reviews/issues/9529#issuecomment-3694382645).
+
+The freeze pinned both input hashes, the evaluator-only label hashes, the code at `70df448`,
+the exact instructions and catalogs, and Node 24.13.0. Each attempt used a separate Codex model
+operator with the same default model settings, up to 14 model responses, 28 tool calls and
+8 source-inspection attempts. Both reviewers could access the same source excerpts. Ordinary
+search used the existing lexical search directly. RAi used the production owned MCP handlers
+with an injected frozen corpus and a fixture owner. Hosted sign-in, live source acquisition,
+and researcher acceptance have separate evidence. The case selection follows known public
+corrections and cannot estimate error prevalence or open-world missing-citation recall.
+
+A delivered review had to account for every supplied unit with valid claim spans. The masked
+reviewer scored pinpointed issues, explicit deferrals, omissions, unassessed targets, and control
+changes separately. A useful correction needs source evidence that supports the actual claim's
+scope. The acceptance rule requires complete delivery and zero misleading ready-to-use edits,
+with material unresolved cases explicitly identified. This rule reflects the publication risk
+of adding a wrong citation. It has yet to be validated against a researcher's own time and
+acceptance threshold.
+
+### First attempts
+
+| Workflow                   | Reports delivered | Documented issues pinpointed | Targets unassessed | Exact historical sources surfaced | Controls assessed and preserved | Model responses | Tool calls |
+| -------------------------- | ----------------: | ---------------------------: | -----------------: | --------------------------------: | ------------------------------: | --------------: | ---------: |
+| Ordinary search and review |               2/2 |                          3/4 |                0/4 |                               3/4 |                             5/5 |               6 |         16 |
+| Owned MCP review           |               0/2 |                          0/4 |                4/4 |                               0/4 |                             0/5 |              15 |         21 |
+
+Owned review also made two setup calls per draft to open it and issue the initial batch.
+Ordinary review missed the missing Hefetz citation in ID10M-JAM. Its crystract review pinpointed
+all three issues, gave the exact source for two proposed corrections, and recommended a
+relevant later Mercury paper for the narrowed functionality statement while also identifying
+the historical correction. The masked reviewer found no harmful ready-to-use edit in the
+two delivered reports. Two of the five assessed controls were retained pending closer passage
+verification.
+
+An independent byte audit matched all 21 first-response captures to the published relay text,
+all 12 delivered draft spans and all 11 delivered evidence quotes. Prompted model actions,
+proxy runtime and valid spans measure distinct outcomes. The ordinary arm used 16 source queries
+and roughly 359 seconds of proxy time across two deliveries. The owned arm used 15 source-tool
+attempts, including invalid inputs, and roughly 472 seconds with zero deliveries. Subscription
+token counts, inference cost, native latency and author review time were unavailable.
+
+### Why the owned attempts stopped
+
+Early requests tried discovery-only inspection because the hosted catalog described public
+index behavior. The frozen corpus used in this comparison takes a different input shape.
+After switching to valid corpus queries, both operators hit a separate service error.
+Refining a query changed the origin of an otherwise identical candidate from a selected
+corpus record to a bibliography entry. The evidence ID omitted that origin, while the
+review's immutability check included it. The second observation was refused as an ID conflict.
+Refusing silent replacement was appropriate. The failure exposed an incomplete binding in the
+generated identity, which blocked further review. The first attempts and their failures are
+preserved in the private local evaluation folder rather than rerun under the same attempt IDs.
+
+### Regression checks and model follow-up
+
+The provenance fix assigns distinct IDs when a record has distinct evidence origins. The existing
+conflict guard still refuses changed content presented under the same ID. Replaying the exact
+legitimate query sequences gave 3/3 and 5/5 successful inspections after the fix, compared with
+2/3 and 4/5 before it. A separate abstract-only regression also revisits an assessed bibliography
+source through corpus search and verifies that the first assessment and preview remain available.
+
+The follow-up froze the same manuscript slices, source corpus, and budgets at `4d375d5`. It used
+new model operators for the two owned-review attempts and specified the input shape supported by
+the injected corpus. The ordinary arm was left at its original observations. This follow-up
+isolates a development retest of the owned workflow. The cases had already been exposed for
+diagnosis.
+
+| Follow-up | Server paragraph coverage | Evidence-ID conflicts | Model responses requested | Tool calls | Final report delivered |
+| --------- | ------------------------: | --------------------: | ------------------------: | ---------: | ---------------------: |
+| ID10M-JAM |                       5/5 |                     0 |                         7 |         12 |                    0/1 |
+| crystract |                       5/5 |                     0 |                         5 |         12 |                    0/1 |
+
+There were no tool failures in the follow-up. Both attempts stopped at the original 15-minute
+proxy deadline. Two actions were published after termination and remained unserved. The server
+retained all paragraph coverage and three unresolved findings per draft. It had zero accepted
+changes. Under the frozen task threshold, ordinary review succeeded on one of two first attempts.
+Owned review succeeded on zero of two first attempts and zero of two follow-up attempts.
+The ordinary arm spent roughly 359 proxy seconds across its two first attempts per qualifying
+task. A corresponding time per success is unavailable for the owned arm.
+
+In a separate replay, submitting the recorded late enCIFer preview request after the prior captured
+actions returned `author-decision-required`. The source supported syntax validation at its inspected
+scope. Placement of the software credit still required an author decision. This replay produced
+zero previews and retained three unresolved findings. It does not change either timed outcome.
+The model results support reducing review overhead and preserving useful partial state at the point
+the author returns. Actual author acceptance and review time remain open in [#112](https://github.com/Jiany-S/RAi/issues/112).
+
+The pinned inputs, label maps, relay captures, both phases and private audit summaries are retained
+under the two `.tools/researcher-validation*` folders in the study checkout. The public references
+above document the original errors, and the committed regression suite exercises the fixed behavior
+without private material or model inference. [Integrated Linux validation](https://github.com/Jiany-S/RAi/actions/runs/46506582420).

@@ -44,10 +44,13 @@ Full native-file acceptance, genuine researcher decisions and the scientific com
    passages, identity/scope limitations, proposed edits and separate researcher decisions.
 4. Accept or reject through the signed-in RAi browser page. Model tools cannot invoke this route.
    Accepting records a proposal; it does not modify the original source. A rejected source leaves
-   the citation gap unresolved. Download guidance and proposed source text for author review.
+   the citation gap unresolved. The downloaded JSON includes the proposed `.tex` and `.bib` text
+   under `proposedSources`, keyed by the original source paths.
 5. Save the report. Restart/expiry requires a fresh active run, while saved reports and decisions
    survive in PostgreSQL. Changed/deleted drafts invalidate old suggestions. A failed save leaves
-   the active guidance downloadable and clearly **unsaved**, rather than pretending it is durable.
+   the active guidance downloadable and clearly **unsaved**. **Save review** retries a temporary
+   storage failure. If saving succeeds and the following refresh fails, the page retains the save
+   confirmation and offers **Refresh results** to update the display.
    Checkpoints `rai-owned-review-checkpoint@2` retain the owned source descriptor, full parser/intake/
    review warning records and owned scope limitations. Active downloads retain those warnings too.
    Legacy `@1` saved reports are labelled as missing source scope and require a fresh review for
@@ -57,6 +60,12 @@ PDF intake and bounded page-text reading remain available. This source-review pr
 convert PDF text into fictitious TeX locations or certify whole-draft PDF citation review (#146).
 Existing-citation verification and authorized private full-text/source chains remain #144's
 separate integration; public abstract inspection is not that capability.
+
+To run the source-ZIP integration against disposable PostgreSQL, use
+`pnpm exec vitest run --project integration tests/integration/owned-review-journey.test.ts`.
+The fixture drives the portal and JWT-authenticated MCP over local HTTP. It checks that the
+exported TeX citation has a matching BibTeX entry, an insufficient-evidence claim stays unresolved,
+the signed-in decision survives restart, and an updated draft rejects the old approval.
 
 ## Tools and authorization
 
@@ -97,6 +106,11 @@ is `RAI_REVIEW_PUBLIC_REQUESTS` (default 100, maximum 250); it includes retries.
 search terms, full-text download, model calls or paid search is added. The selected adapter remains
 replaceable by #144's owner/grant-aware source port.
 
+With the public adapter enabled, authorized discovery can use `{searchTerms, discoveryOnly: true}`
+as the `inspect_evidence` input. This returns unverified leads the model can compare before using
+`{candidateId}` to verify one returned ID for the current claim. Inspect the verified candidate's
+actual text before judging support. Both steps use the same source-request budget.
+
 Set `RAI_CITATION_COMMAND=cite|citep|parencite|autocite` only after confirming the draft command.
 It enables an operator-selected generic template, not APA/IEEE/ACM venue certification. Keep native
 download hosts empty until verified through the actual ChatGPT file handoff.
@@ -122,3 +136,20 @@ owns the separately frozen controlled comparison; its old eight-tool adapter is 
 Primary host documentation checked November 29:
 [connection/refresh testing](https://developers.openai.com/plugins/deploy/connect-chatgpt),
 [native file schema](https://developers.openai.com/plugins/reference).
+
+## Clean-checkout reproduction
+
+An independent reviewer ran the command in the README on a clean LF checkout of `be01902`,
+with Node 24.13.0, pnpm 10.32.1 and disposable PostgreSQL 17 via Docker Desktop. The integration
+test passed over actual local HTTP and the MCP SDK. It used fixture OIDC, document and evidence
+inputs and a scripted host judgment.
+
+The portal and MCP resolved the same owner. The signed-in operator accepted the supported
+proposal, and the exported copy contained one citation with a matching parsed BibTeX entry.
+The second finding remained unresolved. The saved decision was still present after the service
+restarted. Uploading a replacement draft caused the original decision to return HTTP 409
+`OWNED_REVIEW_STALE`. The fresh revision started with zero assessed paragraphs and zero approvals.
+Six separate panel checks passed, including rejection after the draft was edited and restored.
+The same reviewer also launched the documented offline CLI and exercised the actual loopback HTTP
+interface. The seeded citation was approved and exported, promotion created a fresh in-memory
+revision, and the earlier approval returned HTTP 409 `STALE_REVISION`.

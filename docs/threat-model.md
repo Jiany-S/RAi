@@ -38,6 +38,10 @@ reports in the project deletion transaction. Active state is ephemeral. Failed w
 unsaved and retain recoverable guidance. Host text uses textContent; no private data enters static
 HTML/assets/logs. Public metadata is an explicit adapter; private source-grant revocation and cited
 verification remain separate #144 integration gates, not implied by this public adapter.
+Public discovery observations are unverified and ineligible for support or citation preview.
+Selection uses a server-held ID bound to the claim, active generation and review. The selected
+metadata goes through the existing exact identity and scope checks. Search and verification share
+the public dispatch cap, and oversized discovery responses return an explicit limit.
 
 The default release process/image is the managed-identity citation-project host. Historical
 local-token workflows require explicit legacy commands and separate configuration. This

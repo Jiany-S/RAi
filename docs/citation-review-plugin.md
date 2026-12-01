@@ -69,6 +69,11 @@ Source preparation reports cumulative `sourceUsage`. It does not retrieve full-t
 tables/images, call models, or guarantee comprehensive search. Outages/absent abstracts remain
 explicit evidence limitations. The opt-in is incompatible with `--fixture`.
 
+The `--live` MCP catalog advertises the selective discovery inputs for `rai_review_inspect_evidence`.
+Use `{searchTerms, discoveryOnly: true}` to inspect unverified leads when discovery is authorized,
+then `{candidateId}` to verify a selected lead for the current claim. The default catalog retains
+the eight-tool evaluator's pinned description.
+
 `--citation-command=cite|citep|parencite|autocite` explicitly selects the existing LaTeX command,
 before-period placement, and a generic operator template requiring author/year. It preserves the
 project's bibliography style; it does not certify APA/IEEE/ACM compliance or fill missing metadata.
@@ -117,8 +122,17 @@ core assessment as `assessment`:
 For evidence preparation use `{sessionId,revision,claimId,input:{}}`, or explicit
 `input:{searchTerms:"..."}` where discovery is configured. Never send private
 draft text as search terms implicitly. Metadata resolution uses bibliography
-metadata; configured index adapters may send those fields to their providers.
+metadata. Configured index adapters may send those fields to their providers.
 `openWorldHint` is true on the evidence preparation tool for that reason.
+
+With the public-index adapter, broad searches can use `input:{searchTerms:"...",discoveryOnly:true}`.
+This returns up to five provider observations, with an exact bounded abstract when available.
+An observation remains unverified and cannot support a citation preview. Refine the query if the
+returned leads lack useful material. Then send `input:{candidateId:"<returned id>"}` in the same
+claim and review generation to verify one observation. Only the resulting verified evidence ID
+is eligible for support assessment and preview. The two modes share the cumulative `sourceUsage`
+budget, including upstream retries. Candidate IDs expire on draft changes. The search-terms-only
+form retains combined discovery and verification.
 
 For support, pass `{sessionId,revision,claimId,evidenceId,assessment:{attribution,
 answer}}`. The answer follows the existing `SupportAnswer` contract:
