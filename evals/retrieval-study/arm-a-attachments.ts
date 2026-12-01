@@ -78,7 +78,9 @@ function buildAttachments(inputs: Awaited<ReturnType<typeof readInputs>>) {
     ];
   });
   const draftBytes = Buffer.concat([
-    Buffer.from('CITATION-REVIEW-DRAFT 1\n'),
+    Buffer.from(
+      "Report the path from the FILE header as file, never combined-draft.txt, and count offsets from the start of that file's content in UTF-16 code units.\n\nCITATION-REVIEW-DRAFT 2\n",
+    ),
     Buffer.from('ROOT ' + JSON.stringify(draft.data.root ?? null) + '\n'),
     ...sections.flat(),
   ]);

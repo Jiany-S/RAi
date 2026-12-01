@@ -18,6 +18,8 @@ Use the [attempt sheets](run-pack/README.md) for the selected schedule. Record t
 
 ## Arm A attachments
 
+**Proposed prompt change. Team agreement is required before any study run.** The combined draft and Arm A instructions specify the path from the `FILE` header and UTF-16 offsets relative to that file's content. [Affected freeze pins](REHEARSAL-AND-FREEZE.md#proposed-arm-a-prompt-and-offset-change)
+
 From the worktree root, build the bundle offline using the frozen draft, paragraph inventory and source snapshot. Use a new output directory beneath ignored results.
 
 ```powershell

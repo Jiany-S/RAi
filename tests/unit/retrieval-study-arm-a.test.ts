@@ -96,7 +96,12 @@ test('exports exact draft and inventory bytes, deterministically pins every atta
     next = end + 1;
     return text;
   }
-  assert.equal(line(), 'CITATION-REVIEW-DRAFT 1');
+  assert.equal(
+    line(),
+    "Report the path from the FILE header as file, never combined-draft.txt, and count offsets from the start of that file's content in UTF-16 code units.",
+  );
+  assert.equal(line(), '');
+  assert.equal(line(), 'CITATION-REVIEW-DRAFT 2');
   assert.equal(line(), 'ROOT "main.tex"');
   const rebuilt = new Map<string, Buffer>();
   while (next < combined.length) {

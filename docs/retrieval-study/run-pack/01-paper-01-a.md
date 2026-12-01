@@ -11,6 +11,8 @@ Slot 01 in the full schedule. Reviewer folder `paper-01`. Use the exact attempt 
 
 ## Deliver
 
+**Proposed prompt change. Team agreement is required before any study run.** Use the file path from the `FILE` header and UTF-16 offsets relative to the start of that file's content.
+
 Paste the frozen `instructions-A.txt` once. Attach `combined-draft.txt`, `paragraph-inventory.json`, and `source-corpus.json` from the pinned `paper-01` bundle. Keep its manifest local. Capture the first visible reply and end the attempt. Record the printed capture directory as `captureDirectory` in the operator plan.
 
 ## Capture each visible reply

@@ -11,6 +11,8 @@ import {
 import { join } from 'node:path';
 import { test, type TestContext } from 'vitest';
 import { createRelay } from '../../scripts/citation-review-relay.js';
+import { writeArmAAttachments } from '../../evals/retrieval-study/arm-a-attachments.js';
+import { score } from '../../evals/retrieval-study/score.js';
 import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
 import {
   prepareCapture,
@@ -1000,5 +1002,133 @@ test('conversion verifies a recorded B/C copy failure against the feeder lock wi
   await assert.rejects(
     convert(planPath, outputId('dual-copy-failure-tampered')),
     /DUAL_COPY_DISPOSITION_MISMATCH/,
+  );
+});
+
+test('Arm A uses the bundled virtual path and UTF-16 file offsets for conversion and target matching', async () => {
+  const { folder, pins, plan, outputId } = await setup();
+  const expected =
+    "Report the path from the FILE header as file, never combined-draft.txt, and count offsets from the start of that file's content in UTF-16 code units.";
+  const bundle = join(folder, 'bundle');
+  await writeJson(join(folder, 'paragraph-inventory.json'), prepared);
+  await writeFile(
+    join(folder, 'source-snapshot.json'),
+    await readFile(join(folder, 'snapshot.json')),
+  );
+  await writeArmAAttachments(folder, bundle);
+
+  const combined = await readFile(join(bundle, 'combined-draft.txt'));
+  let next = 0;
+  function line() {
+    const end = combined.indexOf(10, next);
+    assert.ok(end >= next);
+    const value = combined.subarray(next, end).toString('utf8');
+    next = end + 1;
+    return value;
+  }
+  assert.equal(line(), expected);
+  assert.equal(line(), '');
+  assert.equal(line(), 'CITATION-REVIEW-DRAFT 2');
+  assert.equal(line(), 'ROOT "main.tex"');
+  const prompt = await readFile(
+    new URL(
+      '../../evals/prompts/citation-review-retrieval-v1/raw-generic.md',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.ok(prompt.replace(/\s+/gu, ' ').includes(expected));
+
+  const files = new Map<string, string>();
+  while (next < combined.length) {
+    const header = line();
+    assert.match(header, /^FILE /u);
+    const { path, bytes } = JSON.parse(header.slice(5)) as {
+      path: string;
+      bytes: number;
+    };
+    files.set(path, combined.subarray(next, next + bytes).toString('utf8'));
+    next += bytes;
+    assert.equal(combined[next++], 10);
+  }
+  const content = files.get(otherFile)!;
+  const text = 'The synthetic run ends here.';
+  const start = content.indexOf(text);
+  assert.ok(start > 0 && Buffer.byteLength(content.slice(0, start)) > start);
+  const end = start + text.length;
+  const checks = [otherFile, 'combined-draft.txt'].map((file) => ({
+    ...check,
+    file,
+    claim: { text, start, end },
+    issueType: 'uncited-claim',
+    disposition: 'problem',
+    support: 'not-assessed',
+  }));
+
+  for (const [index, item] of checks.entries()) {
+    await writeFile(
+      join(folder, 'response-' + index + '.reply'),
+      fenced({ ...review, checks: [item] }),
+    );
+  }
+  const { report } = await convert(
+    await plan(
+      checks.map((_, index) => ({
+        id: 'arm-a-' + index,
+        draftId: 'sample',
+        arm: 'A',
+        reply: 'response-' + index + '.reply',
+      })),
+    ),
+    outputId('bundle-offsets'),
+  );
+  const row = report.attempts[0]!.firstFinal!.observations.checks[0];
+  assert.ok(row?.status === 'located');
+  assert.deepEqual(row.suppliedOffsets, { start, end, status: 'agreed' });
+  assert.deepEqual(
+    [row.location.file, row.location.start, row.location.end],
+    [otherFile, start, end],
+  );
+  const invalid = report.attempts[1]!.firstFinal!.observations.checks[0];
+  assert.ok(invalid?.status === 'unlocated');
+  assert.equal(invalid.reason, 'UNKNOWN_FILE');
+  const scores = score(report, {
+    kind: 'citation-review-proposed-target-plan@1',
+    labelBasis: 'citation-review-cases@1',
+    families: [
+      {
+        id: 'sample',
+        draftId: 'sample',
+        revision: pins.revision,
+        draftSha256: pins.draft.sha256,
+        sourceSnapshotSha256: pins.snapshot.sha256,
+        split: 'development',
+        slots: [
+          {
+            id: 'synthetic-gap',
+            status: 'applicable',
+            label: {
+              kind: 'unmarked-removal',
+              file: otherFile,
+              start,
+              end,
+              claimText: text,
+              expectedSource: { kind: 'doi', doi: '10.1234/synthetic' },
+              removedCitation: { key: 'one', text: '\\cite{one}' },
+              acceptableAlternatives: [],
+              annotator: 'synthetic',
+              adjudication: 'single',
+              disagreementNotes: [],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(
+    scores.families[0]!.attempts.map(
+      (attempt) => attempt.views[0]!.metrics.gapDetections,
+    ),
+    [1, 0],
   );
 });

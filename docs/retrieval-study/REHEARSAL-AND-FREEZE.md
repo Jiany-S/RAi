@@ -45,3 +45,28 @@ This rehearsal used Node `v24.22.2`, Python `3.14.3` and pypdf `6.15.0`. The sel
 **Proposed and unagreed.** A measured recipe using `routes.capture: "whole-message-code-copy-exact"` must name a repository-relative `routes.captureApproval` JSON file. It must have the exact route, `approved: true`, and a `record` decision identifier. Supply capture preflight evidence in `routes.captureEvidence` and delivery evidence in `routes.deliveryEvidence`. The builder and verifier validate the route approval and hash its exact bytes. The same approval file is required by the dual-copy command. Keep the first-copy artifacts and the route outcome receipt for each response, and include retained receipt and reply paths in the conversion freeze's `replies` inventory.
 
 The team still needs to agree on the route, comparison and failure rules, exact save actions, and evidence required to clear preflight. The normal synthetic rehearsal uses its existing synthetic capture path. Focused local tests use synthetic inputs to exercise the proposed route and approval gate. Measured acceptance depends on the actual-session checks in the [capture proposal](DUAL-COPY-CAPTURE-PROTOTYPE.md).
+
+## Proposed Arm A prompt and offset change
+
+**Team agreement is required before any study run.** The opening sentence in the
+combined draft matches the new sentence in the Arm A instructions. Report the
+virtual path from the `FILE` header and count offsets from that file's content
+in UTF-16 code units. The bytes field in the header still frames each section in
+UTF-8 bytes.
+
+Regenerate Arm A bundles and rebuild the freeze after agreement. The following
+pins change for this proposal.
+
+| Freeze entry                                          | Effect                                                                                               |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `instructions` → A → `sources` → `raw-generic.md`     | Canonical LF byte count and SHA-256                                                                  |
+| `instructions` → A and delivered `instructions-A.txt` | Assembled byte count and SHA-256                                                                     |
+| `armAAttachments[].files` → `combined-draft.txt`      | Exact byte count and SHA-256 for each family                                                         |
+| `armAAttachments[].manifest`                          | Exact byte count and SHA-256 for each family's `manifest.json`, which records the new attachment pin |
+| `implementation`                                      | Canonical LF pins for `arm-a-attachments.ts`, `RUNBOOK.md`, and this freeze guide                    |
+| `freeze.sha256`                                       | Exact manifest seal. Freeze-bound observations and scores carry the new `freezeSha256`.              |
+
+When moving a regenerated bundle, update its recipe manifest path and the
+corresponding recorded attachment paths. The revised A sheets carry the
+approval gate. The A prompt source and assembly are pinned independently from
+the B/C instruction assemblies, protocol text, tool catalog and action schema.

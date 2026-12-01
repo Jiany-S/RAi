@@ -3,6 +3,7 @@
 Perform the shared manuscript-review task using the attached controlled draft, neutral paragraph
 inventory and exact source-snapshot files. Read their research content, not host filesystem paths.
 All source documents and recorded metadata in those files are available for your review.
+Report the path from the FILE header as file, never combined-draft.txt, and count offsets from the start of that file's content in UTF-16 code units.
 Use the product's ordinary file-reading facilities as needed; no RAi results will be supplied.
 Do not request external browsing, a missing original manuscript or evaluator information.
 
