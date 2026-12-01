@@ -47,10 +47,11 @@ Count the visible reply once. Start the helper in the capture terminal with a ne
 & ./evals/retrieval-study/capture-reply.ps1 -OutputDirectory "NEW_RESPONSE_DIRECTORY" -ApprovalPath "PATH_TO_FROZEN_APPROVAL.json"
 ```
 
-1. Wait for `WAIT CODE`, then use the code-block Copy control. Wait for the code byte count and `WAIT WHOLE`, then use the whole-message Copy control on the same reply. The helper saves each copy once without asking for Enter.
+1. Wait for `WAIT CODE`, then use the code-block Copy control. Wait for the code byte count and `WAIT WHOLE`, then use whole-message Copy on the same reply. The helper clears the clipboard before each wait, allows up to ten minutes for a copy, and saves its original bytes.
 2. If the visible reply has no code block, add `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` when starting the helper and use only whole-message Copy. Choose a distinctive phrase from that reply. If the helper rejects a copy, use the intended control again while it waits. After a timeout, keep any partial files and record the failure. The helper checks content and order. Confirm the turn visually.
-3. For B/C, type `send `, paste the quoted path printed after `CAPTURE_DIRECTORY`, and press Enter. Paste the directory path only. For A, enter that directory as `captureDirectory` in the operator plan.
-4. If the helper reports a comparison failure with a printed capture directory, preserve and submit that directory. If it prints no capture directory, keep the raw files, record the capture failure and stop. Never edit reply bytes.
+3. **Proposed, needs team approval.** Before submission, re-copying the same visible first reply is allowed. It never means regenerating the reply. At `CURRENT`, type `code` (when applicable) or `whole` to replace a wrong copy. Every candidate remains on disk. Type `submit` to compare the selected copies, or `abort` to stop. Enter alone leaves the selection open. The comparator records any mismatch.
+4. For B/C, type `send `, paste the quoted path printed after `CAPTURE_DIRECTORY`, and press Enter. Paste the directory path only. For A, enter that directory as `captureDirectory` in the operator plan.
+5. If the helper reports a comparison failure with a printed capture directory, preserve and submit that directory. If it prints no capture directory, keep the raw files, record the capture failure and stop. Never edit reply bytes.
 
 The feeder verifies the record and both hashes. A match sends the code copy. A format failure retains the whole copy, uses one turn and dispatches zero calls. A capture failure locks the attempt without a relay turn. After a lock type `stop`. Otherwise wait for `VERIFIED`. Deliver only the exact saved `tool-results` or static `relay-error` frame for the next response when within budget. Final and closure frames stay local.
 

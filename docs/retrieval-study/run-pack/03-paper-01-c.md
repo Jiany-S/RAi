@@ -27,7 +27,9 @@ In the capture terminal, use one command and a new directory per reply under an 
 & ./evals/retrieval-study/capture-reply.ps1 -OutputDirectory "NEW_RESPONSE_DIRECTORY" -ApprovalPath "FROZEN_APPROVAL.json"
 ```
 
-Wait for `WAIT CODE`, click the code-block Copy, then wait for `WAIT WHOLE` and click whole-message Copy on the same reply. For a reply without a block, start the command with `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` and use only whole-message Copy. Keep the raw saves and receipt. A printed capture directory remains evidence even when the comparator reports failure. If no directory is printed, retain the partial files, record a capture failure and stop.
+Wait for `WAIT CODE`, click the code-block Copy, then wait for `WAIT WHOLE` and click whole-message Copy on the same reply. For a reply without a block, start the command with `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` and use only whole-message Copy. The helper clears the clipboard before each wait and allows up to ten minutes for a copy. A printed capture directory remains evidence even when the comparator reports failure.
+
+**Proposed, needs team approval.** Before submission, re-copying the same visible first reply is allowed. It never means regenerating the reply. At `CURRENT`, type `code` (when applicable) or `whole` to replace a wrong copy. Keep all saved candidates. Type `submit` to compare or `abort` to stop. Enter alone leaves the selection open. If no directory is printed, retain the partial files, record a capture failure and stop.
 
 ## Operator log
 

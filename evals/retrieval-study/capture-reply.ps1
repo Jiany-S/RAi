@@ -3,12 +3,18 @@ param(
     [string]$ApprovalPath,
     [switch]$NoCodeBlock,
     [string]$ExpectedText,
-    [ValidateRange(1, 3600)][int]$TimeoutSeconds = 120,
+    [ValidateRange(1, 3600)][int]$TimeoutSeconds = 600,
     [ValidateRange(1, 1000)][int]$PollMilliseconds = 100,
-    [scriptblock]$ReadClipboard = { Get-Clipboard -Raw }
+    [scriptblock]$ReadClipboard = { Get-Clipboard -Raw },
+    [scriptblock]$WriteClipboard = { param([string]$Text) Set-Clipboard -Value $Text },
+    [scriptblock]$ChooseCandidate = { param([bool]$WholeOnly)
+        $choices = if ($WholeOnly) { 'whole, submit, abort' } else { 'code, whole, submit, abort' }
+        Read-Host "Confirm the selected copies ($choices)"
+    }
 )
 
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 if ($NoCodeBlock -and [string]::IsNullOrWhiteSpace($ExpectedText)) {
     throw 'NO_CODE_BLOCK_REQUIRES_EXPECTED_TEXT'
 }
@@ -22,74 +28,80 @@ $parent = [IO.Path]::GetDirectoryName($directory)
 if (-not [IO.Directory]::Exists($parent)) { throw 'CAPTURE_PARENT_MISSING' }
 New-Item -ItemType Directory -Path $directory | Out-Null
 
-function Write-Reply([string]$Name, [string]$Value) {
-    $bytes = $utf8.GetBytes($Value)
-    $stream = [IO.File]::Open((Join-Path $directory $Name), [IO.FileMode]::CreateNew)
-    try {
-        $stream.Write($bytes, 0, $bytes.Length)
-    } finally {
-        $stream.Dispose()
+function Test-OperatorText([string]$Text) {
+    $trimmed = $Text.Trim()
+    if ($trimmed -match '(?m)^[ \t]*(?:send(?:[ \t]|$)|(?:stop|code|whole|submit|abort)[ \t]*\r?$|CAPTURE_DIRECTORY(?:[ \t]|$)|node(?:\.exe)?[ \t]+--import[ \t]+tsx\b)' -or
+        $trimmed -match '(?m)^[ \t]*(?:[&.][ \t]*)?["'']?(?:[^"''\r\n]+[/\\])?(?:capture-reply|save-clipboard)\.ps1(?:["'' \t]|$)' -or
+        $trimmed -match '(?m)^[ \t]*\$kit[ \t]*=[ \t]*["'']?evals[/\\]retrieval-study\b' -or
+        $trimmed -match '^(?:NEW_RESPONSE_DIRECTORY|FROZEN_APPROVAL\.json|--capture-approval=.+)$') {
+        return $true
     }
-    Write-Host "$Name $($bytes.Length) bytes"
+
+    if ($trimmed -match '[\r\n]') { return $false }
+    $path = $trimmed.Trim([char[]]@('"', "'"))
+    return (
+        $path -match '^(?:[a-z]:[\\/]|\\\\|/|\.{1,2}[\\/])' -or
+        ($path -notmatch '\s[/\\]|[/\\]\s' -and $path -match '^(?:[\w. ()-]+[/\\])+[\w. ()-]+[/\\]?$') -or
+        $path -match '^[\w.()-]+\.(?:reply|ps1|ts|json|txt)$'
+    )
 }
 
-function ConvertTo-MatchingLines([string]$Text) {
-    return $Text.Replace("`r`n", "`n").TrimEnd([char]10)
-}
-
-function Test-ContainsCode([string]$Whole, [string]$Code) {
-    $wholeLines = ConvertTo-MatchingLines $Whole
-    $codeLines = ConvertTo-MatchingLines $Code
-    if ($codeLines.Length -eq 0) { return $false }
-    # Comparison only. The two saved copies retain their exact bytes.
-    return ("`n" + $wholeLines + "`n").Contains("`n" + $codeLines + "`n")
-}
-
-$last = [string](& $ReadClipboard)
-function Wait-Reply([string]$Phase, [string]$Previous, [string]$Code) {
-    Write-Host "WAIT $Phase"
+function Save-Candidate([string]$Phase, [int]$Number) {
+    & $WriteClipboard '' | Out-Null
+    Write-Host "WAIT $($Phase.ToUpperInvariant())"
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    $seen = $Previous
+    $seen = ''
     while ($clock.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
         $candidate = [string](& $ReadClipboard)
         if (-not [string]::Equals($candidate, $seen, [StringComparison]::Ordinal)) {
             $seen = $candidate
-            if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
-            if ($candidate -match '(?i)capture-reply[.]ps1') {
-                Write-Host 'REJECT COMMAND'
-            } elseif ($Phase -eq 'CODE' -and $candidate -match '(?m)^[ \t]*\x60{3,}(?:json)?[ \t]*\r?\n') {
-                Write-Host 'REJECT WHOLE_BEFORE_CODE'
-            } elseif ($Phase -eq 'WHOLE' -and -not $NoCodeBlock -and
-                [string]::Equals((ConvertTo-MatchingLines $candidate),
-                    (ConvertTo-MatchingLines $Code), [StringComparison]::Ordinal)) {
-                Write-Host 'REJECT IDENTICAL'
-            } elseif ($Phase -eq 'WHOLE' -and
-                (($NoCodeBlock -and -not $candidate.Contains($ExpectedText)) -or
-                 (-not $NoCodeBlock -and -not (Test-ContainsCode $candidate $Code)))) {
-                Write-Host 'REJECT UNRELATED'
-            } else {
-                return $candidate
+            if (-not [string]::IsNullOrWhiteSpace($candidate)) {
+                if (Test-OperatorText $candidate) {
+                    Write-Host 'REJECT OPERATOR_TEXT'
+                } elseif ($NoCodeBlock -and -not $candidate.Contains($ExpectedText)) {
+                    Write-Host 'REJECT NO_CODE_MARKER_MISMATCH'
+                } else {
+                    $stem = if ($Number -eq 1) { $Phase } else { '{0}-{1:00}' -f $Phase, $Number }
+                    $name = "$stem.clipboard.reply"
+                    $path = Join-Path $directory $name
+                    $bytes = $utf8.GetBytes($candidate)
+                    $stream = [IO.File]::Open($path, [IO.FileMode]::CreateNew)
+                    try {
+                        $stream.Write($bytes, 0, $bytes.Length)
+                    } finally {
+                        $stream.Dispose()
+                    }
+                    Write-Host "$name $($bytes.Length) bytes"
+                    return $path
+                }
             }
         }
         Start-Sleep -Milliseconds $PollMilliseconds
     }
-    throw "CAPTURE_TIMEOUT_$Phase"
+    throw "CAPTURE_TIMEOUT_$($Phase.ToUpperInvariant())"
 }
 
-$codeArgument = '--no-code-block'
-$code = ''
-if (-not $NoCodeBlock) {
-    $code = Wait-Reply 'CODE' $last ''
-    Write-Reply 'code.clipboard.reply' $code
-    $codeArgument = Join-Path $directory 'code.clipboard.reply'
-    $last = $code
+$codeNumber = 1
+$wholeNumber = 1
+$codePath = '--no-code-block'
+if (-not $NoCodeBlock) { $codePath = Save-Candidate 'code' $codeNumber }
+$wholePath = Save-Candidate 'whole' $wholeNumber
+while ($true) {
+    Write-Host ('CURRENT ' + [IO.Path]::GetFileName($codePath) + ' ' + [IO.Path]::GetFileName($wholePath))
+    $choice = ([string](& $ChooseCandidate $NoCodeBlock.IsPresent)).Trim()
+    if ($choice -eq 'submit') { break }
+    if ($choice -eq 'abort') { throw 'CAPTURE_ABORTED' }
+    if ($choice -eq 'whole') {
+        $wholePath = Save-Candidate 'whole' (++$wholeNumber)
+    } elseif ($choice -eq 'code' -and -not $NoCodeBlock) {
+        $codePath = Save-Candidate 'code' (++$codeNumber)
+    }
 }
-$whole = Wait-Reply 'WHOLE' $last $code
-Write-Reply 'whole.clipboard.reply' $whole
+
 if ($ApprovalPath) {
     $comparator = Join-Path $PSScriptRoot 'dual-copy-capture.ts'
     $capture = Join-Path $directory 'capture'
-    & node --import tsx $comparator $ApprovalPath (Join-Path $directory 'whole.clipboard.reply') $codeArgument $capture
+    & node --import tsx $comparator $ApprovalPath $wholePath $codePath $capture
     $status = $LASTEXITCODE
     if (Test-Path -LiteralPath (Join-Path $capture 'capture.json') -PathType Leaf) {
         Write-Host ('CAPTURE_DIRECTORY "' + $capture + '"')

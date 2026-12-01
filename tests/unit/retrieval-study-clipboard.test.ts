@@ -4,7 +4,7 @@ import { mkdtemp, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'vitest';
+import { test, type TestContext } from 'vitest';
 
 const helper = fileURLToPath(
   new URL('../../evals/retrieval-study/capture-reply.ps1', import.meta.url),
@@ -17,154 +17,216 @@ const powershell = (
       .status === 0,
 );
 const shellTest = powershell ? test : test.skip;
+const fence = String.fromCharCode(96).repeat(3);
+const framed = (text: string) => fence + 'json\r\n' + text + '\r\n' + fence;
 
 async function harness() {
   const root = await mkdtemp(join(tmpdir(), 'rai-clipboard-test-'));
   const output = join(root, 'reply');
   const runner = join(root, 'runner.ps1');
+  const literal = (value: string) => "'" + value.replaceAll("'", "''") + "'";
   return {
     root,
     output,
-    async run(sequence: string[], options = '') {
-      const encode = (value: string) => Buffer.from(value).toString('base64');
-      const literal = (value: string) =>
-        "'" + value.replaceAll("'", "''") + "'";
+    async run(sequence: string[], actions: string[], options = '') {
       await writeFile(
         runner,
         [
           '$ErrorActionPreference = "Stop"',
+          'function Get-Clipboard { throw "FORBIDDEN_REAL_CLIPBOARD_READ" }',
+          'function Set-Clipboard { throw "FORBIDDEN_REAL_CLIPBOARD_WRITE" }',
           '$values = @(' +
-            sequence.map((value) => literal(encode(value))).join(',') +
+            sequence
+              .map((value) => literal(Buffer.from(value).toString('base64')))
+              .join(',') +
             ')',
-          '$script:index = 0',
-          '$reader = { $position = [Math]::Min($script:index++, $values.Count - 1); [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($values[$position])) }',
-          '& ' +
+          '$actions = @(' + actions.map(literal).join(',') + ')',
+          '$testState = @{ index = 0; choice = 0; clears = 0; empty = $false }',
+          '$writer = { param([string]$text) if ($text -ne "") { throw "NOT_CLEARED" }; $testState.clears++; $testState.empty = $true }',
+          '$reader = { if ($testState.clears -eq 0) { throw "READ_BEFORE_CLEAR" }; if ($testState.empty) { $testState.empty = $false; return "" }; if ($testState.index -lt $values.Count) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($values[$testState.index++])) } }',
+          '$choose = { if ($testState.choice -lt $actions.Count) { return $actions[$testState.choice++] }; "abort" }',
+          'try { & ' +
             literal(helper) +
             ' -OutputDirectory ' +
             literal(output) +
-            ' -PollMilliseconds 1 -TimeoutSeconds 1 -ReadClipboard $reader ' +
-            options,
+            ' -PollMilliseconds 1 -TimeoutSeconds 1 -ReadClipboard $reader -WriteClipboard $writer -ChooseCandidate $choose ' +
+            options +
+            ' } finally { Write-Host ("CLEARS=" + $testState.clears) }',
         ].join('\n'),
       );
       return spawnSync(
         powershell!,
         ['-NoProfile', '-NonInteractive', '-File', runner],
-        {
-          encoding: 'utf8',
-          timeout: 12000,
-        },
+        { encoding: 'utf8', timeout: 12000 },
       );
+    },
+    async approval(t: TestContext) {
+      const path = join(root, 'fixture.json');
+      await writeFile(
+        path,
+        JSON.stringify({
+          route: 'whole-message-code-copy-exact',
+          approved: true,
+          record: 'synthetic-only',
+        }),
+      );
+      t.onTestFinished(() => unlink(path));
+      return '-ApprovalPath ' + literal(path);
     },
   };
 }
 
 shellTest(
-  'captures only ordered related copies and hands their exact bytes to the comparator',
-  async () => {
-    const { root, output, run } = await harness();
-    const approval = join(root, 'fixture.json');
-    await writeFile(
-      approval,
-      JSON.stringify({
-        route: 'whole-message-code-copy-exact',
-        approved: true,
-        record: 'synthetic-only',
-      }),
+  'keeps every candidate, detects an identical recopy after clearing, and compares only after explicit submit',
+  { timeout: 20000 },
+  async (t) => {
+    const { output, run, approval } = await harness();
+    const code = 'not JSON 💡';
+    const firstWhole = framed('wrong');
+    const finalWhole = framed(code);
+    const result = await run(
+      [code, firstWhole, code, finalWhole],
+      ['', 'code', 'whole', 'submit'],
+      await approval(t),
     );
-    const code = '{"value":"💡"}';
-    const fence = String.fromCharCode(96).repeat(3);
-    const whole = fence + 'json\r\n' + code + '\r\n' + fence;
-    try {
-      const result = await run(
-        [
-          'stale',
-          whole,
-          'capture-reply.ps1 -OutputDirectory x',
-          code,
-          'unrelated',
-          code,
-          whole,
-        ],
-        "-ApprovalPath '" + approval + "'",
-      );
-      assert.equal(result.status, 0, result.stderr);
-      assert.match(result.stdout, /REJECT WHOLE_BEFORE_CODE/);
-      assert.match(result.stdout, /REJECT COMMAND/);
-      assert.match(result.stdout, /REJECT UNRELATED/);
-      assert.match(result.stdout, /REJECT IDENTICAL/);
-      assert.match(result.stdout, /CAPTURE_DIRECTORY/);
-      assert.match(
-        result.stdout,
-        new RegExp(
-          'code[.]clipboard[.]reply ' + Buffer.byteLength(code) + ' bytes',
-        ),
-      );
-      assert.deepEqual(
-        await readFile(join(output, 'code.clipboard.reply')),
-        Buffer.from(code),
-      );
-      assert.deepEqual(
-        await readFile(join(output, 'whole.clipboard.reply')),
-        Buffer.from(whole),
-      );
-      assert.equal(
-        JSON.parse(
-          await readFile(join(output, 'capture', 'capture.json'), 'utf8'),
-        ).status,
-        'accepted',
-      );
-      const duplicate = await run(['stale', 'different']);
-      assert.notEqual(duplicate.status, 0);
-      assert.deepEqual(
-        await readFile(join(output, 'code.clipboard.reply')),
-        Buffer.from(code),
-      );
-    } finally {
-      await unlink(approval);
-    }
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /CLEARS=4/);
+    assert.match(result.stdout, /CAPTURE_DIRECTORY/);
+    for (const [name, bytes] of [
+      ['code.clipboard.reply', code],
+      ['whole.clipboard.reply', firstWhole],
+      ['code-02.clipboard.reply', code],
+      ['whole-02.clipboard.reply', finalWhole],
+      ['capture/code.reply', code],
+      ['capture/whole.reply', finalWhole],
+    ] as const)
+      assert.deepEqual(await readFile(join(output, name)), Buffer.from(bytes));
+    assert.equal(
+      JSON.parse(
+        await readFile(join(output, 'capture', 'capture.json'), 'utf8'),
+      ).status,
+      'accepted',
+    );
+    const duplicate = await run(['new'], ['submit']);
+    assert.notEqual(duplicate.status, 0);
+    assert.deepEqual(
+      await readFile(join(output, 'code.clipboard.reply')),
+      Buffer.from(code),
+    );
   },
-  20000,
 );
 
 shellTest(
-  'requires visible text to confirm a no-code capture and saves only the whole copy',
-  async () => {
-    const { output, run } = await harness();
-    const missing = await run(['stale'], '-NoCodeBlock');
-    assert.notEqual(missing.status, 0);
-    assert.match(missing.stderr, /NO_CODE_BLOCK_REQUIRES_EXPECTED_TEXT/);
-    const whole = 'Visible response marker. The response has no block.\r\n';
-    const accepted = await run(
-      ['stale', 'wrong reply', whole],
-      "-NoCodeBlock -ExpectedText 'Visible response marker'",
+  'saves an unrelated whole copy and lets the comparator record the exact mismatch',
+  { timeout: 20000 },
+  async (t) => {
+    const { output, run, approval } = await harness();
+    const whole = framed('other content');
+    const result = await run(
+      ['not JSON', whole],
+      ['submit'],
+      await approval(t),
     );
-    assert.equal(accepted.status, 0, accepted.stderr);
-    assert.match(accepted.stdout, /REJECT UNRELATED/);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, /CAPTURE_DIRECTORY/);
+    assert.match(result.stdout, /CLEARS=2/);
     assert.deepEqual(
       await readFile(join(output, 'whole.clipboard.reply')),
       Buffer.from(whole),
     );
-    await assert.rejects(stat(join(output, 'code.clipboard.reply')), {
-      code: 'ENOENT',
-    });
+    assert.equal(
+      JSON.parse(
+        await readFile(join(output, 'capture', 'capture.json'), 'utf8'),
+      ).reason,
+      'COPY_MISMATCH',
+    );
   },
-  20000,
 );
 
 shellTest(
-  'preserves the first copy on timeout without writing an unrelated whole copy',
+  'never saves study commands, send lines, or standalone paths and accepts non-JSON replies',
+  { timeout: 20000 },
   async () => {
     const { output, run } = await harness();
-    const result = await run(['stale', '{}', 'unrelated']);
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /CAPTURE_TIMEOUT_WHOLE/);
+    const rejected = [
+      'capture-reply.ps1 -OutputDirectory x',
+      '& ./evals/retrieval-study/capture-reply.ps1 -OutputDirectory x',
+      '& "C:\\Program Files\\study\\capture-reply.ps1" -OutputDirectory x',
+      'node --import tsx evals/retrieval-study/operate.ts --capture-approval=x',
+      'send "C:\\scratch\\capture"',
+      'stop',
+      'code',
+      'whole',
+      'submit',
+      'abort',
+      "$kit = 'evals/retrieval-study'",
+      'CAPTURE_DIRECTORY "C:\\scratch\\capture"',
+      '"C:\\scratch\\capture"',
+      '\\\\server\\share\\capture',
+      './results/study/capture',
+      'results/study/capture',
+      '/tmp/study/capture',
+      'whole.clipboard.reply',
+      'NEW_RESPONSE_DIRECTORY',
+    ];
+    const code = 'An unstructured code copy.';
+    const whole = 'Yes / no.';
+    const result = await run(
+      [...rejected, code, ...rejected, whole],
+      ['submit'],
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      (result.stdout.match(/REJECT OPERATOR_TEXT/g) ?? []).length,
+      2 * rejected.length,
+    );
     assert.deepEqual(
       await readFile(join(output, 'code.clipboard.reply')),
-      Buffer.from('{}'),
+      Buffer.from(code),
     );
-    await assert.rejects(stat(join(output, 'whole.clipboard.reply')), {
+    assert.deepEqual(
+      await readFile(join(output, 'whole.clipboard.reply')),
+      Buffer.from(whole),
+    );
+  },
+);
+
+shellTest(
+  'supports a deliberate no-code copy and preserves first bytes on timeout or abort',
+  { timeout: 20000 },
+  async () => {
+    const a = await harness();
+    const whole = 'Visible response marker. The response has no block.\r\n';
+    const captured = await a.run(
+      ['wrong reply', whole],
+      ['submit'],
+      "-NoCodeBlock -ExpectedText 'Visible response marker'",
+    );
+    assert.equal(captured.status, 0, captured.stderr);
+    assert.match(captured.stdout, /CLEARS=1/);
+    assert.deepEqual(
+      await readFile(join(a.output, 'whole.clipboard.reply')),
+      Buffer.from(whole),
+    );
+    await assert.rejects(stat(join(a.output, 'code.clipboard.reply')), {
       code: 'ENOENT',
     });
+    const b = await harness();
+    const timeout = await b.run(['unstructured'], []);
+    assert.notEqual(timeout.status, 0);
+    assert.match(timeout.stderr, /CAPTURE_TIMEOUT_WHOLE/);
+    assert.deepEqual(
+      await readFile(join(b.output, 'code.clipboard.reply')),
+      Buffer.from('unstructured'),
+    );
+    const c = await harness();
+    const aborted = await c.run(['scratch text', 'whole reply'], ['abort']);
+    assert.notEqual(aborted.status, 0);
+    assert.match(aborted.stderr, /CAPTURE_ABORTED/);
+    assert.deepEqual(
+      await readFile(join(c.output, 'whole.clipboard.reply')),
+      Buffer.from('whole reply'),
+    );
+    await assert.rejects(stat(join(c.output, 'capture')), { code: 'ENOENT' });
   },
-  20000,
 );
