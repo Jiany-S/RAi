@@ -3,7 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { ReviewSessions } from './service.js';
 import { ReviewTransportError } from './contracts.js';
-import { panelCss, panelHtml, panelScript } from './view.js';
+import { panelCss, panelHtml, panelScript } from './final-view.js';
+import { readingSources } from './reading.js';
 
 const MAX_BODY = 1_200_000;
 function equal(left: string | undefined, right: string): boolean {
@@ -46,7 +47,7 @@ async function jsonBody(request: IncomingMessage): Promise<unknown> {
 /** Local development/operator surface only. It intentionally has no remote bind option or MCP HTTP route. */
 export async function startCitationReviewPanel(
   sessions: ReviewSessions,
-  options: { port?: number } = {},
+  options: { port?: number; mcpEnabled?: boolean } = {},
 ) {
   const port = options.port ?? 0;
   if (!Number.isInteger(port) || port < 0 || port > 65535)
@@ -119,8 +120,9 @@ export async function startCitationReviewPanel(
       if (request.method === 'GET' && path === '/api/bootstrap') {
         send(response, 200, {
           csrf,
-          sessions: sessions.list(),
+          sessions: sessions.listForPanel(),
           localOnly: true,
+          mcpEnabled: options.mcpEnabled === true,
         });
         return;
       }
@@ -146,6 +148,12 @@ export async function startCitationReviewPanel(
       switch (path) {
         case '/api/open':
           result = sessions.open(body);
+          break;
+        case '/api/delete-draft':
+          result = sessions.deleteForPanel(body);
+          break;
+        case '/api/change-file':
+          result = sessions.changeFileForPanel(body);
           break;
         case '/api/report':
           result = sessions.report(body);
@@ -176,6 +184,9 @@ export async function startCitationReviewPanel(
           break;
         case '/api/draft':
           result = sessions.draft(body);
+          break;
+        case '/api/reading':
+          result = readingSources(sessions.draft(body));
           break;
         case '/api/export':
           result = sessions.export(body);

@@ -49,6 +49,11 @@ export const reportInput = z.strictObject({
   sessionId: reviewId,
   revision: revisionId.optional(),
 });
+export const fileActionInput = sessionInput.extend({
+  generation: reviewId,
+  file: sourcePath,
+  name: sourcePath.optional(),
+});
 export const nextBatchInput = sessionInput.extend({
   maxParagraphs: z.number().int().min(1).max(20).optional(),
   maxBytes: z.number().int().min(1).max(48_000).optional(),

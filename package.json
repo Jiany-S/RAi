@@ -23,7 +23,7 @@
     "review:mcp": "tsx src/mcp/citation-review-main.ts",
     "review:mcp:start": "node dist/mcp/citation-review-main.js",
     "review:ui": "tsx src/review-ui/main.ts",
-    "demo:review": "tsx src/review-ui/main.ts --fixture",
+    "demo:review": "tsx src/review-ui/main.ts",
     "projects:dev": "tsx --env-file=.env.citation-projects src/citation-projects/main.ts",
     "projects:start": "node dist/citation-projects/main.js",
     "projects:migrate": "tsx --env-file=.env.citation-projects src/db/migrate.ts",
