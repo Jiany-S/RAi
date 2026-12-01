@@ -1,6 +1,13 @@
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import {
+  copyFile,
+  cp,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+} from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
@@ -237,6 +244,31 @@ export async function verifyDualCopyCapture(
 export type VerifiedDualCopy = Awaited<
   ReturnType<typeof verifyDualCopyCapture>
 >;
+
+export async function archiveHelperCapture(source: string, archive: string) {
+  if (basename(source) !== 'capture') return;
+  const directory = dirname(source);
+  const entries = await readdir(directory, { withFileTypes: true });
+  if (
+    !entries.some(
+      (entry) =>
+        entry.isFile() &&
+        /^(?:code|whole)(?:-\d{2,})?\.clipboard\.reply$/u.test(entry.name),
+    )
+  )
+    return;
+
+  // The archive is supplemental. The verifier still stages only the three selected record files.
+  await cp(directory, archive, {
+    recursive: true,
+    force: false,
+    errorOnExist: true,
+    filter: async (path) => {
+      const info = await lstat(path);
+      return info.isDirectory() || info.isFile();
+    },
+  });
+}
 
 export async function stageDualCopyCapture(
   source: string,

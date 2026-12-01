@@ -14,6 +14,7 @@ import {
 } from './capture.js';
 
 import {
+  archiveHelperCapture,
   DUAL_COPY_ROUTE,
   readDualCopyApproval,
   stageDualCopyCapture,
@@ -271,6 +272,10 @@ async function main() {
             if (sentDirectories.has(key))
               throw new Error('DUPLICATE_CAPTURE_INPUT');
             sentDirectories.add(key);
+            await archiveHelperCapture(
+              input,
+              join(directory, 'capture-' + ordinal(captureNumber) + '-helper'),
+            );
             dualCopy = await stageDualCopyCapture(input, staged, approval);
             selected = dualCopy.selected?.path ?? join(staged, 'whole.reply');
           } catch {

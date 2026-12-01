@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import {
+  mkdir,
   mkdtemp,
   readFile,
   readdir,
@@ -697,3 +698,63 @@ for (const enabled of [false, true])
       );
     },
   );
+
+test(
+  'the feeder preserves the original helper directory separately from the verified selection',
+  { timeout: 30000 },
+  async (t) => {
+    const approval = await proposedApproval(t);
+    const { path, expectLine, send, expectExit } = await start(
+      t,
+      'dual-copy-helper-archive',
+      undefined,
+      approval,
+    );
+    const helper = join(path, 'helper-output');
+    await mkdir(helper);
+    const code = Buffer.from('{"kind":"final-review"}');
+    const whole = fenced(code.toString());
+    const candidates = {
+      'code.clipboard.reply': Buffer.from('first wrong code copy'),
+      'code-02.clipboard.reply': code,
+      'whole.clipboard.reply': whole,
+      'interrupted.partial': Buffer.from([0x61, 0x0d, 0x0a, 0xff]),
+    };
+    for (const [name, bytes] of Object.entries(candidates))
+      await writeFile(join(helper, name), bytes);
+    const selected = join(helper, 'capture');
+    await captureDualCopy({
+      approvalPath: approval,
+      codePath: join(helper, 'code-02.clipboard.reply'),
+      wholePath: join(helper, 'whole.clipboard.reply'),
+      outDir: selected,
+    });
+    await writeFile(
+      join(selected, 'incomplete.partial'),
+      Buffer.from([0, 0xff]),
+    );
+    send(selected);
+    await expectLine(/^FRAME frame-02\.json final-retained/);
+    await expectLine(/^VERIFIED 01/);
+    await expectExit(0);
+    const archived = join(path, 'capture-01-helper');
+    for (const [name, bytes] of Object.entries(candidates)) {
+      assert.deepEqual(await readFile(join(archived, name)), bytes);
+      assert.deepEqual(await readFile(join(helper, name)), bytes);
+    }
+    for (const name of await readdir(selected))
+      assert.deepEqual(
+        await readFile(join(archived, 'capture', name)),
+        await readFile(join(selected, name)),
+      );
+    assert.deepEqual((await readdir(join(path, 'capture-01-dual'))).sort(), [
+      'capture.json',
+      'code.reply',
+      'whole.reply',
+    ]);
+    assert.deepEqual(
+      await readFile(join(path, 'relay', 'turn-01-response.txt')),
+      code,
+    );
+  },
+);
