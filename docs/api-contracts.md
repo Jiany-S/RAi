@@ -401,3 +401,21 @@ explicitly identify `split: frozen-validation`; historical exposed protocols rem
   project under the existing owner/project locks, before count/byte admission. Other projects,
   current reports and existing 20-report/10 MB owner ceilings remain intact. Reclamation commits
   only with a successful save; stale saves still fail. The live source and its hashes are rechecked.
+
+### Experimental selected-source preparation
+
+`evals/agents/targeted-source-inspection.ts` reuses an injected current source search port for a
+literal clause in up to three host-selected works. It returns at most two new complete windows,
+skips ranges fully covered by caller-supplied delivered intervals of the same source/hash, and
+fences revision/generation/scope around asynchronous calls and serialization. Search attempts,
+omissions, timeouts and static failures remain explicit. The caller owns authentic delivery and
+ownership/grant receipts. The [model comparison](citation-review-selected-source-results.md)
+rejected automatic literal-query preparation as a default despite fewer model actions.
+
+`evals/agents/source-navigation.ts` projects heuristic exact heading lines/read offsets from
+trusted already selected snapshots, with source identities/hashes and whole-entry byte limits.
+It is navigation, not an evidence receipt, semantic assessment or complete table of contents.
+The caller binds the stateless projection to the current draft/source lifecycle before delivery.
+Both helpers are experimental evaluation APIs, not additions to hosted/default MCP catalogs.
+No backend inference, arbitrary URL registration or source-grant expansion is introduced.
+The section-map treatment also failed its four-family retention gate and stays outside defaults.

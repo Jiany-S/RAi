@@ -326,3 +326,17 @@ delivery provenance, source authorization and current-revision fencing responsib
 
 The helper is not registered in a hosted tool catalog. Its tests establish projection mechanics;
 the model comparison and its retention decision are reported separately.
+
+## Experimental selected-source preparation
+
+| Failure                                                                           | Required behavior                                                                                                           | Check                                |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Selected work is outside the current corpus; returned identity/hash/kind differs  | Static failure without returned source text; no implicit registration                                                       | `targeted-source-inspection.test.ts` |
+| Draft/source generation changes around an awaited search; timeout or cancellation | Fence before/after the search and before return; retain a static failure                                                    | `targeted-source-inspection.test.ts` |
+| Search repeats already delivered text or exceeds output bounds                    | Skip only fully covered ranges of the same source/hash; preserve whole new windows and explicit omission counts             | `targeted-source-inspection.test.ts` |
+| A heading map misses/misclassifies a line or drops entries under its cap          | Exact source-local offsets, source/hash binding, explicit heuristic/omission limits; read passages before support judgments | `source-navigation.test.ts`          |
+
+These local helpers do not establish hosted ownership or actual delivery. The caller supplies
+trusted current snapshots and genuine receipts. The first model comparison failed its quality
+gate; the section map also failed its fresh-family retention gate. The
+[results](citation-review-selected-source-results.md) retain losses, ties and open obligations.

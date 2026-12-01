@@ -187,3 +187,10 @@ platform documentation, and adds regressions for asynchronous revision fencing, 
 provenance and PostgreSQL report reclamation. Its full validation and normal merge gate are
 recorded on #174. This is integration/reproducibility evidence, not a new model comparison or
 researcher pilot. Frozen results, failed attempts and uncompleted acceptance gates remain visible.
+
+The [selected-source follow-up comparison](citation-review-selected-source-results.md) audits
+historical shared misses, retains the failed six-review literal-lookup result, and rejects a
+section map after four new pairs tied under both judges with no action savings and more source
+calls. Exact first-byte/span and representation audits establish engineering/methodology evidence;
+neither tests nor these failed retention gates establish citation superiority, researcher acceptance
+or an instructor grade.

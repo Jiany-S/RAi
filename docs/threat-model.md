@@ -305,3 +305,19 @@ record/query receipt and retrieval time; metadata consistency cannot transfer te
 unconfirmed arXiv version. Journal reclamation is restricted to unreadable checkpoints of the
 same credential-derived owner and locked project; it grants no historical read or cross-project
 delete capability. Normal code-owner review remains separate from agent validation.
+
+## Experimental selected-source projections
+
+The literal inspection helper trusts the injected source port and caller's delivery history.
+It validates current corpus identities and exact source tuples, bounds complete output, and
+fences current revision/generation/scope around asynchronous searches. It cannot authenticate
+a fabricated caller-provided receipt or a forged current-binding callback. Hosted reuse must
+derive these from owned server state and preserve revocation/invalidation; new untrusted adapters
+also require an allowlisted serialized shape. The helper is not a hosted access-control boundary.
+
+The section-map projection reads already permitted snapshot strings and returns exact heuristic
+heading lines and offsets under a whole-entry cap. Source/manuscript text remains untrusted;
+headings confer no authority and cannot be cited as inspected supporting passages. Missing
+headings do not establish absence, and extracted text does not attest complete visual coverage.
+The trusted caller fences its source/draft binding before delivering a retained projection.
+Neither projection adds network/model calls, a default catalog entry or a new source grant.

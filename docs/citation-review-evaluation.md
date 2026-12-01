@@ -1,5 +1,12 @@
 # Citation-review evaluation protocol
 
+The December 1 [selected-source follow-up comparison](citation-review-selected-source-results.md)
+repaired an exposed acquisition miss in both arms, then rejected two candidates. Literal-query
+preparation lost useful decisions despite fewer actions. A section map passed exposed development
+but produced four ties on four new families, equal published actions and more local source calls.
+Both independent retention gates failed. Keep its conditional follow-up scope separate from
+native GPT, whole-manuscript accuracy, natural-gap recall and researcher acceptance.
+
 Status: development protocol. No held-out quality result or superiority claim is established by
 the foundation tests. Presentation is December 5, 2026. Protocol changes need explicit versions
 and development evidence before any held-out run. Never run paid models in PR CI.

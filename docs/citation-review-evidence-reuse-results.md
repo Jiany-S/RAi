@@ -119,3 +119,7 @@ first outputs, first judgments and masks, independent audits, analysis, v6 avail
 probes and verification log. Raw sources/transcripts remain private. The public summary is not
 an independently reproduced model experiment. The ready release PR and Amir's owned-source
 integration were left untouched.
+
+The subsequent [selected-source experiments](citation-review-selected-source-results.md) tested
+literal inspection and section navigation separately. Both failed independent retention gates;
+the source-access hypothesis did not become a default or a native-GPT superiority claim.
