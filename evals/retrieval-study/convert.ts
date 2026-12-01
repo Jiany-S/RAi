@@ -1,8 +1,20 @@
-import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  readFile,
+  realpath,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { decode, receipt, writeJson } from './capture.js';
+import {
+  DUAL_COPY_ROUTE,
+  readDualCopyApproval,
+  verifyDualCopyCapture,
+} from './dual-copy-capture.js';
 import { pairInput, prepareInputs } from './observations.js';
 import {
   collectRelay,
@@ -24,14 +36,10 @@ const path = z.string().min(1);
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 const pin = z.strictObject({ path, sha256, bytes: z.int().nonnegative() });
 const slotBase = { id, draftId: id, reason: z.string().min(1).optional() };
-const ordinary = z.strictObject({
-  ...slotBase,
-  arm: z.literal('A'),
-  reply: path,
-  captureDisposition: z
-    .enum(['invalid-outer-block', 'capture-failure'])
-    .optional(),
-});
+const ordinary = z.union([
+  z.strictObject({ ...slotBase, arm: z.literal('A'), reply: path }),
+  z.strictObject({ ...slotBase, arm: z.literal('A'), captureDirectory: path }),
+]);
 const tool = z.strictObject({
   ...slotBase,
   arm: z.enum(['B', 'C']),
@@ -81,7 +89,15 @@ async function rejectReusedInputs(
   const owners = new Map<string, string>();
   for (const slot of slots) {
     const paths =
-      slot.arm === 'A' ? [slot.reply] : [slot.relayRun, slot.operatorSession];
+      slot.arm === 'A'
+        ? 'captureDirectory' in slot
+          ? [
+              slot.captureDirectory,
+              join(slot.captureDirectory, 'whole.reply'),
+              join(slot.captureDirectory, 'code.reply'),
+            ]
+          : [slot.reply]
+        : [slot.relayRun, slot.operatorSession];
     for (const path of paths) {
       const canonical = await capturePath(resolve(base, path));
       const pathKey =
@@ -172,6 +188,21 @@ async function deriveReport(
     requirePinnedBytes(planBytes, binding, 'OPERATOR_PLAN');
     requireAttemptInventory(frozen.manifest.recipe.attempts, plan.attempts);
   }
+  let expectedApproval: string | false | undefined;
+  if (frozen?.manifest.mode === 'measured') {
+    const routes = frozen.manifest.recipe.routes;
+    expectedApproval = false;
+    if (routes.capture === DUAL_COPY_ROUTE) {
+      const path = routes.captureApproval!;
+      const approval = await readDualCopyApproval(
+        await safeFile(repository, path),
+      );
+      const pin = frozen.manifest.evidence.find((item) => item.path === path);
+      if (!approval || !pin) throw new Error('DUAL_COPY_RECORD_INVALID');
+      requirePinnedBytes(approval.bytes, pin, 'CAPTURE_APPROVAL');
+      expectedApproval = approval.record;
+    }
+  }
   const base = dirname(resolve(planPath));
   requireUnique(
     plan.drafts.map((draft) => draft.id),
@@ -225,29 +256,56 @@ async function deriveReport(
     let issues: string[] = [];
     let integrityReasons: string[] = [];
     if (slot.arm === 'A') {
-      const bytes = await optionalBytes(resolve(base, slot.reply));
-      locked = slot.captureDisposition === 'capture-failure';
-      if (locked) {
-        terminal.reason = 'capture-failure';
-        terminal.code = 'DUAL_COPY_FAILURE';
-      }
-      if (bytes) {
-        present = true;
-        const captureError = locked
-          ? 'DUAL_COPY_FAILURE'
-          : slot.captureDisposition === 'invalid-outer-block'
-            ? 'INVALID_OUTER_BLOCK'
-            : undefined;
-        responses = [
-          response(
-            'ordinary-file',
-            null,
-            slot.reply,
-            bytes,
-            false,
-            captureError,
-          ),
-        ];
+      if ('captureDirectory' in slot) {
+        if (expectedApproval === false)
+          throw new Error('DUAL_COPY_DISPOSITION_MISMATCH');
+        const path = resolve(base, slot.captureDirectory);
+        const exists = await lstat(path).catch(
+          (error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') return null;
+            throw error;
+          },
+        );
+        if (exists) {
+          if (!exists.isDirectory())
+            throw new Error('DUAL_COPY_RECORD_INVALID');
+          const { record, selected } = await verifyDualCopyCapture(
+            path,
+            expectedApproval,
+          );
+          locked = record.status === 'capture-failure';
+          present = true;
+          if (record.status === 'capture-failure') {
+            terminal.reason = 'capture-failure';
+            terminal.code = record.reason;
+          }
+          if (selected?.bytes) {
+            const captureError = locked
+              ? 'DUAL_COPY_FAILURE'
+              : record.status === 'format-failure'
+                ? 'INVALID_OUTER_BLOCK'
+                : undefined;
+            const file = join(slot.captureDirectory, basename(selected.path));
+            responses = [
+              response(
+                'ordinary-file',
+                null,
+                file,
+                selected.bytes,
+                false,
+                captureError,
+              ),
+            ];
+          }
+        }
+      } else {
+        if (typeof expectedApproval === 'string')
+          throw new Error('DUAL_COPY_DISPOSITION_MISMATCH');
+        const bytes = await optionalBytes(resolve(base, slot.reply));
+        if (bytes) {
+          present = true;
+          responses = [response('ordinary-file', null, slot.reply, bytes)];
+        }
       }
     } else {
       const collected = await collectRelay(
@@ -261,6 +319,7 @@ async function deriveReport(
         },
         slot.observedFinalTurns ?? [],
         slot.observedLockedCaptureFinal ?? false,
+        expectedApproval,
       );
       ({
         responses,

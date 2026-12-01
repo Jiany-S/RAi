@@ -1,6 +1,14 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { decode, receipt } from './capture.js';
+import { RELAY_LIMITS } from '../../scripts/citation-review-relay.js';
+import {
+  captureLine,
+  decode,
+  fileReceipt,
+  ordinal,
+  receipt,
+} from './capture.js';
+import { DUAL_COPY_ROUTE, verifyDualCopyCapture } from './dual-copy-capture.js';
 import { inspectReply, object } from './observations.js';
 
 export async function optionalBytes(path: string) {
@@ -88,12 +96,166 @@ function verifyReceipt(raw: unknown, bytes: Buffer) {
   return expected?.bytes === actual.bytes && expected?.sha256 === actual.sha256;
 }
 
+async function verifyDualCopyTurns(
+  operatorDir: string,
+  relayDir: string,
+  relayFiles: string[] | null,
+  responses: Response[],
+  literalEvents: { value: Record<string, unknown> }[],
+  frames: { value: Record<string, unknown> }[],
+  lock: Record<string, unknown> | null,
+  expectedApproval?: string | false,
+) {
+  const operatorFiles = await names(operatorDir);
+  const route = await optionalJson(join(operatorDir, 'capture-route.json'));
+  const directories = (operatorFiles ?? [])
+    .filter((file) => /^capture-\d{2}-dual$/u.test(file))
+    .sort();
+  const withForcedInvalid = literalEvents.some(
+    ({ value }) => value.invalidOuterBlock === true,
+  );
+  const mismatch = () => {
+    throw new Error('DUAL_COPY_DISPOSITION_MISMATCH');
+  };
+  if (!route) {
+    if (
+      (typeof expectedApproval === 'string' && (relayFiles || operatorFiles)) ||
+      directories.length ||
+      withForcedInvalid ||
+      lock?.code === 'DUAL_COPY_FAILURE'
+    )
+      mismatch();
+    return;
+  }
+  if (
+    expectedApproval === false ||
+    route.route !== DUAL_COPY_ROUTE ||
+    typeof route.approval !== 'string' ||
+    (expectedApproval !== undefined && route.approval !== expectedApproval)
+  )
+    return mismatch();
+  const approval = route.approval;
+  const feederRecords = (operatorFiles ?? []).filter((file) =>
+    /^capture-\d{2}\.json$/u.test(file),
+  );
+  const feederReplies = (operatorFiles ?? []).filter((file) =>
+    /^capture-\d{2}\.reply$/u.test(file),
+  );
+  const relayEnvelopes = (relayFiles ?? []).filter((file) =>
+    /^turn-\d{2}-capture\.txt$/u.test(file),
+  );
+  if (directories.length !== feederRecords.length) mismatch();
+  let dispatched = 0;
+  let retained = 0;
+  let failed = false;
+  for (const [index, name] of directories.entries()) {
+    const turn = index + 1;
+    const stem = 'capture-' + ordinal(turn);
+    if (name !== stem + '-dual' || failed) mismatch();
+    const verified = await verifyDualCopyCapture(
+      join(operatorDir, name),
+      approval,
+    );
+    const saved = await optionalJson(join(operatorDir, stem + '.json'));
+    const pin = object(saved?.dualCopy);
+    const selected = verified.selected;
+    if (
+      saved?.capture !== turn ||
+      saved.intendedTurn !== turn ||
+      pin?.bytes !== verified.recordPin.bytes ||
+      pin.sha256 !== verified.recordPin.sha256 ||
+      (selected &&
+        saved.inputName !==
+          (verified.record.status === 'accepted'
+            ? 'code.reply'
+            : 'whole.reply'))
+    )
+      return mismatch();
+
+    const rawPath = join(operatorDir, stem + '.reply');
+    if (selected) {
+      const raw = await fileReceipt(rawPath).catch(() => null);
+      if (
+        !raw ||
+        raw.bytes !== selected.pin.bytes ||
+        raw.sha256 !== selected.pin.sha256 ||
+        saved.rawFile !== stem + '.reply' ||
+        saved.bytes !== raw.bytes ||
+        saved.sha256 !== raw.sha256
+      )
+        mismatch();
+      ++retained;
+    }
+    if (verified.record.status === 'capture-failure') {
+      if (
+        saved.status !== 'capture-failure' ||
+        saved.code !== 'DUAL_COPY_FAILURE' ||
+        lock?.capture !== turn ||
+        lock.turn !== turn ||
+        lock.code !== 'DUAL_COPY_FAILURE' ||
+        lock.nothingSent !== true
+      )
+        mismatch();
+      failed = true;
+      continue;
+    }
+
+    const invalid = verified.record.status === 'format-failure';
+    const bytes = selected?.bytes;
+    const turnFile = 'turn-' + ordinal(turn);
+    const reply = responses.find(
+      (item) => item.channel === 'relay' && item.turn === turn,
+    );
+    const events = literalEvents.filter(({ value }) => value.turn === turn);
+    const event = events.length === 1 ? events[0]!.value : undefined;
+    if (
+      !bytes ||
+      !reply?.bytes.equals(bytes) ||
+      saved.status !== 'ready' ||
+      saved.invalidOuterBlock !== (invalid ? true : undefined) ||
+      !event ||
+      event.invalidOuterBlock !== (invalid ? true : undefined) ||
+      !verifyReceipt(event.literal, bytes)
+    )
+      return mismatch();
+    if (
+      invalid &&
+      (relayFiles?.includes(turnFile + '-final.json') ||
+        frames.some(
+          ({ value }) =>
+            value.turn === turn &&
+            (value.kind === 'final-retained' || value.kind === 'tool-results'),
+        ))
+    )
+      mismatch();
+    const envelope = captureLine(decode(bytes), invalid);
+    const wire = await optionalBytes(join(relayDir, turnFile + '-capture.txt'));
+    if (
+      !wire?.equals(envelope) ||
+      !verifyReceipt(saved.envelope, envelope) ||
+      !verifyReceipt(event.capture, envelope)
+    )
+      mismatch();
+    ++dispatched;
+  }
+  if (
+    responses.filter(({ channel }) => channel === 'relay').length !==
+      dispatched ||
+    literalEvents.length !== dispatched ||
+    relayEnvelopes.length !== dispatched ||
+    feederReplies.length !== retained ||
+    (lock !== null && !failed)
+  )
+    mismatch();
+}
+
 export async function collectRelay(
   directory: string,
   operatorDir: string,
   binding: Binding,
   declaredTurns: number[],
   lockedCaptureFinal: boolean,
+  expectedApproval?: string | false,
 ) {
   const files = await names(directory);
   const lock = await optionalJson(join(operatorDir, 'attempt-lock.json'));
@@ -144,8 +306,14 @@ export async function collectRelay(
   if (lock && Number.isInteger(lock.capture) && Number(lock.capture) > 0) {
     const stem = 'capture-' + String(lock.capture).padStart(2, '0');
     const file = stem + '.reply';
-    const bytes = await optionalBytes(join(operatorDir, file));
     const record = await optionalJson(join(operatorDir, stem + '.json'));
+    const tooLarge =
+      lock.code === 'DUAL_COPY_FAILURE' &&
+      typeof record?.bytes === 'number' &&
+      record.bytes > RELAY_LIMITS.responseBytes;
+    const bytes = tooLarge
+      ? null
+      : await optionalBytes(join(operatorDir, file));
     if (bytes) {
       if (record?.sha256 && !verifyReceipt(record, bytes))
         integrityFailure('LOCKED_CAPTURE_RECEIPT_MISMATCH');
@@ -184,7 +352,7 @@ export async function collectRelay(
           );
         }
       }
-    } else if (record?.rawFile) {
+    } else if (record?.rawFile && !tooLarge) {
       integrityFailure('LOCKED_RAW_CAPTURE_MISSING');
     }
   }
@@ -211,6 +379,16 @@ export async function collectRelay(
   }
   const literalEvents = events.filter(
     ({ type }) => type === 'response-captured',
+  );
+  await verifyDualCopyTurns(
+    operatorDir,
+    directory,
+    files,
+    responses,
+    literalEvents,
+    events.filter(({ type }) => type === 'relay-frame'),
+    lock,
+    expectedApproval,
   );
   for (const item of responses.filter((row) => row.channel === 'relay')) {
     const event = literalEvents.find(({ value }) => value.turn === item.turn);

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
@@ -12,6 +12,13 @@ import {
   verifyCapture,
   writeJson,
 } from './capture.js';
+
+import {
+  DUAL_COPY_ROUTE,
+  readDualCopyApproval,
+  stageDualCopyCapture,
+  type VerifiedDualCopy,
+} from './dual-copy-capture.js';
 
 import { results, worktree } from './workspace.js';
 const relay = fileURLToPath(
@@ -43,6 +50,7 @@ async function main() {
       rehearsal: { type: 'string' },
       draft: { type: 'string' },
       'source-snapshot': { type: 'string' },
+      'capture-approval': { type: 'string' },
       condition: { type: 'string' },
     },
   });
@@ -52,6 +60,7 @@ async function main() {
     draft,
     'source-snapshot': snapshot,
     condition,
+    'capture-approval': approvalPath,
   } = values;
   if (
     !session ||
@@ -63,15 +72,27 @@ async function main() {
     (condition !== 'mcp-generic' && condition !== 'mcp-rai')
   ) {
     throw new Error(
-      'Usage: operate.ts --session=<new-id> --draft=<file> --source-snapshot=<file> --condition=mcp-generic|mcp-rai',
+      'Usage: operate.ts --session=<new-id> --draft=<file> --source-snapshot=<file> --condition=mcp-generic|mcp-rai [--capture-approval=<file>]',
     );
   }
+  const approval =
+    approvalPath === undefined
+      ? undefined
+      : await readDualCopyApproval(resolve(approvalPath));
+  if (approvalPath !== undefined && !approval)
+    throw new Error('DUAL_COPY_APPROVAL_REQUIRED');
+
   const sessions = rehearsal
     ? join(results, 'rehearsals', rehearsal, 'captures')
     : join(results, 'sessions');
   await mkdir(sessions, { recursive: true });
   const directory = join(sessions, session);
   await mkdir(directory);
+  if (approval)
+    await writeJson(join(directory, 'capture-route.json'), {
+      route: DUAL_COPY_ROUTE,
+      approval: approval.record,
+    });
   const relayDir = join(directory, 'relay');
   const child = spawn(
     process.execPath,
@@ -126,6 +147,10 @@ async function main() {
   let ready = false;
   let sendClosed = false;
   let relayReason: string | undefined;
+  const sentDirectories = new Set<string>();
+  const sendUsage = approval
+    ? 'send <capture-directory> or stop'
+    : 'send <saved-reply-path> or stop';
 
   async function lockAttempt(
     captureNumber: number,
@@ -182,7 +207,7 @@ async function main() {
         if (frame.kind === 'final-retained') sendClosed = true;
         if (frame.kind === 'relay-bootstrap') {
           ready = true;
-          console.log('READY', directory, '(send <saved-reply-path> or stop)');
+          console.log('READY', directory, '(' + sendUsage + ')');
           command = nextCommand();
         }
         outbound = nextFrame();
@@ -195,27 +220,48 @@ async function main() {
         command = undefined;
         continue;
       }
-      const send = /^(send|send-invalid|capture-failure) (.+)$/u.exec(
-        event.item.value,
-      );
+      const send = /^send (.+)$/u.exec(event.item.value);
       if (failure) {
         console.log('ATTEMPT_LOCKED', failure.code, '(only stop accepted)');
       } else if (!ready || sendClosed || capture) {
         console.log('WAIT_FOR_RELAY');
-      } else if (send?.[2]?.trim()) {
-        const path = send[2].trim().replace(/^"([^"]+)"$/, '$1');
-        const disposition =
-          send[1] === 'send-invalid'
-            ? 'invalid-outer-block'
-            : send[1] === 'capture-failure'
-              ? 'capture-failure'
-              : undefined;
+      } else if (send?.[1]?.trim()) {
+        const input = resolve(send[1].trim().replace(/^"([^"]+)"$/, '$1'));
+        ++captureNumber;
+        let dualCopy: VerifiedDualCopy | undefined;
+        let selected = input;
+        if (approval) {
+          const staged = join(
+            directory,
+            'capture-' + ordinal(captureNumber) + '-dual',
+          );
+          try {
+            const canonical = await realpath(input);
+            const key =
+              process.platform === 'win32'
+                ? canonical.toLowerCase()
+                : canonical;
+            if (sentDirectories.has(key))
+              throw new Error('DUPLICATE_CAPTURE_INPUT');
+            sentDirectories.add(key);
+            dualCopy = await stageDualCopyCapture(
+              canonical,
+              staged,
+              approval.record,
+            );
+            selected = dualCopy.selected?.path ?? join(staged, 'whole.reply');
+          } catch {
+            await lockAttempt(captureNumber, 'DUAL_COPY_RECORD_INVALID', true);
+            command = nextCommand();
+            continue;
+          }
+        }
         const prepared = await prepareCapture(
-          resolve(path),
+          selected,
           directory,
-          ++captureNumber,
+          captureNumber,
           turn,
-          disposition,
+          dualCopy,
         );
         if (prepared.ok) {
           capture = prepared;
@@ -232,9 +278,7 @@ async function main() {
           await lockAttempt(prepared.captureNumber, prepared.code, true);
         }
       } else {
-        console.log(
-          'Use send, send-invalid, capture-failure <saved-reply-path>, or stop',
-        );
+        console.log('Use ' + sendUsage);
       }
       command = nextCommand();
     }

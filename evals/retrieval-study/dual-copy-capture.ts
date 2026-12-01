@@ -2,16 +2,20 @@ import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import { RELAY_LIMITS } from '../../scripts/citation-review-relay.js';
 import {
   captureLine,
   decode,
   fileReceipt,
   parseOutcome,
+  receipt,
   writeJson,
 } from './capture.js';
 
 export const DUAL_COPY_ROUTE = 'whole-message-code-copy-exact';
+const decisionId = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u;
 
 interface Inputs {
   approvalPath: string;
@@ -35,7 +39,7 @@ export async function readDualCopyApproval(path: string) {
       value?.route === DUAL_COPY_ROUTE &&
       value.approved === true &&
       typeof value.record === 'string' &&
-      /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u.test(value.record)
+      decisionId.test(value.record)
     ) {
       return { record: value.record, bytes };
     }
@@ -99,11 +103,122 @@ export function classifyDualCopy(whole: Buffer, code?: Buffer) {
   return { status: 'accepted', inputFile: 'code.reply' } as const;
 }
 
+const wholeFile = 'whole.reply';
+const codeFile = 'code.reply';
+const recordFile = 'capture.json';
+const recordLimit = 4096;
+
+async function regularInfo(path: string) {
+  const info = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (info && !info.isFile()) throw new Error('DUAL_COPY_RECORD_INVALID');
+  return info;
+}
+
+async function retainedCopy(path: string) {
+  const info = await regularInfo(path);
+  if (!info) return null;
+  const bytes =
+    info.size <= RELAY_LIMITS.responseBytes ? await readFile(path) : null;
+  return {
+    path,
+    bytes,
+    pin: bytes === null ? await fileReceipt(path) : receipt(bytes),
+  };
+}
+type Copy = Awaited<ReturnType<typeof retainedCopy>>;
+
+function makeRecord(
+  approval: string,
+  codeAttempted: boolean,
+  whole: Copy,
+  code: Copy,
+) {
+  const outcome =
+    !whole || (codeAttempted && !code)
+      ? ({ status: 'capture-failure', reason: 'COPY_IO_FAILURE' } as const)
+      : !whole.bytes || (code && !code.bytes)
+        ? ({ status: 'capture-failure', reason: 'RESPONSE_LIMIT' } as const)
+        : classifyDualCopy(whole.bytes, code?.bytes ?? undefined);
+  return {
+    route: DUAL_COPY_ROUTE,
+    approval,
+    codeAttempted,
+    ...outcome,
+    whole: whole?.pin ?? null,
+    code: code?.pin ?? null,
+  };
+}
+
+export async function verifyDualCopyCapture(
+  directory: string,
+  approval?: string,
+) {
+  try {
+    const path = join(directory, recordFile);
+    const info = await regularInfo(path);
+    if (!info || info.size > recordLimit) throw new Error();
+    const raw = await readFile(path);
+    if (raw.length > recordLimit) throw new Error();
+    const saved: unknown = JSON.parse(decode(raw));
+    const header = z
+      .object({
+        route: z.literal(DUAL_COPY_ROUTE),
+        approval: z.string().regex(decisionId),
+        codeAttempted: z.boolean(),
+      })
+      .parse(saved);
+    if (approval !== undefined && header.approval !== approval)
+      throw new Error();
+    const [whole, code] = await Promise.all([
+      retainedCopy(join(directory, wholeFile)),
+      retainedCopy(join(directory, codeFile)),
+    ]);
+    if (code && !header.codeAttempted) throw new Error();
+    const record = makeRecord(
+      header.approval,
+      header.codeAttempted,
+      whole,
+      code,
+    );
+    if (!isDeepStrictEqual(saved, record)) throw new Error();
+    return {
+      record,
+      recordPin: receipt(raw),
+      selected: record.status === 'accepted' ? code : whole,
+    };
+  } catch {
+    throw new Error('DUAL_COPY_RECORD_INVALID');
+  }
+}
+export type VerifiedDualCopy = Awaited<
+  ReturnType<typeof verifyDualCopyCapture>
+>;
+
+export async function stageDualCopyCapture(
+  source: string,
+  destination: string,
+  approval: string,
+) {
+  await mkdir(destination);
+  for (const name of [recordFile, wholeFile, codeFile]) {
+    const path = join(source, name);
+    const info = await regularInfo(path);
+    if (!info) continue;
+    if (name === recordFile && info.size > recordLimit)
+      throw new Error('DUAL_COPY_RECORD_INVALID');
+    await copyFile(path, join(destination, name), constants.COPYFILE_EXCL);
+  }
+  return verifyDualCopyCapture(destination, approval);
+}
+
 async function retain(source: string, target: string) {
   try {
-    if (!(await lstat(source)).isFile()) return null;
+    if (!(await regularInfo(source))) return null;
     await copyFile(source, target, constants.COPYFILE_EXCL);
-    return await fileReceipt(target);
+    return await retainedCopy(target);
   } catch {
     return null;
   }
@@ -114,44 +229,18 @@ export async function captureDualCopy(inputs: Inputs) {
   if (!approval) return { status: 'disabled' } as const;
 
   await mkdir(inputs.outDir);
-  const wholePath = join(inputs.outDir, 'whole.reply');
-  const codePath = join(inputs.outDir, 'code.reply');
-  const whole = await retain(inputs.wholePath, wholePath);
+  const whole = await retain(inputs.wholePath, join(inputs.outDir, wholeFile));
   const code =
     inputs.codePath === undefined
       ? null
-      : await retain(inputs.codePath, codePath);
-  let outcome:
-    | ReturnType<typeof classifyDualCopy>
-    | { status: 'capture-failure'; reason: 'COPY_IO_FAILURE' } = {
-    status: 'capture-failure',
-    reason: 'COPY_IO_FAILURE',
-  };
-  if (whole && (code || inputs.codePath === undefined)) {
-    if (
-      whole.bytes > RELAY_LIMITS.responseBytes ||
-      (code && code.bytes > RELAY_LIMITS.responseBytes)
-    ) {
-      outcome = { status: 'capture-failure', reason: 'RESPONSE_LIMIT' };
-    } else {
-      try {
-        outcome = classifyDualCopy(
-          await readFile(wholePath),
-          code ? await readFile(codePath) : undefined,
-        );
-      } catch {
-        // Keep the I/O failure disposition and receipts for the retained copies.
-      }
-    }
-  }
-  const result = {
-    route: DUAL_COPY_ROUTE,
-    approval: approval.record,
-    ...outcome,
+      : await retain(inputs.codePath, join(inputs.outDir, codeFile));
+  const result = makeRecord(
+    approval.record,
+    inputs.codePath !== undefined,
     whole,
     code,
-  };
-  await writeJson(join(inputs.outDir, 'capture.json'), result);
+  );
+  await writeJson(join(inputs.outDir, recordFile), result);
   return result;
 }
 

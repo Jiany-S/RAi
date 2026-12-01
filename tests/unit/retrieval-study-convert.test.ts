@@ -1,11 +1,27 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rename, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, type TestContext } from 'vitest';
 import { createRelay } from '../../scripts/citation-review-relay.js';
 import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
-import { receipt, writeJson } from '../../evals/retrieval-study/capture.js';
+import {
+  prepareCapture,
+  receipt,
+  writeJson,
+} from '../../evals/retrieval-study/capture.js';
+import {
+  captureDualCopy,
+  DUAL_COPY_ROUTE,
+  stageDualCopyCapture,
+} from '../../evals/retrieval-study/dual-copy-capture.js';
 import { convertDiagnostic as convert } from '../../evals/retrieval-study/convert.js';
 
 import { results } from '../../evals/retrieval-study/workspace.js';
@@ -817,56 +833,172 @@ test('plan bytes and revision are verified before conversion', async () => {
   );
 });
 
-test('conversion counts route-invalid first replies without scoring them as valid JSON', async (t) => {
+test('conversion enforces route dispositions in all three arms', async (t) => {
   const { folder, plan, open, outputId } = await setup();
-  const reply = join(folder, 'bare-final.reply');
+  const approvalPath = join(folder, 'synthetic-capture-approval.json');
+  const approval = 'synthetic-conversion';
+  await writeJson(approvalPath, {
+    route: DUAL_COPY_ROUTE,
+    approved: true,
+    record: approval,
+  });
+  t.onTestFinished(() => unlink(approvalPath));
   const bytes = JSON.stringify(review);
-  await writeFile(reply, bytes);
-  const failed = join(folder, 'capture-failed.reply');
-  await writeFile(failed, bytes);
+  const frame = (text: string) =>
+    '\x60\x60\x60json\n' + text + '\n\x60\x60\x60';
+
+  async function save(id: string, whole: string, code?: string) {
+    const wholePath = join(folder, id + '-whole.reply');
+    const codePath =
+      code === undefined ? undefined : join(folder, id + '-code.reply');
+    await writeFile(wholePath, whole);
+    if (codePath && code !== undefined) await writeFile(codePath, code);
+    const outDir = join(folder, id);
+    await captureDualCopy({ approvalPath, wholePath, codePath, outDir });
+    return outDir;
+  }
+  const invalid = await save('A-invalid', bytes);
+  const failed = await save('A-failed', frame(bytes), '{}');
+  const accepted = await save('A-accepted', frame(bytes), bytes);
   const b = await open(t, 'B1', 'B');
   const c = await open(t, 'C1', 'C');
   for (const item of [b, c]) {
-    const frame = await item.relay.submitLine(
-      JSON.stringify({ response: bytes, invalidOuterBlock: true }),
-    );
-    assert.equal(frame.kind, 'relay-error');
-    assert.equal(frame.code, 'INVALID_RESPONSE_JSON');
-    assert.equal(
-      (await item.relay.submit({ response: valid })).kind,
-      'final-retained',
-    );
+    await writeJson(join(item.operatorSession, 'capture-route.json'), {
+      route: DUAL_COPY_ROUTE,
+      approval,
+    });
+    for (const turn of [1, 2]) {
+      const directory = await save(
+        item.slot.id + '-' + turn,
+        turn === 1 ? bytes : frame(bytes),
+        turn === 1 ? undefined : bytes,
+      );
+      const checked = await stageDualCopyCapture(
+        directory,
+        join(item.operatorSession, 'capture-0' + turn + '-dual'),
+        approval,
+      );
+      assert.ok(checked.selected);
+      const prepared = await prepareCapture(
+        checked.selected.path,
+        item.operatorSession,
+        turn,
+        turn,
+        checked,
+      );
+      assert.ok(prepared.ok);
+      const reply = await item.relay.submitLine(prepared.line.toString('utf8'));
+      assert.equal(reply.kind, turn === 1 ? 'relay-error' : 'final-retained');
+    }
   }
-  const { directory, report } = await convert(
-    await plan([
-      {
-        id: 'A1',
-        arm: 'A',
-        draftId: 'sample',
-        reply,
-        captureDisposition: 'invalid-outer-block',
-      },
-      b.slot,
-      c.slot,
-      {
-        id: 'A2',
-        arm: 'A',
-        draftId: 'sample',
-        reply: failed,
-        captureDisposition: 'capture-failure',
-      },
-    ]),
-    outputId('dual-copy'),
+  const planPath = await plan([
+    { id: 'A1', arm: 'A', draftId: 'sample', captureDirectory: invalid },
+    b.slot,
+    c.slot,
+    { id: 'A2', arm: 'A', draftId: 'sample', captureDirectory: failed },
+    { id: 'A3', arm: 'A', draftId: 'sample', captureDirectory: accepted },
+  ]);
+  const { directory, report } = await convert(planPath, outputId('dual-copy'));
+  assert.deepEqual(
+    report.attempts.map((row) => row.status),
+    [
+      'invalid',
+      'final-disagreement',
+      'final-disagreement',
+      'locked',
+      'completed',
+    ],
   );
-  for (const attempt of report.attempts) {
+  for (const attempt of report.attempts.slice(0, 3)) {
     assert.equal(attempt.firstFinal?.observations.status, 'invalid');
     assert.deepEqual(
       await readFile(join(directory, attempt.firstFinal!.capture.path)),
       Buffer.from(bytes),
     );
   }
+  const wrongA = join(invalid, 'capture.json');
+  const originalA = await readFile(wrongA);
+  await writeFile(
+    wrongA,
+    JSON.stringify({ ...JSON.parse(originalA.toString()), status: 'accepted' }),
+  );
+  await assert.rejects(
+    convert(planPath, outputId('bad-a')),
+    /DUAL_COPY_RECORD_INVALID/,
+  );
+  await writeFile(wrongA, originalA);
+  for (const item of [b, c]) {
+    const wrongTurn = join(item.operatorSession, 'capture-01.json');
+    const original = await readFile(wrongTurn);
+    const changed = JSON.parse(original.toString());
+    delete changed.invalidOuterBlock;
+    await writeFile(wrongTurn, JSON.stringify(changed));
+    await assert.rejects(
+      convert(planPath, outputId('bad-' + item.slot.id)),
+      /DUAL_COPY_DISPOSITION_MISMATCH/,
+    );
+    await writeFile(wrongTurn, original);
+  }
+});
+
+test('conversion verifies a recorded B/C copy failure against the feeder lock without a relay turn', async (t) => {
+  const { folder, plan, open, outputId } = await setup();
+  const approvalPath = join(folder, 'synthetic-copy-failure-approval.json');
+  const approval = 'synthetic-copy-failure';
+  await writeJson(approvalPath, {
+    route: DUAL_COPY_ROUTE,
+    approved: true,
+    record: approval,
+  });
+  t.onTestFinished(() => unlink(approvalPath));
+  const wholePath = join(folder, 'whole.reply');
+  await writeFile(
+    wholePath,
+    '\x60\x60\x60json\n{"kind":"final-review"}\n\x60\x60\x60',
+  );
+  const item = await open(t, 'B1', 'B');
+  const directory = join(folder, 'failure');
+  await captureDualCopy({ approvalPath, wholePath, outDir: directory });
+  await writeJson(join(item.operatorSession, 'capture-route.json'), {
+    route: DUAL_COPY_ROUTE,
+    approval,
+  });
+  const checked = await stageDualCopyCapture(
+    directory,
+    join(item.operatorSession, 'capture-01-dual'),
+    approval,
+  );
+  assert.ok(checked.selected);
   assert.deepEqual(
-    report.attempts.map((row) => row.status),
-    ['invalid', 'final-disagreement', 'final-disagreement', 'locked'],
+    await prepareCapture(
+      checked.selected.path,
+      item.operatorSession,
+      1,
+      1,
+      checked,
+    ),
+    { ok: false, captureNumber: 1, code: 'DUAL_COPY_FAILURE' },
+  );
+  const lock = join(item.operatorSession, 'attempt-lock.json');
+  const record = {
+    reason: 'capture-failure',
+    capture: 1,
+    turn: 1,
+    code: 'DUAL_COPY_FAILURE',
+    nothingSent: true,
+  };
+  await writeJson(lock, record);
+  await item.relay.close('operator-stop');
+  const planPath = await plan([
+    { ...item.slot, observedLockedCaptureFinal: true },
+  ]);
+  const { report } = await convert(planPath, outputId('dual-copy-failure'));
+  assert.equal(report.attempts[0]!.status, 'locked');
+  assert.equal(report.attempts[0]!.raw[0]!.turn, null);
+  assert.equal(report.attempts[0]!.firstFinal?.observations.status, 'invalid');
+  await writeFile(lock, JSON.stringify({ ...record, nothingSent: false }));
+  await assert.rejects(
+    convert(planPath, outputId('dual-copy-failure-tampered')),
+    /DUAL_COPY_DISPOSITION_MISMATCH/,
   );
 });

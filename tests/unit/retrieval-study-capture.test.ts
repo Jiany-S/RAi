@@ -1,13 +1,24 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  readFile,
+  readdir,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { test, type TestContext } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { receipt } from '../../evals/retrieval-study/capture.js';
+import {
+  captureDualCopy,
+  DUAL_COPY_ROUTE,
+} from '../../evals/retrieval-study/dual-copy-capture.js';
 import {
   checkSession,
   difference,
@@ -22,7 +33,12 @@ const fixture = (name: string) => join(source, 'fixtures', name);
 const readJson = async (path: string) =>
   JSON.parse(await readFile(path, 'utf8'));
 
-async function start(t: TestContext, label: string, preload?: string) {
+async function start(
+  t: TestContext,
+  label: string,
+  preload?: string,
+  approval?: string,
+) {
   const id = label + '-' + randomUUID().slice(0, 8);
   const path = join(results, 'sessions', id);
   const child = spawn(
@@ -36,6 +52,7 @@ async function start(t: TestContext, label: string, preload?: string) {
       '--condition=mcp-generic',
       '--draft=' + fixture('draft.json'),
       '--source-snapshot=' + fixture('snapshot.json'),
+      ...(approval ? ['--capture-approval=' + approval] : []),
     ],
     { stdio: ['pipe', 'pipe', 'pipe'] },
   );
@@ -344,18 +361,59 @@ test('real-session verifier distinguishes identity, line endings and content for
   assert.equal(result.betweenRoutes, 'content-difference');
 });
 
+async function proposedApproval(t: TestContext) {
+  const directory = await mkdtemp(join(tmpdir(), 'rai-dual-feeder-'));
+  const path = join(directory, 'synthetic-approval.json');
+  await writeFile(
+    path,
+    JSON.stringify({
+      route: DUAL_COPY_ROUTE,
+      approved: true,
+      record: 'synthetic-feeder',
+    }),
+  );
+  t.onTestFinished(() => unlink(path));
+  return path;
+}
+
+async function captureFixture(
+  approvalPath: string,
+  directory: string,
+  id: string,
+  whole: Buffer,
+  code?: Buffer,
+) {
+  const wholePath = join(directory, id + '-whole.reply');
+  const codePath =
+    code === undefined ? undefined : join(directory, id + '-code.reply');
+  await writeFile(wholePath, whole);
+  if (codePath && code !== undefined) await writeFile(codePath, code);
+  const outDir = join(directory, id);
+  const result = await captureDualCopy({
+    approvalPath,
+    wholePath,
+    codePath,
+    outDir,
+  });
+  assert.notEqual(result.status, 'disabled');
+  return outDir;
+}
+const fenced = (text: string) =>
+  Buffer.from('\x60\x60\x60json\n' + text + '\n\x60\x60\x60');
+
 test(
-  'the feeder counts a parser-acceptable nonconforming whole copy without accepting or dispatching it',
+  'the feeder counts a parser-acceptable nonconforming whole copy and selects the code copy on agreement',
   { timeout: 30000 },
   async (t) => {
-    const { path, child, expectLine, send, expectExit } = await start(
+    const approval = await proposedApproval(t);
+    const { path, expectLine, send, expectExit } = await start(
       t,
       'dual-copy-invalid',
+      undefined,
+      approval,
     );
-    const final = join(path, 'bare-final.reply');
     const bytes = Buffer.from('{"kind":"final-review"}\r\n');
-    await writeFile(final, bytes);
-    child.stdin.write('send-invalid "' + final + '"\n');
+    send(await captureFixture(approval, path, 'invalid', bytes));
     await expectLine(
       /^FRAME frame-02\.json relay-error INVALID_RESPONSE_JSON$/,
     );
@@ -364,11 +422,28 @@ test(
       await readFile(join(path, 'relay', 'turn-01-response.txt')),
       bytes,
     );
+    assert.deepEqual(
+      await readFile(join(path, 'capture-01-dual', 'whole.reply')),
+      bytes,
+    );
     const frame = await readJson(join(path, 'frame-02.json'));
     assert.equal(frame.counts.turns, 1);
     assert.equal(frame.counts.dispatched, 2);
-    send(fixture('valid.reply'));
+    const code = '{"kind":"final-review"}';
+    send(
+      await captureFixture(
+        approval,
+        path,
+        'accepted',
+        fenced(code),
+        Buffer.from(code),
+      ),
+    );
     await expectExit(0);
+    assert.deepEqual(
+      await readFile(join(path, 'relay', 'turn-02-response.txt')),
+      Buffer.from(code),
+    );
   },
 );
 
@@ -376,20 +451,59 @@ test(
   'the feeder records a dual-copy failure with no relay turn',
   { timeout: 30000 },
   async (t) => {
-    const { path, child, expectLine, expectExit } = await start(
+    const approval = await proposedApproval(t);
+    const { path, child, expectLine, send, expectExit } = await start(
       t,
       'dual-copy-failure',
+      undefined,
+      approval,
     );
-    const whole = join(path, 'mismatched.reply');
-    const bytes = Buffer.from('{"kind":"final-review"}');
-    await writeFile(whole, bytes);
-    child.stdin.write('capture-failure "' + whole + '"\n');
+    const bytes = fenced('{"kind":"final-review"}');
+    send(
+      await captureFixture(
+        approval,
+        path,
+        'mismatch',
+        bytes,
+        Buffer.from('{}'),
+      ),
+    );
     await expectLine(/^CAPTURE_FAILURE 01 DUAL_COPY_FAILURE /);
     assert.deepEqual(await readFile(join(path, 'capture-01.reply')), bytes);
     assert.equal(
       (await readJson(join(path, 'attempt-lock.json'))).nothingSent,
       true,
     );
+    child.stdin.write('stop\n');
+    await expectExit(1);
+    assert.equal(
+      (await readJson(join(path, 'relay', 'summary.json'))).counts.turns,
+      0,
+    );
+  },
+);
+
+test(
+  'a tampered copy in a capture directory locks the feeder before dispatch',
+  { timeout: 30000 },
+  async (t) => {
+    const approval = await proposedApproval(t);
+    const { path, child, expectLine, send, expectExit } = await start(
+      t,
+      'dual-copy-tampered',
+      undefined,
+      approval,
+    );
+    const dir = await captureFixture(
+      approval,
+      path,
+      'tampered',
+      fenced('{}'),
+      Buffer.from('{}'),
+    );
+    await writeFile(join(dir, 'whole.reply'), 'different bytes');
+    send(dir);
+    await expectLine(/^CAPTURE_FAILURE 01 DUAL_COPY_RECORD_INVALID /);
     child.stdin.write('stop\n');
     await expectExit(1);
     assert.equal(

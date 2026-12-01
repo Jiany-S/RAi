@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
 import { copyFile, lstat, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import type { VerifiedDualCopy } from './dual-copy-capture.js';
 import {
   parseRelayResponse,
   RELAY_LIMITS,
@@ -68,7 +69,7 @@ export async function prepareCapture(
   directory: string,
   captureNumber: number,
   turn: number,
-  disposition?: 'invalid-outer-block' | 'capture-failure',
+  dualCopy?: VerifiedDualCopy,
 ) {
   const stem = 'capture-' + ordinal(captureNumber);
   const raw = join(directory, stem + '.reply');
@@ -76,6 +77,7 @@ export async function prepareCapture(
     capture: captureNumber,
     intendedTurn: turn,
     inputName: basename(path),
+    ...(dualCopy ? { dualCopy: dualCopy.recordPin } : {}),
   };
 
   async function fail(code: string, details: object = {}) {
@@ -87,6 +89,9 @@ export async function prepareCapture(
     });
     return { ok: false as const, captureNumber, code };
   }
+
+  if (dualCopy?.record.status === 'capture-failure' && !dualCopy.selected)
+    return fail('DUAL_COPY_FAILURE');
 
   try {
     if (!(await lstat(path)).isFile()) return fail('NOT_REGULAR_FILE');
@@ -101,11 +106,19 @@ export async function prepareCapture(
   let original: Buffer;
   try {
     retained = { rawFile: basename(raw), ...(await fileReceipt(raw)) };
-    if (disposition === 'capture-failure')
+    if (
+      dualCopy &&
+      (retained.sha256 !== dualCopy.selected?.pin.sha256 ||
+        retained.bytes !== dualCopy.selected.pin.bytes)
+    )
+      return fail('DUAL_COPY_RECORD_INVALID', retained);
+    if (dualCopy?.record.status === 'capture-failure')
       return fail('DUAL_COPY_FAILURE', retained);
     if (retained.bytes > RELAY_LIMITS.responseBytes)
       return fail('RESPONSE_LIMIT', retained);
     original = await readFile(raw);
+    if (dualCopy && !original.equals(dualCopy.selected!.bytes!))
+      return fail('DUAL_COPY_RECORD_INVALID', retained);
   } catch (error) {
     return fail('RAW_READ_FAILED', {
       rawFile: basename(raw),
@@ -118,7 +131,7 @@ export async function prepareCapture(
   } catch {
     return fail('INVALID_UTF8', retained);
   }
-  const invalidOuterBlock = disposition === 'invalid-outer-block';
+  const invalidOuterBlock = dualCopy?.record.status === 'format-failure';
   const line = captureLine(response, invalidOuterBlock);
   if (line.length > RELAY_LIMITS.lineBytes) {
     return fail('CAPTURE_LINE_LIMIT', { ...retained, lineBytes: line.length });

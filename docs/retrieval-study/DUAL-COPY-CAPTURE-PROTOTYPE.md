@@ -23,3 +23,5 @@ Before any measured use, repeat the valid and malformed fixtures in the intended
 Verify inbound delivery separately in fresh sessions. Test native attachment and long paste for bootstrap and batch, record the actual delivery path, compare all three markers, and keep failures and retries as separate trials. Test the agreed route on the intended study inputs and settings before measured use.
 
 See the [operator steps and parser exceptions](RUNBOOK.md#proposed-dual-copy-capture) and the [freeze gate](REHEARSAL-AND-FREEZE.md#proposed-dual-copy-freeze-gate).
+
+After classification, send the capture directory to the proposal-enabled feeder for B/C. For A, place that directory in the operator plan as `captureDirectory`. Both paths verify the record and recompute the outcome from the retained copies. Keep the per-response directories and any feeder-staged copies with the attempt records.

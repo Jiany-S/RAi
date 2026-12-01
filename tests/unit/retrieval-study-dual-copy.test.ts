@@ -12,6 +12,7 @@ import { receipt } from '../../evals/retrieval-study/capture.js';
 import {
   captureDualCopy,
   DUAL_COPY_ROUTE,
+  verifyDualCopyCapture,
 } from '../../evals/retrieval-study/dual-copy-capture.js';
 
 const fence = '```';
@@ -317,4 +318,41 @@ describe('whole-message code-copy proposal', () => {
       Buffer.from(payload),
     );
   });
+});
+
+it('a capture verifier rejects byte changes, spoofed dispositions and an unrecorded second copy', async () => {
+  const args = await fixture(block(inner), inner);
+  await captureDualCopy(args);
+  const receiptPath = join(args.outDir, 'capture.json');
+  const initial = await readFile(receiptPath);
+  const verify = () => verifyDualCopyCapture(args.outDir, 'synthetic-decision');
+  expect((await verify()).record.status).toBe('accepted');
+  await expect(
+    verifyDualCopyCapture(args.outDir, 'other-decision'),
+  ).rejects.toThrow('DUAL_COPY_RECORD_INVALID');
+  await writeFile(join(args.outDir, 'code.reply'), '{}');
+  await expect(verify()).rejects.toThrow('DUAL_COPY_RECORD_INVALID');
+  await writeFile(join(args.outDir, 'code.reply'), inner);
+  const modified = JSON.parse(initial.toString());
+  await writeFile(
+    receiptPath,
+    JSON.stringify({
+      ...modified,
+      status: 'format-failure',
+      inputFile: 'whole.reply',
+      reason: 'INVALID_FENCE',
+      relayParse: 'other-json',
+    }),
+  );
+  await expect(verify()).rejects.toThrow('DUAL_COPY_RECORD_INVALID');
+
+  const bare = await fixture(inner, '');
+  await captureDualCopy({ ...bare, codePath: undefined });
+  expect((await verifyDualCopyCapture(bare.outDir)).record.status).toBe(
+    'format-failure',
+  );
+  await writeFile(join(bare.outDir, 'code.reply'), '');
+  await expect(verifyDualCopyCapture(bare.outDir)).rejects.toThrow(
+    'DUAL_COPY_RECORD_INVALID',
+  );
 });
