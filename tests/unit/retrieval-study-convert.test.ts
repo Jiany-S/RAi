@@ -323,6 +323,7 @@ test('the same BOM/CRLF multi-file review has identical proposed observations in
   assert.deepEqual(grounded.evidence[0], {
     sourceId: 'fixture-unit',
     grounded: true,
+    locatorGrounding: 'section-confirmed',
     locatorParts: [
       { kind: 'section', reported: 'Synthetic abstract', status: 'match' },
     ],

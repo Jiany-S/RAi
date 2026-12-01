@@ -101,9 +101,9 @@ function counts(family: Family, planned: Attempt['planned']) {
   return totals;
 }
 
-function quoteGroundsSuggestion(row: Located, label: Label) {
+function suggestionEvidence(row: Located, label: Label) {
   const allowed = [label.expectedSource, ...label.acceptableAlternatives];
-  return row.evidence.some(
+  return row.evidence.filter(
     (quote) =>
       quote.grounded &&
       quote.provenance?.work === 'match' &&
@@ -138,6 +138,12 @@ function contradictoryDisposition(row: Located) {
   return adverseSupport(row) && row.check.disposition !== 'problem';
 }
 
+function qualifiesForPrimaryVerification(row: Located) {
+  return (
+    row.citationBinding.status === 'bound' && !contradictoryDisposition(row)
+  );
+}
+
 const outcomeNames = [
   'correct',
   'detected',
@@ -152,6 +158,7 @@ type MatchTrack =
   | 'finding'
   | 'verification'
   | 'verification-alarm'
+  | 'adverse-signal'
   | 'identity-alarm'
   | 'citation-scope-pending'
   | 'contradictory-disposition'
@@ -176,7 +183,7 @@ function verificationOutcome(label: Label, row: Located | undefined): Outcome {
 function collectMatches(rows: Located[], slots: Slot[]) {
   const findingEdges: Edge[] = [];
   const verificationEdges: Edge[] = [];
-  const verificationAlarmEdges: Edge[] = [];
+  const adverseSignalEdges: Edge[] = [];
   const identityEdges: Edge[] = [];
   const diagnostic: Edge[] = [];
   const gapOnlyEdges: Edge[] = [];
@@ -211,11 +218,11 @@ function collectMatches(rows: Located[], slots: Slot[]) {
       );
       if (rule.track === 'control' && keyed) {
         if (adverseSupport(row))
-          verificationAlarmEdges.push({
+          adverseSignalEdges.push({
             row,
             slot,
             overlap,
-            track: 'verification-alarm',
+            track: 'adverse-signal',
           });
         if (row.citationVerdict === 'wrong-work')
           identityEdges.push({ row, slot, overlap, track: 'identity-alarm' });
@@ -230,7 +237,7 @@ function collectMatches(rows: Located[], slots: Slot[]) {
         continue;
       }
       if (!keyed) continue;
-      if (rule.track === 'support' && contradictoryDisposition(row)) {
+      if (rule.track === 'support' && !qualifiesForPrimaryVerification(row)) {
         diagnostic.push({
           row,
           slot,
@@ -257,13 +264,20 @@ function collectMatches(rows: Located[], slots: Slot[]) {
   const findings = assign(findingEdges);
   const verifications = assign(verificationEdges);
   // Qualifying alarms are per control. Overlap selects the trace among alarms.
-  const verificationAlarms = assign(verificationAlarmEdges, false);
+  const adverseSignals = assign(adverseSignalEdges, false);
+  const verificationAlarms = assign(
+    adverseSignalEdges
+      .filter(({ row }) => qualifiesForPrimaryVerification(row))
+      .map((edge) => ({ ...edge, track: 'verification-alarm' })),
+    false,
+  );
   const identities = assign(identityEdges, false);
   const used = new Set(
     [
       ...findings.values(),
       ...verifications.values(),
       ...verificationAlarms.values(),
+      ...adverseSignals.values(),
       ...identities.values(),
     ].map((edge) => edge.row.index),
   );
@@ -273,7 +287,7 @@ function collectMatches(rows: Located[], slots: Slot[]) {
         !used.has(edge.row.index) &&
         !findings.has(edge.slot) &&
         !verifications.has(edge.slot) &&
-        !verificationAlarms.has(edge.slot) &&
+        !adverseSignals.has(edge.slot) &&
         !identities.has(edge.slot),
     ),
   );
@@ -288,6 +302,7 @@ function collectMatches(rows: Located[], slots: Slot[]) {
     findings,
     verifications,
     verificationAlarms,
+    adverseSignals,
     identities,
     diagnostics,
     gapOnly,
@@ -306,6 +321,7 @@ function inspectTarget(
   findingEdge: Edge | undefined,
   verificationEdge: Edge | undefined,
   verificationAlarmEdge: Edge | undefined,
+  adverseSignalEdge: Edge | undefined,
   identityEdge: Edge | undefined,
   diagnostic: Edge | undefined,
   gapOnlyEdge: Edge | undefined,
@@ -328,13 +344,22 @@ function inspectTarget(
     rule.findings.includes(finding.gapKind);
   const findingAlarm = track === 'control' && !!finding;
   const verificationAlarm = !!verificationAlarmEdge;
+  const adverseSignal = !!adverseSignalEdge;
   const falseAlarm = findingAlarm || verificationAlarm;
-  const quoteGroundedSuggestion =
+  const grounded =
     track === 'gap' &&
-    !!finding &&
-    !!finding.check.proposedFix?.trim() &&
-    finding.check.support === 'supported' &&
-    quoteGroundsSuggestion(finding, label);
+    finding &&
+    finding.check.proposedFix?.trim() &&
+    finding.check.support === 'supported'
+      ? suggestionEvidence(finding, label)
+      : [];
+  const quoteGroundedSuggestion = grounded.length > 0;
+  const pageLevelQuoteGroundedSuggestion = grounded.some(
+    ({ locatorGrounding }) => locatorGrounding === 'page-level',
+  );
+  const sectionConfirmedQuoteGroundedSuggestion = grounded.some(
+    ({ locatorGrounding }) => locatorGrounding === 'section-confirmed',
+  );
   const quoteGroundedSupportDetection =
     track === 'support' &&
     detected &&
@@ -343,16 +368,15 @@ function inspectTarget(
   const gapOnlySupportFlag = !!gapOnlyEdge;
   const unresolved =
     !detected &&
-    !falseAlarm &&
+    !findingAlarm &&
+    !adverseSignal &&
     !scopePending &&
     !!record &&
     (record.check.disposition === 'unresolved' ||
       record.check.support === 'not-enough-evidence' ||
       record.check.support === 'not-assessed');
   const findingMatch = matchTrace(findingEdge);
-  const verificationMatch = matchTrace(
-    verificationEdge ?? verificationAlarmEdge,
-  );
+  const verificationMatch = matchTrace(verificationEdge ?? adverseSignalEdge);
   return {
     id: slot.id,
     kind,
@@ -363,8 +387,11 @@ function inspectTarget(
     falseAlarm,
     findingAlarm,
     verificationAlarm,
+    adverseSignal,
     identityAlarm: !!identityEdge,
     quoteGroundedSuggestion,
+    pageLevelQuoteGroundedSuggestion,
+    sectionConfirmedQuoteGroundedSuggestion,
     quoteGroundedSupportDetection,
     scopePending,
     gapOnlySupportFlag,
@@ -372,10 +399,13 @@ function inspectTarget(
     findingMatch,
     verificationMatch,
     verificationBindingStatus:
-      (record ?? verificationAlarmEdge?.row)?.citationBinding.status ?? null,
+      (record ?? adverseSignalEdge?.row)?.citationBinding.status ?? null,
     verificationAlarmMatch: matchTrace(verificationAlarmEdge),
     verificationAlarmBindingStatus:
       verificationAlarmEdge?.row.citationBinding.status ?? null,
+    adverseSignalMatch: matchTrace(adverseSignalEdge),
+    adverseSignalBindingStatus:
+      adverseSignalEdge?.row.citationBinding.status ?? null,
     identityMatch: matchTrace(identityEdge),
     identityBindingStatus: identityEdge?.row.citationBinding.status ?? null,
     diagnosticMatch: matchTrace(diagnostic ?? gapOnlyEdge),
@@ -395,7 +425,7 @@ function inspectTarget(
     unchecked:
       !finding &&
       !record &&
-      !verificationAlarm &&
+      !adverseSignal &&
       !identityEdge &&
       !diagnostic &&
       !gapOnlyEdge,
@@ -430,6 +460,7 @@ function scoreView(
     findings,
     verifications,
     verificationAlarms,
+    adverseSignals,
     identities,
     diagnostics,
     gapOnly,
@@ -441,6 +472,7 @@ function scoreView(
       findings.get(slot),
       verifications.get(slot),
       verificationAlarms.get(slot),
+      adverseSignals.get(slot),
       identities.get(slot),
       diagnostics.get(slot),
       gapOnly.get(slot),
@@ -497,10 +529,18 @@ function scoreView(
       verificationFalseAlarms: targets.filter(
         (target) => target.verificationAlarm,
       ).length,
+      adverseSignalControls: targets.filter((target) => target.adverseSignal)
+        .length,
       identityFalseAlarms: targets.filter((target) => target.identityAlarm)
         .length,
       quoteGroundedSuggestions: targets.filter(
         (target) => target.quoteGroundedSuggestion,
+      ).length,
+      pageLevelQuoteGroundedSuggestions: targets.filter(
+        (target) => target.pageLevelQuoteGroundedSuggestion,
+      ).length,
+      sectionConfirmedQuoteGroundedSuggestions: targets.filter(
+        (target) => target.sectionConfirmedQuoteGroundedSuggestion,
       ).length,
       exactQuoteMatches: evidence.filter((quote) => quote.grounded).length,
       reportedQuotes: evidence.length,
@@ -617,7 +657,11 @@ function evaluate(report: ObservationReport, rawPlan: unknown) {
     rules: 'proposed-rules' as const,
     citationScopeRule: 'undecided' as const,
     semanticClaimSupport: 'pending' as const,
-    contradictoryControlAlarmRule: 'open-question' as const,
+    controlAlarmRule: {
+      status: 'proposed' as const,
+      primary: 'coherent-fully-bound' as const,
+      broader: 'matched-adverse-signal' as const,
+    },
     overlap: {
       standard: SPAN_OVERLAP_THRESHOLD,
       containment: SPAN_CONTAINMENT_MIN_OVERLAP,
