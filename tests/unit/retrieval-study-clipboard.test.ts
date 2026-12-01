@@ -155,6 +155,8 @@ shellTest(
       'node --import tsx evals/retrieval-study/operate.ts --capture-approval=x',
       'send "C:\\scratch\\capture"',
       'stop',
+      'Stop\r\n',
+      'send "C:\\scratch\\capture"\n',
       'code',
       'whole',
       'submit',
@@ -230,3 +232,30 @@ shellTest(
     await assert.rejects(stat(join(c.output, 'capture')), { code: 'ENOENT' });
   },
 );
+
+shellTest.each([
+  [
+    'a whole copy with a Send line',
+    framed('First line.\r\nSend the next item.'),
+    '',
+  ],
+  ['a whole copy ending in Stop', 'The explanation follows.\nStop', ''],
+  [
+    'a no-code reply with a Send line',
+    'First line.\rSend the next item.',
+    "-NoCodeBlock -ExpectedText 'Previously selected marker'",
+  ],
+])('saves %s exactly as a candidate', async (_name, whole, options) => {
+  const { output, run } = await harness();
+  const result = await run(
+    options ? [whole] : ['Copy of the block.', whole],
+    ['submit'],
+    options,
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /REJECT/);
+  assert.deepEqual(
+    await readFile(join(output, 'whole.clipboard.reply')),
+    Buffer.from(whole),
+  );
+});

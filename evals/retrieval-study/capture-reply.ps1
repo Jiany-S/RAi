@@ -30,14 +30,13 @@ New-Item -ItemType Directory -Path $directory | Out-Null
 
 function Test-OperatorText([string]$Text) {
     $trimmed = $Text.Trim()
-    if ($trimmed -match '(?m)^[ \t]*(?:send(?:[ \t]|$)|(?:stop|code|whole|submit|abort)[ \t]*\r?$|CAPTURE_DIRECTORY(?:[ \t]|$)|node(?:\.exe)?[ \t]+--import[ \t]+tsx\b)' -or
-        $trimmed -match '(?m)^[ \t]*(?:[&.][ \t]*)?["'']?(?:[^"''\r\n]+[/\\])?(?:capture-reply|save-clipboard)\.ps1(?:["'' \t]|$)' -or
-        $trimmed -match '(?m)^[ \t]*\$kit[ \t]*=[ \t]*["'']?evals[/\\]retrieval-study\b' -or
+    if ($trimmed -match '^(?:send(?:[ \t]|$)|(?:stop|code|whole|submit|abort)$|CAPTURE_DIRECTORY(?:[ \t]|$)|node(?:\.exe)?[ \t]+--import[ \t]+tsx\b)' -or
+        $trimmed -match '^(?:[&.][ \t]*)?["'']?(?:[^"''\r\n]+[/\\])?(?:capture-reply|save-clipboard)\.ps1(?:["'' \t]|$)' -or
+        $trimmed -match '^\$kit[ \t]*=[ \t]*["'']?evals[/\\]retrieval-study\b' -or
         $trimmed -match '^(?:NEW_RESPONSE_DIRECTORY|FROZEN_APPROVAL\.json|--capture-approval=.+)$') {
         return $true
     }
 
-    if ($trimmed -match '[\r\n]') { return $false }
     $path = $trimmed.Trim([char[]]@('"', "'"))
     return (
         $path -match '^(?:[a-z]:[\\/]|\\\\|/|\.{1,2}[\\/])' -or
@@ -55,10 +54,12 @@ function Save-Candidate([string]$Phase, [int]$Number) {
         $candidate = [string](& $ReadClipboard)
         if (-not [string]::Equals($candidate, $seen, [StringComparison]::Ordinal)) {
             $seen = $candidate
-            if (-not [string]::IsNullOrWhiteSpace($candidate)) {
-                if (Test-OperatorText $candidate) {
+            # A single trailing line ending terminates a line. Save the original bytes.
+            $singleLine = ($candidate -replace '(?:\r\n|\r|\n)\z', '') -notmatch '[\r\n]'
+            if (-not $singleLine -or -not [string]::IsNullOrWhiteSpace($candidate)) {
+                if ($singleLine -and (Test-OperatorText $candidate)) {
                     Write-Host 'REJECT OPERATOR_TEXT'
-                } elseif ($NoCodeBlock -and -not $candidate.Contains($ExpectedText)) {
+                } elseif ($singleLine -and $NoCodeBlock -and -not $candidate.Contains($ExpectedText)) {
                     Write-Host 'REJECT NO_CODE_MARKER_MISMATCH'
                 } else {
                     $stem = if ($Number -eq 1) { $Phase } else { '{0}-{1:00}' -f $Phase, $Number }
