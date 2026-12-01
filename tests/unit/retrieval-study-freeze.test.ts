@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { convertDiagnostic } from '../../evals/retrieval-study/convert.js';
 import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
-import { mkdir, mkdtemp, readFile, rename, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { beforeAll, test } from 'vitest';
 import * as scoring from '../../evals/retrieval-study/score.js';
@@ -645,4 +652,79 @@ test('measured refuses dirty tree, undecided routes, unagreed scoring, and missi
     ),
     /MEASURED_PACKETS_MISSING_OR_MISMATCHED/,
   );
+});
+
+test('measured dual-copy freeze requires and pins a separate approval naming the exact route', async () => {
+  const route = 'whole-message-code-copy-exact';
+  const measured = {
+    ...recipe,
+    mode: 'measured',
+    settings: {
+      model: 'visible-label',
+      visibleMode: 'visible-mode',
+      reasoningEffort: 'Medium',
+      temporaryChat: true,
+      personalization: 'off',
+      web: 'off',
+      research: 'off',
+    },
+    routes: { ...recipe.routes, capture: route, delivery: 'attach' },
+    scoring: { status: 'agreed', agreement: 'agreement.txt' },
+  };
+  for (const captureApproval of [undefined, 'missing.json', 'capture.txt']) {
+    await assert.rejects(
+      materialize(
+        { ...measured, routes: { ...measured.routes, captureApproval } },
+        root,
+        environment,
+      ),
+      /MEASURED_CAPTURE_APPROVAL_REQUIRED_OR_MISMATCHED/,
+    );
+  }
+  const path = 'synthetic-capture-gate.json';
+  await create('absent/evaluator.json', 'Synthetic packet.\r\n');
+  try {
+    const wrongRoute = JSON.stringify({
+      route: 'native-exact',
+      approved: true,
+      record: 'fixture',
+    });
+    await create(path, wrongRoute);
+    const withApproval = {
+      ...measured,
+      routes: { ...measured.routes, captureApproval: path },
+    };
+    await assert.rejects(
+      materialize(withApproval, root, environment),
+      /MEASURED_CAPTURE_APPROVAL_REQUIRED_OR_MISMATCHED/,
+    );
+    const bytes = JSON.stringify({ route, approved: true, record: 'fixture' });
+    await writeFile(join(root, path), bytes);
+    const directory = join(root, 'synthetic-capture-freeze');
+    const manifest = await buildFreeze(
+      withApproval,
+      directory,
+      root,
+      environment,
+    );
+    assert.deepEqual(
+      manifest.evidence.find((entry) => entry.path === path),
+      {
+        path,
+        ...receipt(Buffer.from(bytes)),
+      },
+    );
+    await verifyFreeze(directory, root, environment);
+    await writeFile(join(root, path), bytes + '\n');
+    await assert.rejects(
+      verifyFreeze(directory, root, environment),
+      /FROZEN_INPUT_DRIFT/,
+    );
+  } finally {
+    await rename(
+      join(root, 'absent/evaluator.json'),
+      join(root, 'evaluator-retained.json'),
+    );
+    await unlink(join(root, path));
+  }
 });

@@ -39,3 +39,9 @@ The checker uses the canonical target-status manifest by default and prints one 
 ## Runtime comparison
 
 This rehearsal used Node `v24.22.2`, Python `3.14.3` and pypdf `6.15.0`. The selection manifest records `v24.21.0`, `3.13.5` and `6.1.3`. Node executes the relay, parser, capture and scoring code during a measured run, so pin the measured runtime even when its catalog and action hashes agree. Python and pypdf can affect packet extraction and preparation when inputs are regenerated. They do not extract or rewrite bytes during review of already frozen packets. The freeze records their versions without re-extracting any document.
+
+## Proposed dual-copy freeze gate
+
+**Proposed and unagreed.** A measured recipe using `routes.capture: "whole-message-code-copy-exact"` must name a repository-relative `routes.captureApproval` JSON file. It must have the exact route, `approved: true`, and a `record` decision identifier. Supply capture preflight evidence in `routes.captureEvidence` and delivery evidence in `routes.deliveryEvidence`. The builder and verifier validate the route approval and hash its exact bytes. The same approval file is required by the dual-copy command. Keep the first-copy artifacts and the route outcome receipt for each response, and include retained receipt and reply paths in the conversion freeze's `replies` inventory.
+
+The team still needs to agree on the route, comparison and failure rules, exact save actions, and evidence required to clear preflight. The normal synthetic rehearsal uses its existing synthetic capture path. Focused local tests use synthetic inputs to exercise the proposed route and approval gate. Measured acceptance depends on the actual-session checks in the [capture proposal](DUAL-COPY-CAPTURE-PROTOTYPE.md).

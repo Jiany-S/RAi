@@ -28,6 +28,9 @@ const ordinary = z.strictObject({
   ...slotBase,
   arm: z.literal('A'),
   reply: path,
+  captureDisposition: z
+    .enum(['invalid-outer-block', 'capture-failure'])
+    .optional(),
 });
 const tool = z.strictObject({
   ...slotBase,
@@ -223,9 +226,28 @@ async function deriveReport(
     let integrityReasons: string[] = [];
     if (slot.arm === 'A') {
       const bytes = await optionalBytes(resolve(base, slot.reply));
+      locked = slot.captureDisposition === 'capture-failure';
+      if (locked) {
+        terminal.reason = 'capture-failure';
+        terminal.code = 'DUAL_COPY_FAILURE';
+      }
       if (bytes) {
         present = true;
-        responses = [response('ordinary-file', null, slot.reply, bytes)];
+        const captureError = locked
+          ? 'DUAL_COPY_FAILURE'
+          : slot.captureDisposition === 'invalid-outer-block'
+            ? 'INVALID_OUTER_BLOCK'
+            : undefined;
+        responses = [
+          response(
+            'ordinary-file',
+            null,
+            slot.reply,
+            bytes,
+            false,
+            captureError,
+          ),
+        ];
       }
     } else {
       const collected = await collectRelay(

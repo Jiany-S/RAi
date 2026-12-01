@@ -195,21 +195,27 @@ async function main() {
         command = undefined;
         continue;
       }
-      const line = event.item.value;
+      const send = /^(send|send-invalid|capture-failure) (.+)$/u.exec(
+        event.item.value,
+      );
       if (failure) {
         console.log('ATTEMPT_LOCKED', failure.code, '(only stop accepted)');
       } else if (!ready || sendClosed || capture) {
         console.log('WAIT_FOR_RELAY');
-      } else if (line.startsWith('send ') && line.slice(5).trim()) {
-        const path = line
-          .slice(5)
-          .trim()
-          .replace(/^"([^"]+)"$/, '$1');
+      } else if (send?.[2]?.trim()) {
+        const path = send[2].trim().replace(/^"([^"]+)"$/, '$1');
+        const disposition =
+          send[1] === 'send-invalid'
+            ? 'invalid-outer-block'
+            : send[1] === 'capture-failure'
+              ? 'capture-failure'
+              : undefined;
         const prepared = await prepareCapture(
           resolve(path),
           directory,
           ++captureNumber,
           turn,
+          disposition,
         );
         if (prepared.ok) {
           capture = prepared;
@@ -226,7 +232,9 @@ async function main() {
           await lockAttempt(prepared.captureNumber, prepared.code, true);
         }
       } else {
-        console.log('Use send <saved-reply-path> or stop');
+        console.log(
+          'Use send, send-invalid, capture-failure <saved-reply-path>, or stop',
+        );
       }
       command = nextCommand();
     }

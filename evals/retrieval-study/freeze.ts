@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { decode, receipt } from './capture.js';
+import { DUAL_COPY_ROUTE, readDualCopyApproval } from './dual-copy-capture.js';
 import { bindScoringInputs } from './freeze-binding.js';
 import {
   checkPackets,
@@ -190,6 +191,18 @@ export async function materialize(
 ) {
   const recipe = recipeSchema.parse(rawRecipe);
   validateOrder(recipe);
+  const { capture, captureApproval } = recipe.routes;
+  let captureApprovalPin;
+  if (recipe.mode === 'measured' && capture === DUAL_COPY_ROUTE) {
+    const approval = captureApproval
+      ? await safeFile(root, captureApproval)
+          .then(readDualCopyApproval)
+          .catch(() => undefined)
+      : undefined;
+    if (!approval || !captureApproval)
+      throw new Error('MEASURED_CAPTURE_APPROVAL_REQUIRED_OR_MISMATCHED');
+    captureApprovalPin = { path: captureApproval, ...receipt(approval.bytes) };
+  }
   const packets = await measuredPackets(recipe, root, environment);
   const selectionRuntime = z
     .object({
@@ -363,9 +376,12 @@ export async function materialize(
         approval,
         approvedMatches,
       },
-      evidence: await Promise.all(
-        evidencePaths.map((path) => pinExact(root, path)),
-      ),
+      evidence: [
+        ...(await Promise.all(
+          evidencePaths.map((path) => pinExact(root, path)),
+        )),
+        ...(captureApprovalPin ? [captureApprovalPin] : []),
+      ],
       replies: await Promise.all(
         recipe.replies.map((path) => pinExact(root, path)),
       ),

@@ -816,3 +816,57 @@ test('plan bytes and revision are verified before conversion', async () => {
     /PLAN_DRAFT_REVISION_MISMATCH/,
   );
 });
+
+test('conversion counts route-invalid first replies without scoring them as valid JSON', async (t) => {
+  const { folder, plan, open, outputId } = await setup();
+  const reply = join(folder, 'bare-final.reply');
+  const bytes = JSON.stringify(review);
+  await writeFile(reply, bytes);
+  const failed = join(folder, 'capture-failed.reply');
+  await writeFile(failed, bytes);
+  const b = await open(t, 'B1', 'B');
+  const c = await open(t, 'C1', 'C');
+  for (const item of [b, c]) {
+    const frame = await item.relay.submitLine(
+      JSON.stringify({ response: bytes, invalidOuterBlock: true }),
+    );
+    assert.equal(frame.kind, 'relay-error');
+    assert.equal(frame.code, 'INVALID_RESPONSE_JSON');
+    assert.equal(
+      (await item.relay.submit({ response: valid })).kind,
+      'final-retained',
+    );
+  }
+  const { directory, report } = await convert(
+    await plan([
+      {
+        id: 'A1',
+        arm: 'A',
+        draftId: 'sample',
+        reply,
+        captureDisposition: 'invalid-outer-block',
+      },
+      b.slot,
+      c.slot,
+      {
+        id: 'A2',
+        arm: 'A',
+        draftId: 'sample',
+        reply: failed,
+        captureDisposition: 'capture-failure',
+      },
+    ]),
+    outputId('dual-copy'),
+  );
+  for (const attempt of report.attempts) {
+    assert.equal(attempt.firstFinal?.observations.status, 'invalid');
+    assert.deepEqual(
+      await readFile(join(directory, attempt.firstFinal!.capture.path)),
+      Buffer.from(bytes),
+    );
+  }
+  assert.deepEqual(
+    report.attempts.map((row) => row.status),
+    ['invalid', 'final-disagreement', 'final-disagreement', 'locked'],
+  );
+});

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { DUAL_COPY_ROUTE } from './dual-copy-capture.js';
 import { digest, name, safePath } from './study-pins.js';
 
 export const limits = {
@@ -53,6 +54,8 @@ export const protocolPaths = {
 };
 export const rulePaths = [
   'docs/retrieval-study/RUNBOOK.md',
+  'docs/retrieval-study/DUAL-COPY-CAPTURE-PROTOTYPE.md',
+  'docs/retrieval-study/REHEARSAL-AND-FREEZE.md',
   'docs/retrieval-study/REAL-SESSION-CHECK.md',
   'docs/retrieval-study/PROPOSED-CLIPBOARD-AMENDMENT.md',
   'docs/retrieval-study/OBSERVATIONS.md',
@@ -77,9 +80,11 @@ export const recipeSchema = z.strictObject({
       'native-exact',
       'clipboard-exact',
       'clipboard-crlf-approved',
+      DUAL_COPY_ROUTE,
     ]),
     delivery: z.enum(['undecided', 'paste', 'attach']),
     captureEvidence: safePath.optional(),
+    captureApproval: safePath.optional(),
     deliveryEvidence: safePath.optional(),
   }),
   scoring: z.strictObject({

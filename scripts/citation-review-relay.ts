@@ -694,16 +694,26 @@ export async function createRelay(options: RelayOptions) {
           return error('INVALID_CAPTURE');
         }
         const checked = z
-          .strictObject({ response: z.string().refine(scalar) })
+          .strictObject({
+            response: z.string().refine(scalar),
+            invalidOuterBlock: z.literal(true).optional(),
+          })
           .safeParse(envelope);
         if (!checked.success) return error('INVALID_CAPTURE');
         const response = checked.data.response;
         if (Buffer.byteLength(response) > RELAY_LIMITS.responseBytes)
           return error('RESPONSE_LIMIT');
         const literal = await save(prefix + '-response.txt', response);
-        await record('response-captured', { turn, capture, literal });
+        const { invalidOuterBlock } = checked.data;
+        await record('response-captured', {
+          turn,
+          capture,
+          literal,
+          ...(invalidOuterBlock ? { invalidOuterBlock } : {}),
+        });
         // An admitted capture is retained literally even if its write is
         // interrupted. Retention does not authorize accepting a late final.
+        if (invalidOuterBlock) return error('INVALID_RESPONSE_JSON');
         const payload = parseRelayResponse(response);
         if (
           payload &&

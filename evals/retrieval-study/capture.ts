@@ -15,7 +15,7 @@ export function receipt(bytes: Buffer) {
   };
 }
 
-async function fileReceipt(path: string) {
+export async function fileReceipt(path: string) {
   const digest = createHash('sha256');
   let bytes = 0;
   for await (const chunk of createReadStream(path)) {
@@ -46,6 +46,15 @@ export function parseOutcome(response: string) {
   }
 }
 
+export function captureLine(response: string, invalidOuterBlock = false) {
+  return Buffer.from(
+    JSON.stringify(
+      invalidOuterBlock ? { response, invalidOuterBlock } : { response },
+    ),
+    'utf8',
+  );
+}
+
 export function ordinal(n: number) {
   return String(n).padStart(2, '0');
 }
@@ -59,6 +68,7 @@ export async function prepareCapture(
   directory: string,
   captureNumber: number,
   turn: number,
+  disposition?: 'invalid-outer-block' | 'capture-failure',
 ) {
   const stem = 'capture-' + ordinal(captureNumber);
   const raw = join(directory, stem + '.reply');
@@ -91,6 +101,8 @@ export async function prepareCapture(
   let original: Buffer;
   try {
     retained = { rawFile: basename(raw), ...(await fileReceipt(raw)) };
+    if (disposition === 'capture-failure')
+      return fail('DUAL_COPY_FAILURE', retained);
     if (retained.bytes > RELAY_LIMITS.responseBytes)
       return fail('RESPONSE_LIMIT', retained);
     original = await readFile(raw);
@@ -106,7 +118,8 @@ export async function prepareCapture(
   } catch {
     return fail('INVALID_UTF8', retained);
   }
-  const line = Buffer.from(JSON.stringify({ response }), 'utf8');
+  const invalidOuterBlock = disposition === 'invalid-outer-block';
+  const line = captureLine(response, invalidOuterBlock);
   if (line.length > RELAY_LIMITS.lineBytes) {
     return fail('CAPTURE_LINE_LIMIT', { ...retained, lineBytes: line.length });
   }
@@ -116,6 +129,7 @@ export async function prepareCapture(
     ...retained,
     envelope: receipt(line),
     parse: parseOutcome(response),
+    ...(invalidOuterBlock ? { invalidOuterBlock } : {}),
   });
   return { ok: true as const, captureNumber, turn, line, original };
 }

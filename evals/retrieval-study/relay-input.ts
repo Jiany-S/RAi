@@ -47,8 +47,12 @@ export function response(
   original: string,
   bytes: Buffer,
   declaredFinal = false,
+  captureError?: 'INVALID_OUTER_BLOCK' | 'DUAL_COPY_FAILURE',
 ): Response {
-  const inspected = inspectReply(bytes);
+  const parsed = inspectReply(bytes);
+  const inspected = captureError
+    ? { ...parsed, raw: null, error: captureError }
+    : parsed;
   const kind = object(inspected.raw)?.kind;
   const intent =
     channel === 'ordinary-file' || declaredFinal || inspected.finalIntent
@@ -147,7 +151,14 @@ export async function collectRelay(
         integrityFailure('LOCKED_CAPTURE_RECEIPT_MISMATCH');
       if (lock.nothingSent === true) {
         responses.push(
-          response('unsent-lock', null, file, bytes, lockedCaptureFinal),
+          response(
+            'unsent-lock',
+            null,
+            file,
+            bytes,
+            lockedCaptureFinal,
+            lock.code === 'DUAL_COPY_FAILURE' ? 'DUAL_COPY_FAILURE' : undefined,
+          ),
         );
       } else {
         const turn = typeof lock.turn === 'number' ? lock.turn : null;
@@ -205,6 +216,18 @@ export async function collectRelay(
     const event = literalEvents.find(({ value }) => value.turn === item.turn);
     if (!event || !verifyReceipt(event.value.literal, item.bytes)) {
       integrityFailure('RELAY_RESPONSE_RECEIPT_MISMATCH:turn-' + item.turn);
+    } else if (event.value.invalidOuterBlock === true) {
+      Object.assign(
+        item,
+        response(
+          item.channel,
+          item.turn,
+          item.original,
+          item.bytes,
+          item.turn !== null && declaredTurns.includes(item.turn),
+          'INVALID_OUTER_BLOCK',
+        ),
+      );
     }
   }
   for (const event of literalEvents) {

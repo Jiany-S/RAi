@@ -343,3 +343,58 @@ test('real-session verifier distinguishes identity, line endings and content for
   assert.equal(result.exports[1]?.result, 'FAIL');
   assert.equal(result.betweenRoutes, 'content-difference');
 });
+
+test(
+  'the feeder counts a parser-acceptable nonconforming whole copy without accepting or dispatching it',
+  { timeout: 30000 },
+  async (t) => {
+    const { path, child, expectLine, send, expectExit } = await start(
+      t,
+      'dual-copy-invalid',
+    );
+    const final = join(path, 'bare-final.reply');
+    const bytes = Buffer.from('{"kind":"final-review"}\r\n');
+    await writeFile(final, bytes);
+    child.stdin.write('send-invalid "' + final + '"\n');
+    await expectLine(
+      /^FRAME frame-02\.json relay-error INVALID_RESPONSE_JSON$/,
+    );
+    await expectLine(/^VERIFIED 01/);
+    assert.deepEqual(
+      await readFile(join(path, 'relay', 'turn-01-response.txt')),
+      bytes,
+    );
+    const frame = await readJson(join(path, 'frame-02.json'));
+    assert.equal(frame.counts.turns, 1);
+    assert.equal(frame.counts.dispatched, 2);
+    send(fixture('valid.reply'));
+    await expectExit(0);
+  },
+);
+
+test(
+  'the feeder records a dual-copy failure with no relay turn',
+  { timeout: 30000 },
+  async (t) => {
+    const { path, child, expectLine, expectExit } = await start(
+      t,
+      'dual-copy-failure',
+    );
+    const whole = join(path, 'mismatched.reply');
+    const bytes = Buffer.from('{"kind":"final-review"}');
+    await writeFile(whole, bytes);
+    child.stdin.write('capture-failure "' + whole + '"\n');
+    await expectLine(/^CAPTURE_FAILURE 01 DUAL_COPY_FAILURE /);
+    assert.deepEqual(await readFile(join(path, 'capture-01.reply')), bytes);
+    assert.equal(
+      (await readJson(join(path, 'attempt-lock.json'))).nothingSent,
+      true,
+    );
+    child.stdin.write('stop\n');
+    await expectExit(1);
+    assert.equal(
+      (await readJson(join(path, 'relay', 'summary.json'))).counts.turns,
+      0,
+    );
+  },
+);
