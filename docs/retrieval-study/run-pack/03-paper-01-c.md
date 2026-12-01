@@ -2,6 +2,12 @@
 
 Slot 03 in the full schedule. Reviewer folder `paper-01`. Use the exact attempt ID in the selected freeze.
 
+> **Before you start**
+>
+> - Close old terminals and clipboard watchers.
+> - Open two fresh terminals in the worktree root. Use one for capture and the other for the B/C feeder.
+> - For each reply, run the capture command first. Use `send` only after `CAPTURE_DIRECTORY` prints.
+
 ## Set up
 
 - Open a fresh incognito window using a paid account. Start a new Temporary chat. Select GPT-6.2 with Medium reasoning effort. Turn memory, web search and research off. Record the visible settings.
