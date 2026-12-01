@@ -39,7 +39,7 @@ Review locks project, draft, then proof; binds actor/project/draft/version/conte
 and atomically consumes a single-use proof. Edits, reissuance and profile updates invalidate old
 proofs. Only the separate authenticated operator CLI issues proofs after exact-content display
 and an explicit choice. Agent credentials cannot establish human intent.
-See [review boundaries](workflow-review.md), [contracts](api-contracts.md) and [architecture](architecture.md).
+See [review boundaries](workflow-review.md), [contracts](../../api-contracts.md) and [architecture](architecture.md).
 
 ## Review and reproducibility
 

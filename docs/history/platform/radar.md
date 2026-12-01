@@ -117,5 +117,5 @@ Strategies can then be compared on the same dataset manifest and metrics (`preci
 - Short, generic keywords match many unrelated papers; the baseline does not weigh term rarity.
 - The offline provider returns fixture papers regardless of the query.
 - The only evaluation is `pnpm eval:radar` over ten invented works with author-written labels
-  ([dataset manifest](../evals/datasets/paper-relevance/manifest.json)). It checks ranking and metric
+  ([dataset manifest](../../../evals/datasets/paper-relevance/manifest.json)). It checks ranking and metric
   code, not research quality. No held-out set exists, and no performance claim should be made from it.

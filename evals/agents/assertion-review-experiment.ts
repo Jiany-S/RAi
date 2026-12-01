@@ -398,8 +398,8 @@ export async function runAssertionReviewExperiment(options: {
   let knownUsd = 0;
   let finalReview: z.infer<typeof assertionExperimentReview> | null = null;
   const transcript: unknown[] = [];
-  const save = (kind: string, value: unknown) =>
-    options.recorder.append({ kind, step: modelSteps, value });
+  const save = (kind: string, value: unknown, step = modelSteps) =>
+    options.recorder.append({ kind, step, value });
   const finish = async (reason: Stop) => {
     let workflowReport:
       | { status: 'recorded' | 'failed'; matchesProtocol: boolean | null }
@@ -417,6 +417,7 @@ export async function runAssertionReviewExperiment(options: {
         if (!matchesReview(options.workflow.summary())) {
           reason = 'stale-revision';
           finalReview = null;
+          workflowReport.matchesProtocol = false;
         }
       } catch {
         workflowReport = { status: 'failed', matchesProtocol: null };
@@ -440,6 +441,14 @@ export async function runAssertionReviewExperiment(options: {
       researcherAcceptance: 'not-established',
     };
     await save('outcome', result);
+    // Recorder writes yield too. Preserve the first saved outcome and append an
+    // explicit invalidation rather than publishing it as a current review.
+    if (options.workflow && !matchesReview(options.workflow.summary())) {
+      result.reason = 'stale-revision';
+      result.finalReview = null;
+      if (result.workflowReport) result.workflowReport.matchesProtocol = false;
+      await save('outcome-invalidated', result);
+    }
     return result;
   };
   await save('protocol', {
@@ -485,15 +494,23 @@ export async function runAssertionReviewExperiment(options: {
         protocol.limits.maxContextBytes
       )
         return await finish('context-limit');
-      modelSteps++;
-      await save('model-dispatch', request);
+      await save('model-dispatch', request, modelSteps + 1);
+      if (options.workflow && !matchesReview(options.workflow.summary()))
+        return await finish('stale-revision');
       let raw: unknown;
+      let modelStarted = false;
       try {
-        raw = await untilStopped(signal, () =>
-          options.model.complete({ ...request, signal }),
-        );
+        raw = await untilStopped(signal, () => {
+          if (options.workflow && !matchesReview(options.workflow.summary()))
+            throw new Error('ASSERTION_EXPERIMENT_STALE');
+          modelStarted = true;
+          modelSteps++;
+          return options.model.complete({ ...request, signal });
+        });
       } catch {
-        unknownCostCalls++;
+        if (modelStarted) unknownCostCalls++;
+        if (options.workflow && !matchesReview(options.workflow.summary()))
+          return await finish('stale-revision');
         await save('model-failure', {
           code: signal.aborted ? 'MODEL_INTERRUPTED' : 'MODEL_ADAPTER_FAILED',
           actualUsd: null,
@@ -586,21 +603,27 @@ export async function runAssertionReviewExperiment(options: {
           return await stopBatch('forbidden-tool');
         if (toolCalls >= protocol.limits.maxToolCalls)
           return await stopBatch('tool-limit');
-        toolCalls++;
-        attemptedCalls++;
         await save(
           'tool-dispatch',
           isBatch ? { ...call, batch: { index, total: calls.length } } : call,
         );
+        if (options.workflow && !matchesReview(options.workflow.summary()))
+          return await stopBatch('stale-revision');
         let toolResult: unknown;
         try {
-          toolResult = await untilStopped(signal, () =>
-            options.tools.callTool(
+          toolResult = await untilStopped(signal, () => {
+            if (options.workflow && !matchesReview(options.workflow.summary()))
+              throw new Error('ASSERTION_EXPERIMENT_STALE');
+            toolCalls++;
+            attemptedCalls++;
+            return options.tools.callTool(
               { name: call.tool, arguments: call.arguments },
               signal,
-            ),
-          );
+            );
+          });
         } catch {
+          if (options.workflow && !matchesReview(options.workflow.summary()))
+            return await stopBatch('stale-revision');
           await save('tool-failure', {
             code: signal.aborted ? 'TOOL_INTERRUPTED' : 'TOOL_ADAPTER_FAILED',
           });

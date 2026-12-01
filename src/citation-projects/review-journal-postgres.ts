@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import type { createDatabase } from '../db/client.js';
 import { users } from '../db/schema/identity.js';
 import {
@@ -87,6 +87,22 @@ export function createPostgresReviewJournal(db: Database): ReviewJournal {
             previous.revision !== checkpoint.revision)
         )
           throw new OwnedReviewError('OWNED_REVIEW_STALE');
+        // Reads already reject retired snapshots and hashes. Reclaim only this
+        // owned project's unreadable checkpoints under the same intake locks,
+        // so replacing a draft cannot exhaust its report slots or owner bytes.
+        await tx
+          .delete(checkpoints)
+          .where(
+            and(
+              eq(checkpoints.ownerId, actor.subject),
+              eq(checkpoints.projectId, project.id),
+              or(
+                ne(checkpoints.snapshotId, checkpoint.snapshotId),
+                ne(checkpoints.rawHash, source.rawHash),
+                ne(checkpoints.derivedHash, source.derivedHash),
+              ),
+            ),
+          );
         const [usage] = await tx
           .select({
             bytes: sql<number>`coalesce(sum(octet_length(${checkpoints.artifact}::text)),0)::int`,

@@ -33,7 +33,7 @@ export function assertNoReviewCredential(
     throw new ReviewCredentialError(
       'REVIEW_CREDENTIAL_NOT_ALLOWED',
       'RAI_REVIEW_TOKEN must not be set for the REST or MCP server. ' +
-        'Keep it only in the separate .env.review file; see docs/workflow-review.md ' +
+        'Keep it only in the separate .env.review file; see docs/history/platform/workflow-review.md ' +
         '("Review credential setup and migration").',
     );
 }

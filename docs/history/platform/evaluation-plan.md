@@ -1,6 +1,6 @@
 # Evaluation plan
 
-The active plan is the [citation-review evaluation protocol](citation-review-evaluation.md) under
+The active plan is the [citation-review evaluation protocol](../../citation-review-evaluation.md) under
 #141. The following Radar/Inbox/Scout protocols and results are retained historical evidence and
 must not be presented as evaluation of the citation-review plugin.
 

@@ -8,6 +8,10 @@ The host path requires no researcher model API key and adds no hidden backend in
 Presentation: **December 5, 2026**. [Delivery board](https://github.com/Jiany-S/RAi/issues/141) ·
 [Release candidate #174](https://github.com/Jiany-S/RAi/pull/174) · [Current tasks](docs/delivery-plan.md).
 
+**Branch to use:** main after #174 merges. Until then, #174's
+`codex/dec5-release-consolidation` contains the integrated work; the older stacked PRs are
+superseded. See the [consolidation record](docs/repo-consolidation.md) for exact retained heads.
+
 ## Start here
 
 Use Node 24+ and pnpm 10.32.1:

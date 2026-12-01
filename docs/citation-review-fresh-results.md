@@ -271,3 +271,12 @@ The pinned inputs, label maps, relay captures, both phases and private audit sum
 under the two `.tools/researcher-validation*` folders in the study checkout. The public references
 above document the original errors, and the committed regression suite exercises the fixed behavior
 without private material or model inference. [Integrated Linux validation](https://github.com/Jiany-S/RAi/actions/runs/46506582420).
+
+## Lockfile pin clarification — December 1
+
+The v5 public summary's original `lockfileSha256` identifies the raw Windows checkout with CRLF,
+not canonical Git blob bytes. The same summary now records that scope and
+`canonicalLockfileSha256`: `3eaf67ba7f40c3397a7fdecaeb1424789174577337026cbf13a69f791ced50b7`
+at the original code commit. The original pin, study inputs, first outputs and result counts are
+unchanged. Root source/config attributes stabilize line endings for future executions; those
+executions require new pins and do not retroactively repair or rerun these historical attempts.

@@ -138,8 +138,8 @@ real stdio process checks, PostgreSQL restart/concurrency tests, bounded workflo
 malformed-output/ownership/privacy tests and safe operation metadata. README provides a synthetic
 project-only demo plus the joint workflow demo. Provider retry/failure tests, concurrent EML deduplication
 and transactional approval replay/invalidation now have engineering evidence. The joint compiled
-REST/MCP run separates synthetic data, fixture review and live OpenAlex; see [demo plan](demo-plan.md).
-See [latest closeout](sprint-1-closeout.md) for operator-review state and built-image validation.
+REST/MCP run separates synthetic data, fixture review and live OpenAlex; see [demo plan](history/platform/demo-plan.md).
+See [latest closeout](history/platform/sprint-1-closeout.md) for operator-review state and built-image validation.
 Real-model/expert-labeled task quality remains pending and distinct from engineering evidence.
 No research quality, performance improvement or bonus credit is claimed by platform checks.
 
@@ -181,3 +181,9 @@ and optional versioned PDF text. Focused ambiguity/quota/stale/coverage/cancella
 engineering evidence. Matched ordinary/guided capabilities, frozen family eligibility, retained
 failures and source-grounded judgments are required before claiming usefulness or advantage.
 Neither course-inspired prompts nor additional inspected text alone establish citation accuracy.
+
+The December 1 integration retains all nine PR histories in one candidate, archives obsolete
+platform documentation, and adds regressions for asynchronous revision fencing, selected text
+provenance and PostgreSQL report reclamation. Its full validation and normal merge gate are
+recorded on #174. This is integration/reproducibility evidence, not a new model comparison or
+researcher pilot. Frozen results, failed attempts and uncompleted acceptance gates remain visible.

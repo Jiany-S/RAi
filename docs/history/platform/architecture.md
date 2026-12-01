@@ -1,6 +1,6 @@
 # Architecture
 
-The current product direction is [citation review](citation-review-architecture.md), approved in
+The current product direction is [citation review](../../citation-review-architecture.md), approved in
 #141 on November 28. The platform architecture below is retained historical/reusable infrastructure;
 Scout is no longer the primary product workflow. A citation-review local development session does
 not inherit this platform's PostgreSQL durability or remote authorization without explicit wiring.

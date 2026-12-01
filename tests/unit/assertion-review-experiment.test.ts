@@ -503,6 +503,60 @@ describe('versioned opt-in batch actions', () => {
 });
 
 describe('opt-in controller checkpoint and report', () => {
+  it.each(['model-dispatch', 'tool-dispatch', 'workflow-report', 'outcome'])(
+    'fences draft changes during the %s recorder write',
+    async (kind) => {
+      const run = withWorkflow();
+      if (kind === 'tool-dispatch')
+        run.model.complete = vi.fn(async () =>
+          run.completed(
+            JSON.stringify({
+              action: 'call',
+              tool: 'source_search',
+              arguments: {},
+            }),
+          ),
+        );
+      const append = run.recorder.append;
+      run.recorder.append = async (event) => {
+        await append(event);
+        if (event.kind === kind)
+          run.workflow.updateDraft({
+            ...run.draft,
+            sources: {
+              'main.tex': run.draft.sources['main.tex'].replace('four', 'five'),
+            },
+          });
+      };
+      const result = await runAssertionReviewExperiment(run);
+      expect(result).toMatchObject({
+        reason: 'stale-revision',
+        finalReview: null,
+        toolCalls: 0,
+        modelSteps: kind === 'model-dispatch' ? 0 : 1,
+        workflowReport: { status: 'recorded', matchesProtocol: false },
+      });
+      expect(run.tools.callTool).not.toHaveBeenCalled();
+      if (kind === 'model-dispatch') {
+        expect(run.model.complete).not.toHaveBeenCalled();
+        expect(result.accounting).toEqual({
+          knownUsd: 0,
+          unknownCostCalls: 0,
+          totalUsd: 0,
+        });
+      }
+      if (kind === 'outcome') {
+        expect(
+          run.events.find((e) => e.kind === 'outcome')!.value,
+        ).toMatchObject({ reason: 'finished' });
+        expect(run.events.at(-1)).toMatchObject({
+          kind: 'outcome-invalidated',
+          value: result,
+        });
+      }
+    },
+  );
+
   it('injects bounded navigation and exports the complete retained report without model report calls', async () => {
     const run = withWorkflow();
     const result = await runAssertionReviewExperiment(run);

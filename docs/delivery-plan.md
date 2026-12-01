@@ -3,6 +3,8 @@
 Canonical board: [#141](https://github.com/Jiany-S/RAi/issues/141). Consolidated candidate:
 [#174](https://github.com/Jiany-S/RAi/pull/174), `codex/dec5-release-consolidation`, then main after
 the required checks and independent approving review. Preserve original branches and frozen runs.
+The December 1 consolidation brings #175–#182 into that candidate, including Jad's #176;
+use [the containment record](repo-consolidation.md) instead of continuing the old PR stack.
 
 ## Product outcome
 

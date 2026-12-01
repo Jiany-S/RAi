@@ -105,6 +105,130 @@ const query = {
 };
 
 describe('observed evidence before selected metadata verification', () => {
+  it.each(['same-version', 'different-version', 'unversioned'] as const)(
+    'exposes newly fetched arXiv text only with a confirmed matching manifestation: %s',
+    async (mode) => {
+      const f = fixture();
+      const original: ResolvedRecord = {
+        ...record,
+        source: 'arxiv',
+        doi: null,
+        arxivId: mode === 'unversioned' ? '2601.00001' : '2601.00001v2',
+        sourceUrl: 'https://arxiv.org/abs/2601.00001',
+        abstract: null,
+      };
+      f.otherSearch.mockResolvedValue(found([original]));
+      f.otherId.mockResolvedValue(
+        found([
+          {
+            ...original,
+            arxivId:
+              mode === 'different-version' ? '2601.00001v3' : '2601.00001v2',
+            abstract: 'Text from a specific arXiv manifestation.',
+          },
+        ]),
+      );
+      const observation = take(
+        await f.acquisition.search({ ...query, index: 'arxiv' }),
+      ).observations[0]!;
+      const result = take(
+        await f.acquisition.verify({ observationId: observation.id }),
+      );
+      if (mode === 'same-version') {
+        expect(result.selectedPreview?.window?.text).toBe(
+          'Text from a specific arXiv manifestation.',
+        );
+        expect(
+          take(
+            f.acquisition.exportSources({
+              observationIds: [result.selectedObservationId!],
+            }),
+          ).lineage.observations[0]!.version,
+        ).toBe(2);
+      } else {
+        expect(result.selectedObservationId).toBeUndefined();
+        expect(f.acquisition.context().observations).toHaveLength(1);
+      }
+      expect(f.otherId).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('retains text from a selected exact lookup as a separate readable and exportable observation', async () => {
+    const discovered = { ...record, abstract: null };
+    const fetched = { ...record, retrievedAt: '2026-12-01T01:00:00Z' };
+    const f = fixture({ records: [discovered], lookupRecords: [fetched] });
+    const original = take(await f.acquisition.search(query)).observations[0]!;
+    const verification = take(
+      await f.acquisition.verify({ observationId: original.id }),
+    );
+    expect(verification.status).toBe('consistent-primary-metadata');
+    expect(verification.selectedObservationId).toBeTruthy();
+    expect(verification.selectedPreview?.window?.text).toBe(record.abstract);
+    const id = verification.selectedObservationId!;
+    expect(
+      take(f.acquisition.read({ observationId: id, start: 0, maxBytes: 3000 }))
+        .window?.text,
+    ).toBe(record.abstract);
+    error(
+      f.acquisition.read({
+        observationId: original.id,
+        start: 0,
+        maxBytes: 3000,
+      }),
+      'abstract-unavailable',
+    );
+    const exported = take(
+      f.acquisition.exportSources({ observationIds: [id] }),
+    );
+    expect(exported.lineage.observations[0]).toMatchObject({
+      query: { kind: 'id', identifier: record.doi },
+      retrievedAt: fetched.retrievedAt,
+    });
+    expect(
+      f.acquisition.context().observations.find((o) => o.id === original.id)
+        ?.abstract,
+    ).toBeNull();
+    expect(
+      take(await f.acquisition.verify({ observationId: original.id }))
+        .selectedObservationId,
+    ).toBe(id);
+    expect(take(await f.acquisition.verify({ observationId: id })).status).toBe(
+      'consistent-primary-metadata',
+    );
+    expect(f.byId).toHaveBeenCalledTimes(1);
+  });
+
+  it('never exposes selected text under a conflicting identity or beyond the observation budget', async () => {
+    const noText = { ...record, abstract: null };
+    const conflict = fixture({
+      records: [noText],
+      lookupRecords: [{ ...record, doi: '10.9999/wrong-work' }],
+    });
+    const bad = take(await conflict.acquisition.search(query)).observations[0]!;
+    expect(
+      take(await conflict.acquisition.verify({ observationId: bad.id }))
+        .selectedObservationId,
+    ).toBeUndefined();
+    expect(conflict.acquisition.context().observations).toHaveLength(1);
+    const capped = fixture({
+      records: [noText],
+      lookupRecords: [record],
+      limits: { maxObservations: 1 },
+    });
+    const original = take(await capped.acquisition.search(query))
+      .observations[0]!;
+    const result = take(
+      await capped.acquisition.verify({ observationId: original.id }),
+    );
+    expect(result.status).toBe('consistent-primary-metadata');
+    expect(result.selectedObservationId).toBeUndefined();
+    expect(result.limitations).toContain(
+      'selected-text-not-retained-observation-limit',
+    );
+    expect(capped.acquisition.context().observations).toHaveLength(1);
+    expect(capped.byId).toHaveBeenCalledTimes(1);
+  });
+
   it('returns exact preview text immediately without eager verification or abstract duplication', async () => {
     const f = fixture();
     const result = take(await f.acquisition.search(query));
@@ -607,6 +731,10 @@ describe('query budgets, retry semantics and stale acquisition fences', () => {
     };
     error(await f.acquisition.search(query), 'stale-acquisition');
     expect(f.acquisition.context().invalidated).toBe(true);
+    expect(f.acquisition.context().observations).toEqual([]);
+    expect(f.acquisition.context().verifications).toEqual([]);
+    expect(JSON.stringify(f.acquisition.context())).not.toContain(record.title);
+    expect(f.acquisition.context().usage.observations).toBe(1);
     expect(f.search).toHaveBeenCalledTimes(1);
   });
 

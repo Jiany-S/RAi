@@ -126,7 +126,7 @@ health/readiness contract below.
 ## Earlier platform contracts
 
 The installed Scout workflow and owned run/presentation/feedback/delete operations are
-specified in [Scout platform](scout-platform.md). Scout uses a versioned multi-provider
+specified in [Scout platform](history/platform/scout-platform.md). Scout uses a versioned multi-provider
 usage ledger; existing workflows retain their per-call usage DTOs and operation limits.
 
 Health/readiness remain public: GET /health returns 200 {"status":"ok","service":"rai"}.
@@ -154,7 +154,7 @@ Radar keyword baseline `radar-keyword@1` is installed in `src/composition.ts`. R
 `retrieval: { status: 'complete' | 'partial', warnings: [...] }`. The additive field remains optional
 in the shared DTO for compatibility. Complete requires no warnings; partial requires at least one
 static warning code. Usable partial evidence remains available and must be displayed as partial.
-Scoring, query construction and limits are documented in [Radar baseline](radar.md).
+Scoring, query construction and limits are documented in [Radar baseline](history/platform/radar.md).
 
 MCP additionally exposes rai_health. It passes IDs as input fields instead of route parameters.
 MCP actor comes only from RAI_MCP_TOKEN at trusted process launch. Each actor needs a separate
@@ -210,7 +210,7 @@ Source URLs must be HTTP(S) without embedded credentials; profile submission nev
 Strict Zod DTOs and limits are authoritative in src/domain/project-profile/contracts.ts and
 src/workflows/contracts.ts. Private REST bodies are capped at 512 KiB; EML text also has a
 256,000-character contract limit. Raw text remains data, never authority. No attachments execute.
-The importer additionally enforces a 256,000 UTF-8 byte limit and the supported MIME profile in [EML imports](email-import.md).
+The importer additionally enforces a 256,000 UTF-8 byte limit and the supported MIME profile in [EML imports](history/platform/email-import.md).
 
 EML results add `projectMatch: { matched, signals }`, where each signal identifies a project field,
 index, exact shared terms and fact provenance where available. The `usage.provider` enum now includes
@@ -238,7 +238,7 @@ A post-run check cannot undo a provider's transaction; approval validation must 
 The PostgreSQL review repository now locks project/draft/proof rows and consumes the proof with the
 decision atomically. `usage.provider: internal_review` reports zero model tokens/cost. Neither REST
 nor MCP can issue a proof; the trusted terminal command performs that step after displaying the draft.
-See [workflow review](workflow-review.md).
+See [workflow review](history/platform/workflow-review.md).
 Sources and explanations remain untrusted. No adapter evaluates instructions or runs external code.
 
 Run telemetry includes operation, timing, outcome and safe error codes. Provider usage is recorded
@@ -317,7 +317,7 @@ plus archive-loading reservations retain the eight/four caps. No durable report 
 `src/connectors/papers.ts` defines a shared live/offline `PaperProvider.search({ signal }, { query, limit })`.
 Results reuse `paperSchema` and `usageSchema` unchanged, with explicit retrieval status, warnings,
 publication-date metadata and fault/latency counters. This is a provider contract for Radar, not a
-new HTTP/MCP endpoint or a ranking result. See [OpenAlex](openalex.md) for budgets and integration.
+new HTTP/MCP endpoint or a ranking result. See [OpenAlex](history/platform/openalex.md) for budgets and integration.
 
 ## Opt-in local source retrieval
 
@@ -383,3 +383,21 @@ returns snapshot, manifest/hash and scope. Preserve them together: generic `rai-
 alone does not carry PDF warnings. A fixed-route bounded transport feeds the unchanged extractor.
 No arbitrary URL, default registration or hot grant extension is provided. Evaluator protocols may
 explicitly identify `split: frozen-validation`; historical exposed protocols remain unchanged.
+
+### Consolidated release corrections
+
+- A successful exact selected lookup can return `selectedObservationId` and `selectedPreview`
+  when discovery lacked an abstract. Read/export that separate observation; the original query,
+  record and retrieval time remain unchanged. Identity and any arXiv version must agree.
+  Retention caps yield an explicit limitation rather than silently replacing the discovery text.
+- Invalidated acquisition `context()` retains counters, limits and binding status, with empty
+  observation/verification arrays. Diagnostics cannot serve retired preview text.
+- The experimental assertion controller rechecks its binding after awaited recorder writes and
+  at dispatch. Counters increment when adapters start. If the draft changes during outcome
+  publication, the original event remains and an `outcome-invalidated` event records the stale
+  result; consumers must honor that invalidation. The returned review is null and the workflow
+  binding is false. Historical first outputs are never rewritten.
+- A current owned checkpoint save reclaims that owner's unreadable checkpoints for the selected
+  project under the existing owner/project locks, before count/byte admission. Other projects,
+  current reports and existing 20-report/10 MB owner ceilings remain intact. Reclamation commits
+  only with a successful save; stale saves still fail. The live source and its hashes are rechecked.

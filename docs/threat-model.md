@@ -199,7 +199,7 @@ No EML content grants capabilities or supplies consent. The caller's authorized:
 not independent third-party consent evidence. New tests cover injection, no fetch, private logging
 and real PostgreSQL import persistence. Sender headers are not authenticated by DKIM/SPF.
 Production Radar/draft/review bindings and PostgreSQL atomic proof consumption are now implemented;
-see [workflow review](workflow-review.md). Proof issuance is limited to a trusted authenticated TTY
+see [workflow review](history/platform/workflow-review.md). Proof issuance is limited to a trusted authenticated TTY
 command with exact-content display; no tool/HTTP issuance or token output exists. Hash-only proof
 storage and owner/project/version/hash/expiry checks are tested with races and rollback. Terminal
 content rejects control/format sequences. TTY access is a local trust boundary, not proof of identity.
@@ -297,3 +297,11 @@ Private evaluation capture uses an explicit directory, fixed public routes, pre-
 bounded decoded streams, cancelled abandoned bodies and static failures. Unknown interrupted
 dispatch/cost remains unknown. No provider credentials, private draft or arbitrary error text belongs
 in these public transport logs. No default network/model/telemetry path is introduced.
+
+The consolidated controller treats recorder awaits as revision boundaries too: dispatch requires
+a fresh binding and a late draft change explicitly invalidates the published outcome. Stale
+acquisition diagnostics expose counters only. Newly fetched selected abstract text has its own
+record/query receipt and retrieval time; metadata consistency cannot transfer text across an
+unconfirmed arXiv version. Journal reclamation is restricted to unreadable checkpoints of the
+same credential-derived owner and locked project; it grants no historical read or cross-project
+delete capability. Normal code-owner review remains separate from agent validation.

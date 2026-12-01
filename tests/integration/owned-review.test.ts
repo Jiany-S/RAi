@@ -13,6 +13,7 @@ import { extractCitationUpload } from '../../src/citation-projects/processor.js'
 import { sourceZip, sourceFiles } from '../helpers/owned-review.js';
 import { pdfFixture } from '../helpers/document-extract.js';
 import type { OwnedReviewSessions } from '../../src/citation-projects/owned-review.js';
+import { createPostgresReviewJournal } from '../../src/citation-projects/review-journal-postgres.js';
 
 let container: StartedPostgreSqlContainer,
   database: ReturnType<typeof createDatabase>,
@@ -76,6 +77,105 @@ async function imported(
   );
   return result;
 }
+it('reclaims retired report slots on the next save while retaining another project and enforcing the current limit', async () => {
+  const journal = createPostgresReviewJournal(database.db);
+  const bridge = createOwnedReviewBridge(repository, { journal });
+  try {
+    const first = await imported();
+    const opened = await bridge.open(
+      actor,
+      { projectId: first.project.id, snapshotId: first.snapshot.id },
+      signal(),
+    );
+    await bridge.checkpoint(
+      actor,
+      { reviewId: opened.reviewId, revision: opened.revision },
+      signal(),
+    );
+    const stored = await journal.read(
+      actor,
+      first.project.id,
+      opened.reviewId,
+      signal(),
+    );
+    if (stored?.schemaVersion !== 'rai-owned-review-checkpoint@2')
+      throw Error('EXPECTED_CHECKPOINT_FIXTURE');
+    for (let index = 1; index < 20; index++)
+      await journal.save(
+        actor,
+        { ...stored, reviewId: randomUUID().replaceAll('-', '') },
+        signal(),
+      );
+    await expect(
+      journal.save(
+        actor,
+        { ...stored, reviewId: randomUUID().replaceAll('-', '') },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_STORAGE_LIMIT' });
+
+    const another = await imported(
+      sourceZip({
+        ...sourceFiles,
+        'sections/method.tex': 'A different project.',
+      }),
+      { newProject: true },
+    );
+    const otherReview = await bridge.open(
+      actor,
+      { projectId: another.project.id, snapshotId: another.snapshot.id },
+      signal(),
+    );
+    await bridge.checkpoint(
+      actor,
+      { reviewId: otherReview.reviewId, revision: otherReview.revision },
+      signal(),
+    );
+
+    const revised = await imported(
+      sourceZip({
+        ...sourceFiles,
+        'sections/method.tex': 'A replacement draft.',
+      }),
+      { projectId: first.project.id, expectedVersion: first.project.version },
+    );
+    expect(
+      await journal.read(actor, first.project.id, opened.reviewId, signal()),
+    ).toBeUndefined();
+    const latest = await bridge.open(
+      actor,
+      { projectId: revised.project.id, snapshotId: revised.snapshot.id },
+      signal(),
+    );
+    await bridge.checkpoint(
+      actor,
+      { reviewId: latest.reviewId, revision: latest.revision },
+      signal(),
+    );
+    expect(await journal.list(actor, first.project.id, signal())).toMatchObject(
+      [{ reviewId: latest.reviewId, current: true }],
+    );
+    expect(
+      await journal.read(
+        actor,
+        another.project.id,
+        otherReview.reviewId,
+        signal(),
+      ),
+    ).toBeDefined();
+    expect(
+      (
+        await database.pool.query(
+          'select count(*)::int as n from citation_review_checkpoints where owner_id=$1',
+          [actor.subject],
+        )
+      ).rows[0].n,
+    ).toBe(2);
+  } finally {
+    bridge.close();
+  }
+});
+
 it('binds a real owned current ZIP snapshot to shared review coverage/report state without exposing raw bytes', async () => {
   const made = await imported(),
     ref = { projectId: made.project.id, snapshotId: made.snapshot.id };

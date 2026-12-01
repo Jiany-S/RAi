@@ -186,7 +186,7 @@ Scout core evidence (transport and durable-record integration remains #22/#25):
 
 Authorized EML import now has executable malformed/oversized MIME, unsupported/binary content,
 owner/project/attestation, duplicate-race, stale transaction, injection/no-network and log privacy
-evidence. See [EML imports](email-import.md). Unsupported input fails with INVALID_INPUT;
+evidence. See [EML imports](history/platform/email-import.md). Unsupported input fails with INVALID_INPUT;
 missing/foreign projects share PROJECT_NOT_FOUND. No inbox OAuth, model or send behavior is implied.
 
 | Failure                                 | Safe behavior                                                                          | Evidence                                                        |
@@ -219,7 +219,7 @@ budgets; jobs need application idempotency/dead letters. Record safe IDs/duratio
 OpenAlex additionally bounds total time, request/body time, pages, record counts, abstract positions
 and response bytes. Malformed optional metadata is omitted with INCOMPLETE_METADATA; unusable rows
 are counted as INVALID_RECORDS. Provider faults after a usable page preserve explicitly partial
-evidence; cancellation/deadline fails without returning stale success. See [validation](openalex.md).
+evidence; cancellation/deadline fails without returning stale success. See [validation](history/platform/openalex.md).
 
 ## Selected-source retrieval extension (#172)
 
@@ -304,3 +304,12 @@ These are engineering checks, not a new model-quality or fresh acquisition resul
 | Evaluation fetch hangs, exceeds cap or arrives late       | Persist intent/bounded bytes; cancel abandoned bodies; retain failure | `acquisition-http.test.ts`   |
 
 These establish software boundaries, separately from the matched acquisition quality comparison.
+
+## Consolidated release regressions
+
+| Failure                                                                   | Required behavior                                                                                                                             | Check                                 |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Draft changes during model/tool dispatch recording or final outcome write | No stale adapter dispatch or current final review; preserve first event and append invalidation                                               | `assertion-review-experiment.test.ts` |
+| Selected exact lookup obtains a previously unavailable abstract           | Return a separate provenance-bound observation and preview without another request; reject identity/version conflicts and obey retention caps | `source-acquisition.test.ts`          |
+| Acquisition diagnostics requested after observed invalidation             | Counters and binding only, no retired previews or verification records                                                                        | `source-acquisition.test.ts`          |
+| Replaced draft has filled all saved-report slots                          | Next successful current save atomically reclaims only that owned project's unreadable checkpoints; another project's report survives          | `owned-review.test.ts` (PostgreSQL)   |

@@ -85,6 +85,9 @@ export interface AcquisitionVerification {
   record: AcquisitionMetadata | null;
   cached: boolean;
   limitations: string[];
+  /** A separate observation of text returned by the successful selected lookup. */
+  selectedObservationId?: string;
+  selectedPreview?: AcquisitionReadResult;
 }
 export interface AcquisitionObservation {
   id: string;
@@ -742,6 +745,45 @@ export function createSourceAcquisition(options: SourceAcquisitionOptions) {
       limitations,
     };
   }
+  function makeObservation(
+    query: AcquisitionQuery,
+    record: AcquisitionRecord,
+  ): StoredObservation {
+    const queryId = fingerprint(['source-acquisition-query@1', binding, query]);
+    const item: StoredObservation = {
+      id: fingerprint([
+        'source-acquisition-observation@1',
+        binding,
+        queryId,
+        record,
+      ]),
+      queryId,
+      index: query.index,
+      query,
+      record,
+      work: canonicalWork(record, query.index),
+      abstract: record.abstract?.trim()
+        ? {
+            sha256: textHash(record.abstract),
+            bytes: Buffer.byteLength(record.abstract, 'utf8'),
+            length: record.abstract.length,
+          }
+        : null,
+      windows: new Map(),
+      reads: new Map(),
+      preview: {
+        status: 'complete',
+        windowId: null,
+        nextStart: null,
+        limitations: [],
+      },
+    };
+    const preview = buildRead(item, 0, 3000);
+    item.preview = preview.result;
+    if (preview.window) item.windows.set(preview.window.id, preview.window);
+    item.reads.set('0:3000', preview.result);
+    return item;
+  }
   async function acquire(
     query: AcquisitionQuery,
     signal?: AbortSignal,
@@ -869,34 +911,7 @@ export function createSourceAcquisition(options: SourceAcquisitionOptions) {
               truncatedBy = 'observation-limit';
               break;
             }
-            const item: StoredObservation = {
-              id,
-              queryId,
-              index: query.index,
-              query,
-              record,
-              work: canonicalWork(record, query.index),
-              abstract: record.abstract?.trim()
-                ? {
-                    sha256: textHash(record.abstract),
-                    bytes: Buffer.byteLength(record.abstract, 'utf8'),
-                    length: record.abstract.length,
-                  }
-                : null,
-              windows: new Map(),
-              reads: new Map(),
-              preview: {
-                status: 'complete',
-                windowId: null,
-                nextStart: null,
-                limitations: [],
-              },
-            };
-            const preview = buildRead(item, 0, 3000);
-            item.preview = preview.result;
-            if (preview.window)
-              item.windows.set(preview.window.id, preview.window);
-            item.reads.set('0:3000', preview.result);
+            const item = makeObservation(query, record);
             nextObservations.set(id, item);
             if (query.kind === 'id') {
               nextVerifications.set(
@@ -1172,14 +1187,90 @@ export function createSourceAcquisition(options: SourceAcquisitionOptions) {
               }
             }
             const next = new Map(verifications),
-              nextRecords = new Map(verifiedRecords);
+              nextRecords = new Map(verifiedRecords),
+              nextObservations = new Map(observations);
             next.set(item.id, verified);
             if (found && verified.status === 'consistent-primary-metadata')
               nextRecords.set(item.id, found);
-            checkedSize(observations, queries, next, nextRecords);
+            if (
+              primary &&
+              found?.abstract?.trim() &&
+              !item.abstract &&
+              verified.status === 'consistent-primary-metadata'
+            ) {
+              const manifestation = arxiv(
+                item.record.arxivId,
+                item.record.version,
+              );
+              const sameVersion =
+                item.index === 'crossref' ||
+                (manifestation?.version != null &&
+                  manifestation.version ===
+                    arxiv(found.arxivId, found.version)?.version);
+              if (!sameVersion)
+                verified.limitations.push('selected-text-version-unconfirmed');
+              else {
+                const proposed = makeObservation(
+                  {
+                    kind: 'id',
+                    index: item.index,
+                    identifier:
+                      item.index === 'crossref'
+                        ? doi(item.record.doi)!
+                        : manifestation!.base + 'v' + manifestation!.version,
+                  },
+                  found,
+                );
+                const selected = nextObservations.get(proposed.id) ?? proposed;
+                if (
+                  !nextObservations.has(selected.id) &&
+                  nextObservations.size >= limits.maxObservations
+                )
+                  verified.limitations.push(
+                    'selected-text-not-retained-observation-limit',
+                  );
+                else {
+                  const candidateObservations = new Map(nextObservations),
+                    candidateRecords = new Map(nextRecords),
+                    candidateVerifications = new Map(next);
+                  const selectedVerification = next.get(selected.id) ?? {
+                    ...verified,
+                    observationId: selected.id,
+                  };
+                  candidateObservations.set(selected.id, selected);
+                  candidateRecords.set(selected.id, found);
+                  candidateVerifications.set(selected.id, selectedVerification);
+                  verified.selectedObservationId = selected.id;
+                  verified.selectedPreview = windowResult(
+                    selected,
+                    selected.preview,
+                    false,
+                  );
+                  try {
+                    checkedSize(
+                      candidateObservations,
+                      queries,
+                      candidateVerifications,
+                      candidateRecords,
+                    );
+                    nextObservations.set(selected.id, selected);
+                    nextRecords.set(selected.id, found);
+                    next.set(selected.id, selectedVerification);
+                  } catch {
+                    delete verified.selectedObservationId;
+                    delete verified.selectedPreview;
+                    verified.limitations.push(
+                      'selected-text-not-retained-size-limit',
+                    );
+                  }
+                }
+              }
+            }
+            checkedSize(nextObservations, queries, next, nextRecords);
             fence();
             verifications = next;
             verifiedRecords = nextRecords;
+            observations = nextObservations;
             return success(verified);
           } catch (error) {
             try {
@@ -1354,7 +1445,7 @@ export function createSourceAcquisition(options: SourceAcquisitionOptions) {
       try {
         fence();
       } catch {
-        /* Diagnostics remain readable after a permanent fence. */
+        /* Only counters and binding status remain readable after a fence. */
       }
       return structuredClone({
         binding,
@@ -1366,10 +1457,10 @@ export function createSourceAcquisition(options: SourceAcquisitionOptions) {
           observations: observations.size,
           retainedBytes: retainedBytes(),
         },
-        observations: [...observations.values()].map((item) =>
-          publicObservation(item, true),
+        observations: (invalidated ? [] : [...observations.values()]).map(
+          (item) => publicObservation(item, true),
         ),
-        verifications: [...verifications.values()],
+        verifications: invalidated ? [] : [...verifications.values()],
       });
     },
   };

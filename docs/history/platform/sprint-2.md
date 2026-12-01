@@ -37,7 +37,7 @@ benchmarking and model optimization. Three students should finish one bounded co
   sanitized Pino metadata; there is no durable run/recommendation/exposure/feedback store.
   `DecisionStrategy` is injectable; `DraftModel` is drafting-specific, not a Scout decision loop.
 - Applied migrations are 0000 foundation, 0001 projects, 0002 authorized EML, 0003 draft/review.
-  No Scout schema exists. The [failure matrix](failure-matrix.md) already identifies ambiguous
+  No Scout schema exists. The [failure matrix](../../failure-matrix.md) already identifies ambiguous
   identities, low confidence, provider faults and injection; Scout-specific evidence is pending.
 - [Evaluation](evaluation-plan.md) has parity smoke and ten author-labeled synthetic Radar works,
   plus ranking metrics and a synthetic-only development manifest. Neither is a research-quality
@@ -270,7 +270,7 @@ correction text. Ratings are observations, not truth; verified outcomes remain a
 Confidence and token likelihood are not action propensities. Unknown usage is absent/null, never
 a fabricated zero. Estimated spend identifies the rate source/version. Hashes are references,
 not anonymization. #22 defines owner-scoped export, retention/deletion and access tests; synthetic
-development is the default until the [data-governance](data-governance.md) requirements are met.
+development is the default until the [data-governance](../../data-governance.md) requirements are met.
 
 ### Migration ownership
 

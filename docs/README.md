@@ -20,3 +20,6 @@ recorded separately from local fixture checks.
 
 Capability/status claims belong to the current delivery plan and measured evidence. Older plans,
 frozen experiments and component validation reports retain their original scope and dates.
+See [the repository map](repository-tree.md) for active code and [the platform archive](history/platform/README.md)
+for the earlier Radar/Inbox/Scout work. Jad's current study kit has a [runbook](retrieval-study/RUNBOOK.md),
+[scoring rules](retrieval-study/SCORING.md) and [report draft](retrieval-study/REPORT-DRAFT.md).

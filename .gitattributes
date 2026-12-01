@@ -1,0 +1,13 @@
+# Stable source/config bytes for Windows and Linux execution pins.
+# Child fixture attributes (for example *.reply -text) retain wire bytes.
+*.ts text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.sql text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf

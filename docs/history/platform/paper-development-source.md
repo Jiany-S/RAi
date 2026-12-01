@@ -38,7 +38,7 @@ quality experiment was run for this proposal.
 The original release was downloaded locally: **3,115,079 compressed bytes**,
 with **4,053,606 bytes** of separately released citation-origin metadata.
 Both S3 objects expose immutable version IDs; the exact URLs, hashes and inspected
-member hashes are in [scifact-source-audit.json](../evals/benchmarks/paper-relevance/scifact-source-audit.json).
+member hashes are in [scifact-source-audit.json](../../../evals/benchmarks/paper-relevance/scifact-source-audit.json).
 `latest` alone is not a version pin. Raw data remains ignored under
 `.tools/scifact-audit/`; no claims, abstracts, evidence IDs or rationales are
 committed here. Only train/dev/corpus archive members were opened. The test and

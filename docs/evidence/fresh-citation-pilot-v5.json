@@ -423,5 +423,7 @@
   "tokenAndDollarCost": "unknown subscription proxy; knownCostUsd is only the known subtotal, never total cost",
   "researcherAcceptance": "not-established",
   "semanticCompleteness": "unverified",
-  "reproduction": "Raw originals, frozen inputs, relay captures, code pins, blinded judgments and audit scripts are retained privately under .tools/performance-next/v5/fresh. This public summary is not independently reproduced inference or clean-checkout data availability."
+  "reproduction": "Raw originals, frozen inputs, relay captures, code pins, blinded judgments and audit scripts are retained privately under .tools/performance-next/v5/fresh. This public summary is not independently reproduced inference or clean-checkout data availability.",
+  "lockfileHashScope": "raw Windows checkout bytes with CRLF at the original execution",
+  "canonicalLockfileSha256": "3eaf67ba7f40c3397a7fdecaeb1424789174577337026cbf13a69f791ced50b7"
 }

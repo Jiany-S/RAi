@@ -80,7 +80,7 @@ SHA-256 hashes normalize CRLF to LF; do the same before comparing on Windows.
 
 The rehearsal records its own hash (`1f3ebf075b692d6534e8a6680cd96e918e54d8cd261eaabdb8a4fc27dd96dcdd`
 for these runs), commit, runtime and dirty-tree flag. See the versioned
-[ranking dataset manifest](../evals/datasets/paper-relevance/manifest.json) for label provenance.
+[ranking dataset manifest](../../../evals/datasets/paper-relevance/manifest.json) for label provenance.
 
 ## Built application image
 

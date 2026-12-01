@@ -41,7 +41,9 @@ it.each(['src/main.ts', 'src/mcp/main.ts'])(
       expect(child.status).toBe(1);
       expect(child.stdout).toBe('');
       expect(child.stderr).toContain('REVIEW_CREDENTIAL_NOT_ALLOWED');
-      expect(child.stderr).toContain('docs/workflow-review.md');
+      expect(child.stderr).toContain(
+        'docs/history/platform/workflow-review.md',
+      );
       // The variable name appears; no credential value does.
       expect(child.stderr).not.toContain(reviewToken);
       expect(child.stderr).not.toContain(reviewHash);

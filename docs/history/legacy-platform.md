@@ -9,12 +9,12 @@ The following launch instructions describe the retained Radar, Inbox, and Scout 
 They are preserved for reproducibility and reusable infrastructure, and are not the citation-review
 plugin launch path. Earlier sprint plans and results are historical evidence for those workflows.
 
-[Sprint 3: connected research workspace plan](../sprint-3.md) targets October 26–November 15, 2026.
+[Sprint 3: connected research workspace plan](platform/sprint-3.md) targets October 26–November 15, 2026.
 It specifies managed identity, selected sources, browser onboarding and authenticated hosted MCP;
 these are planned deliverables, not verified integrations or a public launch.
 
 Collaborator Scout now has owned REST/MCP execution and durable run, step, ranking,
-response, presentation and feedback records. See [Scout platform](../scout-platform.md)
+response, presentation and feedback records. See [Scout platform](platform/scout-platform.md)
 for configuration and the disposable synthetic replay demonstration (`pnpm legacy:demo:rehearsal`).
 Replay demonstrates engineering behavior; live pretrained quality remains unmeasured.
 
@@ -68,7 +68,7 @@ pnpm legacy:demo:email
 
 This adds a synthetic project and imports the versioned research.eml fixture. It prints only IDs,
 category/priority/match and demonstration checks, and verifies missing authorization is rejected.
-See [EML imports](../email-import.md) for supported MIME, privacy, deduplication and review notes.
+See [EML imports](platform/email-import.md) for supported MIME, privacy, deduplication and review notes.
 
 For the joint synthetic REST/compiled MCP workflow:
 
@@ -87,7 +87,7 @@ command displays the exact text/hash/version before accepting APPROVE, REJECT or
 approval is refused, and the command authenticates only with a separate review credential that
 `pnpm legacy:auth:init` writes to the ignored `.env.review` file (read only by `pnpm legacy:drafts:review` and checked against a
 SHA-256 kept in `.env`; the REST and MCP servers refuse to start if the secret is in their environment). Proofs are never printed or exposed by REST/MCP. Approval records an internal
-decision only. See [workflow review](../workflow-review.md) for expiry, transactions and configuration.
+decision only. See [workflow review](platform/workflow-review.md) for expiry, transactions and configuration.
 
 To rehearse the engineering chain from a clean checkout without `.env`, a running app or paid keys:
 
@@ -103,7 +103,7 @@ This requires Docker with Linux containers. It creates disposable PostgreSQL 17 
 credentials, starts the compiled REST/MCP processes, runs the workflow and negative cases, then cleans
 up. An explicitly labeled synthetic human-channel fixture tests internal rejection and replay; it is
 not a real human review. It never reads or modifies your `.env` or existing database. Output includes
-fixture hashes, runtime, commit, source links, partial status and sanitized checks. See [demo evidence](../demo-plan.md).
+fixture hashes, runtime, commit, source links, partial status and sanitized checks. See [demo evidence](platform/demo-plan.md).
 
 ```sh
 curl http://127.0.0.1:3000/health
@@ -117,7 +117,7 @@ The review secret is not in `.env`: it lives in the separate `.env.review`, whic
 and both servers refuse to start if it appears in their environment. `.env` only holds its SHA-256, which cannot be
 inverted. Keep `.env` operator-owned too, since it holds the agent credential and the database URL. If your `.env`
 predates this change, run `pnpm legacy:auth:init --review-only` (see
-[migrating an existing .env](../workflow-review.md#review-credential-setup-and-migration)).
+[migrating an existing .env](platform/workflow-review.md#review-credential-setup-and-migration)).
 stdout is protocol only; metadata goes to stderr. The process serves the subject selected by
 RAI_MCP_TOKEN. Do not share one authenticated stdio process across users.
 legacy:start/legacy:mcp:start use process environment;
@@ -149,10 +149,10 @@ The live command makes real OpenAlex requests. `OPENALEX_API_KEY` is optional an
 process environment (these commands do not automatically load `.env`). The offline command uses
 explicitly synthetic fixtures, never network access. Exit codes: 0 complete, 2 partial, 1 failure.
 Results include source links, untrusted text, deduplication/fault counters, mode, retries and measured
-usage when available. See [provider contract and validation evidence](../openalex.md).
+usage when available. See [provider contract and validation evidence](platform/openalex.md).
 The provider CLI retrieves evidence; REST/MCP Radar additionally applies the deterministic keyword
 ranker. Both preserve incomplete retrieval status; successful transport does not mean complete evidence.
-See [Radar baseline](../radar.md) for scoring, query privacy, limits and the dataset manifest.
+See [Radar baseline](platform/radar.md) for scoring, query privacy, limits and the dataset manifest.
 
 ## Validation
 
@@ -171,13 +171,13 @@ it makes no citation-review quality claim. The unprefixed eval:smoke now targets
 pnpm format formats sources. db:generate creates reviewed additive migration SQL and metadata;
 never edit applied migrations. Coordinate migration numbering before teammate schema work.
 
-See [Sprint 1 audit, ownership and dependencies](../sprint-1.md),
-[Sprint 2 scope, shared contracts and execution order](../sprint-2.md),
-[API/contracts](../api-contracts.md), [architecture](../architecture.md),
-[charter](../project-charter.md), [evaluation](../evaluation-plan.md),
+See [Sprint 1 audit, ownership and dependencies](platform/sprint-1.md),
+[Sprint 2 scope, shared contracts and execution order](platform/sprint-2.md),
+[API/contracts](../api-contracts.md), [architecture](platform/architecture.md),
+[charter](../project-charter.md), [evaluation](platform/evaluation-plan.md),
 [rubric](../rubric-map.md), [failure matrix](../failure-matrix.md),
 [threat model](../threat-model.md), [data governance](../data-governance.md),
-[demo plan](../demo-plan.md), [ADRs](../adr), [CONTRIBUTING](../../CONTRIBUTING.md) and [SECURITY](../../SECURITY.md).
-Historical validation: [Sprint 1 closeout](../sprint-1-closeout.md).
-Current initialization audit and checks: [Sprint 2](../sprint-2.md#initialization-validation).
+[demo plan](platform/demo-plan.md), [ADRs](../adr), [CONTRIBUTING](../../CONTRIBUTING.md) and [SECURITY](../../SECURITY.md).
+Historical validation: [Sprint 1 closeout](platform/sprint-1-closeout.md).
+Current initialization audit and checks: [Sprint 2](platform/sprint-2.md#initialization-validation).
 Reserved directories are not implemented features.
