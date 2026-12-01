@@ -1,7 +1,12 @@
 import { addEntry, parse, write } from '../bibtex/index.js';
 import { referenceFromBibtex, matchRecord } from '../match/index.js';
 import type { Draft, Gap } from './scan.js';
-import { draftRevision, openDraft, prepareCitationParagraphs } from './scan.js';
+import {
+  draftRevision,
+  fingerprint,
+  openDraft,
+  prepareCitationParagraphs,
+} from './scan.js';
 import type { SourceEvidence } from './evidence.js';
 import { workIdentifiers } from './evidence.js';
 
@@ -302,7 +307,11 @@ export function formatCitation(
       [record.doi, arxivId].some((id) => id && /[\\{}%$&#^~\s]/.test(id))
     )
       return review('unrenderable-record');
-    key = 'rai-' + evidence.id.slice(0, 12);
+    // Share new keys across claims with the same verified identifier set.
+    const keyDigest = fairmeta
+      ? evidence.id
+      : fingerprint(['citation-work-key@1', ids]);
+    key = 'rai-' + keyDigest.slice(0, 12);
     if (occupied.has(key)) return review('key-collision');
     const old = project.sources[file]!;
     const bib = parse(old);

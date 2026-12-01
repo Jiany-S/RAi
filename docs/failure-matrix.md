@@ -340,3 +340,15 @@ These local helpers do not establish hosted ownership or actual delivery. The ca
 trusted current snapshots and genuine receipts. The first model comparison failed its quality
 gate; the section map also failed its fresh-family retention gate. The
 [results](citation-review-selected-source-results.md) retain losses, ties and open obligations.
+
+## Uncited-draft branch checks
+
+| Failure                                                                           | Required behavior                                                                                          | Check                                                             |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Two accepted uncited claims use one newly added verified work                     | One shared new BibTeX key/entry with separate claim-bound evidence and both citation placements            | `citation-review-appends.test.ts`, `owned-review-journey.test.ts` |
+| Shared new key has divergent metadata, or collides with an existing unrelated key | Reject conflicting proposal/group before recording the second acceptance; preserve earlier accepted export | `citation-review-appends.test.ts`, `citation-audit.test.ts`       |
+| Empty bibliography contains previews but no operator acceptance                   | Keep bibliography and manuscript unchanged in export; accepted group includes both files                   | `uncited-demo.test.ts`, `owned-review-journey.test.ts`            |
+| Offline uncited fixture is combined with live discovery or snapshot files         | Reject before opening snapshot or dispatching network work                                                 | `uncited-demo.test.ts`                                            |
+
+These are software checks with synthetic evidence and decisions. Fresh-paper recommendations,
+natural missing-citation recall and actual researcher approval require separate measurements.

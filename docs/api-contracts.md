@@ -419,3 +419,16 @@ The caller binds the stateless projection to the current draft/source lifecycle 
 Both helpers are experimental evaluation APIs, not additions to hosted/default MCP catalogs.
 No backend inference, arbitrary URL registration or source-grant expansion is introduced.
 The section-map treatment also failed its four-family retention gate and stays outside defaults.
+
+## Uncited-draft branch
+
+The `codex/uncited-draft-workflow` experiment reuses the existing review/evidence/preview and
+separate operator/export contracts. It accepts a supported project with a selected, referenced
+empty bibliography; it does not add a hosted catalog, infer author approval or create an
+unselected bibliography. Generic newly generated keys use the verified work identifier set,
+including explicit arXiv version, rather than a claim-specific evidence ID. Multiple accepted
+claims can reuse that entry; evidence IDs remain separately bound to each claim and passage.
+Existing bibliography keys are preserved. Distinct metadata under a shared generated key still
+blocks group acceptance atomically. The frozen Fairmeta smoke key scheme is unchanged.
+`--uncited-fixture` is a synthetic offline panel/MCP demonstration, incompatible with live or
+snapshot-source mode. An unaccepted preview never inserts a citation into `proposedSources`.

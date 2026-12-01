@@ -19,7 +19,13 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   if (
     args.some(
       (arg) =>
-        !['--demo', '--fixture', '--panel-only', '--live'].includes(arg) &&
+        ![
+          '--demo',
+          '--fixture',
+          '--uncited-fixture',
+          '--panel-only',
+          '--live',
+        ].includes(arg) &&
         !/^--panel-port=\d{1,5}$/.test(arg) &&
         !/^--source-snapshot=[^\u0000-\u001f]{1,4096}$/u.test(arg) &&
         !/^--citation-command=(?:cite|citep|parencite|autocite)$/.test(arg),
@@ -29,7 +35,9 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   const port = Number(
     args.find((arg) => arg.startsWith('--panel-port='))?.split('=')[1] ?? '0',
   );
-  const fixture = args.includes('--demo') || args.includes('--fixture');
+  const uncitedFixture = args.includes('--uncited-fixture');
+  const fixture =
+    args.includes('--demo') || args.includes('--fixture') || uncitedFixture;
   const live = args.includes('--live');
   const sourceArgs = args.filter((arg) => arg.startsWith('--source-snapshot='));
   if (sourceArgs.length > 1) throw new Error('INVALID_ARGUMENT');
@@ -62,7 +70,8 @@ export async function runCitationReview(args = process.argv.slice(2)) {
         ...(evidence ? { evidence } : {}),
         ...(template ? { template } : {}),
       });
-  if (fixture) await seedSyntheticDemo(sessions);
+  if (fixture)
+    await seedSyntheticDemo(sessions, { emptyBibliography: uncitedFixture });
   const panel = await startCitationReviewPanel(sessions, { port });
   // stdout is reserved for MCP. The URL contains no session token or CSRF credential.
   process.stderr.write(

@@ -255,17 +255,23 @@ it('does not silently reuse an existing v8 bibliography entry for a v7 evidence 
   });
 });
 
-it('pins newly rendered arXiv entries to the inspected version and leaves existing unversioned entries unchanged', async () => {
-  for (const existing of [false, true]) {
+it('generates distinct keys for exact arXiv versions and preserves an existing unversioned entry', async () => {
+  const newKeys = new Set<string>();
+  for (const { version, existing } of [
+    { version: 7, existing: false },
+    { version: 8, existing: false },
+    { version: 7, existing: true },
+  ]) {
     const draft = source('');
     if (!existing) draft.sources = { ...draft.sources, 'refs.bib': '' };
     const requested = gap(draft);
+    const resolved = record(version);
     const result = await prepareSourceEvidence(
       draft,
       requested,
       {
-        selected: [candidateFromRecord(record())],
-        resolution: { resolvers: { arxiv: resolver(record()) }, cache },
+        selected: [candidateFromRecord(resolved)],
+        resolution: { resolvers: { arxiv: resolver(resolved) }, cache },
       },
       new AbortController().signal,
     );
@@ -292,9 +298,11 @@ it('pins newly rendered arXiv entries to the inspected version and leaves existi
       expect(preview.key).toBe('prior');
       expect(preview.edits.map((edit) => edit.file)).toEqual(['main.tex']);
     } else {
+      newKeys.add(preview.key);
       expect(
         preview.edits.find((edit) => edit.file === 'refs.bib')!.after,
-      ).toContain('eprint = {1706.03762v7}');
+      ).toContain('eprint = {' + base + 'v' + version + '}');
     }
   }
+  expect(newKeys.size).toBe(2);
 });

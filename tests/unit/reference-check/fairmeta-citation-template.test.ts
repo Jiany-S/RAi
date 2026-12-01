@@ -98,6 +98,7 @@ it('adds a parenthetical citation before punctuation and a linked bibliography e
   const { draft, gap, evidence } = fixture({ source: conference });
   const preview = formatCitation(draft, gap, evidence, fairmetaSmokeTemplate);
   if (preview.status !== 'proposed') throw new Error(preview.reason);
+  expect(preview.key).toBe('rai-' + evidence.id.slice(0, 12));
   const [citation, bibliography] = preview.edits;
   expect(citation).toMatchObject({
     file: 'paper.tex',

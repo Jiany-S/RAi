@@ -29,6 +29,16 @@ provides no research-quality evidence. The panel-only entrypoint leaves stdout
 unused. Assets are embedded TypeScript strings, so compiled `dist` entrypoints
 need no separate static-asset copy.
 
+On the uncited-draft development branch, `pnpm review:ui --uncited-fixture` starts the same
+offline walkthrough with no in-text citation and an empty selected `refs.bib`. Inspect the
+proposed citation and new bibliography entry, accept it through the operator panel, and download
+the reviewed proposal. The exported `proposedSources` map contains the complete proposed `.tex`
+and `.bib` contents; unaccepted proposals stay out of that map. The source remains a synthetic
+fixture, with no inference, network access or researcher acceptance measurement. The flag cannot
+be combined with live discovery or a source snapshot. For a real uncited project, supply an
+explicitly referenced empty bibliography and a confirmed format with the selected source corpus;
+RAi does not invent a bibliography file or silently choose a venue style.
+
 Open the printed `http://127.0.0.1:<port>` URL. Select the fixture session to
 inspect claim context, source identity, inspected passage and proposed changes.
 Accept or reject a source suggestion, then download the JSON report and proposed

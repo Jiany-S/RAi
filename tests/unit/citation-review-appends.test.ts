@@ -5,7 +5,6 @@ import type {
 } from '../../src/connectors/resolver.js';
 import { parse } from '../../src/references/bibtex/index.js';
 import { locate } from '../../src/references/latex/index.js';
-import { fingerprint } from '../../src/references/audit/scan.js';
 import {
   deterministicEvidencePort,
   ReviewSessions,
@@ -29,8 +28,7 @@ type Preview = Extract<
 async function proposals(
   options: {
     bibliography?: string;
-    sameEntry?: boolean;
-    collideKeys?: boolean;
+    relationship?: 'same-work' | 'conflicting-metadata';
     overlapping?: boolean;
   } = {},
 ) {
@@ -38,21 +36,25 @@ async function proposals(
     ? [claims[0]!, 'exposure improved recall.']
     : claims;
   const records: ResolvedRecord[] = [0, 1].map((index) => ({
-    doi: '10.0000/append-' + (options.sameEntry ? 0 : index),
-    title: 'Synthetic append source ' + (options.sameEntry ? 0 : index),
+    doi: '10.0000/append-' + (options.relationship ? 0 : index),
+    title: 'Synthetic append source ' + (options.relationship ? 0 : index),
     authors: ['Fixture Author'],
     year: 2026,
     type: 'journal-article',
-    venue: 'Synthetic Fixture Journal',
+    venue:
+      options.relationship === 'conflicting-metadata' && index === 1
+        ? 'Conflicting Fixture Journal'
+        : 'Synthetic Fixture Journal',
     arxivId: null,
     source: 'offline-fixture',
-    sourceUrl: 'https://example.invalid/append',
+    sourceUrl: 'https://example.invalid/append/' + index,
     retrievedAt: '2026-11-28T00:00:00Z',
     abstract: selectedClaims.join(' '),
   }));
+  let discovered: ResolvedRecord | undefined;
   const resolver: ReferenceResolver = {
     async lookupById({ doi }) {
-      const record = records.find((value) => value.doi === doi);
+      const record = discovered?.doi === doi ? discovered : undefined;
       return record
         ? { status: 'found', records: [record] }
         : { status: 'not-found' };
@@ -64,6 +66,7 @@ async function proposals(
   const evidence = deterministicEvidencePort({
     discover: async (terms) => {
       const record = records[Number(terms)]!;
+      discovered = record;
       return [
         {
           reference: {
@@ -85,32 +88,6 @@ async function proposals(
       },
     },
   });
-  if (options.collideKeys) {
-    // Force the rare generated-key collision through a trusted fixture port.
-    // Production assessment/quote validation still runs under the original ID.
-    const originals = new Map<string, string>(),
-      prepare = evidence.prepare,
-      assess = evidence.assess;
-    evidence.prepare = async (...args) => {
-      const result = await prepare(...args);
-      for (const candidate of result.candidates) {
-        const original = candidate.id;
-        candidate.id = 'a'.repeat(12) + fingerprint(original).slice(12);
-        originals.set(candidate.id, original);
-      }
-      return result;
-    };
-    evidence.assess = (draft, gap, candidate, answer) => {
-      const result = assess(
-        draft,
-        gap,
-        { ...candidate, id: originals.get(candidate.id)! },
-        answer,
-      );
-      if (result.status === 'assessed') result.evidence.id = candidate.id;
-      return result;
-    };
-  }
   const sessions = new ReviewSessions({
     evidence,
     template: {
@@ -295,21 +272,28 @@ describe('accepted bibliography append composition', () => {
     },
   );
 
-  it('deduplicates identical same-key entries while retaining both approved citation placements', async () => {
-    const run = await proposals({ sameEntry: true, collideKeys: true });
+  it('shares a bibliography entry across distinct claims with separately verified evidence for one work', async () => {
+    const run = await proposals({ relationship: 'same-work' });
     try {
-      expect(run.previews[0]!.key).toBe(run.previews[1]!.key);
+      const [first, second] = run.previews;
+      expect(first!.claimId).not.toBe(second!.claimId);
+      expect(first!.evidenceId).not.toBe(second!.evidenceId);
+      expect(first!.key).toBe(second!.key);
       run.accept(0);
       run.accept(1);
       const exported = run.sessions.export(run.ref),
         bib = parse(exported.proposedSources['refs.bib']!);
       expect(bib.ok).toBe(true);
       if (!bib.ok) throw new Error('INVALID_BIBLIOGRAPHY');
-      expect(bib.document.entries).toHaveLength(1);
+      expect(bib.document.entries.map((entry) => entry.key)).toEqual([
+        first!.key,
+      ]);
       expect(bib.document.warnings).toEqual([]);
       expect(
-        exported.proposedSources['main.tex']!.match(/\\cite\{/g),
-      ).toHaveLength(2);
+        exported.proposedSources['main.tex']!.match(/\\cite\{[^}]+\}/g),
+      ).toEqual(
+        [first, second].map((preview) => '\\cite{' + preview!.key + '}'),
+      );
       expect(exported.report.resolution.accepted).toBe(2);
     } finally {
       run.sessions.close();
@@ -333,20 +317,19 @@ describe('accepted bibliography append composition', () => {
     }
   });
 
-  it('rejects conflicting contents under the same generated key without recording a second acceptance', async () => {
-    const run = await proposals({ collideKeys: true });
+  it('rejects conflicting metadata for one work while keeping the first approval exportable', async () => {
+    const run = await proposals({ relationship: 'conflicting-metadata' });
     try {
       expect(run.previews[0]!.key).toBe(run.previews[1]!.key);
       expect(run.previews[0]!.edits[1]!.after).not.toBe(
         run.previews[1]!.edits[1]!.after,
       );
       run.accept(0);
+      const firstExport = run.sessions.export(run.ref);
       expect(() => run.accept(1)).toThrow('EDIT_CONFLICT');
       expect(run.sessions.report(run.ref).resolution.accepted).toBe(1);
       expect(run.sessions.report(run.ref).decisions).toHaveLength(1);
-      expect(run.sessions.export(run.ref).proposedSources['refs.bib']).toBe(
-        run.previews[0]!.edits[1]!.after,
-      );
+      expect(run.sessions.export(run.ref)).toEqual(firstExport);
     } finally {
       run.sessions.close();
     }

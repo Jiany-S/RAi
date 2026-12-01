@@ -22,9 +22,13 @@ import { createOwnedReviewBridge } from '../../src/citation-projects/review-comp
 import { createPostgresReviewJournal } from '../../src/citation-projects/review-journal-postgres.js';
 import type { OwnedReviewSessions } from '../../src/citation-projects/owned-review.js';
 import type { IntakeResult } from '../../src/citation-projects/contracts.js';
+import type { ResolvedRecord } from '../../src/connectors/resolver.js';
 import type { ReviewSessions } from '../../src/review-ui/service.js';
-import { createSyntheticDemoSessions } from '../../src/review-ui/demo.js';
+import { deterministicEvidencePort } from '../../src/review-ui/service.js';
+import { candidateFromRecord } from '../../src/references/audit/evidence.js';
 import { parse } from '../../src/references/bibtex/index.js';
+import { locate } from '../../src/references/latex/index.js';
+import { referenceFromBibtex } from '../../src/references/match/index.js';
 import { sourceZip } from '../helpers/owned-review.js';
 
 // Use the actual HTTP socket while retaining the configured Host of the local fixture.
@@ -70,7 +74,87 @@ async function requestOverHttp(url: URL, init: RequestInit = {}) {
 
 // Real PostgreSQL, signed JWT, HTTP SDK and browser session/CSRF. OIDC, draft,
 // evidence and host judgments are synthetic fixtures.
-it('connects owned upload, HTTP MCP evidence and preview, browser decision, usable export, restart and stale-draft rejection', async () => {
+it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, linked export and fresh revision', async () => {
+  const recall = 'Synthetic exposure improved recall.';
+  const training = 'Synthetic training reduced repeated errors.';
+  const recognition = 'Synthetic exposure improved recognition.';
+  const unresolved = 'Synthetic exposure doubled reading speed.';
+  const originalResult = 'We report our own measurements in the next section.';
+  const supportedClaims = [
+    { claim: recall, searchTerms: 'recall' },
+    { claim: training, searchTerms: 'training' },
+    { claim: recognition, searchTerms: 'recall' },
+  ];
+  const commonMetadata = {
+    authors: ['Demo, Alex'],
+    year: 2026,
+    type: 'journal-article',
+    venue: 'Synthetic Fixture Journal',
+    arxivId: null,
+    source: 'synthetic-journey-fixture',
+    retrievedAt: '2026-11-28T00:00:00Z',
+  };
+  const studies = new Map<string, ResolvedRecord>([
+    [
+      'recall',
+      {
+        ...commonMetadata,
+        doi: '10.0000/rai.synthetic.recall',
+        title: 'Synthetic recall and recognition',
+        sourceUrl: 'https://example.invalid/recall',
+        abstract:
+          'The paper records two findings. ' + recall + ' ' + recognition,
+      },
+    ],
+    [
+      'training',
+      {
+        ...commonMetadata,
+        doi: '10.0000/rai.synthetic.training',
+        title: 'Synthetic training errors',
+        sourceUrl: 'https://example.invalid/training',
+        abstract: 'The study counts repeat errors. ' + training,
+      },
+    ],
+  ]);
+  const engineOptions = {
+    evidence: deterministicEvidencePort({
+      async discover(terms) {
+        const record = studies.get(terms);
+        return record ? [candidateFromRecord(record)] : [];
+      },
+      resolution: {
+        resolvers: {
+          crossref: {
+            async lookupById({ doi }) {
+              const record = [...studies.values()].find(
+                (work) => work.doi === doi,
+              );
+              return record
+                ? { status: 'found', records: [record] }
+                : { status: 'not-found' };
+            },
+            async lookupByEntry() {
+              return { status: 'not-found' };
+            },
+          },
+        },
+        cache: {
+          async read() {
+            return undefined;
+          },
+          async write() {},
+        },
+      },
+    }),
+    template: {
+      id: 'synthetic-journey-template',
+      citationCommand: 'cite',
+      punctuation: 'before',
+      required: ['authors', 'year', 'venue'],
+    },
+  } as const;
+  const attribution = { host: 'synthetic SDK fixture', model: 'no-inference' };
   const container = await new PostgreSqlContainer('postgres:17-alpine').start();
   const logger = createLogger('silent');
   const database = createDatabase(container.getConnectionUri(), 5000, logger);
@@ -125,9 +209,8 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
   const service = createCitationProjectService(repository);
   const processor = createCitationImportProcessor({ repository });
   const journal = createPostgresReviewJournal(database.db);
-  const synthetic = createSyntheticDemoSessions();
   const reviews = createOwnedReviewBridge(repository, {
-    ...synthetic.options,
+    ...engineOptions,
     journal,
   });
   const makeApp = (runs: OwnedReviewSessions) =>
@@ -238,17 +321,14 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
     expect(profile.structuredContent).toMatchObject({
       id: alice.actor.subject,
     });
-    const claim = 'Synthetic exposure improved recall.';
-    const unresolved = 'Synthetic exposure doubled reading speed.';
     const sources = {
       'main.tex':
         '\\documentclass{article}\n\\begin{document}\n' +
-        claim +
-        '\n\n' +
-        unresolved +
+        [recall, training, recognition, unresolved, originalResult].join(
+          '\n\n',
+        ) +
         '\n\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}',
-      'refs.bib':
-        '@article{synthetic,title={Synthetic exposure improves recall},author={Demo, Alex},year={2026},journal={Synthetic Fixture Journal},doi={10.0000/rai.synthetic.example}}',
+      'refs.bib': '',
     };
     const uploaded = await browser({
       method: 'POST',
@@ -272,32 +352,54 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
     expect(opened.reviewUrl).toContain(
       origin + '/projects/' + made.project.id + '/review',
     );
+    expect(opened.source).toMatchObject({ sourceFiles: 2, inspectedFiles: 2 });
+    expect(
+      (await client.listTools()).tools.some((tool) =>
+        /accept|apply|decision/.test(tool.name),
+      ),
+    ).toBe(false);
     const ref = { reviewId: opened.reviewId, revision: opened.revision };
     const batch = (
       await call<Awaited<ReturnType<OwnedReviewSessions['nextBatch']>>>(
         'rai_project_review_next_batch',
-        ref,
+        { ...ref, maxParagraphs: 10 },
       )
     ).batch!;
-    await call('rai_project_review_record_assessment', {
+    expect(
+      batch.paragraphs.every(
+        (paragraph) => paragraph.citationKeys.length === 0,
+      ),
+    ).toBe(true);
+    const assessments = batch.paragraphs.map((paragraph) => ({
+      paragraphId: paragraph.id,
+      findings: [recall, training, recognition, unresolved]
+        .filter((claim) => paragraph.text.includes(claim))
+        .map((claim) => ({
+          claim,
+          kind: 'uncited-claim',
+          reason: 'Declared fixture citation gap.',
+          ambiguous: false,
+        })),
+    }));
+    const controlParagraph = batch.paragraphs.find((paragraph) =>
+      paragraph.text.includes(originalResult),
+    );
+    expect(assessments).toContainEqual({
+      paragraphId: controlParagraph?.id,
+      findings: [],
+    });
+    const assessed = await call<
+      Awaited<ReturnType<OwnedReviewSessions['recordAssessment']>>
+    >('rai_project_review_record_assessment', {
       ...ref,
       assessment: {
         batchId: batch.id,
         revision: ref.revision,
-        attribution: { host: 'synthetic SDK fixture', model: 'no-inference' },
-        paragraphs: batch.paragraphs.map((p) => ({
-          paragraphId: p.id,
-          findings: [claim, unresolved]
-            .filter((text) => p.text.includes(text))
-            .map((text) => ({
-              claim: text,
-              kind: 'uncited-claim',
-              reason: 'Declared fixture citation gap.',
-              ambiguous: false,
-            })),
-        })),
+        attribution,
+        paragraphs: assessments,
       },
     });
+    expect(assessed.coverage.status).toBe('complete');
     const base = '/api/citation-projects/' + made.project.id + '/reviews';
     const readView = () =>
       browser({
@@ -309,48 +411,61 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
     const initial = (await readView()).json<
       Awaited<ReturnType<OwnedReviewSessions['operatorView']>>
     >();
-    const gap = initial.page.items.find(
-      (item) => item.finding.gap.claim === claim,
-    )!.finding.gap;
+    expect(initial.page.items).toHaveLength(4);
     const unresolvedGap = initial.page.items.find(
       (item) => item.finding.gap.claim === unresolved,
     )!.finding.gap;
-    const evidence = (
-      await call<Awaited<ReturnType<OwnedReviewSessions['inspectEvidence']>>>(
-        'rai_project_review_inspect_evidence',
-        { ...ref, claimId: gap.id, input: {} },
-      )
-    ).candidates.find((e) => e.identity === 'verified')!;
-    expect(evidence.scope).toBe('abstract-only');
-    await call('rai_project_review_record_evidence_assessment', {
-      ...ref,
-      claimId: gap.id,
-      evidenceId: evidence.id,
-      assessment: {
-        attribution: { host: 'synthetic SDK fixture', model: 'no-inference' },
-        answer: {
-          label: 'supported',
-          explanation: 'Declared exact-text engineering fixture.',
-          sentenceQuotes: [{ text: claim }],
-          abstractQuotes: [{ text: claim }],
-        },
-      },
-    });
-    const preview = await call<ReturnType<ReviewSessions['previewCitation']>>(
-      'rai_project_review_preview_citation',
-      {
+    const proposals = [];
+    for (const { claim, searchTerms } of supportedClaims) {
+      const gap = initial.page.items.find(
+        (item) => item.finding.gap.claim === claim,
+      )!.finding.gap;
+      const evidence = (
+        await call<Awaited<ReturnType<OwnedReviewSessions['inspectEvidence']>>>(
+          'rai_project_review_inspect_evidence',
+          { ...ref, claimId: gap.id, input: { searchTerms } },
+        )
+      ).candidates.find((candidate) => candidate.identity === 'verified')!;
+      const work = studies.get(searchTerms)!;
+      expect(evidence).toMatchObject({
+        scope: 'abstract-only',
+        inspectedText: work.abstract,
+        record: { doi: work.doi },
+      });
+      await call('rai_project_review_record_evidence_assessment', {
         ...ref,
         claimId: gap.id,
         evidenceId: evidence.id,
-        templateId: opened.template!.id,
-      },
-    );
-    expect(preview.status).toBe('proposed');
-    if (preview.status !== 'proposed') throw Error('NO_PREVIEW');
+        assessment: {
+          attribution,
+          answer: {
+            label: 'supported',
+            explanation: 'Declared exact-text engineering fixture.',
+            sentenceQuotes: [{ text: claim }],
+            abstractQuotes: [{ text: claim }],
+          },
+        },
+      });
+      const preview = await call<ReturnType<ReviewSessions['previewCitation']>>(
+        'rai_project_review_preview_citation',
+        {
+          ...ref,
+          claimId: gap.id,
+          evidenceId: evidence.id,
+          templateId: opened.template!.id,
+        },
+      );
+      if (preview.status !== 'proposed') throw Error(preview.reason);
+      proposals.push({ claim, preview, work });
+    }
+    const first = proposals[0]!.preview;
+    expect(first.key).not.toBe(proposals[1]!.preview.key);
+    expect(first.evidenceId).not.toBe(proposals[2]!.preview.evidenceId);
+    expect(first.key).toBe(proposals[2]!.preview.key);
     const limitedEvidence = (
       await call<Awaited<ReturnType<OwnedReviewSessions['inspectEvidence']>>>(
         'rai_project_review_inspect_evidence',
-        { ...ref, claimId: unresolvedGap.id, input: {} },
+        { ...ref, claimId: unresolvedGap.id, input: { searchTerms: 'recall' } },
       )
     ).candidates.find((item) => item.identity === 'verified')!;
     await call('rai_project_review_record_evidence_assessment', {
@@ -358,13 +473,13 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
       claimId: unresolvedGap.id,
       evidenceId: limitedEvidence.id,
       assessment: {
-        attribution: { host: 'synthetic SDK fixture', model: 'no-inference' },
+        attribution,
         answer: {
           label: 'not-enough-evidence',
           explanation:
             'The abstract mentions recall and gives no reading-speed result.',
           sentenceQuotes: [{ text: unresolved }],
-          abstractQuotes: [{ text: claim }],
+          abstractQuotes: [{ text: recall }],
         },
       },
     });
@@ -385,22 +500,38 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
       method: 'POST',
       url: base + '/evidence',
       headers: alice.headers,
-      payload: { ...ref, claimId: gap.id, maxBytes: 24000 },
+      payload: { ...ref, claimId: first.claimId, maxBytes: 24000 },
     });
     expect(inspectedPage.statusCode, inspectedPage.body).toBe(200);
     expect(
       inspectedPage.json<
         Awaited<ReturnType<OwnedReviewSessions['operatorEvidence']>>
       >().page.items[0]?.inspectedText,
-    ).toBe(claim);
-    const decision = {
+    ).toBe(studies.get('recall')!.abstract);
+    const accept = (preview: typeof first) => ({
       ...ref,
       generation: view.generation,
-      claimId: gap.id,
-      evidenceId: evidence.id,
+      claimId: preview.claimId,
+      evidenceId: preview.evidenceId,
       previewId: preview.id,
       action: 'accept',
+    });
+    const decision = accept(first);
+    const download = async () => {
+      const response = await browser({
+        method: 'POST',
+        url: base + '/download',
+        headers: alice.headers,
+        payload: ref,
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<
+        Awaited<ReturnType<OwnedReviewSessions['download']>>
+      >();
     };
+    const unapproved = await download();
+    expect(unapproved.proposedSources).toEqual(sources);
+    expect(unapproved.report.decisions).toEqual([]);
     expect(
       (
         await browser({
@@ -447,8 +578,29 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
         .resolution,
     ).toMatchObject({
       accepted: 1,
-      unresolved: 1,
+      unresolved: 3,
     });
+    const afterFirst = await download();
+    expect(afterFirst.proposedSources['main.tex']).toBe(
+      sources['main.tex'].replace(
+        recall,
+        recall.slice(0, -1) + ' \\cite{' + first.key + '}.',
+      ),
+    );
+    const firstBibliography = parse(afterFirst.proposedSources['refs.bib']!);
+    if (!firstBibliography.ok) throw Error('INVALID_PARTIAL_BIBLIOGRAPHY');
+    expect(
+      firstBibliography.document.entries.map((entry) => entry.key),
+    ).toEqual([first.key]);
+    for (const { preview } of proposals.slice(1)) {
+      const nextAcceptance = await browser({
+        method: 'POST',
+        url: base + '/decision',
+        headers: alice.headers,
+        payload: accept(preview),
+      });
+      expect(nextAcceptance.statusCode, nextAcceptance.body).toBe(200);
+    }
     const browserEvidence = await browser({
       method: 'POST',
       url: base + '/evidence',
@@ -479,6 +631,7 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
       new AbortController().signal,
     );
     expect(saved.report.decisions[0]!.actor).toBe(alice.actor.subject);
+    expect(saved.report.decisions).toHaveLength(3);
     expect(saved.savedBy).toBe(alice.actor.subject);
     expect(saved.schemaVersion).toBe('rai-owned-review-checkpoint@2');
     expect(saved.sourceScopeAvailable).toBe(true);
@@ -489,37 +642,53 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
       origin: 'intake',
       message: 'SOURCE_LITERAL_ONLY',
     });
-    const exported = await browser({
-      method: 'POST',
-      url: base + '/download',
-      headers: alice.headers,
-      payload: ref,
-    });
-    expect(exported.statusCode).toBe(200);
-    const artifact =
-      exported.json<Awaited<ReturnType<OwnedReviewSessions['download']>>>();
+    const artifact = await download();
     expect(artifact.draft.sources).toEqual(sources);
+    expect(artifact.report.revision).toBe(ref.revision);
     expect(artifact.proposedSources['main.tex']).toBe(
-      sources['main.tex'].replace(
-        claim,
-        'Synthetic exposure improved recall \\cite{synthetic}.',
+      proposals.reduce(
+        (tex, { claim, preview }) =>
+          tex.replace(
+            claim,
+            claim.slice(0, -1) + ' \\cite{' + preview.key + '}.',
+          ),
+        sources['main.tex'],
       ),
     );
+    const proposedProject = locate(artifact.proposedSources);
+    if (!proposedProject.ok) throw Error('INVALID_EXPORTED_PROJECT');
+    expect(
+      proposedProject.project.citations.map((citation) => citation.key),
+    ).toEqual(proposals.map(({ preview }) => preview.key));
     const bibliography = parse(artifact.proposedSources['refs.bib']!);
     expect(bibliography.ok).toBe(true);
     if (!bibliography.ok) throw new Error('Invalid exported bibliography');
-    expect(bibliography.document.entries.map((entry) => entry.key)).toEqual([
-      'synthetic',
-    ]);
+    expect(bibliography.document.warnings).toEqual([]);
+    expect(bibliography.document.entries).toHaveLength(2);
+    expect(
+      Object.fromEntries(
+        bibliography.document.entries.map((entry) => [
+          entry.key,
+          referenceFromBibtex(entry).doi,
+        ]),
+      ),
+    ).toEqual(
+      Object.fromEntries(
+        proposals.map(({ preview, work }) => [preview.key, work.doi]),
+      ),
+    );
     expect(
       artifact.report.findings.map(({ gap: finding }) => finding.claim),
     ).toContain(unresolved);
-    expect(artifact.report.resolution.unresolved).toBe(1);
-    expect(artifact.report.previews.map((item) => item.claimId)).toEqual([
-      gap.id,
-    ]);
+    expect(artifact.report.resolution).toMatchObject({
+      accepted: 3,
+      unresolved: 1,
+    });
+    expect(artifact.report.previews.map((item) => item.claimId)).toEqual(
+      proposals.map(({ preview }) => preview.claimId),
+    );
     const fresh = createOwnedReviewBridge(repository, {
-      ...synthetic.options,
+      ...engineOptions,
       journal,
     });
     restarted = makeApp(fresh);
@@ -550,13 +719,7 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
           projectId: made.project.id,
           expectedVersion: made.project.version,
         },
-        contentBase64: sourceZip({
-          ...sources,
-          'main.tex': sources['main.tex'].replace(
-            unresolved,
-            'Reading speed requires further study.',
-          ),
-        }).toString('base64'),
+        contentBase64: sourceZip(artifact.proposedSources).toString('base64'),
       },
     });
     expect(changed.statusCode, changed.body).toBe(200);
@@ -580,6 +743,19 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
     expect(reopened.revision).not.toBe(ref.revision);
     expect(reopened.coverage.assessed).toBe(0);
     expect(reopened.resolution.accepted).toBe(0);
+    const revisedRef = {
+      reviewId: reopened.reviewId,
+      revision: reopened.revision,
+    };
+    const revisedBatch = (
+      await call<Awaited<ReturnType<OwnedReviewSessions['nextBatch']>>>(
+        'rai_project_review_next_batch',
+        { ...revisedRef, maxParagraphs: 10 },
+      )
+    ).batch!;
+    expect(
+      revisedBatch.paragraphs.flatMap((paragraph) => paragraph.citationKeys),
+    ).toEqual(proposals.map(({ preview }) => preview.key));
     expect(
       (
         await restarted.inject({
@@ -611,7 +787,6 @@ it('connects owned upload, HTTP MCP evidence and preview, browser decision, usab
     await client.close();
     await restarted?.close();
     await app.close();
-    synthetic.close();
     await processor.close();
     await database.close();
     await container.stop();

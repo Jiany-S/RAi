@@ -586,4 +586,34 @@ describe('citation audit', () => {
       reason: 'evidence-or-attribution-needs-review',
     });
   });
+
+  it('leaves a new citation for review when another work occupies its generated key', async () => {
+    const { deps } = harness();
+    const previewFor = async (document: typeof draft) => {
+      const { findings } = await scanCitationGaps(document, deps.model, signal);
+      const gap = findings[0]!;
+      const { candidates } = await findSourceEvidence(
+        document,
+        gap,
+        deps,
+        signal,
+      );
+      return formatCitation(document, gap, candidates[0]!, template);
+    };
+    const initial = await previewFor(draft);
+    if (initial.status !== 'proposed') throw new Error(initial.reason);
+    const occupied = {
+      sources: {
+        ...draft.sources,
+        'refs.bib':
+          '@article{' +
+          initial.key +
+          ', title={Different work}, doi={10.1234/different}}',
+      },
+    };
+    expect(await previewFor(occupied)).toEqual({
+      status: 'review-needed',
+      reason: 'key-collision',
+    });
+  });
 });

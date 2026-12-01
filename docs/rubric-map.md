@@ -194,3 +194,9 @@ section map after four new pairs tied under both judges with no action savings a
 calls. Exact first-byte/span and representation audits establish engineering/methodology evidence;
 neither tests nor these failed retention gates establish citation superiority, researcher acceptance
 or an instructor grade.
+
+The uncited-draft development branch adds an empty-bibliography walkthrough and exercises the
+existing owned upload/MCP/evidence/operator/export/reimport path with multiple new citations.
+Repeated use of one work shares a bibliography entry while evidence remains claim-bound. These
+synthetic checks establish mechanics and failure behavior. The charter and hosted source
+integration gates remain unchanged; model-quality results and researcher feedback stay separate.

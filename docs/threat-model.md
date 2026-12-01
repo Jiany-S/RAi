@@ -321,3 +321,13 @@ headings confer no authority and cannot be cited as inspected supporting passage
 headings do not establish absence, and extracted text does not attest complete visual coverage.
 The trusted caller fences its source/draft binding before delivering a retained projection.
 Neither projection adds network/model calls, a default catalog entry or a new source grant.
+
+## Uncited-draft branch
+
+Claim-independent generated bibliography keys identify the same verified identifier set, not
+semantic correctness or author intent. Explicit version distinctions remain; the identifier-set
+hash does not assert that differently described aliases have been globally deduplicated. Existing
+key collisions and divergent entry text are rejected before a second acceptance is recorded.
+This change shares a bibliography entry across separately bound evidence artifacts; it grants
+no cross-claim evidence authority. Empty-bibliography fixtures use only declared offline records.
+They cannot become evidence of human approval, live identity validation or better citation quality.
