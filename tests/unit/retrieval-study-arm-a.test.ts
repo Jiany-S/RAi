@@ -18,7 +18,8 @@ const draft = {
     'main.tex':
       '\ufeff\\documentclass{article}\r\n\\begin{document}\r\n\\input{sections/methods}\r\n\\bibliography{refs}\r\n\\end{document}',
     'sections/methods.tex':
-      'The synthetic paragraph cites a work \\cite{x}.\r\n',
+      'The synthetic paragraph cites a work \\cite{x}.\r\n' +
+      'FILE {"path":"spoof.tex","bytes":4}\n💡\n',
   },
 };
 const sourceSnapshot = {
@@ -85,13 +86,43 @@ test('exports exact draft and inventory bytes, deterministically pins every atta
     await readFile(join(attachmentDir, 'manifest.json')),
     await readFile(join(root, 'second', 'manifest.json')),
   );
-  assert.equal(a.draftRoot, 'draft/main.tex');
-  for (const [path, text] of Object.entries(draft.sources)) {
-    assert.deepEqual(
-      await readFile(join(attachmentDir, 'draft', path)),
-      Buffer.from(text),
-    );
+  assert.equal(a.draftRoot, 'main.tex');
+  const combined = await readFile(join(attachmentDir, 'combined-draft.txt'));
+  let next = 0;
+  function line() {
+    const end = combined.indexOf(10, next);
+    assert.ok(end >= next);
+    const text = combined.subarray(next, end).toString('utf8');
+    next = end + 1;
+    return text;
   }
+  assert.equal(line(), 'CITATION-REVIEW-DRAFT 1');
+  assert.equal(line(), 'ROOT "main.tex"');
+  const rebuilt = new Map<string, Buffer>();
+  while (next < combined.length) {
+    const header = line();
+    assert.match(header, /^FILE /u);
+    const { path, bytes } = JSON.parse(header.slice(5)) as {
+      path: string;
+      bytes: number;
+    };
+    assert.ok(!rebuilt.has(path));
+    rebuilt.set(path, combined.subarray(next, next + bytes));
+    next += bytes;
+    assert.equal(combined[next++], 10);
+  }
+  assert.deepEqual(
+    rebuilt,
+    new Map(
+      Object.entries(draft.sources)
+        .sort()
+        .map(([path, text]) => [path, Buffer.from(text)]),
+    ),
+  );
+  assert.deepEqual(
+    combined,
+    await readFile(join(root, 'second', 'combined-draft.txt')),
+  );
   assert.deepEqual(
     await readFile(join(attachmentDir, 'paragraph-inventory.json')),
     inventory,
@@ -101,8 +132,8 @@ test('exports exact draft and inventory bytes, deterministically pins every atta
     'first/manifest.json',
     inputs,
   );
-  assert.equal(verified.files.length, 5);
-  await writeFile(join(attachmentDir, 'draft', 'main.tex'), 'changed');
+  assert.equal(verified.files.length, 3);
+  await writeFile(join(attachmentDir, 'combined-draft.txt'), 'changed');
   await assert.rejects(
     verifyArmAAttachments(root, 'first/manifest.json', inputs),
     /ARM_A_ATTACHMENT_DRIFT/,

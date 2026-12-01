@@ -48,7 +48,7 @@ function buildAttachments(inputs: Awaited<ReturnType<typeof readInputs>>) {
   const files = new Set(filenames.map((file) => file.toLowerCase()));
   if (files.size !== filenames.length)
     throw new Error('ARM_A_INVALID_DRAFT_PATH');
-  const payload = filenames.map((file) => {
+  const sections = filenames.map((file) => {
     if (!safePath.safeParse(file).success)
       throw new Error('ARM_A_INVALID_DRAFT_PATH');
     const parts = file.split('/');
@@ -69,12 +69,24 @@ function buildAttachments(inputs: Awaited<ReturnType<typeof readInputs>>) {
     const bytes = Buffer.from(text);
     if (decode(bytes) !== text || text.includes('\0'))
       throw new Error('ARM_A_INVALID_DRAFT_TEXT');
-    return { path: 'draft/' + file, bytes };
+    return [
+      Buffer.from(
+        'FILE ' + JSON.stringify({ path: file, bytes: bytes.length }) + '\n',
+      ),
+      bytes,
+      Buffer.from('\n'),
+    ];
   });
+  const draftBytes = Buffer.concat([
+    Buffer.from('CITATION-REVIEW-DRAFT 1\n'),
+    Buffer.from('ROOT ' + JSON.stringify(draft.data.root ?? null) + '\n'),
+    ...sections.flat(),
+  ]);
   const access = createSnapshotSourceAccess(
     JSON.parse(decode(inputs.snapshot)),
   );
-  payload.push(
+  const payload = [
+    { path: 'combined-draft.txt', bytes: draftBytes },
     { path: inputFiles.inventory, bytes: inputs.inventory },
     {
       path: 'source-corpus.json',
@@ -107,11 +119,10 @@ function buildAttachments(inputs: Awaited<ReturnType<typeof readInputs>>) {
         })),
       }),
     },
-  );
+  ];
   const manifest = {
-    kind: 'citation-review-arm-a-attachments@1',
-    draftRoot:
-      draft.data.root === undefined ? null : 'draft/' + draft.data.root,
+    kind: 'citation-review-arm-a-attachments@2',
+    draftRoot: draft.data.root ?? null,
     inputs: {
       draft: receipt(inputs.draft),
       inventory: receipt(inputs.inventory),
