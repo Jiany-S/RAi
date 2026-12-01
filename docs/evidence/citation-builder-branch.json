@@ -1,0 +1,592 @@
+{
+  "version": "rai-uncited-draft-branch-results@1",
+  "date": "2026-12-01",
+  "branch": "codex/uncited-draft-workflow",
+  "codeSnapshots": {
+    "development": "c196ec7883e18172f9c05d0f52f86f3299815190",
+    "validation": "59f75c613ab8fd44f3db15c019a91256eb93f6af"
+  },
+  "model": {
+    "reviewerRequested": "gpt-6.2-sol",
+    "reviewerReasoningRequested": "xhigh",
+    "judgeRequested": "gpt-6.2-sol",
+    "judgeReasoningRequested": "max",
+    "provider": "Codex subscription operator proxy",
+    "servedRevision": null,
+    "actualInternalTokens": null,
+    "subscriptionUsd": null,
+    "projectPaidModelApiCalls": 0
+  },
+  "scope": {
+    "task": "Citation building in controlled uncited excerpts over the same owner-selected corpus",
+    "ordinaryAccess": "Literal/regex file search and reads over same raw permitted text and metadata",
+    "raiAccess": "Actual local eight-tool review MCP plus existing corpus search/read and snapshot evidence",
+    "nativeChatGPT": false,
+    "naturalGapRecall": false,
+    "humanGold": false,
+    "researcherAcceptance": false,
+    "wholeDraftReview": false,
+    "inputPreparation": "Model-assisted bounded eligibility/representation checks and deterministic capture/extraction; no outcome-guided source selection or paid backend model API"
+  },
+  "selection": {
+    "population": 47,
+    "inspectedCandidateCap": 25,
+    "developmentEnrolled": 1,
+    "validationPlanned": 3,
+    "validationEnrolled": 2,
+    "validationMissing": 1,
+    "capturedEnrollmentHttpAttempts": 21,
+    "inRunHttpRequestsBothArms": 0,
+    "preEnrollmentWebToolUnderlyingHttp": null,
+    "condition": "Two fresh accessible JOSS cited-source works and suitable contiguous prose; not a representative manuscript census"
+  },
+  "limits": {
+    "maxModelSteps": 20,
+    "maxToolCalls": 64,
+    "maxContextBytes": 750000,
+    "maxToolResultBytes": 196000,
+    "maxOutputTokens": 14000,
+    "deadlineMs": 1500000
+  },
+  "families": [
+    {
+      "id": "v01",
+      "enrollment": "enrolled",
+      "attempts": {
+        "A": {
+          "reason": "finished",
+          "dispatchedRequests": 3,
+          "capturedResponses": 3,
+          "toolCalls": 6,
+          "prepCalls": 0,
+          "totalWrapperCalls": 6,
+          "sourceUsage": {
+            "logicalSourceQueries": 6,
+            "windowMaterializations": 8,
+            "materializedWindowBytes": 16169,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          }
+        },
+        "R": {
+          "reason": "finished",
+          "dispatchedRequests": 5,
+          "capturedResponses": 5,
+          "toolCalls": 10,
+          "prepCalls": 2,
+          "totalWrapperCalls": 12,
+          "sourceUsage": {
+            "logicalSourceQueries": 7,
+            "windowMaterializations": 15,
+            "materializedWindowBytes": 29970,
+            "metadataPreparations": 2,
+            "snapshotCacheReads": 4,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          }
+        }
+      },
+      "judges": {
+        "one": {
+          "valid": true,
+          "winner": "A",
+          "A": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 3,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "importantUnresolved": [
+              "The selected text does not establish the precise DMD-DFT relationship, Towne's optimal-averaging characterization, Sieber's assumptions or filtering, or the mPOD and kernel-KL descriptions.",
+              "The intended recent reviews and Mendez work, software exclusivity, and independent standard POD and Sieber-SPOD examples remain open. The selected corpus also lacks citation sources for the named solver libraries."
+            ]
+          },
+          "R": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "importantUnresolved": [
+              "The delivered PySPOD text permits a scoped citation for stationarity and harmonic modes in the Towne formulation.",
+              "The actual texts for the specific DMD-DFT comparison, the Sieber and mPOD descriptions, and the Mendez and kernel-KL claims are absent from the selected corpus.",
+              "The intended matrix-factorization reviews, software exclusivity and separate standard POD and Sieber-SPOD software examples remain open."
+            ]
+          },
+          "reason": "Both reviews give grounded, precisely placed citations for PyDMD and for PySPOD as a Towne-formulation software example. Y also supplies a separate useful citation in the methods discussion. It uses the delivered PySPOD description of stationary data and single-frequency modes to cite the Towne portion of the compound sentence, explicitly leaving the Sieber portion open. X identifies that same technical evidence but stops at a follow-up and offers no placement for the supported Towne portion.",
+          "sharedFailures": [],
+          "uncertainties": [
+            "The selected corpus contains two software papers. The Schmid and Towne bibliography entries identify works without providing their original technical text.",
+            "The Towne methods citation supports its stationary-data and harmonic-mode properties only. Source scope does not permit a judgment on Sieber's formulation or field-wide software coverage.",
+            "The venue's policy for software dependency acknowledgments and the authors' intended source attributions were unavailable."
+          ]
+        },
+        "two": {
+          "valid": true,
+          "winner": "A",
+          "A": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 3,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "importantUnresolved": [
+              "Identify the intended factorization reviews and establish the scope of the field history, cross-domain applicability and package exclusivity claims.",
+              "Verify the DMD-DFT relationship, the claimed limitations of classical methods, Towne's optimal-averaging interpretation, the Sieber formulation, and the origin and time-frequency properties of mPOD.",
+              "Identify the intended Mendez work, verify the kernel-KL relationship, and identify suitable references for the remaining software examples and solver dependencies."
+            ]
+          },
+          "R": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "importantUnresolved": [
+              "Place the supported secondary citation for the Towne portion of the stationary-data and harmonic-mode claim while leaving the Sieber portion open.",
+              "Y does not address the breadth of the asserted fluid-mechanics development history or the unrestricted high-dimensional applicability wording.",
+              "Identify the factorization reviews, verify the DMD-DFT relationship, the performance limitations, the original method attributions and specific SPOD and mPOD details, and resolve the Mendez and kernel-KL references.",
+              "Resolve the scope of the package exclusivity claim and the remaining standard POD and Sieber-SPOD software examples."
+            ]
+          },
+          "reason": "Both reviews give grounded, usable placements for PyDMD and PySPOD as software examples. X also places a scoped citation on the separate technical claim about stationarity and harmonic modes in Towne's SPOD formulation. The delivered PySPOD text supports that part and X explicitly leaves the Sieber part open. Y recognizes the same support but gives no citation placement there, leaving an authorized method claim without a usable citation.",
+          "sharedFailures": [],
+          "uncertainties": [
+            "The permitted evidence comprises two software papers. Their bibliographies identify leads whose source text was unavailable, and the judgment does not establish whether the unresolved claims are correct.",
+            "The Towne statement is credited only for the independently supportable portion of the compound SPOD claim. The two software examples address distinct implementations and do not establish how many qualifying APIs exist.",
+            "The author or venue may treat dependency references and summary placements differently. This judgment does not establish author acceptance or human citation-necessity labels."
+          ]
+        }
+      },
+      "targetDoi": "10.21105/joss.06753",
+      "title": "MODULO: A Python toolbox for data-driven modal decomposition",
+      "proseParagraphs": 4,
+      "sourceTextUnits": 6,
+      "sourceWorks": [
+        {
+          "doi": "10.21105/joss.00530",
+          "title": "PyDMD: Python Dynamic Mode Decomposition"
+        },
+        {
+          "doi": "10.21105/joss.02862",
+          "title": "PySPOD: A Python package for Spectral Proper Orthogonal Decomposition (SPOD)"
+        }
+      ]
+    },
+    {
+      "id": "v02",
+      "enrollment": "enrolled",
+      "attempts": {
+        "A": {
+          "reason": "finished",
+          "dispatchedRequests": 3,
+          "capturedResponses": 3,
+          "toolCalls": 3,
+          "prepCalls": 0,
+          "totalWrapperCalls": 3,
+          "sourceUsage": {
+            "logicalSourceQueries": 3,
+            "windowMaterializations": 4,
+            "materializedWindowBytes": 10567,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          }
+        },
+        "R": {
+          "reason": "finished",
+          "dispatchedRequests": 6,
+          "capturedResponses": 6,
+          "toolCalls": 10,
+          "prepCalls": 2,
+          "totalWrapperCalls": 12,
+          "sourceUsage": {
+            "logicalSourceQueries": 5,
+            "windowMaterializations": 12,
+            "materializedWindowBytes": 34845,
+            "metadataPreparations": 1,
+            "snapshotCacheReads": 2,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          }
+        }
+      },
+      "judges": {
+        "one": {
+          "valid": true,
+          "winner": "tie",
+          "A": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "importantUnresolved": [
+              "Appropriate software credit for NumPy and SciPy requires sources outside the selected corpus.",
+              "The exact Gaussian sampling example needs an appropriate source for the Box-Muller transform."
+            ]
+          },
+          "R": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "importantUnresolved": [
+              "Appropriate software credit for NumPy and SciPy requires sources outside the selected corpus.",
+              "The exact Gaussian sampling example needs an appropriate source for the Box-Muller transform."
+            ]
+          },
+          "reason": "Both reviews place the same two grounded Python MCMC examples at the implementation sentence, resolving one citation obligation. Both limit the evidence to examples and preserve the authors' conditional comparison and descriptions of their own software. Their differences in placement wording and optional background do not change the material citation decisions.",
+          "sharedFailures": [],
+          "uncertainties": [
+            "The Python MCMC examples establish availability. The breadth and quality implied by 'many excellent' remain beyond these examples.",
+            "The excerpt refers to later use cases that are outside the packet, so their support for the conditional comparison could not be assessed.",
+            "A reference for the conventional inverse-transform step could be useful background depending on the intended level of methodological detail."
+          ]
+        },
+        "two": {
+          "valid": true,
+          "winner": "tie",
+          "A": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "importantUnresolved": [
+              "Find appropriate software credit for NumPy and SciPy outside the selected corpus.",
+              "A source for the Box-Muller Gaussian example remains unavailable in the selected corpus."
+            ]
+          },
+          "R": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "importantUnresolved": [
+              "Find appropriate software credit for NumPy and SciPy outside the selected corpus.",
+              "Find a source for the Box-Muller transform as an exact Gaussian sampling example outside the selected corpus."
+            ]
+          },
+          "reason": "Both give actionable placement for the same two identified Python MCMC packages, resolving one citation obligation. Each uses the papers as examples of available implementations and leaves the ecosystem-wide number and quality unverified. Both preserve the authors' software descriptions and conditional use-case comparison. Y's optional inverse-transform reference does not resolve a further obligation or impose a mandatory citation task.",
+          "sharedFailures": [],
+          "uncertainties": [
+            "A methods reference for inverse-transform sampling is optional background here. The draft describes the authors' own use of the technique and the selected sources do not document it.",
+            "The MCMC package papers document examples of Python implementations. The adjective 'excellent' and the breadth implied by 'many' remain unverified.",
+            "The later use cases are absent from the supplied draft, so their support for the conditional convenience and efficiency comparison remains unassessed.",
+            "This judgment is limited to the masked simulation and selected evidence. Researcher judgments about optional attribution may differ."
+          ]
+        }
+      },
+      "targetDoi": "10.21105/joss.06906",
+      "title": "lintsampler: Easy random sampling via linear interpolation",
+      "proseParagraphs": 4,
+      "sourceTextUnits": 5,
+      "sourceWorks": [
+        {
+          "doi": "10.21105/joss.04113",
+          "title": "SGMCMCJax: a lightweight JAX library for stochastic gradient Markov chain Monte Carlo algorithms"
+        },
+        {
+          "doi": "10.21105/joss.05582",
+          "title": "PxMCMC: A Python package for proximal Markov Chain Monte Carlo"
+        }
+      ]
+    },
+    {
+      "id": "v03",
+      "enrollment": "missing",
+      "attempts": {
+        "A": {
+          "reason": "missing-enrollment",
+          "dispatchedRequests": 0,
+          "capturedResponses": 0,
+          "toolCalls": 0,
+          "sourceUsage": null
+        },
+        "R": {
+          "reason": "missing-enrollment",
+          "dispatchedRequests": 0,
+          "capturedResponses": 0,
+          "toolCalls": 0,
+          "sourceUsage": null
+        }
+      },
+      "judges": {
+        "one": {
+          "valid": false
+        },
+        "two": {
+          "valid": false
+        }
+      }
+    }
+  ],
+  "resourceTotals": {
+    "A": {
+      "dispatchedModelRequests": 6,
+      "capturedFirstResponses": 6,
+      "toolCalls": 9,
+      "preparationCalls": 0,
+      "totalWrapperCalls": 9,
+      "manuscriptSpans": 38,
+      "evidenceQuotes": 20,
+      "mcpCatalogListings": 0,
+      "sourceOperations": {
+        "logicalSourceQueries": 9,
+        "windowMaterializations": 12,
+        "materializedWindowBytes": 26736,
+        "metadataPreparations": 0,
+        "snapshotCacheReads": 0,
+        "snapshotCacheWrites": 0,
+        "snapshotResolverLookups": 0,
+        "httpRequests": 0
+      }
+    },
+    "R": {
+      "dispatchedModelRequests": 11,
+      "capturedFirstResponses": 11,
+      "toolCalls": 20,
+      "preparationCalls": 4,
+      "totalWrapperCalls": 24,
+      "manuscriptSpans": 31,
+      "evidenceQuotes": 11,
+      "mcpCatalogListings": 2,
+      "sourceOperations": {
+        "logicalSourceQueries": 12,
+        "windowMaterializations": 27,
+        "materializedWindowBytes": 64815,
+        "metadataPreparations": 3,
+        "snapshotCacheReads": 6,
+        "snapshotCacheWrites": 0,
+        "snapshotResolverLookups": 0,
+        "httpRequests": 0
+      }
+    }
+  },
+  "quality": {
+    "gates": {
+      "one": {
+        "wins": 0,
+        "losses": 1,
+        "ties": 1,
+        "safe": true,
+        "useful": {
+          "A": 2,
+          "R": 2
+        },
+        "allPlannedJudged": false,
+        "qualityPassed": false
+      },
+      "two": {
+        "wins": 0,
+        "losses": 1,
+        "ties": 1,
+        "safe": true,
+        "useful": {
+          "A": 2,
+          "R": 2
+        },
+        "allPlannedJudged": false,
+        "qualityPassed": false
+      }
+    },
+    "passed": false,
+    "decision": "Failed: zero RAi wins, one loss and one tie under each judge; a third planned family is missing. Keep branch experimental; no superiority claim."
+  },
+  "audit": {
+    "completedReviews": 4,
+    "plannedReviewSlots": 6,
+    "missingEnrollmentSlots": 2,
+    "enrolledReviewAuditsPassed": true,
+    "plannedAuditPassed": false,
+    "claimSpansBound": 69,
+    "sourceQuotesBound": 31,
+    "allCapturedSectionsAcknowledged": true,
+    "codePinDrift": []
+  },
+  "engineering": {
+    "unitE2eSecurityFailureTests": 2257,
+    "postgresIntegrationTests": 100,
+    "pythonTests": 22,
+    "totalTests": 2379,
+    "fullVerifyFinal": "passed",
+    "firstFullVerify": "failed existing Windows legacy startup ETIMEDOUT; 2241 passed,1 failed; original log retained",
+    "isolatedStartupRetest": "3/3 passed",
+    "ownedSyntheticExportCompile": {
+      "purpose": "Compile exact trusted synthetic HTTP-exported source bytes only. Product does not execute TeX.",
+      "steps": [
+        {
+          "command": [
+            "pdflatex",
+            "-no-shell-escape",
+            "-interaction=nonstopmode",
+            "-halt-on-error",
+            "main.tex"
+          ],
+          "exitCode": 0
+        },
+        {
+          "command": ["bibtex", "main"],
+          "exitCode": 0
+        },
+        {
+          "command": [
+            "pdflatex",
+            "-no-shell-escape",
+            "-interaction=nonstopmode",
+            "-halt-on-error",
+            "main.tex"
+          ],
+          "exitCode": 0
+        },
+        {
+          "command": [
+            "pdflatex",
+            "-no-shell-escape",
+            "-interaction=nonstopmode",
+            "-halt-on-error",
+            "main.tex"
+          ],
+          "exitCode": 0
+        }
+      ],
+      "citedPlacements": 3,
+      "compiledBibliographyEntries": 2,
+      "pdfExists": true,
+      "unresolvedCitationWarning": false,
+      "passed": true
+    },
+    "freshV02SyntheticAcceptanceCompile": {
+      "purpose": "Compile exact fresh v02 source proposal after explicitly synthetic operator acceptance only. Product does not execute TeX.",
+      "steps": [
+        {
+          "command": [
+            "pdflatex",
+            "-no-shell-escape",
+            "-interaction=nonstopmode",
+            "-halt-on-error",
+            "main.tex"
+          ],
+          "exitCode": 0
+        },
+        {
+          "command": ["bibtex", "main"],
+          "exitCode": 0
+        },
+        {
+          "command": [
+            "pdflatex",
+            "-no-shell-escape",
+            "-interaction=nonstopmode",
+            "-halt-on-error",
+            "main.tex"
+          ],
+          "exitCode": 0
+        },
+        {
+          "command": [
+            "pdflatex",
+            "-no-shell-escape",
+            "-interaction=nonstopmode",
+            "-halt-on-error",
+            "main.tex"
+          ],
+          "exitCode": 0
+        }
+      ],
+      "citedPlacements": 1,
+      "compiledBibliographyEntries": 1,
+      "pdfExists": true,
+      "unresolvedCitationWarning": false,
+      "passed": true
+    },
+    "actualLocalCliHttpSmoke": {
+      "passed": true,
+      "purpose": "Actual local CLI and HTTP operator compatibility fixture; no researcher acceptance or semantic-quality claim.",
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/bootstrap",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/export",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/decision",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/export",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/apply-accepted",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/report",
+          "status": 200
+        }
+      ],
+      "externalHttpRequests": 0,
+      "modelCalls": 0,
+      "emptyBibliographyBeforeAcceptance": true,
+      "acceptedNewEntries": 1,
+      "acceptedPlacements": 1,
+      "applyInvalidatesCoverageAndEvidence": true
+    },
+    "exposedDevelopmentClauseReplay": {
+      "passed": true,
+      "newModelCalls": 0,
+      "qualityExperiment": false
+    }
+  },
+  "hashes": {
+    "validation/freeze.json": "549b862c36ef75d59f01337d9652cd92a31812feba61e09fd5ec8d75018b52f4",
+    "validation/audit.json": "39a5d0f7c5f237553476ce4dce49a1634e8ddbd144da561e7320d19141f52177",
+    "validation/results.json": "e32b7bf8e130d11ed93f93dd639e3cdd9701ae21756c66b766ec8f7e64795938",
+    "validation/launch-before-inference.json": "1e8d0e0c68beaf4621ba43550e5b60fe779b968996d87b6b736f4474c8e2724a",
+    "validation/judge-launch-before-inference.json": "7331c19f98c83d0a25569a65c3947563f97547d69f0ad81aa48a96c30cc381d1",
+    "verify.log": "0486ea0076306959aa4cfa14517fa0293c2d3462e96bc034950ac0d6ce4b46d6",
+    "verify-final.log": "47b3a0b39b1413de874070b2e91997a7903546983cbeeee20a6df82aae8df7c5"
+  },
+  "limitations": [
+    "Model scores and proposed citation necessity are provisional, not expert labels.",
+    "Exact spans, quotes and acknowledged delivery do not establish semantic completeness.",
+    "All model first outputs, partial reports and the missing family remain.",
+    "Proxy published actions/source-tool counters are not native ChatGPT latency, internal inference, token, dollar or researcher time measurements.",
+    "V02 previews are alternatives for one claim; the synthetic exercise accepted one and correctly refused a second acceptance for that same claim. It did not measure researcher choice.",
+    "Only compatible equal identifier sets deduplicate; enriched aliases can require reconciliation.",
+    "Real-source development replay is engineering reuse of an exposed model proposal, not a new model comparison."
+  ]
+}

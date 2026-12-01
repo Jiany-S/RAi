@@ -38,6 +38,8 @@ fixture, with no inference, network access or researcher acceptance measurement.
 be combined with live discovery or a source snapshot. For a real uncited project, supply an
 explicitly referenced empty bibliography and a confirmed format with the selected source corpus;
 RAi does not invent a bibliography file or silently choose a venue style.
+The [uncited-draft branch report](citation-builder-branch.md) records its verified export
+mechanics and the failed fresh quality comparison; it is not a default-quality endorsement.
 
 Open the printed `http://127.0.0.1:<port>` URL. Select the fixture session to
 inspect claim context, source identity, inspected passage and proposed changes.
