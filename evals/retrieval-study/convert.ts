@@ -83,10 +83,13 @@ async function rejectReusedInputs(
       const canonical = await capturePath(resolve(base, path));
       const pathKey =
         process.platform === 'win32' ? canonical.toLowerCase() : canonical;
-      const entry = await stat(canonical, {
-        bigint: true,
-        throwIfNoEntry: false,
-      });
+      const entry = await stat(canonical, { bigint: true }).catch(
+        (error: unknown) => {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+            return undefined;
+          throw error;
+        },
+      );
       const keys = ['path:' + pathKey];
       if (entry?.ino) keys.push('file:' + entry.dev + ':' + entry.ino);
       for (const key of keys) {
