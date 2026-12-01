@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, realpath } from 'node:fs/promises';
+import { mkdir, realpath, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
@@ -226,7 +226,34 @@ async function main() {
       } else if (!ready || sendClosed || capture) {
         console.log('WAIT_FOR_RELAY');
       } else if (send?.[1]?.trim()) {
-        const input = resolve(send[1].trim().replace(/^"([^"]+)"$/, '$1'));
+        let input = resolve(send[1].trim().replace(/^"([^"]+)"$/, '$1'));
+        if (approval) {
+          try {
+            input = await realpath(input);
+            if (!(await stat(input)).isDirectory()) {
+              console.log(
+                'CAPTURE_PATH_ERROR NOT_A_DIRECTORY (nothing sent; retype send)',
+              );
+              command = nextCommand();
+              continue;
+            }
+          } catch (error) {
+            const code = (error as NodeJS.ErrnoException).code;
+            if (code === 'ENOENT' || code === 'ENOTDIR') {
+              console.log(
+                'CAPTURE_PATH_ERROR NOT_FOUND (nothing sent; retype send)',
+              );
+            } else {
+              await lockAttempt(
+                ++captureNumber,
+                'DUAL_COPY_RECORD_INVALID',
+                true,
+              );
+            }
+            command = nextCommand();
+            continue;
+          }
+        }
         ++captureNumber;
         let dualCopy: VerifiedDualCopy | undefined;
         let selected = input;
@@ -236,16 +263,13 @@ async function main() {
             'capture-' + ordinal(captureNumber) + '-dual',
           );
           try {
-            const canonical = await realpath(input);
             const key =
-              process.platform === 'win32'
-                ? canonical.toLowerCase()
-                : canonical;
+              process.platform === 'win32' ? input.toLowerCase() : input;
             if (sentDirectories.has(key))
               throw new Error('DUPLICATE_CAPTURE_INPUT');
             sentDirectories.add(key);
             dualCopy = await stageDualCopyCapture(
-              canonical,
+              input,
               staged,
               approval.record,
             );

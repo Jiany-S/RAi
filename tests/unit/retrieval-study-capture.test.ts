@@ -512,3 +512,53 @@ test(
     );
   },
 );
+
+test(
+  'a missing or non-directory approval-route path can be retyped without using a capture or relay turn',
+  { timeout: 30000 },
+  async (t) => {
+    const approval = await proposedApproval(t);
+    const { path, expectLine, send, expectExit } = await start(
+      t,
+      'dual-copy-path-retry',
+      undefined,
+      approval,
+    );
+    send(join(path, 'misspelled-directory'));
+    await expectLine(
+      /^CAPTURE_PATH_ERROR NOT_FOUND \(nothing sent; retype send\)$/,
+    );
+    const file = join(path, 'raw.reply');
+    const body = Buffer.from('{"kind":"final-review"}');
+    await writeFile(file, body);
+    send(file);
+    await expectLine(
+      /^CAPTURE_PATH_ERROR NOT_A_DIRECTORY \(nothing sent; retype send\)$/,
+    );
+    assert.ok(
+      !(await readdir(path)).some(
+        (name) => name.startsWith('capture-0') || name === 'attempt-lock.json',
+      ),
+    );
+    send(
+      await captureFixture(
+        approval,
+        path,
+        'corrected-directory',
+        fenced(body.toString()),
+        body,
+      ),
+    );
+    await expectLine(/^FRAME frame-02\.json final-retained/);
+    await expectLine(/^VERIFIED 01/);
+    await expectExit(0);
+    assert.equal(
+      (await readJson(join(path, 'relay', 'summary.json'))).counts.turns,
+      1,
+    );
+    assert.deepEqual(
+      await readFile(join(path, 'relay', 'turn-01-response.txt')),
+      body,
+    );
+  },
+);
