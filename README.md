@@ -5,6 +5,9 @@ claims. ChatGPT reasons; RAi supplies bounded draft context, source passages and
 coverage tracking, and proposed corrections. Researchers control decisions and exports.
 The host path requires no researcher model API key and adds no hidden backend inference.
 
+The [project timeline](docs/history/README.md#how-rai-evolved) links the commits that took RAi
+from research discovery to citation review.
+
 Presentation: **December 5, 2026**. [Delivery board](https://github.com/Jiany-S/RAi/issues/141) ·
 [Release candidate #174](https://github.com/Jiany-S/RAi/pull/174) · [Current tasks](docs/delivery-plan.md).
 
