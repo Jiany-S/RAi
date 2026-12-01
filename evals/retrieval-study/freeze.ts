@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { verifyArmAAttachments } from './arm-a-attachments.js';
 import { decode, receipt } from './capture.js';
 import { DUAL_COPY_ROUTE, readDualCopyApproval } from './dual-copy-capture.js';
 import { bindScoringInputs } from './freeze-binding.js';
@@ -144,6 +145,8 @@ async function measuredPackets(
   ) {
     throw new Error('MEASURED_SETTINGS_INCOMPLETE');
   }
+  if (recipe.families.some(({ armAManifest }) => !armAManifest))
+    throw new Error('MEASURED_ARM_A_MANIFEST_REQUIRED');
   const rawManifest = await readStudyJson(root, targetStatusPath);
   const parsed = packetManifest(rawManifest);
   const packetRoot = recipe.packetRoot
@@ -265,6 +268,18 @@ export async function materialize(
       snapshot: await pinExact(root, family.snapshot),
     })),
   );
+  const armAAttachments = await Promise.all(
+    recipe.families.flatMap((family) => {
+      if (family.armAManifest) {
+        return [
+          verifyArmAAttachments(root, family.armAManifest, family).then(
+            (bundle) => ({ familyId: family.id, ...bundle }),
+          ),
+        ];
+      }
+      return [];
+    }),
+  );
   const toolFrames = await Promise.all(
     recipe.toolFrames.map(async (frame) => {
       const bytes = await readFile(await safeFile(root, frame.path));
@@ -367,6 +382,7 @@ export async function materialize(
       implementation,
       families,
       packets,
+      ...(armAAttachments.length ? { armAAttachments } : {}),
       scoringInputs,
       tools: {
         candidates: referenceToolHashes,

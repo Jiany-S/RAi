@@ -98,6 +98,7 @@ export const recipeSchema = z.strictObject({
         draft: safePath,
         inventory: safePath,
         snapshot: safePath,
+        armAManifest: safePath.optional(),
       }),
     )
     .length(3),

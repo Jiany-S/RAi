@@ -40,3 +40,26 @@ The capture command checks both available raw copies for the relay response byte
 The unchanged relay parser rejects outside prose, multiple blocks, mismatched fences and non-JSON prose without a block. It accepts two classes the route rejects: bare valid JSON of any value type, with optional JSON whitespace, and a valid JSON payload in a three-backtick block whose outer whitespace is removed by the parser's trim. The latter includes leading or trailing blank lines, whitespace next to the outer fences, and a BOM outside the block. The comparator records the standalone parser outcome on each format failure. Always use `send-invalid` for that outcome, including when the standalone parser succeeds.
 
 For conversion, use each B/C attempt's existing `operatorSession` and `relayRun` entries. Record the actual final-intent turn or a final-intent locked copy using the existing operator-plan fields when it is identifiable. The converter uses the relay capture event to keep a rejected outer block invalid even if the whole copy parses as JSON. For A, finish the operator plan with the chosen retained file and disposition before sealing it for conversion. Keep each response receipt and both copies beside the attempt records so the capture decision can be reviewed.
+
+## Arm A attachments
+
+Build the bundle offline from the three frozen reviewer files for the family.
+The exporter reads `draft.json`, `paragraph-inventory.json`, and
+`source-snapshot.json` in the specified reviewer family directory. Use a new
+output directory beneath ignored results. For example, from the study worktree:
+
+```powershell
+node --import tsx evals/retrieval-study/arm-a-attachments.ts REVIEWER_FAMILY_DIRECTORY NEW_ATTACHMENT_DIRECTORY
+```
+
+Paste the frozen A instructions and attach every file listed in the bundle
+manifest, including the draft closure, neutral inventory, and
+`source-corpus.json`. Keep the `manifest.json` locally as the byte receipt.
+Preserve virtual draft path names. The corpus export includes every authorized
+text unit, source provenance, the snapshot metadata pool, and the source access
+limits. The export makes no passage selection. Verify that the intended
+interface can expose all the attachments before the first measured attempt.
+
+Set each measured recipe family's `armAManifest` to the repository-relative
+bundle manifest. The freeze reconstructs the bundle from that family's pinned
+reviewer files and verifies the manifest and every attachment byte.

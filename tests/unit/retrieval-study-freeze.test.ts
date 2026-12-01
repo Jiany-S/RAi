@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { writeArmAAttachments } from '../../evals/retrieval-study/arm-a-attachments.js';
 import { randomUUID } from 'node:crypto';
 import { convertDiagnostic } from '../../evals/retrieval-study/convert.js';
 import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
@@ -158,10 +159,12 @@ beforeAll(async () => {
       draft: id + '/draft.json',
       inventory: id + '/paragraph-inventory.json',
       snapshot: id + '/source-snapshot.json',
+      armAManifest: id + '/arm-a/manifest.json',
     };
     recipe.families.push(family);
     for (const file of [family.draft, family.inventory, family.snapshot])
       await create(file, packet(file));
+    await writeArmAAttachments(join(root, id), join(root, id, 'arm-a'));
     for (const arm of ['B', 'C'] as const) {
       const path = id + '/' + arm + '-bootstrap.json';
       recipe.toolFrames.push({ familyId: id, arm, path });
@@ -538,6 +541,25 @@ test('binding regression 3 accepts approved equal tool hashes different from the
   };
   try {
     const result = await materialize(measured, root, environment);
+    assert.equal(result.manifest.armAAttachments?.length, 3);
+    for (const bundle of result.manifest.armAAttachments!) {
+      assert.equal(bundle.files.length, 3);
+      assert.match(bundle.manifest.path, /\/arm-a\/manifest\.json$/u);
+    }
+    await assert.rejects(
+      materialize(
+        {
+          ...measured,
+          families: measured.families.map((family) => ({
+            ...family,
+            armAManifest: undefined,
+          })),
+        },
+        root,
+        environment,
+      ),
+      /MEASURED_ARM_A_MANIFEST_REQUIRED/,
+    );
     assert.ok(
       result.manifest.tools.consistent && result.manifest.tools.approvedMatches,
     );
