@@ -6,7 +6,12 @@ The bottleneck is obtaining useful inspected text within a small request budget.
 This implementation repairs that acquisition path. Improved citation accuracy remains a separate
 claim requiring a matched comparison.
 
-## Small workflow
+The [five-family follow-up](citation-review-acquisition-v8-results.md) did not meet its retention
+gate for the additional four-step guidance. Retain the acquisition implementation and prefer the
+competent common instructions as the starting configuration. The candidate below records the
+tested hypothesis; it is not a validated extra review pass.
+
+## Experimental candidate
 
 1. Read the claim and surrounding attribution. Identify the proposition, conditions,
    comparison/metric, quantifier and existing credit. Select the smallest unanswered evidence

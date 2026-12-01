@@ -64,3 +64,18 @@ Before inference, freeze canonical paper/source IDs, revisions and mutations, sp
 licenses, actual asset hashes, prompts/tools/access, model settings and scoring. Keep gold inaccessible
 to agents. Report unavailability, abstentions, annotation ambiguity and incomplete retrieval honestly.
 No single resource here validates the complete RAi workflow or supports a quality-superiority claim.
+
+## Later retrieval lead: LCRC
+
+The November 2026 [LCRC paper](https://aclanthology.org/2026.wasp-1.8/) and
+[author card](https://huggingface.co/datasets/adsabs/LCRC) describe 14,735 citation contexts from
+354 review articles, with linked citation targets. The card declares CC BY 4.0 and one packaged
+`train` file. Group citing and cited families; check full-text access and source rights separately.
+Every row has a citation, so this tests source recommendation rather than whether a citation is
+needed. Masked markers/empty-parenthesis deletion artifacts must not become gap-detection cues.
+The default viewer exposed initial wide-binary examples during this reconnaissance; those families
+are development material, not untouched validation. No new LCRC benchmark was run here.
+
+Its mixed isolated/contextual query representation with rank fusion motivates a later small
+retrieval ablation, without assuming that its dense-retrieval gains transfer to RAi's index/lexical
+tools. It does not justify adding a vector service or changing a currently frozen experiment.

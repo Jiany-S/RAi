@@ -68,6 +68,7 @@ citation MCP catalog/open/report inside isolated containers. They do not validat
 - [Source retrieval contract](docs/citation-review-source-retrieval.md) · [Owned intake](docs/citation-project-intake.md)
 - [Fresh-paper study method](docs/citation-review-retrieval-study.md) · [Prospective amendments](docs/citation-review-retrieval-run-amendments.md)
 - [Earlier prompt-study results](docs/citation-review-prompt-study-results.md): no demonstrated quality gain
+- [Latest acquisition results](docs/citation-review-acquisition-v8-results.md): one useful-evidence win in five pairs, with extra model turns; retain retrieval repairs and simplify guidance
 - [Failure matrix](docs/failure-matrix.md) · [Threat model](docs/threat-model.md) · [Course rubric](docs/rubric-map.md)
 - [All current docs](docs/README.md) · [PR consolidation audit](docs/repo-consolidation.md)
 

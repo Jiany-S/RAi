@@ -14,6 +14,7 @@ recorded separately from local fixture checks.
 | Research and citation rules     | [Research basis](citation-review-research.md), [cited verification](citation-review-cited-verification.md)                                                         |
 | Evaluation and actual evidence  | [Protocol](citation-review-evaluation.md), [paired runner](citation-review-paired-benchmark.md), [negative study results](citation-review-prompt-study-results.md) |
 | Fresh-paper study               | [Method](citation-review-retrieval-study.md), [prospective amendments](citation-review-retrieval-run-amendments.md)                                                |
+| Latest acquisition experiment   | [Implementation](citation-review-discovery-first.md), [five-family results and decision](citation-review-acquisition-v8-results.md)                                |
 | Interfaces and failure behavior | [API contracts](api-contracts.md), [failure matrix](failure-matrix.md), [threat model](threat-model.md)                                                            |
 | Delivery and retained work      | [Rubric](rubric-map.md), [consolidation audit](repo-consolidation.md), [historical index](history/README.md)                                                       |
 
