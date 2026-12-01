@@ -758,3 +758,47 @@ test(
     );
   },
 );
+
+for (const reason of ['MISSING_CODE_COPY', 'COPY_MISMATCH'] as const)
+  test(
+    'rehearsal retries a wrong directory before recording ' + reason,
+    { timeout: 30000 },
+    async (t) => {
+      const approval = await proposedApproval(t);
+      const { path, child, send, expectLine, expectExit } = await start(
+        t,
+        'dry-run-' + reason.toLowerCase().replaceAll('_', '-'),
+        undefined,
+        approval,
+      );
+      const visible = '{"kind":"final-review"}';
+      const selected = await captureFixture(
+        approval,
+        path,
+        'capture-fixture',
+        fenced(visible),
+        reason === 'COPY_MISMATCH' ? Buffer.from(visible + ' ') : undefined,
+      );
+      send(join(path, 'wrong-location'));
+      await expectLine(
+        /^CAPTURE_PATH_ERROR NOT_FOUND \(nothing sent; retype send\)$/,
+      );
+      const listing = await readdir(path);
+      assert.ok(
+        !listing.includes('attempt-lock.json') &&
+          !listing.includes('capture-01-dual'),
+      );
+      send(selected);
+      await expectLine(/^CAPTURE_FAILURE 01 DUAL_COPY_FAILURE /);
+      child.stdin.write('stop\n');
+      await expectExit(1);
+      assert.equal(
+        (await readJson(join(path, 'capture-01-dual', 'capture.json'))).reason,
+        reason,
+      );
+      assert.equal(
+        (await readJson(join(path, 'relay', 'summary.json'))).counts.turns,
+        0,
+      );
+    },
+  );

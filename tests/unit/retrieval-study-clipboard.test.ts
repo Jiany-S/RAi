@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  readFile,
+  readdir,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -288,3 +295,86 @@ shellTest(
     );
   },
 );
+
+shellTest(
+  'rehearsal preserves the first copy if the second is missing and submits a corrected copy of the same reply',
+  { timeout: 20000 },
+  async (t) => {
+    const missing = await harness();
+    const code = '{"kind":"final-review"}';
+    const first = await missing.run(
+      [code],
+      ['submit'],
+      await missing.approval(t),
+    );
+    assert.notEqual(first.status, 0);
+    assert.match(first.stderr, /CAPTURE_TIMEOUT_WHOLE/);
+    assert.doesNotMatch(first.stdout, /CAPTURE_DIRECTORY/);
+    assert.deepEqual(
+      await readFile(join(missing.output, 'code.clipboard.reply')),
+      Buffer.from(code),
+    );
+    await assert.rejects(stat(join(missing.output, 'capture')), {
+      code: 'ENOENT',
+    });
+
+    const corrected = await harness();
+    const wrong = framed(code + ' ');
+    const exact = framed(code);
+    const final = await corrected.run(
+      [code, wrong, exact],
+      ['whole', 'submit'],
+      await corrected.approval(t),
+    );
+    assert.equal(final.status, 0, final.stderr);
+    assert.match(final.stdout, /CAPTURE_DIRECTORY/);
+    assert.deepEqual(
+      await readFile(join(corrected.output, 'whole.clipboard.reply')),
+      Buffer.from(wrong),
+    );
+    assert.deepEqual(
+      await readFile(join(corrected.output, 'whole-02.clipboard.reply')),
+      Buffer.from(exact),
+    );
+    assert.deepEqual(
+      await readFile(join(corrected.output, 'capture', 'whole.reply')),
+      Buffer.from(exact),
+    );
+    assert.equal(
+      JSON.parse(
+        await readFile(
+          join(corrected.output, 'capture', 'capture.json'),
+          'utf8',
+        ),
+      ).status,
+      'accepted',
+    );
+  },
+);
+
+test('every attempt sheet links to the four capture rehearsal cases', async () => {
+  const docs = new URL('../../docs/retrieval-study/', import.meta.url);
+  const runbook = await readFile(new URL('RUNBOOK.md', docs), 'utf8');
+  assert.match(runbook, /^## Rehearse capture before a study attempt\r?$/mu);
+  for (const title of [
+    'Missing copy',
+    'Wrong directory',
+    'Changed copy',
+    'Corrected copy',
+  ])
+    assert.ok(runbook.includes('**' + title + '.**'), title);
+
+  const directory = new URL('run-pack/', docs);
+  const sheets = (await readdir(directory)).filter((name) =>
+    /^\d{2}-.*\.md$/u.test(name),
+  );
+  assert.equal(sheets.length, 9);
+  for (const sheet of sheets) {
+    const text = await readFile(new URL(sheet, directory), 'utf8');
+    assert.match(
+      text,
+      /\]\(\.\.\/RUNBOOK\.md#rehearse-capture-before-a-study-attempt\)/u,
+      sheet,
+    );
+  }
+});

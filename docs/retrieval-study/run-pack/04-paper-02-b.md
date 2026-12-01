@@ -39,6 +39,15 @@ Wait for `WAIT CODE`, click the code-block Copy, then wait for `WAIT WHOLE` and 
 
 **Proposed, needs team approval.** Before submission, re-copying the same visible first reply is allowed. It never means regenerating the reply. At `CURRENT`, type `code` (when applicable) or `whole` to replace a wrong copy. Keep all saved candidates. Type `submit` to compare or `abort` to stop. Enter alone leaves the selection open. If no directory is printed, retain the partial files, record a capture failure and stop.
 
+## Rehearse capture
+
+Use synthetic replies and disposable sessions. [Full capture rehearsal](../RUNBOOK.md#rehearse-capture-before-a-study-attempt)
+
+1. **Missing copy.** Let the second wait time out. Keep the partial files and send nothing.
+2. **Wrong directory.** In the practice feeder, check for a retryable path error with no lock or turn use. Retype the printed directory.
+3. **Changed copy.** Compare deliberately different synthetic copies. Check for `COPY_MISMATCH` and verify that sending it locks the practice attempt without a turn.
+4. **Corrected copy.** In a fresh practice capture, replace the wrong copy from the same visible reply. Keep both candidates. Submit the selection and wait for `CAPTURE_DIRECTORY`.
+
 ## Operator log
 
 | Field                                    | Record |
