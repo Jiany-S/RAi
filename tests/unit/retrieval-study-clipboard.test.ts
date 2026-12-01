@@ -242,8 +242,8 @@ shellTest.each([
   ['a whole copy ending in Stop', 'The explanation follows.\nStop', ''],
   [
     'a no-code reply with a Send line',
-    'First line.\rSend the next item.',
-    "-NoCodeBlock -ExpectedText 'Previously selected marker'",
+    'Visible marker.\rSend the next item.',
+    "-NoCodeBlock -ExpectedText 'Visible marker'",
   ],
 ])('saves %s exactly as a candidate', async (_name, whole, options) => {
   const { output, run } = await harness();
@@ -259,3 +259,32 @@ shellTest.each([
     Buffer.from(whole),
   );
 });
+
+shellTest(
+  'a no-code capture rejects an unrelated multiline copy before saving the matching copy exactly',
+  { timeout: 20000 },
+  async () => {
+    const { output, run } = await harness();
+    const selected = 'Visible marker.\r\nSend the next item.\r\nStop';
+    const outcome = await run(
+      [
+        'unrelated reply\nSend the next item.',
+        'Stop',
+        'C:\\scratch\\capture',
+        selected,
+      ],
+      ['submit'],
+      "-NoCodeBlock -ExpectedText 'Visible marker'",
+    );
+    assert.equal(outcome.status, 0, outcome.stderr);
+    assert.match(outcome.stdout, /REJECT NO_CODE_MARKER_MISMATCH/);
+    assert.equal(
+      (outcome.stdout.match(/REJECT OPERATOR_TEXT/g) ?? []).length,
+      2,
+    );
+    assert.deepEqual(
+      await readFile(join(output, 'whole.clipboard.reply')),
+      Buffer.from(selected),
+    );
+  },
+);

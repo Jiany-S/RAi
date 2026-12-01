@@ -59,7 +59,7 @@ function Save-Candidate([string]$Phase, [int]$Number) {
             if (-not $singleLine -or -not [string]::IsNullOrWhiteSpace($candidate)) {
                 if ($singleLine -and (Test-OperatorText $candidate)) {
                     Write-Host 'REJECT OPERATOR_TEXT'
-                } elseif ($singleLine -and $NoCodeBlock -and -not $candidate.Contains($ExpectedText)) {
+                } elseif ($NoCodeBlock -and -not $candidate.Contains($ExpectedText)) {
                     Write-Host 'REJECT NO_CODE_MARKER_MISMATCH'
                 } else {
                     $stem = if ($Number -eq 1) { $Phase } else { '{0}-{1:00}' -f $Phase, $Number }
