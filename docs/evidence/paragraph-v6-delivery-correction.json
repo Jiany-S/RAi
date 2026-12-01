@@ -1,0 +1,110 @@
+{
+  "version": "v6-delivered-window-scope-audit@1",
+  "purpose": "Post-hoc availability audit; no historical output, score or label changed",
+  "witnessRangeFromHistoricalDiagnostic": [24689, 25233],
+  "work": "doi:10.2140/camcos.2010.5.65",
+  "arms": [
+    {
+      "arm": "A",
+      "archive": "v6/attempts/A/relay/request-0004.json",
+      "sha256": "73bc533ceeb2048fadea7237a3546930458445177c369210c8f397a3a28ff533",
+      "windows": [
+        {
+          "id": "72187b55ed9f1820de1684d956b9ba7604c3b162a49f55ef2c3cef693193639b",
+          "sourceId": "goodman-block01",
+          "start": 5834,
+          "end": 11667
+        },
+        {
+          "id": "d80edf5fde1adad29c42bf62ca11f6603ffcc6ffd7f5e41eafc8b1e80b2bb7fb",
+          "sourceId": "goodman-block01",
+          "start": 11667,
+          "end": 17474
+        },
+        {
+          "id": "7b76463637a6907f4d7363e71e28a7edf28190eeb57c253f5a3a11d396ca6c0c",
+          "sourceId": "goodman-block01",
+          "start": 17474,
+          "end": 23366
+        },
+        {
+          "id": "283c372b373484c71876997817d8a3ba9ea788c7133fa25fbba178f8554be25a",
+          "sourceId": "goodman-block01",
+          "start": 0,
+          "end": 7047
+        }
+      ],
+      "maxDeliveredEnd": 23366,
+      "overlapsWitness": false,
+      "initialSourceDocumentFields": [
+        [
+          "id",
+          "title",
+          "work",
+          "version",
+          "authorization",
+          "selectionMethod",
+          "attempts",
+          "available",
+          "url",
+          "pages",
+          "utf16Units",
+          "pdfSha256",
+          "textSha256",
+          "retrievedAt",
+          "pageUtf16Lengths",
+          "blocks",
+          "scope"
+        ]
+      ]
+    },
+    {
+      "arm": "L",
+      "archive": "v6/attempts/L/relay/request-0006.json",
+      "sha256": "e02a17509fefea20dd5ecaa1600bd09b03496231c385ec66d739ddacee11d683",
+      "windows": [
+        {
+          "id": "72187b55ed9f1820de1684d956b9ba7604c3b162a49f55ef2c3cef693193639b",
+          "sourceId": "goodman-block01",
+          "start": 5834,
+          "end": 11667
+        },
+        {
+          "id": "d80edf5fde1adad29c42bf62ca11f6603ffcc6ffd7f5e41eafc8b1e80b2bb7fb",
+          "sourceId": "goodman-block01",
+          "start": 11667,
+          "end": 17474
+        },
+        {
+          "id": "7b76463637a6907f4d7363e71e28a7edf28190eeb57c253f5a3a11d396ca6c0c",
+          "sourceId": "goodman-block01",
+          "start": 17474,
+          "end": 23366
+        }
+      ],
+      "maxDeliveredEnd": 23366,
+      "overlapsWitness": false,
+      "initialSourceDocumentFields": [
+        [
+          "id",
+          "title",
+          "work",
+          "version",
+          "authorization",
+          "selectionMethod",
+          "attempts",
+          "available",
+          "url",
+          "pages",
+          "utf16Units",
+          "pdfSha256",
+          "textSha256",
+          "retrievedAt",
+          "pageUtf16Lengths",
+          "blocks",
+          "scope"
+        ]
+      ]
+    }
+  ]
+}

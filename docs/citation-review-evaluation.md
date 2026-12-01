@@ -4,6 +4,10 @@ Status: development protocol. No held-out quality result or superiority claim is
 the foundation tests. Presentation is December 5, 2026. Protocol changes need explicit versions
 and development evidence before any held-out run. Never run paid models in PR CI.
 
+The December 1 [delivered-evidence reuse test](citation-review-evidence-reuse-results.md) is
+exposed final-review development, not live acquisition or native ChatGPT evaluation. Both masked
+judges found three ties; the shelf failed its retention gate and stays outside the default path.
+
 ## Questions and comparisons
 
 Primary application question: does RAi help a researcher catch and resolve citation problems with

@@ -313,3 +313,16 @@ These establish software boundaries, separately from the matched acquisition qua
 | Selected exact lookup obtains a previously unavailable abstract           | Return a separate provenance-bound observation and preview without another request; reject identity/version conflicts and obey retention caps | `source-acquisition.test.ts`          |
 | Acquisition diagnostics requested after observed invalidation             | Counters and binding only, no retired previews or verification records                                                                        | `source-acquisition.test.ts`          |
 | Replaced draft has filled all saved-report slots                          | Next successful current save atomically reclaims only that owned project's unreadable checkpoints; another project's report survives          | `owned-review.test.ts` (PostgreSQL)   |
+
+## Experimental delivered-evidence projection
+
+This stateless evaluation helper consumes windows supplied by its caller. The caller retains
+delivery provenance, source authorization and current-revision fencing responsibilities.
+
+| Failure                                                                    | Required behavior                                                                               | Check                                   |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------- |
+| One receipt ID has different contents, including outside the output prefix | Reject the projection; preserve exact complete JSON and UTF-16 reference offsets                | `delivered-evidence-projection.test.ts` |
+| Input or serialized output exceeds the bound                               | Reject excessive input; omit complete windows only with explicit counts; keep versions distinct | `delivered-evidence-projection.test.ts` |
+
+The helper is not registered in a hosted tool catalog. Its tests establish projection mechanics;
+the model comparison and its retention decision are reported separately.
