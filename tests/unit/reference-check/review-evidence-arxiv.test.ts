@@ -255,17 +255,21 @@ it('does not silently reuse an existing v8 bibliography entry for a v7 evidence 
   });
 });
 
-it('generates distinct keys for exact arXiv versions and preserves an existing unversioned entry', async () => {
+it('renders canonical arXiv eprints, distinguishes exact versions and reuses an existing entry', async () => {
   const newKeys = new Set<string>();
   for (const { version, existing } of [
     { version: 7, existing: false },
     { version: 8, existing: false },
+    { version: null, existing: false },
     { version: 7, existing: true },
   ]) {
     const draft = source('');
     if (!existing) draft.sources = { ...draft.sources, 'refs.bib': '' };
     const requested = gap(draft);
-    const resolved = record(version);
+    const resolved =
+      version === null
+        ? { ...record(null), arxivId: 'https://arxiv.org/pdf/' + base + '.pdf' }
+        : record(version);
     const result = await prepareSourceEvidence(
       draft,
       requested,
@@ -301,8 +305,10 @@ it('generates distinct keys for exact arXiv versions and preserves an existing u
       newKeys.add(preview.key);
       expect(
         preview.edits.find((edit) => edit.file === 'refs.bib')!.after,
-      ).toContain('eprint = {' + base + 'v' + version + '}');
+      ).toContain(
+        'eprint = {' + base + (version === null ? '' : 'v' + version) + '}',
+      );
     }
   }
-  expect(newKeys.size).toBe(2);
+  expect(newKeys.size).toBe(3);
 });

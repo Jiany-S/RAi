@@ -200,3 +200,8 @@ existing owned upload/MCP/evidence/operator/export/reimport path with multiple n
 Repeated use of one work shares a bibliography entry while evidence remains claim-bound. These
 synthetic checks establish mechanics and failure behavior. The charter and hosted source
 integration gates remain unchanged; model-quality results and researcher feedback stay separate.
+
+The same branch supports plain clause citation positions and canonical generic identifier fields.
+Regression tests preserve partial-support refusal and the frozen Fairmeta profile. The exact
+owned-fixture export compiled through LaTeX/BibTeX with three placements and two entries; this
+is file usability evidence using synthetic decisions, not a researcher pilot or semantic result.

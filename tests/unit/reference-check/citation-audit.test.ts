@@ -14,8 +14,15 @@ import type { SourceEvidence } from '../../../src/references/audit/evidence.js';
 import { formatCitation } from '../../../src/references/audit/format.js';
 import type { CitationPreview } from '../../../src/references/audit/format.js';
 import type { Gap } from '../../../src/references/audit/scan.js';
-import { findSourceEvidence } from '../../../src/references/audit/evidence.js';
-import { scanCitationGaps } from '../../../src/references/audit/scan.js';
+import {
+  assessSourceEvidence,
+  findSourceEvidence,
+  prepareSourceEvidence,
+} from '../../../src/references/audit/evidence.js';
+import {
+  draftRevision,
+  scanCitationGaps,
+} from '../../../src/references/audit/scan.js';
 import { createCitationAuditServer } from '../../../src/mcp/tools/citation-audit.js';
 
 const claim = 'Prior experiments found lower latency';
@@ -156,6 +163,53 @@ function harness({
     },
   };
   return { deps, paragraphs };
+}
+
+async function previewAtClause(
+  prose: string,
+  claimed = claim,
+  {
+    support = 'supported',
+    punctuation = 'before',
+  }: {
+    support?: 'supported' | 'partially-supported';
+    punctuation?: 'before' | 'after';
+  } = {},
+) {
+  const document = { sources: { ...draft.sources, 'body.tex': prose } };
+  const start = prose.indexOf(claimed);
+  const gap: Gap = {
+    id: 'fixture-clause',
+    revision: draftRevision(document),
+    file: 'body.tex',
+    start,
+    end: start + claimed.length,
+    line: 1,
+    column: 1,
+    claim: claimed,
+    kind: 'uncited-claim',
+    reason: 'The manuscript reports a borrowed result.',
+    ambiguous: false,
+    citationKeys: [],
+    contextHash: 'fixture-context',
+  };
+  const { candidates } = await prepareSourceEvidence(
+    document,
+    gap,
+    harness().deps,
+    signal,
+  );
+  const decision = assessSourceEvidence(document, gap, candidates[0]!, {
+    label: support,
+    explanation: 'The fixture abstract reports the latency result.',
+    sentenceQuotes: [excerpt(claim)],
+    abstractQuotes: [excerpt(record.abstract!, claim.length)],
+  });
+  if (decision.status !== 'assessed') throw new Error(decision.reason);
+  return formatCitation(document, gap, decision.evidence, {
+    ...template,
+    punctuation,
+  });
 }
 
 describe('citation audit', () => {
@@ -614,6 +668,77 @@ describe('citation audit', () => {
     expect(await previewFor(occupied)).toEqual({
       status: 'review-needed',
       reason: 'key-collision',
+    });
+  });
+});
+
+describe('generic clause citation previews', () => {
+  it.each([',', ';', ':'])(
+    'previews a fully supported clause at %s with either exact span boundary',
+    async (mark) => {
+      const prefix = 'A separate calculation used $x$.\n\n';
+      const neighbor = ' Our interface doubles throughput.';
+      const prose = prefix + claim + mark + neighbor;
+      for (const claimed of [claim, claim + mark]) {
+        const preview = await previewAtClause(prose, claimed);
+        if (preview.status !== 'proposed') throw new Error(preview.reason);
+        const edits = preview.edits.filter((edit) => edit.file === 'body.tex');
+        const position = prefix.length + claim.length;
+        const citation = ' \\cite{' + preview.key + '}';
+        expect(edits).toEqual([
+          {
+            file: 'body.tex',
+            start: position,
+            end: position,
+            before: '',
+            after: citation,
+          },
+        ]);
+        expect(
+          prose.slice(0, position) + edits[0]!.after + prose.slice(position),
+        ).toBe(prefix + claim + citation + mark + neighbor);
+      }
+    },
+  );
+
+  it('inserts after the clause punctuation when the template says to', async () => {
+    const prose = claim + ', while our interface doubles throughput.';
+    const preview = await previewAtClause(prose, claim, {
+      punctuation: 'after',
+    });
+    if (preview.status !== 'proposed') throw new Error(preview.reason);
+    expect(preview.edits[0]).toMatchObject({
+      start: claim.length + 1,
+      end: claim.length + 1,
+      before: '',
+      after: ' \\cite{' + preview.key + '}',
+    });
+  });
+
+  it('withholds a partially supported compound span', async () => {
+    const prose = claim + ', while our interface doubles throughput.';
+    await expect(
+      previewAtClause(prose, prose, { support: 'partially-supported' }),
+    ).resolves.toEqual({
+      status: 'review-needed',
+      reason: 'evidence-or-attribution-needs-review',
+    });
+  });
+
+  it.each([
+    ['a braced macro argument', '\\emph{', '}'],
+    ['an optional macro argument', '\\section[', ']{Heading}'],
+    ['inline TeX math', '$', '$'],
+    ['display TeX math', '$$', '$$'],
+    ['inline LaTeX math', '\\(', '\\)'],
+    ['display LaTeX math', '\\[', '\\]'],
+    ['a math environment', '\\begin{equation}', '\\end{equation}'],
+  ])('withholds a clause insertion inside %s', async (_, prefix, suffix) => {
+    const prose =
+      prefix + claim + ', while our interface is different.' + suffix;
+    await expect(previewAtClause(prose)).resolves.toEqual({
+      status: 'review-needed',
+      reason: 'ambiguous-insertion',
     });
   });
 });

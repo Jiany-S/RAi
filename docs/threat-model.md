@@ -331,3 +331,8 @@ key collisions and divergent entry text are rejected before a second acceptance 
 This change shares a bibliography entry across separately bound evidence artifacts; it grants
 no cross-claim evidence authority. Empty-bibliography fixtures use only declared offline records.
 They cannot become evidence of human approval, live identity validation or better citation quality.
+
+Generic clause previews extend only the punctuation boundary; they do not weaken support or
+operator requirements. New clause placements are refused inside literal math and optional
+arguments as well as braced groups. These are bounded syntactic checks, not TeX execution or a
+complete macro-language parser, and they cannot establish support for the adjacent clause.

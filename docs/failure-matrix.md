@@ -343,12 +343,18 @@ gate; the section map also failed its fresh-family retention gate. The
 
 ## Uncited-draft branch checks
 
-| Failure                                                                           | Required behavior                                                                                          | Check                                                             |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Two accepted uncited claims use one newly added verified work                     | One shared new BibTeX key/entry with separate claim-bound evidence and both citation placements            | `citation-review-appends.test.ts`, `owned-review-journey.test.ts` |
-| Shared new key has divergent metadata, or collides with an existing unrelated key | Reject conflicting proposal/group before recording the second acceptance; preserve earlier accepted export | `citation-review-appends.test.ts`, `citation-audit.test.ts`       |
-| Empty bibliography contains previews but no operator acceptance                   | Keep bibliography and manuscript unchanged in export; accepted group includes both files                   | `uncited-demo.test.ts`, `owned-review-journey.test.ts`            |
-| Offline uncited fixture is combined with live discovery or snapshot files         | Reject before opening snapshot or dispatching network work                                                 | `uncited-demo.test.ts`                                            |
+| Failure                                                                                         | Required behavior                                                                                          | Check                                                             |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Two accepted uncited claims have the same verified identifier set and compatible entry metadata | One shared new BibTeX key/entry with separate claim-bound evidence and both citation placements            | `citation-review-appends.test.ts`, `owned-review-journey.test.ts` |
+| Shared new key has divergent metadata, or collides with an existing unrelated key               | Reject conflicting proposal/group before recording the second acceptance; preserve earlier accepted export | `citation-review-appends.test.ts`, `citation-audit.test.ts`       |
+| Empty bibliography contains previews but no operator acceptance                                 | Keep bibliography and manuscript unchanged in export; accepted group includes both files                   | `uncited-demo.test.ts`, `owned-review-journey.test.ts`            |
+| Offline uncited fixture is combined with live discovery or snapshot files                       | Reject before opening snapshot or dispatching network work                                                 | `uncited-demo.test.ts`                                            |
 
 These are software checks with synthetic evidence and decisions. Fresh-paper recommendations,
 natural missing-citation recall and actual researcher approval require separate measurements.
+
+Generic clause-preview regressions in `citation-audit.test.ts` cover comma/semicolon/colon
+positions, included/excluded punctuation, before/after placement, unknown neighboring text,
+partial compound support, and literal math/macro/optional-argument refusal. The separate
+Fairmeta regression preserves its sentence-only profile. Canonical DOI case and arXiv-wrapper
+tests in the append/arXiv suites prevent false conflicts between equivalent identifier renderings.

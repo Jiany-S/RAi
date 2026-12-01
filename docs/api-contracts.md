@@ -430,5 +430,14 @@ including explicit arXiv version, rather than a claim-specific evidence ID. Mult
 claims can reuse that entry; evidence IDs remain separately bound to each claim and passage.
 Existing bibliography keys are preserved. Distinct metadata under a shared generated key still
 blocks group acceptance atomically. The frozen Fairmeta smoke key scheme is unchanged.
+Generic new entries render canonical DOI/arXiv identifiers from that same set, preventing a
+case-only DOI variant or wrapped arXiv identifier from creating a false entry conflict.
 `--uncited-fixture` is a synthetic offline panel/MCP demonstration, incompatible with live or
 snapshot-source mode. An unaccepted preview never inserts a citation into `proposedSources`.
+
+Generic templates also support fully assessed plain-text clauses ending at a comma, semicolon
+or colon, with the punctuation included in or immediately after the exact claim span. They
+insert only the citation, preserving surrounding prose and the configured punctuation placement.
+Support remains bound to that clause. Partial compound support, ambiguity, stale evidence,
+literal math and macro/optional-argument positions still withhold a preview. These bounded
+checks do not implement a general TeX parser. Fairmeta retains its sentence-only restriction.

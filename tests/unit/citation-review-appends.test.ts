@@ -36,7 +36,10 @@ async function proposals(
     ? [claims[0]!, 'exposure improved recall.']
     : claims;
   const records: ResolvedRecord[] = [0, 1].map((index) => ({
-    doi: '10.0000/append-' + (options.relationship ? 0 : index),
+    doi:
+      options.relationship === 'same-work' && index === 1
+        ? '10.0000/APPEND-0'
+        : '10.0000/append-' + (options.relationship ? 0 : index),
     title: 'Synthetic append source ' + (options.relationship ? 0 : index),
     authors: ['Fixture Author'],
     year: 2026,
@@ -54,7 +57,10 @@ async function proposals(
   let discovered: ResolvedRecord | undefined;
   const resolver: ReferenceResolver = {
     async lookupById({ doi }) {
-      const record = discovered?.doi === doi ? discovered : undefined;
+      const record =
+        discovered?.doi?.toLowerCase() === doi?.toLowerCase()
+          ? discovered
+          : undefined;
       return record
         ? { status: 'found', records: [record] }
         : { status: 'not-found' };
@@ -272,13 +278,16 @@ describe('accepted bibliography append composition', () => {
     },
   );
 
-  it('shares a bibliography entry across distinct claims with separately verified evidence for one work', async () => {
+  it('shares one bibliography entry across claims with separately verified DOI case variants', async () => {
     const run = await proposals({ relationship: 'same-work' });
     try {
       const [first, second] = run.previews;
       expect(first!.claimId).not.toBe(second!.claimId);
       expect(first!.evidenceId).not.toBe(second!.evidenceId);
       expect(first!.key).toBe(second!.key);
+      expect(
+        run.sessions.report(run.ref).evidence.map(({ record }) => record?.doi),
+      ).toEqual(['10.0000/append-0', '10.0000/APPEND-0']);
       run.accept(0);
       run.accept(1);
       const exported = run.sessions.export(run.ref),
@@ -288,6 +297,9 @@ describe('accepted bibliography append composition', () => {
       expect(bib.document.entries.map((entry) => entry.key)).toEqual([
         first!.key,
       ]);
+      expect(exported.proposedSources['refs.bib']).toContain(
+        'doi = {10.0000/append-0}',
+      );
       expect(bib.document.warnings).toEqual([]);
       expect(
         exported.proposedSources['main.tex']!.match(/\\cite\{[^}]+\}/g),
