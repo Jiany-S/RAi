@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { receipt } from '../../evals/retrieval-study/capture.js';
 import {
   captureDualCopy,
+  classifyDualCopy,
   DUAL_COPY_ROUTE,
   verifyDualCopyCapture,
 } from '../../evals/retrieval-study/dual-copy-capture.js';
@@ -325,10 +326,11 @@ it('a capture verifier rejects byte changes, spoofed dispositions and an unrecor
   await captureDualCopy(args);
   const receiptPath = join(args.outDir, 'capture.json');
   const initial = await readFile(receiptPath);
-  const verify = () => verifyDualCopyCapture(args.outDir, 'synthetic-decision');
+  const verify = () =>
+    verifyDualCopyCapture(args.outDir, { record: 'synthetic-decision' });
   expect((await verify()).record.status).toBe('accepted');
   await expect(
-    verifyDualCopyCapture(args.outDir, 'other-decision'),
+    verifyDualCopyCapture(args.outDir, { record: 'other-decision' }),
   ).rejects.toThrow('DUAL_COPY_RECORD_INVALID');
   await writeFile(join(args.outDir, 'code.reply'), '{}');
   await expect(verify()).rejects.toThrow('DUAL_COPY_RECORD_INVALID');
@@ -355,4 +357,19 @@ it('a capture verifier rejects byte changes, spoofed dispositions and an unrecor
   await expect(verifyDualCopyCapture(bare.outDir)).rejects.toThrow(
     'DUAL_COPY_RECORD_INVALID',
   );
+});
+
+it('the proposed exception leaves fenced, unequal and missing copies outside bare acceptance', () => {
+  const bare = Buffer.from('{"kind":"final-review"}');
+  expect(
+    classifyDualCopy(bare, Buffer.concat([bare, Buffer.from('\n')]), true),
+  ).toMatchObject({ status: 'format-failure' });
+  expect(classifyDualCopy(bare, undefined, true)).toMatchObject({
+    status: 'format-failure',
+  });
+  const paddedFence = Buffer.from(block(bare.toString()) + '\n');
+  expect(classifyDualCopy(paddedFence, paddedFence, true)).toMatchObject({
+    status: 'format-failure',
+    relayParse: 'final-review',
+  });
 });

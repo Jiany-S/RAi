@@ -204,7 +204,11 @@ export async function materialize(
       : undefined;
     if (!approval || !captureApproval)
       throw new Error('MEASURED_CAPTURE_APPROVAL_REQUIRED_OR_MISMATCHED');
-    captureApprovalPin = { path: captureApproval, ...receipt(approval.bytes) };
+    captureApprovalPin = {
+      path: captureApproval,
+      ...receipt(approval.bytes),
+      allowIdenticalBareJson: approval.allowIdenticalBareJson,
+    };
   }
   const packets = await measuredPackets(recipe, root, environment);
   const selectionRuntime = z

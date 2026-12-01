@@ -14,7 +14,9 @@ import { createInterface } from 'node:readline';
 import { test, type TestContext } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { receipt } from '../../evals/retrieval-study/capture.js';
+import { receipt, writeJson } from '../../evals/retrieval-study/capture.js';
+import { convertDiagnostic } from '../../evals/retrieval-study/convert.js';
+import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
 import {
   captureDualCopy,
   DUAL_COPY_ROUTE,
@@ -361,7 +363,10 @@ test('real-session verifier distinguishes identity, line endings and content for
   assert.equal(result.betweenRoutes, 'content-difference');
 });
 
-async function proposedApproval(t: TestContext) {
+async function proposedApproval(
+  t: TestContext,
+  allowIdenticalBareJson?: boolean,
+) {
   const directory = await mkdtemp(join(tmpdir(), 'rai-dual-feeder-'));
   const path = join(directory, 'synthetic-approval.json');
   await writeFile(
@@ -370,6 +375,7 @@ async function proposedApproval(t: TestContext) {
       route: DUAL_COPY_ROUTE,
       approved: true,
       record: 'synthetic-feeder',
+      allowIdenticalBareJson,
     }),
   );
   t.onTestFinished(() => unlink(path));
@@ -562,3 +568,132 @@ test(
     );
   },
 );
+
+for (const enabled of [false, true])
+  test(
+    'the feeder and converter follow the pinned bare-copy mode ' + enabled,
+    { timeout: 30000 },
+    async (t) => {
+      const approval = await proposedApproval(t, enabled);
+      const { path, expectLine, send, expectExit } = await start(
+        t,
+        'bare-mode-' + enabled,
+        undefined,
+        approval,
+      );
+      const valid = JSON.stringify(
+        JSON.parse(
+          (await readFile(fixture('valid.reply'), 'utf8'))
+            .trim()
+            .split(/\r?\n/u)
+            .slice(1, -1)
+            .join('\n'),
+        ),
+      );
+      const invalid = Buffer.from('{"kind":"final-review",}');
+      const validBytes = Buffer.from(valid);
+      const first = await captureFixture(
+        approval,
+        path,
+        'bad-bare',
+        invalid,
+        invalid,
+      );
+      send(first);
+      await expectLine(
+        /^FRAME frame-02\.json relay-error INVALID_RESPONSE_JSON$/,
+      );
+      await expectLine(/^VERIFIED 01/);
+      const second = await captureFixture(
+        approval,
+        path,
+        'good-bare',
+        validBytes,
+        validBytes,
+      );
+      send(second);
+      if (!enabled) {
+        await expectLine(
+          /^FRAME frame-03\.json relay-error INVALID_RESPONSE_JSON$/,
+        );
+        await expectLine(/^VERIFIED 02/);
+        send(
+          await captureFixture(
+            approval,
+            path,
+            'good-fenced',
+            fenced(valid),
+            validBytes,
+          ),
+        );
+      } else {
+        await expectLine(/^FRAME frame-03\.json final-retained/);
+        await expectLine(/^VERIFIED 02/);
+      }
+      await expectExit(0);
+      assert.equal(
+        (await readJson(join(path, 'relay', 'summary.json'))).counts.turns,
+        enabled ? 2 : 3,
+      );
+      const marker = join(path, 'capture-route.json');
+      const routeReceipt = await readJson(marker);
+      assert.equal(routeReceipt.allowIdenticalBareJson ?? false, enabled);
+      const initial = await readJson(join(first, 'capture.json'));
+      assert.equal(initial.relayParse, 'INVALID_RESPONSE_JSON');
+      assert.equal(initial.status, 'format-failure');
+      const receiptPath = join(second, 'capture.json');
+      assert.equal(
+        (await readJson(receiptPath)).status,
+        enabled ? 'accepted' : 'format-failure',
+      );
+      const draft = await readFile(fixture('draft.json'));
+      const snapshot = await readFile(fixture('snapshot.json'));
+      const revision = prepareCitationParagraphs(
+        JSON.parse(draft.toString()),
+      ).revision;
+      const plan = join(path, 'capture-plan.json');
+      await writeJson(plan, {
+        kind: 'citation-review-observation-plan@1',
+        drafts: [
+          {
+            id: 'fixture',
+            draft: { path: fixture('draft.json'), ...receipt(draft) },
+            snapshot: { path: fixture('snapshot.json'), ...receipt(snapshot) },
+            revision,
+          },
+        ],
+        attempts: [
+          {
+            id: 'ordinary',
+            arm: 'A',
+            draftId: 'fixture',
+            captureDirectory: second,
+          },
+          {
+            id: 'tool',
+            arm: 'B',
+            draftId: 'fixture',
+            operatorSession: path,
+            relayRun: join(path, 'relay'),
+          },
+        ],
+      });
+      const id = randomUUID().slice(0, 8);
+      const { report } = await convertDiagnostic(plan, 'bare-mode-' + id);
+      assert.equal(
+        report.attempts[0]!.firstFinal!.observations.status,
+        enabled ? 'valid' : 'invalid',
+      );
+      const tool = report.attempts[1]!;
+      assert.equal(tool.firstFinal!.observations.status, 'invalid');
+      assert.equal(tool.relayAcceptedFinal!.capture.turn, enabled ? 2 : 3);
+      assert.equal(tool.relayAcceptedFinal!.observations.status, 'valid');
+      if (enabled) delete routeReceipt.allowIdenticalBareJson;
+      else routeReceipt.allowIdenticalBareJson = true;
+      await writeFile(marker, JSON.stringify(routeReceipt));
+      await assert.rejects(
+        convertDiagnostic(plan, 'bare-tampered-' + id),
+        /DUAL_COPY_RECORD_INVALID|DUAL_COPY_DISPOSITION_MISMATCH/,
+      );
+    },
+  );

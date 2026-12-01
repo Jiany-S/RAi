@@ -14,6 +14,7 @@ import {
   DUAL_COPY_ROUTE,
   readDualCopyApproval,
   verifyDualCopyCapture,
+  type DualCopyApproval,
 } from './dual-copy-capture.js';
 import { pairInput, prepareInputs } from './observations.js';
 import {
@@ -188,7 +189,7 @@ async function deriveReport(
     requirePinnedBytes(planBytes, binding, 'OPERATOR_PLAN');
     requireAttemptInventory(frozen.manifest.recipe.attempts, plan.attempts);
   }
-  let expectedApproval: string | false | undefined;
+  let expectedApproval: DualCopyApproval | false | undefined;
   if (frozen?.manifest.mode === 'measured') {
     const routes = frozen.manifest.recipe.routes;
     expectedApproval = false;
@@ -200,7 +201,7 @@ async function deriveReport(
       const pin = frozen.manifest.evidence.find((item) => item.path === path);
       if (!approval || !pin) throw new Error('DUAL_COPY_RECORD_INVALID');
       requirePinnedBytes(approval.bytes, pin, 'CAPTURE_APPROVAL');
-      expectedApproval = approval.record;
+      expectedApproval = approval;
     }
   }
   const base = dirname(resolve(planPath));
@@ -299,8 +300,7 @@ async function deriveReport(
           }
         }
       } else {
-        if (typeof expectedApproval === 'string')
-          throw new Error('DUAL_COPY_DISPOSITION_MISMATCH');
+        if (expectedApproval) throw new Error('DUAL_COPY_DISPOSITION_MISMATCH');
         const bytes = await optionalBytes(resolve(base, slot.reply));
         if (bytes) {
           present = true;

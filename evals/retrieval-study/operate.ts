@@ -92,6 +92,9 @@ async function main() {
     await writeJson(join(directory, 'capture-route.json'), {
       route: DUAL_COPY_ROUTE,
       approval: approval.record,
+      ...(approval.allowIdenticalBareJson
+        ? { allowIdenticalBareJson: true }
+        : {}),
     });
   const relayDir = join(directory, 'relay');
   const child = spawn(
@@ -268,11 +271,7 @@ async function main() {
             if (sentDirectories.has(key))
               throw new Error('DUPLICATE_CAPTURE_INPUT');
             sentDirectories.add(key);
-            dualCopy = await stageDualCopyCapture(
-              input,
-              staged,
-              approval.record,
-            );
+            dualCopy = await stageDualCopyCapture(input, staged, approval);
             selected = dualCopy.selected?.path ?? join(staged, 'whole.reply');
           } catch {
             await lockAttempt(captureNumber, 'DUAL_COPY_RECORD_INVALID', true);

@@ -878,7 +878,7 @@ test('conversion enforces route dispositions in all three arms', async (t) => {
       const checked = await stageDualCopyCapture(
         directory,
         join(item.operatorSession, 'capture-0' + turn + '-dual'),
-        approval,
+        { record: approval },
       );
       assert.ok(checked.selected);
       const prepared = await prepareCapture(
@@ -968,7 +968,7 @@ test('conversion verifies a recorded B/C copy failure against the feeder lock wi
   const checked = await stageDualCopyCapture(
     directory,
     join(item.operatorSession, 'capture-01-dual'),
-    approval,
+    { record: approval },
   );
   assert.ok(checked.selected);
   assert.deepEqual(

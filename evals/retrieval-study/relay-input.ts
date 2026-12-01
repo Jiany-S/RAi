@@ -8,7 +8,11 @@ import {
   ordinal,
   receipt,
 } from './capture.js';
-import { DUAL_COPY_ROUTE, verifyDualCopyCapture } from './dual-copy-capture.js';
+import {
+  DUAL_COPY_ROUTE,
+  verifyDualCopyCapture,
+  type DualCopyApproval,
+} from './dual-copy-capture.js';
 import { inspectReply, object } from './observations.js';
 
 export async function optionalBytes(path: string) {
@@ -104,7 +108,7 @@ async function verifyDualCopyTurns(
   literalEvents: { value: Record<string, unknown> }[],
   frames: { value: Record<string, unknown> }[],
   lock: Record<string, unknown> | null,
-  expectedApproval?: string | false,
+  expectedApproval?: DualCopyApproval | false,
 ) {
   const operatorFiles = await names(operatorDir);
   const route = await optionalJson(join(operatorDir, 'capture-route.json'));
@@ -119,7 +123,7 @@ async function verifyDualCopyTurns(
   };
   if (!route) {
     if (
-      (typeof expectedApproval === 'string' && (relayFiles || operatorFiles)) ||
+      (expectedApproval && (relayFiles || operatorFiles)) ||
       directories.length ||
       withForcedInvalid ||
       lock?.code === 'DUAL_COPY_FAILURE'
@@ -131,10 +135,21 @@ async function verifyDualCopyTurns(
     expectedApproval === false ||
     route.route !== DUAL_COPY_ROUTE ||
     typeof route.approval !== 'string' ||
-    (expectedApproval !== undefined && route.approval !== expectedApproval)
+    (route.allowIdenticalBareJson !== undefined &&
+      route.allowIdenticalBareJson !== true)
   )
     return mismatch();
-  const approval = route.approval;
+  const approval = {
+    record: route.approval,
+    allowIdenticalBareJson: route.allowIdenticalBareJson === true,
+  };
+  if (
+    expectedApproval &&
+    (approval.record !== expectedApproval.record ||
+      approval.allowIdenticalBareJson !==
+        (expectedApproval.allowIdenticalBareJson === true))
+  )
+    return mismatch();
   const feederRecords = (operatorFiles ?? []).filter((file) =>
     /^capture-\d{2}\.json$/u.test(file),
   );
@@ -255,7 +270,7 @@ export async function collectRelay(
   binding: Binding,
   declaredTurns: number[],
   lockedCaptureFinal: boolean,
-  expectedApproval?: string | false,
+  expectedApproval?: DualCopyApproval | false,
 ) {
   const files = await names(directory);
   const lock = await optionalJson(join(operatorDir, 'attempt-lock.json'));

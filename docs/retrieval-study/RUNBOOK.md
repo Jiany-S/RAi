@@ -43,6 +43,8 @@ Use `mcp-rai` for C. Paste the frozen instructions once and deliver the exact sa
 
 ## Proposed capture for every reply
 
+**Proposed bare-JSON option, pending team agreement.** Strict outer framing remains the default. Use `allowIdenticalBareJson: true` only in the agreed capture approval. It allows two byte-identical unfenced copies when the relay parser succeeds. An unfenced parse failure is still an invalid response. Use the same approval for every arm and the freeze.
+
 Count the visible reply once. Start the helper in the capture terminal with a new output directory under an existing parent. Use the same approval path as the feeder and freeze.
 
 ```powershell

@@ -17,6 +17,8 @@ Paste the frozen `instructions-A.txt` once. Attach `combined-draft.txt`, `paragr
 
 ## Capture each visible reply
 
+**Proposed bare-JSON option, pending team agreement.** Strict framing is the default. An agreed approval can set `allowIdenticalBareJson: true` for identical unfenced whole and code copies that the relay parser accepts. Unfenced parse failures remain invalid responses.
+
 In the capture terminal, use one command and a new directory per reply under an existing parent.
 
 ```powershell
