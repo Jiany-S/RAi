@@ -11,7 +11,7 @@ Use `main` after #174's normal protected merge. Until then use
 or treat a local integration branch as an already merged release. Required checks,
 an approving code-owner review and resolved conversations still apply.
 
-The December 1 integration preserves every commit from these nine PR heads through
+The December 1 integration preserves every commit from these ten PR heads through
 ordinary merges. Superseded PRs close only after the combined candidate passes CI.
 Closing them records containment, not product acceptance or approval of old claims.
 
@@ -26,6 +26,7 @@ Closing them records containment, not product acceptance or approval of old clai
 | #180 | `2155b916e6786a8cf588e50db0cc0558d48b27ce` | Lean source reads, evidence receipts and paragraph review                                  |
 | #181 | `bcc5a24894bdb0ec3b0ecc125e7ed54c63722c59` | Selected evidence preparation, immutable artifact provenance and owned HTTP journey checks |
 | #182 | `8b9673b56e922c309aba6f21bb07bd39b62bda07` | Typed discovery, bounded acquisition/PDF adapters and frozen v8 results                    |
+| #183 | `199e87b161ce4d960c45735361f0ce972bca0020` | Missing study replies remain in planned attempts on supported Node 24 versions             |
 
 The original main checkpoint was `e8b759fb7ade06942848a02051d199e6e1ec9625`.
 The integration keeps that ancestry, collaborator attribution and the original branches.
@@ -74,4 +75,8 @@ Use Node 24+ and pnpm 10.32.1. `pnpm format` and `pnpm verify` are the release c
 the latter includes PostgreSQL integration, Python study tests, offline evaluation, build and
 Docker rehearsals. The combined-head result and exact pushed-head CI are recorded on #174.
 Local checks do not replace its required approving review. Main becomes current only when
-GitHub records that protected merge.
+GitHub records that protected merge. Normal auto-merge is enabled; it still waits for the
+required approving review and checks. The preliminary `9ad60e9` candidate passed full local
+`pnpm verify` (2,203 non-integration, 100 PostgreSQL and 22 Python tests, plus offline/build/container
+checks) and exact-head Linux CI. The final #183 integration receives focused study/rehearsal
+checks and a fresh full Linux CI run; #174 records those exact-head receipts.

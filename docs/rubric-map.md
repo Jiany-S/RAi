@@ -182,7 +182,7 @@ engineering evidence. Matched ordinary/guided capabilities, frozen family eligib
 failures and source-grounded judgments are required before claiming usefulness or advantage.
 Neither course-inspired prompts nor additional inspected text alone establish citation accuracy.
 
-The December 1 integration retains all nine PR histories in one candidate, archives obsolete
+The December 1 integration retains all ten PR histories in one candidate, archives obsolete
 platform documentation, and adds regressions for asynchronous revision fencing, selected text
 provenance and PostgreSQL report reclamation. Its full validation and normal merge gate are
 recorded on #174. This is integration/reproducibility evidence, not a new model comparison or
