@@ -1,0 +1,40 @@
+# Development · Arm C
+
+Slot 03 in the full schedule. Reviewer folder `paper-01`. Use the exact attempt ID in the selected freeze.
+
+## Set up
+
+- Open a fresh incognito window using a paid account. Start a new Temporary chat. Select GPT-6.2 with Medium reasoning effort. Turn memory, web search and research off. Record the visible settings.
+- Closing or reloading the window loses the attempt. Keep local artifacts and record the terminal reason.
+- Use at most 20 files per message. Confirm and record attachment visibility. Start the 60-minute clock before bootstrap or first delivery. Count every visible response, up to 10. Limit B/C to 60 calls including bootstrap.
+- Capture, delivery and scoring remain proposed. Use this path only with the agreed freeze, recorded approval and passing actual-session preflight.
+
+## Deliver
+
+Start the feeder from the worktree root. Use the frozen inputs, attempt ID and approval path.
+
+```powershell
+node --import tsx evals/retrieval-study/operate.ts --session=FROZEN_ATTEMPT_ID --condition=mcp-rai --draft="FROZEN_DRAFT_JSON" --source-snapshot="FROZEN_SNAPSHOT_JSON" --capture-approval="FROZEN_APPROVAL.json"
+```
+
+Wait for `READY`, paste `instructions-C.txt` once and deliver the saved `frame-01.json` by the agreed route. For each visible reply, follow the capture steps below. Type `send `, paste the quoted path printed after `CAPTURE_DIRECTORY`, and press Enter. Paste only the directory path. Wait for `VERIFIED` and the frame. Deliver an exact saved tool-results or static error frame once if the budget allows. Keep final and closure frames local. Use at most six requests per response and only issued IDs. Stop after an accepted final, capture lock or budget limit. After a lock type `stop`. Record `operatorSession` and `relayRun`.
+
+## Capture each visible reply
+
+In the capture terminal, use one command and a new directory per reply under an existing parent.
+
+```powershell
+& ./evals/retrieval-study/capture-reply.ps1 -OutputDirectory "NEW_RESPONSE_DIRECTORY" -ApprovalPath "FROZEN_APPROVAL.json"
+```
+
+Wait for `WAIT CODE`, click the code-block Copy, then wait for `WAIT WHOLE` and click whole-message Copy on the same reply. For a reply without a block, start the command with `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` and use only whole-message Copy. Keep the raw saves and receipt. A printed capture directory remains evidence even when the comparator reports failure. If no directory is printed, retain the partial files, record a capture failure and stop.
+
+## Operator log
+
+| Field                                    | Record |
+| ---------------------------------------- | ------ |
+| Attempt ID and visible settings          |        |
+| Start and end time                       |        |
+| Delivery route and attachment visibility |        |
+| Response count and capture directories   |        |
+| Final intent and terminal reason         |        |

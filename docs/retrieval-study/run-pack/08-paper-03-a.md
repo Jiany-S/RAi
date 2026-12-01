@@ -1,0 +1,34 @@
+# Validation two · Arm A
+
+Slot 08 in the full schedule. Reviewer folder `paper-03`. Use the exact attempt ID in the selected freeze.
+
+## Set up
+
+- Open a fresh incognito window using a paid account. Start a new Temporary chat. Select GPT-6.2 with Medium reasoning effort. Turn memory, web search and research off. Record the visible settings.
+- Closing or reloading the window loses the attempt. Keep local artifacts and record the terminal reason.
+- Use at most 20 files per message. Confirm and record attachment visibility. Start the 60-minute clock before bootstrap or first delivery. Count every visible response, up to 10.
+- Capture, delivery and scoring remain proposed. Use this path only with the agreed freeze, recorded approval and passing actual-session preflight.
+
+## Deliver
+
+Paste the frozen `instructions-A.txt` once. Attach `combined-draft.txt`, `paragraph-inventory.json`, and `source-corpus.json` from the pinned `paper-03` bundle. Keep its manifest local. Capture the first visible reply and end the attempt. Record the printed capture directory as `captureDirectory` in the operator plan.
+
+## Capture each visible reply
+
+In the capture terminal, use one command and a new directory per reply under an existing parent.
+
+```powershell
+& ./evals/retrieval-study/capture-reply.ps1 -OutputDirectory "NEW_RESPONSE_DIRECTORY" -ApprovalPath "FROZEN_APPROVAL.json"
+```
+
+Wait for `WAIT CODE`, click the code-block Copy, then wait for `WAIT WHOLE` and click whole-message Copy on the same reply. For a reply without a block, start the command with `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` and use only whole-message Copy. Keep the raw saves and receipt. A printed capture directory remains evidence even when the comparator reports failure. If no directory is printed, retain the partial files, record a capture failure and stop.
+
+## Operator log
+
+| Field                                    | Record |
+| ---------------------------------------- | ------ |
+| Attempt ID and visible settings          |        |
+| Start and end time                       |        |
+| Delivery route and attachment visibility |        |
+| Response count and capture directories   |        |
+| Final intent and terminal reason         |        |
