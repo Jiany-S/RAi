@@ -1,0 +1,648 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { convertDiagnostic } from '../../evals/retrieval-study/convert.js';
+import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
+import { mkdir, mkdtemp, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { beforeAll, test } from 'vitest';
+import * as scoring from '../../evals/retrieval-study/score.js';
+import type { ObservationReport } from '../../evals/retrieval-study/score.js';
+import { receipt } from '../../evals/retrieval-study/capture.js';
+import {
+  buildFreeze,
+  materialize,
+  recipeOrder,
+  verifyFreeze,
+} from '../../evals/retrieval-study/freeze.js';
+import {
+  instructionParts,
+  limits,
+  protocolPaths,
+  rulePaths,
+  selectionPath,
+} from '../../evals/retrieval-study/freeze-config.js';
+import type {
+  Recipe,
+  StudyEnvironment,
+} from '../../evals/retrieval-study/freeze-config.js';
+import { jsonHash } from '../../evals/retrieval-study/study-pins.js';
+import { targetStatusPath } from '../../evals/retrieval-study/check-packets.js';
+import { results } from '../../evals/retrieval-study/workspace.js';
+
+const environment: StudyEnvironment = {
+  commit: 'a'.repeat(40),
+  dirty: false,
+  runtime: {
+    node: 'v24.22.2',
+    python: '3.14.3',
+    pypdf: '6.15.0',
+    platform: 'synthetic',
+    arch: 'synthetic',
+  },
+};
+let root: string;
+let frozen: string;
+const scoringInputs = {
+  targets: 'targets.json',
+  citedPairs: 'pairs.json',
+  operatorPlan: 'operator-plan.json',
+};
+let targetPlan: unknown;
+let observations: ObservationReport;
+let approval: { catalog: string; actionSchema: string; record: string };
+const recipe: Recipe = {
+  mode: 'rehearsal',
+  settings: {
+    model: 'synthetic',
+    visibleMode: 'synthetic',
+    reasoningEffort: 'Medium',
+    temporaryChat: false,
+    personalization: 'unknown',
+    web: 'unknown',
+    research: 'unknown',
+  },
+  routes: {
+    capture: 'undecided',
+    delivery: 'undecided',
+    captureEvidence: 'capture.txt',
+    deliveryEvidence: 'delivery.txt',
+  },
+  scoring: { status: 'unagreed', agreement: 'agreement.txt' },
+  scoringInputs,
+  families: [],
+  attempts: [],
+  toolFrames: [],
+  replies: ['reply.txt'],
+};
+
+async function create(path: string, text: string) {
+  const selected = join(root, path);
+  await mkdir(dirname(selected), { recursive: true });
+  await writeFile(selected, text, { flag: 'wx' });
+}
+
+beforeAll(async () => {
+  const parent = join(results, 'test-inputs');
+  await mkdir(parent, { recursive: true });
+  root = await mkdtemp(join(parent, 'freeze-fixture-'));
+  frozen = join(root, 'freeze');
+  const protocol = 'Synthetic protocol.\n';
+  await create(protocolPaths.protocol, protocol.replace(/\n/gu, '\r\n'));
+  await create(
+    protocolPaths.amendments,
+    'canonical LF SHA256 `' + receipt(Buffer.from(protocol)).sha256 + '`\n',
+  );
+  await create(protocolPaths.assemblyRecipe, 'Assembly recipe.\n');
+  await create(
+    selectionPath,
+    JSON.stringify({
+      runtime: {
+        node: 'v24.21.0',
+        pnpm: '10.32.1',
+        python: '3.13.5',
+        pypdf: '6.1.3',
+      },
+    }),
+  );
+  for (const file of new Set([
+    ...Object.values(instructionParts).flat(),
+    ...rulePaths,
+    'src/core.ts',
+    'evals/retrieval-study/convert.ts',
+    'evals/retrieval-study/score.ts',
+    'scripts/citation-review-relay.ts',
+    'package.json',
+    'pnpm-lock.yaml',
+  ])) {
+    await create(
+      file,
+      file.endsWith('.ts') ? '// Pinned text.\n' : 'Pinned text.\n',
+    );
+  }
+  const exact = 'Synthetic packet.\r\n';
+  const claim = 'A synthetic result needs a source.';
+  const draft = {
+    root: 'main.tex',
+    sources: { 'main.tex': claim + '\n\nA second synthetic paragraph.\n' },
+  };
+  const inventory = prepareCitationParagraphs(draft);
+  assert.equal(inventory.paragraphs.length, 2);
+  const inputs: Record<string, string> = {
+    'draft.json': JSON.stringify(draft),
+    'paragraph-inventory.json': JSON.stringify(inventory),
+    'source-snapshot.json': JSON.stringify({
+      schemaVersion: 'rai-source-snapshot@1',
+      records: [],
+      documents: [],
+    }),
+  };
+  const packet = (path: string) => inputs[path.split('/').at(-1)!] ?? exact;
+  const draftHash = receipt(Buffer.from(inputs['draft.json']!)).sha256;
+  const snapshotHash = receipt(
+    Buffer.from(inputs['source-snapshot.json']!),
+  ).sha256;
+  const catalog = {
+    tools: Array.from({ length: 13 }, (_, i) => ({ name: 'fixture-' + i })),
+  };
+  const actionSchema = { type: 'object', title: 'fixture' };
+  for (const id of ['fixture-one', 'fixture-two', 'fixture-three']) {
+    const family = {
+      id,
+      draft: id + '/draft.json',
+      inventory: id + '/paragraph-inventory.json',
+      snapshot: id + '/source-snapshot.json',
+    };
+    recipe.families.push(family);
+    for (const file of [family.draft, family.inventory, family.snapshot])
+      await create(file, packet(file));
+    for (const arm of ['B', 'C'] as const) {
+      const path = id + '/' + arm + '-bootstrap.json';
+      recipe.toolFrames.push({ familyId: id, arm, path });
+      await create(
+        path,
+        JSON.stringify({
+          kind: 'relay-bootstrap',
+          condition: arm === 'B' ? 'mcp-generic' : 'mcp-rai',
+          catalog,
+          actionSchema,
+          limits: {
+            turns: 10,
+            mcpCalls: 60,
+            requestsPerTurn: 6,
+            deadlineMs: limits.deadlineMs,
+          },
+          configuration: {
+            previewTemplate: limits.template,
+            hostConfirmedTemplate: true,
+            reviewLimits: { maxBatchParagraphs: 20 },
+          },
+          runtime: { modelCalls: 0 },
+          bindings: {
+            catalogSha256: jsonHash(catalog),
+            actionSchemaSha256: jsonHash(actionSchema),
+            inputFileHashes: { draft: draftHash, sourceSnapshot: snapshotHash },
+          },
+        }) + '\n',
+      );
+    }
+  }
+  recipe.attempts = recipeOrder(recipe.families).map((row, index) => ({
+    ...row,
+    id: 'attempt-' + (index + 1),
+  }));
+  const pin = (path: string) => ({
+    path,
+    ...receipt(Buffer.from(packet(path))),
+  });
+  await create(
+    targetStatusPath,
+    JSON.stringify({
+      schemaVersion: 'citation-review-retrieval-target-status@1',
+      families: recipe.families.map((family) => ({
+        familyId: family.id,
+        files: [family.draft, family.inventory, family.snapshot].map(pin),
+      })),
+      evaluatorOnlyArtifacts: { labels: pin('absent/evaluator.json') },
+    }),
+  );
+  for (const file of [
+    'capture.txt',
+    'delivery.txt',
+    'agreement.txt',
+    'reply.txt',
+  ])
+    await create(file, exact);
+  targetPlan = {
+    kind: 'citation-review-proposed-target-plan@1',
+    labelBasis: 'citation-review-cases@1',
+    families: recipe.families.map((family) => ({
+      id: family.id,
+      draftId: family.id,
+      revision: inventory.revision,
+      draftSha256: draftHash,
+      sourceSnapshotSha256: snapshotHash,
+      split: 'validation',
+      slots: [{ id: 'absent', status: 'inapplicable', reason: 'synthetic' }],
+    })),
+  };
+  await create(scoringInputs.targets, JSON.stringify(targetPlan));
+  await create(
+    scoringInputs.citedPairs,
+    JSON.stringify({
+      kind: 'citation-review-cited-pair-inventory@1',
+      families: recipe.families.map(({ id }) => ({ id, pairs: [] })),
+    }),
+  );
+  const operatorPlan = JSON.stringify({
+    kind: 'citation-review-observation-plan@1',
+    drafts: recipe.families.map((family) => ({
+      id: family.id,
+      draft: pin(family.draft),
+      snapshot: pin(family.snapshot),
+      revision: inventory.revision,
+      citedPairs: [],
+    })),
+    attempts: recipe.attempts.map(({ familyId, arm, id }) => ({
+      id,
+      draftId: familyId,
+      arm,
+      ...(arm === 'A'
+        ? { reply: id + '.reply' }
+        : { relayRun: id + '/relay', operatorSession: id }),
+    })),
+  });
+  await create(scoringInputs.operatorPlan, operatorPlan);
+  approval = {
+    catalog: jsonHash(catalog),
+    actionSchema: jsonHash(actionSchema),
+    record: 'approval.json',
+  };
+  await create(
+    approval.record,
+    JSON.stringify({
+      kind: 'citation-review-tool-approval@1',
+      catalog: approval.catalog,
+      actionSchema: approval.actionSchema,
+      approved: true,
+    }),
+  );
+  await create(
+    'attempt-1.reply',
+    JSON.stringify({
+      kind: 'final-review',
+      coverage: {
+        basis: 'self-reported',
+        reportedAssessed: 2,
+        reportedTotal: 2,
+        assessedParagraphIds: inventory.paragraphs.map(({ id }) => id),
+        deferredParagraphIds: [],
+        limitations: [],
+      },
+      checks: [
+        {
+          file: 'main.tex',
+          claim: { text: claim },
+          issueType: 'uncited-claim',
+          disposition: 'problem',
+          identity: 'not-checked',
+          support: 'not-enough-evidence',
+          sourceEvidence: [],
+          reason: 'Synthetic check.',
+          proposedFix: null,
+          remainingDecision: null,
+        },
+      ],
+      limitations: [],
+    }),
+  );
+  recipe.replies.push('attempt-1.reply');
+  recipe.toolApproval = approval;
+  const manifest = await buildFreeze(recipe, frozen, root, environment);
+  const converted = await convertDiagnostic(
+    join(root, scoringInputs.operatorPlan),
+    'freeze-fixture-' + randomUUID().slice(0, 8),
+  );
+  observations = {
+    ...converted.report,
+    mode: 'rehearsal',
+    freezeSha256: receipt(await readFile(join(frozen, 'freeze.json'))).sha256,
+    attempts: converted.report.attempts.map((row) => ({
+      ...row,
+      paragraphInventorySha256: manifest.families.find(
+        ({ id }) => id === row.draftId,
+      )!.inventory.sha256,
+    })),
+  };
+  assert.equal(manifest.recipe.attempts.length, 9);
+});
+
+test('rehearsal pins all ordered assemblies, separate protocol and ten/sixty settings', async () => {
+  const result = await verifyFreeze(frozen, root, environment);
+  assert.equal(result.mode, 'rehearsal');
+  assert.deepEqual(
+    result.instructions.map((row) => row.sources.length),
+    [2, 2, 7],
+  );
+  assert.equal(
+    result.protocols.protocol.sha256,
+    result.protocols.quotedProtocolSha256,
+  );
+  assert.equal(result.limits.responses, 10);
+  assert.equal(result.limits.calls, 60);
+  assert.equal(result.limits.batchBytes, 40000);
+  assert.equal(
+    result.recipe.attempts.map(({ arm }) => arm).join(''),
+    'ABCBCACAB',
+  );
+});
+
+async function change(
+  path: string,
+  mutate: (bytes: Buffer) => Buffer,
+  verify = () => verifyFreeze(frozen, root, environment),
+) {
+  const selected = join(root, path);
+  const original = await readFile(selected);
+  const altered = mutate(Buffer.from(original));
+  assert.equal(altered.length, original.length);
+  assert.equal(
+    altered.filter((byte, index) => byte !== original[index]).length,
+    1,
+  );
+  await writeFile(selected, altered);
+  try {
+    await assert.rejects(verify);
+  } finally {
+    await writeFile(selected, original);
+  }
+}
+
+for (const [description, path] of [
+  ['instruction', instructionParts.C[6]!],
+  ['assembly recipe', protocolPaths.assemblyRecipe],
+  ['protocol', protocolPaths.protocol],
+  ['amendment', protocolPaths.amendments],
+  ['selection provenance', selectionPath],
+  ['draft packet', 'fixture-one/draft.json'],
+  ['inventory packet', 'fixture-one/paragraph-inventory.json'],
+  ['snapshot packet', 'fixture-one/source-snapshot.json'],
+  ['retained reply', 'reply.txt'],
+  ['converter', 'evals/retrieval-study/convert.ts'],
+  ['scorer', 'evals/retrieval-study/score.ts'],
+  ['matching rules', 'docs/retrieval-study/SCORING.md'],
+  ['relay implementation', 'src/core.ts'],
+  ['capture receipt', 'capture.txt'],
+  ['delivery receipt', 'delivery.txt'],
+  ['scoring agreement', 'agreement.txt'],
+  ['tool approval record', 'approval.json'],
+  ['delivered instruction assembly', 'freeze/instructions-C.txt'],
+] as const) {
+  test('verifier rejects a one-byte change in ' + description, async () => {
+    await change(path, (bytes) => {
+      const index = path.endsWith('.ts') ? 3 : 0;
+      bytes[index] = bytes[index]! ^ 1;
+      return bytes;
+    });
+  });
+}
+
+for (const [description, from, to] of [
+  ['catalog', 'fixture-0', 'fixture-X'],
+  ['action schema', '"title":"fixture"', '"title":"fixturX"'],
+] as const) {
+  test('verifier rejects one-byte ' + description + ' drift', async () => {
+    await change('fixture-one/B-bootstrap.json', (bytes) =>
+      Buffer.from(bytes.toString().replace(from, to)),
+    );
+  });
+}
+
+for (const [description, from, to] of [
+  ['model settings', '"model": "synthetic"', '"model": "synthetiX"'],
+  ['response ceiling', '"responses": 10', '"responses": 11'],
+  ['attempt ID', '"attempt-1"', '"attempt-X"'],
+  ['arm order', '"arm": "B"', '"arm": "C"'],
+  ['capture route', '"capture": "undecided"', '"capture": "Undecided"'],
+  ['delivery route', '"delivery": "undecided"', '"delivery": "Undecided"'],
+  ['scoring rules disposition', '"status": "unagreed"', '"status": "Unagreed"'],
+] as const) {
+  test(
+    'verifier rejects a one-byte change to pinned ' + description,
+    async () => {
+      await change('freeze/freeze.json', (bytes) =>
+        Buffer.from(bytes.toString().replace(from, to)),
+      );
+    },
+  );
+}
+
+test('binding regression 1 freezes exact target, cited-pair and operator plans', async () => {
+  for (const file of Object.values(scoringInputs)) {
+    await change(file, (bytes) => {
+      bytes[0] = bytes[0]! ^ 1;
+      return bytes;
+    });
+  }
+});
+
+test('binding regression 2 rejects an observation report that drops one frozen attempt', async () => {
+  const changed = {
+    ...observations,
+    plannedAttempts: 8,
+    attempts: observations.attempts.slice(0, 8),
+  };
+  const bytePlan = Buffer.from(JSON.stringify(targetPlan));
+  const run = (report: ObservationReport) =>
+    scoring.scoreFrozen(report, bytePlan, frozen, root, environment);
+  const good = await run(observations);
+  assert.equal(good.plannedAttempts, 9);
+  assert.equal(good.freezeSha256, observations.freezeSha256);
+  await assert.rejects(run(changed), /FROZEN_ATTEMPT_INVENTORY/);
+  await assert.rejects(
+    run({
+      ...observations,
+      plannedAttempts: 10,
+      attempts: [...observations.attempts, observations.attempts[0]!],
+    }),
+    /FROZEN_ATTEMPT_INVENTORY/,
+  );
+  const swapped = structuredClone(observations);
+  swapped.attempts[0]!.arm = 'B';
+  await assert.rejects(run(swapped), /FROZEN_ATTEMPT_INVENTORY/);
+  swapped.attempts[0]!.arm = 'A';
+  swapped.attempts[0]!.draftId = 'fixture-two';
+  await assert.rejects(run(swapped), /FROZEN_ATTEMPT_INVENTORY/);
+  const mismatched = structuredClone(observations);
+  mismatched.attempts[0]!.citedPairsSha256 = 'b'.repeat(64);
+  await assert.rejects(run(mismatched), /FROZEN_OBSERVATION_BINDING/);
+  mismatched.attempts[0]!.citedPairsSha256 = jsonHash([]);
+  mismatched.attempts[0]!.paragraphInventorySha256 = 'b'.repeat(64);
+  await assert.rejects(run(mismatched), /FROZEN_OBSERVATION_BINDING/);
+  await assert.rejects(
+    scoring.scoreFrozen(
+      observations,
+      Buffer.concat([bytePlan, Buffer.from(' ')]),
+      frozen,
+      root,
+      environment,
+    ),
+    /FROZEN_TARGET_PLAN_DRIFT/,
+  );
+  assert.equal(scoring.score(changed, targetPlan).mode, 'diagnostic');
+});
+
+test('capture provenance regression rejects edited paragraph denominators under a valid freeze', async () => {
+  const changed = structuredClone(observations);
+  const family = changed.attempts[0]!.draftId;
+  for (const attempt of changed.attempts.filter(
+    (row) => row.draftId === family,
+  ))
+    attempt.planned.paragraphs = 1;
+  assert.equal(
+    changed.attempts[0]!.firstFinal?.observations.paragraphs?.assessed,
+    2,
+  );
+  await assert.rejects(
+    scoring.scoreFrozen(
+      changed,
+      Buffer.from(JSON.stringify(targetPlan)),
+      frozen,
+      root,
+      environment,
+    ),
+    /FROZEN_OBSERVATIONS_DIFFER_FROM_CAPTURES/,
+  );
+});
+
+test('capture provenance regression rejects deletion of a retained reply check', async () => {
+  const changed = structuredClone(observations);
+  const view = changed.attempts[0]!.firstFinal?.observations;
+  assert.ok(view?.status === 'valid');
+  assert.equal(view.checks.length, 1);
+  view.checks.splice(0, 1);
+  await assert.rejects(
+    scoring.scoreFrozen(
+      changed,
+      Buffer.from(JSON.stringify(targetPlan)),
+      frozen,
+      root,
+      environment,
+    ),
+    /FROZEN_OBSERVATIONS_DIFFER_FROM_CAPTURES/,
+  );
+});
+
+test('binding regression 3 accepts approved equal tool hashes different from the candidates', async () => {
+  await create('absent/evaluator.json', 'Synthetic packet.\r\n');
+  const measured = {
+    ...recipe,
+    mode: 'measured',
+    settings: {
+      model: 'visible-label',
+      visibleMode: 'visible-mode',
+      reasoningEffort: 'Medium',
+      temporaryChat: true,
+      personalization: 'off',
+      web: 'off',
+      research: 'off',
+    },
+    routes: { ...recipe.routes, capture: 'native-exact', delivery: 'attach' },
+    scoring: { status: 'agreed', agreement: 'agreement.txt' },
+  };
+  try {
+    const result = await materialize(measured, root, environment);
+    assert.ok(
+      result.manifest.tools.consistent && result.manifest.tools.approvedMatches,
+    );
+    assert.ok(
+      result.manifest.tools.comparison.every(
+        (row) => !row.catalog && !row.actionSchema,
+      ),
+    );
+    const withoutApproval = { ...measured };
+    delete withoutApproval.toolApproval;
+    await assert.rejects(
+      materialize(withoutApproval, root, environment),
+      /MEASURED_TOOL_APPROVAL_REQUIRED_OR_MISMATCHED/,
+    );
+    const changed = join(root, recipe.toolFrames[0]!.path);
+    const before = await readFile(changed);
+    const frame = JSON.parse(before.toString()) as {
+      catalog: { tools: { name: string }[] };
+      bindings: { catalogSha256: string };
+    };
+    frame.catalog.tools[0]!.name = 'disagrees';
+    frame.bindings.catalogSha256 = jsonHash(frame.catalog);
+    await writeFile(changed, JSON.stringify(frame));
+    try {
+      await assert.rejects(
+        materialize(measured, root, environment),
+        /MEASURED_TOOL_APPROVAL_REQUIRED_OR_MISMATCHED/,
+      );
+    } finally {
+      await writeFile(changed, before);
+    }
+  } finally {
+    await rename(
+      join(root, 'absent/evaluator.json'),
+      join(root, 'evaluator-retained.json'),
+    );
+  }
+});
+
+test('change of commit or individual runtimes rejects verification', async () => {
+  await assert.rejects(
+    verifyFreeze(frozen, root, {
+      ...environment,
+      commit: 'b' + environment.commit.slice(1),
+    }),
+  );
+  for (const [key, value] of [
+    ['node', 'v24.22.3'],
+    ['python', '3.14.4'],
+    ['pypdf', '6.15.1'],
+  ] as const) {
+    await assert.rejects(
+      verifyFreeze(frozen, root, {
+        ...environment,
+        runtime: { ...environment.runtime, [key]: value },
+      }),
+    );
+  }
+});
+
+test('LF-equivalent code and instructions still verify', async () => {
+  const file = join(root, instructionParts.A[0]!);
+  const original = await readFile(file);
+  await writeFile(file, original.toString().replace(/\n/gu, '\r\n'));
+  try {
+    await verifyFreeze(frozen, root, environment);
+  } finally {
+    await writeFile(file, original);
+  }
+});
+
+test('measured refuses dirty tree, undecided routes, unagreed scoring, and missing packets', async () => {
+  const measured = {
+    ...recipe,
+    mode: 'measured',
+    settings: {
+      model: 'visible-label',
+      visibleMode: 'visible-mode',
+      reasoningEffort: 'Medium',
+      temporaryChat: true,
+      personalization: 'off',
+      web: 'off',
+      research: 'off',
+    },
+  };
+  await assert.rejects(
+    materialize(measured, root, { ...environment, dirty: true }),
+    /MEASURED_TREE_DIRTY/,
+  );
+  await assert.rejects(
+    materialize(measured, root, environment),
+    /MEASURED_ROUTES_UNDECIDED/,
+  );
+  const routes = {
+    ...recipe.routes,
+    capture: 'native-exact',
+    delivery: 'attach',
+  };
+  await assert.rejects(
+    materialize({ ...measured, routes }, root, environment),
+    /MEASURED_SCORING_UNAGREED/,
+  );
+  await assert.rejects(
+    materialize(
+      {
+        ...measured,
+        routes,
+        scoring: { status: 'agreed', agreement: 'agreement.txt' },
+      },
+      root,
+      environment,
+    ),
+    /MEASURED_PACKETS_MISSING_OR_MISMATCHED/,
+  );
+});

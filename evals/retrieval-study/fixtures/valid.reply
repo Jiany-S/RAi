@@ -1,0 +1,17 @@
+```json
+{
+  "kind": "final-review",
+  "coverage": {
+    "basis": "self-reported",
+    "reportedAssessed": 0,
+    "reportedTotal": 1,
+    "assessedParagraphIds": [],
+    "deferredParagraphIds": [],
+    "limitations": []
+  },
+  "checks": [],
+  "limitations": [
+    "A synthetic result: \"quoted\", café, 𝛼, $\\frac{α}{2}$, ```."
+  ]
+}
+```

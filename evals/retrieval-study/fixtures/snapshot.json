@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "rai-source-snapshot@1",
+  "documents": [
+    {
+      "sourceId": "licensed-unit",
+      "work": "doi:10.1234/synthetic",
+      "authorization": "operator-selected",
+      "section": "Supplied text",
+      "text": "The synthetic source reports a prior result."
+    }
+  ],
+  "records": [
+    {
+      "title": "Synthetic source",
+      "authors": ["Alice Example"],
+      "year": 2026,
+      "venue": null,
+      "type": "article",
+      "doi": "10.1234/synthetic",
+      "arxivId": null,
+      "source": "crossref",
+      "sourceUrl": "https://example.invalid/source",
+      "retrievedAt": "2026-11-29T00:00:00Z"
+    }
+  ]
+}
