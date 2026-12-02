@@ -722,15 +722,26 @@ test('measured dual-copy freeze requires and pins a separate approval naming the
     );
     const strict = JSON.stringify({ route, approved: true, record: 'fixture' });
     await writeFile(join(root, path), strict);
-    const strictFreeze = await materialize(withApproval, root, environment);
+    const strictDirectory = join(root, 'synthetic-strict-capture-freeze');
+    const strictFreeze = await buildFreeze(
+      withApproval,
+      strictDirectory,
+      root,
+      environment,
+    );
     assert.deepEqual(
-      strictFreeze.manifest.evidence.find((entry) => entry.path === path),
+      strictFreeze.evidence.find((entry) => entry.path === path),
+      { path, ...receipt(Buffer.from(strict)) },
+    );
+    const evidence = 'capture.txt';
+    assert.deepEqual(
+      strictFreeze.evidence.find((entry) => entry.path === evidence),
       {
-        path,
-        ...receipt(Buffer.from(strict)),
-        allowIdenticalBareJson: false,
+        path: evidence,
+        ...receipt(await readFile(join(root, evidence))),
       },
     );
+    await verifyFreeze(strictDirectory, root, environment);
     const wrongOption = JSON.stringify({
       route,
       approved: true,

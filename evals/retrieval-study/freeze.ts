@@ -207,7 +207,9 @@ export async function materialize(
     captureApprovalPin = {
       path: captureApproval,
       ...receipt(approval.bytes),
-      allowIdenticalBareJson: approval.allowIdenticalBareJson,
+      ...(approval.allowIdenticalBareJson
+        ? { allowIdenticalBareJson: true }
+        : {}),
     };
   }
   const packets = await measuredPackets(recipe, root, environment);
