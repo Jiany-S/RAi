@@ -33,6 +33,7 @@ interface Inputs {
   approvalPath: string;
   wholePath: string;
   codePath?: string | undefined;
+  secondWholePath?: string | undefined;
   outDir: string;
 }
 
@@ -84,6 +85,7 @@ export function classifyDualCopy(
   whole: Buffer,
   code?: Buffer,
   allowIdenticalBareJson = false,
+  wholePair = false,
 ) {
   if (
     whole.length > RELAY_LIMITS.responseBytes ||
@@ -99,15 +101,23 @@ export function classifyDualCopy(
   } catch {
     return { status: 'capture-failure', reason: 'INVALID_UTF8' } as const;
   }
-  const inner = outerBlock(wholeText);
+  if (wholePair && !whole.equals(code!)) {
+    return { status: 'capture-failure', reason: 'COPY_MISMATCH' } as const;
+  }
+  const inner = outerBlock(wholePair ? wholeText.trim() : wholeText);
+  const relayParse =
+    wholePair || inner === undefined ? parseOutcome(wholeText) : undefined;
   const bareMatch =
     inner === undefined &&
     allowIdenticalBareJson &&
     code !== undefined &&
     whole.equals(code) &&
     !wholeText.trimStart().startsWith('\x60\x60\x60') &&
-    parseOutcome(wholeText) !== 'INVALID_RESPONSE_JSON';
-  const invalid = inner === undefined && !bareMatch;
+    relayParse !== 'INVALID_RESPONSE_JSON';
+  const invalid = wholePair
+    ? relayParse === 'INVALID_RESPONSE_JSON' ||
+      (inner === undefined && !bareMatch)
+    : inner === undefined && !bareMatch;
   if (
     captureLine(wholeText, invalid).length > RELAY_LIMITS.lineBytes ||
     (codeText !== undefined &&
@@ -115,21 +125,23 @@ export function classifyDualCopy(
   ) {
     return { status: 'capture-failure', reason: 'CAPTURE_LINE_LIMIT' } as const;
   }
+  if (wholePair && !invalid)
+    return { status: 'accepted', inputFile: 'whole.reply' } as const;
   if (bareMatch)
     return { status: 'accepted', inputFile: 'code.reply' } as const;
-  if (inner === undefined) {
+  if (invalid) {
     return {
       status: 'format-failure',
       reason: 'INVALID_FENCE',
       inputFile: 'whole.reply',
-      relayParse: parseOutcome(wholeText),
+      relayParse: relayParse!,
     } as const;
   }
   if (code === undefined) {
     return { status: 'capture-failure', reason: 'MISSING_CODE_COPY' } as const;
   }
   // Strict UTF-8 decoding preserves every byte on re-encoding, including a BOM.
-  if (!Buffer.from(inner, 'utf8').equals(code)) {
+  if (!Buffer.from(inner!, 'utf8').equals(code)) {
     return { status: 'capture-failure', reason: 'COPY_MISMATCH' } as const;
   }
   return { status: 'accepted', inputFile: 'code.reply' } as const;
@@ -137,6 +149,7 @@ export function classifyDualCopy(
 
 const wholeFile = 'whole.reply';
 const codeFile = 'code.reply';
+const secondWholeFile = 'second-whole.reply';
 const recordFile = 'capture.json';
 const recordLimit = 4096;
 
@@ -166,17 +179,19 @@ function makeRecord(
   approval: DualCopyApproval,
   codeAttempted: boolean,
   whole: Copy,
-  code: Copy,
+  second: Copy,
+  wholePair: boolean,
 ) {
   const outcome =
-    !whole || (codeAttempted && !code)
+    !whole || ((wholePair || codeAttempted) && !second)
       ? ({ status: 'capture-failure', reason: 'COPY_IO_FAILURE' } as const)
-      : !whole.bytes || (code && !code.bytes)
+      : !whole.bytes || (second && !second.bytes)
         ? ({ status: 'capture-failure', reason: 'RESPONSE_LIMIT' } as const)
         : classifyDualCopy(
             whole.bytes,
-            code?.bytes ?? undefined,
+            second?.bytes ?? undefined,
             approval.allowIdenticalBareJson,
+            wholePair,
           );
   return {
     route: DUAL_COPY_ROUTE,
@@ -187,7 +202,8 @@ function makeRecord(
     codeAttempted,
     ...outcome,
     whole: whole?.pin ?? null,
-    code: code?.pin ?? null,
+    code: wholePair ? null : (second?.pin ?? null),
+    ...(wholePair ? { wholePair: true, secondWhole: second?.pin ?? null } : {}),
   };
 }
 
@@ -207,6 +223,7 @@ export async function verifyDualCopyCapture(
         route: z.literal(DUAL_COPY_ROUTE),
         approval: z.string().regex(decisionId),
         codeAttempted: z.boolean(),
+        wholePair: z.literal(true).optional(),
         allowIdenticalBareJson: z.literal(true).optional(),
       })
       .parse(saved);
@@ -217,11 +234,18 @@ export async function verifyDualCopyCapture(
           (approval.allowIdenticalBareJson === true))
     )
       throw new Error();
-    const [whole, code] = await Promise.all([
+    const [whole, code, secondWhole] = await Promise.all([
       retainedCopy(join(directory, wholeFile)),
       retainedCopy(join(directory, codeFile)),
+      retainedCopy(join(directory, secondWholeFile)),
     ]);
-    if (code && !header.codeAttempted) throw new Error();
+    const wholePair = header.wholePair === true;
+    if (
+      wholePair
+        ? code || header.codeAttempted
+        : secondWhole || (code && !header.codeAttempted)
+    )
+      throw new Error();
     const record = makeRecord(
       {
         record: header.approval,
@@ -229,13 +253,15 @@ export async function verifyDualCopyCapture(
       },
       header.codeAttempted,
       whole,
-      code,
+      wholePair ? secondWhole : code,
+      wholePair,
     );
     if (!isDeepStrictEqual(saved, record)) throw new Error();
     return {
       record,
       recordPin: receipt(raw),
-      selected: record.status === 'accepted' ? code : whole,
+      selected:
+        'inputFile' in record && record.inputFile === codeFile ? code : whole,
     };
   } catch {
     throw new Error('DUAL_COPY_RECORD_INVALID');
@@ -253,7 +279,9 @@ export async function archiveHelperCapture(source: string, archive: string) {
     !entries.some(
       (entry) =>
         entry.isFile() &&
-        /^(?:code|whole)(?:-\d{2,})?\.clipboard\.reply$/u.test(entry.name),
+        /^(?:code|whole(?:-second)?)(?:-\d{2,})?\.clipboard\.reply$/u.test(
+          entry.name,
+        ),
     )
   )
     return;
@@ -276,7 +304,7 @@ export async function stageDualCopyCapture(
   approval: DualCopyApproval,
 ) {
   await mkdir(destination);
-  for (const name of [recordFile, wholeFile, codeFile]) {
+  for (const name of [recordFile, wholeFile, codeFile, secondWholeFile]) {
     const path = join(source, name);
     const info = await regularInfo(path);
     if (!info) continue;
@@ -303,15 +331,21 @@ export async function captureDualCopy(inputs: Inputs) {
 
   await mkdir(inputs.outDir);
   const whole = await retain(inputs.wholePath, join(inputs.outDir, wholeFile));
-  const code =
-    inputs.codePath === undefined
+  const wholePair = inputs.secondWholePath !== undefined;
+  const secondPath = inputs.secondWholePath ?? inputs.codePath;
+  const second =
+    secondPath === undefined
       ? null
-      : await retain(inputs.codePath, join(inputs.outDir, codeFile));
+      : await retain(
+          secondPath,
+          join(inputs.outDir, wholePair ? secondWholeFile : codeFile),
+        );
   const result = makeRecord(
     approval,
-    inputs.codePath !== undefined,
+    !wholePair && inputs.codePath !== undefined,
     whole,
-    code,
+    second,
+    wholePair,
   );
   await writeJson(join(inputs.outDir, recordFile), result);
   return result;
@@ -321,15 +355,24 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const [approvalPath, wholePath, code, outDir, ...extra] =
+  const [approvalPath, wholePath, second, outDir, mode, ...extra] =
     process.argv.slice(2);
   try {
-    if (!approvalPath || !wholePath || !code || !outDir || extra.length)
+    if (
+      !approvalPath ||
+      !wholePath ||
+      !second ||
+      !outDir ||
+      extra.length ||
+      (mode !== undefined &&
+        (mode !== '--whole-pair' || second === '--no-code-block'))
+    )
       throw new Error('INVALID_ARGUMENTS');
     const result = await captureDualCopy({
       approvalPath,
       wholePath,
-      codePath: code === '--no-code-block' ? undefined : code,
+      codePath: mode || second === '--no-code-block' ? undefined : second,
+      secondWholePath: mode === '--whole-pair' ? second : undefined,
       outDir,
     });
     console.log(result.status);

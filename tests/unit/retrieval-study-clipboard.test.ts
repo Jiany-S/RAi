@@ -207,12 +207,12 @@ shellTest(
     const a = await harness();
     const whole = 'Visible response marker. The response has no block.\r\n';
     const captured = await a.run(
-      ['wrong reply', whole],
+      ['wrong reply', whole, whole],
       ['submit'],
       "-NoCodeBlock -ExpectedText 'Visible response marker'",
     );
     assert.equal(captured.status, 0, captured.stderr);
-    assert.match(captured.stdout, /CLEARS=1/);
+    assert.match(captured.stdout, /CLEARS=2/);
     assert.deepEqual(
       await readFile(join(a.output, 'whole.clipboard.reply')),
       Buffer.from(whole),
@@ -255,7 +255,7 @@ shellTest.each([
 ])('saves %s exactly as a candidate', async (_name, whole, options) => {
   const { output, run } = await harness();
   const result = await run(
-    options ? [whole] : ['Copy of the block.', whole],
+    options ? [whole, whole] : ['Copy of the block.', whole],
     ['submit'],
     options,
   );
@@ -278,6 +278,8 @@ shellTest(
         'unrelated reply\nSend the next item.',
         'Stop',
         'C:\\scratch\\capture',
+        selected,
+        'different multiline reply\nwithout the marker',
         selected,
       ],
       ['submit'],
@@ -378,3 +380,57 @@ test('every attempt sheet links to the four capture rehearsal cases', async () =
     );
   }
 });
+
+shellTest(
+  'no-code mode clears for both whole candidates, retains recopy history, and records a byte mismatch',
+  { timeout: 20000 },
+  async (t) => {
+    const { output, run, approval } = await harness();
+    const first = 'Visible marker.\r\nSynthetic reply.';
+    const changed = first + ' ';
+    const result = await run(
+      [first, 'unrelated\nsecond copy', first, changed],
+      ['second', 'submit'],
+      (await approval(t)) + " -NoCodeBlock -ExpectedText 'Visible marker'",
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, /CLEARS=3/);
+    assert.match(result.stdout, /REJECT NO_CODE_MARKER_MISMATCH/);
+    assert.match(result.stdout, /CAPTURE_DIRECTORY/);
+    for (const [name, text] of [
+      ['whole.clipboard.reply', first],
+      ['whole-second.clipboard.reply', first],
+      ['whole-second-02.clipboard.reply', changed],
+      ['capture/whole.reply', first],
+      ['capture/second-whole.reply', changed],
+    ] as const) {
+      assert.deepEqual(await readFile(join(output, name)), Buffer.from(text));
+    }
+    const record = JSON.parse(
+      await readFile(join(output, 'capture/capture.json'), 'utf8'),
+    );
+    assert.equal(record.reason, 'COPY_MISMATCH');
+  },
+);
+
+shellTest(
+  'no-code mode waits for a fresh second copy and retains the first on timeout',
+  { timeout: 20000 },
+  async () => {
+    const { output, run } = await harness();
+    const first = 'Visible marker. Synthetic reply.';
+    const result = await run(
+      [first],
+      ['submit'],
+      "-NoCodeBlock -ExpectedText 'Visible marker'",
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /CAPTURE_TIMEOUT_WHOLE-SECOND/);
+    assert.match(result.stdout, /CLEARS=2/);
+    assert.deepEqual(
+      await readFile(join(output, 'whole.clipboard.reply')),
+      Buffer.from(first),
+    );
+    await assert.rejects(stat(join(output, 'capture')), { code: 'ENOENT' });
+  },
+);

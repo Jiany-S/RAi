@@ -96,6 +96,7 @@ async function rejectReusedInputs(
               slot.captureDirectory,
               join(slot.captureDirectory, 'whole.reply'),
               join(slot.captureDirectory, 'code.reply'),
+              join(slot.captureDirectory, 'second-whole.reply'),
             ]
           : [slot.reply]
         : [slot.relayRun, slot.operatorSession];

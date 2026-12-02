@@ -8,7 +8,7 @@ param(
     [scriptblock]$ReadClipboard = { Get-Clipboard -Raw },
     [scriptblock]$WriteClipboard = { param([string]$Text) Set-Clipboard -Value $Text },
     [scriptblock]$ChooseCandidate = { param([bool]$WholeOnly)
-        $choices = if ($WholeOnly) { 'whole, submit, abort' } else { 'code, whole, submit, abort' }
+        $choices = if ($WholeOnly) { 'whole, second, submit, abort' } else { 'code, whole, submit, abort' }
         Read-Host "Confirm the selected copies ($choices)"
     }
 )
@@ -30,7 +30,7 @@ New-Item -ItemType Directory -Path $directory | Out-Null
 
 function Test-OperatorText([string]$Text) {
     $trimmed = $Text.Trim()
-    if ($trimmed -match '^(?:send(?:[ \t]|$)|(?:stop|code|whole|submit|abort)$|CAPTURE_DIRECTORY(?:[ \t]|$)|node(?:\.exe)?[ \t]+--import[ \t]+tsx\b)' -or
+    if ($trimmed -match '^(?:send(?:[ \t]|$)|(?:stop|code|whole|second|submit|abort)$|CAPTURE_DIRECTORY(?:[ \t]|$)|node(?:\.exe)?[ \t]+--import[ \t]+tsx\b)' -or
         $trimmed -match '^(?:[&.][ \t]*)?["'']?(?:[^"''\r\n]+[/\\])?(?:capture-reply|save-clipboard)\.ps1(?:["'' \t]|$)' -or
         $trimmed -match '^\$kit[ \t]*=[ \t]*["'']?evals[/\\]retrieval-study\b' -or
         $trimmed -match '^(?:NEW_RESPONSE_DIRECTORY|FROZEN_APPROVAL\.json|--capture-approval=.+)$') {
@@ -84,25 +84,29 @@ function Save-Candidate([string]$Phase, [int]$Number) {
 
 $codeNumber = 1
 $wholeNumber = 1
-$codePath = '--no-code-block'
-if (-not $NoCodeBlock) { $codePath = Save-Candidate 'code' $codeNumber }
+$secondPath = $null
+if (-not $NoCodeBlock) { $secondPath = Save-Candidate 'code' $codeNumber }
 $wholePath = Save-Candidate 'whole' $wholeNumber
+if ($NoCodeBlock) { $secondPath = Save-Candidate 'whole-second' $codeNumber }
 while ($true) {
-    Write-Host ('CURRENT ' + [IO.Path]::GetFileName($codePath) + ' ' + [IO.Path]::GetFileName($wholePath))
+    Write-Host ('CURRENT ' + [IO.Path]::GetFileName($wholePath) + ' ' + [IO.Path]::GetFileName($secondPath))
     $choice = ([string](& $ChooseCandidate $NoCodeBlock.IsPresent)).Trim()
     if ($choice -eq 'submit') { break }
     if ($choice -eq 'abort') { throw 'CAPTURE_ABORTED' }
     if ($choice -eq 'whole') {
         $wholePath = Save-Candidate 'whole' (++$wholeNumber)
     } elseif ($choice -eq 'code' -and -not $NoCodeBlock) {
-        $codePath = Save-Candidate 'code' (++$codeNumber)
+        $secondPath = Save-Candidate 'code' (++$codeNumber)
+    } elseif ($choice -eq 'second' -and $NoCodeBlock) {
+        $secondPath = Save-Candidate 'whole-second' (++$codeNumber)
     }
 }
 
 if ($ApprovalPath) {
     $comparator = Join-Path $PSScriptRoot 'dual-copy-capture.ts'
     $capture = Join-Path $directory 'capture'
-    & node --import tsx $comparator $ApprovalPath $wholePath $codePath $capture
+    [string[]]$mode = if ($NoCodeBlock) { @('--whole-pair') } else { @() }
+    & node --import tsx $comparator $ApprovalPath $wholePath $secondPath $capture @mode
     $status = $LASTEXITCODE
     if (Test-Path -LiteralPath (Join-Path $capture 'capture.json') -PathType Leaf) {
         Write-Host ('CAPTURE_DIRECTORY "' + $capture + '"')

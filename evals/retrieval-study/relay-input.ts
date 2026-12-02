@@ -1,5 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { RELAY_LIMITS } from '../../scripts/citation-review-relay.js';
 import {
   captureLine,
@@ -179,11 +179,7 @@ async function verifyDualCopyTurns(
       saved.intendedTurn !== turn ||
       pin?.bytes !== verified.recordPin.bytes ||
       pin.sha256 !== verified.recordPin.sha256 ||
-      (selected &&
-        saved.inputName !==
-          (verified.record.status === 'accepted'
-            ? 'code.reply'
-            : 'whole.reply'))
+      (selected && saved.inputName !== basename(selected.path))
     )
       return mismatch();
 

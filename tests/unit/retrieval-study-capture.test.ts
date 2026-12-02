@@ -21,6 +21,7 @@ import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
 import {
   captureDualCopy,
   DUAL_COPY_ROUTE,
+  verifyDualCopyCapture,
 } from '../../evals/retrieval-study/dual-copy-capture.js';
 import {
   checkSession,
@@ -41,6 +42,7 @@ async function start(
   label: string,
   preload?: string,
   approval?: string,
+  condition = 'mcp-generic',
 ) {
   const id = label + '-' + randomUUID().slice(0, 8);
   const path = join(results, 'sessions', id);
@@ -52,7 +54,7 @@ async function start(
       ...(preload ? ['--import', preload] : []),
       join(source, 'operate.ts'),
       '--session=' + id,
-      '--condition=mcp-generic',
+      '--condition=' + condition,
       '--draft=' + fixture('draft.json'),
       '--source-snapshot=' + fixture('snapshot.json'),
       ...(approval ? ['--capture-approval=' + approval] : []),
@@ -802,3 +804,266 @@ for (const reason of ['MISSING_CODE_COPY', 'COPY_MISMATCH'] as const)
       );
     },
   );
+
+test('whole-message pairs enforce exact bytes, approval mode, parser outcome, and both retained hashes', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'rai-whole-pair-test-'));
+  const strict = await proposedApproval(t, false);
+  const enabled = await proposedApproval(t, true);
+  const bare = '{"kind":"final-review"}';
+  for (const [id, approvalPath, first, second, status, reason] of [
+    ['strict', strict, bare, bare, 'format-failure', 'INVALID_FENCE'],
+    ['bare', enabled, bare, bare, 'accepted', undefined],
+    [
+      'fenced',
+      strict,
+      fenced(bare).toString(),
+      fenced(bare).toString(),
+      'accepted',
+      undefined,
+    ],
+    [
+      'malformed',
+      enabled,
+      bare.slice(0, -1),
+      bare.slice(0, -1),
+      'format-failure',
+      'INVALID_FENCE',
+    ],
+    [
+      'mismatch',
+      enabled,
+      bare,
+      bare + '\\r\\n',
+      'capture-failure',
+      'COPY_MISMATCH',
+    ],
+  ] as const) {
+    const wholePath = join(root, id + '-whole');
+    const secondWholePath = join(root, id + '-second');
+    const outDir = join(root, id);
+    await writeFile(wholePath, first);
+    await writeFile(secondWholePath, second);
+    const result = await captureDualCopy({
+      approvalPath,
+      wholePath,
+      secondWholePath,
+      outDir,
+    });
+    assert.equal(result.status, status, id);
+    assert.equal('reason' in result ? result.reason : undefined, reason, id);
+    assert.deepEqual(
+      await readFile(join(outDir, 'second-whole.reply')),
+      Buffer.from(second),
+    );
+    const verified = await verifyDualCopyCapture(outDir);
+    assert.equal(verified.record.status, status);
+    if (status !== 'capture-failure')
+      assert.deepEqual(verified.selected?.bytes, Buffer.from(first));
+    await writeFile(join(outDir, 'second-whole.reply'), second + ' ');
+    await assert.rejects(
+      verifyDualCopyCapture(outDir),
+      /DUAL_COPY_RECORD_INVALID/,
+    );
+  }
+});
+
+for (const [arm, condition] of [
+  ['B', 'mcp-generic'],
+  ['C', 'mcp-rai'],
+] as const) {
+  for (const format of ['bare', 'fenced', 'code-box'] as const) {
+    test(
+      'Arm A and Arm ' +
+        arm +
+        ' retain matching ' +
+        format +
+        ' replies and reject malformed JSON',
+      { timeout: 30000 },
+      async (t) => {
+        const approvalPath = await proposedApproval(t, format !== 'code-box');
+        const { path, expectLine, send, expectExit } = await start(
+          t,
+          'whole-parity-' + arm.toLowerCase() + '-' + format,
+          undefined,
+          approvalPath,
+          condition,
+        );
+        const json = JSON.stringify(
+          JSON.parse(
+            (await readFile(fixture('valid.reply'), 'utf8'))
+              .trim()
+              .split(/\r?\n/u)
+              .slice(1, -1)
+              .join('\n'),
+          ),
+        );
+        async function comparison(name: string, body: string) {
+          if (format === 'code-box')
+            return captureFixture(
+              approvalPath,
+              path,
+              name,
+              fenced(body),
+              Buffer.from(body),
+            );
+          const bytes = format === 'fenced' ? fenced(body) : Buffer.from(body);
+          const wholePath = join(path, name + '-first.txt');
+          const secondWholePath = join(path, name + '-second.txt');
+          const outDir = join(path, name);
+          await writeFile(wholePath, bytes);
+          await writeFile(secondWholePath, bytes);
+          await captureDualCopy({
+            approvalPath,
+            wholePath,
+            secondWholePath,
+            outDir,
+          });
+          return outDir;
+        }
+
+        const malformed = '{"kind":"final-review",}';
+        send(await comparison('relay-malformed', malformed));
+        await expectLine(
+          /^FRAME frame-02\.json relay-error INVALID_RESPONSE_JSON$/,
+        );
+        await expectLine(/^VERIFIED 01/);
+        send(await comparison('relay-valid', json));
+        await expectLine(/^FRAME frame-03\.json final-retained/);
+        await expectLine(/^VERIFIED 02/);
+        await expectExit(0);
+        const validCapture = await comparison('ordinary-valid', json);
+        const malformedCapture = await comparison(
+          'ordinary-malformed',
+          malformed,
+        );
+        const draft = await readFile(fixture('draft.json'));
+        const snapshot = await readFile(fixture('snapshot.json'));
+        const plan = join(path, 'whole-pair-plan.json');
+        await writeJson(plan, {
+          kind: 'citation-review-observation-plan@1',
+          drafts: [
+            {
+              id: 'fixture',
+              draft: { path: fixture('draft.json'), ...receipt(draft) },
+              snapshot: {
+                path: fixture('snapshot.json'),
+                ...receipt(snapshot),
+              },
+              revision: prepareCitationParagraphs(JSON.parse(draft.toString()))
+                .revision,
+            },
+          ],
+          attempts: [
+            {
+              id: 'ordinary-valid',
+              arm: 'A',
+              draftId: 'fixture',
+              captureDirectory: validCapture,
+            },
+            {
+              id: 'ordinary-malformed',
+              arm: 'A',
+              draftId: 'fixture',
+              captureDirectory: malformedCapture,
+            },
+            {
+              id: 'tool',
+              arm,
+              draftId: 'fixture',
+              operatorSession: path,
+              relayRun: join(path, 'relay'),
+            },
+          ],
+        });
+        const id = randomUUID().slice(0, 8);
+        const { report } = await convertDiagnostic(plan, 'whole-parity-' + id);
+        assert.equal(
+          report.attempts[0]!.firstFinal!.observations.status,
+          'valid',
+        );
+        assert.equal(
+          report.attempts[1]!.firstFinal!.observations.status,
+          'invalid',
+        );
+        assert.equal(
+          report.attempts[2]!.firstFinal!.observations.status,
+          'invalid',
+        );
+        assert.equal(
+          report.attempts[2]!.relayAcceptedFinal!.observations.status,
+          'valid',
+        );
+        assert.deepEqual(
+          await readFile(join(path, 'relay', 'turn-02-response.txt')),
+          format === 'fenced' ? fenced(json) : Buffer.from(json),
+        );
+
+        if (format !== 'code-box') {
+          const retained = 'second-whole.reply';
+          const a = join(validCapture, retained);
+          const original = await readFile(a);
+          await writeFile(a, Buffer.concat([original, Buffer.from(' ')]));
+          await assert.rejects(
+            convertDiagnostic(plan, 'pair-tampered-a-' + id),
+            /DUAL_COPY_RECORD_INVALID/,
+          );
+          await writeFile(a, original);
+          await unlink(join(path, 'capture-02-dual', retained));
+          await assert.rejects(
+            convertDiagnostic(plan, 'pair-tampered-relay-' + id),
+            /DUAL_COPY_RECORD_INVALID/,
+          );
+        }
+      },
+    );
+  }
+}
+
+test(
+  'the feeder retains both mismatched whole copies and all helper candidates without sending a turn',
+  { timeout: 30000 },
+  async (t) => {
+    const approvalPath = await proposedApproval(t, true);
+    const { path, child, send, expectLine, expectExit } = await start(
+      t,
+      'whole-pair-mismatch',
+      undefined,
+      approvalPath,
+    );
+    const helper = join(path, 'synthetic-helper');
+    await mkdir(helper);
+    const wholePath = join(helper, 'whole.clipboard.reply');
+    const secondWholePath = join(helper, 'whole-second.clipboard.reply');
+    const outDir = join(helper, 'capture');
+    const primary = Buffer.from('{"kind":"final-review"}');
+    const secondary = Buffer.concat([primary, Buffer.from(' ')]);
+    await writeFile(wholePath, primary);
+    await writeFile(secondWholePath, secondary);
+    await writeFile(join(helper, 'whole-second-02.clipboard.reply'), primary);
+    await captureDualCopy({ approvalPath, wholePath, secondWholePath, outDir });
+    send(outDir);
+    await expectLine(/^CAPTURE_FAILURE 01 DUAL_COPY_FAILURE /);
+    child.stdin.write('stop\n');
+    await expectExit(1);
+    const staged = join(path, 'capture-01-dual');
+    assert.equal(
+      (await verifyDualCopyCapture(staged)).record.status,
+      'capture-failure',
+    );
+    assert.deepEqual(await readFile(join(staged, 'whole.reply')), primary);
+    assert.deepEqual(
+      await readFile(join(staged, 'second-whole.reply')),
+      secondary,
+    );
+    assert.deepEqual(
+      await readFile(
+        join(path, 'capture-01-helper', 'whole-second-02.clipboard.reply'),
+      ),
+      primary,
+    );
+    assert.equal(
+      (await readJson(join(path, 'relay', 'summary.json'))).counts.turns,
+      0,
+    );
+  },
+);
