@@ -167,9 +167,17 @@ decisive LLaVA-Med procedure at search rank two and the Ding definition/equation
 for unchanged literal clause queries. Earlier column interleaving came from a private layout-text
 fixture, not that production extraction. Do not infer what the original native model read.
 
-The next frozen exposed diagnostic supplies the same complete literal manuscript and selected
-primary windows to a short-prompt generic reviewer and, only if headroom remains, a candidate
-with one same-answer reconciliation instruction. It adds no required model turn, search or
-HTTP. It deliberately removes natural source selection and is a Codex subscription component
-probe, not native-product validation. If ordinary fixes both errors with that delivered text,
-stop the added-guidance line. Any development benefit needs separate fresh paper families.
+The subsequent frozen exposed diagnostic supplied complete literal TeX/BibTeX and selected
+primary windows to two isolated generic GPT-6.2 Sol/xhigh CLI requests. Both proposed the semantic
+repair, and two independent model judges agreed on six grounded target proposals and zero false
+corrections on six scoped controls. These were proposed edits, not returned revised manuscripts.
+The predeclared no-headroom gate stopped both candidate-guidance slots without attempting them.
+
+The diagnostic used zero additional source HTTP requests and no project-paid model API. The CLI
+reported 109,547 input and 15,004 output tokens, with reasoning included in output and no cached
+input. It deliberately removed natural source selection; model surface and supplied context also
+differed from the native study. It neither isolates the cause of recovery nor demonstrates an RAi
+quality or efficiency advantage. First bytes, runtime, first judgments and the stop decision remain
+preserved privately. The [literature audit](citation-review-literature-weakspot-audit.md) records why
+the next development priority is usable selected-source delivery rather than another required
+critique pass. Any benefit still needs separate fresh paper families.
