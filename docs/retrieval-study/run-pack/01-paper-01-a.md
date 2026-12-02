@@ -23,7 +23,7 @@ Paste the frozen `instructions-A.txt` once. Attach `combined-draft.txt`, `paragr
 
 ## Capture each visible reply
 
-**Proposed bare-JSON option, pending team agreement.** Strict framing is the default. An agreed approval can set `allowIdenticalBareJson: true` for identical unfenced whole and code copies that the relay parser accepts. Unfenced parse failures remain invalid responses.
+**Recommended for team agreement.** Request one `json`-labeled fenced block per response and keep strict framing. Leave `allowIdenticalBareJson` off. Use the message-level Copy control outside the code box at `WAIT WHOLE` and record which control you used.
 
 In the capture terminal, use one command and a new directory per reply under an existing parent.
 
@@ -31,9 +31,9 @@ In the capture terminal, use one command and a new directory per reply under an 
 & ./evals/retrieval-study/capture-reply.ps1 -OutputDirectory "NEW_RESPONSE_DIRECTORY" -ApprovalPath "FROZEN_APPROVAL.json"
 ```
 
-Wait for `WAIT CODE`, click the code-block Copy, then wait for `WAIT WHOLE` and click whole-message Copy on the same reply. For a reply without a block, start the command with `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` and use only whole-message Copy. The helper clears the clipboard before each wait and allows up to ten minutes for a copy. A printed capture directory remains evidence even when the comparator reports failure.
+Wait for `WAIT CODE`, click the code-block Copy, then wait for `WAIT WHOLE` and click whole-message Copy on the same reply. For a reply without a block, start the command with `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` and use whole-message Copy on the same reply at both `WAIT WHOLE` and `WAIT WHOLE-SECOND`. The phrase must appear in both copies. The helper clears the clipboard before each wait and allows up to ten minutes for a copy. A printed capture directory remains evidence even when the comparator reports failure.
 
-**Proposed, needs team approval.** Before submission, re-copying the same visible first reply is allowed. It never means regenerating the reply. At `CURRENT`, type `code` (when applicable) or `whole` to replace a wrong copy. Keep all saved candidates. Type `submit` to compare or `abort` to stop. Enter alone leaves the selection open. If no directory is printed, retain the partial files, record a capture failure and stop.
+**Proposed, needs team approval.** Before submission, re-copying the same visible first reply is allowed. It never means regenerating the reply. At `CURRENT`, type `code` for the code block, `whole` for the first whole copy, or `second` for the second whole copy in no-code mode. Keep all saved candidates. Type `submit` to compare or `abort` to stop. Enter alone leaves the selection open. If no directory is printed, retain the partial files, record a capture failure and stop.
 
 ## Rehearse capture
 
@@ -43,6 +43,8 @@ Use synthetic replies and disposable sessions. [Full capture rehearsal](../RUNBO
 2. **Wrong directory.** In the practice feeder, check for a retryable path error with no lock or turn use. Retype the printed directory.
 3. **Changed copy.** Compare deliberately different synthetic copies. Check for `COPY_MISMATCH` and verify that sending it locks the practice attempt without a turn.
 4. **Corrected copy.** In a fresh practice capture, replace the wrong copy from the same visible reply. Keep both candidates. Submit the selection and wait for `CAPTURE_DIRECTORY`.
+
+Practice a **matching pair**, a **mismatched pair** (copy a selection containing the expected phrase for the second copy), and **malformed JSON**. Use made-up data and keep both saved copies and the receipt. [Real-control rehearsal and earlier dry-run failures](../RUNBOOK.md#rehearse-two-whole-message-copies)
 
 ## Operator log
 

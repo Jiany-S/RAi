@@ -28,8 +28,8 @@ Do not claim venue-style certification or researcher acceptance. No remote editi
 is available. Use at most ten visible model responses and sixty dispatched local MCP calls,
 where tools exist, within sixty minutes including operator overhead. Stop honestly at a limit.
 
-Use exactly one fenced JSON object per response, without prose outside it. Preserve backslashes,
-Unicode and quotation text literally. No response repair or regeneration will replace your first
+Return exactly one fenced code block labeled `json` containing one JSON object per response.
+Do not add prose or another block outside it. Preserve backslashes, Unicode and quotation text literally. No response repair or regeneration will replace your first
 answer. The tool interface and final-review form are supplied separately.
 
 For the final response use this common form:

@@ -43,7 +43,7 @@ Use `mcp-rai` for C. Paste the frozen instructions once and deliver the exact sa
 
 ## Proposed capture for every reply
 
-**Proposed bare-JSON option, pending team agreement.** Strict outer framing remains the default. Use `allowIdenticalBareJson: true` only in the agreed capture approval. It allows two byte-identical unfenced copies when the relay parser succeeds. An unfenced parse failure is still an invalid response. Use the same approval for every arm and the freeze.
+**Recommended for team agreement.** Use strict outer framing and leave `allowIdenticalBareJson` off. Follow the [common prompt wording](REHEARSAL-AND-FREEZE.md#recommended-common-reply-format). At `WAIT WHOLE` use the message-level Copy control outside the code box and record which control you used.
 
 Count the visible reply once. Start the helper in the capture terminal with a new output directory under an existing parent. Use the same approval path as the feeder and freeze.
 
@@ -52,12 +52,12 @@ Count the visible reply once. Start the helper in the capture terminal with a ne
 ```
 
 1. Wait for `WAIT CODE`, then use the code-block Copy control. Wait for the code byte count and `WAIT WHOLE`, then use whole-message Copy on the same reply. The helper clears the clipboard before each wait, allows up to ten minutes for a copy, and saves its original bytes.
-2. If the visible reply has no code block, add `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` when starting the helper and use only whole-message Copy. Choose a distinctive phrase from that reply. Both single-line and multiline no-code copies must contain it. If the helper rejects a copy, use the intended control again while it waits. After a timeout, keep any partial files and record the failure. The helper checks content and order. Confirm the turn visually.
-3. **Proposed, needs team approval.** Before submission, re-copying the same visible first reply is allowed. It never means regenerating the reply. At `CURRENT`, type `code` (when applicable) or `whole` to replace a wrong copy. Every candidate remains on disk. Type `submit` to compare the selected copies, or `abort` to stop. Enter alone leaves the selection open. The comparator records any mismatch.
+2. If the visible reply has no code block, add `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` when starting the helper. Choose a distinctive phrase from that reply. Use whole-message Copy at `WAIT WHOLE`, then use it again on the same reply after `WAIT WHOLE-SECOND` prints. Each copy must contain the phrase whether it is one line or many. If the helper rejects a copy, use the intended control again while it waits. After a timeout, keep any partial files and record the failure. The helper checks content and order. Confirm the turn visually.
+3. **Proposed, needs team approval.** Before submission, re-copying the same visible first reply is allowed. It never means regenerating the reply. At `CURRENT`, type `code` for the code block, `whole` for the first whole copy, or `second` for the second whole copy in no-code mode. Every candidate remains on disk. Type `submit` to compare the selected copies, or `abort` to stop. Enter alone leaves the selection open. The comparator records any mismatch.
 4. For B/C, type `send `, paste the quoted path printed after `CAPTURE_DIRECTORY`, and press Enter. Paste the directory path only. For A, enter that directory as `captureDirectory` in the operator plan.
 5. If the helper reports a comparison failure with a printed capture directory, preserve and submit that directory. If it prints no capture directory, keep the raw files, record the capture failure and stop. Never edit reply bytes.
 
-The feeder verifies the record and both hashes. It archives the helper directory, including earlier candidates and partial files, separately from the verified selection. A match sends the code copy. A format failure retains the whole copy, uses one turn and dispatches zero calls. A capture failure locks the attempt without a relay turn. After a lock type `stop`. Otherwise wait for `VERIFIED`. Deliver only the exact saved `tool-results` or static `relay-error` frame for the next response when within budget. Final and closure frames stay local.
+The feeder verifies the record and both hashes. It archives the helper directory, including earlier candidates and partial files, separately from the verified selection. A matching code-block pair sends the code copy. A matching pair of whole-message copies sends the first whole copy. A format failure retains the whole copy, uses one turn and dispatches zero calls. A capture failure locks the attempt without a relay turn. After a lock type `stop`. Otherwise wait for `VERIFIED`. Deliver only the exact saved `tool-results` or static `relay-error` frame for the next response when within budget. Final and closure frames stay local.
 
 Keep both first exports, records and logs. B/C conversion uses `operatorSession` and `relayRun`. Record known final intent and pin the retained files and records in the conversion freeze. The proposed scoring rule uses the first identifiable final. [Scoring rules](SCORING.md)
 
@@ -69,3 +69,37 @@ Use synthetic replies and disposable session IDs. The offline tests use injected
 2. **Wrong directory.** Once `CAPTURE_DIRECTORY` prints, try a mistyped path or a file path in the B/C feeder. Check for `CAPTURE_PATH_ERROR`. The attempt stays open and no turn is used. Retype `send` with the printed directory.
 3. **Changed copy.** In a disposable rehearsal, use a correctly fenced synthetic whole copy with content that differs from the synthetic code copy. Submit it and check for `COPY_MISMATCH` in the capture record. Sending that directory locks the practice attempt without a relay turn. Keep the files and type `stop`.
 4. **Corrected copy.** Use a fresh directory and a fresh practice session if the previous one locked. At `CURRENT`, select `whole` or `code` and copy again from the same visible first reply. Confirm that the older candidate remains saved. Type `submit` and check the comparison before using the printed directory. For B/C, wait for `VERIFIED`. For A, retain the directory in the operator plan. **Re-copying remains proposed and requires team approval.**
+
+## Rehearse two whole-message copies
+
+**Diagnostic rehearsal.** Use synthetic replies, disposable practice sessions and strict framing. Start the capture helper with `-NoCodeBlock -ExpectedText "whole-pair rehearsal"` and a fresh output directory for each case. If the visible reply differs from the supplied practice text or has a code box, keep that result and record the setup failure.
+
+For the first two cases, request this made-up reply as one bare line.
+
+```json
+{
+  "kind": "final-review",
+  "coverage": {
+    "basis": "self-reported",
+    "reportedAssessed": 0,
+    "reportedTotal": 0,
+    "assessedParagraphIds": [],
+    "deferredParagraphIds": [],
+    "limitations": []
+  },
+  "checks": [],
+  "limitations": ["whole-pair rehearsal"]
+}
+```
+
+1. **Matching pair.** At `WAIT WHOLE` use the message's Copy control. At `WAIT WHOLE-SECOND` use the same control on the same visible reply, then type `submit`. Expect both files and a `format-failure / INVALID_FENCE` record. The compact synthetic JSON can parse independently. Strict capture still counts the unfenced reply as invalid in all arms.
+2. **Mismatched pair.** Use whole-message Copy the first time. At `WAIT WHOLE-SECOND` select a proper substring of the same visible reply containing `whole-pair rehearsal`, then use the interface or system Copy action for that selection. Submit the two candidates. Expect `COPY_MISMATCH` and both files. B/C should lock without dispatching a turn. A should record a capture failure.
+3. **Malformed JSON.** In a fresh practice session, request the line below verbatim as a bare reply. Use whole-message Copy twice, then submit. Expect matching files and a `format-failure` record with parser outcome `INVALID_RESPONSE_JSON`. B/C should retain the original bytes, use one turn and dispatch no tools. A should retain an invalid response.
+
+```text
+{"kind":"final-review","limitations":["whole-pair rehearsal"],}
+```
+
+Keep byte counts, hashes, outcomes, and session IDs for each case. Equal exports show agreement between the copies. Check the first export against the expected synthetic payload to detect a transformation common to both copies.
+
+The [earlier Arm B dry-run record](../../results/dryrun2/RECORD.md) is a local ignored artifact. An old clipboard watcher prevented delivery twice. The first attempt timed out and the second was abandoned. A third attempt sent no reply and locked with `DUAL_COPY_RECORD_INVALID` after a missing directory was entered. In the fourth, strict capture counted two replies as `INVALID_RESPONSE_JSON` after receiving byte-identical exports without fence markers. It dispatched no tools in response to those replies and timed out. The saved exports do not establish the visible format or which controls were used. The operator later confirmed that `pair1c` used code-box Copy twice. See the [three confirmed whole-message cases](DUAL-COPY-CAPTURE-PROTOTYPE.md#confirmed-whole-message-copy-evidence) for the current evidence.

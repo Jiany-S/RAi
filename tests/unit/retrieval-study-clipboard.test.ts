@@ -449,3 +449,28 @@ shellTest(
     await assert.rejects(stat(join(output, 'capture')), { code: 'ENOENT' });
   },
 );
+
+test('all attempt sheets link the three manual whole-copy cases and the guide preserves the dry-run failures', async () => {
+  const docs = new URL('../../docs/retrieval-study/', import.meta.url);
+  const guide = await readFile(new URL('RUNBOOK.md', docs), 'utf8');
+  assert.match(guide, /results\/dryrun2\/RECORD\.md/u);
+  assert.match(guide, /DUAL_COPY_RECORD_INVALID/u);
+  assert.match(guide, /INVALID_RESPONSE_JSON/u);
+  const titles = ['Matching pair', 'Mismatched pair', 'Malformed JSON'];
+  for (const title of titles)
+    assert.ok(guide.includes('**' + title + '.**'), title);
+  const directory = new URL('run-pack/', docs);
+  const sheets = (await readdir(directory)).filter((name) =>
+    /^\d{2}-.*\.md$/u.test(name),
+  );
+  assert.equal(sheets.length, 9);
+  for (const sheet of sheets) {
+    const text = await readFile(new URL(sheet, directory), 'utf8');
+    assert.match(text, /#rehearse-two-whole-message-copies/u, sheet);
+    for (const title of titles)
+      assert.ok(
+        text.toLowerCase().includes(title.toLowerCase()),
+        sheet + ': ' + title,
+      );
+  }
+});
