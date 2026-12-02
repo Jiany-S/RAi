@@ -1,15 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
-import { z } from 'zod';
 import {
   KIND_MAPPING,
   spanOverlap,
   SPAN_OVERLAP_THRESHOLD,
   SPAN_CONTAINMENT_MIN_OVERLAP,
 } from '../benchmarks/citation-review/score.js';
-import {
-  CASES_VERSION,
-  labelSchema,
-} from '../benchmarks/citation-review/schema.js';
+import { rules, targetPlan } from './target-plan.js';
+import type { Family, Kind, Label, Slot, Track } from './target-plan.js';
 import { reconvertFrozen } from './convert.js';
 import type { convert } from './convert.js';
 import { decode } from './capture.js';
@@ -24,57 +21,6 @@ type Attempt = ObservationReport['attempts'][number];
 type Final = NonNullable<Attempt['firstFinal']>;
 type Valid = Extract<Final['observations'], { status: 'valid' }>;
 type Located = Extract<Valid['checks'][number], { status: 'located' }>;
-const rules = {
-  'unmarked-removal': 'gap',
-  'wrong-citation': 'support',
-  'unsupported-claim': 'support',
-  'inflated-claim': 'support',
-  'own-result': 'control',
-  'valid-synthesis': 'control',
-  'correctly-supported': 'control',
-} as const;
-type Kind = keyof typeof rules;
-type Track = (typeof rules)[Kind];
-const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u);
-const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
-const targetPlan = z.strictObject({
-  kind: z.literal('citation-review-proposed-target-plan@1'),
-  labelBasis: z.literal(CASES_VERSION),
-  families: z
-    .array(
-      z.strictObject({
-        id,
-        draftId: id,
-        revision: sha256,
-        draftSha256: sha256,
-        sourceSnapshotSha256: sha256,
-        split: z.enum(['development', 'validation', 'held-out']),
-        slots: z
-          .array(
-            z.discriminatedUnion('status', [
-              z.strictObject({
-                id,
-                status: z.literal('inapplicable'),
-                reason: z.string().min(1),
-              }),
-              z.strictObject({
-                id,
-                status: z.literal('applicable'),
-                label: labelSchema.refine((label) =>
-                  Object.hasOwn(rules, label.kind),
-                ),
-                citedPairIds: z.array(id).default([]),
-              }),
-            ]),
-          )
-          .min(1),
-      }),
-    )
-    .min(1),
-});
-type Family = z.infer<typeof targetPlan>['families'][number];
-type Slot = Extract<Family['slots'][number], { status: 'applicable' }>;
-type Label = Slot['label'];
 
 function unique(ids: string[], kind: string) {
   if (new Set(ids).size !== ids.length) throw new Error('DUPLICATE_' + kind);
@@ -761,6 +707,9 @@ export async function scoreFrozen(
   return {
     ...evaluate(reconverted, targets),
     mode: manifest.mode,
+    ...(manifest.recipe.scope === 'development-only'
+      ? { validation: 'NOT RUN' as const }
+      : {}),
     freezeSha256: sha256,
   };
 }

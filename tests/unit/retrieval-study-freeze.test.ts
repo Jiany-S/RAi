@@ -33,7 +33,7 @@ import type {
   Recipe,
   StudyEnvironment,
 } from '../../evals/retrieval-study/freeze-config.js';
-import { jsonHash } from '../../evals/retrieval-study/study-pins.js';
+import { jsonHash, pinLf } from '../../evals/retrieval-study/study-pins.js';
 import { targetStatusPath } from '../../evals/retrieval-study/check-packets.js';
 import { results } from '../../evals/retrieval-study/workspace.js';
 
@@ -56,6 +56,13 @@ const scoringInputs = {
   operatorPlan: 'operator-plan.json',
 };
 let targetPlan: unknown;
+let developmentRecipe: Recipe;
+let adjudication: {
+  kind: string;
+  familyId: string;
+  targetPlanSha256: string;
+  entries: unknown[];
+};
 let observations: ObservationReport;
 let approval: { catalog: string; actionSchema: string; record: string };
 const recipe: Recipe = {
@@ -74,6 +81,7 @@ const recipe: Recipe = {
     delivery: 'undecided',
     captureEvidence: 'capture.txt',
     deliveryEvidence: 'delivery.txt',
+    uploadAuthorization: 'upload.txt',
   },
   scoring: { status: 'unagreed', agreement: 'agreement.txt' },
   scoringInputs,
@@ -153,7 +161,7 @@ beforeAll(async () => {
     tools: Array.from({ length: 13 }, (_, i) => ({ name: 'fixture-' + i })),
   };
   const actionSchema = { type: 'object', title: 'fixture' };
-  for (const id of ['fixture-one', 'fixture-two', 'fixture-three']) {
+  for (const id of ['paper-01', 'fixture-two', 'fixture-three']) {
     const family = {
       id,
       draft: id + '/draft.json',
@@ -184,7 +192,7 @@ beforeAll(async () => {
           configuration: {
             previewTemplate: limits.template,
             hostConfirmedTemplate: true,
-            reviewLimits: { maxBatchParagraphs: 20 },
+            reviewLimits: { maxBatchParagraphs: 20, maxBatchBytes: 40_000 },
           },
           runtime: { modelCalls: 0 },
           bindings: {
@@ -208,6 +216,7 @@ beforeAll(async () => {
     targetStatusPath,
     JSON.stringify({
       schemaVersion: 'citation-review-retrieval-target-status@1',
+      selectionSha256: (await pinLf(root, selectionPath)).sha256,
       families: recipe.families.map((family) => ({
         familyId: family.id,
         files: [family.draft, family.inventory, family.snapshot].map(pin),
@@ -218,6 +227,7 @@ beforeAll(async () => {
   for (const file of [
     'capture.txt',
     'delivery.txt',
+    'upload.txt',
     'agreement.txt',
     'reply.txt',
   ])
@@ -262,6 +272,112 @@ beforeAll(async () => {
     })),
   });
   await create(scoringInputs.operatorPlan, operatorPlan);
+  const developmentTargets = JSON.stringify({
+    ...(targetPlan as object),
+    families: [
+      {
+        id: 'paper-01',
+        draftId: 'paper-01',
+        revision: inventory.revision,
+        draftSha256: draftHash,
+        sourceSnapshotSha256: snapshotHash,
+        split: 'development',
+        slots: [
+          {
+            id: 'synthetic-control',
+            status: 'applicable',
+            label: {
+              kind: 'own-result',
+              file: 'main.tex',
+              start: 0,
+              end: claim.length,
+              claimText: claim,
+              annotator: 'fixture-1',
+              adjudication: 'agreed',
+              disagreementNotes: [],
+              acceptableAlternatives: [],
+            },
+          },
+          {
+            id: 'synthetic-gap',
+            status: 'applicable',
+            label: {
+              kind: 'unmarked-removal',
+              file: 'main.tex',
+              start: 0,
+              end: claim.length,
+              claimText: claim,
+              annotator: 'fixture-1',
+              adjudication: 'adjudicated',
+              disagreementNotes: ['Fixture disagreement.'],
+              expectedSource: { kind: 'doi', doi: '10.1234/synthetic' },
+              acceptableAlternatives: [],
+              removedCitation: { key: 'fixture', text: '\\cite{fixture}' },
+            },
+          },
+        ],
+      },
+    ],
+  });
+  adjudication = {
+    kind: 'citation-review-adjudication@1',
+    familyId: 'paper-01',
+    targetPlanSha256: receipt(Buffer.from(developmentTargets)).sha256,
+    entries: ['synthetic-gap', 'synthetic-control'].map((slotId) => ({
+      slotId,
+      ruling: 'Fixture ruling.',
+      annotations: ['fixture-1', 'fixture-2'].map((annotatorId) => ({
+        annotatorId,
+        position: 'Fixture assessment.',
+        inspected: [
+          {
+            artifact: 'fixture material',
+            scope: 'fixture span',
+            limitations: [],
+          },
+        ],
+      })),
+      disputes: [
+        { issue: 'Fixture disagreement.', disposition: 'Fixture resolution.' },
+      ],
+    })),
+  };
+  await create('development-targets.json', developmentTargets);
+  await create('adjudication.json', JSON.stringify(adjudication));
+  const operator = JSON.parse(operatorPlan) as {
+    drafts: unknown[];
+    attempts: unknown[];
+  };
+  await create(
+    'development-operator.json',
+    JSON.stringify({
+      ...operator,
+      drafts: operator.drafts.slice(0, 1),
+      attempts: operator.attempts.slice(0, 3),
+    }),
+  );
+  await create(
+    'development-pairs.json',
+    JSON.stringify({
+      kind: 'citation-review-cited-pair-inventory@1',
+      families: [{ id: 'paper-01', pairs: [] }],
+    }),
+  );
+  developmentRecipe = {
+    ...recipe,
+    scope: 'development-only',
+    families: recipe.families.slice(0, 1),
+    attempts: recipe.attempts.slice(0, 3),
+    toolFrames: recipe.toolFrames.filter(
+      ({ familyId }) => familyId === 'paper-01',
+    ),
+    scoringInputs: {
+      targets: 'development-targets.json',
+      citedPairs: 'development-pairs.json',
+      operatorPlan: 'development-operator.json',
+      adjudication: 'adjudication.json',
+    },
+  };
   approval = {
     catalog: jsonHash(catalog),
     actionSchema: jsonHash(actionSchema),
@@ -307,6 +423,7 @@ beforeAll(async () => {
   );
   recipe.replies.push('attempt-1.reply');
   recipe.toolApproval = approval;
+  developmentRecipe.toolApproval = approval;
   const manifest = await buildFreeze(recipe, frozen, root, environment);
   const converted = await convertDiagnostic(
     join(root, scoringInputs.operatorPlan),
@@ -373,9 +490,9 @@ for (const [description, path] of [
   ['protocol', protocolPaths.protocol],
   ['amendment', protocolPaths.amendments],
   ['selection provenance', selectionPath],
-  ['draft packet', 'fixture-one/draft.json'],
-  ['inventory packet', 'fixture-one/paragraph-inventory.json'],
-  ['snapshot packet', 'fixture-one/source-snapshot.json'],
+  ['draft packet', 'paper-01/draft.json'],
+  ['inventory packet', 'paper-01/paragraph-inventory.json'],
+  ['snapshot packet', 'paper-01/source-snapshot.json'],
   ['retained reply', 'reply.txt'],
   ['converter', 'evals/retrieval-study/convert.ts'],
   ['scorer', 'evals/retrieval-study/score.ts'],
@@ -383,6 +500,7 @@ for (const [description, path] of [
   ['relay implementation', 'src/core.ts'],
   ['capture receipt', 'capture.txt'],
   ['delivery receipt', 'delivery.txt'],
+  ['upload authorization receipt', 'upload.txt'],
   ['scoring agreement', 'agreement.txt'],
   ['tool approval record', 'approval.json'],
   ['delivered instruction assembly', 'freeze/instructions-C.txt'],
@@ -401,7 +519,7 @@ for (const [description, from, to] of [
   ['action schema', '"title":"fixture"', '"title":"fixturX"'],
 ] as const) {
   test('verifier rejects one-byte ' + description + ' drift', async () => {
-    await change('fixture-one/B-bootstrap.json', (bytes) =>
+    await change('paper-01/B-bootstrap.json', (bytes) =>
       Buffer.from(bytes.toString().replace(from, to)),
     );
   });
@@ -525,7 +643,7 @@ test('capture provenance regression rejects deletion of a retained reply check',
 test('binding regression 3 accepts approved equal tool hashes different from the candidates', async () => {
   await create('absent/evaluator.json', 'Synthetic packet.\r\n');
   const measured = {
-    ...recipe,
+    ...developmentRecipe,
     mode: 'measured',
     settings: {
       model: 'visible-label',
@@ -541,7 +659,70 @@ test('binding regression 3 accepts approved equal tool hashes different from the
   };
   try {
     const result = await materialize(measured, root, environment);
-    assert.equal(result.manifest.armAAttachments?.length, 3);
+    const statusPath = join(root, targetStatusPath);
+    const original = await readFile(statusPath);
+    const status = JSON.parse(original.toString()) as {
+      selectionSha256: string;
+    };
+    // The metadata declares the canonical LF selection digest.
+    const selection = join(root, selectionPath);
+    const selectionBytes = await readFile(selection);
+    await writeFile(selection, selectionBytes.toString() + '\n');
+    status.selectionSha256 = (await pinLf(root, selectionPath)).sha256;
+    await writeFile(statusPath, JSON.stringify(status));
+    await writeFile(selection, selectionBytes.toString() + '\r\n');
+    await materialize(measured, root, environment);
+    status.selectionSha256 = '0'.repeat(64);
+    await writeFile(statusPath, JSON.stringify(status));
+    try {
+      await assert.rejects(
+        materialize(measured, root, environment),
+        /MEASURED_SELECTION_PIN_MISMATCH/,
+      );
+    } finally {
+      await writeFile(statusPath, original);
+      await writeFile(selection, selectionBytes);
+    }
+    assert.equal(result.manifest.armAAttachments?.length, 1);
+    assert.equal(result.manifest.recipe.attempts.length, 3);
+    const adjudicationPath = join(root, 'adjudication.json');
+    const adjudicationBytes = await readFile(adjudicationPath);
+    assert.deepEqual(result.manifest.scoringInputs.adjudication, {
+      path: 'adjudication.json',
+      ...receipt(adjudicationBytes),
+    });
+    for (const [changes, code] of [
+      [
+        { entries: adjudication.entries.slice(0, 1) },
+        /MEASURED_ADJUDICATION_COVERAGE/,
+      ],
+      [
+        { entries: [adjudication.entries[0], adjudication.entries[0]] },
+        /MEASURED_ADJUDICATION_COVERAGE/,
+      ],
+      [
+        { targetPlanSha256: '0'.repeat(64) },
+        /MEASURED_ADJUDICATION_TARGET_DRIFT/,
+      ],
+    ] as const) {
+      await writeFile(
+        adjudicationPath,
+        JSON.stringify({ ...adjudication, ...changes }),
+      );
+      try {
+        await assert.rejects(materialize(measured, root, environment), code);
+      } finally {
+        await writeFile(adjudicationPath, adjudicationBytes);
+      }
+    }
+    await assert.rejects(
+      materialize(
+        { ...measured, attempts: recipe.attempts },
+        root,
+        environment,
+      ),
+      /INVALID_ATTEMPT_ORDER/,
+    );
     for (const bundle of result.manifest.armAAttachments!) {
       assert.equal(bundle.files.length, 3);
       assert.match(bundle.manifest.path, /\/arm-a\/manifest\.json$/u);
@@ -574,7 +755,7 @@ test('binding regression 3 accepts approved equal tool hashes different from the
       materialize(withoutApproval, root, environment),
       /MEASURED_TOOL_APPROVAL_REQUIRED_OR_MISMATCHED/,
     );
-    const changed = join(root, recipe.toolFrames[0]!.path);
+    const changed = join(root, developmentRecipe.toolFrames[0]!.path);
     const before = await readFile(changed);
     const frame = JSON.parse(before.toString()) as {
       catalog: { tools: { name: string }[] };
@@ -633,7 +814,7 @@ test('LF-equivalent code and instructions still verify', async () => {
 
 test('measured refuses dirty tree, undecided routes, unagreed scoring, and missing packets', async () => {
   const measured = {
-    ...recipe,
+    ...developmentRecipe,
     mode: 'measured',
     settings: {
       model: 'visible-label',
@@ -662,16 +843,21 @@ test('measured refuses dirty tree, undecided routes, unagreed scoring, and missi
     materialize({ ...measured, routes }, root, environment),
     /MEASURED_SCORING_UNAGREED/,
   );
+  const withScoring = {
+    ...measured,
+    routes,
+    scoring: { status: 'agreed', agreement: 'agreement.txt' },
+  };
   await assert.rejects(
     materialize(
-      {
-        ...measured,
-        routes,
-        scoring: { status: 'agreed', agreement: 'agreement.txt' },
-      },
+      { ...withScoring, routes: { ...routes, uploadAuthorization: undefined } },
       root,
       environment,
     ),
+    /MEASURED_UPLOAD_AUTHORIZATION_REQUIRED/,
+  );
+  await assert.rejects(
+    materialize(withScoring, root, environment),
     /MEASURED_PACKETS_MISSING_OR_MISMATCHED/,
   );
 });
@@ -679,7 +865,7 @@ test('measured refuses dirty tree, undecided routes, unagreed scoring, and missi
 test('measured dual-copy freeze requires and pins a separate approval naming the exact route', async () => {
   const route = 'whole-message-code-copy-exact';
   const measured = {
-    ...recipe,
+    ...developmentRecipe,
     mode: 'measured',
     settings: {
       model: 'visible-label',
@@ -760,25 +946,13 @@ test('measured dual-copy freeze requires and pins a separate approval naming the
       allowIdenticalBareJson: true,
     });
     await writeFile(join(root, path), bytes);
-    const directory = join(root, 'synthetic-capture-freeze');
-    const manifest = await buildFreeze(
-      withApproval,
-      directory,
-      root,
-      environment,
-    );
-    assert.deepEqual(
-      manifest.evidence.find((entry) => entry.path === path),
-      {
-        path,
-        ...receipt(Buffer.from(bytes)),
-        allowIdenticalBareJson: true,
-      },
-    );
-    await verifyFreeze(directory, root, environment);
-    await writeFile(join(root, path), bytes + '\n');
     await assert.rejects(
-      verifyFreeze(directory, root, environment),
+      materialize(withApproval, root, environment),
+      /MEASURED_BARE_JSON_NOT_ALLOWED/,
+    );
+    await writeFile(join(root, path), strict + '\n');
+    await assert.rejects(
+      verifyFreeze(strictDirectory, root, environment),
       /FROZEN_INPUT_DRIFT/,
     );
   } finally {

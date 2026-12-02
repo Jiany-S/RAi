@@ -23,6 +23,11 @@ export function tables(report: ScoreReport) {
     report.mode === 'diagnostic'
       ? '**Diagnostic only. No verified freeze.**'
       : '**Freeze:** `' + report.freezeSha256 + '` (' + report.mode + ').',
+    ...('validation' in report
+      ? [
+          '**Development only.** Three arms on one paper. Validation **NOT RUN**.',
+        ]
+      : []),
     '**Proposed rules.** Each family is shown separately. The first identifiable final is primary. Later relay-accepted views are diagnostic.',
     'Semantic claim support is pending a separate judgment linking the passage to the claim.',
     'Primary control alarms require coherent, fully bound adverse assessments. The broader adverse-signal rate also includes matched partial keys and contradictory dispositions. Identity and finding alarms are separate.',

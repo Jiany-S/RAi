@@ -138,17 +138,30 @@ function buildAttachments(inputs: Awaited<ReturnType<typeof readInputs>>) {
   return { manifest, payload };
 }
 
+export async function readReviewerInputs(reviewerDirectory: string) {
+  const directory = await realpath(reviewerDirectory);
+  return readInputs({
+    draft: join(directory, inputFiles.draft),
+    inventory: join(directory, inputFiles.inventory),
+    snapshot: join(directory, inputFiles.snapshot),
+  });
+}
+
 export async function writeArmAAttachments(
   reviewerDirectory: string,
   out: string,
 ) {
-  const directory = await realpath(reviewerDirectory);
-  const paths = {
-    draft: join(directory, inputFiles.draft),
-    inventory: join(directory, inputFiles.inventory),
-    snapshot: join(directory, inputFiles.snapshot),
-  };
-  const { manifest, payload } = buildAttachments(await readInputs(paths));
+  return writeArmAAttachmentsFromInputs(
+    await readReviewerInputs(reviewerDirectory),
+    out,
+  );
+}
+
+export async function writeArmAAttachmentsFromInputs(
+  inputs: Awaited<ReturnType<typeof readReviewerInputs>>,
+  out: string,
+) {
+  const { manifest, payload } = buildAttachments(inputs);
   await mkdir(out);
   for (const { path, bytes } of payload) {
     const destination = join(out, path);
