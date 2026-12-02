@@ -359,3 +359,14 @@ source grants, scope limitations and the existing coverage commit. Passing a sta
 snapshot as current is not prevented by a stateless helper. Structural admission
 does not validate semantic review or approve a patch. The helper is experimental
 and introduces no default catalog, network/model call or new source grant.
+
+## Researcher section source download
+
+The selected line range is interpreted only against reachable owned TeX bytes with original
+offsets. Batch and approval handles remain tied to the review and revision and evaluated
+against the owner and current snapshot. Out-of-scope text used as nearby context cannot acquire
+assessment credit. The new ZIP is an authenticated browser POST with origin and CSRF guards.
+Binary responses explicitly reauthenticate the browser subject and recheck the current owned
+draft before sending. The archive includes only changed source copies from accepted edits, with
+bounded UTF-8 entries and validation of relative paths, aliasing and Windows device names.
+Drafts, evidence and reports never grant model-side approval or write access to original files.

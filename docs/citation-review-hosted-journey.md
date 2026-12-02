@@ -4,6 +4,10 @@ Implementation profile: `owned-source-review@3`, under #150 and dependent on rel
 Local fixtures establish engineering behavior. Actual-account sign-in, native-file transfer,
 deployment and the first ChatGPT comparison must be recorded separately before claiming acceptance.
 
+The [researcher section development revision](citation-review-researcher-section.md) adds
+an explicit TeX line range and an authenticated ZIP of accepted source copies on a separate
+branch. The instructions below describe the original v3 journey.
+
 Staging checks on November 29: the host advertised 15 tools, accepted a labelled synthetic source
 ZIP through the authenticated portal and reused its exact duplicate. A fresh ChatGPT conversation
 listed/retrieved that same owned project. A real SDK connected over HTTPS and listed all 15 tools.

@@ -1,5 +1,15 @@
 # Application Failure Matrix
 
+## Researcher section and accepted source download (#150)
+
+| Failure                                                                | Required behavior                                                                                         | Evidence                                                          |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Scope has unknown file, cuts a paragraph, or exceeds bounds            | Refuse the selected run without silently widening. Count outside and unavailable parser units explicitly. | `owned-review-journey.test.ts`                                    |
+| Claim goes beyond inspected abstract, or operator rejects a source     | Leave the underlying concern unresolved and exclude it from accepted source copies.                       | `owned-review-journey.test.ts`                                    |
+| No accepted edits, foreign owner, or CSRF fails                        | Return a static error with no attachment bytes.                                                           | `owned-review-journey.test.ts`                                    |
+| Browser session is revoked or draft is replaced during source download | Block ZIP output. Byte-identical restored TeX cannot resurrect stale decisions.                           | `owned-review-journey.test.ts`                                    |
+| Run stops after the first saved assessment                             | Keep selected-scope partial coverage in the journal, require a new active run after restart.              | `owned-review-journey.test.ts`, `owned-review-checkpoint.test.ts` |
+
 ## Experimental compact coverage transport (#145)
 
 These are local evaluation admission checks; hosted authorization and semantic

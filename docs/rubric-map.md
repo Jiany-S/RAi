@@ -1,5 +1,13 @@
 # Rubric map
 
+The [researcher section slice](citation-review-researcher-section.md) demonstrates one bounded
+section in the authenticated fixture. Its real ZIP endpoint returns only accepted changed TeX
+and BibTeX copies. The trace covers an existential citation, a preserved original-work control,
+a material unresolved clause, a rejected suggestion, partial saved guidance and stale/foreign
+denials. The distinct [native pilot kit](researcher-section-pilot/README.md) contains preregistered
+task criteria and blank human outcome fields. Local fixture actions do not establish native,
+scientific or author acceptance.
+
 The [paragraph experiment](citation-review-paragraph-workflow.md) reduces scripted SDK bookkeeping
 (8 to 4 calls; 2 to 1 actual reads) with identical proposals and structural decisions. Tests cover
 atomicity, actual evidence reuse, safe schema recovery, final byte budgets, literal formatting,

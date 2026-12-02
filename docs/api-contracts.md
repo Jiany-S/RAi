@@ -36,6 +36,26 @@ claim's sources independently. Evidence pages replace exact duplicated abstract/
 explicit references to `inspectedText`; internal evidence and saved exports retain the original.
 MCP retains the standard JSON transport; malformed/non-JSON requests are not promoted to discovery.
 
+### Researcher section development revision
+
+`researcher-section@1` keeps the 15-tool `owned-source-review@3` names. Open optionally accepts
+`selection: {file, startLine, endLine}`, an inclusive 1-based range of at most 200 lines in one
+reachable TeX file for the owned snapshot. Selections that contain no parsed paragraph or split
+one return `REVIEW_SELECTION_INVALID`. The draft revision still hashes the entire original
+source map. Batches retain original paragraph IDs, bytes/offsets and nearby context without
+assessing out-of-scope paragraphs. `selectedCoverage` includes the total parsed project
+paragraphs, count outside scope, and unavailable selected paragraphs. Pending selected
+paragraphs remain in `coverage.remaining`. Current downloads and `@2` journal reports retain
+the selection within the report. Existing unscoped calls keep project-wide coverage.
+
+Browser POST `/api/citation-projects/:projectId/reviews/source-download` takes the strict
+`{reviewId, revision}` body, an authenticated browser session and CSRF. It returns a private
+`application/zip` attachment of changed accepted `.tex`/`.bib` copies, using the same edit
+composer as the JSON artifact. It rechecks session and current snapshot before sending the ZIP.
+No accepted changes gives `REVIEW_NO_ACCEPTED_EDITS`. Path or archive bounds failures give
+`REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE`; the JSON remains available while the active run exists.
+See [the development runbook](citation-review-researcher-section.md) for the exact catalog.
+
 ## Release entry points
 
 Default dev/start and the Docker runtime target the managed-identity citation-project host.
