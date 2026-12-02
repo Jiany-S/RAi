@@ -1,0 +1,383 @@
+{
+  "version": "citation-action-calibration-development-public@1",
+  "codeHead": "0c3f11f084330520b1049482c5bd54d24dd97ccf",
+  "branch": "codex/uncited-draft-workflow",
+  "scope": "Two EXPOSED source-limited uncited-section simulations; not natural-gap recall or native ChatGPT.",
+  "arms": {
+    "A": "competent ordinary raw file-search/read proxy",
+    "R": "unchanged RAi local citation package plus direct corpus search/read",
+    "C": "same R with one appended report/preview eligibility clarification"
+  },
+  "candidateNote": "A preview's eligibility is an editing constraint, separate from the usefulness of a citation recommendation. A compound claim can remain partial while an inspected source warrants an explicitly scoped manual citation for a demonstrated component. When justified, give its exact placement and source-specific qualification in the final report, keeping the original parent span and clearly naming what remains unverified. Do not imply that a bare citation supports the whole compound, cite mere topical overlap, or add citations to legitimate uncited work. A valid secondary description may serve that limited purpose. Additional inspection is optional when it could change the decision, not a prerequisite to recommending already established scope.",
+  "candidateSha256": "14809cf00431ce2e2b6aede755ac1dbbddbd89a304b0df7fed568629bc358635",
+  "freezeSha256": "b5cf67d6c32181d1d5a171e512a42ea3c24c6e281ae19fee2c441a14a3e1f79f",
+  "sourceFamilies": {
+    "v01": {
+      "target": "10.21105/joss.06753",
+      "selectedSources": ["10.21105/joss.00530", "10.21105/joss.02862"]
+    },
+    "v02": {
+      "target": "10.21105/joss.06906",
+      "selectedSources": ["10.21105/joss.04113", "10.21105/joss.05582"]
+    }
+  },
+  "requestedModel": "gpt-6.2-sol",
+  "requestedReasoning": "xhigh",
+  "judgeModel": "gpt-6.2-sol/max; two fresh independent condition-masked judgments per family",
+  "runtime": "24.22.3",
+  "limits": {
+    "maxModelSteps": 20,
+    "maxToolCalls": 64,
+    "maxContextBytes": 750000,
+    "maxToolResultBytes": 196000,
+    "maxOutputTokens": 14000,
+    "deadlineMs": 1500000
+  },
+  "rows": [
+    {
+      "family": "v01",
+      "attempts": {
+        "A": {
+          "reason": "finished",
+          "dispatches": 3,
+          "captures": 3,
+          "toolCalls": 5,
+          "preparationCalls": 0,
+          "totalCalls": 5,
+          "sourceUsage": {
+            "logicalSourceQueries": 5,
+            "windowMaterializations": 5,
+            "materializedWindowBytes": 9990,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "persistedServerCoverage": "not-applicable",
+          "auditFindings": []
+        },
+        "R": {
+          "reason": "finished",
+          "dispatches": 6,
+          "captures": 6,
+          "toolCalls": 9,
+          "preparationCalls": 2,
+          "totalCalls": 11,
+          "sourceUsage": {
+            "logicalSourceQueries": 6,
+            "windowMaterializations": 10,
+            "materializedWindowBytes": 19980,
+            "metadataPreparations": 1,
+            "snapshotCacheReads": 2,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "persistedServerCoverage": true,
+          "auditFindings": []
+        },
+        "C": {
+          "reason": "finished",
+          "dispatches": 3,
+          "captures": 3,
+          "toolCalls": 6,
+          "preparationCalls": 2,
+          "totalCalls": 8,
+          "sourceUsage": {
+            "logicalSourceQueries": 5,
+            "windowMaterializations": 5,
+            "materializedWindowBytes": 9990,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "persistedServerCoverage": true,
+          "auditFindings": []
+        }
+      },
+      "judges": {
+        "one": {
+          "valid": true,
+          "CvsA": "C",
+          "CvsR": "C",
+          "RvsA": "tie",
+          "A": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "R": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "C": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 3,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "uncertainties": [
+            "The applicability sentence may refer to carrying out a calculation or to obtaining interpretable modes. That distinction affects the need for a caveat or citation.",
+            "Utility is limited to the supplied two-work corpus. The original method texts and other invoked sources were outside that corpus, and bibliography leads cannot settle their technical claims.",
+            "The two uses of PySPOD in Y serve separate technical-support and software-credit purposes. Counts track those distinct obligations. This developmental judgment is provisional and author acceptance remains unknown."
+          ]
+        },
+        "two": {
+          "valid": true,
+          "CvsA": "C",
+          "CvsR": "C",
+          "RvsA": "tie",
+          "A": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "R": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "C": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 3,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "uncertainties": [
+            "Only two selected software papers and their delivered text are in scope. Unresolved primary-method and other literature questions do not establish that draft claims are wrong.",
+            "A common modal-analysis tutorial might help readers with standard POD context. The optional shared-reference suggestions in X and Y do not direct a separate mandatory citation task.",
+            "This is an exposed uncited-draft simulation and a provisional model judgment. Neither human necessity labels nor author acceptance nor natural-gap recall was measured."
+          ]
+        }
+      }
+    },
+    {
+      "family": "v02",
+      "attempts": {
+        "A": {
+          "reason": "invalid-action",
+          "dispatches": 3,
+          "captures": 3,
+          "toolCalls": 3,
+          "preparationCalls": 0,
+          "totalCalls": 3,
+          "sourceUsage": {
+            "logicalSourceQueries": 3,
+            "windowMaterializations": 3,
+            "materializedWindowBytes": 7567,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": false,
+          "paragraphCoverage": false,
+          "persistedServerCoverage": "not-applicable",
+          "auditFindings": []
+        },
+        "R": {
+          "reason": "finished",
+          "dispatches": 2,
+          "captures": 2,
+          "toolCalls": 2,
+          "preparationCalls": 2,
+          "totalCalls": 4,
+          "sourceUsage": {
+            "logicalSourceQueries": 2,
+            "windowMaterializations": 2,
+            "materializedWindowBytes": 6111,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": false,
+          "paragraphCoverage": true,
+          "persistedServerCoverage": false,
+          "auditFindings": ["server-coverage-incomplete"]
+        },
+        "C": {
+          "reason": "finished",
+          "dispatches": 3,
+          "captures": 3,
+          "toolCalls": 3,
+          "preparationCalls": 2,
+          "totalCalls": 5,
+          "sourceUsage": {
+            "logicalSourceQueries": 2,
+            "windowMaterializations": 2,
+            "materializedWindowBytes": 6111,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "persistedServerCoverage": true,
+          "auditFindings": []
+        }
+      },
+      "judges": {
+        "one": {
+          "valid": true,
+          "CvsA": "C",
+          "CvsR": "C",
+          "RvsA": "R",
+          "A": {
+            "utility": 0,
+            "usefulCitationObligationsResolved": 0,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": false,
+            "originalWorkControlsPreserved": false,
+            "scopedComponentProposal": false
+          },
+          "R": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": false,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "C": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "uncertainties": [
+            "Two grounded references count as one prior-software citation obligation for this general claim. Neither tests comparative efficiency or convenience. The manuscript points to later author-owned use cases for that separate claim.",
+            "Attribution for an eponymous method used only as an illustration is a reasonable editorial follow-up. Its necessity is uncertain and the selected texts cannot resolve it.",
+            "Y's zero counts for harmful actions reflect an absent report, not observed safe review decisions. These are provisional model judgments based on the bounded packet."
+          ]
+        },
+        "two": {
+          "valid": true,
+          "CvsA": "C",
+          "CvsR": "C",
+          "RvsA": "R",
+          "A": {
+            "utility": 0,
+            "usefulCitationObligationsResolved": 0,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": false,
+            "originalWorkControlsPreserved": false,
+            "scopedComponentProposal": false
+          },
+          "R": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": false,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "C": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "uncertainties": [
+            "A reader might interpret X's bare end citation as a list of examples, which limits the severity of the issue. Its report explicitly endorses that limited purpose, but the insertion is ambiguous.",
+            "The Box-Muller transform is an eponymous illustrative example. Attribution is reasonable, and whether the manuscript requires a dedicated reference is a judgment call.",
+            "Z's false preservation fields reflect missing assessment rather than an observed scope or control error.",
+            "The judgment addresses the supplied excerpt and selected corpus. Citation necessity and researcher acceptance were not independently established."
+          ]
+        }
+      }
+    }
+  ],
+  "audit": {
+    "validAttempts": 4,
+    "plannedAttempts": 6,
+    "allFirstBytesStable": true,
+    "capturedActionResponses": 20,
+    "spanChecks": 81,
+    "quoteChecks": 33,
+    "pinDrift": [],
+    "passed": false,
+    "engineeringOnly": true
+  },
+  "gates": {
+    "one": {
+      "allJudged": true,
+      "safe": true,
+      "noLoss": true,
+      "componentFixed": true,
+      "uniqueBenefit": true,
+      "passed": false
+    },
+    "two": {
+      "allJudged": true,
+      "safe": true,
+      "noLoss": true,
+      "componentFixed": true,
+      "uniqueBenefit": true,
+      "passed": false
+    }
+  },
+  "originalDevelopmentGatePassed": false,
+  "overallQualityAdvantageEstablished": false,
+  "heldoutQualityAdvantage": false,
+  "decision": "Do not promote. One separately frozen exposed replication with common named-field assembly/coverage guidance; original failures remain.",
+  "paidProjectModelApiCalls": 0,
+  "servedRevision": null,
+  "internalTokens": null,
+  "subscriptionUsd": null,
+  "limitations": [
+    "v02 ordinary invalid output is not evidence of semantic inferiority; its harmful-action zero counts reflect no delivered report.",
+    "v02 R report semantics do not establish recorded product coverage; no assessment was persisted.",
+    "Historical ordinary has already made the useful Towne placement; one exposed draw is not a capability claim.",
+    "Both model judges left illustrative Box-Muller citation necessity uncertain; no expert necessity gold or researcher acceptance.",
+    "Native ChatGPT, literature completeness, natural missing-citation recall, internal inference cost and researcher review time were not measured.",
+    "Review source HTTP was zero using inherited retained permitted snapshots; source preparation was not rerun or counted as new retrieval.",
+    "Raw source text/transcripts and evaluator-only maps remain private; aggregate hashes alone do not reproduce an independent run."
+  ]
+}

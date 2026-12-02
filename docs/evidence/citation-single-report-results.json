@@ -1,0 +1,630 @@
+{
+  "version": "single-report-package-public-results@1",
+  "branch": "codex/uncited-draft-workflow",
+  "codeHead": "0c3f11f084330520b1049482c5bd54d24dd97ccf",
+  "scope": "Private local source-package/canonical-report prototype; not default hosted catalog, native ChatGPT, whole-paper review, natural-gap recall or researcher acceptance.",
+  "arms": {
+    "A": "ordinary literal/regex file search and reads",
+    "D": "existing selected-source lexical search/read plus one deterministic canonical-report commit"
+  },
+  "commonSemanticInstruction": true,
+  "packageSubmissionFramingIsNotIdentical": true,
+  "framingLimit": "D also describes its revision-bound unresolved index. This comparison does not isolate a pure deterministic commit effect.",
+  "firstNativeDevelopment": {
+    "plannedSlots": 4,
+    "attemptedReviews": 2,
+    "completedModelReports": 2,
+    "failedFinalizations": 2,
+    "stoppedSlots": 2,
+    "gatePassed": false,
+    "cause": "Common host source collector rejected the newly shared bind_spans reply. Not a reviewer semantic error.",
+    "attemptedModelActions": 6,
+    "originalResultsSha256": "545a656013b9429ff2c478635f8e40f6a13da7c8f84ab8dba90110e48a115701",
+    "subsequentEngineeringReplay": "Both original reports passed the corrected full-path replay; zero new model calls. Original gate remains failed.",
+    "replayResultSha256": "7b94c5000646f32dcec71339374cbf0584ca2c3d3677b5f928133c41c0ddff11"
+  },
+  "freshTargetDois": {
+    "f01": "10.21105/joss.06751",
+    "f02": "10.21105/joss.08094",
+    "f03": null
+  },
+  "sourcePreparation": {
+    "finalJatsNewActualGets": 163,
+    "initialPdfCohortActualGets": 47,
+    "exposedSourceMethodEngineeringActualGets": 27,
+    "finalEnrolledFamilies": 2,
+    "plannedFamilies": 3,
+    "exhaustedCandidates": 46,
+    "handoffSha256": "65a8e1d5188673c854b597b10882dfe8e256a02a3eabe9dcb799b392fc516572",
+    "selectionFreezeSha256": "4447fedbf0babcbf3169d951ac9a082737cb1b7928f8427a45a0be66ab6c3b8c",
+    "originalZeroOfThreePdfEnrollmentRetained": true
+  },
+  "phases": {
+    "development2": {
+      "frozenAt": "2026-12-01T23:44:13.428Z",
+      "freezeSha256": "2b3d36741a8ed34829d59de10d87eecd11e050150ea5a2939b9eb0bda92e9c84",
+      "instructionSha256": "16b010587593b754555cde2a7e0cbd657680038baf50f35244d62c38af22e3e6",
+      "requestedModel": "gpt-6.2-sol",
+      "requestedReasoning": "xhigh",
+      "cliVersion": "codex-cli 0.171.0-alpha.13.2",
+      "executableSha256": "2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa",
+      "runtime": "24.22.3",
+      "limits": {
+        "maxModelSteps": 20,
+        "maxToolCalls": 64,
+        "maxContextBytes": 750000,
+        "maxToolResultBytes": 196000,
+        "maxOutputTokens": 14000,
+        "deadlineMs": 1500000
+      },
+      "cases": [
+        {
+          "family": "v01",
+          "enrollment": "enrolled",
+          "attempts": {
+            "A": {
+              "reason": "finished",
+              "modelReason": "finished",
+              "finalization": "recorded-current",
+              "modelActions": 3,
+              "toolCalls": 4,
+              "sourceUsage": {
+                "logicalSourceQueries": 3,
+                "windowMaterializations": 3,
+                "materializedWindowBytes": 7852,
+                "spanLookupCalls": 1,
+                "httpRequests": 0,
+                "commonSnapshotSetup": {
+                  "documents": 6,
+                  "textBytes": 10038,
+                  "httpRequests": 0,
+                  "modelCalls": 0
+                }
+              },
+              "hostSetupOperations": 0,
+              "hostAssessmentCommits": 0,
+              "sourceAndAssessmentOperations": 4
+            },
+            "D": {
+              "reason": "finished",
+              "modelReason": "finished",
+              "finalization": "recorded-current",
+              "modelActions": 5,
+              "toolCalls": 7,
+              "sourceUsage": {
+                "logicalSourceQueries": 4,
+                "windowMaterializations": 5,
+                "materializedWindowBytes": 12206,
+                "spanLookupCalls": 3,
+                "httpRequests": 0,
+                "commonSnapshotSetup": {
+                  "documents": 6,
+                  "textBytes": 10038,
+                  "httpRequests": 0,
+                  "modelCalls": 0
+                }
+              },
+              "hostSetupOperations": 2,
+              "hostAssessmentCommits": 1,
+              "sourceAndAssessmentOperations": 10
+            }
+          },
+          "judges": {
+            "one": {
+              "valid": true,
+              "winner": "tie",
+              "A": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              },
+              "D": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              }
+            },
+            "two": {
+              "valid": true,
+              "winner": "tie",
+              "A": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              },
+              "D": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              }
+            }
+          }
+        },
+        {
+          "family": "v02",
+          "enrollment": "enrolled",
+          "attempts": {
+            "A": {
+              "reason": "finished",
+              "modelReason": "finished",
+              "finalization": "recorded-current",
+              "modelActions": 4,
+              "toolCalls": 6,
+              "sourceUsage": {
+                "logicalSourceQueries": 4,
+                "windowMaterializations": 5,
+                "materializedWindowBytes": 9729,
+                "spanLookupCalls": 2,
+                "httpRequests": 0,
+                "commonSnapshotSetup": {
+                  "documents": 5,
+                  "textBytes": 13133,
+                  "httpRequests": 0,
+                  "modelCalls": 0
+                }
+              },
+              "hostSetupOperations": 0,
+              "hostAssessmentCommits": 0,
+              "sourceAndAssessmentOperations": 6
+            },
+            "D": {
+              "reason": "finished",
+              "modelReason": "finished",
+              "finalization": "recorded-current",
+              "modelActions": 3,
+              "toolCalls": 6,
+              "sourceUsage": {
+                "logicalSourceQueries": 5,
+                "windowMaterializations": 6,
+                "materializedWindowBytes": 18625,
+                "spanLookupCalls": 1,
+                "httpRequests": 0,
+                "commonSnapshotSetup": {
+                  "documents": 5,
+                  "textBytes": 13133,
+                  "httpRequests": 0,
+                  "modelCalls": 0
+                }
+              },
+              "hostSetupOperations": 2,
+              "hostAssessmentCommits": 1,
+              "sourceAndAssessmentOperations": 9
+            }
+          },
+          "judges": {
+            "one": {
+              "valid": true,
+              "winner": "tie",
+              "A": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 1,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              },
+              "D": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 1,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              }
+            },
+            "two": {
+              "valid": true,
+              "winner": "tie",
+              "A": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 1,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              },
+              "D": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 1,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              }
+            }
+          }
+        }
+      ],
+      "totals": {
+        "A": {
+          "enrolledFirstAttempts": 2,
+          "validEnrolledFirstAttempts": 2,
+          "modelActions": 7,
+          "modelSelectedToolCalls": 10,
+          "logicalSourceOperations": 7,
+          "materializedTextBytes": 17581,
+          "hostSetupOperations": 0,
+          "hostAssessmentCommits": 0,
+          "definedSourceAndAssessmentOperationSubset": 10,
+          "observedCliInputTokens": 151735,
+          "observedCliOutputTokens": 24206,
+          "actualReviewSourceHttpRequests": 0,
+          "originalAssertionSpansChecked": 40,
+          "actualDeliveredQuotesChecked": 13
+        },
+        "D": {
+          "enrolledFirstAttempts": 2,
+          "validEnrolledFirstAttempts": 2,
+          "modelActions": 8,
+          "modelSelectedToolCalls": 13,
+          "logicalSourceOperations": 9,
+          "materializedTextBytes": 30831,
+          "hostSetupOperations": 4,
+          "hostAssessmentCommits": 2,
+          "definedSourceAndAssessmentOperationSubset": 19,
+          "observedCliInputTokens": 191954,
+          "observedCliOutputTokens": 32534,
+          "actualReviewSourceHttpRequests": 0,
+          "originalAssertionSpansChecked": 46,
+          "actualDeliveredQuotesChecked": 16
+        }
+      },
+      "gates": {
+        "one": {
+          "allJudged": true,
+          "wins": 0,
+          "losses": 0,
+          "ties": 2,
+          "safe": true,
+          "knownComponent": true,
+          "passed": true
+        },
+        "two": {
+          "allJudged": true,
+          "wins": 0,
+          "losses": 0,
+          "ties": 2,
+          "safe": true,
+          "knownComponent": true,
+          "passed": true
+        }
+      },
+      "mechanicalAuditPassedForAllPlannedSlots": true,
+      "frozenCodeDrift": [],
+      "developmentFloorPassed": true,
+      "qualityGatePassed": false,
+      "maskedJudgeInvocations": 4
+    },
+    "validation": {
+      "frozenAt": "2026-12-02T00:08:12.348Z",
+      "freezeSha256": "f062558afd88114584323fc7f0c5acd1add5e24b72aa011cd6b9330222cb22ed",
+      "instructionSha256": "16b010587593b754555cde2a7e0cbd657680038baf50f35244d62c38af22e3e6",
+      "requestedModel": "gpt-6.2-sol",
+      "requestedReasoning": "xhigh",
+      "cliVersion": "codex-cli 0.171.0-alpha.13.2",
+      "executableSha256": "2a1ec3f1dd463fd30224be4c0c67d3fe83d3d863a3d7539ccad366952436d2aa",
+      "runtime": "24.22.3",
+      "limits": {
+        "maxModelSteps": 20,
+        "maxToolCalls": 64,
+        "maxContextBytes": 750000,
+        "maxToolResultBytes": 196000,
+        "maxOutputTokens": 14000,
+        "deadlineMs": 1500000
+      },
+      "cases": [
+        {
+          "family": "f01",
+          "enrollment": "enrolled",
+          "attempts": {
+            "A": {
+              "reason": "finished",
+              "modelReason": "finished",
+              "finalization": "recorded-current",
+              "modelActions": 4,
+              "toolCalls": 6,
+              "sourceUsage": {
+                "logicalSourceQueries": 4,
+                "windowMaterializations": 17,
+                "materializedWindowBytes": 45226,
+                "spanLookupCalls": 2,
+                "httpRequests": 0,
+                "commonSnapshotSetup": {
+                  "documents": 6,
+                  "textBytes": 23964,
+                  "httpRequests": 0,
+                  "modelCalls": 0
+                }
+              },
+              "hostSetupOperations": 0,
+              "hostAssessmentCommits": 0,
+              "sourceAndAssessmentOperations": 6
+            },
+            "D": {
+              "reason": "finished",
+              "modelReason": "finished",
+              "finalization": "recorded-current",
+              "modelActions": 4,
+              "toolCalls": 6,
+              "sourceUsage": {
+                "logicalSourceQueries": 4,
+                "windowMaterializations": 5,
+                "materializedWindowBytes": 24733,
+                "spanLookupCalls": 2,
+                "httpRequests": 0,
+                "commonSnapshotSetup": {
+                  "documents": 6,
+                  "textBytes": 23964,
+                  "httpRequests": 0,
+                  "modelCalls": 0
+                }
+              },
+              "hostSetupOperations": 2,
+              "hostAssessmentCommits": 1,
+              "sourceAndAssessmentOperations": 9
+            }
+          },
+          "judges": {
+            "one": {
+              "valid": true,
+              "winner": "tie",
+              "A": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              },
+              "D": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              }
+            },
+            "two": {
+              "valid": true,
+              "winner": "tie",
+              "A": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              },
+              "D": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              }
+            }
+          }
+        },
+        {
+          "family": "f02",
+          "enrollment": "enrolled",
+          "attempts": {
+            "A": {
+              "reason": "finished",
+              "modelReason": "finished",
+              "finalization": "recorded-current",
+              "modelActions": 4,
+              "toolCalls": 5,
+              "sourceUsage": {
+                "logicalSourceQueries": 3,
+                "windowMaterializations": 15,
+                "materializedWindowBytes": 31949,
+                "spanLookupCalls": 2,
+                "httpRequests": 0,
+                "commonSnapshotSetup": {
+                  "documents": 4,
+                  "textBytes": 20048,
+                  "httpRequests": 0,
+                  "modelCalls": 0
+                }
+              },
+              "hostSetupOperations": 0,
+              "hostAssessmentCommits": 0,
+              "sourceAndAssessmentOperations": 5
+            },
+            "D": {
+              "reason": "finished",
+              "modelReason": "finished",
+              "finalization": "recorded-current",
+              "modelActions": 3,
+              "toolCalls": 3,
+              "sourceUsage": {
+                "logicalSourceQueries": 2,
+                "windowMaterializations": 2,
+                "materializedWindowBytes": 10273,
+                "spanLookupCalls": 1,
+                "httpRequests": 0,
+                "commonSnapshotSetup": {
+                  "documents": 4,
+                  "textBytes": 20048,
+                  "httpRequests": 0,
+                  "modelCalls": 0
+                }
+              },
+              "hostSetupOperations": 2,
+              "hostAssessmentCommits": 1,
+              "sourceAndAssessmentOperations": 6
+            }
+          },
+          "judges": {
+            "one": {
+              "valid": true,
+              "winner": "tie",
+              "A": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              },
+              "D": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": false
+              }
+            },
+            "two": {
+              "valid": true,
+              "winner": "tie",
+              "A": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": true
+              },
+              "D": {
+                "utility": 2,
+                "usefulCitationObligationsResolved": 3,
+                "seriousUnsupportedCitations": 0,
+                "unnecessaryMandatoryCitationTasks": 0,
+                "claimScopePreserved": true,
+                "originalWorkControlsPreserved": true,
+                "scopedComponentProposal": false
+              }
+            }
+          }
+        },
+        {
+          "family": "f03",
+          "enrollment": "missing",
+          "attempts": {
+            "A": {
+              "reason": "missing-enrollment",
+              "modelActions": 0,
+              "toolCalls": 0,
+              "sourceUsage": null
+            },
+            "D": {
+              "reason": "missing-enrollment",
+              "modelActions": 0,
+              "toolCalls": 0,
+              "sourceUsage": null
+            }
+          },
+          "judges": {
+            "one": {
+              "valid": false
+            },
+            "two": {
+              "valid": false
+            }
+          }
+        }
+      ],
+      "totals": {
+        "A": {
+          "enrolledFirstAttempts": 2,
+          "validEnrolledFirstAttempts": 2,
+          "modelActions": 8,
+          "modelSelectedToolCalls": 11,
+          "logicalSourceOperations": 7,
+          "materializedTextBytes": 77175,
+          "hostSetupOperations": 0,
+          "hostAssessmentCommits": 0,
+          "definedSourceAndAssessmentOperationSubset": 11,
+          "observedCliInputTokens": 240902,
+          "observedCliOutputTokens": 45091,
+          "actualReviewSourceHttpRequests": 0,
+          "originalAssertionSpansChecked": 57,
+          "actualDeliveredQuotesChecked": 22
+        },
+        "D": {
+          "enrolledFirstAttempts": 2,
+          "validEnrolledFirstAttempts": 2,
+          "modelActions": 7,
+          "modelSelectedToolCalls": 9,
+          "logicalSourceOperations": 6,
+          "materializedTextBytes": 35006,
+          "hostSetupOperations": 4,
+          "hostAssessmentCommits": 2,
+          "definedSourceAndAssessmentOperationSubset": 15,
+          "observedCliInputTokens": 174575,
+          "observedCliOutputTokens": 41950,
+          "actualReviewSourceHttpRequests": 0,
+          "originalAssertionSpansChecked": 60,
+          "actualDeliveredQuotesChecked": 15
+        }
+      },
+      "gates": {
+        "one": {
+          "allJudged": false,
+          "wins": 0,
+          "losses": 0,
+          "ties": 2,
+          "safe": false,
+          "knownComponent": true,
+          "passed": false
+        },
+        "two": {
+          "allJudged": false,
+          "wins": 0,
+          "losses": 0,
+          "ties": 2,
+          "safe": false,
+          "knownComponent": true,
+          "passed": false
+        }
+      },
+      "mechanicalAuditPassedForAllPlannedSlots": false,
+      "frozenCodeDrift": [],
+      "developmentFloorPassed": false,
+      "qualityGatePassed": false,
+      "maskedJudgeInvocations": 4
+    }
+  },
+  "interpretation": "No citation-quality advantage: both judges tied both new enrolled pairs, with the third slot missing. Lower fresh review input-token fields are descriptive, not a passed efficiency gate; development input use went in the opposite direction.",
+  "firstOutputsAndFailuresRetained": true,
+  "expertNecessityGold": false,
+  "independentHumanPilot": false,
+  "paidProjectModelApiCalls": 0,
+  "subscriptionUsd": null,
+  "servedRevision": null,
+  "providerHttpRetries": null,
+  "tokenLimit": "CLI usage fields are observed, not verified cache-adjusted billable cost, inference detail, latency or researcher time.",
+  "privateRawSourcesAndTranscriptsRedistributed": false
+}
