@@ -9,14 +9,16 @@ export function sourceProposalZip(files: Record<string, string>): Buffer {
   if (entries.length > 40)
     throw new OwnedReviewError('REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE');
   const seen = new Set<string>();
+  const directories = new Set<string>();
   let size = 0;
   const local: Buffer[] = [];
   const directory: Buffer[] = [];
   let offset = 0;
   for (const [path, text] of entries) {
-    const key = path.toLowerCase();
+    const key = path.toLowerCase().normalize('NFC');
     if (
       seen.has(key) ||
+      directories.has(key) ||
       !safePath(path) ||
       !/\.(tex|bib)$/iu.test(path) ||
       /[<>"|?*]/u.test(path) ||
@@ -27,6 +29,13 @@ export function sourceProposalZip(files: Record<string, string>): Buffer {
         )
     )
       throw new OwnedReviewError('REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE');
+    const parts = key.split('/');
+    for (let length = 1; length < parts.length; length++) {
+      const parent = parts.slice(0, length).join('/');
+      if (seen.has(parent))
+        throw new OwnedReviewError('REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE');
+      directories.add(parent);
+    }
     seen.add(key);
     size += Buffer.byteLength(text, 'utf8');
     if (size > 2_000_000)

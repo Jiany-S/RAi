@@ -368,5 +368,6 @@ against the owner and current snapshot. Out-of-scope text used as nearby context
 assessment credit. The new ZIP is an authenticated browser POST with origin and CSRF guards.
 Binary responses explicitly reauthenticate the browser subject and recheck the current owned
 draft before sending. The archive includes only changed source copies from accepted edits, with
-bounded UTF-8 entries and validation of relative paths, aliasing and Windows device names.
+bounded UTF-8 entries and validation of relative paths, file/directory collisions, case and
+Unicode aliases, and Windows device names.
 Drafts, evidence and reports never grant model-side approval or write access to original files.
