@@ -220,6 +220,7 @@ export class ReviewSessions {
       now?: () => number;
       /** Trusted-host batch cap; the domain validates it against its hard maximum. */
       maxBatchParagraphs?: number;
+      maxBatchBytes?: number;
     } = {},
   ) {
     this.#now = options.now ?? Date.now;
@@ -276,9 +277,14 @@ export class ReviewSessions {
     let human: HumanDecisionAccess | undefined;
     const review = createCitationReview(draft, {
       reviewId: id,
-      ...(this.options.maxBatchParagraphs === undefined
-        ? {}
-        : { limits: { maxBatchParagraphs: this.options.maxBatchParagraphs } }),
+      limits: {
+        ...(this.options.maxBatchParagraphs === undefined
+          ? {}
+          : { maxBatchParagraphs: this.options.maxBatchParagraphs }),
+        ...(this.options.maxBatchBytes === undefined
+          ? {}
+          : { maxBatchBytes: this.options.maxBatchBytes }),
+      },
       attachHumanDecisions: (access) => {
         human = access;
       },

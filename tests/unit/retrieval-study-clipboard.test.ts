@@ -216,6 +216,23 @@ shellTest(
 );
 
 shellTest(
+  'stops measured capture when the deadline passes during a clipboard read',
+  { timeout: 20000 },
+  async () => {
+    const { output, run } = await harness();
+    const result = await run(
+      ['synthetic', framed('synthetic')],
+      ['submit'],
+      "-DeadlineUtc '2026-12-03T09:00:00Z' -GetUtc { if ($testState.index) { [DateTimeOffset]'2026-12-03T09:00:00Z' } else { [DateTimeOffset]'2026-12-03T08:59:59Z' } }",
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /MEASURED_DEADLINE_REACHED/);
+    assert.doesNotMatch(result.stdout, /CAPTURE_DIRECTORY/);
+    assert.deepEqual(await readdir(output), []);
+  },
+);
+
+shellTest(
   'supports a deliberate no-code copy and preserves first bytes on timeout or abort',
   { timeout: 20000 },
   async () => {

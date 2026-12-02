@@ -3,6 +3,8 @@ param(
     [string]$ApprovalPath,
     [switch]$NoCodeBlock,
     [string]$ExpectedText,
+    [Nullable[DateTimeOffset]]$DeadlineUtc,
+    [scriptblock]$GetUtc = { [DateTimeOffset]::UtcNow },
     [ValidateRange(1, 3600)][int]$TimeoutSeconds = 600,
     [ValidateRange(1, 1000)][int]$PollMilliseconds = 100,
     [scriptblock]$ReadClipboard = { Get-Clipboard -Raw },
@@ -25,6 +27,13 @@ if (-not $NoCodeBlock -and $PSBoundParameters.ContainsKey('ExpectedText')) {
     throw 'EXPECTED_TEXT_REQUIRES_NO_CODE_BLOCK'
 }
 
+function Assert-CaptureWindow {
+    if ($null -ne $DeadlineUtc -and (& $GetUtc) -ge $DeadlineUtc) {
+        throw 'MEASURED_DEADLINE_REACHED'
+    }
+}
+
+Assert-CaptureWindow
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $directory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $parent = [IO.Path]::GetDirectoryName($directory)
@@ -49,12 +58,15 @@ function Test-OperatorText([string]$Text) {
 }
 
 function Save-Candidate([string]$Phase, [int]$Number) {
+    Assert-CaptureWindow
     & $WriteClipboard '' | Out-Null
     Write-Host "WAIT $($Phase.ToUpperInvariant())"
     $deadline = (& $GetMonotonicSeconds) + $TimeoutSeconds
     $seen = ''
     while ((& $GetMonotonicSeconds) -lt $deadline) {
+        Assert-CaptureWindow
         $candidate = [string](& $ReadClipboard)
+        Assert-CaptureWindow
         if (-not [string]::Equals($candidate, $seen, [StringComparison]::Ordinal)) {
             $seen = $candidate
             # A single trailing line ending terminates a line. Save the original bytes.
@@ -94,6 +106,7 @@ if ($NoCodeBlock) { $secondPath = Save-Candidate 'whole-second' $codeNumber }
 while ($true) {
     Write-Host ('CURRENT ' + [IO.Path]::GetFileName($wholePath) + ' ' + [IO.Path]::GetFileName($secondPath))
     $choice = ([string](& $ChooseCandidate $NoCodeBlock.IsPresent)).Trim()
+    Assert-CaptureWindow
     if ($choice -eq 'submit') { break }
     if ($choice -eq 'abort') { throw 'CAPTURE_ABORTED' }
     if ($choice -eq 'whole') {
@@ -111,6 +124,7 @@ if ($ApprovalPath) {
     [string[]]$mode = if ($NoCodeBlock) { @('--whole-pair') } else { @() }
     & node --import tsx $comparator $ApprovalPath $wholePath $secondPath $capture @mode
     $status = $LASTEXITCODE
+    Assert-CaptureWindow
     if (Test-Path -LiteralPath (Join-Path $capture 'capture.json') -PathType Leaf) {
         Write-Host ('CAPTURE_DIRECTORY "' + $capture + '"')
     }

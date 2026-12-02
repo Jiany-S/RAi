@@ -78,7 +78,7 @@ async function start(
     assert.match(result.value, pattern);
   }
   await expectLine(/^FRAME frame-01\.json relay-bootstrap/);
-  await expectLine(/^READY /);
+  await expectLine(/^READY .* MEASURED_DEADLINE_UTC \d{4}-\d{2}-\d{2}T/u);
   const send = (file: string) => child.stdin.write('send "' + file + '"\n');
   const expectExit = async (code: number) =>
     assert.equal((await closed)[0], code, stderr);
@@ -112,6 +112,11 @@ test(
     assert.equal(boot.condition, 'mcp-generic');
     assert.equal(boot.counts.bootstrap, 2);
     assert.equal(boot.limits.deadlineMs, 3600000);
+    const clock = await readJson(join(path, 'operator-clock.json'));
+    assert.equal(
+      Date.parse(clock.deadlineAt) - Date.parse(clock.startedAt),
+      3600000,
+    );
     assert.equal(boot.configuration.previewTemplate.citationCommand, 'cite');
 
     send(fixture('malformed.reply'));

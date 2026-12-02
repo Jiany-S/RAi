@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdir, realpath, stat } from 'node:fs/promises';
+import { mkdir, realpath, rename, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
@@ -22,6 +22,7 @@ import {
 } from './dual-copy-capture.js';
 
 import { results, worktree } from './workspace.js';
+import { limits } from './freeze-config.js';
 const relay = fileURLToPath(
   new URL('../../scripts/citation-review-relay.ts', import.meta.url),
 );
@@ -45,6 +46,8 @@ async function* wireFrames(stdout: Readable) {
 }
 
 async function main() {
+  const startedAt = Date.now();
+  const deadlineAt = startedAt + limits.deadlineMs;
   const { values } = parseArgs({
     options: {
       session: { type: 'string' },
@@ -89,6 +92,11 @@ async function main() {
   await mkdir(sessions, { recursive: true });
   const directory = join(sessions, session);
   await mkdir(directory);
+  const clock = {
+    startedAt: new Date(startedAt).toISOString(),
+    deadlineAt: new Date(deadlineAt).toISOString(),
+  };
+  await writeJson(join(directory, 'operator-clock.json'), clock);
   if (approval)
     await writeJson(join(directory, 'capture-route.json'), {
       route: DUAL_COPY_ROUTE,
@@ -108,7 +116,8 @@ async function main() {
       '--source-snapshot=' + resolve(snapshot),
       '--run-dir=' + relayDir,
       '--condition=' + condition,
-      '--deadline-ms=3600000',
+      '--deadline-ms=' + limits.deadlineMs,
+      '--operator-deadline-epoch-ms=' + deadlineAt,
       '--citation-command=cite',
     ],
     { cwd: worktree, stdio: ['pipe', 'pipe', 'inherit'] },
@@ -152,9 +161,34 @@ async function main() {
   let sendClosed = false;
   let relayReason: string | undefined;
   const sentDirectories = new Set<string>();
+  let cutoffDuringCapture = false;
   const sendUsage = approval
     ? 'send <capture-directory> or stop'
     : 'send <saved-reply-path> or stop';
+
+  async function keepLateCapture(captureNumber: number) {
+    const stem = 'capture-' + ordinal(captureNumber);
+    const late = join(directory, 'late-' + stem);
+    await mkdir(late);
+    for (const suffix of [
+      '-helper',
+      '-dual',
+      '.reply',
+      '.json',
+      '-verification.json',
+    ]) {
+      const name = stem + suffix;
+      await rename(join(directory, name), join(late, name)).catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'ENOENT') throw error;
+        },
+      );
+    }
+    cutoffDuringCapture = true;
+    sendClosed = true;
+    child.stdin.end();
+    console.log('MEASURED_DEADLINE_REACHED', late);
+  }
 
   async function lockAttempt(
     captureNumber: number,
@@ -203,7 +237,9 @@ async function main() {
         }
         if (capture) {
           const code = await verifyCapture(directory, relayDir, capture);
-          if (code) await lockAttempt(capture.captureNumber, code);
+          if (code === 'ENOENT' && relayReason === 'DEADLINE')
+            await keepLateCapture(capture.captureNumber);
+          else if (code) await lockAttempt(capture.captureNumber, code);
           else console.log('VERIFIED', ordinal(capture.captureNumber));
           turn++;
           capture = undefined;
@@ -211,7 +247,13 @@ async function main() {
         if (frame.kind === 'final-retained') sendClosed = true;
         if (frame.kind === 'relay-bootstrap') {
           ready = true;
-          console.log('READY', directory, '(' + sendUsage + ')');
+          console.log(
+            'READY',
+            directory,
+            '(' + sendUsage + ')',
+            'MEASURED_DEADLINE_UTC',
+            clock.deadlineAt,
+          );
           command = nextCommand();
         }
         outbound = nextFrame();
@@ -227,6 +269,10 @@ async function main() {
       const send = /^send (.+)$/u.exec(event.item.value);
       if (failure) {
         console.log('ATTEMPT_LOCKED', failure.code, '(only stop accepted)');
+      } else if (Date.now() >= deadlineAt) {
+        sendClosed = true;
+        child.stdin.end();
+        console.log('MEASURED_DEADLINE_REACHED');
       } else if (!ready || sendClosed || capture) {
         console.log('WAIT_FOR_RELAY');
       } else if (send?.[1]?.trim()) {
@@ -291,7 +337,9 @@ async function main() {
           turn,
           dualCopy,
         );
-        if (prepared.ok) {
+        if (Date.now() >= deadlineAt) {
+          await keepLateCapture(captureNumber);
+        } else if (prepared.ok) {
           capture = prepared;
           await new Promise<void>((done, reject) => {
             child.stdin.write(
@@ -325,7 +373,10 @@ async function main() {
   await writeJson(join(directory, 'operator-summary.json'), {
     reason: failure
       ? 'capture-failure'
-      : (relayReason ?? 'relay-exited-without-closure'),
+      : cutoffDuringCapture
+        ? 'DEADLINE'
+        : (relayReason ?? 'relay-exited-without-closure'),
+    clock,
     failure: failure ?? null,
     relayReason: relayReason ?? null,
     relayFinalReceived: finalReceived,
