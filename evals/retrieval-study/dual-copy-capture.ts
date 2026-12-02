@@ -104,7 +104,7 @@ export function classifyDualCopy(
   if (wholePair && !whole.equals(code!)) {
     return { status: 'capture-failure', reason: 'COPY_MISMATCH' } as const;
   }
-  const inner = outerBlock(wholePair ? wholeText.trim() : wholeText);
+  const inner = outerBlock(wholeText);
   const relayParse =
     wholePair || inner === undefined ? parseOutcome(wholeText) : undefined;
   const bareMatch =

@@ -382,3 +382,39 @@ it('the proposed exception leaves fenced, unequal and missing copies outside bar
     relayParse: 'final-review',
   });
 });
+
+describe('strict outer framing in both copy modes', () => {
+  const payload = '{"kind":"final-review"}';
+  const exact = block(payload);
+
+  it.each([
+    { name: 'leading blank line', text: '\n' + exact, valid: false },
+    { name: 'trailing blank lines', text: exact + '\n\n', valid: false },
+    { name: 'UTF-8 BOM', text: '\uFEFF' + exact, valid: false },
+    { name: 'exact frame', text: exact, valid: true },
+  ])('retains the original bytes with $name', async ({ text, valid }) => {
+    const whole = Buffer.from(text);
+    for (const wholePair of [false, true]) {
+      const second = wholePair ? whole : Buffer.from(payload);
+      const { codePath, ...args } = await fixture(whole, second);
+      await captureDualCopy({
+        ...args,
+        ...(wholePair ? { secondWholePath: codePath } : { codePath }),
+      });
+      const { record, selected } = await verifyDualCopyCapture(args.outDir);
+      const secondName = wholePair ? 'second-whole.reply' : 'code.reply';
+      const inputFile = valid && !wholePair ? 'code.reply' : 'whole.reply';
+      expect(record).toMatchObject(
+        valid
+          ? { status: 'accepted', inputFile }
+          : { status: 'format-failure', reason: 'INVALID_FENCE', inputFile },
+      );
+      expect(record).not.toHaveProperty('allowIdenticalBareJson');
+      expect(await readFile(join(args.outDir, 'whole.reply'))).toEqual(whole);
+      expect(await readFile(join(args.outDir, secondName))).toEqual(second);
+      expect(selected?.bytes).toEqual(
+        inputFile === 'whole.reply' ? whole : second,
+      );
+    }
+  });
+});
