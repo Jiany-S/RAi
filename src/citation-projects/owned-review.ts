@@ -76,6 +76,7 @@ interface Entry {
   busy: boolean;
   needsSave: boolean;
   savedAt: string | null;
+  earlyCheckpointAttempted: boolean;
 }
 const bytes = (value: unknown) =>
   Buffer.byteLength(JSON.stringify(value), 'utf8');
@@ -127,6 +128,7 @@ const limits = {
   perOwner: 4,
   ttlMs: 3600000,
   operationMs: 30000,
+  earlyCheckpointMs: 5000,
 } as const;
 const limitations = [
   'Only literal TeX/BibTeX reachable from the selected root is reviewed; assets, macros and compiled PDF appearance are not inspected.',
@@ -401,6 +403,7 @@ export class OwnedReviewSessions {
         busy: false,
         needsSave: true,
         savedAt: null,
+        earlyCheckpointAttempted: false,
         binding: {
           ...ref,
           documentId: access.snapshot.documentId,
@@ -503,13 +506,49 @@ export class OwnedReviewSessions {
   }
   async recordAssessment(actor: Actor, raw: unknown, signal: AbortSignal) {
     const input = parseOwnedReview(ownedReviewAssessmentInput, raw);
-    return this.#run(actor, input, signal, async (entry) => {
+    return this.#run(actor, input, signal, async (entry, boundedSignal) => {
       const report = await entry.engine.recordAssessment({
         sessionId: entry.id,
         revision: entry.revision,
         assessment: input.assessment,
       });
       entry.needsSave = true;
+      if (
+        this.options.journal &&
+        !entry.earlyCheckpointAttempted &&
+        report.coverage.assessed > 0
+      ) {
+        entry.earlyCheckpointAttempted = true;
+        await this.#authority(entry, actor, boundedSignal);
+        try {
+          // Preserve the first accepted batch before optional evidence work.
+          // One bounded attempt adds no model action or repeated writes on outage.
+          await this.#save(
+            entry,
+            actor,
+            report,
+            AbortSignal.any([
+              boundedSignal,
+              AbortSignal.timeout(limits.earlyCheckpointMs),
+            ]),
+          );
+        } catch (error) {
+          boundedSignal.throwIfAborted();
+          if (
+            !(error instanceof OwnedReviewError) ||
+            !['REVIEW_STORAGE_LIMIT', 'REVIEW_STORAGE_UNAVAILABLE'].includes(
+              error.code,
+            )
+          )
+            throw error;
+          // The engine already consumed the batch. Return its accepted coverage;
+          // retry an explicit save rather than replaying the assessment.
+          return {
+            ...this.#summary(entry, report),
+            earlyCheckpointError: error.code,
+          };
+        }
+      }
       return this.#summary(entry, report);
     });
   }
@@ -679,7 +718,9 @@ export class OwnedReviewSessions {
     };
     try {
       this.#summary(entry, report);
-      await this.options.journal.save(actor, checkpoint, signal);
+      await untilStopped(signal, () =>
+        this.options.journal!.save(actor, checkpoint, signal),
+      );
     } catch (error) {
       throw error instanceof OwnedReviewError
         ? error

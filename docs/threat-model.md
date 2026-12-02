@@ -38,6 +38,16 @@ reports in the project deletion transaction. Active state is ephemeral. Failed w
 unsaved and retain recoverable guidance. Host text uses textContent; no private data enters static
 HTML/assets/logs. Public metadata is an explicit adapter; private source-grant revocation and cited
 verification remain separate #144 integration gates, not implied by this public adapter.
+The branch-only first-assessment checkpoint reuses those same journal locks and revision checks,
+with authority checks after the assessment, before saving, and before returning. It makes only
+one automatic attempt per run, with a five-second wait; late storage acknowledgment cannot mark
+newer guidance saved. Storage failure preserves accepted coverage as explicitly unsaved, while
+source changes, cancellation and authorization failures still block successful output. No
+researcher acceptance or source edit is created. Saved partial guidance requires a fresh engine
+after restart and remains inaccessible to another owner or after a draft change.
+An in-flight SQL transaction may outlive that wait and hold locks needed by reauthorization.
+If that authority check fails, output is blocked and the active run is dropped; no recovery
+guarantee overrides ownership checks. The patch does not add SQL transaction cancellation.
 Public discovery observations are unverified and ineligible for support or citation preview.
 Selection uses a server-held ID bound to the claim, active generation and review. The selected
 metadata goes through the existing exact identity and scope checks. Search and verification share

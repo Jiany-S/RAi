@@ -1,5 +1,17 @@
 # Application Failure Matrix
 
+## First-assessment checkpoint on the experimental branch
+
+Scoped to #150 review-progress retention; these checks do not establish citation accuracy or deployment.
+
+| Failure                                                                      | Required behavior                                                                                                                                    | Evidence                                                                  |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Engine is lost before optional evidence work or explicit save                | First assessed batch remains owner-readable as partial saved guidance; active engine is absent after restart                                         | `owned-review-checkpoint.test.ts`, PostgreSQL `owned-review.test.ts`      |
+| Automatic checkpoint hits storage limit, outage or five-second wait deadline | If reauthorization succeeds, return accepted coverage, explicit unsaved state and static error; permit continuation and explicit save without replay | `owned-review-checkpoint.test.ts`                                         |
+| Storage contention also blocks required reauthorization                      | Fail closed and drop active state; the optional wait deadline does not cancel an SQL transaction or bypass the authority fence                       | `owned-review-checkpoint.test.ts`; actual SQL contention remains untested |
+| Journal acknowledges after its automatic deadline                            | Do not clear unsaved state or mark later work saved; no repeated automatic writes                                                                    | `owned-review-checkpoint.test.ts`                                         |
+| Draft changes or call is cancelled during automatic save                     | Return no successful stale assessment; preserve owner/current-revision fences                                                                        | `owned-review-checkpoint.test.ts`                                         |
+
 ## Citation-integrity evaluation prototype
 
 This is an offline scorer contract, not a measured reference-audit or host capability.

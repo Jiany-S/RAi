@@ -13,6 +13,10 @@ the actual script with hostile content; they are not a visual browser or actual-
 test. The native ChatGPT pilot, genuine researcher feedback and semantic comparison remain open.
 Warning-heavy checkpoint/download tests retain complete extraction scope after restart and mark
 legacy reports with missing scope explicitly; this is report reliability, not semantic accuracy.
+The experimental branch now checkpoints its first assessed batch without another model action.
+Unit failure checks cover storage limits/outages, a stalled journal, late acknowledgment, changed
+draft and cancellation; the PostgreSQL restart check reads the exact partial guidance with no
+active engine. These are engineering checks for #150, not an accuracy or native-deployment gain.
 Multi-lookup long-source regressions page all evidence without hiding its finding. The transport
 boundary test retains private-call MIME, origin, body-size and browser-parser restrictions.
 
