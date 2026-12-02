@@ -10,6 +10,9 @@ param(
     [scriptblock]$ChooseCandidate = { param([bool]$WholeOnly)
         $choices = if ($WholeOnly) { 'whole, second, submit, abort' } else { 'code, whole, submit, abort' }
         Read-Host "Confirm the selected copies ($choices)"
+    },
+    [scriptblock]$GetMonotonicSeconds = {
+        [Diagnostics.Stopwatch]::GetTimestamp() / [double][Diagnostics.Stopwatch]::Frequency
     }
 )
 
@@ -48,9 +51,9 @@ function Test-OperatorText([string]$Text) {
 function Save-Candidate([string]$Phase, [int]$Number) {
     & $WriteClipboard '' | Out-Null
     Write-Host "WAIT $($Phase.ToUpperInvariant())"
-    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $deadline = (& $GetMonotonicSeconds) + $TimeoutSeconds
     $seen = ''
-    while ($clock.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+    while ((& $GetMonotonicSeconds) -lt $deadline) {
         $candidate = [string](& $ReadClipboard)
         if (-not [string]::Equals($candidate, $seen, [StringComparison]::Ordinal)) {
             $seen = $candidate

@@ -35,7 +35,12 @@ async function harness() {
   return {
     root,
     output,
-    async run(sequence: string[], actions: string[], options = '') {
+    async run(
+      sequence: string[],
+      actions: string[],
+      options = '',
+      pauseAfterFirstCopySample = false,
+    ) {
       await writeFile(
         runner,
         [
@@ -48,15 +53,22 @@ async function harness() {
               .join(',') +
             ')',
           '$actions = @(' + actions.map(literal).join(',') + ')',
-          '$testState = @{ index = 0; choice = 0; clears = 0; empty = $false }',
+          '$testState = @{ index = 0; choice = 0; clears = 0; empty = $false; elapsedMs = 0; paused = $false }',
           '$writer = { param([string]$text) if ($text -ne "") { throw "NOT_CLEARED" }; $testState.clears++; $testState.empty = $true }',
           '$reader = { if ($testState.clears -eq 0) { throw "READ_BEFORE_CLEAR" }; if ($testState.empty) { $testState.empty = $false; return "" }; if ($testState.index -lt $values.Count) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($values[$testState.index++])) } }',
+          // Advance logical time only when the helper requests another poll.
+          '$clock = { $testState.elapsedMs / 1000.0 }',
+          'function Start-Sleep { param([int]$Milliseconds) ' +
+            (pauseAfterFirstCopySample
+              ? 'if ($testState.index -eq 1 -and -not $testState.paused) { $testState.paused = $true; Write-Host "INJECTED_POLL_PAUSE"; Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 1200 }; '
+              : '') +
+            '$testState.elapsedMs += $Milliseconds }',
           '$choose = { if ($testState.choice -lt $actions.Count) { return $actions[$testState.choice++] }; "abort" }',
           'try { & ' +
             literal(helper) +
             ' -OutputDirectory ' +
             literal(output) +
-            ' -PollMilliseconds 1 -TimeoutSeconds 1 -ReadClipboard $reader -WriteClipboard $writer -ChooseCandidate $choose ' +
+            ' -PollMilliseconds 25 -TimeoutSeconds 1 -ReadClipboard $reader -WriteClipboard $writer -ChooseCandidate $choose -GetMonotonicSeconds $clock ' +
             options +
             ' } finally { Write-Host ("CLEARS=" + $testState.clears) }',
         ].join('\n'),
@@ -183,7 +195,10 @@ shellTest(
     const result = await run(
       [...rejected, code, ...rejected, whole],
       ['submit'],
+      '',
+      true,
     );
+    assert.match(result.stdout, /INJECTED_POLL_PAUSE/);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(
       (result.stdout.match(/REJECT OPERATOR_TEXT/g) ?? []).length,
