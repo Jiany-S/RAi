@@ -41,7 +41,9 @@ it.each(['src/main.ts', 'src/mcp/main.ts'])(
       expect(child.status).toBe(1);
       expect(child.stdout).toBe('');
       expect(child.stderr).toContain('REVIEW_CREDENTIAL_NOT_ALLOWED');
-      expect(child.stderr).toContain('docs/workflow-review.md');
+      expect(child.stderr).toContain(
+        'docs/history/platform/workflow-review.md',
+      );
       // The variable name appears; no credential value does.
       expect(child.stderr).not.toContain(reviewToken);
       expect(child.stderr).not.toContain(reviewHash);
@@ -58,6 +60,8 @@ it('the MCP server starts normally with the non-secret review hash and subject p
     RAI_REVIEW_TOKEN_SHA256: reviewHash,
     RAI_REVIEW_SUBJECT: alice.subject,
   });
+  expect(child.error).toBeUndefined();
+  expect(child.status).toBe(0);
   expect(child.stderr).not.toContain('REVIEW_CREDENTIAL_NOT_ALLOWED');
   expect(child.stderr).not.toContain('INVALID_CONFIGURATION');
 });

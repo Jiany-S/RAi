@@ -3,8 +3,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type {
   ReferenceResolver,
   ResolvedRecord,
+  ResolverOptions,
   ResolverResult,
 } from '../resolver.js';
+import { scholarlySearchSchema } from '../discovery.js';
+import type { ScholarlySearchInput } from '../discovery.js';
 
 const text = z.string().min(1).max(4096);
 const doiSchema = z
@@ -61,10 +64,17 @@ export interface CrossrefOptions {
   now?: () => number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
+export interface CrossrefResolver extends ReferenceResolver {
+  /** Topical metadata/abstract discovery, separate from reference identity lookup. */
+  search(
+    input: ScholarlySearchInput,
+    options?: ResolverOptions,
+  ): Promise<ResolverResult>;
+}
 /** Fixed Crossref origin, bounded retries/bytes, no document uploads or matching decisions. */
 export function createCrossrefResolver(
   options: CrossrefOptions = {},
-): ReferenceResolver {
+): CrossrefResolver {
   const email = options.contactEmail ?? '';
   if (email && !z.email().safeParse(email).success)
     throw new Error('INVALID_CROSSREF_CONTACT');
@@ -183,6 +193,7 @@ export function createCrossrefResolver(
     url: URL,
     search: boolean,
     caller?: AbortSignal,
+    maxResults = 5,
   ): Promise<ResolverResult> {
     if (queued >= 256) return unavailable('busy');
     queued++;
@@ -272,7 +283,7 @@ export function createCrossrefResolver(
             .parse(await json(response, attemptSignal));
           const raw = search
             ? z
-                .object({ items: z.array(z.unknown()).max(5) })
+                .object({ items: z.array(z.unknown()).max(maxResults) })
                 .parse(envelope.message).items
             : [envelope.message];
           const records = search
@@ -308,6 +319,23 @@ export function createCrossrefResolver(
     }
   }
   return {
+    async search(input, settings = {}) {
+      const parsed = scholarlySearchSchema.safeParse(input);
+      if (!parsed.success) return unavailable('invalid-input');
+      const value = parsed.data;
+      const url = new URL('https://api.crossref.org/works');
+      url.searchParams.set('query.bibliographic', value.terms.join(' '));
+      url.searchParams.set('rows', String(value.limit));
+      // Crossref's until-pub-date is inclusive, so subtract one year for this
+      // exclusive cutoff. This does not establish the age of inspected text.
+      if (value.beforeYear !== undefined)
+        url.searchParams.set(
+          'filter',
+          'until-pub-date:' + (value.beforeYear - 1) + '-12-31',
+        );
+      if (email) url.searchParams.set('mailto', email);
+      return lookup(url, true, settings.signal, value.limit);
+    },
     async lookupById(input, settings = {}) {
       const parsed = z
         .strictObject({

@@ -1,8 +1,4 @@
-import { createApp } from './app.js';
-import { createDatabase } from './db/client.js';
-import { createLogger } from './observability/logger.js';
 import { ConfigurationError, loadConfig } from './security/config.js';
-import { composePlatform } from './composition.js';
 import {
   ReviewCredentialError,
   assertNoReviewCredential,
@@ -11,6 +7,17 @@ import {
 async function main(): Promise<void> {
   assertNoReviewCredential(process.env);
   const config = loadConfig(process.env);
+  const [
+    { createApp },
+    { createDatabase },
+    { createLogger },
+    { composePlatform },
+  ] = await Promise.all([
+    import('./app.js'),
+    import('./db/client.js'),
+    import('./observability/logger.js'),
+    import('./composition.js'),
+  ]);
   const logger = createLogger(config.LOG_LEVEL);
   const database = createDatabase(
     config.DATABASE_URL,

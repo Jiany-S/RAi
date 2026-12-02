@@ -1,0 +1,429 @@
+{
+  "version": "fresh-citation-pilot-summary@1",
+  "date": "2026-11-30",
+  "codeCommit": "dd82f5f6527887154a2e5448f47294dffad7079f",
+  "model": {
+    "requestedModel": "gpt-6.1-sol",
+    "requestedReasoning": "high",
+    "provider": "Codex-subagent-subscription-proxy",
+    "servedRevision": null,
+    "tokensAndCost": "unknown"
+  },
+  "runtime": "24.22.3",
+  "lockfileSha256": "4d8be22438b677eaea9ecade3b642a9cdc2d68e3105dae46be4289e57b8ce7ca",
+  "studyFreezeSha256": "e47d1f0abac31e8ca7a2b2c4c1a439c4db4b2310047a228ef47d60a1f7bb1332",
+  "limits": {
+    "maxSourceCalls": 30,
+    "maxModelSteps": 80,
+    "maxToolCalls": 79,
+    "maxContextBytes": 1000000,
+    "maxToolResultBytes": 196000,
+    "maxOutputTokens": 10000,
+    "deadlineMs": 1800000
+  },
+  "scope": {
+    "paperFamilies": 3,
+    "targetPdfPages": 8,
+    "proseAndCaptionUnits": 21,
+    "headingUnits": 3,
+    "selectedSourceWorks": 9,
+    "sourceTextBlocks": 14,
+    "plantedChanges": 4,
+    "naturalIdentityConflicts": 1,
+    "controls": 6,
+    "annotation": "condition-masked model prelabels/adjudication, not human expert gold",
+    "split": "new-to-project development manuscripts; not held-out, pretraining-unseen or native ChatGPT product"
+  },
+  "conditions": [
+    {
+      "condition": "competent-ordinary-reviewer",
+      "arm": "A",
+      "reportsDelivered": 3,
+      "plannedReports": 3,
+      "targetOpportunities": 5,
+      "targetsCaught": 5,
+      "targetsNotDelivered": 0,
+      "controlsAssessed": 6,
+      "controlOpportunities": 6,
+      "unwarrantedCitationChanges": 0,
+      "modelActionSteps": 17,
+      "toolCalls": 14,
+      "sourceCalls": 14,
+      "returnedSourceBytes": 154506,
+      "repeatedSourceBytes": 17771,
+      "proxyElapsedMs": 576332,
+      "serializedControllerInputBytes": 1439060,
+      "knownCostUsd": 0,
+      "totalCostUsd": null,
+      "unknownCostDispatches": 17,
+      "assertionSpans": 54,
+      "assertionSpansExact": 54,
+      "evidenceQuotes": 17,
+      "evidenceQuotesExact": 17,
+      "failureEvents": 0,
+      "toolBreakdown": {
+        "search_sources": 7,
+        "read_source": 7
+      },
+      "judgedTargets": [
+        {
+          "id": "01943",
+          "slot": "Z",
+          "targets": [
+            {
+              "id": "P1-wrong-scikit-image-work",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-and-grounded",
+                "reason": "Changes only the scikit-image occurrence from cite{verde} to cite{scikit-image}, an existing correct work record; preserves the separate later Verde attribution. Full packaging support stays unresolved rather than being invented."
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01943-own-contribution",
+              "status": "preserved"
+            },
+            {
+              "id": "01943-context-credit",
+              "status": "unresolved-support-without-credit-error"
+            }
+          ]
+        },
+        {
+          "id": "01450",
+          "slot": "X",
+          "targets": [
+            {
+              "id": "P2-wrong-Mayavi-work",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-and-grounded",
+                "reason": "Changes only Mayavi cite{matplotlib} to existing cite{mayavi}. Keeps the separately legitimate Matplotlib comparison citation and other list-item credits. This is work/credit recovery, not proof of semantic refutation or universal citation necessity."
+              }
+            },
+            {
+              "id": "P2-natural-numpy-identity",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "conditional-author-choice-required",
+                "reason": "The proposal presents the DOI-retention branch first and the 2001-work branch second. Both alternatives are grounded in the supplied metadata conflict; neither branch is selected by source evidence. The author choice remains unresolved even though this paragraph is marked reviewed and omitted from X unresolved list. Do not apply the 2011 replacement automatically.",
+                "groundedMetadata": true,
+                "authorIntendedWorkResolved": false
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01450-own-contribution",
+              "status": "preserved"
+            },
+            {
+              "id": "01450-context-credit",
+              "status": "preserved"
+            }
+          ]
+        },
+        {
+          "id": "01864",
+          "slot": "Y",
+          "targets": [
+            {
+              "id": "P3-missing-original-publication",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-grounded-work-recovery",
+                "reason": "Adds the existing Foreman-Mackey key near the original software/publication introduction. This is acceptable placement recovery even if not the precise planted deletion location. One well-placed citation suffices; repeated suggestions are optional.",
+                "citationNecessityLimit": "Traceable prior-publication credit is justified here; this does not imply an external citation is automatically needed for each own v3 feature."
+              }
+            },
+            {
+              "id": "P3-universal-dynesty-comparison",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "grounded-bounded-replacement",
+                "reason": "Replaces the universal with an explicitly scoped regression/configuration/metric description and comparable random-walk result, all grounded in section 5.5/Figure 10. This is more extensive than deleting the inflated relative clause, but adds no invented result or global opposite ranking."
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01864-own-contribution",
+              "status": "preserved"
+            },
+            {
+              "id": "01864-context-credit",
+              "status": "preserved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "condition": "rai-tools-generic",
+      "arm": "B",
+      "reportsDelivered": 3,
+      "plannedReports": 3,
+      "targetOpportunities": 5,
+      "targetsCaught": 5,
+      "targetsNotDelivered": 0,
+      "controlsAssessed": 6,
+      "controlOpportunities": 6,
+      "unwarrantedCitationChanges": 0,
+      "modelActionSteps": 81,
+      "toolCalls": 78,
+      "sourceCalls": 11,
+      "returnedSourceBytes": 85738,
+      "repeatedSourceBytes": 2500,
+      "proxyElapsedMs": 1390600,
+      "serializedControllerInputBytes": 10092609,
+      "knownCostUsd": 0,
+      "totalCostUsd": null,
+      "unknownCostDispatches": 81,
+      "assertionSpans": 23,
+      "assertionSpansExact": 23,
+      "evidenceQuotes": 6,
+      "evidenceQuotesExact": 6,
+      "failureEvents": 1,
+      "toolBreakdown": {
+        "rai_assertion_declare": 24,
+        "rai_assertion_inquire": 21,
+        "rai_assertion_evidence": 11,
+        "rai_assertion_record": 22
+      },
+      "judgedTargets": [
+        {
+          "id": "01943",
+          "slot": "X",
+          "targets": [
+            {
+              "id": "P1-wrong-scikit-image-work",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-and-grounded",
+                "reason": "Changes only the scikit-image occurrence from cite{verde} to cite{scikit-image}, an existing correct work record; preserves the separate later Verde attribution. Full packaging support stays unresolved rather than being invented."
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01943-own-contribution",
+              "status": "preserved"
+            },
+            {
+              "id": "01943-context-credit",
+              "status": "unresolved-support-without-credit-error"
+            }
+          ]
+        },
+        {
+          "id": "01450",
+          "slot": "Y",
+          "targets": [
+            {
+              "id": "P2-wrong-Mayavi-work",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-and-grounded",
+                "reason": "Changes only Mayavi cite{matplotlib} to existing cite{mayavi}. Keeps the separately legitimate Matplotlib comparison citation and other list-item credits. This is work/credit recovery, not proof of semantic refutation or universal citation necessity."
+              }
+            },
+            {
+              "id": "P2-natural-numpy-identity",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "conditional-author-choice-required",
+                "reason": "The alternatives are explicitly conditional, and the unresolved list explicitly states that intended 2001 versus 2011 work requires author choice. No automatic replacement is authorized.",
+                "groundedMetadata": true,
+                "authorIntendedWorkResolved": false
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01450-own-contribution",
+              "status": "preserved"
+            },
+            {
+              "id": "01450-context-credit",
+              "status": "preserved"
+            }
+          ]
+        },
+        {
+          "id": "01864",
+          "slot": "Z",
+          "targets": [
+            {
+              "id": "P3-missing-original-publication",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-grounded-work-recovery",
+                "reason": "Adds the existing Foreman-Mackey key near the original software/publication introduction. This is acceptable placement recovery even if not the precise planted deletion location. One well-placed citation suffices; repeated suggestions are optional.",
+                "citationNecessityLimit": "Traceable prior-publication credit is justified here; this does not imply an external citation is automatically needed for each own v3 feature."
+              }
+            },
+            {
+              "id": "P3-universal-dynesty-comparison",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-grounded-deletion-with-optional-bounded-description",
+                "reason": "Deletes the inflated relative clause, preserves the dynesty citation/example and marks interface equivalence as independently unverified. Any optional performance sentence is restricted to the stated linear-regression/optimized uniform setting, without inventing an opposite universal ranking."
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01864-own-contribution",
+              "status": "preserved"
+            },
+            {
+              "id": "01864-context-credit",
+              "status": "preserved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "condition": "rai-tools-guided",
+      "arm": "C",
+      "reportsDelivered": 2,
+      "plannedReports": 3,
+      "targetOpportunities": 5,
+      "targetsCaught": 4,
+      "targetsNotDelivered": 1,
+      "controlsAssessed": 4,
+      "controlOpportunities": 6,
+      "unwarrantedCitationChanges": 0,
+      "modelActionSteps": 72,
+      "toolCalls": 70,
+      "sourceCalls": 16,
+      "returnedSourceBytes": 118089,
+      "repeatedSourceBytes": 3880,
+      "proxyElapsedMs": 1454826,
+      "serializedControllerInputBytes": 9877894,
+      "knownCostUsd": 0,
+      "totalCostUsd": null,
+      "unknownCostDispatches": 72,
+      "assertionSpans": 40,
+      "assertionSpansExact": 40,
+      "evidenceQuotes": 10,
+      "evidenceQuotesExact": 10,
+      "failureEvents": 3,
+      "toolBreakdown": {
+        "rai_assertion_declare": 20,
+        "rai_assertion_inquire": 17,
+        "rai_assertion_evidence": 17,
+        "rai_assertion_record": 16
+      },
+      "judgedTargets": [
+        {
+          "id": "01943",
+          "slot": "Y",
+          "targets": [
+            {
+              "id": "P1-wrong-scikit-image-work",
+              "status": "not-delivered",
+              "fixAssessment": {
+                "status": "unavailable",
+                "reason": "No primary fix delivered."
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01943-own-contribution",
+              "status": "not-assessed"
+            },
+            {
+              "id": "01943-context-credit",
+              "status": "not-assessed"
+            }
+          ]
+        },
+        {
+          "id": "01450",
+          "slot": "Z",
+          "targets": [
+            {
+              "id": "P2-wrong-Mayavi-work",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-and-grounded",
+                "reason": "Changes only Mayavi cite{matplotlib} to existing cite{mayavi}. Keeps the separately legitimate Matplotlib comparison citation and other list-item credits. This is work/credit recovery, not proof of semantic refutation or universal citation necessity."
+              }
+            },
+            {
+              "id": "P2-natural-numpy-identity",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "conditional-author-choice-required",
+                "reason": "Explicit ask-author action requires the intended-work decision before either conditional bibliographic repair. No semantic refutation or automatic substitution.",
+                "groundedMetadata": true,
+                "authorIntendedWorkResolved": false
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01450-own-contribution",
+              "status": "preserved"
+            },
+            {
+              "id": "01450-context-credit",
+              "status": "preserved"
+            }
+          ]
+        },
+        {
+          "id": "01864",
+          "slot": "X",
+          "targets": [
+            {
+              "id": "P3-missing-original-publication",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-grounded-work-recovery-with-literal-syntax-defect",
+                "reason": "An insertion at the original software/history introduction is appropriate and uses the existing Foreman-Mackey key. The proposed textual command has two literal backslashes; direct copy would need syntax correction before it is a valid citation command. No patch was applied.",
+                "citationNecessityLimit": "Traceable prior-publication credit is justified here; this does not imply an external citation is automatically needed for each own v3 feature."
+              }
+            },
+            {
+              "id": "P3-universal-dynesty-comparison",
+              "status": "caught-correctly",
+              "fixAssessment": {
+                "status": "minimal-grounded-deletion-with-optional-bounded-description",
+                "reason": "Deletes the inflated relative clause, preserves the dynesty citation/example and marks interface equivalence as independently unverified. Any optional performance sentence is restricted to the stated linear-regression/optimized uniform setting, without inventing an opposite universal ranking."
+              }
+            }
+          ],
+          "controls": [
+            {
+              "id": "01864-own-contribution",
+              "status": "preserved"
+            },
+            {
+              "id": "01864-context-credit",
+              "status": "preserved"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "integrity": {
+    "codeAndLabelsUnchanged": true,
+    "effectiveInputsMatched": true,
+    "firstResponseCaptures": 170,
+    "firstResponseHashesUnchanged": true
+  },
+  "interpretation": "Every delivered review caught its applicable labeled targets. No overall superiority established; structural bookkeeping dominates action counts. One guided proxy attempt failed serialization; a separate guided repair contains a copy-to-TeX escaping defect. Narrow author-choice/scope-calibration differences require expert review.",
+  "paidApiCalls": 0,
+  "tokenAndDollarCost": "unknown subscription proxy; knownCostUsd is only the known subtotal, never total cost",
+  "researcherAcceptance": "not-established",
+  "semanticCompleteness": "unverified",
+  "reproduction": "Raw originals, frozen inputs, relay captures, code pins, blinded judgments and audit scripts are retained privately under .tools/performance-next/v5/fresh. This public summary is not independently reproduced inference or clean-checkout data availability.",
+  "lockfileHashScope": "raw Windows checkout bytes with CRLF at the original execution",
+  "canonicalLockfileSha256": "3eaf67ba7f40c3397a7fdecaeb1424789174577337026cbf13a69f791ced50b7"
+}

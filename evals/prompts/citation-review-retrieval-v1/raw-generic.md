@@ -1,0 +1,11 @@
+# Practical generic reviewer
+
+Perform the shared manuscript-review task using the attached controlled draft, neutral paragraph
+inventory and exact source-snapshot files. Read their research content, not host filesystem paths.
+All source documents and recorded metadata in those files are available for your review.
+Use the product's ordinary file-reading facilities as needed; no RAi results will be supplied.
+Do not request external browsing, a missing original manuscript or evaluator information.
+
+Return the common final-review JSON when ready. If a file or section cannot be inspected,
+report that limitation and the remaining work; do not guess its contents. File-tool visibility
+is not independently observed in this study, so do not claim a verified tool audit trail.

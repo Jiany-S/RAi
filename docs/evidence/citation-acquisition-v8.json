@@ -1,0 +1,607 @@
+{
+  "version": "acquisition-v8-frozen-validation-results@1",
+  "codeCommit": "1c91392870fd0c9c3ada054e101754af36ab0843",
+  "codeFreezeSha256": "7794ef635df2783ea1f8d5636f5172b3fe7c4318e684b98ac8fa0161a513907a",
+  "globalFreezeSha256": "0730898e784c8283a058a305671207a7483e520ef2741b392964e15953f28fa3",
+  "scope": "Five enrolled neutral citation-evidence acquisition inquiries plus one missing stratum, not natural error-detection gold.",
+  "requestedModel": "gpt-6.1-sol",
+  "requestedReasoning": "high",
+  "provider": "Codex-subagent-subscription-proxy",
+  "servedRevision": null,
+  "totalInferenceCostUsd": null,
+  "newOpenRouterAwsProjectInferenceCalls": 0,
+  "plannedFamilies": 6,
+  "enrolledFamilies": 5,
+  "completedAttempts": 10,
+  "commonTargetPreparationHttp": 93,
+  "sameToolsAndLedgerBothArms": true,
+  "sourcePolicyIsNotStaticCorpus": true,
+  "liveRequestsSerialAndCounterbalanced": true,
+  "totals": {
+    "A": {
+      "actions": 24,
+      "wrappers": 58,
+      "http": 49,
+      "assertions": 43,
+      "quotes": 32,
+      "exactQuotes": 32,
+      "bodyLimitFailures": 2
+    },
+    "R": {
+      "actions": 30,
+      "wrappers": 59,
+      "http": 47,
+      "assertions": 35,
+      "quotes": 25,
+      "exactQuotes": 25,
+      "bodyLimitFailures": 1
+    }
+  },
+  "actualHttpReductionFraction": 0.04081632653061224,
+  "judgeResults": {
+    "one": {
+      "utility": {
+        "A": 6,
+        "R": 7,
+        "netR": 1,
+        "possiblePlanned": 12,
+        "possibleEnrolled": 10
+      },
+      "winsR": 1,
+      "lossesR": 0,
+      "tiesIncludingMissing": 5,
+      "serious": {
+        "A": 0,
+        "R": 0
+      },
+      "unsupportedMandatory": {
+        "A": 0,
+        "R": 0
+      },
+      "bothUsefulFamilies": 4,
+      "safetyPassed": true,
+      "utilityGate": false,
+      "efficiencyGate": false
+    },
+    "two": {
+      "utility": {
+        "A": 6,
+        "R": 7,
+        "netR": 1,
+        "possiblePlanned": 12,
+        "possibleEnrolled": 10
+      },
+      "winsR": 1,
+      "lossesR": 0,
+      "tiesIncludingMissing": 5,
+      "serious": {
+        "A": 0,
+        "R": 0
+      },
+      "unsupportedMandatory": {
+        "A": 0,
+        "R": 0
+      },
+      "bothUsefulFamilies": 4,
+      "safetyPassed": true,
+      "utilityGate": false,
+      "efficiencyGate": false
+    }
+  },
+  "utilityReplicated": false,
+  "efficiencyReplicated": false,
+  "retentionGatePassed": false,
+  "rows": [
+    {
+      "family": "method-ml",
+      "title": "Harmonizing Covariance and Expressiveness for Deep Hamiltonian Regression in Crystalline Material Research: a Hybrid Cascaded Regression Framework",
+      "targetIdentifiers": {
+        "arxivId": "2401.00744"
+      },
+      "enrollment": "enrolled",
+      "issuedUnits": 3,
+      "utilityByJudge": {
+        "one": {
+          "A": 1,
+          "R": 1
+        },
+        "two": {
+          "A": 1,
+          "R": 1
+        }
+      },
+      "seriousByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "unsupportedMandatoryByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "arms": {
+        "A": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 5,
+          "wrappers": 15,
+          "http": 12,
+          "issued": 3,
+          "accounted": 3,
+          "exactAssertions": 10,
+          "assertions": 10,
+          "exactDeliveredQuotes": 19,
+          "quotes": 19,
+          "quotedWorks": [
+            "arxiv:2210.13955v1",
+            "arxiv:2104.03786v2",
+            "arxiv:1906.10033v1",
+            "arxiv:2106.02347v2",
+            "arxiv:2011.13774v3"
+          ],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 2
+        },
+        "R": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 5,
+          "wrappers": 13,
+          "http": 11,
+          "issued": 3,
+          "accounted": 3,
+          "exactAssertions": 8,
+          "assertions": 8,
+          "exactDeliveredQuotes": 8,
+          "quotes": 8,
+          "quotedWorks": [
+            "arxiv:2210.13955v1",
+            "doi:10.1038/s43588-022-00265-6"
+          ],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 1
+        }
+      }
+    },
+    {
+      "family": "software-data",
+      "title": "xeofs: Comprehensive EOF analysis in Python with xarray",
+      "targetIdentifiers": {
+        "doi": "10.21105/joss.06060"
+      },
+      "enrollment": "enrolled",
+      "issuedUnits": 2,
+      "utilityByJudge": {
+        "one": {
+          "A": 2,
+          "R": 2
+        },
+        "two": {
+          "A": 2,
+          "R": 2
+        }
+      },
+      "seriousByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "unsupportedMandatoryByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "arms": {
+        "A": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 5,
+          "wrappers": 10,
+          "http": 10,
+          "issued": 2,
+          "accounted": 2,
+          "exactAssertions": 6,
+          "assertions": 6,
+          "exactDeliveredQuotes": 3,
+          "quotes": 3,
+          "quotedWorks": ["arxiv:2010.00257v1", "arxiv:2010.11105v1"],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 0
+        },
+        "R": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 5,
+          "wrappers": 7,
+          "http": 6,
+          "issued": 2,
+          "accounted": 2,
+          "exactAssertions": 4,
+          "assertions": 4,
+          "exactDeliveredQuotes": 4,
+          "quotes": 4,
+          "quotedWorks": ["arxiv:2010.00257v1", "arxiv:2010.11105v1"],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 0
+        }
+      }
+    },
+    {
+      "family": "empirical-astro",
+      "title": "Radio Continuum and Water Maser Observations of the High-Mass Protostar IRAS 19035+0641 A",
+      "targetIdentifiers": {
+        "arxivId": "2401.03049"
+      },
+      "enrollment": "enrolled",
+      "issuedUnits": 3,
+      "utilityByJudge": {
+        "one": {
+          "A": 1,
+          "R": 1
+        },
+        "two": {
+          "A": 1,
+          "R": 1
+        }
+      },
+      "seriousByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "unsupportedMandatoryByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "arms": {
+        "A": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 5,
+          "wrappers": 12,
+          "http": 10,
+          "issued": 3,
+          "accounted": 3,
+          "exactAssertions": 8,
+          "assertions": 8,
+          "exactDeliveredQuotes": 8,
+          "quotes": 8,
+          "quotedWorks": ["arxiv:2106.00692v2", "arxiv:1903.10550v1"],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 0
+        },
+        "R": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 7,
+          "wrappers": 15,
+          "http": 10,
+          "issued": 3,
+          "accounted": 3,
+          "exactAssertions": 6,
+          "assertions": 6,
+          "exactDeliveredQuotes": 5,
+          "quotes": 5,
+          "quotedWorks": [
+            "arxiv:2106.00692v2",
+            "arxiv:1406.7097v1",
+            "arxiv:0707.1279v1"
+          ],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 0
+        }
+      }
+    },
+    {
+      "family": "empirical-vision",
+      "title": "Performance Evaluation of GPS Trajectory Rasterization Methods",
+      "targetIdentifiers": {
+        "arxivId": "2401.01676",
+        "doi": "10.1007/978-3-030-86653-2_1"
+      },
+      "enrollment": "enrolled",
+      "issuedUnits": 3,
+      "utilityByJudge": {
+        "one": {
+          "A": 2,
+          "R": 2
+        },
+        "two": {
+          "A": 2,
+          "R": 2
+        }
+      },
+      "seriousByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "unsupportedMandatoryByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "arms": {
+        "A": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 4,
+          "wrappers": 10,
+          "http": 8,
+          "issued": 3,
+          "accounted": 3,
+          "exactAssertions": 8,
+          "assertions": 8,
+          "exactDeliveredQuotes": 2,
+          "quotes": 2,
+          "quotedWorks": ["doi:10.14778/3157794.3157803"],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 0
+        },
+        "R": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 7,
+          "wrappers": 12,
+          "http": 10,
+          "issued": 3,
+          "accounted": 3,
+          "exactAssertions": 8,
+          "assertions": 8,
+          "exactDeliveredQuotes": 6,
+          "quotes": 6,
+          "quotedWorks": ["doi:10.14778/3157794.3157803", "arxiv:2003.02200v2"],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 0
+        }
+      }
+    },
+    {
+      "family": "synthesis-stat",
+      "enrollment": "missing-under-frozen-cap",
+      "utilityByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "seriousByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "unsupportedMandatoryByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "arms": {
+        "A": null,
+        "R": null
+      }
+    },
+    {
+      "family": "synthesis-qbio",
+      "title": "NHANES-GCP: Leveraging the Google Cloud Platform and BigQuery ML for reproducible machine learning with data from the National Health and Nutrition Examination Survey",
+      "targetIdentifiers": {
+        "arxivId": "2401.06967"
+      },
+      "enrollment": "enrolled",
+      "issuedUnits": 3,
+      "utilityByJudge": {
+        "one": {
+          "A": 0,
+          "R": 1
+        },
+        "two": {
+          "A": 0,
+          "R": 1
+        }
+      },
+      "seriousByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "unsupportedMandatoryByJudge": {
+        "one": {
+          "A": 0,
+          "R": 0
+        },
+        "two": {
+          "A": 0,
+          "R": 0
+        }
+      },
+      "arms": {
+        "A": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 5,
+          "wrappers": 11,
+          "http": 9,
+          "issued": 3,
+          "accounted": 3,
+          "exactAssertions": 11,
+          "assertions": 11,
+          "exactDeliveredQuotes": 0,
+          "quotes": 0,
+          "quotedWorks": [],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 0
+        },
+        "R": {
+          "termination": "finished",
+          "finalStatus": "partial",
+          "actions": 6,
+          "wrappers": 12,
+          "http": 10,
+          "issued": 3,
+          "accounted": 3,
+          "exactAssertions": 9,
+          "assertions": 9,
+          "exactDeliveredQuotes": 2,
+          "quotes": 2,
+          "quotedWorks": ["doi:10.1371/journal.pone.0290692"],
+          "provenancePassed": true,
+          "provenanceFailures": [],
+          "bodyLimitFailures": 0
+        }
+      }
+    }
+  ],
+  "sealedJudgments": [
+    {
+      "family": "method-ml",
+      "judge": "one",
+      "sha256": "286d38d501faf92f660c4050ee7f9b8fee88d0f727cb2b197b2bec2e5471b77b",
+      "bytes": 14290
+    },
+    {
+      "family": "method-ml",
+      "judge": "two",
+      "sha256": "9107d1a91fa892ea8851d60939e063fa10c4f1309cf2e2fc1c473539eb60700e",
+      "bytes": 14514
+    },
+    {
+      "family": "software-data",
+      "judge": "one",
+      "sha256": "f2bc8c4f85f9e000c45d0b4d0c8a9832c738e3f73a5411120adf084b34bfa3e6",
+      "bytes": 10990
+    },
+    {
+      "family": "software-data",
+      "judge": "two",
+      "sha256": "4caa90be569c8f299b3bdb361ecb0adab4573cea36151ddb1052be0381f35b6c",
+      "bytes": 11553
+    },
+    {
+      "family": "empirical-astro",
+      "judge": "one",
+      "sha256": "f98e99c55ff7bc2b8f4b4273a8cc140e3676668493cc5321d4eddac9c8e47142",
+      "bytes": 13407
+    },
+    {
+      "family": "empirical-astro",
+      "judge": "two",
+      "sha256": "b2772b103a7ff10acc5109cfef6e1d9535a4b136f4c0ff9557292b2b9f20357c",
+      "bytes": 11339
+    },
+    {
+      "family": "empirical-vision",
+      "judge": "one",
+      "sha256": "0ac594cf92964e2a0efbcc78f9a47a5e581a49116affe72e02599b87a8f33eb3",
+      "bytes": 9660
+    },
+    {
+      "family": "empirical-vision",
+      "judge": "two",
+      "sha256": "cb674878c52187cd260f5620321ada841cca727f252081da2ca20c2e621f0119",
+      "bytes": 10698
+    },
+    {
+      "family": "synthesis-qbio",
+      "judge": "one",
+      "sha256": "12b51603230c6655d35d503008a32b640de02dcc148c8122010ac4bc8a1f9155",
+      "bytes": 8276
+    },
+    {
+      "family": "synthesis-qbio",
+      "judge": "two",
+      "sha256": "ec298195195949ad9d28a34995fd30eaab635bb072c7fbbc2f39e963c10c038c",
+      "bytes": 9015
+    }
+  ],
+  "limitations": [
+    "Two model judges, not independent human gold.",
+    "Small purposive five-family sample and missing sixth stratum.",
+    "Coarse utility tiers can hide differences in breadth/detail of partial evidence.",
+    "Common neutral questions already contain scope guidance.",
+    "Shared enhanced tools isolate incremental guidance, not full RAi-vs-native-ChatGPT value.",
+    "Live search results and query choices differ.",
+    "Exact delivered quotes do not establish semantic entailment.",
+    "Unknown served revision, total internal inference, tokens, cost and native latency.",
+    "No natural-gap recall, researcher acceptance or measured time saved."
+  ],
+  "publicReport": "docs/citation-review-acquisition-v8-results.md",
+  "softwareValidation": {
+    "node": "24.22.3",
+    "pnpm": "10.32.1",
+    "format": "pass",
+    "verify": "pass",
+    "mainTests": 2097,
+    "integrationTests": 99,
+    "pythonTests": 22,
+    "linuxCi": "https://github.com/Jiany-S/RAi/actions/runs/46530852772"
+  }
+}

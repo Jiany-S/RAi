@@ -185,6 +185,6 @@ it('refuses server startup when the raw review token is present', () => {
   expect(caught).toMatchObject({ code: 'REVIEW_CREDENTIAL_NOT_ALLOWED' });
   const message = (caught as Error).message;
   expect(message).toContain('RAI_REVIEW_TOKEN');
-  expect(message).toContain('docs/workflow-review.md');
+  expect(message).toContain('docs/history/platform/workflow-review.md');
   expect(message).not.toContain(reviewToken);
 });

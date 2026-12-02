@@ -1,0 +1,7 @@
+{
+  "root": "main.tex",
+  "sources": {
+    "main.tex": "\\documentclass{article}\n\\begin{document}\nA synthetic prior result \\cite{trial}.\n\\bibliography{refs}\n\\end{document}",
+    "refs.bib": "@article{trial,title={Synthetic source},author={Example, Alice},year={2026},doi={10.1234/synthetic}}"
+  }
+}

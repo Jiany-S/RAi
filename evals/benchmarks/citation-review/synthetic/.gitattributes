@@ -1,0 +1,4 @@
+# Keep fixture byte hashes and annotation offsets identical across checkouts.
+*.bib text eol=lf
+*.json text eol=lf
+*.tex text eol=lf

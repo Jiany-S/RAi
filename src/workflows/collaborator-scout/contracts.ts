@@ -6,7 +6,7 @@
  * tools; it preserves every provider field used by the core. Canonical author IDs are shared.
  * Reconcile the aggregate usage snapshot with #22's `ScoutUsageV1` and persisted run record.
  * Nothing here edits `src/workflows/contracts.ts`; shared names are imported from it unchanged.
- * Vocabulary follows `docs/sprint-2.md`.
+ * Vocabulary follows `docs/history/platform/sprint-2.md`.
  */
 import { z } from 'zod';
 import {
@@ -18,7 +18,7 @@ import {
 import { sourceSchema } from '../../domain/project-profile/contracts.js';
 import { authorIdSchema as canonicalAuthorIdSchema } from '../../connectors/researchers.js';
 
-/** Initial server ceilings from docs/sprint-2.md ("Deadlines, attempts and usage"). */
+/** Initial server ceilings from docs/history/platform/sprint-2.md ("Deadlines, attempts and usage"). */
 export const SCOUT_CEILINGS = {
   returnedAuthors: 10,
   inspectedCandidates: 3,

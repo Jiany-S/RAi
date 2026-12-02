@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/iGcpeYAiaQpEQvC//vMNdeUA4mk</id>
+  <title>arXiv Query: search_query=&amp;id_list=cs/9901002v1&amp;start=0&amp;max_results=1</title>
+  <updated>2026-11-15T20:12:25Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=1&amp;id_list=cs/9901002v1" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>1</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/cs/9901002v1</id>
+    <title>KnightCap: A chess program that learns by combining TD(lambda) with game-tree search</title>
+    <updated>1999-01-10T03:21:23Z</updated>
+    <link href="https://arxiv.org/abs/cs/9901002v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/cs/9901002v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>  In this paper we present TDLeaf(lambda), a variation on the TD(lambda) algorithm that enables it to be used in conjunction with game-tree search. We present some experiments in which our chess program ``KnightCap'' used TDLeaf(lambda) to learn its evaluation function while playing on the Free Internet Chess Server (FICS, fics.onenet.net). The main success we report is that KnightCap improved from a 1650 rating to a 2150 rating in just 308 games and 3 days of play. As a reference, a rating of 1650 corresponds to about level B human play (on a scale from E (1000) to A (1800)), while 2150 is human master level. We discuss some of the reasons for this success, principle among them being the use of on-line, rather than self-play.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>1999-01-10T03:21:23Z</published>
+    <arxiv:comment>9 pages</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <arxiv:journal_ref>MACHINE LEARNING Proceedings of the Fifteenth International Conference (ICML '98), ISBN 1-55860-556-8, ISSN 1049-1910, Madison WISCONSIN, July 24-27 1998, pages 28-36</arxiv:journal_ref>
+    <author>
+      <name>Jonathan Baxter</name>
+    </author>
+    <author>
+      <name>Andrew Tridgell</name>
+    </author>
+    <author>
+      <name>Lex Weaver</name>
+    </author>
+  </entry>
+</feed>

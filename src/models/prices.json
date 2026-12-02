@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "protocolDate": "2026-11-14",
+  "verifiedAt": "2026-11-15",
+  "currency": "USD",
+  "note": "Standard first-party text API rates verified Nov 15, not an archived Nov 14 quote. No batch, priority, regional, tools, cache writes or long-context pricing. Explicit configuration only.",
+  "sources": [
+    "https://developers.openai.com/api/docs/pricing",
+    "https://platform.claude.com/docs/en/about-claude/pricing"
+  ],
+  "models": [
+    {
+      "vendor": "openai",
+      "model": "gpt-6-luna",
+      "input": 0.1,
+      "cached": 0.01,
+      "output": 0.5,
+      "inputCeiling": 100000
+    },
+    {
+      "vendor": "openai",
+      "model": "gpt-6.1-sol",
+      "input": 2,
+      "cached": 0.1,
+      "output": 10,
+      "inputCeiling": 100000
+    },
+    {
+      "vendor": "openai",
+      "model": "gpt-6-astra",
+      "input": 10,
+      "cached": 1,
+      "output": 50,
+      "inputCeiling": 100000
+    },
+    {
+      "vendor": "anthropic",
+      "model": "claude-haiku-4-5",
+      "input": 1,
+      "cached": 0.1,
+      "output": 5,
+      "inputCeiling": 100000
+    },
+    {
+      "vendor": "anthropic",
+      "model": "claude-sonnet-4-6",
+      "input": 3,
+      "cached": 0.3,
+      "output": 15,
+      "inputCeiling": 100000
+    },
+    {
+      "vendor": "anthropic",
+      "model": "claude-opus-4-6",
+      "input": 5,
+      "cached": 0.5,
+      "output": 25,
+      "inputCeiling": 100000
+    }
+  ]
+}

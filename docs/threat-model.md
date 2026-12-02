@@ -1,5 +1,172 @@
 # Lightweight threat model
 
+The experimental [paragraph profile](citation-review-paragraph-workflow.md) is local selected-corpus
+tooling, separate from hosted authorization. Reuse requires retained actual receipt/window IDs,
+exact quotes and current revision/generation/catalog. Scope drift fails before cache reuse or
+submission and after async work; this is not a hosted change-and-restore revocation epoch.
+Atomic composition cannot leave partial decisions after rejection. Semantic judgments and human
+acceptance stay separate. Schema errors expose static codes/trusted paths, never rejected values
+or exception messages. Batch calls do not interpolate handles or repair failures. Exclusive relay
+publication requires a matching request and preserves first bytes. Citation previews are syntax,
+not support, placement or edit permission.
+
+Hosted review v3 composes owned snapshot authority with the existing evidence/preview engine.
+Only browser-session routes with exact origin and CSRF can invoke the operator decision capability;
+the recorded actor comes from verified credentials. MCP can save existing decisions but cannot
+create one. Browser authentication is a channel, not proof of physical human presence. Model
+support labels and validated quote positions are still proposals, not scientific ground truth.
+
+Raw headers, authorization values, URLs and request bodies remain excluded from logs. MCP retains
+the standard JSON transport; browser/import parsing, origin and authentication checks remain in
+force. Evidence pages recheck owner/current revision and exact claim binding before delivery.
+
+An unlinked title-search record cannot veto an exact DOI or pinned arXiv record merely because
+another publication has different metadata. It remains an explicitly unverified alternative,
+never an inferred work alias or inspected text for the requested source. Contradictory metadata
+carrying a requested identifier, explicit arXiv version differences and absent exact evidence
+remain blocking controls.
+
+The November 29 staging connection keeps five-minute access tokens. The operator explicitly
+authorized rotating refresh tokens limited to one hour total and 15 minutes idle for its existing
+ChatGPT client; dashboard readback and renewed consent are separate deployment evidence. The
+backend still checks scope, owner, expiry and durable revocation per operation. Refresh does not
+create researcher decisions or extend an old source revision's authority.
+
+Private checkpoints are bounded, owner-filtered and tied to immutable raw/derived hashes. Writes
+serialize owner/project admission; reads require the active source; deletion removes private
+reports in the project deletion transaction. Active state is ephemeral. Failed writes are visibly
+unsaved and retain recoverable guidance. Host text uses textContent; no private data enters static
+HTML/assets/logs. Public metadata is an explicit adapter; private source-grant revocation and cited
+verification remain separate #144 integration gates, not implied by this public adapter.
+Public discovery observations are unverified and ineligible for support or citation preview.
+Selection uses a server-held ID bound to the claim, active generation and review. The selected
+metadata goes through the existing exact identity and scope checks. Search and verification share
+the public dispatch cap, and oversized discovery responses return an explicit limit.
+
+The default release process/image is the managed-identity citation-project host. Historical
+local-token workflows require explicit legacy commands and separate configuration. This
+separation does not authorize sources or prove actual ChatGPT integration. The anonymous local
+review panel remains loopback-only and cannot become the hosted decision channel.
+
+## Citation-review boundaries
+
+Development pilot responses are untrusted bytes. The scorer bounds files, decodes strict UTF-8 and
+rejects duplicate keys and non-JSON numeric constants before awarding any labels. It verifies frozen
+input/gold/prompt hashes and emits only aggregate metadata. A parser correction must preserve original
+answers/scores, record its new version/hash and disclose its timing; it cannot become a retroactive
+pre-inference freeze or researcher adjudication.
+
+The #141 foundation is a local developer integration, not a public multi-user private-draft service.
+MCP receives only selected draft text and bounded host proposals. Source text is untrusted data,
+never instructions or permission. Host/model attribution labels are reported metadata, not identity
+authentication. The host supplies a unique session ID; model tools cannot establish human approval.
+
+The evidence adapter retrieves server-held prepared evidence by ID; never accept a model-supplied
+replacement evidence object. Validate exact quotes and claim/revision bindings. Source identity,
+access scope, semantic support, and a human decision are independent. Do not fetch arbitrary
+model-provided URLs or run LaTeX/shell commands from manuscript text.
+
+A loopback panel must validate bind address, Host, Origin, content type, body limits, and a
+human-channel CSRF capability; do not expose that capability to MCP/model tools. Local processes
+running as the operator remain trusted. Export/preview is not remote document writeback.
+The separate owned-intake app implements authenticated remote transport, ownership, bounded temporary
+file fetching and durable upload storage. These controls are not inherited by local review sessions;
+the owned source-review bridge adds separate binding checks below. Actual ChatGPT acceptance remains open.
+
+OpenRouter keys stay outside tracked files and outside the plugin host path. Pin provider/model
+and privacy settings, bound requests, sanitize errors, and retain unknown-charge reservations.
+The API runner and adapter cap complete encoded requests at 64,000 bytes before reservation or
+dispatch against a fixed 100,000-input-token allowance. The framing margin assumes at most one
+token per encoded request byte; it is not universal upstream billing assurance. Reconcile actual
+charges and block unknown costs. Bounded report pages must advance or stop explicitly when an
+exact item cannot fit; deferred lists stay visibly unshown, with full results retained server-side.
+The cost ledger must never contain credentials/prompts/private manuscript text. Do not log raw
+tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
+
+## Owned source-review bridge (#150)
+
+Private source ZIP reads require owner/live/current-head SQL admission, not caller-supplied draft,
+filesystem or URL access. Raw/extraction hashes and document/project/snapshot IDs bind each run.
+Full source has its own representation hash/root/parser limits: a truncated intake extraction does
+not attest all original review text. Safe parsing writes/executes nothing and invokes no provider or
+model. PDF remains unsupported for this source bridge; filenames/text/host labels remain data.
+
+Each operation checks authority before and after work. Changed/deleted/hash-mismatched snapshots
+block output and abort/dispose the engine, including prepared asynchronous results. Foreign run IDs
+do not disclose existence. Capacity reservations precede asynchronous loading. Stale-run reclamation
+is limited to same-owner/project entries present before its metadata preflight, preventing a delayed
+old-head response from evicting a newer admitted run. Idle expiry/restart has no implicit durable
+rehydration. Pages bound output without cutting claims/context.
+Long source paths can inflate parser warning metadata beyond a report budget. Hosted surface `@2`
+uses count/hash descriptors in repeated summaries and an explicit warning-page locator; complete
+origin/message records remain available through the same authenticated, source-fenced report/export
+tools. Counts preserve entries across origins. Pages either advance with whole strings or return an
+explicit size error. Warning hashes bind ordered content, not semantic validity or approval; fixed
+product limitations stay visible. Export requires collecting both sections with matching manifests.
+
+The hosted adapter exposes only paragraph triage. It has no local `decide`, `edit` or `applyAccepted`
+capability and mounts no anonymous operator panel. Project import, host assessment, complete paragraph
+coverage or unreviewed export cannot create approval or establish semantic support. Amir's standalone
+verification/passage-selection queues and authenticated researcher decisions remain separate ports.
+
+## Owned project intake boundary (#143)
+
+The [implemented intake slice](citation-project-intake.md) is a separate entry point, not a public
+exposure of the anonymous local review panel or the old platform workflows. Browser OIDC and hosted
+MCP JWTs resolve validated issuer/subject to one stable internal owner; email equality and model
+inputs cannot link/select accounts. MCP verifies issuer, resource audience, signature, allowlisted
+client, scope and local revocation. Browser mutations require session, CSRF and exact origin. HTTPS
+cookies, strict portal CSP, exact Host admission and bounded proxy trust constrain the HTTP boundary.
+Actual ChatGPT connection and browser acceptance are not established by synthetic provider tests.
+
+| Boundary                                | Implemented controls / limit                                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host-selected file -> network           | Native file metadata is untrusted; only exact configured HTTPS hosts/443, all-public DNS answers and pinned TLS address. No redirects, caller headers, arbitrary fetch, local paths or URL persistence. Empty default allowlist disables native downloads pending actual-host verification; portal upload is independent. |
+| Upload -> parser                        | Signature/media/byte limits, safe ZIP validation, bounded PDF pages/text and source-file selection. No OCR, TeX execution, external resource fetch or backend model inference. Document text grants no capability.                                                                                                        |
+| Authenticated owner -> storage          | Parameterized owner/project predicates and composite constraints; private raw `bytea` and extracted payloads are absent from list/detail/status responses. No foreign exact-match oracle.                                                                                                                                 |
+| Retry/concurrent uploads -> publication | Owner advisory lock, atomic inserts, bounded quotas/aliases, request-hash conflict checks and rollback. Explicit target selection handles uncertainty; exact historical reuse cannot rewind active content.                                                                                                               |
+| Worker -> immutable derivation          | Bounded local queue, 60 s lease, random token CAS, original/derived hash/config binding, live owner/project recheck. Old/expired completion cannot publish. Storage errors retain uncertain state; status polling can reschedule after restart.                                                                           |
+| Project delete -> late retry/worker     | Purge bytes/extracted text/title/filenames; hide all artifacts; minimal ID/hash/key tombstones reject resurrection and late publication. Backup/media erasure is not proven.                                                                                                                                              |
+| Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                |
+
+Project creation is a requested application write, not citation acceptance. Import states and
+extraction hashes prove neither semantic support nor review completeness. The current extractors
+always return explicit partial scope (`PDF_TEXT_ONLY` or `SOURCE_LITERAL_ONLY`). There is no model
+approval tool. The source-review bridge binds ephemeral runs; future durable run/decision storage must bind
+owner/project/document/snapshot/revision and invalidate changed-draft artifacts.
+
+Intake persistence/restart and owner isolation have real PostgreSQL tests; one HTTP/JWT/portal/worker
+integration uses synthetic login/download ports. This does not prove a deployed OAuth consent flow,
+native-file authority, actual browser usability, autonomous durable job recovery, or horizontal worker
+resumption. Connected-provider scopes/revocation/freshness, explicit ZIP multi-root selection, and owned
+review-run persistence remain separate work in the [product plan](citation-review-product-plan.md).
+
+Stored-text retrieval reuses owned snapshot validation and returns one exact located block slice,
+bounded by UTF-8 bytes with UTF-16 locators and immutable hashes. Draft text remains untrusted data;
+the read-only tool grants no citation support, coverage or approval. Unavailable text is explicit.
+Production readiness checks all required table privileges as well as the existing excess-right
+guard. The deployment grant script adds only named identity/intake grants and preserves existing
+grants; it creates no login, password, provider access, queue access or approval capability.
+
+The artifact scorer validates complete case-file/hash bindings before its matched-settings gate.
+Recorded model/provider, code/runtime/tool-view, source and budget pins are artifact provenance,
+not independent proof of actual execution or human approval. Missing or invalid pins exclude a
+family from paired estimates without dropping any condition outcomes. Prices and ceilings contain
+no credentials; the gate compares planned settings and does not certify equal external ledger
+headroom. See the [pairing contract](citation-review-capacity.md#scoring-runs).
+
+## Exploratory study boundary
+
+Exploratory study tools receive only strict reviewer claim/passage records, with case-local search,
+hash-bound exact locators, bounded requests and no network/model access. Synthetic passage IDs and
+lexical cues cannot establish publication identity or semantic support. The data/scoring CLI pins
+the full plan and artifacts, separates evaluator labels from uploaded files and retains every
+planned outcome. Actual UI first replies remain ignored and hash-bound; fixture tests and model
+outputs never become human approval. This is attached-output assistance, not authenticated native
+ChatGPT MCP acceptance. The full run contract is in the [study protocol](citation-review-prompt-study.md).
+
+## Earlier platform analysis
+
 ## Assets
 
 Unpublished research; PI/student email content; applicant/student PII; OAuth access/refresh tokens;
@@ -32,7 +199,7 @@ No EML content grants capabilities or supplies consent. The caller's authorized:
 not independent third-party consent evidence. New tests cover injection, no fetch, private logging
 and real PostgreSQL import persistence. Sender headers are not authenticated by DKIM/SPF.
 Production Radar/draft/review bindings and PostgreSQL atomic proof consumption are now implemented;
-see [workflow review](workflow-review.md). Proof issuance is limited to a trusted authenticated TTY
+see [workflow review](history/platform/workflow-review.md). Proof issuance is limited to a trusted authenticated TTY
 command with exact-content display; no tool/HTTP issuance or token output exists. Hash-only proof
 storage and owner/project/version/hash/expiry checks are tested with races and rollback. Terminal
 content rejects control/format sequences. TTY access is a local trust boundary, not proof of identity.
@@ -59,3 +226,82 @@ Use separate runtime/migration roles and rotated scoped credentials.
 
 Review on each connector/transport/data/effect change. On disclosure, stop processing, revoke
 credentials, preserve sanitized evidence, notify privately, and add a regression/failure row.
+
+## Selected source-snapshot development boundary
+
+The optional cited-review extension reads a trusted operator-selected host snapshot before
+startup. Model arguments cannot add a source, select a filesystem path, fetch a URL, populate
+the frozen metadata cache or create approval. Source text/reference mappings are inert data.
+Pinned work/version, exact text hashes and offsets bind issued windows to later assessments;
+they do not prove that a supplied text belongs to its claimed publication or semantically supports it.
+
+Check draft generation and cited source binding before/after asynchronous work. Latch observed
+revocation so regrant cannot release a pending old reply. Keep complete parser warnings behind
+bounded hashed pages; never suppress a warning to satisfy a response cap. Host file reads and
+serialized source/model views have independent byte limits.
+
+This local source-snapshot CLI is not multi-user authorization or a durable remote store.
+Its gap port is independently frozen; a hosted composition must share authenticated
+owner/source/revocation lifetimes across gap and cited paths before exposure. Scope-ground
+fields are declarations, not a semantic oracle, and final model prose can still ignore a rejected
+proposal. Evaluate that prose separately; no model-produced artifact is human acceptance.
+
+Admitting a retrieved window is not selection for a later claim. Require its selectionId rather
+than silently upgrading an omitted selection to full text. Deduplicate repeated metadata before
+candidate limits, and retain counted binding IDs plus exact follow-up parent edges in exports;
+otherwise consumers could confuse retrieval observations, direct citations and source chains.
+
+## Experimental assertion profile
+
+The opt-in single-review stdio composition loads operator-selected draft/source files before
+startup. Tools cannot select paths/URLs, register grants, replace drafts, apply edits or create
+acceptance. There is no public listener. Publication labels and source ports are trusted local
+inputs; hashes establish internal consistency, not publication authenticity. Hosted ownership,
+shared revocation and durable reports are outside this profile.
+
+Materiality, ownership, support and credit remain host proposals even when exact spans validate.
+Explicit unknown parts cannot become full support, but a host can still omit or misjudge facts.
+Expose that remaining risk. Quotas bound calls and state. Private evaluator first-byte captures
+are separate from telemetry and do not establish real researcher feedback.
+
+The version-2 assertion context checkpoint is a projection of current retained state. It does
+not attest semantic truth, grant source access or revive stopped inquiries. Source/draft text
+remains untrusted even when embedded in a question. Exact passage inspection is still required.
+The optional evaluator state port is a trusted controller dependency and must refer to the same
+workflow as its tool adapter; matching hashes alone do not attest independent server ownership.
+It requires pinned review/revision/generation/catalog before inference and fences drift before
+subsequent dispatch. Error-envelope checkpoints are not trusted by the evaluator: it reads its
+own port after sanitized recoverable failures. Full reports go only to the deliberately supplied
+private recorder, never a model-chosen file, telemetry, stderr or MCP stdout. Report collection
+is an engineering artifact and cannot create researcher acceptance. No restart durability or
+hosted authentication is established by this local state/export feature.
+
+## Explicit discovery and selected PDF preparation
+
+The [discovery-first port](citation-review-discovery-first.md) retains provider observations before
+optional primary consistency checks. An observation/verified ID is not semantic support or a grant.
+Opaque observation IDs bind the local acquisition revision/generation/scope. Observed drift latches;
+restoring a previous head does not promote a late response. Unknown identity does not erase text,
+but no fabricated canonical identity may be exported.
+
+The selected-PDF adapter is trusted-host composition only. Derive one allowed arXiv PDF URL from a
+consistent explicit version; metadata URLs/model text cannot redirect acquisition. Bound bytes,
+time/pages/text with the existing worker (no OCR, external resources or TeX execution). Worker
+isolation is not an OS sandbox. Check raw/text hashes, page coverage and exact unit offsets. Keep
+partial extraction, unavailable tails and graphics/table/reading-order limitations alongside every
+derived snapshot; a snapshot without its manifest does not attest full-paper evidence.
+
+Acquisition does not mutate an active review's catalog/grants. Freeze a new selected snapshot before
+creating a new review. Public metadata/PDF access is not a hosted ownership or revocation service.
+Private evaluation capture uses an explicit directory, fixed public routes, pre-dispatch intent,
+bounded decoded streams, cancelled abandoned bodies and static failures. Unknown interrupted
+dispatch/cost remains unknown. No provider credentials, private draft or arbitrary error text belongs
+in these public transport logs. No default network/model/telemetry path is introduced.
+
+The consolidated controller treats recorder awaits as revision boundaries too: dispatch requires
+a fresh binding and a late draft change explicitly invalidates the published outcome. Stale
+acquisition diagnostics expose counters only. Newly fetched selected abstract text has its own
+record/query receipt and retrieval time; metadata consistency cannot transfer text across an
+unconfirmed arXiv version. Journal reclamation is restricted to unreadable checkpoints of the
+same credential-derived owner and locked project; it grants no historical read or cross-project
+delete capability. Normal code-owner review remains separate from agent validation.

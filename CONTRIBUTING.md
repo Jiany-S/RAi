@@ -13,7 +13,8 @@ Test meaningful behavior/failures/boundaries, not scaffolding. Review dependency
 Generate/review migrations and metadata together; do not edit already-applied migrations.
 Update contracts, ADRs, and rubric evidence as behavior changes.
 Coordinate sequential migration numbers with Jiany; reuse shared project/workflow DTOs.
-See docs/sprint-1.md for issue ownership and dependency order.
+See docs/delivery-plan.md for current ownership, acceptance gates and dependency order.
+Earlier sprint plans are historical; docs/history/README.md indexes retained work.
 
 Disclose AI-assisted development according to current course rules; confirm any required form
 before submission. No course-specific disclosure policy has been supplied in this repository.
@@ -21,4 +22,6 @@ before submission. No course-specific disclosure policy has been supplied in thi
 Never commit private datasets or .env. Log only static messages and sanitized metadata, never raw
 inputs/prompts/provider errors/credentials. Evaluation changes need provenance/version/split,
 baseline/metrics/thresholds/budgets/commands; never tune on held-out cases or run paid AI in PR CI.
-CODEOWNERS is commented: set actual owners and branch protection before relying on enforcement.
+CODEOWNERS names the three verified collaborators. Main requires current `validate`, one approving
+review with code-owner review enabled, and resolved conversations; admin enforcement is enabled.
+Use another collaborator's review, never self-approval or a protection bypass.

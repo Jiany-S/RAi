@@ -1,66 +1,53 @@
-# Repository tree
+# Repository map
 
-Implemented Sprint 1 modules appear below. Generated output, credentials, local runtimes,
-dependencies and reserved `.gitkeep` directories are omitted. Reserved Scout/embedding/Jev/cascade
-directories do not imply implemented features.
+The active product is citation review. Start in the [root README](../README.md);
+[the delivery plan](delivery-plan.md) owns capability and acceptance status.
 
 ```text
 RAi/
-├── .github/workflows/ci.yml          # locked validation + offline rehearsal
-├── docs/                            # contracts, architecture, threat/failure/eval/demo, ADRs
-│   ├── sprint-1.md
-│   ├── sprint-1-closeout.md
-│   ├── openalex.md
-│   ├── email-import.md
-│   ├── radar.md
-│   └── workflow-review.md
-├── evals/
-│   ├── baselines/synthetic.ts
-│   ├── datasets/paper-relevance/     # synthetic manifest and held-out readiness
-│   ├── fixtures/                    # synthetic profile, papers, EML and relevance labels
-│   ├── metrics/                     # accuracy, precision@k, nDCG@k
-│   └── runners/                     # synthetic smoke and Radar plumbing
-├── scripts/
-│   ├── init-local-auth.mjs
-│   ├── demo-projects.mjs
-│   ├── demo-email.mjs
-│   ├── demo-workflows.mjs            # shared restricted MCP child launcher
-│   ├── rehearse-workflows.mjs        # disposable compiled REST/MCP engineering chain
-│   └── validate.mjs
+├── .github/                        # required CI, PR template and code owners
+├── config/                         # public example configuration, never credentials
+├── deploy/                         # citation host deployment and restricted database roles
+├── docs/
+│   ├── README.md                   # current guides, research and results index
+│   ├── evidence/                   # public measured-run summaries with explicit limits
+│   ├── retrieval-study/            # Jad's scoring/runbook/report kit
+│   ├── adr/                        # design decisions; 0015–0017 cover current review/intake
+│   └── history/                    # retained consolidation and platform history
+├── plugins/rai-citation-review/    # host-facing citation review skill and policy
 ├── src/
-│   ├── cli/review-draft.ts           # separate authenticated interactive operator channel
-│   ├── connectors/
-│   │   ├── papers.ts
-│   │   └── openalex/                # normalization, live/offline providers and CLI
-│   ├── db/
-│   │   ├── migrations/              # 0000 foundation, 0001 projects, 0002 EML, 0003 review
-│   │   ├── repositories/            # projects, emails, drafts/proofs/decisions
-│   │   ├── schema/
-│   │   ├── client.ts
-│   │   └── migrate.ts
-│   ├── domain/                      # project service/contracts; approvals; context/errors
-│   ├── email/                       # MIME parsing, triage, service and repository interface
-│   ├── http/routes.ts
-│   ├── mcp/                         # stdio entry point and platform tool adapters
-│   ├── observability/               # IDs, safe logger/metrics, bounded operations
-│   ├── security/                    # config, local auth, input and review credentials
-│   ├── workflows/
-│   │   ├── contracts.ts
-│   │   ├── academic-inbox/           # model schema, Bedrock, template, draft/review
-│   │   └── research-radar/           # public query, tokenization, ranking and workflow
-│   ├── jobs/queue.ts                # explicit pg-boss factory; no automatic worker
-│   ├── composition.ts
-│   ├── platform.ts
-│   ├── app.ts
-│   ├── health.ts
-│   └── main.ts
-├── tests/                           # unit, e2e, security, failures, real-PG integration
-├── Dockerfile
-├── docker-compose.yml
-├── package.json
-├── pnpm-lock.yaml
-├── vitest.config.ts
-├── README.md
-├── CONTRIBUTING.md
-└── SECURITY.md
+│   ├── citation-projects/          # owned intake, snapshots, authenticated review and exports
+│   ├── references/
+│   │   ├── bibtex/, latex/         # bounded selected-project parsing, no TeX execution
+│   │   ├── audit/                  # gap proposals, evidence artifacts and citation previews
+│   │   ├── retrieval/              # source corpus, lexical search and acquisition ledger
+│   │   ├── review/                 # cited claims, paragraph/assertion coverage and revisions
+│   │   └── resolve.ts             # publication identity resolution and provenance
+│   ├── connectors/                # scholarly indexes and retained provider adapters
+│   ├── review-ui/                 # loopback panel, evidence adapters and source snapshots
+│   ├── mcp/                       # explicit local tool profiles; not implicit hosting
+│   ├── identity/, security/        # managed authentication and shared security boundaries
+│   ├── db/                        # schema, immutable applied migrations and repositories
+│   └── models/                    # explicit experiment adapters and shared spend accounting
+├── evals/
+│   ├── agents/                    # bounded experimental controllers and capture utilities
+│   ├── retrieval-study/           # capture conversion, freeze checks, scoring and rehearsal
+│   ├── prompts/, datasets/        # versioned evaluation inputs and profiles
+│   └── runners/                   # current review runners and retained legacy evaluations
+├── tests/                         # unit, HTTP/MCP, security, failure and real PostgreSQL checks
+├── scripts/                       # validation and isolated runtime/offline rehearsals
+├── results/README.md              # generated result policy; run outputs are ignored
+├── Dockerfile                     # default citation host; explicit historical legacy target
+├── docker-compose.yml             # PostgreSQL; historical app requires --profile legacy
+├── package.json                   # Node 24+, pinned pnpm and explicit legacy: commands
+└── pnpm-lock.yaml
 ```
+
+The evaluator, local source profile, experimental acquisition and owned host expose distinct
+contracts. Their presence in one tree does not establish hosted integration or a completed pilot.
+
+Earlier Radar/Inbox/Scout implementation remains for reusable infrastructure and regression
+reproduction, including `src/workflows/`, `src/scout/`, `src/email/` and their platform composition.
+Its plans and evidence are indexed in [the platform archive](history/platform/README.md).
+Dependencies, builds, private drafts, credentials, local worktrees and `.tools` evidence are not
+part of this tracked map. Frozen historical runs refer to their original code pins.

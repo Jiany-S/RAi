@@ -1,0 +1,100 @@
+{
+  "version": "lean-exposed-regression@1",
+  "implementationCommit": "f55b7ee0e32e595465d7dfffd7cc4232e5ebd7c6",
+  "scope": "One previously exposed emcee family; development regression, not fresh validation or native ChatGPT.",
+  "model": {
+    "requestedModel": "gpt-6.1-sol",
+    "requestedReasoning": "high",
+    "provider": "Codex-subagent-subscription-proxy",
+    "servedRevision": null,
+    "tokens": null,
+    "totalUsd": null
+  },
+  "limits": {
+    "maxModelSteps": 50,
+    "maxToolCalls": 60,
+    "maxSourceCalls": 20,
+    "maxContextBytes": 1000000,
+    "maxToolResultBytes": 196000,
+    "maxOutputTokens": 10000,
+    "deadlineMs": 1800000
+  },
+  "conditions": [
+    {
+      "condition": "ordinary",
+      "deliveredUnits": 8,
+      "issuedUnits": 8,
+      "targetsCaught": 2,
+      "targets": 2,
+      "controlFalseAlarms": 0,
+      "controls": 2,
+      "modelActionResponses": 4,
+      "toolCalls": 10,
+      "actualSourceCalls": 10,
+      "toolErrors": 0,
+      "assertions": 17,
+      "exactAssertionSpans": 17,
+      "evidenceQuotes": 11,
+      "exactQuotes": 11
+    },
+    {
+      "condition": "paragraph-rai",
+      "deliveredUnits": 8,
+      "issuedUnits": 8,
+      "targetsCaught": 2,
+      "targets": 2,
+      "controlFalseAlarms": 0,
+      "controls": 2,
+      "modelActionResponses": 6,
+      "toolCalls": 16,
+      "actualSourceCalls": 8,
+      "toolErrors": 0,
+      "assertions": 19,
+      "exactAssertionSpans": 19,
+      "evidenceQuotes": 10,
+      "exactQuotes": 10
+    }
+  ],
+  "adjudication": {
+    "status": "condition-masked model judgment, not human gold",
+    "comparison": "equivalent core findings; no overall advantage established",
+    "additionalWeakness": "Both overquery a generic alternative-proposal performance claim already supported by a source comparison; RAi also overstates credit uncertainty.",
+    "repairLimitation": "State effective sample size per likelihood call explicitly; do not infer wall-clock speed."
+  },
+  "integrity": {
+    "firstResponses": 10,
+    "capturesMatched": 10,
+    "packetPinsMatched": true,
+    "codePinsMatched": true
+  },
+  "engineeringReplay": {
+    "scripted": true,
+    "identicalDecisions": true,
+    "legacyToolCalls": 8,
+    "paragraphToolCalls": 4,
+    "legacySourceCalls": 2,
+    "paragraphSourceCalls": 1,
+    "modelQualityEvidence": false
+  },
+  "cost": {
+    "knownUsdSubtotal": 0,
+    "unknownCostResponses": 10,
+    "totalUsd": null,
+    "paidProjectApiInferenceUsed": false
+  },
+  "claims": {
+    "superiority": false,
+    "expertLabels": false,
+    "naturalGapRecall": false,
+    "researcherAcceptance": false,
+    "hostedChatGPTAcceptance": false
+  },
+  "acquisitionPreflight": {
+    "scope": "Exposed Altair/Vega-Lite public-metadata feasibility; not model comparison or full-text acquisition",
+    "rawHttpDispatches": 2,
+    "raiHttpDispatches": 10,
+    "raiConfiguredRequestCap": 10,
+    "allHttpResponses200": true,
+    "limitation": "Earlier candidates consumed verification budget before useful fifth candidate; do not tune and call replay fresh."
+  }
+}

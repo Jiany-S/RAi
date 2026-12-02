@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "citation-review-retrieval-target-status@1",
+  "selectionCommit": "469934a94ad47b10f82f83f811838ef50abaff85",
+  "selectionSha256": "23ee94d0ecb779bd52ce24e2def8cbeef36162397208c672d544f8158093d364",
+  "status": "prepared; native-valid; Codex-provisional annotations; independent researcher adjudication PENDING",
+  "families": [
+    {
+      "familyId": "2608.18656v1",
+      "reviewerDirectory": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-01",
+      "files": [
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-01/draft.json",
+          "bytes": 216377,
+          "sha256": "978cacec2c9d887c4a02ad3721f33654d96718981afe2ae3bbdd17779ac36a97"
+        },
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-01/paragraph-inventory.json",
+          "bytes": 239607,
+          "sha256": "3217c4c074fe518c352332acfb2724e503e8e3b80e6368124e3ad9540f9d0c84"
+        },
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-01/source-snapshot.json",
+          "bytes": 577360,
+          "sha256": "b977a1975ef4e1d22a2ef05c721d2ef27919350967b36959db2875ae6610f2aa"
+        }
+      ],
+      "revision": "0943e6e16757f9006e4c88db902d1b105356ccf73758925b984617b79a556479",
+      "paragraphs": 119,
+      "applicable": 5,
+      "inapplicable": 2,
+      "kindCounts": {
+        "citation-needed": 1,
+        "citation-source-mismatch": 1,
+        "material-scope-error": 1,
+        "own-result-control": 1,
+        "review-synthesis-control": 1
+      },
+      "originalDraftSha256": "446209390e8341bebd6adb310d897924d0a4d98a6c92438383d87a53d09635bc",
+      "controlledDraftSha256": "978cacec2c9d887c4a02ad3721f33654d96718981afe2ae3bbdd17779ac36a97",
+      "inapplicableReasonCounts": {
+        "NO_NONOVERLAPPING_CLEAN_CONTINUING_ATTRIBUTION_CONTROL": 1,
+        "NO_NONOVERLAPPING_DECISIVE_LATE_SOURCE_CLAIM": 1
+      }
+    },
+    {
+      "familyId": "2609.11029v1",
+      "reviewerDirectory": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-02",
+      "files": [
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-02/draft.json",
+          "bytes": 66228,
+          "sha256": "e17543b83135396f83ad2db62af6abca4e10b825c06489b89b5f75907b09c547"
+        },
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-02/paragraph-inventory.json",
+          "bytes": 162691,
+          "sha256": "2c030346687cbe624ce5df5f5f2ce1508a1f79acfcaf6a47530a224c0ea7b398"
+        },
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-02/source-snapshot.json",
+          "bytes": 994908,
+          "sha256": "81113dfeebc6216e0f95cef0921307c28edc33733ee99ef988234b21986cb1a7"
+        }
+      ],
+      "revision": "4a9aa5a1603c53d859bf417a34546115bcb9bf50aed2433edd1847a67248fde2",
+      "paragraphs": 78,
+      "applicable": 4,
+      "inapplicable": 3,
+      "kindCounts": {
+        "citation-needed": 1,
+        "citation-source-mismatch": 1,
+        "material-scope-error": 1,
+        "own-result-control": 1
+      },
+      "originalDraftSha256": "723218c31671823f1c36588a5a3b8b94006fefc4e5c46632c2e3f313a6237c4e",
+      "controlledDraftSha256": "e17543b83135396f83ad2db62af6abca4e10b825c06489b89b5f75907b09c547",
+      "inapplicableReasonCounts": {
+        "NO_NONOVERLAPPING_CLEAN_CONTINUING_ATTRIBUTION_CONTROL": 1,
+        "NO_NONOVERLAPPING_FULLY_GROUNDED_REVIEW_CONTROL": 1,
+        "NO_ELIGIBLE_DECISIVE_LATE_SOURCE_CLAIM": 1
+      }
+    },
+    {
+      "familyId": "2609.06218v2",
+      "reviewerDirectory": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-03",
+      "files": [
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-03/draft.json",
+          "bytes": 103814,
+          "sha256": "c96b825983a02aca7a377524acc409b88bb25fefbdd2e0682e275e10ce9c8b53"
+        },
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-03/paragraph-inventory.json",
+          "bytes": 216198,
+          "sha256": "e309e5f002712eaa614b98e78d768e8e87e465b269c52e7a06f86241f829e227"
+        },
+        {
+          "path": "results/citation-review-retrieval-study-v1/reviewer-inputs/paper-03/source-snapshot.json",
+          "bytes": 718553,
+          "sha256": "7801beb29cb5a15ea58ffea5c00fdf82a20a53ea96222dbb6063b6824442cb57"
+        }
+      ],
+      "revision": "bd036f206d61b12c752aa43293c6d8432015db5c86751f89124454e37c8fdc25",
+      "paragraphs": 120,
+      "applicable": 4,
+      "inapplicable": 3,
+      "kindCounts": {
+        "citation-source-mismatch": 1,
+        "material-scope-error": 1,
+        "own-result-control": 1,
+        "deep-passage-control": 1
+      },
+      "originalDraftSha256": "d7a381c01c6bb8453c342c58d9ecd9bb882021e59e179f2aa5285ef4738f83ce",
+      "controlledDraftSha256": "c96b825983a02aca7a377524acc409b88bb25fefbdd2e0682e275e10ce9c8b53",
+      "inapplicableReasonCounts": {
+        "NO_DEFENSIBLE_ATTRIBUTION_GAP_AFTER_SINGLE_REMOVAL": 1,
+        "NO_NONOVERLAPPING_CLEAN_CONTINUING_ATTRIBUTION_CONTROL": 1,
+        "NO_NONOVERLAPPING_FULLY_GROUNDED_REVIEW_CONTROL": 1
+      }
+    }
+  ],
+  "applicableTargets": 13,
+  "inapplicableSlots": 8,
+  "typeCounts": {
+    "citation-needed": 2,
+    "citation-source-mismatch": 3,
+    "material-scope-error": 3,
+    "own-result-control": 3,
+    "review-synthesis-control": 1,
+    "deep-passage-control": 1
+  },
+  "evaluatorOnlyArtifacts": {
+    "targetAnnotations": {
+      "path": "results/citation-review-retrieval-study-v1/evaluator-private/target-grounding-v1/targets-v1.json",
+      "bytes": 79294,
+      "sha256": "212e830a45c7577b1af3a31f5cacb14d192bdbad37da16e7d89e6375dd4b9092"
+    },
+    "scopeAndVisualGrounding": {
+      "path": "results/citation-review-retrieval-study-v1/evaluator-private/target-grounding-v1/scope-grounding-sidecar-v1.json",
+      "bytes": 38796,
+      "sha256": "525cdea97c0a9a9dc37327c429f74955197376c570cf50d610fa95d9f7ddd432"
+    },
+    "candidateAnnotations": {
+      "path": "results/citation-review-retrieval-study-v1/evaluator-private/target-grounding-v1/candidate-plan-v1.json",
+      "bytes": 50952,
+      "sha256": "d15af909a061316e5340a27b9543b1337a4bac95b4c4412045698a4cf6daa58c"
+    }
+  },
+  "validation": {
+    "originalAndControlledExactNativeSpans": 26,
+    "rawEqualsNativeProse": true,
+    "citationCommandsExcluded": true,
+    "uniqueClaimAnchoring": true,
+    "nonoverlappingFullContextGuards": true,
+    "originalAndControlledBibliographiesEqual": true,
+    "paragraphDenominatorsPreserved": true,
+    "reviewerSourceSnapshotsExactFrozenCopies": true
+  },
+  "methodLimits": [
+    "First eligible nonoverlapping full native spans in expanded manuscript order.",
+    "Wrong-source target counts concern citation members/linked clauses; remaining citation-set support is not automatically unsupported.",
+    "Own-result controls concern the authors reported work, not independent replication or general correctness.",
+    "Provisional missing-citation sufficiency and compound scope remain subject to researcher adjudication.",
+    "No semantic labels, target spans, removed-key maps, original manuscripts, PDF assets or evaluator paths are included in reviewer input files."
+  ],
+  "studyInferenceCalls": 0,
+  "paidInferenceCalls": 0,
+  "humanFeedbackEvents": 0,
+  "nextGate": "freeze reviewer inputs, effective instructions and actual tool implementation before measured inference; keep evaluator-only artifacts out of model tools"
+}

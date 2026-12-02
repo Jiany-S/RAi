@@ -1,19 +1,28 @@
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { createMcpServer } from './server.js';
 import { loadConfig } from '../security/config.js';
 import {
   ReviewCredentialError,
   assertNoReviewCredential,
 } from '../security/review-credential.js';
-import { createDatabase } from '../db/client.js';
-import { composePlatform } from '../composition.js';
-import { createLogger } from '../observability/logger.js';
-import { destination } from 'pino';
 
 // Config is validated before serving. stdout belongs exclusively to MCP.
 async function main(): Promise<void> {
   assertNoReviewCredential(process.env);
   const config = loadConfig(process.env);
+  const [
+    { StdioServerTransport },
+    { createMcpServer },
+    { createDatabase },
+    { composePlatform },
+    { createLogger },
+    { destination },
+  ] = await Promise.all([
+    import('@modelcontextprotocol/sdk/server/stdio.js'),
+    import('./server.js'),
+    import('../db/client.js'),
+    import('../composition.js'),
+    import('../observability/logger.js'),
+    import('pino'),
+  ]);
   const logger = createLogger(config.LOG_LEVEL, destination(2));
   const database = createDatabase(
     config.DATABASE_URL,
@@ -50,7 +59,15 @@ async function main(): Promise<void> {
   process.once('SIGTERM', () => {
     void close();
   });
+  // The SDK transport does not close itself when its input pipe reaches EOF.
+  process.stdin.once('end', () => {
+    void close();
+  });
+  process.stdin.once('close', () => {
+    void close();
+  });
   await server.connect(new StdioServerTransport());
+  if (process.stdin.readableEnded || process.stdin.destroyed) await close();
 }
 
 main().catch((error: unknown) => {

@@ -1,5 +1,142 @@
 # Application Failure Matrix
 
+## Hosted review v3 (#150)
+
+A successful read after a transient busy response clears that notice even when the finding page
+is unchanged. Expanded source evidence stays visible; storage failures are not silently cleared.
+The actual static-script fixture exercises the failure/recovery sequence and unchanged-page path.
+
+Long evidence must remain navigable independently of finding rows, with advancing source pages
+and one exact inspected text. The multi-lookup long-abstract and browser-script regressions check it.
+The transport boundary test rejects non-JSON tool calls/mixed batches, invalid origins, malformed
+and oversized bodies. The actual-account callback and five-minute expiry failures are retained
+separately from the authorized bounded-refresh repair and later native retests. Public SDK
+discovery does not complete actual-client acceptance.
+
+| Failure                                                                     | Required behavior                                                                                                                                                        | Evidence                                                                                                   |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Model bearer token or missing/wrong CSRF at operator decision route         | Reject; model tools cannot accept/apply                                                                                                                                  | `owned-review-journey` real SQL/HTTP/SDK fixture                                                           |
+| Source revoked/changed during evidence preparation                          | Discard result and invalidate the active run                                                                                                                             | `owned-review-evidence` delayed retrieval control                                                          |
+| Exact identifier record differs from an unlinked title-search manifestation | Inspect only the exact requested work/version; disclose the unlinked alternative, without asserting an alias. Same-identifier and explicit-version conflicts still block | `review-evidence-manifestations` and retained arXiv conflict controls; native development failure retained |
+| Access token expires during native review                                   | Require legitimate reauthentication or an explicitly authorized bounded refresh grant; retain partial coverage and unresolved findings                                   | Actual five-minute failure, dashboard readback and reconnected native retry; no credentials in receipts    |
+| Storage fails after a requested browser decision                            | Explicit storage error; mark active report/decision unsaved; retain downloadable guidance                                                                                | Failed-journal control and UI persistence labels                                                           |
+| View refresh fails after a successful save                                  | Preserve the save confirmation and require a fresh view before submitting another decision for that source.                                                              | `owned-review-view` browser-script regression                                                              |
+| Server restart                                                              | Saved guidance remains; no false active-engine resume                                                                                                                    | Real SQL restart fixture                                                                                   |
+| Saved report outlives parser/intake session                                 | Preserve source descriptor and complete extraction warnings; flag legacy reports missing scope                                                                           | Warning-heavy restart/export regression and real SQL restart fixture                                       |
+| New draft/deletion after checkpoint                                         | Reject old active suggestions; disable stale saved downloads; delete stored private reports on project deletion                                                          | SQL version/deletion fixtures                                                                              |
+| Quote is absent/repeated or has invalid explicit offsets                    | Refuse support assessment or require disambiguation; do not guess offsets                                                                                                | Unicode/text-anchor and existing quote-validator tests                                                     |
+| Hostile source HTML/policy text                                             | Render inertly; never submit a decision without a browser action                                                                                                         | Actual static-script DOM fixture                                                                           |
+| Browser session revoked during a private response                           | Reauthenticate before serialization; no authenticated result after revocation                                                                                            | Browser-route serialization guard; actual-account test remains required                                    |
+
+Release navigation defaults to the citation-project host and local citation MCP. Historical
+platform launches require explicit legacy commands/profile/image target. Managed identity uses
+a separate private env file; native file downloads remain disabled by default. CI builds the
+citation runtime and separately rehearses retained legacy workflows, in addition to the citation
+offline pair and Python study checks. These are engineering fixtures, not live-user acceptance
+or model-quality evidence.
+
+## Citation-review foundation
+
+These are acceptance requirements for #141. The foundation validation report records which
+executable checks have passed. A safe abstention remains an unresolved research task.
+
+| Failure                                                                                  | Required behavior                                                                                                                                                                                                                     | Validation                                                                                       |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Omitted/invented paragraph IDs                                                           | Reject whole assessment atomically; no coverage credit                                                                                                                                                                                | Host review-core tests                                                                           |
+| Changed/reverted draft or replayed batch                                                 | Reject stale/replayed request; invalidate evidence/previews                                                                                                                                                                           | Revision and batch tests                                                                         |
+| Invented evidence quote or approval field                                                | Reject strict schema/quote mismatch; model never approves                                                                                                                                                                             | Host evidence and MCP boundary tests                                                             |
+| Multiple accepted bibliography appends                                                   | Compose distinct entries deterministically; deduplicate identical same-key entries; reject conflicting keys and overlapping citation edits                                                                                            | `citation-review-appends` and UI regressions                                                     |
+| Source/abstract unavailable                                                              | Show inspected scope and limits; never infer contradiction/fabrication                                                                                                                                                                | Evidence failure tests                                                                           |
+| Existing citation has stale or no evidence                                               | Refuse host verdict; keep the occurrence counted as unchecked or unavailable                                                                                                                                                          | Cited verification tests (#144)                                                                  |
+| Host resubmits an assessment for a judged cited pair                                     | Refuse replacement and retain the recorded verdict                                                                                                                                                                                    | Cited verification tests (#144)                                                                  |
+| Cited occurrence is outside usable paragraph or queue limits                             | Report structural limits separately from unchecked occurrences                                                                                                                                                                        | Cited verification tests (#144)                                                                  |
+| Several authorized excerpts for a cited work                                             | Require an explicit selection and reject mismatched sources                                                                                                                                                                           | Cited verification tests (#144)                                                                  |
+| Source reference is nonlocal, cyclic or past the hop limit                               | Stop that follow-up and retain the direct citation and assessment                                                                                                                                                                     | Cited attribution tests (#144)                                                                   |
+| Public search returns five metadata-only leads                                           | Discovery mode leaves dispatch capacity to refine terms. Verify one selected observation. A missing abstract leaves scope unknown.                                                                                                    | `citation-review-live.test.ts` and captured Gala transport replay                                |
+| Foreign or superseded public discovery selection                                         | Reject the handle before dispatch, including after an edit restores the original text.                                                                                                                                                | `citation-review-live.test.ts`                                                                   |
+| The same resolved work reappears through a different corpus or bibliography origin       | Give each immutable binding its own evidence ID. Repeating the same binding retains its assessment and preview.                                                                                                                       | `citation-review-ui.test.ts` and recorded query-refinement replays                               |
+| Many weak bibliography candidates                                                        | Reserve bounded external discovery capacity                                                                                                                                                                                           | Host evidence discovery regression                                                               |
+| Oversized/unsupported draft                                                              | Bound work and report partial coverage                                                                                                                                                                                                | Parser/core/transport limits                                                                     |
+| Source-text instructions                                                                 | Treat as untrusted content; no widened capability                                                                                                                                                                                     | Strict tool schemas and adversarial fixtures                                                     |
+| Foreign session / hostile local origin                                                   | Reject without leaking draft or issuing human decision                                                                                                                                                                                | Local Host/Origin/CSRF tests; remote auth gate separate                                          |
+| Unknown billed model dispatch                                                            | Retain reservation, stop further spending, do not report zero                                                                                                                                                                         | Persistent OpenRouter ledger/transport tests                                                     |
+| Foreign/deleted or unavailable snapshot text                                             | Authorize the snapshot first; return NOT_FOUND or TEXT_UNAVAILABLE without text                                                                                                                                                       | `citation-project-text-view` service/SDK tests                                                   |
+| Invalid Unicode offset or insufficient text budget                                       | Reject; preserve exact stored text and never emit a nonadvancing cursor                                                                                                                                                               | `citation-project-text-view` Unicode/cursor tests                                                |
+| Restricted runtime misses one required table grant                                       | Refuse production startup/readiness until every required CRUD grant exists                                                                                                                                                            | `citation-project-runtime-role` real PostgreSQL tests                                            |
+| Foreign/deleted/old snapshot or head/hash change during work                             | Check owner/live/current/raw+derived binding before and after; block output and dispose invalidated state                                                                                                                             | `owned-review` unit/real-PG and `owned-review-mcp` actual SDK tests                              |
+| Restart/expiry/concurrent session flood                                                  | Bounded metadata-only gate authorizes a current ZIP before reclaiming only same-owner/project stale runs present before that preflight; active/loading reservations retain eight/four caps; no newer-run eviction by delayed metadata | Capacity/race/forged-target controls, delayed old-head regression and real-PG five-revision loop |
+| Truncated excerpt or PDF misrepresented as source                                        | Re-read/hash original ZIP, preserve UTF-8 source/root and separate representation; explicitly reject PDF                                                                                                                              | Fidelity/BOM/CRLF/beyond-excerpt and real-PG PDF regressions                                     |
+| Report item exceeds budget                                                               | Preserve whole claim/context; explicit `REVIEW_PAGE_TOO_SMALL`; advancing success cursor only                                                                                                                                         | Report/export pagination regression                                                              |
+| Parser warnings exceed the maximum report budget                                         | Compact count/hash summaries retain visible omissions; report/export warnings section returns complete origin/message strings with its own advancing cursor                                                                           | Accepted 40-file/231-character-path regression and actual SDK warning-page round trip            |
+| Incompatible smoke template, missing required metadata/revision or clause-only placement | Withhold the preview and provide a specific review reason                                                                                                                                                                             | Fairmeta citation template tests (#144)                                                          |
+| API paragraph/report larger than context                                                 | Paginate views; never cut text; same budget per mode; else context-limit                                                                                                                                                              | `citation-review-agent-capacity` tests                                                           |
+| API request exceeds reserved admission policy                                            | Reject full encoded body over 64,000 B before reservation/dispatch; runner uses same cap                                                                                                                                              | OpenRouter byte-boundary and API-runner tests                                                    |
+| Report page cannot show one exact item or offset is invalid                              | Explicit context-limit/null; no repeated nextOffset; preserve full server report                                                                                                                                                      | Typed-view and real-controller oversized-finding tests                                           |
+| API evidence too large to show whole                                                     | List by size/hash; refuse assessment of unseen text                                                                                                                                                                                   | Readiness `EVIDENCE_NOT_SHOWN` / `VIEW_TOO_LARGE` tests                                          |
+| Pilot response has non-JSON numbers, duplicate keys or invalid UTF-8                     | Reject the entire condition as unassessed; keep every expected case in denominators; retain the original score when correcting the parser                                                                                             | `sciciteval_pilot_test.py` malformed-output regressions                                          |
+
+## Owned project intake: implemented checks
+
+The [first intake slice](citation-project-intake.md) has the following executable checks. They do
+not establish actual ChatGPT OAuth/file delivery, browser acceptance, or semantic review quality.
+
+| Failure                                                 | Implemented safe behavior                                                                                                                                                         | Validation                                                                        |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Forged owner/foreign project or receipt                 | Owner comes from validated identity; strict schemas reject selectors; foreign/deleted IDs are indistinguishable from absence                                                      | Domain/interface tests and real PG owner predicates                               |
+| Portal/MCP account divergence                           | Same validated issuer/subject maps to one stable RAi account, including MCP-first use                                                                                             | `citation-project-host` real PG/HTTP/JWT test with synthetic login/download ports |
+| Expired/hostile native file link                        | Empty host allowlist fails closed; reject non-HTTPS/nonpublic DNS/redirects, pin TLS address, bound bytes/time, static errors without URL                                         | `citation-project-file-fetch` security tests; actual host still a gate            |
+| Missing browser session/CSRF or foreign origin          | Reject before mutation; bearer credentials cannot replace browser session                                                                                                         | `citation-project-interface` e2e tests                                            |
+| Duplicate concurrent import with different keys         | Owner advisory lock and transaction publish one exact-byte snapshot/receipt; new keys become bounded aliases                                                                      | `citation-projects` real PG tests across independent pools                        |
+| Lost response or conflicting retry key                  | Matching key returns committed receipt; changed request returns `IDEMPOTENCY_CONFLICT`                                                                                            | Real PG replay/key-race tests                                                     |
+| Missing receipt or repeated transient polling failures  | Retire `NOT_FOUND`/terminal receipts; rotate retryable entries behind other work, at most five per cycle; pause on expired session; detail refresh errors preserve receipt status | Actual-page-script VM regressions in `citation-project-view`; not browser QA      |
+| Ambiguous exact match or unknown unbound bytes          | Return `needs_target`; publish no project/asset/receipt until explicit choice                                                                                                     | Real PG concurrent/default-resolution tests                                       |
+| Failure/cancellation after staging                      | Roll back project, asset, snapshot and retry-key inserts; uncertain post-commit response uses same-key replay                                                                     | Real PG injected rollback/cancellation/lock-deadline tests                        |
+| Quota or retry-alias flood                              | Atomic project/version/storage/hour/pending limits, 64 aliases per receipt; existing-key replay remains available                                                                 | Real PG quota/alias tests                                                         |
+| Old upload/completion after newer snapshot              | Reuse historical snapshot without moving active pointer; CAS/version fence on new attachment                                                                                      | Real PG head-preservation/concurrent-version tests                                |
+| Worker restart, stale claim or uncertain completion     | 60 s lease reclaim via import/status scheduling; reject old/expired/repeated tokens; storage error does not overwrite unknown outcome                                             | Real PG lease tests and processor unit tests                                      |
+| Scanned/encrypted/malformed/oversized PDF or unsafe ZIP | Block/fail explicitly; bound pages/text/source selection; static codes and located limitations                                                                                    | Document extraction and citation processor tests                                  |
+| Successful limited extraction                           | PDF remains `partial/PDF_TEXT_ONLY`; ZIP remains `partial/SOURCE_LITERAL_ONLY`; no review coverage or acceptance                                                                  | Processor unit tests and real PG/HTTP host test                                   |
+| Delete during pending work or delayed retry             | Purge bytes/text/title/filename, hide artifacts, retain minimal retry tombstones; reject late publication/resurrection                                                            | Real PG deletion/owner-disable tests                                              |
+| Revoked connection or read-only token attempts import   | Recheck local authorization/scope per request, stop before download/write                                                                                                         | MCP authorization tests and real PG/HTTP host test                                |
+
+### Stored-text and deployment readiness
+
+### Owned source-review bridge
+
+## Remaining account/project acceptance (#143)
+
+These gates remain open under #148/#149/#146/#150/#147 and the [product plan](citation-review-product-plan.md).
+The single-process worker has no autonomous durable poll; pending receipts require import/status
+activity to schedule work. Persisted intake snapshots do not imply persisted review reports.
+
+| Failure                                                         | Acceptance still needed                                                                                              |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Actual ChatGPT OAuth reconnect or native selected-file mismatch | Real-host sign-in/revocation/file delivery, verified download hosts, and safe re-selection behavior                  |
+| Browser navigation/upload/target choice/delete failure          | Browser QA of the actual portal, beyond HTTP/HTML assertions                                                         |
+| Owned draft revision changes during review                      | Bind runs to owned immutable snapshots; invalidate old batches/evidence/previews/decisions and rescan accepted edits |
+| Restart during owned review                                     | Persist reports or honestly mark interrupted state; no invented resumed coverage                                     |
+| Multi-root source archive                                       | Explicit root-selection/re-upload flow rather than guessing a root                                                   |
+| GitHub/Overleaf disconnection or stale mirror                   | Least-privilege selected project, actual commit/freshness, revocation and retention; never claim live editor state   |
+| PDF/TeX evaluation mismatch                                     | Explicit same-paper project binding and frozen input/extractor/scope manifest; compare only inspected scope          |
+
+API evaluation artifacts with different observation/context/model/source/tool-version/financial
+pins, missing historical settings, or unequal case/attempt inventories retain all condition
+denominators but are excluded from paired paper-family estimates. `pairedCompatibility` gives
+static exclusion counts; zero compatible families produces null paired estimates. Actual offline
+runner regressions cover 6,000 versus 5,000 observation bytes and matched controls; scorer tests
+cover pin drift and historical artifacts. This is evaluation reliability evidence, not quality.
+
+## Exploratory study controls
+
+The exploratory [prompt/interface study](citation-review-prompt-study.md) fails closed on changed
+prompt/input/tool/source hashes and preserves every planned case when a response/stage is missing,
+malformed, oversized or abstained. Reviewer-only tool inputs reject label fields and cross-case
+requests. Synthetic Python/Node regressions cover these controls; they are not semantic-quality
+or researcher-adjudication evidence. Actual first replies and the original negative pilot stay
+separate from fixtures, gold and later scoring artifacts.
+
+## Earlier platform matrix
+
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the
 compiled disposable rehearsal. It covers composite owner/run/recommendation/exposure
 isolation, forged/widened input, event retry/conflict races, atomic pre-commit version
@@ -49,7 +186,7 @@ Scout core evidence (transport and durable-record integration remains #22/#25):
 
 Authorized EML import now has executable malformed/oversized MIME, unsupported/binary content,
 owner/project/attestation, duplicate-race, stale transaction, injection/no-network and log privacy
-evidence. See [EML imports](email-import.md). Unsupported input fails with INVALID_INPUT;
+evidence. See [EML imports](history/platform/email-import.md). Unsupported input fails with INVALID_INPUT;
 missing/foreign projects share PROJECT_NOT_FOUND. No inbox OAuth, model or send behavior is implied.
 
 | Failure                                 | Safe behavior                                                                          | Evidence                                                        |
@@ -82,4 +219,97 @@ budgets; jobs need application idempotency/dead letters. Record safe IDs/duratio
 OpenAlex additionally bounds total time, request/body time, pages, record counts, abstract positions
 and response bytes. Malformed optional metadata is omitted with INCOMPLETE_METADATA; unusable rows
 are counted as INVALID_RECORDS. Provider faults after a usable page preserve explicitly partial
-evidence; cancellation/deadline fails without returning stale success. See [validation](openalex.md).
+evidence; cancellation/deadline fails without returning stale success. See [validation](history/platform/openalex.md).
+
+## Selected-source retrieval extension (#172)
+
+| Failure                                                      | Enforced behavior                                                                                                               | Evidence                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Relevant result lies beyond initial excerpt                  | Index the complete bounded supplied text and return exact advancing windows; no normalized-prefix truncation.                   | source-corpus.test.ts; cited-review-retrieval.test.ts |
+| Bibliography order exhausts gap candidate budget             | Opt-in corpus candidates precede unrelated bibliography entries; existing cited sources remain fixed.                           | cited-review-retrieval.test.ts                        |
+| Abstract mistaken for full text; no lexical hit              | Preserve source kind; abstract uses metadata-only evidence; no-hit does not establish absence.                                  | source-corpus.test.ts; cited-review-retrieval.test.ts |
+| Wrong version/identifier/origin or cache injection           | Conjunctive exact IDs/version; preserve observed provider; immutable snapshot-only lookup.                                      | source-snapshot.test.ts; cited-verification.test.ts   |
+| Edit/revert or source revoke/regrant during inspect          | Reject stale generation or latched source revocation before returning evidence.                                                 | cited-review-retrieval.test.ts                        |
+| Warning-heavy accepted draft or byte-edge page               | Compact count/hash descriptor; all original warnings remain in advancing exact pages; account for the whole structured payload. | cited-review-retrieval.test.ts                        |
+| Excerpt absence or uncertain materiality asserted as problem | Return scope-review-required with no stored verdict; semantic truth remains unverified.                                         | cited-review-retrieval.test.ts                        |
+| Malformed/oversize host snapshot or mixed live flag          | Bounded regular-file UTF-8 read and static errors; no source text/path leakage or implicit network fallback.                    | source-snapshot-file.test.ts                          |
+
+Additional regression cases retain all 114 observed authors under the bounded metadata schema,
+preserve matched-record cache times despite newer unrelated records, avoid fabricated cached
+negative observations, and isolate known BibTeX duplicate ambiguity to affected entries. Unique
+claim/quote text is located exactly on the server; repeated text fails instead of guessing offsets.
+
+Fresh-paper mechanical preflight exposed a transport/domain batch-cap mismatch: twenty was
+schema-valid but exceeded ordinary sessions' configured ten. The explicit source profile and
+relay now inject a twenty-paragraph domain cap and pin it in relay configuration; default
+sessions retain ten. citation-review-relay.test.ts checks actual MCP issuance and the old default.
+
+Review regressions cover repeated metadata observations displacing another retrieved work,
+implicit reuse of a dynamically read window when selectionId is omitted, and followed-source
+reports losing binding/parent-marker/quote/hop provenance. Candidate deduplication happens before
+the limit, retrieval windows require explicit selection, and paged exports preserve the chain.
+Evidence: cited-review-retrieval.test.ts and cited-review-provenance-report.test.ts (real SDK,
+scripted judgments; no semantic-quality or researcher-acceptance claim).
+
+These are synthetic software checks, separate from the fresh-paper quality study and actual
+researcher/host acceptance. Test paths are under tests/unit/reference-check or tests/e2e.
+
+## Experimental assertion workflow
+
+| Failure                                                           | Expected behavior                                                                  | Evidence                             |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------ |
+| Unknown material part, whole supported requested                  | Refuse inconsistent aggregate; retain component states                             | Assertion domain and real-SDK tests  |
+| Secondary-role shortcut or every-source/every-clause demand       | Role does not decide support; joint allocation passes                              | `assertion-workflow.test.ts`         |
+| Later sweep notices another assertion                             | Append stable bindings; new assertion stays unassessed; refuse destructive rewrite | `assertion-workflow.test.ts`         |
+| Fabricated/cross-assertion receipt or changed quote/version/hash  | Static failure; no proposal recorded                                               | Assertion domain and real-SDK tests  |
+| Edit/revert, delayed reply, repeated evidence or quota exhaustion | Fence obsolete state; preserve consumed budget; explicit stop                      | `assertion-workflow.test.ts`         |
+| Own result, synthesis or nearby attribution                       | No automatic external citation                                                     | `assertion-workflow.test.ts`         |
+| Large valid inventory                                             | Manifests plus exact assertion pages, advancing cursors                            | `assertion-review-mcp.test.ts`       |
+| Native masking or supplied record abstract                        | Preserve native representation and abstract-only scope                             | `assertion-review-preflight.test.ts` |
+| Invalid first output, fatal tool error or unknown cost            | Preserve failure; no repair or zero-cost substitution                              | Assertion evaluator and relay tests  |
+| Lost handle or stopped inquiry after a tool error                 | Current checkpoint; no revived inquiry or invented success                         | Checkpoint domain and real-SDK tests |
+| Draft changes during inference, including edit/revert             | Stop before next dispatch; export current state; retain first response             | Assertion evaluator tests            |
+| Many assertions or undersized checkpoint request                  | One bounded focus with exact page offsets; explicit too-small error                | Checkpoint and real-SDK tests        |
+| Model ends early or private report sink fails                     | Export full retained partial state; expose export failure separately               | Controller unit/real-SDK tests       |
+
+These verify structural behavior, not host discovery, semantic accuracy or researcher benefit.
+
+## Paragraph submission experiment
+
+| Failure                                      | Expected behavior                               | Evidence                                 |
+| -------------------------------------------- | ----------------------------------------------- | ---------------------------------------- |
+| Invalid second assertion/compound aggregate  | Roll back paragraph; retain earlier evidence    | `paragraph-workflow.test.ts`             |
+| Reuse inspected passage for another claim    | Permit explicit mapping without a new read      | Paragraph domain and SDK tests           |
+| Foreign/stale receipt, changed quote/catalog | Static failure, no decision committed           | `paragraph-workflow.test.ts`             |
+| Inquiry-state transition crosses byte cap    | Check projected final state before commit       | Paragraph domain tests for both profiles |
+| Evidence array serialized as null/object     | Safe invalid-input/checkpoint; no silent repair | `paragraph-review-mcp.test.ts`           |
+| Unselected key/template or stale preview     | Explicit refusal; no invented bibliography/edit | `paragraph-review-mcp.test.ts`           |
+| Batch error/stale/cancellation/budget        | Retain attempted results, skip tail             | `assertion-review-experiment.test.ts`    |
+| Unrequested/duplicate/oversized response     | Refuse publication, preserve first response     | `assertion-review-publish.test.ts`       |
+
+These are engineering checks, not a new model-quality or fresh acquisition result.
+
+## Discovery-first acquisition
+
+| Failure                                                   | Required behavior                                                     | Engineering evidence         |
+| --------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------- |
+| Topical inquiry sent to exact-title resolver              | Separate typed topical search; retain literal title resolver          | `discovery.test.ts`          |
+| Irrelevant candidates consume verification budget         | Return observed previews before selected-primary checks               | `source-acquisition.test.ts` |
+| Known ID differs or plausible identities compete          | Preserve conflict/ambiguity; no silent replacement/export             | `source-acquisition.test.ts` |
+| Unknown identity or partial preview                       | Actual text remains readable; export has truthful provided ranges     | `source-acquisition.test.ts` |
+| Revision/scope changes then is restored                   | Permanently fence late acquisition results                            | `source-acquisition.test.ts` |
+| Network cap reached with cached text available            | Refuse new dispatch; preserve cached query/read access                | `source-acquisition.test.ts` |
+| Invalid PDF selection, redirect, oversize or cancellation | Static failure, versioned canonical route, bounded transport          | `arxiv-source-text.test.ts`  |
+| PDF text/page/hash/coverage mismatch or partial tail      | Reject inconsistent extraction; preserve legitimate partial scope     | `arxiv-source-text.test.ts`  |
+| Evaluation fetch hangs, exceeds cap or arrives late       | Persist intent/bounded bytes; cancel abandoned bodies; retain failure | `acquisition-http.test.ts`   |
+
+These establish software boundaries, separately from the matched acquisition quality comparison.
+
+## Consolidated release regressions
+
+| Failure                                                                   | Required behavior                                                                                                                             | Check                                 |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Draft changes during model/tool dispatch recording or final outcome write | No stale adapter dispatch or current final review; preserve first event and append invalidation                                               | `assertion-review-experiment.test.ts` |
+| Selected exact lookup obtains a previously unavailable abstract           | Return a separate provenance-bound observation and preview without another request; reject identity/version conflicts and obey retention caps | `source-acquisition.test.ts`          |
+| Acquisition diagnostics requested after observed invalidation             | Counters and binding only, no retired previews or verification records                                                                        | `source-acquisition.test.ts`          |
+| Replaced draft has filled all saved-report slots                          | Next successful current save atomically reclaims only that owned project's unreadable checkpoints; another project's report survives          | `owned-review.test.ts` (PostgreSQL)   |

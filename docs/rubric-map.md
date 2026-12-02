@@ -1,5 +1,122 @@
 # Rubric map
 
+The [paragraph experiment](citation-review-paragraph-workflow.md) reduces scripted SDK bookkeeping
+(8 to 4 calls; 2 to 1 actual reads) with identical proposals and structural decisions. Tests cover
+atomicity, actual evidence reuse, safe schema recovery, final byte budgets, literal formatting,
+batching and first-response publication. No inference service, dependencies or approval are added.
+This is engineering evidence; fresh acquisition accuracy and researcher benefit are unestablished.
+
+The [owned hosted journey](citation-review-hosted-journey.md) adds an authenticated review UI,
+evidence/preview tools and PostgreSQL checkpoints. Its SQL/SDK/browser-session fixture exercises
+upload through decision/export, restart, stale draft and foreign-owner failures. DOM tests execute
+the actual script with hostile content; they are not a visual browser or actual-account acceptance
+test. The native ChatGPT pilot, genuine researcher feedback and semantic comparison remain open.
+Warning-heavy checkpoint/download tests retain complete extraction scope after restart and mark
+legacy reports with missing scope explicitly; this is report reliability, not semantic accuracy.
+Multi-lookup long-source regressions page all evidence without hiding its finding. The transport
+boundary test retains private-call MIME, origin, body-size and browser-parser restrictions.
+
+The actual-account native development retry now records four assessed parser units, one proposed
+gap, five evidence candidates and a durable unresolved export. It exposed and retained a false
+metadata-conflict failure, so no supported citation preview or quality gain is inferred from it.
+The follow-up identifier/manifestation regression and bounded OAuth repair are engineering work;
+native-file acceptance and genuine researcher feedback remain separate gates in #150/#112.
+
+The canonical release candidate is #174; [current delivery ownership](delivery-plan.md) replaces
+the historical issue stacks. CI includes the citation offline pair, Python study tests, the
+default citation-project container build and explicit legacy regressions. All remain engineering
+evidence until actual-host and researcher evaluation gates are met.
+
+## Owned source-review operational slice (#150)
+
+`owned-review` unit/real-PostgreSQL tests and `owned-review-mcp` real SDK tests exercise owner/current
+snapshot admission, raw/derived/source representation binding, exact UTF-8/root fidelity beyond a
+truncated excerpt, explicit paragraph assessments, report paging, restart/expiry, capacity reservations
+and invalidation during asynchronous work, including delayed old-head preflights leaving newer runs
+intact. The hosted five-tool surface is separate from the frozen
+eight-tool evaluator. No model, human acceptance, durable report, PDF conversion or anonymous panel is
+added. Sources, host judgments and login ports are declared fixtures; these checks establish software
+engineering/security behavior, not semantic quality, actual ChatGPT acceptance or researcher feedback.
+The warning-heavy accepted-ZIP regression and actual SDK checks cover bounded `@2` summaries,
+complete warning pagination, origin/count/hash preservation, zero-finding exports and nonadvancing
+page refusal. This is reliability evidence; compact metadata does not erase parser omissions or
+establish source support, researcher acceptance or evaluation quality.
+
+## First passage-support development observation
+
+The [recorded ChatGPT pilot](citation-review-development-results.md) reports generic 10/12 versus
+RAi-guidance 7/12 agreement with dataset labels, including every expected case. Both detected six
+controlled errors; RAi flagged more Correct-labelled cases. This is negative component-development
+evidence, with researcher adjudication pending, not full-plugin or held-out superiority. Thirteen
+synthetic Python checks cover the scorer, including a disclosed post-inference strict-JSON correction;
+the original and corrected aggregates retain identical condition metrics. Exact quotes do not prove
+semantic rationales, and these tests are not discovered by `pnpm verify`.
+
+## Current citation-review submission
+
+The [exploratory prompt/interface protocol](citation-review-prompt-study.md) separates six frozen
+conditions, source-first/claim-first stages, same-content tool assistance, new paper families and
+all planned failures. Hash/capture/denominator and case-local tool tests establish reproducibility
+controls only. Its actual model outcomes must be recorded separately before any performance claim;
+neither the earlier negative pilot nor a best-looking small validation arm establishes superiority.
+
+The original six-page course guide was reread November 28. Path A is the selected fit. The live
+presentation is December 5 per the team, not the older November 30 reference-checker schedule.
+These rows describe evidence needed for the current product; the validation report records results.
+
+Jiany's [account/project plan](citation-review-product-plan.md) adds two real-host acceptance journeys:
+selected source -> owned project -> ChatGPT review, and selected ChatGPT PDF -> created project ->
+page-linked guidance. The [first owned-intake slice](citation-project-intake.md) now implements
+authenticated account mapping, durable uploads/snapshots/receipts, exact deduplication/target choice,
+and bounded partial extraction. Track this engineering evidence separately from Jad's semantic
+comparison. Actual ChatGPT OAuth/file handoff, full evidence/researcher-decision wiring and the
+remaining #148/#149/#146/#150/#147 scope are not completed rubric proof.
+
+| Course requirement                      | Citation-review deliverable                                                                     | Evidence boundary                                                                             |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Problem and agentic justification (20%) | Charter, research taxonomy, researcher workflow, ADR-0015                                       | Literature motivation is not measured product usefulness                                      |
+| Performance/evaluation (20%)            | Frozen baseline/tool/workflow comparison, expert labels, per-type metrics                       | Synthetic smoke is plumbing; held-out quality remains pending                                 |
+| AgentOps/observability (15%)            | Revision/batch/tool traces, latency/errors, API usage/cost ledger                               | ChatGPT host tokens/cost may be unavailable and must stay so                                  |
+| Reliability/QA/security (15%)           | Failure matrix, threat model, stale/invalid/injection/access tests; owned intake PG/HTTP checks | Local loopback evidence and synthetic provider ports are distinct from actual-host acceptance |
+| Engineering quality (10%)               | Pure review domain, injected evidence/model ports, strict schemas, CI                           | Keep integration small and review prerequisite branches                                       |
+| Poster/live demo (10%)                  | Real draft review, evidence, decision/export, realistic failure                                 | Prepared happy path alone is insufficient                                                     |
+| Documentation/reproducibility (10%)     | Setup, contracts, manifests, exact commands, report, limitations                                | Another person must reproduce main results with reasonable effort                             |
+| Bonus (up to 10%)                       | Demonstrated CI/evaluation/versioning/tracing/security practice                                 | Tool installation or PR count does not earn bonus by itself                                   |
+
+Application teams must maintain a failure matrix. All projects need meaningful failure analysis,
+appropriate threat analysis, public/authorized/synthetic data, and cost per successful task where
+applicable. Students remain responsible for understanding, testing, and maintaining AI-assisted code.
+
+Intake evidence includes 22 domain checks, 46 interface/download checks, 27 real PostgreSQL tests,
+and one real PG/HTTP/JWT/portal/worker test, with identity (35), document extraction (45), and processor
+(4) checks reported separately. These are focused development results, not a total full-suite count.
+The host integration uses synthetic login/provider and download ports, not actual ChatGPT OAuth.
+The integration owner records final `pnpm verify` evidence. Persistence, race/rollback/deletion and
+lease tests support engineering/QA claims; parser extraction and synthetic inputs do not demonstrate
+missing-citation usefulness, superior quality, a fair held-out comparison, or a completed live demo.
+
+Eleven stored-text tests cover exact bounded slices, Unicode/cursor progress and owned service/SDK
+access. Four restricted-login PostgreSQL regressions cover runtime grants, real intake operations
+and refusal when one privilege is missing. These checks add engineering evidence only.
+
+Issue #159 adds offline admission/progress evidence: complete encoded requests at 64,000 bytes are
+accepted and 64,001 bytes are rejected before ledger reservation/transport; escaped Unicode and
+the 120 KB probe are covered. Exact oversized findings stop the real controller in both modes,
+while views preserve server text and report deferred lists explicitly (`citation-review-views@2`).
+These regressions support reliability and reproducibility, not model quality or live billing claims.
+
+PR #164's matched-run follow-up records validated pricing/per-case ceilings and excludes families
+with unequal recorded settings or case/attempt inventories from paired estimates. Offline actual
+runner tests reproduce the 6,000/5,000 observation-budget mismatch while retaining all condition
+denominators; matched controls still pair. Missing historical pins remain explicitly unpaired.
+This supports fair-comparison plumbing and failure analysis; it is not a semantic quality result.
+
+Multi-citation proposal regressions cover empty/existing bibliographies, deterministic append order,
+identical-key deduplication, conflicting-key/overlap rejection, and apply/re-review invalidation in
+`tests/unit/citation-review-appends.test.ts`. These are synthetic engineering checks, not citation-quality evidence.
+
+## Earlier platform evidence
+
 Interfaces are not evidence of production security, agent quality, or earned bonus credit.
 
 | Grading area                       | Repository evidence now                                                   | Later evidence                                                      |
@@ -21,7 +138,52 @@ real stdio process checks, PostgreSQL restart/concurrency tests, bounded workflo
 malformed-output/ownership/privacy tests and safe operation metadata. README provides a synthetic
 project-only demo plus the joint workflow demo. Provider retry/failure tests, concurrent EML deduplication
 and transactional approval replay/invalidation now have engineering evidence. The joint compiled
-REST/MCP run separates synthetic data, fixture review and live OpenAlex; see [demo plan](demo-plan.md).
-See [latest closeout](sprint-1-closeout.md) for operator-review state and built-image validation.
+REST/MCP run separates synthetic data, fixture review and live OpenAlex; see [demo plan](history/platform/demo-plan.md).
+See [latest closeout](history/platform/sprint-1-closeout.md) for operator-review state and built-image validation.
 Real-model/expert-labeled task quality remains pending and distinct from engineering evidence.
 No research quality, performance improvement or bonus credit is claimed by platform checks.
+
+The [source retrieval extension](citation-review-source-retrieval.md) adds real-SDK synthetic
+evidence for whole-supplied-text retrieval, separate cited/gap coverage, exact version/quote
+provenance, scope refusals, generation/revocation fencing and complete bounded warning exports.
+It reuses the deterministic ranker and existing verification queue, adding no model/vector
+service. The [fresh-paper method](citation-review-retrieval-study.md) is separately frozen before
+targets and inference. Engineering checks, delegated source selection and Codex annotations are
+not researcher acceptance, human gold, native hosted ChatGPT execution or task-quality gains.
+
+Review regressions additionally cover metadata deduplication before candidate limits, explicit
+retrieval selection and paged two-hop source lineage (binding, parent evidence, exact quote/marker
+and hop). These preserve auditability; they do not establish semantic accuracy.
+
+The [assertion experiment](citation-review-assertion-workflow.md) adds context-bound inventories,
+independent support/credit proposals, bounded source receipts and declared-state reconciliation.
+Domain/real-SDK regressions and native evaluator preflight are software evidence. Shared-tool
+subscription-proxy development comparisons remain distinct from hosted ChatGPT execution,
+independent human labels and researcher benefit; neither layer alone proves superiority.
+
+The version-2 assertion checkpoint and injected report collector reduce model bookkeeping.
+An offline paired real-SDK fixture checks identical proposals, receipts, decisions and all seven
+report sections: manual export uses 13 tool calls/14 scripted model steps, automatic export
+6/7. This establishes seven avoided report turns, not latency, token-cost savings or scientific
+accuracy. Checkpoint/error/stale-generation/export-failure tests preserve the existing evidence
+and approval boundaries. No new inference service or dependencies are required.
+
+The [fresh manuscript pilot](citation-review-fresh-results.md) adds nine actual subscription-proxy
+model attempts on three short article families, matched prepared sources, frozen model prelabels,
+condition-masked judging and immutable first-response auditing. Completed reviews tied on five
+targeted issues; one guided report failed serialization and state-management calls dominated RAi
+overhead. This is provisional development evidence, not human gold, natural-gap recall, native
+ChatGPT performance or a superiority claim. It motivates a simpler model-facing interface.
+
+The [discovery-first work](citation-review-discovery-first.md) ties the observed acquisition failure
+to typed topical search, readable observations before selected verification, bounded source memory
+and optional versioned PDF text. Focused ambiguity/quota/stale/coverage/cancellation tests provide
+engineering evidence. Matched ordinary/guided capabilities, frozen family eligibility, retained
+failures and source-grounded judgments are required before claiming usefulness or advantage.
+Neither course-inspired prompts nor additional inspected text alone establish citation accuracy.
+
+The December 1 integration retains all ten PR histories in one candidate, archives obsolete
+platform documentation, and adds regressions for asynchronous revision fencing, selected text
+provenance and PostgreSQL report reclamation. Its full validation and normal merge gate are
+recorded on #174. This is integration/reproducibility evidence, not a new model comparison or
+researcher pilot. Frozen results, failed attempts and uncompleted acceptance gates remain visible.

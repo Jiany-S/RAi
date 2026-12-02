@@ -1,0 +1,231 @@
+# Host-driven citation review foundation
+
+Issue: [#141](https://github.com/Jiany-S/RAi/issues/141). This is an isolated
+stdio MCP adapter and a loopback operator panel. The legacy citation-audit
+factory, platform composition, database and migrations remain separate.
+
+## Run locally
+
+Use the repository's pinned Node 24 and pnpm 10. Install the frozen lockfile in
+the checkout, then run either command (scripts are added by the integration PR):
+
+```powershell
+pnpm review:mcp
+pnpm review:ui --fixture
+```
+
+Direct equivalents, including before package-script integration:
+
+```powershell
+pnpm exec tsx src/mcp/citation-review-main.ts
+pnpm exec tsx src/review-ui/main.ts --fixture --panel-port=4191
+```
+
+The stdio entrypoint also starts a panel over the same in-memory session store.
+Its loopback URL is printed to **stderr**; stdout contains only MCP messages.
+`--fixture` (alias `--demo`) loads an explicitly synthetic draft, metadata,
+host assessment and citation preview. It makes no network or model calls and
+provides no research-quality evidence. The panel-only entrypoint leaves stdout
+unused. Assets are embedded TypeScript strings, so compiled `dist` entrypoints
+need no separate static-asset copy.
+
+Open the printed `http://127.0.0.1:<port>` URL. Select the fixture session to
+inspect claim context, source identity, inspected passage and proposed changes.
+Accept or reject a source suggestion, then download the JSON report and proposed
+source. The original source is included separately and is never written to disk.
+After accepting a group, choose **Use reviewed proposal as next draft** to
+apply that group atomically in memory. This creates a new revision, preserves
+the prior decision history, invalidates coverage/evidence/previews and offers
+the next paragraph batch with the new citation keys for another review.
+
+For another paper, upload up to 40 `.tex`/`.bib` text files (one megabyte combined)
+or paste LaTeX; choose the root file explicitly. Source names are virtual paths,
+never filesystem reads. Nested projects can be supplied using the MCP `sources`
+map; browser file selection uses file names and rejects collisions. PDFs, TeX
+execution and automatic full-text retrieval are outside this adapter. Amir's
+[#131 PDF reference reader](https://github.com/Jiany-S/RAi/pull/131) and
+[#132 accepted-verdict patch builder](https://github.com/Jiany-S/RAi/pull/132)
+are independent work; this foundation does not duplicate or claim those paths.
+
+The default process has no evidence index/template. It can assess draft coverage
+and produce a report, but evidence/preview operations return explicit unavailable
+codes. A deployment injects `deterministicEvidencePort(dependencies)` and a
+confirmed `ConfirmedTemplate` into `ReviewSessions`; it must authorize any index
+calls. The synthetic fixture exercises that same preparation, quote-validation
+and citation-formatting path with an offline resolver.
+
+The integration also provides an explicit public-index development mode:
+
+```powershell
+pnpm review:mcp --live --citation-command=cite
+# Panel without stdio; the developer supplies host assessments manually:
+pnpm review:ui --live --citation-command=cite
+```
+
+`--live` enables existing Crossref/arXiv metadata/abstract resolvers, explicit bounded discovery,
+and a process-local cache (64 records, 128 KB per record). At most 100 HTTP dispatches occur in
+that process, including retries; restart is an operator action, not an automatic budget reset.
+Source preparation reports cumulative `sourceUsage`. It does not retrieve full-text PDFs, inspect
+tables/images, call models, or guarantee comprehensive search. Outages/absent abstracts remain
+explicit evidence limitations. The opt-in is incompatible with `--fixture`.
+
+The `--live` MCP catalog advertises the selective discovery inputs for `rai_review_inspect_evidence`.
+Use `{searchTerms, discoveryOnly: true}` to inspect unverified leads when discovery is authorized,
+then `{candidateId}` to verify a selected lead for the current claim. The default catalog retains
+the eight-tool evaluator's pinned description.
+
+`--citation-command=cite|citep|parencite|autocite` explicitly selects the existing LaTeX command,
+before-period placement, and a generic operator template requiring author/year. It preserves the
+project's bibliography style; it does not certify APA/IEEE/ACM compliance or fill missing metadata.
+The report returns its exact template ID. The first venue-specific formatting evaluation remains
+a separate frozen choice with the selected papers.
+
+The packaged skill at `plugins/rai-citation-review` has a portable manifest and no fabricated
+remote server mapping. Its tools must be connected separately; the package alone does not install
+a hosted ChatGPT service or grant access to files. Configure a local stdio client with Node 24,
+the absolute compiled entrypoint, and explicit arguments. Do not distribute runtime `.env`, caches,
+private drafts, node_modules, or credentials as a plugin archive.
+
+## Tool contract
+
+Every result has `{status:"ok", result:...}` or a static sanitized error code.
+Every mutation, batch request and export after opening requires both `sessionId` and the current
+`revision`. The read-only report alone permits omitting `revision` to refresh
+the handle after an intentional operator edit; explicitly stale revisions are
+still rejected. Tool inputs are strict; a boolean such as `humanApproved` cannot
+authorize any change.
+
+| Tool                                    | Purpose                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `rai_review_open`                       | Open `{draft:{sources,root?}}` as a new bounded session.                                   |
+| `rai_review_next_batch`                 | Issue the next paragraphs, IDs and context; retries return the outstanding batch.          |
+| `rai_review_record_assessment`          | Record exact issued paragraph coverage and host-attributed gap proposals.                  |
+| `rai_review_report`                     | Read coverage, findings, limitations, evidence, previews and separate operator decisions.  |
+| `rai_review_inspect_evidence`           | Prepare source evidence for a current claim, using configured deterministic adapters.      |
+| `rai_review_record_evidence_assessment` | Validate host support labels and exact quotes against session-held evidence.               |
+| `rai_review_preview_citation`           | Create an inert citation preview bound to claim, evidence, template and revision.          |
+| `rai_review_export`                     | Export the report, original sources and source proposals already accepted by the operator. |
+
+Assess every paragraph in the returned batch explicitly. `findings: []` is a
+valid paragraph assessment; omitted paragraph IDs are not assessed. Pass the
+core assessment as `assessment`:
+
+```json
+{
+  "batchId": "<issued batch ID>",
+  "revision": "<current revision>",
+  "attribution": { "host": "ChatGPT", "model": "<host-reported model>" },
+  "paragraphs": [{ "paragraphId": "<issued paragraph ID>", "findings": [] }]
+}
+```
+
+For evidence preparation use `{sessionId,revision,claimId,input:{}}`, or explicit
+`input:{searchTerms:"..."}` where discovery is configured. Never send private
+draft text as search terms implicitly. Metadata resolution uses bibliography
+metadata. Configured index adapters may send those fields to their providers.
+`openWorldHint` is true on the evidence preparation tool for that reason.
+
+With the public-index adapter, broad searches can use `input:{searchTerms:"...",discoveryOnly:true}`.
+This returns up to five provider observations, with an exact bounded abstract when available.
+An observation remains unverified and cannot support a citation preview. Refine the query if the
+returned leads lack useful material. Then send `input:{candidateId:"<returned id>"}` in the same
+claim and review generation to verify one observation. Only the resulting verified evidence ID
+is eligible for support assessment and preview. The two modes share the cumulative `sourceUsage`
+budget, including upstream retries. Candidate IDs expire on draft changes. The search-terms-only
+form retains combined discovery and verification.
+
+For support, pass `{sessionId,revision,claimId,evidenceId,assessment:{attribution,
+answer}}`. The answer follows the existing `SupportAnswer` contract:
+`label`, `explanation`, `sentenceQuotes`, `abstractQuotes`; each quote has exact
+UTF-16 half-open `start`, `end`, and `text`. The `abstractQuotes` field names the
+prepared inspected text even for a selected full-text passage. Support labels
+remain host-reported semantic proposals; exact quotes validate provenance,
+not semantic truth. A title or identity match is insufficient support.
+
+No model adapter or provider completion is imported by this transport/session
+path. Prepared evidence comes from the server's store; a model cannot provide a
+replacement evidence object. Re-preparing evidence cannot overwrite a reviewed
+artifact, and changed artifacts under an existing ID are rejected.
+
+Application tool responses include content-free `_meta['rai/trace']` with an operation ID, static
+tool/outcome/code, and duration. The entrypoint emits those allowlisted events to stderr; stdout
+remains MCP protocol. Optional observer delivery is best effort and cannot change the operation's
+state/result. No source text, input arguments, IDs identifying drafts, quotes, URLs, or keys enter
+these traces. SDK schema/JSON-RPC rejections before the handler are outside this application trace.
+
+## Operator trust boundary
+
+Accept/reject and intentional draft editing are available only through the
+separate local HTTP panel. There are no MCP tools for those actions. Accept
+requires a stored preview matching the exact claim, evidence and revision;
+operator edits/decisions also require the current random draft-generation ID,
+so an A-to-B-to-A draft revert cannot reactivate an old HTTP action. Preview IDs
+include that generation, and the core human finding confirmation binds the
+current assessment batch. Conflicting edits are refused atomically. A source rejection leaves the citation
+gap unresolved. Export applies accepted preview edits only to a returned copy.
+It is a proposal, not a committed manuscript or a file patch application.
+The separate operator apply action uses the same conflict-checked group as a
+new in-memory draft and resets coverage; acceptance alone does not change the
+reviewed revision.
+
+The panel binds only `127.0.0.1`, checks the exact Host and Origin, requires an
+HttpOnly SameSite=Strict operator cookie plus a CSRF header, disables framing,
+uses a restrictive CSP and renders draft/source values through `textContent`.
+Bodies, sessions, artifacts and history have explicit bounds. Request errors
+and startup failures contain static codes, never raw drafts/provider errors.
+The actor is fixed by the local adapter; supplied actor names are not trusted.
+
+This is a **local operator boundary**, not proof of physical human presence or
+protection from other processes on the same machine. Sessions expire after one
+hour without access, are capped at eight, and disappear on process exit. A new
+draft revision invalidates coverage/evidence/previews and moves prior findings
+and operator decisions to bounded stale history. Old decisions cannot authorize
+new edits. Rejections are retained as stale history, not silently reapplied to
+changed evidence.
+
+## Live ChatGPT integration remains gated
+
+This code does not expose a public or remote MCP HTTP route, register a ChatGPT
+plugin, serve a ChatGPT iframe, implement OAuth, or process ChatGPT file IDs.
+Do not tunnel this anonymous local panel to the internet for private drafts.
+
+The current official plugin docs recommend useful MCP tools first and optional
+UI after that; new hosted UI uses the MCP Apps bridge and
+`_meta.ui.resourceUri`. File inputs need host-authorized file references rather
+than arbitrary supplied URLs. Private user data and write actions require
+authenticated access. See the official [server guide](https://developers.openai.com/plugins/build/mcp-server),
+[UI guide](https://developers.openai.com/plugins/build/chatgpt-ui),
+[file extension reference](https://developers.openai.com/plugins/reference), and
+[authentication guide](https://developers.openai.com/plugins/build/auth).
+
+Before claiming a live private-draft plugin, test authenticated identity/session
+isolation, OAuth discovery/PKCE/token validation, authorized file ingestion,
+revocation/deletion, the actual hosted MCP Apps bridge, and an independently
+authenticated operator action channel. Tool/UI visibility metadata alone is not
+human authentication. Coverage and finding resolution must remain distinct.
+
+## Failure matrix and verification
+
+| Failure                                               | Result                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------ |
+| Invalid/oversized/unsafe-path upload                  | Rejected before opening a session.                                 |
+| Missing paragraph assessment or forged approval field | Core rejects atomically; coverage does not advance.                |
+| Missing/stale/foreign claim, evidence or preview      | Static error; no operator decision or source mutation.             |
+| Repeated preparation/reassessment after preview       | Existing evidence stays immutable; conflicting artifact refused.   |
+| Cross-origin, bad Host, missing cookie or CSRF        | HTTP 403/421 before operator actions.                              |
+| Source suggestion rejected                            | Gap stays unresolved; export leaves that proposal unapplied.       |
+| Intentional draft edit                                | New revision; old coverage and previews cannot authorize a change. |
+| Conflicting accepted insertions                       | `EDIT_CONFLICT`; choose/edit the combined source intentionally.    |
+
+The scoped tests use the official MCP client over in-memory and actual stdio
+transports, real loopback HTTP requests, a runnable browser script with DOM
+interaction, and the deterministic synthetic evidence/formatting path. They
+exercise download output, stale revisions, strict input, unsafe upload names,
+operator-cookie/Origin/CSRF/Host checks, inert hostile document rendering,
+source rejection and evidence immutability. No paid inference is needed.
+
+```powershell
+pnpm typecheck
+pnpm exec vitest run --project unit tests/unit/citation-review-ui.test.ts --project e2e tests/e2e/citation-review-mcp.test.ts tests/e2e/citation-review-http.test.ts --project security tests/security/citation-review-panel.test.ts
+pnpm exec eslint src/mcp/citation-review-main.ts src/mcp/tools/citation-review.ts src/review-ui tests/unit/citation-review-ui.test.ts tests/e2e/citation-review-mcp.test.ts tests/e2e/citation-review-http.test.ts tests/security/citation-review-panel.test.ts
+```
