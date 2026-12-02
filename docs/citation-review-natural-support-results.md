@@ -23,8 +23,9 @@ source bytes, budgets, action schema, span lookup and neutral submission framing
 The ordinary reviewer can read the complete 35,450-byte source in one operation.
 No evidence is withheld to create a package advantage.
 
-The complete extractable source prose and textual back matter are permitted;
-three figure images remain uninspected. The native paragraph and every original
+The delivered source contains article prose and textual back matter. Three whole
+figure elements, including caption text, were omitted; a later audit found that
+the earlier image-only scope description was too narrow. The native paragraph and every original
 citation marker survive. Candidate fitness is assessed at its existing placement
 and original scope. It is not necessary for one paper to entail every unrelated
 clause in a paragraph.
@@ -100,3 +101,35 @@ direction are unchanged.
 Raw sources, first model bytes, submitted-window proofs, judgments and evaluator
 mappings remain private under `.tools/citation-natural-support-pilot/` and its
 source-preparation directories.
+
+## Subsequent exposed development and source audit
+
+A separately frozen six-review test kept generic G unchanged, added one short
+purpose/modality paragraph in ordinary M, and gave R the same M instruction with
+the selected-source tools. Five first reviews were admitted. G and M flagged the
+released error, while R used its five responses on source reads/search and span
+binding without delivering a report. That first failure remains in the denominator.
+
+On the released ACCURATE control, G flagged and M/R retained the citation. Both
+new masked judges preferred G, rated the modified retentions less useful and
+assessed one unsupported retention for each. Better released-label agreement did
+not settle the disputed interpretation. The incomplete diagnostic and judging
+supplied no passed coaching or package lead. The extra paragraph is retired for
+the next comparison. [Full counts and freeze hashes](evidence/citation-purpose-calibration-development.json).
+
+The subsequent extraction audit found a concrete common access omission: the
+source preparation removed figure captions along with images. Figure 2 explicitly
+reports a reduction in soluble Aβ42. The delivered packet therefore lacked text
+relevant to a qualifier that reviewers and judges left unverified. The original
+duration, tau attribution and mechanism questions remain separate. This audit
+does not change the released labels, first source packets or model outcomes.
+[Primary paper](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0009979).
+
+Two private repairs now pass offline mechanics: R can use the same bounded
+whole-file read as ordinary review, and a versioned projection preserves permitted
+figure/table labels and captions. On the exposed licensed source, text grew from
+35,450 to 40,855 bytes with all three captions recovered and the previous prose
+order preserved. Images, table cells/layout/notes and supplements remain explicitly
+uninspected. These are evidence-access repairs, not a new measured quality result.
+Future comparisons must give the repaired text and the same competent generic
+instruction to both arms.
