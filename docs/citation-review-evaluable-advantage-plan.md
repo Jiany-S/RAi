@@ -13,6 +13,15 @@ their top three, and the new optional tool was unused. Preserve the earlier lean
 candidate. The prospective choices below remain the pre-probe plan, not a current
 recommendation to repeat those unsuccessful tasks or a claim that their gates passed.
 
+The subsequent [native ChatGPT diagnostic](citation-review-native-reference-search-results.md)
+used explicit GPT-6.2 High and the complete 64,183-record LitSearch metadata library.
+One request covered twelve development questions: macro known-target Recall@5 was
+79.2%, nine questions recovered all targets, and all 37 source/quote records matched.
+The three incomplete recoveries do not establish scientific-quality errors: useful
+alternatives answer two broad questions, and one missed target requires body evidence.
+There is no native assisted arm or comparable native token count. Keep the four
+reserved questions closed and test selected body evidence before claiming a quality gap.
+
 ## Decision
 
 Prioritize **verified reference integrity and citation completion** for the next
