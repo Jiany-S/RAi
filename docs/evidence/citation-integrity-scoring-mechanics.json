@@ -1,0 +1,40 @@
+{
+  "version": "citation-integrity-disposition-score@0",
+  "kind": "synthetic-grader-mechanics-only",
+  "checks": {
+    "correct-and-grounded": true,
+    "right-label-wrong-work-rejected": true,
+    "right-label-wrong-reason-rejected": true,
+    "unavailable-is-not-fabricated": true,
+    "valid-control-false-alarm-counted": true,
+    "omitted-reference-not-complete": true,
+    "duplicate-accounting-not-complete": true,
+    "invented-extra-reference-rejected": true,
+    "stale-revision-rejected": true,
+    "malformed-output-retained-as-failure": true,
+    "undelivered-evidence-not-counted": true
+  },
+  "checksPassed": 11,
+  "modelCalls": 0,
+  "httpRequests": 0,
+  "citationAccuracyMeasured": false,
+  "allPassed": true,
+  "scorerSha256": "fa1c76686f76cfa4ca52a5aa6b420ca28eab02812cfe326dab0690224067ede0",
+  "scope": "Synthetic scorer mechanics, not a model comparison or final-state export grader.",
+  "unitTestCount": 6,
+  "publicScorer": "scripts/citation_integrity_score.py",
+  "unitTests": "tests/unit/citation_integrity_score_test.py",
+  "rawSourcesOrGoldRedistributed": false,
+  "newMeasuredAdvantage": false,
+  "verification": {
+    "pnpmFormat": "passed",
+    "pnpmVerify": "passed",
+    "nonIntegrationTests": 2257,
+    "postgresTests": 100,
+    "pythonTests": 28,
+    "totalTests": 2385,
+    "offlineEvaluationsBuildContainerAndLegacyRehearsals": "passed",
+    "verifyLogSha256": "d0b8de9381cfdb9e972bbbf4576e38729d40fcec5c5169d9591efc92bf5feb33",
+    "pythonTestsAfterSourceEolNormalization": 28
+  }
+}

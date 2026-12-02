@@ -1,5 +1,18 @@
 # Application Failure Matrix
 
+## Citation-integrity evaluation prototype
+
+This is an offline scorer contract, not a measured reference-audit or host capability.
+See [the prospective evaluation decision](citation-review-evaluable-advantage-plan.md).
+
+| Failure                                                                        | Required behavior                                                                    | Evidence                                                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Correct conflict label cites another work, wrong field, or undelivered receipt | Do not count grounded detection; retain unsupported accusation and missed target     | `citation_integrity_score.py` preflight and Python unit checks |
+| Missing/duplicate/invented reference rows or stale revision                    | Keep the planned reference denominator; mark the task failed with zero primary score | `citation_integrity_score_test.py`                             |
+| Invalid structured status or receipt                                           | Record a malformed failed attempt without crashing                                   | `citation_integrity_score_test.py`                             |
+| Duplicate evaluator gold IDs                                                   | Reject the gold instead of silently reducing its denominator                         | `citation_integrity_score_test.py`                             |
+| Unavailable lookup becomes a conflict/fabrication accusation                   | Count an unsupported accusation; access failure is not proof of an invalid work      | Synthetic preflight; zero model calls                          |
+
 ## Hosted review v3 (#150)
 
 A successful read after a transient busy response clears that notice even when the finding page
