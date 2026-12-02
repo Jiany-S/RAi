@@ -89,3 +89,19 @@ Stop a guidance comparison when the ordinary reviewer already resolves its targe
 
 The defensible aim is a reproducible narrow repair or efficiency gain. The
 supplied literature offers testable mechanisms, not an existing RAi result.
+
+## Subsequent bounded development
+
+The [cue-routing comparison](citation-review-cue-routing-results.md) delivered
+both exposed primary witnesses at rank one without evaluator-written queries.
+The competent same-tools generic reviewer and automatic arm each proposed all
+six selected target repairs under both model judges. All four first coverage
+reports failed structural admission, and the automatic arm missed its efficiency
+gate. Retire the broader automatic-read candidate as a default. The F02
+definition-reading savings remain an unreplicated development lead.
+
+A separately frozen compact-label repair admitted 86/86 and 132/132 assessments
+in two selected final-state replays. One required an extra source call and model
+response. The experimental evaluation helper preserves canonical request/revision
+binding, but its scientific quality and native-product effect remain unmeasured.
+This is a reporting repair; it does not reopen the stopped wording-only slots.

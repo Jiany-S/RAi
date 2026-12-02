@@ -209,3 +209,11 @@ The same branch supports plain clause citation positions and canonical generic i
 Regression tests preserve partial-support refusal and the frozen Fairmeta profile. The exact
 owned-fixture export compiled through LaTeX/BibTeX with three placements and two entries; this
 is file usability evidence using synthetic decisions, not a researcher pilot or semantic result.
+
+The [cue-routing development comparison](citation-review-cue-routing-results.md)
+retains four malformed first reports, failed retention gates and separate
+scientific judging. The compact-coverage helper adds 17 regression cases for
+exact request/revision-bound mapping and demonstrates recording feasibility in
+two exposed final-state replays. These support failure handling, reproducibility
+and evaluation engineering. They do not establish native GPT superiority,
+whole-paper scientific completeness, researcher approval or an instructor grade.

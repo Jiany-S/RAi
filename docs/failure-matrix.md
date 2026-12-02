@@ -1,5 +1,20 @@
 # Application Failure Matrix
 
+## Experimental compact coverage transport (#145)
+
+These are local evaluation admission checks; hosted authorization and semantic
+correctness remain separate. Evidence: `compact-paragraph-coverage.test.ts` and
+[the development report](citation-review-cue-routing-results.md).
+
+| Failure                                                               | Required behavior                                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Model copies an incorrect long canonical ID                           | Use request-local short labels; preserve the original failed attempt and test a new request separately |
+| Label is missing, repeated, malformed or unknown                      | Reject the report; never infer assessments or fuzzy-match identifiers                                  |
+| Current TeX/BibTeX, native preparation or transmitted pointer changes | Reject stale/altered bindings before canonical mapping                                                 |
+| A same-revision report belongs to another request                     | Reject request/dispatch binding mismatch                                                               |
+| Empty/truncated native index, blank report or blank note              | Refuse issue/admission with a static failure                                                           |
+| Structurally complete report contains a wrong scientific judgment     | Keep structural and semantic outcomes separate; require scientific evaluation and researcher decisions |
+
 ## First-assessment checkpoint on the experimental branch
 
 Scoped to #150 review-progress retention; these checks do not establish citation accuracy or deployment.

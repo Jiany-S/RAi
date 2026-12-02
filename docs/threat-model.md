@@ -346,3 +346,16 @@ Generic clause previews extend only the punctuation boundary; they do not weaken
 operator requirements. New clause placements are refused inside literal math and optional
 arguments as well as braced groups. These are bounded syntactic checks, not TeX execution or a
 complete macro-language parser, and they cannot establish support for the adjacent clause.
+
+## Experimental compact coverage labels
+
+Short paragraph labels are request-local pointers, not authority. The local
+evaluation helper binds them to the current draft revision, full native
+preparation, captured request identity and exact transmitted index. It rejects
+cross-request/stale reuse, altered pointers and missing/duplicate/unknown labels;
+untrusted report text cannot create implicit coverage or modify source text.
+The controller remains responsible for genuine request capture, current owner and
+source grants, scope limitations and the existing coverage commit. Passing a stale
+snapshot as current is not prevented by a stateless helper. Structural admission
+does not validate semantic review or approve a patch. The helper is experimental
+and introduces no default catalog, network/model call or new source grant.

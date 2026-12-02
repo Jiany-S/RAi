@@ -452,3 +452,21 @@ insert only the citation, preserving surrounding prose and the configured punctu
 Support remains bound to that clause. Partial compound support, ambiguity, stale evidence,
 literal math and macro/optional-argument positions still withhold a preview. These bounded
 checks do not implement a general TeX parser. Fairmeta retains its sentence-only restriction.
+
+## Experimental compact paragraph coverage
+
+`evals/agents/compact-paragraph-coverage.ts` is a local evaluation transport helper.
+`issueCompactCoverage(draft, requestId)` retains canonical IDs, revision and native
+preparation digests on the controller; only `reviewer.paragraphIndex` is the compact
+model index. Preserve the full manuscript, context and preparation limitations in
+the surrounding request. The model reports one explicit assessment per `p1`–`pN`.
+
+`admitCompactCoverage(currentDraft, issued, dispatched, proposal)` rechecks the
+current snapshot and actual captured request/index, rejects incomplete or altered
+label sets, and maps exact labels back to canonical IDs without changing report
+text, notes or order. A caller must obtain current authorized draft/source state,
+capture the actual outbound request and commit coverage through the appropriate
+existing service. Admission records proposed assessments; it does not establish
+scientific correctness, hosted ownership, researcher acceptance or applied changes.
+This helper adds no hosted/default tool or implicit model call. See the
+[development result](citation-review-cue-routing-results.md).
