@@ -1067,3 +1067,190 @@ test(
     );
   },
 );
+
+// These fixtures cover classifier inputs. The saved file names do not establish which control was used.
+const savedClipboardByteFixtures = [
+  {
+    name: 'pair1',
+    wholePair: true,
+    bytes: Buffer.from(
+      '{\\\n&#x20; "kind": "final-review",\\\n&#x20; "note": "pair-match"\\\n}',
+    ),
+    hash: 'f535755d1a8f6f53a704e129a8c4602b93b97dcbfc247bfe26d00d551b020428',
+    whenEnabled: 'format-failure',
+    selected: 'whole.reply',
+    relayParse: 'INVALID_RESPONSE_JSON',
+  },
+  {
+    name: 'pair1b',
+    wholePair: true,
+    bytes: Buffer.from('{"kind":"final-review","note":"pair-compact"}'),
+    hash: '348abe938c2af362a91ba835dc38901796cf743630056beca0044506600f34d0',
+    whenEnabled: 'accepted',
+    selected: 'whole.reply',
+    relayParse: 'final-review',
+  },
+  {
+    name: 'pair1c',
+    wholePair: false,
+    bytes: Buffer.from(
+      '{\n  "kind": "final-review",\n  "note": "pair-fenced"\n}',
+    ),
+    hash: '04a9764f9240b6cb8f61684a4a9d307071a1ccd5ccf61ccb87ac61a23689068f',
+    whenEnabled: 'accepted',
+    selected: 'code.reply',
+    relayParse: 'final-review',
+  },
+] as const;
+
+for (const sample of savedClipboardByteFixtures) {
+  test('reclassifies the saved bytes from ' + sample.name, async (t) => {
+    assert.equal(receipt(sample.bytes).sha256, sample.hash);
+    const root = await mkdtemp(join(tmpdir(), 'rai-real-control-fixture-'));
+    const wholePath = join(root, 'whole.clipboard.reply');
+    const otherPath = join(root, 'other.clipboard.reply');
+    await writeFile(wholePath, sample.bytes);
+    await writeFile(otherPath, sample.bytes);
+
+    for (const allowBare of [false, true]) {
+      const approvalPath = await proposedApproval(t, allowBare);
+      const outDir = join(root, allowBare ? 'enabled' : 'strict');
+      await captureDualCopy({
+        approvalPath,
+        wholePath,
+        ...(sample.wholePair
+          ? { secondWholePath: otherPath }
+          : { codePath: otherPath }),
+        outDir,
+      });
+      const { record, selected } = await verifyDualCopyCapture(outDir);
+      const status = allowBare ? sample.whenEnabled : 'format-failure';
+      assert.equal(record.status, status);
+      assert.equal(record.codeAttempted, !sample.wholePair);
+      assert.deepEqual(record.whole, receipt(sample.bytes));
+      assert.deepEqual(
+        await readFile(
+          join(outDir, sample.wholePair ? 'second-whole.reply' : 'code.reply'),
+        ),
+        sample.bytes,
+      );
+      assert.deepEqual(selected?.bytes, sample.bytes);
+      assert.equal(
+        selected?.path,
+        join(outDir, allowBare ? sample.selected : 'whole.reply'),
+      );
+      if (record.status === 'format-failure') {
+        assert.equal(record.reason, 'INVALID_FENCE');
+        assert.equal(record.relayParse, sample.relayParse);
+      }
+
+      if (sample.name === 'pair1c' && allowBare) {
+        await writeFile(
+          join(outDir, 'whole.reply'),
+          Buffer.from(sample.bytes.toString('hex')),
+        );
+        await assert.rejects(
+          verifyDualCopyCapture(outDir),
+          /DUAL_COPY_RECORD_INVALID/,
+        );
+      }
+    }
+  });
+}
+
+for (const sample of [
+  {
+    id: 'pairA-120057',
+    wholePin: {
+      bytes: 63,
+      sha256:
+        'd458424bd98e36aa3dabaa774c0aea6ea00725ebe99abe1cc766626d29183d09',
+    },
+    otherName: 'code.reply',
+    otherPin: {
+      bytes: 55,
+      sha256:
+        '9bebef61456df4b4315f4cc1e075f4b09c341e36eb97ed68af6c8c040fcfe4a7',
+    },
+  },
+  {
+    id: 'pairB-120232',
+    wholePin: {
+      bytes: 67,
+      sha256:
+        '6c89310ea744639970443dfd7a03df19ef654d548463d906a63c43a56aca2150',
+    },
+    otherName: 'second-whole.reply',
+    otherPin: {
+      bytes: 67,
+      sha256:
+        '6c89310ea744639970443dfd7a03df19ef654d548463d906a63c43a56aca2150',
+    },
+  },
+  {
+    id: 'pair1k2',
+    wholePin: {
+      bytes: 1100,
+      sha256:
+        '978bbd52ea1e52fbd55c55405e873592bb302c7190008e861a47561226f2e71d',
+    },
+    otherName: 'code.reply',
+    otherPin: {
+      bytes: 1092,
+      sha256:
+        '9ce4b038c3c546044fdea26f6186224a1429ef63db45b2cafe0e2b7c46a8d3b0',
+    },
+  },
+] as const) {
+  test(
+    'replays the confirmed Copy exports in strict mode for ' + sample.id,
+    async (t) => {
+      const prefix = 'strict-' + sample.id + '-';
+      const wholePath = fixture(prefix + 'whole.reply');
+      const otherPath = fixture(prefix + sample.otherName);
+      const [whole, other] = await Promise.all([
+        readFile(wholePath),
+        readFile(otherPath),
+      ]);
+      assert.deepEqual(receipt(whole), sample.wholePin);
+      assert.deepEqual(receipt(other), sample.otherPin);
+
+      const wholePair = sample.otherName === 'second-whole.reply';
+      const approvalPath = await proposedApproval(t, false);
+      const root = await mkdtemp(
+        join(tmpdir(), 'rai-confirmed-control-fixture-'),
+      );
+      const outDir = join(root, 'capture');
+      await captureDualCopy({
+        approvalPath,
+        wholePath,
+        ...(wholePair
+          ? { secondWholePath: otherPath }
+          : { codePath: otherPath }),
+        outDir,
+      });
+      const { record, selected } = await verifyDualCopyCapture(outDir, {
+        record: 'synthetic-feeder',
+        allowIdenticalBareJson: false,
+      });
+      assert.equal('allowIdenticalBareJson' in record, false);
+      assert.deepEqual(record.whole, sample.wholePin);
+      if (wholePair) {
+        assert.deepEqual(whole, other);
+        assert.equal(record.status, 'format-failure');
+        assert.equal(record.reason, 'INVALID_FENCE');
+        assert.equal(record.relayParse, 'INVALID_RESPONSE_JSON');
+        assert.deepEqual(selected?.bytes, whole);
+      } else {
+        const fence = Buffer.from([96, 96, 96, 10]);
+        assert.deepEqual(
+          whole,
+          Buffer.concat([fence, other, Buffer.from([10, 96, 96, 96])]),
+        );
+        assert.equal(record.status, 'accepted');
+        assert.equal(record.inputFile, 'code.reply');
+        assert.deepEqual(selected?.bytes, other);
+      }
+    },
+  );
+}
