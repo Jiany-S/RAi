@@ -1254,3 +1254,48 @@ for (const sample of [
     },
   );
 }
+
+test(
+  'a truncated fenced reply is retained as a format failure with one turn and no response-driven calls',
+  { timeout: 30000 },
+  async (t) => {
+    const approval = await proposedApproval(t);
+    const { path, child, send, expectLine, expectExit } = await start(
+      t,
+      'truncated-fenced',
+      undefined,
+      approval,
+    );
+    const payload = '{"kind":"final-review"';
+    const whole = fenced(payload);
+    const capture = await captureFixture(
+      approval,
+      path,
+      'capture',
+      whole,
+      Buffer.from(payload),
+    );
+    const { record, selected } = await verifyDualCopyCapture(capture);
+    assert.equal(record.status, 'format-failure');
+    assert.equal(record.reason, 'INVALID_RESPONSE_JSON');
+    assert.equal(record.relayParse, 'INVALID_RESPONSE_JSON');
+    assert.deepEqual(selected?.bytes, whole);
+
+    send(capture);
+    await expectLine(
+      /^FRAME frame-02\.json relay-error INVALID_RESPONSE_JSON$/,
+    );
+    await expectLine(/^VERIFIED 01/);
+    child.stdin.write('stop\n');
+    await expectLine(/^FRAME frame-03\.json relay-closed input-ended$/);
+    await expectExit(1);
+    const { counts } = await readJson(join(path, 'relay', 'summary.json'));
+    assert.equal(counts.turns, 1);
+    assert.equal(counts.requested, 0);
+    assert.equal(counts.dispatched, counts.bootstrap);
+    assert.deepEqual(
+      await readFile(join(path, 'relay', 'turn-01-response.txt')),
+      whole,
+    );
+  },
+);

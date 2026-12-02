@@ -151,22 +151,31 @@ describe('dual-copy capture prototype', () => {
   });
 
   it.each([
-    ['plain three-backtick fence', block(inner, fence), inner],
     [
-      'four-backtick fence around literal inner triple backticks',
+      'plain three-backtick fence',
+      block(inner, fence),
+      inner,
+      { status: 'accepted' },
+    ],
+    [
+      'four-backtick fence around a JSON object followed by literal triple backticks',
       block(inner + '\n' + fence, fence + fence[0], fence + fence[0]),
       inner + '\n' + fence,
+      { status: 'format-failure', reason: 'INVALID_RESPONSE_JSON' },
     ],
-  ])('accepts %s and retains both exact copies', async (_name, whole, code) => {
-    const args = await fixture(whole, code);
-    expect(await captureDualCopy(args)).toMatchObject({ status: 'accepted' });
-    expect(await readFile(join(args.outDir, 'whole.reply'))).toEqual(
-      Buffer.from(whole),
-    );
-    expect(await readFile(join(args.outDir, 'code.reply'))).toEqual(
-      Buffer.from(code),
-    );
-  });
+  ])(
+    'classifies %s and retains both exact copies',
+    async (_name, whole, code, outcome) => {
+      const args = await fixture(whole, code);
+      expect(await captureDualCopy(args)).toMatchObject(outcome);
+      expect(await readFile(join(args.outDir, 'whole.reply'))).toEqual(
+        Buffer.from(whole),
+      );
+      expect(await readFile(join(args.outDir, 'code.reply'))).toEqual(
+        Buffer.from(code),
+      );
+    },
+  );
 
   it('requires a recorded approval naming this exact route', async () => {
     const args = await fixture(block(inner), inner, 'other-route');

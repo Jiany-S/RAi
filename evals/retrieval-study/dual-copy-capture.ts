@@ -114,10 +114,15 @@ export function classifyDualCopy(
     whole.equals(code) &&
     !wholeText.trimStart().startsWith('\x60\x60\x60') &&
     relayParse !== 'INVALID_RESPONSE_JSON';
+  const malformedCode =
+    !wholePair &&
+    inner !== undefined &&
+    inner === codeText &&
+    parseOutcome(inner) === 'INVALID_RESPONSE_JSON';
   const invalid = wholePair
     ? relayParse === 'INVALID_RESPONSE_JSON' ||
       (inner === undefined && !bareMatch)
-    : inner === undefined && !bareMatch;
+    : malformedCode || (inner === undefined && !bareMatch);
   if (
     captureLine(wholeText, invalid).length > RELAY_LIMITS.lineBytes ||
     (codeText !== undefined &&
@@ -132,9 +137,9 @@ export function classifyDualCopy(
   if (invalid) {
     return {
       status: 'format-failure',
-      reason: 'INVALID_FENCE',
+      reason: malformedCode ? 'INVALID_RESPONSE_JSON' : 'INVALID_FENCE',
       inputFile: 'whole.reply',
-      relayParse: relayParse!,
+      relayParse: malformedCode ? 'INVALID_RESPONSE_JSON' : relayParse!,
     } as const;
   }
   if (code === undefined) {

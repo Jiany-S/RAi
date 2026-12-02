@@ -100,7 +100,7 @@ shellTest(
   { timeout: 20000 },
   async (t) => {
     const { output, run, approval } = await harness();
-    const code = 'not JSON 💡';
+    const code = '{"note":"Synthetic 💡"}';
     const firstWhole = framed('wrong');
     const finalWhole = framed(code);
     const result = await run(
@@ -453,7 +453,8 @@ shellTest(
 test('all attempt sheets link the three manual whole-copy cases and the guide preserves the dry-run failures', async () => {
   const docs = new URL('../../docs/retrieval-study/', import.meta.url);
   const guide = await readFile(new URL('RUNBOOK.md', docs), 'utf8');
-  assert.match(guide, /results\/dryrun2\/RECORD\.md/u);
+  assert.doesNotMatch(guide, /results\/dryrun2\/RECORD\.md/u);
+  assert.match(guide, /an old clipboard watcher prevented delivery twice/u);
   assert.match(guide, /DUAL_COPY_RECORD_INVALID/u);
   assert.match(guide, /INVALID_RESPONSE_JSON/u);
   const titles = ['Matching pair', 'Mismatched pair', 'Malformed JSON'];
