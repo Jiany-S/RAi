@@ -292,21 +292,23 @@ type Frame = Record<string, unknown>;
 export async function createRelay(options: RelayOptions) {
   const deadlineMs = options.deadlineMs ?? RELAY_LIMITS.deadlineMs;
   const startedAt = Date.now();
-  const deadlineAt = options.operatorDeadlineAt ?? startedAt + deadlineMs;
+  const operatorDeadlineAt = options.operatorDeadlineAt;
   if (
     !['mcp-generic', 'mcp-rai'].includes(options.condition) ||
     !Number.isInteger(deadlineMs) ||
     deadlineMs < 1 ||
     deadlineMs > 3_600_000 ||
-    !Number.isSafeInteger(deadlineAt) ||
-    deadlineAt > startedAt + deadlineMs ||
+    (operatorDeadlineAt !== undefined &&
+      (!Number.isSafeInteger(operatorDeadlineAt) ||
+        operatorDeadlineAt > startedAt + deadlineMs)) ||
     (options.inputFileHashes &&
       Object.values(options.inputFileHashes).some(
         (s) => !/^[a-f0-9]{64}$/u.test(s),
       ))
   )
     return error('INVALID_RELAY_OPTIONS');
-  if (deadlineAt <= startedAt) return error('DEADLINE');
+  if (operatorDeadlineAt !== undefined && operatorDeadlineAt <= startedAt)
+    return error('DEADLINE');
   let template: ConfirmedTemplate | undefined;
   if (options.template !== undefined) {
     const checked = templateSchema.safeParse(options.template);
@@ -450,12 +452,15 @@ export async function createRelay(options: RelayOptions) {
   const onAbort = () => interrupt('CANCELLED');
   options.signal?.addEventListener('abort', onAbort, { once: true });
   if (options.signal?.aborted) onAbort();
+  const deadlineAt = operatorDeadlineAt ?? Date.now() + deadlineMs;
   const timer = setTimeout(
     () => {
       interrupt('DEADLINE');
       if (!busy) void close(stopCode());
     },
-    Math.max(0, deadlineAt - Date.now()),
+    operatorDeadlineAt === undefined
+      ? deadlineMs
+      : Math.max(0, deadlineAt - Date.now()),
   );
   timer.unref();
   function stopCode(): Code {
