@@ -4,6 +4,15 @@ December 2 scope review, on `codex/uncited-draft-workflow`. This is a prospectiv
 research decision, not a positive model result or a change to the default host.
 The current product remains manuscript citation review, including uncited drafts.
 
+**December 2 follow-up:** the two proposed headroom probes are now complete.
+The [reference audit and numerical probe](citation-review-headroom-results.md)
+established neither model-quality headroom nor an assisted advantage. The
+[contextual reference-finding experiment](citation-review-contextual-retrieval-results.md)
+also failed its development floor; both models recovered all eight originals in
+their top three, and the new optional tool was unused. Preserve the earlier lean
+candidate. The prospective choices below remain the pre-probe plan, not a current
+recommendation to repeat those unsuccessful tasks or a claim that their gates passed.
+
 ## Decision
 
 Prioritize **verified reference integrity and citation completion** for the next

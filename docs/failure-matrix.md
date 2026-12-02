@@ -354,6 +354,18 @@ trusted current snapshots and genuine receipts. The first model comparison faile
 gate; the section map also failed its fresh-family retention gate. The
 [results](citation-review-selected-source-results.md) retain losses, ties and open obligations.
 
+## Experimental contextual reference search
+
+| Failure                                                         | Required behavior                                                                                                   | Check                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Oversized or duplicate corpus, query, context or result request | Reject with a static bounds/identity error; do not clip a submitted focused query                                   | `contextual-search.test.ts` |
+| Context adds unrelated terms or has no indexed terms            | Preserve the focused view in fusion; empty/unindexed context yields the focused result; no semantic-support verdict | `contextual-search.test.ts` |
+| Paragraph-derived query exceeds lexical limits                  | Select whole terms within the shared limits and return an explicit limited-query flag                               | `contextual-search.test.ts` |
+
+This pure prototype searches only caller-supplied metadata and is not wired into a hosted
+catalog. Its [development comparison](citation-review-contextual-retrieval-results.md) failed;
+do not treat correct mechanics or added tool availability as citation-quality improvement.
+
 ## Uncited-draft branch checks
 
 | Failure                                                                                         | Required behavior                                                                                          | Check                                                             |

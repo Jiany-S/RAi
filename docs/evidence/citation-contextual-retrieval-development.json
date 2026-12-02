@@ -1,0 +1,122 @@
+{
+  "version": "rai-contextual-reference-development-public@1",
+  "branch": "codex/uncited-draft-workflow",
+  "scope": "Closed-library original-reference recovery; not citation necessity or scientific support.",
+  "plannedReviews": 16,
+  "admittedFirstReviews": 16,
+  "families": 4,
+  "contexts": 8,
+  "candidateWorks": 305,
+  "candidateWorksWithAbstracts": 38,
+  "newPreparationSourceHttp": 0,
+  "commonCachedSourcePreparationHttp": null,
+  "byArm": {
+    "G": {
+      "planned": 8,
+      "admitted": 8,
+      "hit1": 7,
+      "hit3": 8,
+      "rrSum": 7.333333333333333,
+      "steps": 21,
+      "toolCalls": 26,
+      "wrapperCalls": 13,
+      "logicalOperations": 26,
+      "rankingPasses": 19,
+      "codeCalls": 7,
+      "observedInputTokens": 338202,
+      "observedOutputTokens": 8960,
+      "unknownUsageSteps": 0,
+      "failed": 0,
+      "missing": 0,
+      "combinedTokens": 347162,
+      "mrrPlannedDenominator": 0.9166666666666666
+    },
+    "T": {
+      "planned": 8,
+      "admitted": 8,
+      "hit1": 6,
+      "hit3": 8,
+      "rrSum": 6.833333333333333,
+      "steps": 23,
+      "toolCalls": 26,
+      "wrapperCalls": 15,
+      "logicalOperations": 26,
+      "rankingPasses": 18,
+      "codeCalls": 8,
+      "observedInputTokens": 367453,
+      "observedOutputTokens": 11451,
+      "unknownUsageSteps": 0,
+      "failed": 0,
+      "missing": 0,
+      "combinedTokens": 378904,
+      "mrrPlannedDenominator": 0.8541666666666666
+    }
+  },
+  "addedContextToolCalls": 0,
+  "toolUse": {
+    "G": {
+      "calls": {
+        "search_library": 19,
+        "run_code": 7
+      },
+      "errors": {}
+    },
+    "T": {
+      "calls": {
+        "search_library": 18,
+        "run_code": 8
+      },
+      "errors": {}
+    }
+  },
+  "component": {
+    "planned": 8,
+    "totals": {
+      "focused": {
+        "hit1": 3,
+        "hit3": 3
+      },
+      "contextual": {
+        "hit1": 1,
+        "hit3": 2
+      }
+    },
+    "modelCalls": 0
+  },
+  "additionalTop3OriginalRecoveries": 0,
+  "ordinaryCorrectRecoveryLosses": 0,
+  "winningFamilies": 0,
+  "developmentFloorPassed": false,
+  "gateMetric": "Original-referenceHit@3; Hit@1/MRRdescriptive",
+  "firstByteCapturesVerified": 44,
+  "actualCliStartsVerified": 44,
+  "allCliUsageFieldsKnown": true,
+  "providerRetriesComplete": false,
+  "requestedModel": "gpt-6.2-sol/xhigh",
+  "servedRevision": null,
+  "subscriptionUsd": null,
+  "projectPaidModelApiCalls": 0,
+  "modelJudgeCalls": 0,
+  "scientificSupportMeasured": false,
+  "citationNecessityMeasured": false,
+  "nativeChatGPTMeasured": false,
+  "humanResearcherUseMeasured": false,
+  "firstOutputsReplaced": false,
+  "sourcePreparation": "Licensed cached development manuscripts; original TeX/BibTeX spans and hashes rechecked by a separate script, no human adjudication claim.",
+  "decision": "Availability package failedquality/costfloor; toolunused, no downstream causal estimate of fusion. Preserve lean candidate, no default wiring.",
+  "frozenHashes": {
+    "plan": "3eb3ea29e5983d9e76c645b92dd8ba70e9f8bc4819bd34f11690d6cd628ba1eb",
+    "preparationSeal": "47e84e56be12d06ff425ca4adc8177f9e269c9de9a2bf7977c05f2f962682c71",
+    "freeze": "9da64693ade5e6027a9aee34bdc7c50d1179ded565e6e57a6fedc5165de0c4eb",
+    "aggregate": "ebd0e5d084fb9db60b33d41ed3dd4fd92f852c7f9faca87cb603b50e6e47de2d",
+    "contextualSearch": "4693f1d5b8bd88a76c1cc2a3cbbfb0f3cb498c7144a77dcbe7017f4224a0a9b1"
+  },
+  "engineering": {
+    "formatPassed": true,
+    "fullVerifyPassed": true,
+    "testCount": 2393,
+    "privateScorerCounterexamples": 7,
+    "provesModelQuality": false
+  },
+  "rawSourcesPrivateTranscriptsOrGoldRedistributed": false
+}

@@ -1,0 +1,118 @@
+{
+  "version": "rai-citation-headroom-development-public@1",
+  "branch": "codex/uncited-draft-workflow",
+  "referenceMetadata": {
+    "scope": "Controlled DOI-anchored registry-consistency audit; not whole-manuscript/native ChatGPT/held-out superiority.",
+    "plannedModelReviews": 8,
+    "terminalModelReviews": 8,
+    "families": 4,
+    "references": 94,
+    "controlledConflicts": 24,
+    "validControls": 70,
+    "byArm": {
+      "G": {
+        "planned": 4,
+        "admitted": 4,
+        "complete": 4,
+        "meanFamilyF1": 1.0,
+        "plannedReferences": 94,
+        "correctDispositions": 94,
+        "groundedCorrectDispositions": 94,
+        "groundedTP": 24,
+        "unsupportedFP": 0,
+        "FN": 0,
+        "controlFlags": 0,
+        "unresolved": 0,
+        "unassessed": 0,
+        "steps": 8,
+        "toolCalls": 4,
+        "codeCalls": 4,
+        "observedInputTokens": 135525,
+        "observedOutputTokens": 11668,
+        "elapsedMs": 274394,
+        "sourceHttp": 0
+      },
+      "T": {
+        "planned": 4,
+        "admitted": 4,
+        "complete": 4,
+        "meanFamilyF1": 1.0,
+        "plannedReferences": 94,
+        "correctDispositions": 94,
+        "groundedCorrectDispositions": 94,
+        "groundedTP": 24,
+        "unsupportedFP": 0,
+        "FN": 0,
+        "controlFlags": 0,
+        "unresolved": 0,
+        "unassessed": 0,
+        "steps": 12,
+        "toolCalls": 8,
+        "codeCalls": 4,
+        "observedInputTokens": 222474,
+        "observedOutputTokens": 7805,
+        "elapsedMs": 217208,
+        "sourceHttp": 0
+      }
+    },
+    "codeOnly": {
+      "correctGroundedDispositions": 94,
+      "conflictsDetected": 24,
+      "controlFlags": 0,
+      "modelCalls": 0
+    },
+    "commonPreparationCapturedClientGets": 132,
+    "exactUnderlyingHttp": null,
+    "reviewTimeSourceHttp": 0,
+    "decision": "Stop model tuning: no headroom, assisted56.4percent more combinedreportedtokens.",
+    "entryTypeAndFullExportScored": false
+  },
+  "numeric": {
+    "scope": "Original scalar scientific-table questions; ordinary-only development headroom probe, not RAi quality comparison.",
+    "planned": 12,
+    "enrolled": 12,
+    "answered": 11,
+    "unresolved": 1,
+    "originalRoundingAgreement": 7,
+    "strictAgreement": 6,
+    "sourceHttpPreparation": 2,
+    "sourceAuditClassifications": [
+      {
+        "slot": 4,
+        "status": "reference arithmetic or rounding disagreement; supplied endpoint linear formula agrees with model"
+      },
+      {
+        "slot": 7,
+        "status": "equivalent fraction versus percent; scorer ignores explicit model unit"
+      },
+      {
+        "slot": 8,
+        "status": "ambiguous metric scope; model restricts all operations to PSNR, reference plan averages other metrics; literal reference plan also fails to reproduce reference answer"
+      },
+      {
+        "slot": 9,
+        "status": "model agrees with exact decimal arithmetic on all selected table cells; original reference does not"
+      },
+      {
+        "slot": 10,
+        "status": "supplied standard-prompt comparator table is SPIDER, target UnJoin value is BIRD; same-dataset requested margin unavailable. Literal reference plan compares across datasets and still does not yield published answer."
+      }
+    ],
+    "sourceAuditAuthor": "Coordinator; not independent expert adjudication",
+    "originalScoresAndGoldUnchanged": true,
+    "decision": "Raw reference agreement does not establish scientific-error headroom; no adjusted accuracy rate."
+  },
+  "provenance": {
+    "metadataAggregateSha256": "8ead904b3b94e67e6ba68e06a6b0dfa6bfd64c0a070913bb0082a105f5f0dce3",
+    "numericAggregateSha256": "94c8e4f64cdc865af9a18156cb4aa4562e30e282b145afb1b0977b5ba6c768b1",
+    "sourceMathAuditSha256": "c3669175c4e889d99cedf600b1e40c2168c85c5e936434efbcd86eba624d7aea"
+  },
+  "requestedModel": "gpt-6.2-sol/xhigh",
+  "servedRevision": null,
+  "subscriptionUsd": null,
+  "projectPaidModelApiCalls": 0,
+  "modelJudgeCalls": 0,
+  "firstOutputsReplaced": false,
+  "nativeChatGPTMeasured": false,
+  "rawSourcesTranscriptsGoldRedistributed": false
+}
