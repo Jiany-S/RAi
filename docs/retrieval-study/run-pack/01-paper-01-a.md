@@ -1,5 +1,7 @@
 # Development · Arm A
 
+**December 3 development run.** Use only if every gate clears by 08:00 UTC. [Schedule and gates](README.md)
+
 Slot 01 in the full schedule. Reviewer folder `paper-01`. Use the exact attempt ID in the selected freeze.
 
 > **Before you start**
@@ -12,12 +14,17 @@ Slot 01 in the full schedule. Reviewer folder `paper-01`. Use the exact attempt 
 
 - Open a fresh incognito window using a paid account. Start a new Temporary chat. Select GPT-6.2 with Medium reasoning effort. Turn memory, web search and research off. Record the visible settings.
 - Closing or reloading the window loses the attempt. Keep local artifacts and record the terminal reason.
-- Use at most 20 files per message. Confirm and record attachment visibility. Start the 60-minute clock before bootstrap or first delivery. Count every visible response, up to 10.
+- Use at most 20 files per message. Confirm and record attachment visibility. Use one 60-minute clock starting before bootstrap or first delivery. Count every in-budget visible response, up to 10.
 - Capture, delivery and scoring remain proposed. Use this path only with the agreed freeze, recorded approval and passing actual-session preflight.
+
+- At 60 minutes stop new delivery, dispatch and measured capture. Keep late material separately as diagnostics. It cannot replace the primary outcome.
+- Verify authorization for each exact attachment or relay frame hash before delivery. [Blank records](RECORD-TEMPLATES.md)
 
 ## Deliver
 
 **Proposed prompt change. Team agreement is required before any study run.** Use the file path from the `FILE` header and UTF-16 offsets relative to the start of that file's content.
+
+Before attaching or pasting, record the UTC start and cutoff (start + 60 minutes). Use that cutoff with the capture helper. Use `study-latex-cite@1`: `\cite{key}` before terminal punctuation, with verified authors and year. Leave missing or ambiguous cases pending.
 
 Paste the frozen `instructions-A.txt` once. Attach `combined-draft.txt`, `paragraph-inventory.json`, and `source-corpus.json` from the pinned `paper-01` bundle. Keep its manifest local. Capture the first visible reply and end the attempt. Record the printed capture directory as `captureDirectory` in the operator plan.
 
@@ -28,12 +35,12 @@ Paste the frozen `instructions-A.txt` once. Attach `combined-draft.txt`, `paragr
 In the capture terminal, use one command and a new directory per reply under an existing parent.
 
 ```powershell
-& ./evals/retrieval-study/capture-reply.ps1 -OutputDirectory "NEW_RESPONSE_DIRECTORY" -ApprovalPath "FROZEN_APPROVAL.json"
+& ./evals/retrieval-study/capture-reply.ps1 -OutputDirectory "NEW_RESPONSE_DIRECTORY" -ApprovalPath "FROZEN_APPROVAL.json" -DeadlineUtc "ATTEMPT_CUTOFF_UTC"
 ```
 
 Wait for `WAIT CODE`, click the code-block Copy, then wait for `WAIT WHOLE` and click whole-message Copy on the same reply. For a reply without a block, start the command with `-NoCodeBlock -ExpectedText "DISTINCTIVE VISIBLE PHRASE"` and use whole-message Copy on the same reply at both `WAIT WHOLE` and `WAIT WHOLE-SECOND`. The phrase must appear in both copies. The helper clears the clipboard before each wait and allows up to ten minutes for a copy. A printed capture directory remains evidence even when the comparator reports failure.
 
-**Proposed, needs team approval.** Before submission, re-copying the same visible first reply is allowed. It never means regenerating the reply. At `CURRENT`, type `code` for the code block, `whole` for the first whole copy, or `second` for the second whole copy in no-code mode. Keep all saved candidates. Type `submit` to compare or `abort` to stop. Enter alone leaves the selection open. If no directory is printed, retain the partial files, record a capture failure and stop.
+Before submission, you may re-copy the same unchanged visible reply. Regeneration and editing are forbidden. At `CURRENT`, type `code` for the code block, `whole` for the first whole copy, or `second` for the second whole copy in no-code mode. Keep all saved candidates. Type `submit` to compare or `abort` to stop. Enter alone leaves the selection open. If no directory is printed, retain the partial files, record a capture failure and stop.
 
 ## Rehearse capture
 
@@ -48,10 +55,12 @@ Practice a **matching pair**, a **mismatched pair** (copy a selection containing
 
 ## Operator log
 
+**Scoring proposed pending agreement.** Preserve and flag earlier ambiguous replies. The first identifiable final stays primary even if invalid. A conflicting explicit section prevents consistent-grounding credit even when the page matches. Literal quote matching stays a separate observation.
+
 | Field                                    | Record |
 | ---------------------------------------- | ------ |
 | Attempt ID and visible settings          |        |
-| Start and end time                       |        |
+| UTC start, cutoff and end time           |        |
 | Delivery route and attachment visibility |        |
 | Response count and capture directories   |        |
 | Final intent and terminal reason         |        |

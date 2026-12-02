@@ -16,7 +16,7 @@ B versus C is the guidance comparison. A versus B compares complete workflows be
 
 ## Method
 
-Use the frozen multi-file draft, paragraph inventory and source snapshot for each family. Pin instructions, settings, capture and delivery routes, tool profile, scoring inputs and attempt assignments before measured review. Run development A/B/C, validation one B/C/A and validation two C/A/B. Match visible settings and use fresh temporary sessions. Apply a 10-response and 60-minute ceiling. B/C also use at most 60 dispatched tool calls including bootstrap, with at most six requests per response.
+Use the frozen multi-file draft, paragraph inventory and source snapshot for each family. Pin instructions, settings, capture and delivery routes, tool profile, scoring inputs and attempt assignments before measured review. For this run use development A/B/C on one paper, subject to the December 3 08:00 UTC gates. Validation slots 04–09 are **NOT RUN**. The nine-slot design remains visible in the run pack. Match visible settings and use fresh temporary sessions. Apply a 10-response and 60-minute ceiling. B/C also use at most 60 dispatched tool calls including bootstrap, with at most six requests per response.
 
 Keep the first exported reply for each turn. Preserve parse, capture and execution failures in their planned slots. Convert the same final-review shape in all arms. Score the first identifiable final in each arm, including invalid first finals in the planned result. Flag earlier replies of unclear intent and retain a different relay-accepted final as a diagnostic. Report quote-grounded suggestions, control alarms, identity false alarms, paragraph coverage and cited-claim coverage separately. Report tool errors and server coverage beside reviewer-reported coverage. [Study protocol](../citation-review-retrieval-study.md) · [Proposed scoring rules](SCORING.md)
 
@@ -50,7 +50,7 @@ Applicable slots 5. Inapplicable slots 2.
 | —       | B   | Pending | —             | —           | —               | —             |           —/1 |               —/1 |              —/2 |             —/2 |                — |                               —/2 |                      — |                        —/1 |                         —/1 |            —/2 |                   —/1 |                        —/1 |                                   —/1 |                                          —/1 |                   — |      —/119 |            — |          — |         — |               — |               — |                 — |                  — |           — |                     — |
 | —       | C   | Pending | —             | —           | —               | —             |           —/1 |               —/1 |              —/2 |             —/2 |                — |                               —/2 |                      — |                        —/1 |                         —/1 |            —/2 |                   —/1 |                        —/1 |                                   —/1 |                                          —/1 |                   — |      —/119 |            — |          — |         — |               — |               — |                 — |                  — |           — |                     — |
 
-### Validation one · `2609.11029v1`
+### Validation one · `2609.11029v1` · NOT RUN
 
 Applicable slots 4. Inapplicable slots 3.
 
@@ -60,7 +60,7 @@ Applicable slots 4. Inapplicable slots 3.
 | —       | C   | Pending | —             | —           | —               | —             |           —/1 |               —/1 |              —/2 |             —/2 |                — |                               —/2 |                      — |                        —/0 |                         —/0 |            —/1 |                   —/0 |                        —/1 |                                   —/1 |                                          —/1 |                   — |       —/78 |            — |          — |         — |               — |               — |                 — |                  — |           — |                     — |
 | —       | A   | Pending | —             | —           | —               | —             |           —/1 |               —/1 |              —/2 |             —/2 |                — |                               —/2 |                      — |                        —/0 |                         —/0 |            —/1 |                   —/0 |                        —/1 |                                   —/1 |                                          —/1 |                   — |       —/78 |            — |          — |         — |               — |               — |                 — |                  — |           — |                     — |
 
-### Validation two · `2609.06218v2`
+### Validation two · `2609.06218v2` · NOT RUN
 
 Applicable slots 4. Inapplicable slots 3.
 

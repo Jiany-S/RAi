@@ -13,11 +13,21 @@ node --import tsx evals/retrieval-study/freeze.ts verify-rehearsal rehearsal-01
 
 The first command writes and verifies a rehearsal freeze under `results/retrieval-study/rehearsals/rehearsal-01/`. It uses three synthetic multi-file families and nine planned slots in development A/B/C, validation one B/C/A, and validation two C/A/B order. A uses saved files. Every B/C run uses the interactive feeder and actual relay, requests one batch under the twenty-paragraph and 40,000-byte limits, and preserves the first bytes. Scenarios include valid, invalid, missing, partial, stopped, and differing first and accepted finals. Use `observations/three-arm/observations.json`, `scores.json` and `tables.md` for diagnostic results. Session identifiers and timestamps may vary between rehearsals.
 
+## Rebuild paper-01 candidate pins
+
+Use only the paper-01 reviewer directory with `draft.json`, `paragraph-inventory.json` and `source-snapshot.json`. Run from the final clean commit with a fresh ID.
+
+```powershell
+node --import tsx evals/retrieval-study/prepare-development.ts PAPER_01_REVIEWER_DIRECTORY paper-01-candidate
+```
+
+The candidate saves the three Arm A attachments, exact reviewer and attachment hashes, all three assembled instruction files, protocol quote and amendments pins, selection metadata hash, implementation pins and both local reference frames under ignored results. Its summary prints attachment counts and sizes and effective tool hashes. Keep the frames and reviewer artifacts local. It creates no approval or measured freeze. Supply real evidence and packet bindings in the separate measured recipe.
+
 ## Freeze inputs
 
 The rehearsal creates a relative-path `freeze-recipe.json` and an exact-byte sealed `freeze/freeze.json`. The three delivered instruction assemblies normalize CRLF or CR to LF and append the next file after two LF separators, retaining all source bytes after canonicalization. A includes the common and ordinary-review instructions. B includes common and the generic tool instructions. C adds its instructions and four packaged policy files to B's text. Bootstrap frames are distinct run artifacts with their own hashes. The protocol, amendments and instruction assembly reference are pinned separately from the delivered instructions. The protocol's canonical LF hash must match the amendment quote.
 
-The verifier reconstructs exact pins for the target plan, neutral cited-pair inventory and operator observation plan. The inventory must agree with the cited-pair lists in the operator plan. Conversion and scoring independently verify the freeze and stamp its digest on their outputs. Frozen scoring also reconverts retained captures in memory and rejects an observations file that differs, including edited counts or missing checks. The verifier also reconstructs pins for the settings, routes, scoring disposition, arm order and nine IDs, current commit and runtime, code, rules, per-family draft/inventory/snapshot, and every selected reply and tool frame. Code and instructions are LF-canonicalized. Packet files, route and agreement receipts, bootstrap frames, and replies are hashed exactly. The catalog and action hashes use the relay's compact JSON representation. The seal detects accidental changes to the manifest itself. Retain the manifest and expected digest together for review.
+The verifier reconstructs exact pins for the target plan, neutral cited-pair inventory and operator observation plan. The inventory must agree with the cited-pair lists in the operator plan. Conversion and scoring independently verify the freeze and stamp its digest on their outputs. Frozen scoring also reconverts retained captures in memory and rejects an observations file that differs, including edited counts or missing checks. The verifier also reconstructs pins for the settings, routes, scoring disposition, arm order and all in-scope IDs, current commit and runtime, code, rules, per-family draft/inventory/snapshot, and every selected reply and tool frame. Code and instructions are LF-canonicalized. Packet files, route and agreement receipts, bootstrap frames, and replies are hashed exactly. The catalog and action hashes use the relay's compact JSON representation. The seal detects accidental changes to the manifest itself. Retain the manifest and expected digest together for review.
 
 For a separate freeze, pass a repository-relative recipe path. Use a new freeze ID.
 
@@ -26,7 +36,15 @@ node --import tsx evals/retrieval-study/freeze.ts build freeze-01 results/retrie
 node --import tsx evals/retrieval-study/freeze.ts verify freeze-01
 ```
 
-Requesting `measured` requires a clean tree, confirmed visible settings, explicit capture and delivery routes with evidence receipts, agreed scoring with a receipt, a matching approved tool profile across all six B/C bootstraps, and every reviewer and evaluator packet in the canonical target-status manifest. Set `toolApproval` to `{catalog, actionSchema, record}`. The record has kind `citation-review-tool-approval@1`, the same two hashes, and `approved: true`. Candidate hashes are reported for comparison. The measured recipe must bind the three manifest families and their exact packet paths. The builder verifies a host-declared agreement and evidence path as part of provenance. It does not adjudicate the team's decision or establish browser delivery. This rehearsal creates no measured freeze.
+The December 3 measured recipe requires `scope: "development-only"`, one family (`paper-01`), three attempt IDs in A/B/C order and two reference bootstraps for B/C. The nine slots stay visible in the plan. Validation is **NOT RUN**. The freeze records the 08:00 UTC gate deadline and all hard budgets. The paragraph-batch ceiling is 20 whole paragraphs and 40,000 UTF-8 bytes. The verifier checks these caps against both bootstrap frames.
+
+A measured freeze requires a clean tree, confirmed visible settings, capture and delivery routes with evidence, `routes.uploadAuthorization`, and an agreed scoring receipt. It pins the exact bytes of those records. It checks paper-01 reviewer packets and the evaluator artifact pins from the target-status receipt. Only the authorized local operator runs these packet checks. The receipt's `selectionSha256` must equal the selection pin under the freeze's UTF-8 LF hash policy.
+
+Set `toolApproval` to `{catalog, actionSchema, record}`. The record has kind `citation-review-tool-approval@1`, the same two hashes, and `approved: true`. Paper-01 candidate output records the two effective hashes for reapproval. Keep the original candidates as comparison values. Build the pre-run seal with approved reference frames. In the conversion recipe bind the actual B/C frames and selected on-time captures, and retain the pre-run seal alongside it.
+
+Set `scoringInputs.adjudication` to the local receipt covering each applicable paper-01 target and control. The builder checks coverage, distinct annotators and the exact target-plan hash. It pins the receipt by byte count and SHA-256. Keep annotator identities, inspected scope, retained disputes and adjudicated rulings local. [Blank record templates](run-pack/RECORD-TEMPLATES.md)
+
+The builder checks recorded evidence and bindings. Visible UI settings, actual delivery, authorization and scoring agreement still require human confirmation. A local rehearsal and candidate pins do not clear the measured freeze.
 
 ## Packet verification
 
@@ -44,7 +62,7 @@ This rehearsal used Node `v24.22.2`, Python `3.14.3` and pypdf `6.15.0`. The sel
 
 **Proposed and unagreed.** A measured recipe using `routes.capture: "whole-message-code-copy-exact"` must name a repository-relative `routes.captureApproval` JSON file. It must have the exact route, `approved: true`, and a `record` decision identifier. Supply capture preflight evidence in `routes.captureEvidence` and delivery evidence in `routes.deliveryEvidence`. The builder and verifier validate the route approval and hash its exact bytes. The same approval file is required by the dual-copy command. Keep the first-copy artifacts and the route outcome receipt for each response, and include retained receipt and reply paths in the conversion freeze's `replies` inventory.
 
-**Keep strict framing.** Omit `allowIdenticalBareJson` or set it to false. The freeze pins the exact approval bytes. It includes `allowIdenticalBareJson` in the approval pin only for an explicit true setting. The opt-in is no longer proposed for enabling. [Confirmed evidence and strict outcomes](DUAL-COPY-CAPTURE-PROTOTYPE.md#confirmed-whole-message-copy-evidence).
+**Keep strict framing.** Omit `allowIdenticalBareJson` or set it to false. The freeze pins the exact approval bytes and rejects a measured freeze if the approval enables bare JSON. The opt-in remains available for diagnostics only. [Confirmed evidence and strict outcomes](DUAL-COPY-CAPTURE-PROTOTYPE.md#confirmed-whole-message-copy-evidence).
 
 The team still needs to agree on the route, comparison and failure rules, exact save actions, and evidence required to clear preflight. The normal synthetic rehearsal uses its existing synthetic capture path. Focused local tests use synthetic inputs to exercise the proposed route and approval gate. Measured acceptance depends on the actual-session checks in the [capture proposal](DUAL-COPY-CAPTURE-PROTOTYPE.md).
 
@@ -92,4 +110,4 @@ Rebuild the affected pins after agreement.
 | `implementation`                                                                   | Rebuild canonical LF pins for the runbook, capture proposal, this guide, and any capture code or configuration changed at adoption.                    |
 | `freeze.sha256`                                                                    | Rebuild the manifest seal. Freeze-bound observations, scores, and tables refer to the new digest.                                                      |
 
-The common prompt update changes the shared source and all three instruction assembly hashes. Tool catalog and schema pins and reviewer attachment bytes remain unchanged.
+The common prompt update changed the shared source and all three instruction assembly hashes. The development update changes the A-only literal citation rules and B/C pacing and batch instructions. The relay's new catalog cap requires tool reapproval. The action schema retains its request-envelope structure.
