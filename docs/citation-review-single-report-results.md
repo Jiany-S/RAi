@@ -151,3 +151,9 @@ That first failure remains, with no retry or inference of semantic inferiority.
 Its two planned judgments were stopped because there was no completed report to
 compare. The full exposed coaching gate failed. This supplies no demonstrated
 additional mandatory prompting benefit. Records are in `generic-ablation/`.
+
+The subsequent [natural published-citation diagnostic](citation-review-natural-support-results.md)
+completed six first reviews and four masked judgments. All conditions caught the
+material error and flagged the released ACCURATE control; the model judges also
+endorsed that flag. It supplies no quality lead and leaves a modality/materiality
+disagreement for expert adjudication. The control label remains unchanged.
