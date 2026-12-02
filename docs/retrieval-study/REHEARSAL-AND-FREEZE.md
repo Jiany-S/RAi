@@ -44,7 +44,7 @@ This rehearsal used Node `v24.22.2`, Python `3.14.3` and pypdf `6.15.0`. The sel
 
 **Proposed and unagreed.** A measured recipe using `routes.capture: "whole-message-code-copy-exact"` must name a repository-relative `routes.captureApproval` JSON file. It must have the exact route, `approved: true`, and a `record` decision identifier. Supply capture preflight evidence in `routes.captureEvidence` and delivery evidence in `routes.deliveryEvidence`. The builder and verifier validate the route approval and hash its exact bytes. The same approval file is required by the dual-copy command. Keep the first-copy artifacts and the route outcome receipt for each response, and include retained receipt and reply paths in the conversion freeze's `replies` inventory.
 
-**Keep strict framing.** Omit `allowIdenticalBareJson` or set it to false. Its effective value is stored with the approval file path, byte count, and SHA-256. The opt-in is no longer proposed for enabling. [Confirmed evidence and strict outcomes](DUAL-COPY-CAPTURE-PROTOTYPE.md#confirmed-whole-message-copy-evidence).
+**Keep strict framing.** Omit `allowIdenticalBareJson` or set it to false. The freeze pins the exact approval bytes. It includes `allowIdenticalBareJson` in the approval pin only for an explicit true setting. The opt-in is no longer proposed for enabling. [Confirmed evidence and strict outcomes](DUAL-COPY-CAPTURE-PROTOTYPE.md#confirmed-whole-message-copy-evidence).
 
 The team still needs to agree on the route, comparison and failure rules, exact save actions, and evidence required to clear preflight. The normal synthetic rehearsal uses its existing synthetic capture path. Focused local tests use synthetic inputs to exercise the proposed route and approval gate. Measured acceptance depends on the actual-session checks in the [capture proposal](DUAL-COPY-CAPTURE-PROTOTYPE.md).
 
@@ -77,19 +77,19 @@ the B/C instruction assemblies, protocol text, tool catalog and action schema.
 
 **Recommended for team agreement.** The shared instructions require one `json`-labeled fenced block per response in every arm. The response-format paragraph in `evals/prompts/citation-review-retrieval-v1/common.md` specifies:
 
-> Return exactly one fenced code block labeled `json` containing one JSON object per response. Do not add prose or another block outside it.
+> Return exactly one fenced json block containing one JSON object per response, with no prose outside the block.
 
 This wording preserves the one-block requirement and specifies the code-block label. Keep the existing route identifier and strict framing. The confirmed whole-message evidence includes two fenced replies that pass strict comparison and one multiline plain-text reply that fails it.
 
 Rebuild the affected pins after agreement.
 
-| Freeze entry                                                                       | What to rebuild                                                                                                                                                           |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `instructions` → A, B, C → `sources` → `common.md`                                 | Rebuild the canonical LF byte count and SHA-256 in each arm.                                                                                                              |
-| `instructions` → A, B, C                                                           | Regenerate `instructions-A.txt`, `instructions-B.txt`, and `instructions-C.txt` and pin each assembly’s LF byte count and SHA-256.                                        |
-| `protocols.protocol`, `protocols.quotedProtocolSha256`, and `protocols.amendments` | If a later decision changes the extraction rule, rebuild both protocol documents and the amendment’s canonical SHA-256 quote.                                             |
-| `recipe.routes.capture` and capture approval and preflight evidence                | Pin the agreed route ID, exact approval bytes and hash, effective setting, and verified preflight evidence. Keep the existing route identifier and effective setting off. |
-| `implementation`                                                                   | Rebuild canonical LF pins for the runbook, capture proposal, this guide, and any capture code or configuration changed at adoption.                                       |
-| `freeze.sha256`                                                                    | Rebuild the manifest seal. Freeze-bound observations, scores, and tables refer to the new digest.                                                                         |
+| Freeze entry                                                                       | What to rebuild                                                                                                                                        |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `instructions` → A, B, C → `sources` → `common.md`                                 | Rebuild the canonical LF byte count and SHA-256 in each arm.                                                                                           |
+| `instructions` → A, B, C                                                           | Regenerate `instructions-A.txt`, `instructions-B.txt`, and `instructions-C.txt` and pin each assembly’s LF byte count and SHA-256.                     |
+| `protocols.protocol`, `protocols.quotedProtocolSha256`, and `protocols.amendments` | If a later decision changes the extraction rule, rebuild both protocol documents and the amendment’s canonical SHA-256 quote.                          |
+| `recipe.routes.capture` and capture approval and preflight evidence                | Pin the agreed route ID, exact approval bytes and hash, and verified preflight evidence. Keep the existing route identifier and effective setting off. |
+| `implementation`                                                                   | Rebuild canonical LF pins for the runbook, capture proposal, this guide, and any capture code or configuration changed at adoption.                    |
+| `freeze.sha256`                                                                    | Rebuild the manifest seal. Freeze-bound observations, scores, and tables refer to the new digest.                                                      |
 
 The common prompt update changes the shared source and all three instruction assembly hashes. Tool catalog and schema pins and reviewer attachment bytes remain unchanged.
