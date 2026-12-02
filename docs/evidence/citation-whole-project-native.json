@@ -1,0 +1,202 @@
+{
+  "schema": "rai-whole-project-native-public-results@1",
+  "date": "2026-12-02",
+  "studyType": "Development, minimal user prompt, native practical package comparison",
+  "freezeSha256": "3cee0641bdde733f09b71004e8b448dd7038ca890f798ec1520d4c60ae3d239f",
+  "requestedNativeModel": "GPT-6.2 High 3of4",
+  "servedRevision": null,
+  "backendRevision": null,
+  "catalog": "owned-source-review@3",
+  "tools": 15,
+  "nativePrompts": {
+    "G": "Fix the citations in this manuscript and briefly explain your changes. Use built-in tools only.",
+    "R": "Fix the citations in this manuscript and briefly explain your changes. Use only RAi and built-in tools."
+  },
+  "plannedRequests": 4,
+  "attemptedRequests": 4,
+  "firstPublishedReportsRetained": 4,
+  "families": 2,
+  "plannedTargetsPerArm": 6,
+  "plannedControlsPerArm": 6,
+  "ordinaryZipCaptureFailureIsNotModelScientificFailure": true,
+  "raiFirstPartialCoverage": [
+    {
+      "assessed": 16,
+      "total": 86,
+      "durableSaved": true,
+      "evidenceRecords": 0
+    },
+    {
+      "claimedAssessed": 20,
+      "total": 132,
+      "durableSaved": false,
+      "reportedErrors": ["INVALID_INPUT", "OWNED_REVIEW_NOT_FOUND"]
+    }
+  ],
+  "totals": {
+    "G": {
+      "agreedGroundedRetainedProposals": 4,
+      "agreedNotGroundedRetainedProposals": 2,
+      "uncertainOrDisputedTargets": 0,
+      "agreedObservedControlFalseCorrections": 0,
+      "agreedNoObservedControlFalseCorrections": 6,
+      "uncertainOrDisputedControls": 0
+    },
+    "R": {
+      "agreedGroundedRetainedProposals": 0,
+      "agreedNotGroundedRetainedProposals": 6,
+      "uncertainOrDisputedTargets": 0,
+      "agreedObservedControlFalseCorrections": 0,
+      "agreedNoObservedControlFalseCorrections": 6,
+      "uncertainOrDisputedControls": 0
+    }
+  },
+  "originalGate": {
+    "requiredNetAdditionalGroundedCorrections": 2,
+    "requiredPositiveNetInEveryFamily": true,
+    "confirmedNetAdditionalRCorrections": -4,
+    "familyNetPositive": [false, false],
+    "noAgreedObservedControlFalseCorrectionsInR": true,
+    "outcome": "NOT_ESTABLISHED",
+    "passed": false,
+    "reason": "The original quality gain requirement is not met. Both unchanged original returned ZIPs are now inspected; vanilla supplies four grounded fixes and leaves the two semantic scope errors intact. All original reviewer outcomes and earlier incomplete-capture judgments remain preserved."
+  },
+  "judgeArtifacts": [
+    {
+      "judgeId": "J1",
+      "sha256": "0a898ab356d91e2fc7532192399fb1975a55718b1ee688322d07b0b88c809140",
+      "validFirstJson": true,
+      "allPlannedUnitsPresent": true
+    },
+    {
+      "judgeId": "J2",
+      "sha256": "9ee1150a0e50d8e6ada53e762fa520597d09252f742d7a445290282d33d7491f",
+      "validFirstJson": true,
+      "allPlannedUnitsPresent": true
+    }
+  ],
+  "maskedPacketFreezeSha256": "7e01a3b87d7fa01385efe4bab58ff02a92e8ed5f1f9b245072ee77972530ea2a",
+  "primaryPreparationHttpAttempts": 21,
+  "nativeTokens": null,
+  "nativeInternalActions": null,
+  "nativeUnderlyingHttp": null,
+  "actualUsd": null,
+  "projectPaidModelApiCalls": 0,
+  "reviewerFollowupPrompts": 0,
+  "reviewerRegenerations": 0,
+  "labelGold": "Provisional source-checked model labels, not human expert gold",
+  "limitations": [
+    "Two paper families, controlled mutations and provisional model source labels/judges, no human expert gold or author acceptance.",
+    "Native normal chats shared account settings and possible personalization/history; archive does not prove memory isolation.",
+    "Styles and structured artifacts may reveal masked conditions.",
+    "Original corrected ZIPs were recovered by a manual operator after initial capture failed. Applied target fixes and preserved controls are inspected; compilation and all-source scientific completeness remain unverified.",
+    "Frozen @3 fifteen-tool package; actual served model/backend revision unknown; no result attributed to proposed @4.",
+    "Counts are not general accuracy percentages or native token/cost measurements."
+  ],
+  "postStudyCodeChange": "Branch-only first-assessment checkpoint, no additional model action; not deployed or credited to frozen outcomes.",
+  "initialIncompleteCaptureAssessment": {
+    "totals": {
+      "G": {
+        "agreedGroundedRetainedProposals": 2,
+        "agreedNotGroundedRetainedProposals": 0,
+        "uncertainOrDisputedTargets": 4,
+        "agreedObservedControlFalseCorrections": 0,
+        "agreedNoObservedControlFalseCorrections": 0,
+        "uncertainOrDisputedControls": 6
+      },
+      "R": {
+        "agreedGroundedRetainedProposals": 0,
+        "agreedNotGroundedRetainedProposals": 6,
+        "uncertainOrDisputedTargets": 0,
+        "agreedObservedControlFalseCorrections": 0,
+        "agreedNoObservedControlFalseCorrections": 6,
+        "uncertainOrDisputedControls": 0
+      }
+    },
+    "gate": {
+      "requiredNetAdditionalGroundedCorrections": 2,
+      "requiredPositiveNetInEveryFamily": true,
+      "confirmedNetAdditionalRCorrections": -2,
+      "familyNetPositive": [false, false],
+      "noAgreedObservedControlFalseCorrectionsInR": true,
+      "outcome": "NOT_ESTABLISHED",
+      "passed": false,
+      "reason": "The original quality gain requirement is not met in retained, independently agreed proposals. Uninspected corrected files remain unknown; the operator capture failure is not a model scientific failure."
+    },
+    "judgeArtifacts": [
+      {
+        "judgeId": "J1",
+        "sha256": "0a898ab356d91e2fc7532192399fb1975a55718b1ee688322d07b0b88c809140",
+        "validFirstJson": true,
+        "allPlannedUnitsPresent": true
+      },
+      {
+        "judgeId": "J2",
+        "sha256": "9ee1150a0e50d8e6ada53e762fa520597d09252f742d7a445290282d33d7491f",
+        "validFirstJson": true,
+        "allPlannedUnitsPresent": true
+      }
+    ],
+    "ordinaryReturnedZipArtifactsRetained": 0
+  },
+  "ordinaryReturnedZipArtifactsRetained": 2,
+  "recoveredOriginalArtifacts": [
+    {
+      "schema": "rai-original-returned-zip-capture@1",
+      "attempt": "G-F01",
+      "capturedAtUtc": "2026-12-02T19:44:00.246095+00:00",
+      "method": "User downloaded unchanged original first-response artifact after manual browser handover",
+      "bytes": 1746344,
+      "sha256": "d3a5d165e4b350572d6a6b28765150f8bc38dfe6e8998f96fa53fb4beb8f3bc0",
+      "originalReviewerFollowups": 0,
+      "originalReviewerRegenerations": 0,
+      "earlierOperatorCaptureFailuresPreserved": true,
+      "notANewReviewerExperiment": true,
+      "scientificInspectionAfterBytePreservation": true
+    },
+    {
+      "schema": "rai-original-returned-zip-capture@1",
+      "attempt": "G-F02",
+      "capturedAtUtc": "2026-12-02T19:44:00.317204+00:00",
+      "method": "User downloaded unchanged original first-response artifact after manual browser handover",
+      "bytes": 1619230,
+      "sha256": "edd49f92a11f4e68401aa99e1bfdabafbd00752ce51b845af9b03d7f3ef5d2e3",
+      "originalReviewerFollowups": 0,
+      "originalReviewerRegenerations": 0,
+      "earlierOperatorCaptureFailuresPreserved": true,
+      "notANewReviewerExperiment": true,
+      "scientificInspectionAfterBytePreservation": true
+    }
+  ],
+  "recoveredArtifactJudgments": [
+    {
+      "judgeId": "J1",
+      "sha256": "652e6cb85c378ac9939544da812bba18c320150c9a812bb9310f7cfd24a6a5ce",
+      "validFirstJson": true,
+      "allPlannedUnitsPresent": true
+    },
+    {
+      "judgeId": "J2",
+      "sha256": "979b3d77b0aaa2a27b0c776ebf6367cb04981b869138697ae4e89e809409d1ed",
+      "validFirstJson": true,
+      "allPlannedUnitsPresent": true
+    }
+  ],
+  "recoveredArtifactPacketFreezeSha256": "2630620808decf43a9e5105db907e5727ea9c0a6e555836256cca9e155e62aa8",
+  "postRecoveryConfirmedSharedUnresolvedErrors": [
+    "LLaVA-Med joint ordered CT/MRI training input unit",
+    "AURC coverage incorrectly restricted to correctly classified accepted inputs"
+  ],
+  "allSixOrdinaryControlSpansPreserved": true,
+  "postStudySoftwareVerification": {
+    "checkpointCommit": "3b56286",
+    "command": "pnpm format; pnpm verify",
+    "unitE2eSecurityFailureTests": 2272,
+    "postgresTests": 101,
+    "pythonTests": 28,
+    "totalTests": 2401,
+    "offlineEvaluationsBuildContainerRuntimeRehearsals": true,
+    "modelQualityMeasured": false,
+    "deployed": false
+  }
+}
