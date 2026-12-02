@@ -1,14 +1,18 @@
 import { createHash } from 'node:crypto';
 import { actorSchema } from '../domain/context.js';
 import type { Actor } from '../domain/context.js';
-import { untilStopped } from '../references/audit/scan.js';
-import type { Draft } from '../references/audit/scan.js';
+import {
+  InvalidParagraphSelection,
+  untilStopped,
+} from '../references/audit/scan.js';
+import type { Draft, ParagraphSelection } from '../references/audit/scan.js';
 import type { ReviewBatch } from '../references/review/index.js';
 import type { ReviewSessions } from '../review-ui/service.js';
 import { ReviewTransportError } from '../review-ui/contracts.js';
 import type { CurrentReviewSnapshot } from './repository.js';
 import type { OwnedSourceDraft } from './review-source.js';
 import type { ReviewJournal, ReviewCheckpoint } from './review-journal.js';
+import { sourceProposalZip } from './source-proposal-zip.js';
 import { anchorSupportAnswer } from '../references/support/quote-anchors.js';
 import {
   OwnedReviewError,
@@ -30,7 +34,7 @@ type CoreReport = ReturnType<ReviewSessions['report']>;
 type Awaitable<T> = T | Promise<T>;
 /** Model operations and the separate authenticated operator capability share revision guards. */
 export interface OwnedReviewEngine {
-  open(draft: Draft): Awaitable<CoreReport>;
+  open(draft: Draft, selection?: ParagraphSelection): Awaitable<CoreReport>;
   nextBatch(input: unknown): Awaitable<ReviewBatch | null>;
   recordAssessment(input: unknown): Awaitable<CoreReport>;
   report(input: unknown): Awaitable<CoreReport>;
@@ -251,11 +255,17 @@ export class OwnedReviewSessions {
         : ('unreviewed-proposal' as const),
       revision: entry.revision,
       surfaceVersion: 'owned-source-review@3' as const,
+      workflowRevision: 'researcher-section@1' as const,
       source: this.#source(entry),
       coverage: report.coverage,
       template: report.template,
       resolution: report.resolution,
-      coverageScope: 'parsed-paragraph-triage' as const,
+      coverageScope: report.selectedCoverage
+        ? ('selected-paragraph-triage' as const)
+        : ('parsed-paragraph-triage' as const),
+      ...(report.selectedCoverage
+        ? { selectedCoverage: report.selectedCoverage }
+        : {}),
       findings: report.findings.length,
       unresolved: report.unresolvedFindings.length,
       persistence: 'process-local' as const,
@@ -309,7 +319,7 @@ export class OwnedReviewSessions {
   }
   async open(actor: Actor, raw: unknown, caller: AbortSignal) {
     this.#actor(actor);
-    const ref = parseOwnedReview(ownedReviewOpenInput, raw);
+    const { selection, ...ref } = parseOwnedReview(ownedReviewOpenInput, raw);
     this.#prune();
     const checking = [...this.#checking.values()].reduce(
       (sum, count) => sum + count,
@@ -391,8 +401,15 @@ export class OwnedReviewSessions {
       );
       engine = this.options.createEngine(actor);
       const report = await untilStopped(signal, async () =>
-        engine!.open(source.draft),
+        engine!.open(source.draft, selection),
       );
+      if (
+        selection &&
+        (report.selectedCoverage?.file !== selection.file ||
+          report.selectedCoverage.startLine !== selection.startLine ||
+          report.selectedCoverage.endLine !== selection.endLine)
+      )
+        throw new OwnedReviewError('REVIEW_SELECTION_INVALID');
       entry = {
         id: report.sessionId,
         ownerId: actor.subject,
@@ -433,6 +450,8 @@ export class OwnedReviewSessions {
         } catch {
           /* safe disposal */
         }
+      if (error instanceof InvalidParagraphSelection)
+        throw new OwnedReviewError('REVIEW_SELECTION_INVALID');
       throw error instanceof OwnedReviewError
         ? error
         : new OwnedReviewError(
@@ -874,6 +893,24 @@ export class OwnedReviewSessions {
       if (bytes(result) > 4000000)
         throw new OwnedReviewError('REVIEW_PAGE_TOO_SMALL');
       return result;
+    });
+  }
+  /** Accepted changed source copies only, through the same owner/current-snapshot fences. */
+  async downloadSources(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedReviewRefInput, raw);
+    return this.#run(actor, input, signal, async (entry) => {
+      if (!entry.engine.export)
+        throw new OwnedReviewError('REVIEW_CAPABILITY_UNAVAILABLE');
+      const result = await entry.engine.export({
+        sessionId: entry.id,
+        revision: entry.revision,
+      });
+      const changed = Object.fromEntries(
+        Object.entries(result.proposedSources).filter(
+          ([file, text]) => result.draft.sources[file] !== text,
+        ),
+      );
+      return sourceProposalZip(changed);
     });
   }
   #page(

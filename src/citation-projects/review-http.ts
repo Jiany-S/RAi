@@ -47,11 +47,13 @@ export function registerOwnedReviewRoutes(
           .send({ status: 'error', code: error.code });
       const safe = safeOwnedReviewError(error);
       const status =
-        safe === 'INVALID_INPUT'
+        safe === 'INVALID_INPUT' || safe === 'REVIEW_SELECTION_INVALID'
           ? 400
           : safe === 'OWNED_REVIEW_NOT_FOUND'
             ? 404
-            : safe === 'OWNED_REVIEW_STALE' || safe === 'OWNED_REVIEW_BUSY'
+            : safe === 'OWNED_REVIEW_STALE' ||
+                safe === 'OWNED_REVIEW_BUSY' ||
+                safe === 'REVIEW_NO_ACCEPTED_EDITS'
               ? 409
               : safe.includes('LIMIT')
                 ? 429
@@ -93,6 +95,7 @@ export function registerOwnedReviewRoutes(
       'decision',
       'save',
       'download',
+      'source-download',
     ] as const) {
       scope.post(base + '/' + operation, async (request, reply) => {
         const { actor, signal } = options.context(request);
@@ -131,6 +134,30 @@ export function registerOwnedReviewRoutes(
               .send(
                 await options.reviews.download(actor, request.body, signal),
               );
+          case 'source-download': {
+            const archive = await options.reviews.downloadSources(
+              actor,
+              request.body,
+              signal,
+            );
+            // Fastify skips preSerialization for buffers.
+            if ((await options.reauthorize(request)).subject !== actor.subject)
+              throw new ApplicationError('UNAUTHORIZED');
+            await options.reviews.assertProject(
+              actor,
+              ref.data,
+              projectId,
+              signal,
+            );
+            return reply
+              .type('application/zip')
+              .header('cache-control', 'private, no-store')
+              .header(
+                'content-disposition',
+                'attachment; filename="rai-accepted-source-changes.zip"',
+              )
+              .send(archive);
+          }
         }
       });
     }

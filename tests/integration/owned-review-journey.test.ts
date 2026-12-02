@@ -1,12 +1,14 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
+import { join, resolve } from 'node:path';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createDatabase } from '../../src/db/client.js';
 import { createLogger } from '../../src/observability/logger.js';
 import { createIdentityStore } from '../../src/db/repositories/identity.js';
@@ -30,6 +32,7 @@ import { parse } from '../../src/references/bibtex/index.js';
 import { locate } from '../../src/references/latex/index.js';
 import { referenceFromBibtex } from '../../src/references/match/index.js';
 import { sourceZip } from '../helpers/owned-review.js';
+import { readManualProjectZip } from '../../src/connectors/overleaf-git/zip.js';
 
 // Use the actual HTTP socket while retaining the configured Host of the local fixture.
 async function requestOverHttp(url: URL, init: RequestInit = {}) {
@@ -57,7 +60,7 @@ async function requestOverHttp(url: URL, init: RequestInit = {}) {
             );
           resolve(
             new Response(
-              chunks.length ? Buffer.concat(chunks).toString('utf8') : null,
+              chunks.length ? Uint8Array.from(Buffer.concat(chunks)) : null,
               {
                 status: response.statusCode ?? 500,
                 headers,
@@ -74,16 +77,19 @@ async function requestOverHttp(url: URL, init: RequestInit = {}) {
 
 // Real PostgreSQL, signed JWT, HTTP SDK and browser session/CSRF. OIDC, draft,
 // evidence and host judgments are synthetic fixtures.
-it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, linked export and fresh revision', async () => {
-  const recall = 'Synthetic exposure improved recall.';
-  const training = 'Synthetic training reduced repeated errors.';
-  const recognition = 'Synthetic exposure improved recognition.';
-  const unresolved = 'Synthetic exposure doubled reading speed.';
-  const originalResult = 'We report our own measurements in the next section.';
+it('reviews a selected owned TeX section, records separate decisions and downloads linked source changes', async () => {
+  const cache = 'One synthetic parser implements token caching';
+  const tracing = 'A synthetic build tool emits dependency traces.';
+  const recovery =
+    'The same synthetic parser recovers from missing separators.';
+  const rejectedClaim = 'A synthetic test runner groups cases by module.';
+  const unresolved = 'such caches always halve build time.';
+  const originalResult = 'Our own benchmark records runtime and heap usage.';
   const supportedClaims = [
-    { claim: recall, searchTerms: 'recall' },
-    { claim: training, searchTerms: 'training' },
-    { claim: recognition, searchTerms: 'recall' },
+    { claim: cache, searchTerms: 'parser' },
+    { claim: tracing, searchTerms: 'build' },
+    { claim: recovery, searchTerms: 'parser' },
+    { claim: rejectedClaim, searchTerms: 'runner' },
   ];
   const commonMetadata = {
     authors: ['Demo, Alex'],
@@ -96,24 +102,33 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
   };
   const studies = new Map<string, ResolvedRecord>([
     [
-      'recall',
+      'parser',
       {
         ...commonMetadata,
-        doi: '10.0000/rai.synthetic.recall',
-        title: 'Synthetic recall and recognition',
-        sourceUrl: 'https://example.invalid/recall',
-        abstract:
-          'The paper records two findings. ' + recall + ' ' + recognition,
+        doi: '10.0000/rai.synthetic.parser',
+        title: 'Synthetic token caching and separator recovery',
+        sourceUrl: 'https://example.invalid/parser',
+        abstract: cache + '. ' + recovery,
       },
     ],
     [
-      'training',
+      'build',
       {
         ...commonMetadata,
-        doi: '10.0000/rai.synthetic.training',
-        title: 'Synthetic training errors',
-        sourceUrl: 'https://example.invalid/training',
-        abstract: 'The study counts repeat errors. ' + training,
+        doi: '10.0000/rai.synthetic.build',
+        title: 'Synthetic dependency tracing',
+        sourceUrl: 'https://example.invalid/build',
+        abstract: tracing,
+      },
+    ],
+    [
+      'runner',
+      {
+        ...commonMetadata,
+        doi: '10.0000/rai.synthetic.runner',
+        title: 'Synthetic test runner groups',
+        sourceUrl: 'https://example.invalid/runner',
+        abstract: rejectedClaim,
       },
     ],
   ]);
@@ -228,6 +243,7 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
   let restarted: ReturnType<typeof makeApp> | undefined;
   const client = new Client({ name: 'declared-journey-fixture', version: '1' });
   const endpoint = await app.listen({ host: '127.0.0.1', port: 0 });
+  const trace: object[] = [];
   async function browser(input: {
     url: string;
     method?: 'POST';
@@ -244,10 +260,12 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
       },
       body: input.payload === undefined ? null : JSON.stringify(input.payload),
     });
-    const body = await response.text();
+    const raw = Buffer.from(await response.arrayBuffer());
+    const body = raw.toString('utf8');
     return {
       statusCode: response.status,
       body,
+      raw,
       headers: response.headers,
       cookie: response.headers
         .getSetCookie()
@@ -292,6 +310,12 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     args: Record<string, unknown>,
   ): Promise<T> {
     const reply = await client.callTool({ name, arguments: args });
+    trace.push({
+      channel: 'mcp',
+      name,
+      input: args,
+      output: reply.structuredContent ?? reply.content,
+    });
     expect(reply.isError, JSON.stringify(reply.content)).not.toBe(true);
     return (reply.structuredContent as { result: T }).result;
   }
@@ -321,13 +345,28 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     expect(profile.structuredContent).toMatchObject({
       id: alice.actor.subject,
     });
+    const sectionFile = 'sections/background.tex';
+    const selection = { file: sectionFile, startLine: 3, endLine: 12 };
     const sources = {
       'main.tex':
-        '\\documentclass{article}\n\\begin{document}\n' +
-        [recall, training, recognition, unresolved, originalResult].join(
-          '\n\n',
-        ) +
-        '\n\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}',
+        '\\documentclass{article}\n\\begin{document}\n\\input{sections/background}\n\n' +
+        '\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n',
+      [sectionFile]: [
+        '\ufeffWe study synthetic build systems.',
+        '',
+        '\\section{Background}',
+        '',
+        cache + '; ' + unresolved,
+        '',
+        tracing,
+        '',
+        recovery + '\r\n' + rejectedClaim,
+        '',
+        originalResult,
+        '',
+        'An outside-scope claim would need separate review.',
+        '',
+      ].join('\r\n'),
       'refs.bib': '',
     };
     const uploaded = await browser({
@@ -343,63 +382,138 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     const made = uploaded.json<IntakeResult>();
     if (made.status === 'needs_target') throw Error('UNEXPECTED_TARGET');
     await processor.idle();
+    trace.push({
+      channel: 'browser',
+      name: 'upload',
+      status: uploaded.statusCode,
+      projectId: made.project.id,
+      snapshotId: made.snapshot.id,
+    });
+    const projectRef = {
+      projectId: made.project.id,
+      snapshotId: made.snapshot.id,
+    };
+    for (const bad of [
+      { ...selection, startLine: 10 },
+      { ...selection, file: 'missing.tex' },
+      { ...selection, endLine: 250 },
+    ]) {
+      const refused = await client.callTool({
+        name: 'rai_project_review_open',
+        arguments: { ...projectRef, selection: bad },
+      });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toMatch(
+        /REVIEW_SELECTION_INVALID|invalid/i,
+      );
+    }
     const opened = await call<
       Awaited<ReturnType<OwnedReviewSessions['open']>> & { reviewUrl: string }
     >('rai_project_review_open', {
-      projectId: made.project.id,
-      snapshotId: made.snapshot.id,
+      ...projectRef,
+      selection,
     });
     expect(opened.reviewUrl).toContain(
       origin + '/projects/' + made.project.id + '/review',
     );
-    expect(opened.source).toMatchObject({ sourceFiles: 2, inspectedFiles: 2 });
+    expect(opened.source).toMatchObject({ sourceFiles: 3, inspectedFiles: 3 });
+    expect(opened.coverageScope).toBe('selected-paragraph-triage');
+    expect(opened.selectedCoverage).toMatchObject({
+      ...selection,
+      unavailable: 0,
+    });
+    expect(opened.selectedCoverage!.outsideScope).toBeGreaterThanOrEqual(2);
+    expect(opened.coverage).toMatchObject({
+      assessed: 0,
+      remaining: 5,
+      total: 5,
+    });
+    const catalog = (await client.listTools()).tools.sort((a, b) =>
+      a.name.localeCompare(b.name, 'en'),
+    );
+    expect(catalog).toHaveLength(15);
     expect(
-      (await client.listTools()).tools.some((tool) =>
-        /accept|apply|decision/.test(tool.name),
-      ),
+      catalog.some((tool) => /accept|apply|decision/.test(tool.name)),
     ).toBe(false);
     const ref = { reviewId: opened.reviewId, revision: opened.revision };
-    const batch = (
-      await call<Awaited<ReturnType<OwnedReviewSessions['nextBatch']>>>(
-        'rai_project_review_next_batch',
-        { ...ref, maxParagraphs: 10 },
-      )
-    ).batch!;
-    expect(
-      batch.paragraphs.every(
-        (paragraph) => paragraph.citationKeys.length === 0,
-      ),
-    ).toBe(true);
-    const assessments = batch.paragraphs.map((paragraph) => ({
-      paragraphId: paragraph.id,
-      findings: [recall, training, recognition, unresolved]
-        .filter((claim) => paragraph.text.includes(claim))
-        .map((claim) => ({
-          claim,
-          kind: 'uncited-claim',
-          reason: 'Declared fixture citation gap.',
-          ambiguous: false,
-        })),
-    }));
-    const controlParagraph = batch.paragraphs.find((paragraph) =>
-      paragraph.text.includes(originalResult),
+    async function assessNext(maxParagraphs: number) {
+      const batch = (
+        await call<Awaited<ReturnType<OwnedReviewSessions['nextBatch']>>>(
+          'rai_project_review_next_batch',
+          { ...ref, maxParagraphs },
+        )
+      ).batch!;
+      expect(
+        batch.paragraphs.every(
+          (p) => p.file === sectionFile && !p.citationKeys.length,
+        ),
+      ).toBe(true);
+      const paragraphs = batch.paragraphs.map((paragraph) => ({
+        paragraphId: paragraph.id,
+        findings: [...supportedClaims.map(({ claim }) => claim), unresolved]
+          .filter((claim) => paragraph.text.includes(claim))
+          .map((claim) => ({
+            claim,
+            kind: 'uncited-claim',
+            reason: 'Declared fixture citation gap.',
+            ambiguous: false,
+          })),
+      }));
+      const assessed = await call<
+        Awaited<ReturnType<OwnedReviewSessions['recordAssessment']>>
+      >('rai_project_review_record_assessment', {
+        ...ref,
+        assessment: {
+          batchId: batch.id,
+          revision: ref.revision,
+          attribution,
+          paragraphs,
+        },
+      });
+      return { batch, assessed, paragraphs };
+    }
+    const partial = await assessNext(2);
+    expect(partial.batch.paragraphs[0]?.context.before).toBe(
+      'We study synthetic build systems.',
     );
-    expect(assessments).toContainEqual({
-      paragraphId: controlParagraph?.id,
+    expect(partial.assessed.coverage).toMatchObject({
+      status: 'partial',
+      assessed: 2,
+      remaining: 3,
+    });
+    expect(partial.assessed.reportPersistence.state).toBe('saved');
+    const checkpoint = await reviews.readSaved(
+      alice.actor,
+      made.project.id,
+      ref.reviewId,
+      AbortSignal.timeout(5000),
+    );
+    expect(checkpoint.report.selectedCoverage).toEqual(opened.selectedCoverage);
+    expect(checkpoint.report.coverage).toEqual(partial.assessed.coverage);
+    trace.push({
+      channel: 'journal',
+      name: 'automatic-first-assessment',
+      coverage: checkpoint.report.coverage,
+      selection: checkpoint.report.selectedCoverage,
+    });
+    const { assessed, batch, paragraphs } = await assessNext(10);
+    const control = batch.paragraphs.find((p) => p.text === originalResult)!;
+    expect(paragraphs).toContainEqual({
+      paragraphId: control.id,
       findings: [],
     });
-    const assessed = await call<
-      Awaited<ReturnType<OwnedReviewSessions['recordAssessment']>>
-    >('rai_project_review_record_assessment', {
-      ...ref,
-      assessment: {
-        batchId: batch.id,
-        revision: ref.revision,
-        attribution,
-        paragraphs: assessments,
-      },
-    });
+    expect(control.context.after).toBe(
+      'An outside-scope claim would need separate review.',
+    );
     expect(assessed.coverage.status).toBe('complete');
+    expect(
+      (
+        await call<Awaited<ReturnType<OwnedReviewSessions['nextBatch']>>>(
+          'rai_project_review_next_batch',
+          ref,
+        )
+      ).batch,
+    ).toBeNull();
     const base = '/api/citation-projects/' + made.project.id + '/reviews';
     const readView = () =>
       browser({
@@ -411,7 +525,7 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     const initial = (await readView()).json<
       Awaited<ReturnType<OwnedReviewSessions['operatorView']>>
     >();
-    expect(initial.page.items).toHaveLength(4);
+    expect(initial.page.items).toHaveLength(5);
     const unresolvedGap = initial.page.items.find(
       (item) => item.finding.gap.claim === unresolved,
     )!.finding.gap;
@@ -440,7 +554,10 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
           attribution,
           answer: {
             label: 'supported',
-            explanation: 'Declared exact-text engineering fixture.',
+            explanation:
+              claim === cache
+                ? 'This specific parser is a documented example of token caching.'
+                : 'The abstract directly attributes this feature to the declared synthetic work.',
             sentenceQuotes: [{ text: claim }],
             abstractQuotes: [{ text: claim }],
           },
@@ -465,7 +582,7 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     const limitedEvidence = (
       await call<Awaited<ReturnType<OwnedReviewSessions['inspectEvidence']>>>(
         'rai_project_review_inspect_evidence',
-        { ...ref, claimId: unresolvedGap.id, input: { searchTerms: 'recall' } },
+        { ...ref, claimId: unresolvedGap.id, input: { searchTerms: 'parser' } },
       )
     ).candidates.find((item) => item.identity === 'verified')!;
     await call('rai_project_review_record_evidence_assessment', {
@@ -477,9 +594,9 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
         answer: {
           label: 'not-enough-evidence',
           explanation:
-            'The abstract mentions recall and gives no reading-speed result.',
+            'The inspected abstract describes one parser using a token cache. It does not report a benchmark or establish the claimed guarantee.',
           sentenceQuotes: [{ text: unresolved }],
-          abstractQuotes: [{ text: recall }],
+          abstractQuotes: [{ text: cache }],
         },
       },
     });
@@ -507,7 +624,7 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
       inspectedPage.json<
         Awaited<ReturnType<OwnedReviewSessions['operatorEvidence']>>
       >().page.items[0]?.inspectedText,
-    ).toBe(studies.get('recall')!.abstract);
+    ).toBe(studies.get('parser')!.abstract);
     const accept = (preview: typeof first) => ({
       ...ref,
       generation: view.generation,
@@ -517,6 +634,13 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
       action: 'accept',
     });
     const decision = accept(first);
+    const downloadSources = (headers: Record<string, string> = alice.headers) =>
+      browser({
+        method: 'POST',
+        url: base + '/source-download',
+        headers,
+        payload: ref,
+      });
     const download = async () => {
       const response = await browser({
         method: 'POST',
@@ -532,6 +656,9 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     const unapproved = await download();
     expect(unapproved.proposedSources).toEqual(sources);
     expect(unapproved.report.decisions).toEqual([]);
+    expect((await downloadSources()).json()).toMatchObject({
+      code: 'REVIEW_NO_ACCEPTED_EDITS',
+    });
     expect(
       (
         await browser({
@@ -572,19 +699,27 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
       headers: alice.headers,
       payload: decision,
     });
+    trace.push({
+      channel: 'browser',
+      name: 'decision',
+      mode: 'scripted-fixture',
+      input: decision,
+      status: accepted.statusCode,
+      output: accepted.json(),
+    });
     expect(accepted.statusCode, accepted.body).toBe(200);
     expect(
       accepted.json<Awaited<ReturnType<OwnedReviewSessions['decide']>>>()
         .resolution,
     ).toMatchObject({
       accepted: 1,
-      unresolved: 3,
+      unresolved: 4,
     });
     const afterFirst = await download();
-    expect(afterFirst.proposedSources['main.tex']).toBe(
-      sources['main.tex'].replace(
-        recall,
-        recall.slice(0, -1) + ' \\cite{' + first.key + '}.',
+    expect(afterFirst.proposedSources[sectionFile]).toBe(
+      sources[sectionFile].replace(
+        cache + ';',
+        cache + ' \\cite{' + first.key + '};',
       ),
     );
     const firstBibliography = parse(afterFirst.proposedSources['refs.bib']!);
@@ -592,15 +727,42 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     expect(
       firstBibliography.document.entries.map((entry) => entry.key),
     ).toEqual([first.key]);
-    for (const { preview } of proposals.slice(1)) {
+    const acceptedProposals = proposals.slice(0, 3);
+    for (const { preview } of acceptedProposals.slice(1)) {
+      const input = accept(preview);
       const nextAcceptance = await browser({
         method: 'POST',
         url: base + '/decision',
         headers: alice.headers,
-        payload: accept(preview),
+        payload: input,
+      });
+      trace.push({
+        channel: 'browser',
+        name: 'decision',
+        mode: 'scripted-fixture',
+        input,
+        status: nextAcceptance.statusCode,
+        output: nextAcceptance.json(),
       });
       expect(nextAcceptance.statusCode, nextAcceptance.body).toBe(200);
     }
+    const rejectPreview = proposals.at(-1)!.preview;
+    const reject = { ...accept(rejectPreview), action: 'reject' };
+    const rejected = await browser({
+      method: 'POST',
+      url: base + '/decision',
+      headers: alice.headers,
+      payload: reject,
+    });
+    expect(rejected.statusCode, rejected.body).toBe(200);
+    trace.push({
+      channel: 'browser',
+      name: 'decision',
+      mode: 'scripted-fixture',
+      input: reject,
+      status: rejected.statusCode,
+      output: rejected.json(),
+    });
     const browserEvidence = await browser({
       method: 'POST',
       url: base + '/evidence',
@@ -631,7 +793,7 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
       new AbortController().signal,
     );
     expect(saved.report.decisions[0]!.actor).toBe(alice.actor.subject);
-    expect(saved.report.decisions).toHaveLength(3);
+    expect(saved.report.decisions).toHaveLength(4);
     expect(saved.savedBy).toBe(alice.actor.subject);
     expect(saved.schemaVersion).toBe('rai-owned-review-checkpoint@2');
     expect(saved.sourceScopeAvailable).toBe(true);
@@ -645,21 +807,28 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     const artifact = await download();
     expect(artifact.draft.sources).toEqual(sources);
     expect(artifact.report.revision).toBe(ref.revision);
-    expect(artifact.proposedSources['main.tex']).toBe(
-      proposals.reduce(
-        (tex, { claim, preview }) =>
-          tex.replace(
-            claim,
-            claim.slice(0, -1) + ' \\cite{' + preview.key + '}.',
-          ),
-        sources['main.tex'],
-      ),
+    expect(artifact.proposedSources['main.tex']).toBe(sources['main.tex']);
+    const expectedSection = sources[sectionFile].replace(
+      cache + ';',
+      cache + ' \\cite{' + first.key + '};',
+    );
+    expect(artifact.proposedSources[sectionFile]).toBe(
+      acceptedProposals
+        .slice(1)
+        .reduce(
+          (tex, { claim, preview }) =>
+            tex.replace(
+              claim,
+              claim.slice(0, -1) + ' \\cite{' + preview.key + '}.',
+            ),
+          expectedSection,
+        ),
     );
     const proposedProject = locate(artifact.proposedSources);
     if (!proposedProject.ok) throw Error('INVALID_EXPORTED_PROJECT');
     expect(
       proposedProject.project.citations.map((citation) => citation.key),
-    ).toEqual(proposals.map(({ preview }) => preview.key));
+    ).toEqual(acceptedProposals.map(({ preview }) => preview.key));
     const bibliography = parse(artifact.proposedSources['refs.bib']!);
     expect(bibliography.ok).toBe(true);
     if (!bibliography.ok) throw new Error('Invalid exported bibliography');
@@ -674,7 +843,7 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
       ),
     ).toEqual(
       Object.fromEntries(
-        proposals.map(({ preview, work }) => [preview.key, work.doi]),
+        acceptedProposals.map(({ preview, work }) => [preview.key, work.doi]),
       ),
     );
     expect(
@@ -682,11 +851,100 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     ).toContain(unresolved);
     expect(artifact.report.resolution).toMatchObject({
       accepted: 3,
-      unresolved: 1,
+      rejected: 1,
+      unresolved: 2,
     });
     expect(artifact.report.previews.map((item) => item.claimId)).toEqual(
       proposals.map(({ preview }) => preview.claimId),
     );
+    const sourceDownload = await downloadSources();
+    expect(sourceDownload.statusCode).toBe(200);
+    expect(sourceDownload.headers.get('cache-control')).toBe(
+      'private, no-store',
+    );
+    expect(sourceDownload.headers.get('content-type')).toBe('application/zip');
+    const exported = await readManualProjectZip(sourceDownload.raw);
+    expect(exported.files.map((entry) => entry.path).sort()).toEqual([
+      'refs.bib',
+      sectionFile,
+    ]);
+    for (const entry of exported.files)
+      expect(Buffer.from(entry.bytes)).toEqual(
+        Buffer.from(artifact.proposedSources[entry.path]!),
+      );
+    const archiveHash = createHash('sha256')
+      .update(sourceDownload.raw)
+      .digest('hex');
+    trace.push({
+      channel: 'browser',
+      name: 'source-download',
+      status: sourceDownload.statusCode,
+      zipSha256: archiveHash,
+      paths: exported.files.map((file) => file.path),
+      final: {
+        coverage: artifact.report.coverage,
+        selection: artifact.report.selectedCoverage,
+        resolution: artifact.report.resolution,
+      },
+    });
+    const denied = await downloadSources(bob.headers);
+    expect(denied.statusCode).toBe(404);
+    expect(denied.headers.get('content-type')).not.toBe('application/zip');
+    expect(
+      (await downloadSources({ ...alice.headers, 'x-csrf-token': 'wrong' }))
+        .statusCode,
+    ).toBe(403);
+    async function raceDownload(
+      headers: Record<string, string>,
+      duringFinalAuth: () => Promise<void>,
+    ) {
+      let prepared = false;
+      const prepare = reviews.downloadSources.bind(reviews);
+      const authenticate = identity.authenticate.bind(identity);
+      const downloadSpy = vi
+        .spyOn(reviews, 'downloadSources')
+        .mockImplementationOnce(async (...args) => {
+          const archive = await prepare(...args);
+          prepared = true;
+          return archive;
+        });
+      const authenticationSpy = vi
+        .spyOn(identity, 'authenticate')
+        .mockImplementation(async (...args) => {
+          if (prepared) {
+            prepared = false;
+            await duringFinalAuth();
+          }
+          return authenticate(...args);
+        });
+      try {
+        const response = await downloadSources(headers);
+        expect(prepared).toBe(false);
+        expect(response.headers.get('content-type')).not.toBe(
+          'application/zip',
+        );
+        return response;
+      } finally {
+        authenticationSpy.mockRestore();
+        downloadSpy.mockRestore();
+      }
+    }
+    subject = aliceSubject;
+    const secondAlice = await login();
+    const revoked = await raceDownload(secondAlice.headers, async () => {
+      const logout = await browser({
+        method: 'POST',
+        url: '/auth/logout',
+        headers: secondAlice.headers,
+      });
+      expect(logout.statusCode).toBe(200);
+    });
+    expect(revoked.statusCode, revoked.body).toBe(401);
+    trace.push({
+      channel: 'browser',
+      name: 'source-download-after-session-revocation',
+      status: revoked.statusCode,
+    });
     const fresh = createOwnedReviewBridge(repository, {
       ...engineOptions,
       journal,
@@ -708,32 +966,61 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     expect(restoredReport.resume).toBe('fresh-run-required-after-restart');
     expect(restoredReport.source).toEqual(saved.source);
     expect(restoredReport.warnings).toEqual(saved.warnings);
-    const changed = await browser({
-      method: 'POST',
-      url: '/api/citation-projects/import',
-      headers: alice.headers,
-      payload: {
-        input: {
-          idempotencyKey: randomUUID(),
-          filename: 'changed.zip',
-          projectId: made.project.id,
-          expectedVersion: made.project.version,
+    const replace = async (contentBase64: string, expectedVersion: number) => {
+      const changed = await browser({
+        method: 'POST',
+        url: '/api/citation-projects/import',
+        headers: alice.headers,
+        payload: {
+          input: {
+            idempotencyKey: randomUUID(),
+            filename: 'changed.zip',
+            projectId: made.project.id,
+            expectedVersion,
+          },
+          contentBase64,
         },
-        contentBase64: sourceZip(artifact.proposedSources).toString('base64'),
-      },
-    });
-    expect(changed.statusCode, changed.body).toBe(200);
-    const revised = changed.json<IntakeResult>();
-    if (revised.status === 'needs_target') throw Error('UNEXPECTED_TARGET');
-    await processor.idle();
+      });
+      expect(changed.statusCode, changed.body).toBe(200);
+      const revised = changed.json<IntakeResult>();
+      if (revised.status === 'needs_target') throw Error('UNEXPECTED_TARGET');
+      await processor.idle();
+      return revised;
+    };
+    const changedInFlight = await (async () => {
+      let replacement: Awaited<ReturnType<typeof replace>> | undefined;
+      const raced = await raceDownload(alice.headers, async () => {
+        replacement = await replace(
+          sourceZip(artifact.proposedSources).toString('base64'),
+          made.project.version,
+        );
+      });
+      expect(raced.statusCode, raced.body).toBe(409);
+      expect(raced.json()).toMatchObject({ code: 'OWNED_REVIEW_STALE' });
+      trace.push({
+        channel: 'browser',
+        name: 'source-download-after-draft-replacement',
+        status: raced.statusCode,
+        output: raced.json(),
+      });
+      if (!replacement) throw Error('No draft replacement');
+      return replacement;
+    })();
+    const revised = changedInFlight;
     const stale = await browser({
       method: 'POST',
       url: base + '/decision',
       headers: alice.headers,
       payload: decision,
     });
-    expect(stale.statusCode, stale.body).toBe(409);
-    expect(stale.json()).toMatchObject({ code: 'OWNED_REVIEW_STALE' });
+    expect(stale.statusCode, stale.body).toBe(404);
+    expect(stale.json()).toMatchObject({ code: 'OWNED_REVIEW_NOT_FOUND' });
+    trace.push({
+      channel: 'browser',
+      name: 'old-decision-after-draft-replacement',
+      status: stale.statusCode,
+      output: stale.json(),
+    });
     const reopened = await call<
       Awaited<ReturnType<OwnedReviewSessions['open']>>
     >('rai_project_review_open', {
@@ -755,7 +1042,7 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
     ).batch!;
     expect(
       revisedBatch.paragraphs.flatMap((paragraph) => paragraph.citationKeys),
-    ).toEqual(proposals.map(({ preview }) => preview.key));
+    ).toEqual(acceptedProposals.map(({ preview }) => preview.key));
     expect(
       (
         await restarted.inject({
@@ -768,11 +1055,44 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
       (await restarted.inject({ url: base, headers: alice.headers })).json()
         .saved[0].current,
     ).toBe(false);
+    // Repackage the exact original files in a different order to get a new
+    // owned snapshot with the same semantic draft revision.
+    const restoredBytes = sourceZip(
+      Object.fromEntries(Object.entries(sources).reverse()),
+    );
+    const restoredDraft = await replace(
+      restoredBytes.toString('base64'),
+      revised.project.version,
+    );
+    const reopenedOriginal = await call<
+      Awaited<ReturnType<OwnedReviewSessions['open']>>
+    >('rai_project_review_open', {
+      projectId: made.project.id,
+      snapshotId: restoredDraft.snapshot.id,
+      selection,
+    });
+    expect(reopenedOriginal.revision).toBe(ref.revision);
+    expect(reopenedOriginal.reviewId).not.toBe(ref.reviewId);
+    expect(reopenedOriginal.resolution.accepted).toBe(0);
+    expect((await downloadSources()).statusCode).toBe(404);
+    const staleAfterRestore = await browser({
+      method: 'POST',
+      url: base + '/decision',
+      headers: alice.headers,
+      payload: decision,
+    });
+    expect(staleAfterRestore.statusCode).toBe(404);
+    trace.push({
+      channel: 'browser',
+      name: 'old-decision-after-exact-source-restore',
+      status: staleAfterRestore.statusCode,
+      output: staleAfterRestore.json(),
+    });
     await service.delete(
       alice.actor,
       {
         projectId: made.project.id,
-        expectedVersion: revised.project.version,
+        expectedVersion: restoredDraft.project.version,
       },
       new AbortController().signal,
     );
@@ -783,6 +1103,40 @@ it('takes an uncited owned ZIP through HTTP MCP evidence, separate approvals, li
         )
       ).rows[0].n,
     ).toBe(0);
+    const directory = process.env.RAI_RESEARCHER_SECTION_REHEARSAL_DIR;
+    if (directory) {
+      const output = resolve(directory);
+      await mkdir(join(output, 'proposed', 'sections'), { recursive: true });
+      await Promise.all([
+        writeFile(
+          join(output, 'original-synthetic-source.zip'),
+          sourceZip(sources),
+        ),
+        writeFile(
+          join(output, 'rai-accepted-source-changes.zip'),
+          sourceDownload.raw,
+        ),
+        writeFile(
+          join(output, 'rai-citation-review.json'),
+          JSON.stringify(artifact, null, 2) + '\n',
+        ),
+        writeFile(
+          join(output, 'partial-checkpoint.json'),
+          JSON.stringify(checkpoint, null, 2) + '\n',
+        ),
+        writeFile(
+          join(output, 'catalog.json'),
+          JSON.stringify(catalog, null, 2) + '\n',
+        ),
+        writeFile(
+          join(output, 'trace.jsonl'),
+          trace.map((event) => JSON.stringify(event)).join('\n') + '\n',
+        ),
+        ...Object.entries(artifact.proposedSources).map(([file, source]) =>
+          writeFile(join(output, 'proposed', file), source, 'utf8'),
+        ),
+      ]);
+    }
   } finally {
     await client.close();
     await restarted?.close();

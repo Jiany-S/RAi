@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { projectIdSchema } from './contracts.js';
-import { paragraphAssessmentSchema } from '../references/audit/scan.js';
+import {
+  paragraphAssessmentSchema,
+  paragraphSelectionSchema,
+} from '../references/audit/scan.js';
 import { anchoredSupportAnswerSchema } from '../references/support/quote-anchors.js';
 import {
   evidenceInput,
@@ -13,6 +16,7 @@ import {
 export const ownedReviewOpenInput = z.strictObject({
   projectId: projectIdSchema,
   snapshotId: projectIdSchema,
+  selection: paragraphSelectionSchema.optional(),
 });
 export const ownedReviewRefInput = z.strictObject({
   reviewId: z.string().regex(/^[a-f0-9]{32}$/),
@@ -89,6 +93,9 @@ export const ownedReviewErrorCodes = [
   'REVIEW_FORMAT_UNSUPPORTED',
   'SOURCE_REVIEW_UNAVAILABLE',
   'SOURCE_ROOT_MISMATCH',
+  'REVIEW_SELECTION_INVALID',
+  'REVIEW_NO_ACCEPTED_EDITS',
+  'REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE',
   'REVIEW_PAGE_TOO_SMALL',
   'REVIEW_CAPABILITY_UNAVAILABLE',
   'REVIEW_EVIDENCE_TOO_LARGE',

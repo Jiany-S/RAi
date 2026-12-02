@@ -76,6 +76,11 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       'refresh',
       'save',
       'download',
+      'source-download',
+      'selection',
+      'selection-file',
+      'selection-start',
+      'selection-end',
     ])
       elements.set(id, new Element('div'));
     const hostile =
@@ -86,6 +91,14 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       reviewId: report.sessionId,
       revision: report.revision,
       coverage: report.coverage,
+      resolution: report.resolution,
+      selectedCoverage: {
+        file: 'sections/method.tex',
+        startLine: 3,
+        endLine: 9,
+        unavailable: 0,
+        outsideScope: 2,
+      },
     };
     const calls: {
       path: string;
@@ -100,7 +113,12 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
         activeSnapshotId: 'snapshot',
       },
       snapshots: [
-        { id: 'snapshot', filename: 'synthetic.zip', state: 'partial' },
+        {
+          id: 'snapshot',
+          filename: 'synthetic.zip',
+          state: 'partial',
+          mediaType: 'application/zip',
+        },
       ],
       active: [run],
       saved: [],
@@ -128,6 +146,7 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       },
     };
     let failNextView = false;
+    const copy = vi.fn();
     const context = createContext({
       document: {
         visibilityState: 'visible',
@@ -135,7 +154,7 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
         createElement: (tag: string) => new Element(tag),
       },
       location: { pathname: '/projects/' + projectId + '/review', search: '' },
-      navigator: { clipboard: { writeText: vi.fn() } },
+      navigator: { clipboard: { writeText: copy } },
       window: { addEventListener: vi.fn() },
       URLSearchParams,
       URL,
@@ -188,6 +207,21 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
     await vi.waitFor(() =>
       expect(elements.get('findings')!.allText).toContain(
         'Inspect source evidence',
+      ),
+    );
+    expect(elements.get('coverage')!.textContent).toContain(
+      '2 outside section',
+    );
+    expect(elements.get('source-download')!.disabled).toBe(true);
+    elements.get('selection-file')!.value = 'sections/method.tex';
+    elements.get('selection-start')!.value = '3';
+    elements.get('copy-review')!.onclick!();
+    expect(copy).not.toHaveBeenCalled();
+    elements.get('selection-end')!.value = '9';
+    elements.get('copy-review')!.onclick!();
+    expect(copy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '{"file":"sections/method.tex","startLine":3,"endLine":9}',
       ),
     );
     const load = elements

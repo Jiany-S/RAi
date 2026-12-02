@@ -3,9 +3,10 @@ export const reviewPageHtml = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Citation review · RAi</title><link rel="stylesheet" href="/assets/citation-review.css"><script defer src="/assets/citation-review.js"></script></head>
 <body><header><a href="/projects">RAi <span>Citation review</span></a><a href="/projects">Your projects</a></header>
 <main><p class="eyebrow">YOUR MANUSCRIPT</p><h1 id="title">Citation review</h1><p id="draft">Loading your project…</p>
+<fieldset id="selection" hidden><legend>Review a section</legend><p class="note">Use your original TeX file path and inclusive line numbers. Include whole paragraphs and use up to 200 lines. Leave all three fields blank for the parsed project.</p><div class="actions"><label>TeX path <input id="selection-file" maxlength="240" placeholder="sections/method.tex"></label><label>First line <input id="selection-start" type="number" min="1" step="1"></label><label>Last line <input id="selection-end" type="number" min="1" step="1"></label></div></fieldset>
 <div class="actions"><button id="copy-review" type="button">Copy ChatGPT review prompt</button><button id="copy-baseline" type="button">Copy comparison prompt</button><button id="refresh" type="button">Refresh results</button></div>
 <p id="status" role="status" aria-live="polite">Loading review…</p>
-<section aria-labelledby="progress-heading"><div class="section-top"><h2 id="progress-heading">Review progress</h2><label>Review run <select id="runs"><option value="">No active run</option></select></label></div><progress id="progress" value="0" max="1"></progress><p id="coverage">Start a review in ChatGPT to see findings here.</p><p class="note">Paragraphs assessed, evidence support and resolved findings are separate. A complete sweep does not certify correct citations or complete literature coverage.</p><div class="actions"><button id="save" type="button" disabled>Save review</button><button id="download" type="button" disabled>Download guidance and proposed edits</button></div></section>
+<section aria-labelledby="progress-heading"><div class="section-top"><h2 id="progress-heading">Review progress</h2><label>Review run <select id="runs"><option value="">No active run</option></select></label></div><progress id="progress" value="0" max="1"></progress><p id="coverage">Start a review in ChatGPT to see findings here.</p><p class="note">Paragraphs assessed, evidence support and resolved findings are separate. A complete sweep does not certify correct citations or complete literature coverage.</p><div class="actions"><button id="save" type="button" disabled>Save review</button><button id="download" type="button" disabled>Download guidance JSON</button><button id="source-download" type="button" disabled>Download accepted source changes</button></div><p class="note">The ZIP contains only changed TeX and BibTeX copies. Inspect the files and apply them to a copy of this draft.</p></section>
 <details><summary>Review scope and extraction limits</summary><p id="scope"></p><ul id="limits"></ul><button id="warnings" type="button" disabled>Read extraction warnings</button></details>
 <section aria-labelledby="findings-heading"><h2 id="findings-heading">Citation findings</h2><div id="findings"><p>No findings loaded.</p></div><div class="actions"><button id="previous" type="button" hidden>Previous findings</button><button id="more" type="button" hidden>Next findings</button></div></section>
 <section aria-labelledby="saved-heading"><h2 id="saved-heading">Saved reviews</h2><p class="note">Saved reports and researcher decisions survive restart. An active review does not: ask ChatGPT to start a fresh run from the saved manuscript. Changed drafts invalidate older suggestions.</p><ul id="saved"></ul></section>
@@ -25,21 +26,34 @@ export const reviewPageScript = String.raw`(() => {
   const preferred = query.get('reviewId');
   const node = (tag, text, cls) => { const n = document.createElement(tag); if(text !== undefined) n.textContent = text; if(cls) n.className = cls; return n; };
   const say = text => { el('status').textContent = text; };
-  const errors = {OWNED_REVIEW_STALE:'The draft changed. Start a fresh review of the current version.', OWNED_REVIEW_NOT_FOUND:'This active review expired or the server restarted. Open a saved report or start a fresh review.', OWNED_REVIEW_BUSY:'The review is updating. Refresh shortly.', REVIEW_PAGE_TOO_SMALL:'This finding is too large to display as one evidence group. The review remains unresolved.', REVIEW_STORAGE_LIMIT:'Saved-review storage is full or this report exceeds the limit. Download the current guidance before leaving.', REVIEW_STORAGE_UNAVAILABLE:'The review could not be saved. Try Save review again or download the current guidance.', UNAUTHORIZED:'Your session expired. Sign in again from Your projects.'};
+  const errors = {OWNED_REVIEW_STALE:'The draft changed. Start a fresh review of the current version.', OWNED_REVIEW_NOT_FOUND:'This active review expired or the server restarted. Open a saved report or start a fresh review.', OWNED_REVIEW_BUSY:'The review is updating. Refresh shortly.', REVIEW_PAGE_TOO_SMALL:'This finding is too large to display as one evidence group. The review remains unresolved.', REVIEW_NO_ACCEPTED_EDITS:'Accept a correction to download changed source copies.', REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE:'These source copies could not be packaged. Use the guidance JSON for the proposed source text.', REVIEW_STORAGE_LIMIT:'Saved-review storage is full or this report exceeds the limit. Download the current guidance before leaving.', REVIEW_STORAGE_UNAVAILABLE:'The review could not be saved. Try Save review again or download the current guidance.', UNAUTHORIZED:'Your session expired. Sign in again from Your projects.'};
   function failure(error) { say(errors[error.message] || 'The operation could not finish: ' + error.message); if(error.message === 'UNAUTHORIZED') stopped = true; }
-  async function api(path, method = 'GET', body) {
+  async function api(path, method = 'GET', body, binary = false) {
     const response = await fetch(path,{method,credentials:'same-origin',headers:{...(body ? {'content-type':'application/json'} : {}),...(method !== 'GET' ? {'x-csrf-token':csrf} : {})},...(body ? {body:JSON.stringify(body)} : {}),signal:AbortSignal.timeout(20000)});
+    if(binary && response.ok && response.headers.get('content-type')==='application/zip') return response.blob();
     const value = await response.json();
     if(!response.ok) throw new Error(typeof value.code === 'string' && /^[A-Z_-]+$/i.test(value.code) ? value.code : 'REQUEST_FAILED');
     return value;
   }
-  function download(value, name) { const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})); const link=node('a'); link.href=url; link.download=name; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); }
+  function download(value, name) { const blob=value instanceof Blob ? value : new Blob([JSON.stringify(value,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const link=node('a'); link.href=url; link.download=name; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); }
   async function copy(text) { try { await navigator.clipboard.writeText(text); say('Prompt copied. Paste it in a new ChatGPT conversation.'); } catch { say(text); } }
   function prompt(useRai) {
-    const objective='Review this manuscript for missing citations, incorrect references, unsupported or overstated claims, and indirect attribution where the original source may be appropriate. Consider surrounding paragraphs and nearby citations. Distinguish our own results and justified synthesis citations from borrowed claims. For each concern give its exact location, reason, inspected supporting source and limitations, and a suggested correction. Keep unavailable evidence and unresolved questions explicit; do not invent references.';
+    const objective='Review this manuscript for missing citations, incorrect references, unsupported or overstated claims, and indirect attribution. Preserve the authors’ own results, common knowledge, justified synthesis, continuing attribution and legitimate secondary citations. Use nearby text for context. For each concern give its exact location, reason, source identity, inspected passage and scope, and a suggested correction. Keep materially unsupported clauses and unavailable evidence unresolved. An example can support existence but cannot establish prevalence or a guarantee. Do not invent references.';
     const active=manifest.snapshots.find(s=>s.id===manifest.project.activeSnapshotId);
     if(useRai && active && active.mediaType==='application/pdf') return 'Use RAi to read the prepared PDF pages for project '+projectId+' (snapshot '+manifest.project.activeSnapshotId+'). Follow the text tool continuation fields and report exactly which pages/text you inspected. '+objective+' Give read-only page/quote guidance in this chat. The source-ZIP review, correction and coverage tools do not support this PDF; do not invent TeX locations, tracked coverage or full-text source verification.';
-    return useRai ? 'Use RAi to review my project ' + projectId + ' (active snapshot ' + manifest.project.activeSnapshotId + '). ' + objective + ' Assess every issued paragraph explicitly, inspect evidence before proposing additions, preview supported corrections and return the authenticated review link. Researcher decisions stay in the RAi page.' : objective + ' Use the identical original manuscript file uploaded to this chat. State which text and sources you could actually inspect.';
+    let scope='', selection='';
+    if(active && active.mediaType==='application/zip') {
+      const file=el('selection-file').value.trim(), first=el('selection-start').value, last=el('selection-end').value;
+      if(file || first || last) {
+        const startLine=Number(first),endLine=Number(last);
+        if(!/\.tex$/i.test(file)||!Number.isSafeInteger(startLine)||!Number.isSafeInteger(endLine)||startLine<1||endLine<startLine||endLine-startLine>=200) {
+          say('Enter a TeX path and a valid inclusive range of up to 200 lines.'); return;
+        }
+        selection=JSON.stringify({file,startLine,endLine});
+        scope=' The selected scope is '+selection+'. Review and propose changes within that range only. Use surrounding text for context and report outside-scope coverage separately.';
+      }
+    }
+    return useRai ? 'Use RAi to review my project ' + projectId + ' (active snapshot ' + manifest.project.activeSnapshotId + '). ' + objective + scope + (selection ? ' Pass this exact selection to rai_project_review_open.' : '') + ' Assess every issued paragraph explicitly, inspect evidence before proposing additions, preview supported corrections and return the authenticated review link. Researcher decisions stay in the RAi page.' : objective + scope + ' Use the identical original manuscript and permitted sources uploaded to this chat. State which text and sources you could actually inspect. For fully supported proposals, give the exact TeX edits and matching BibTeX entries.';
   }
   function renderSaved() {
     el('saved').replaceChildren();
@@ -55,16 +69,17 @@ export const reviewPageScript = String.raw`(() => {
     const value=await api(base); manifest=value;
     el('title').textContent=value.project.title;
     const active=value.snapshots.find(s=>s.id===value.project.activeSnapshotId);
+    el('selection').hidden=active?.mediaType!=='application/zip';
     el('draft').textContent=(active ? active.filename+' · '+active.state : 'No active manuscript')+' · Project revision '+value.project.version;
     const selected=ref && ref.reviewId;
     el('runs').replaceChildren(new Option('Choose a review run',''));
-    for(const run of value.active) el('runs').append(new Option('Review '+run.reviewId.slice(0,8)+' · '+run.coverage.assessed+'/'+run.coverage.total+' paragraphs',run.reviewId));
+    for(const run of value.active) el('runs').append(new Option((run.selectedCoverage ? run.selectedCoverage.file+' '+run.selectedCoverage.startLine+'–'+run.selectedCoverage.endLine : 'Project review')+' · '+run.coverage.assessed+'/'+run.coverage.total+' paragraphs',run.reviewId));
     const run=value.active.find(r=>r.reviewId===selected) || value.active.find(r=>r.reviewId===preferred) || value.active[0];
     if(!run || run.reviewId!==selected){offset=0;previousOffsets=[];warningsHash='';el('more').hidden=true;el('previous').hidden=true;el('warnings').disabled=true;el('limits').replaceChildren();}
     ref=run ? {reviewId:run.reviewId,revision:run.revision} : undefined;
     el('runs').value=run ? run.reviewId : '';
-    el('save').disabled=!ref; el('download').disabled=!ref; renderSaved();
-    if(!ref) { el('findings').replaceChildren(node('p',active && active.mediaType==='application/pdf'?'PDF text can be read through RAi in ChatGPT for exploratory page/quote guidance. Structured citation review and correction previews currently require a LaTeX/BibTeX source ZIP.':'Ask ChatGPT with RAi enabled to review this project. Its findings and proposed corrections will appear here.')); el('coverage').textContent='No active structured review. Saved guidance remains available below.'; el('progress').value=0; }
+    el('save').disabled=!ref; el('download').disabled=!ref; el('source-download').disabled=!run?.resolution.accepted; renderSaved();
+    if(!ref) { el('findings').replaceChildren(node('p',active && active.mediaType==='application/pdf'?'PDF text can be read through RAi in ChatGPT for exploratory page/quote guidance. Structured citation review and correction previews currently require a LaTeX/BibTeX source ZIP.':'Ask ChatGPT with RAi enabled to review this project. Its findings and proposed corrections will appear here.')); el('coverage').textContent='No active structured review. Saved guidance remains available below.'; el('scope').textContent=''; el('progress').value=0; }
   }
   function renderFinding(item, report) {
     const f=item.finding, block=node('article',undefined,'finding');
@@ -91,8 +106,13 @@ export const reviewPageScript = String.raw`(() => {
       section.append(node('h3',record.title || 'Unverified source candidate'),node('p','Identity: '+evidence.identity+' · Inspected scope: '+evidence.scope+' · Model support proposal: '+evidence.support,'note'));
       if(evidence.qualifications) section.append(node('p',evidence.qualifications));
       const details=node('details'); details.append(node('summary','Inspect source text and provenance'));
-      details.append(node('p',record.doi ? 'DOI: '+record.doi : record.arxivId ? 'arXiv: '+record.arxivId : 'No verified identifier available.','note'),node('pre',evidence.inspectedText || 'No source text was available. This cannot establish support or contradiction.'));
+      const identifiers=[record.doi&&'DOI: '+record.doi,record.arxivId&&'arXiv: '+record.arxivId].filter(Boolean);
+      details.append(node('p',[record.authors?.join(', '),record.year,record.venue,...identifiers].filter(Boolean).join(' · ') || 'No verified bibliography record available.','note'));
+      if(evidence.inspectedWork) details.append(node('p','Inspected work: '+evidence.inspectedWork,'note'));
+      if(record.sourceUrl) details.append(node('p','Source record: '+record.sourceUrl,'note'));
       if(evidence.passage) details.append(node('p','Locator: '+evidence.passage.locator,'note'));
+      for(const quote of evidence.evidenceQuotes || []) details.append(node('blockquote',quote.text));
+      details.append(node('pre',evidence.inspectedText || 'No source text was available. This cannot establish support or contradiction.'));
       for(const limit of evidence.limitations || []) details.append(node('p',limit,'note'));
       section.append(details);
       const preview=item.previews.find(p=>p.evidenceId===evidence.id);
@@ -129,8 +149,10 @@ export const reviewPageScript = String.raw`(() => {
     if(el('status').textContent===errors.OWNED_REVIEW_BUSY) say('Review findings update here while ChatGPT works.');
     nextOffset=report.page.nextOffset;
     el('progress').max=Math.max(1,report.coverage.total); el('progress').value=report.coverage.assessed;
-    el('coverage').textContent=report.coverage.assessed+' / '+report.coverage.total+' paragraphs assessed · '+report.findings+' findings · '+report.resolution.accepted+' accepted corrections · '+report.resolution.unresolved+' unresolved gaps · '+(report.reportPersistence.state==='saved'?'Report saved':'Changes not saved yet');
-    el('scope').textContent='Source root: '+report.source.root+' · '+report.warnings.count+' recorded extraction/review warnings. Literal source only; figures, macros and compiled layout are not inspected.';
+    const scope=report.selectedCoverage;
+    el('coverage').textContent=(report.coverage.status==='complete'?'Sweep complete':'Partial sweep')+' · '+report.coverage.assessed+' / '+report.coverage.total+' paragraphs assessed'+(scope?' in selected section':'')+' · '+report.coverage.remaining+' unassessed'+(scope?' ('+scope.unavailable+' blocked by parser limits) · '+scope.outsideScope+' outside section':'')+' · '+report.resolution.accepted+' accepted corrections · '+report.resolution.unresolved+' unresolved gaps · '+(report.reportPersistence.state==='saved'?'Report saved':'Changes not saved yet');
+    el('scope').textContent=(scope?'Selected '+scope.file+', lines '+scope.startLine+'–'+scope.endLine+'. ':'Parsed project. ')+'Source root: '+report.source.root+' · '+report.warnings.count+' recorded extraction/review warnings. Literal source only; figures, macros and compiled layout are not inspected.';
+    el('source-download').disabled=!report.resolution.accepted;
     if(warningsHash!==report.warnings.sha256){warningsHash=report.warnings.sha256;warningOffset=0;el('limits').replaceChildren();el('warnings').disabled=report.warnings.count===0;el('warnings').textContent='Read extraction warnings';}
     const signature=JSON.stringify([report.reviewId,report.revision,report.generation,report.page,report.reportPersistence,report.capabilities]);
     if(el('findings').dataset && el('findings').dataset.signature===signature) return;
@@ -148,12 +170,12 @@ export const reviewPageScript = String.raw`(() => {
     catch { say(message+' Use Refresh results to update the page.'); }
   }
   el('refresh').onclick=()=>refresh().catch(failure);
-  el('runs').onchange=()=>{const run=manifest.active.find(r=>r.reviewId===el('runs').value); ref=run?{reviewId:run.reviewId,revision:run.revision}:undefined; offset=0;previousOffsets=[];void loadView().catch(failure);};
+  el('runs').onchange=()=>{const run=manifest.active.find(r=>r.reviewId===el('runs').value); ref=run?{reviewId:run.reviewId,revision:run.revision}:undefined; el('source-download').disabled=!run?.resolution.accepted; offset=0;previousOffsets=[];void loadView().catch(failure);};
   el('more').onclick=()=>{previousOffsets.push(offset);offset=nextOffset;return loadView().catch(failure);};
   el('previous').onclick=()=>{offset=previousOffsets.pop()||0;return loadView().catch(failure);};
   el('warnings').onclick=async()=>{if(!ref)return;try{const page=await api(base+'/warnings','POST',{...ref,section:'warnings',offset:warningOffset,maxBytes:24000});for(const warning of page.page.items)el('limits').append(node('li',warning.origin+': '+warning.message));warningOffset=page.page.nextOffset;el('warnings').disabled=warningOffset===null;el('warnings').textContent=warningOffset===null?'All warnings displayed':'Read more warnings';}catch(error){failure(error);}};
-  el('copy-review').onclick=()=>{if(manifest)void copy(prompt(true));};
-  el('copy-baseline').onclick=()=>{if(manifest)void copy(prompt(false));};
+  el('copy-review').onclick=()=>{const text=manifest&&prompt(true);if(text)void copy(text);};
+  el('copy-baseline').onclick=()=>{const text=manifest&&prompt(false);if(text)void copy(text);};
   el('save').onclick=async()=>{
     if(!ref) return;
     try { await api(base+'/save','POST',ref); }
@@ -161,6 +183,7 @@ export const reviewPageScript = String.raw`(() => {
     await refreshAfterSave('Review saved. Restarting requires a fresh active run; the report remains available.');
   };
   el('download').onclick=async()=>{try{if(ref)download(await api(base+'/download','POST',ref),'rai-citation-review.json');}catch(error){failure(error);}};
+  el('source-download').onclick=async()=>{try{if(ref)download(await api(base+'/source-download','POST',ref,true),'rai-accepted-source-changes.zip');}catch(error){failure(error);}};
   window.addEventListener('pagehide',()=>{stopped=true;});
   async function poll(){if(stopped)return;try{if(document.visibilityState==='visible')await refresh();}catch(error){failure(error);}if(!stopped)setTimeout(poll,5000);}
   void (async()=>{const session=await api('/auth/session');csrf=session.csrfToken;await refresh();say('Review findings update here while ChatGPT works.');setTimeout(poll,5000);})().catch(failure);

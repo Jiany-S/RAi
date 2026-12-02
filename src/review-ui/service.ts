@@ -1,6 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import type { Draft, Gap } from '../references/audit/scan.js';
+import type {
+  Draft,
+  Gap,
+  ParagraphSelection,
+} from '../references/audit/scan.js';
 import {
   fingerprint,
   openDraft,
@@ -267,7 +271,7 @@ export class ReviewSessions {
       throw new ReviewTransportError('EVIDENCE_NOT_FOUND');
     return evidence;
   }
-  open(raw: unknown) {
+  open(raw: unknown, selection?: ParagraphSelection) {
     const draft = draftValue(parseInput(draftInput, raw));
     this.#prune();
     if (this.#sessions.size >= 8)
@@ -276,6 +280,7 @@ export class ReviewSessions {
     let human: HumanDecisionAccess | undefined;
     const review = createCitationReview(draft, {
       reviewId: id,
+      ...(selection ? { selection } : {}),
       ...(this.options.maxBatchParagraphs === undefined
         ? {}
         : { limits: { maxBatchParagraphs: this.options.maxBatchParagraphs } }),
