@@ -1,0 +1,266 @@
+{
+  "version": "citation-source-access-development-public-results@1",
+  "scope": "Adapted, project-new official-Train development; six existing-citation contexts in three cited-source families. Not held-out validation, full-draft missing-citation recall, native ChatGPT or a human pilot.",
+  "branch": "codex/uncited-draft-workflow",
+  "launchCodeHead": "609594cf6f37f5b3e06acd5e9d2f41a53ca0c889",
+  "arms": {
+    "G": "Competent generic review; literal/regex file search, bounded complete-file read and computational span helper",
+    "T": "The exact same generic instruction; selected-source lexical search/read, the same complete-file read and span helper"
+  },
+  "sameScienceInputBytesAndBudgets": true,
+  "captionsIncludedInBothArms": true,
+  "extraModalityOrFrontierGuidanceIncluded": false,
+  "plannedReviewerSlots": 12,
+  "admittedFirstReviews": 12,
+  "failedFirstReviews": 0,
+  "plannedJudgeSlots": 12,
+  "validFirstJudgments": 12,
+  "sameVerdictInAllSixPairs": true,
+  "outcomes": {
+    "planned": {
+      "families": 3,
+      "cases": 6,
+      "reviewerOutcomes": 12,
+      "judgeOutcomes": 12
+    },
+    "enrolledCases": 6,
+    "admittedReviews": 12,
+    "validJudgments": 12,
+    "labelRosterValid": true,
+    "completePairs": true,
+    "netUtility": {
+      "one": 0,
+      "two": 1
+    },
+    "pooledNetUtility": 1,
+    "familyWins": [],
+    "noGroundedLossOrHarm": true,
+    "provisionalQualityGatePassed": false,
+    "byArm": [
+      {
+        "arm": "G",
+        "planned": 6,
+        "admitted": 6,
+        "flags": 4,
+        "retentions": 2,
+        "abstentions": 0,
+        "failed": 0,
+        "releasedLabelComparisons": 6,
+        "labelAgreement": 3,
+        "releasedControlFlags": 2,
+        "groundedMaterialDetections": 2,
+        "releaseModelDisagreements": 3
+      },
+      {
+        "arm": "T",
+        "planned": 6,
+        "admitted": 6,
+        "flags": 4,
+        "retentions": 2,
+        "abstentions": 0,
+        "failed": 0,
+        "releasedLabelComparisons": 6,
+        "labelAgreement": 3,
+        "releasedControlFlags": 2,
+        "groundedMaterialDetections": 2,
+        "releaseModelDisagreements": 3
+      }
+    ]
+  },
+  "caseOutcomes": [
+    {
+      "caseId": "case-7594432d477b1b05",
+      "familyId": "family-00836bbd4ff40a60",
+      "originalLabel": "ACCURATE",
+      "verdicts": {
+        "G": "needs-qualification",
+        "T": "needs-qualification"
+      },
+      "netUtility": {
+        "one": 0,
+        "two": 1
+      }
+    },
+    {
+      "caseId": "case-c12d4a4088af5f62",
+      "familyId": "family-00836bbd4ff40a60",
+      "originalLabel": "NOT_SUBSTANTIATE",
+      "verdicts": {
+        "G": "needs-qualification",
+        "T": "needs-qualification"
+      },
+      "netUtility": {
+        "one": 0,
+        "two": 0
+      }
+    },
+    {
+      "caseId": "case-d6f0880095d6631b",
+      "familyId": "family-2b434b0e9df29f65",
+      "originalLabel": "ACCURATE",
+      "verdicts": {
+        "G": "needs-qualification",
+        "T": "needs-qualification"
+      },
+      "netUtility": {
+        "one": 0,
+        "two": 0
+      }
+    },
+    {
+      "caseId": "case-dc2163d99009c700",
+      "familyId": "family-2b434b0e9df29f65",
+      "originalLabel": "OVERSIMPLIFY",
+      "verdicts": {
+        "G": "suitable",
+        "T": "suitable"
+      },
+      "netUtility": {
+        "one": 0,
+        "two": 0
+      }
+    },
+    {
+      "caseId": "case-7fae168d871317e2",
+      "familyId": "family-b031500f57bc6265",
+      "originalLabel": "CONTRADICT",
+      "verdicts": {
+        "G": "unsuitable",
+        "T": "unsuitable"
+      },
+      "netUtility": {
+        "one": 0,
+        "two": 0
+      }
+    },
+    {
+      "caseId": "case-f4e4089507430483",
+      "familyId": "family-b031500f57bc6265",
+      "originalLabel": "ACCURATE",
+      "verdicts": {
+        "G": "suitable",
+        "T": "suitable"
+      },
+      "netUtility": {
+        "one": 0,
+        "two": 0
+      }
+    }
+  ],
+  "judgeTotals": {
+    "one": {
+      "G": {
+        "utility": 12,
+        "seriousUnsupportedCitationCount": 0,
+        "unnecessaryMandatoryAuthorTasks": 4
+      },
+      "T": {
+        "utility": 12,
+        "seriousUnsupportedCitationCount": 0,
+        "unnecessaryMandatoryAuthorTasks": 0
+      }
+    },
+    "two": {
+      "G": {
+        "utility": 11,
+        "seriousUnsupportedCitationCount": 0,
+        "unnecessaryMandatoryAuthorTasks": 4
+      },
+      "T": {
+        "utility": 12,
+        "seriousUnsupportedCitationCount": 0,
+        "unnecessaryMandatoryAuthorTasks": 0
+      }
+    }
+  },
+  "pairwisePreferences": {
+    "one": {
+      "G": 1,
+      "T": 3,
+      "tie": 2
+    },
+    "two": {
+      "G": 1,
+      "T": 3,
+      "tie": 2
+    }
+  },
+  "countsByArm": {
+    "G": {
+      "completedModelResponses": 21,
+      "toolCalls": 21,
+      "logicalSourceOperations": 11,
+      "spanHelperCalls": 10,
+      "observedInputTokens": 491259,
+      "observedOutputTokens": 42668,
+      "completedDispatchWindowTextBytes": 218628,
+      "reviewTimeSourceHttp": 0
+    },
+    "T": {
+      "completedModelResponses": 19,
+      "toolCalls": 20,
+      "logicalSourceOperations": 11,
+      "spanHelperCalls": 9,
+      "observedInputTokens": 399732,
+      "observedOutputTokens": 39319,
+      "completedDispatchWindowTextBytes": 195202,
+      "reviewTimeSourceHttp": 0
+    }
+  },
+  "provenanceAudit": {
+    "firstReviewOutcomeArtifactAndFinalBytesRehashed": 12,
+    "validatedAssertionSpans": 100,
+    "validatedDeliveredEvidenceQuotes": 38,
+    "theseChecksEstablishSemanticCorrectness": false
+  },
+  "commonPreparation": {
+    "actualCumulativePublicGets": 56,
+    "requestsBeforeDirectSelection": 52,
+    "newDirectSelectionGets": 4,
+    "getCap": 64,
+    "unusedPriorModalityCoderCalls": 4,
+    "codedContexts": 16,
+    "unclassifiableContexts": 12,
+    "stagedButUnissuedContexts": 6,
+    "priorModalityPairs": 0,
+    "sourceFamiliesVisited": 17,
+    "sourceFamiliesExcluded": 14,
+    "projectedSourceByteCounts": [30346, 48949, 60285],
+    "priorCoderSetupFailureHadModelCalls": 0,
+    "preInferenceFreezeFailureHadModelCalls": 0
+  },
+  "limits": {
+    "modelResponses": 5,
+    "logicalSourceOperations": 6,
+    "selectedTools": 16,
+    "requestBytes": 750000,
+    "toolReplyBytes": 196000,
+    "advisoryOutputTokens": 14000,
+    "minutesPerReview": 25
+  },
+  "requestedModels": {
+    "reviewer": "gpt-6.2-sol/xhigh",
+    "judge": "gpt-6.2-sol/max"
+  },
+  "servedRevision": null,
+  "projectPaidModelApiCalls": 0,
+  "subscriptionUsd": null,
+  "providerHttpAndRetries": null,
+  "sourceHttpDuringReviews": 0,
+  "nativeTokenFieldsAreVerifiedBillableCost": false,
+  "releasedLabelsUnchanged": true,
+  "authorTaskSignal": "Both judges counted four unnecessary seek-evidence tasks in G and zero in T across two cases from one source family. The structured actions are real, but the prose does not explicitly require mandatory author work. The judgment is conditional on selected-candidate scope; neighboring claims could warrant follow-up in a whole-draft review. It is not measured researcher burden or a passed quality gate.",
+  "decision": "Quality gate failed. Keep the source-access repairs experimental. Do not promote extra guidance or claim a detection advantage. Response/token reductions and narrow task differences require prospectively defined replication.",
+  "frozenHashes": {
+    "approved-plan.json": "4755701d70e68780d37b969e3f0c8c66f031fe68f809bc71bbb671ffd9b442be",
+    "curator-handoff.json": "64ebcd64f4ac1f98eb3ac71d6119c051ed8b313b591492f54df803fd3a0dc9a6",
+    "freeze.json": "df58ca3a0e06c44934c07d62db878bd640ff7516d9779bd184f3dead67c656d2",
+    "judge-freeze.json": "8413fd2b4975c597050c2010c6f81cc66d6780136eaf3df100070deaf1f3dc1f",
+    "operator-freeze.json": "df3fd7c3145386ec2a03b3c949bbb63e80055528388e90cad8a529fb6a78d7e4",
+    "access-operator.ts": "a56d138306cefbfb81d2a75fc4a3dd076ed9b22c30a0e6f0fe459c43dec0a034",
+    "direct-selection-before-inputs.md": "a405914c7a8b67027a70de27a96057cf9eb2ed9a2f5c29ceaeecb79791eb0dff",
+    "pre-inference-cli-failure.json": "901736c89fd53891ceb07dae650877b8371455e10260d2d1cc7ada76b523e325"
+  },
+  "privateAggregateSha256": "dc5a84e797c930d824c620324750fc6eb5bcfedf199a573aaf75bea1bf2ddc22",
+  "rawSourcesTranscriptsAndEvaluatorOnlyFilesRedistributed": false
+}

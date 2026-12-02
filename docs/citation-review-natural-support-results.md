@@ -133,3 +133,11 @@ order preserved. Images, table cells/layout/notes and supplements remain explici
 uninspected. These are evidence-access repairs, not a new measured quality result.
 Future comparisons must give the repaired text and the same competent generic
 instruction to both arms.
+
+A [subsequent matched source-access comparison](citation-review-source-access-results.md)
+did that on six project-new citation contexts from three new cited-source families.
+All 12 reviews and 12 blinded judgments completed. Both conditions gave the same
+verdict on every case and the predeclared quality gate failed. The package used
+19 responses versus 21, with fewer extra evidence requests under the narrow
+selected-candidate scope. These remain limited development signals rather than
+a demonstrated accuracy, researcher-burden or native ChatGPT advantage.
