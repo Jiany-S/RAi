@@ -36,7 +36,7 @@ node --import tsx evals/retrieval-study/freeze.ts build freeze-01 results/retrie
 node --import tsx evals/retrieval-study/freeze.ts verify freeze-01
 ```
 
-The December 3 measured recipe requires `scope: "development-only"`, one family (`paper-01`), three attempt IDs in A/B/C order and two reference bootstraps for B/C. The nine slots stay visible in the plan. Validation is **NOT RUN**. The freeze records the 08:00 UTC gate deadline and all hard budgets. The paragraph-batch ceiling is 20 whole paragraphs and 40,000 UTF-8 bytes. The verifier checks these caps against both bootstrap frames.
+The December 3 measured recipe requires `scope: "development-only"`, one family (`paper-01`), three attempt IDs in A/B/C order and two reference bootstraps for B/C. The nine slots stay visible in the plan. Validation is **NOT RUN**. The freeze records the 11:00 UTC gate deadline and all hard budgets. The paragraph-batch ceiling is 20 whole paragraphs and 40,000 UTF-8 bytes. The verifier checks these caps against both bootstrap frames.
 
 A measured freeze requires a clean tree, confirmed visible settings, capture and delivery routes with evidence, `routes.uploadAuthorization`, and an agreed scoring receipt. It pins the exact bytes of those records. It checks paper-01 reviewer packets and the evaluator artifact pins from the target-status receipt. Only the authorized local operator runs these packet checks. The receipt's `selectionSha256` must equal the selection pin under the freeze's UTF-8 LF hash policy.
 

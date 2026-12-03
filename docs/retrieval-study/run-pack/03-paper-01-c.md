@@ -1,6 +1,6 @@
 # Development · Arm C
 
-**December 3 development run.** Use only if every gate clears by 08:00 UTC. [Schedule and gates](README.md)
+**December 3 development run.** Use only if every gate clears by 11:00 UTC. [Schedule and gates](README.md)
 
 Slot 03 in the full schedule. Reviewer folder `paper-01`. Use the exact attempt ID in the selected freeze.
 

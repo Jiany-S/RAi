@@ -1,6 +1,6 @@
 # Citation-review operator runbook
 
-**Proposed and unagreed.** Capture, delivery, and scoring require team agreement. Use the agreed freeze to identify each attempt, input and instruction file. The December 3 run is development only, slots 01–03 on one paper, and starts only if all gates clear by 08:00 UTC. Validation slots 04–09 are **NOT RUN**. Record actual-interface delivery and capture preflight before any measured attempt.
+**Proposed and unagreed.** Capture, delivery, and scoring require team agreement. Use the agreed freeze to identify each attempt, input and instruction file. The December 3 run is development only, slots 01–03 on one paper, and starts only if all gates clear by 11:00 UTC. Validation slots 04–09 are **NOT RUN**. Record actual-interface delivery and capture preflight before any measured attempt.
 
 ## Session setup and schedule
 
