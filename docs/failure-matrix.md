@@ -437,5 +437,9 @@ natural missing-citation recall and actual researcher approval require separate 
 Generic clause-preview regressions in `citation-audit.test.ts` cover comma/semicolon/colon
 positions, included/excluded punctuation, before/after placement, unknown neighboring text,
 partial compound support, and literal math/macro/optional-argument refusal. The separate
-Fairmeta regression preserves its sentence-only profile. Canonical DOI case and arXiv-wrapper
+Fairmeta regression preserves its sentence-only profile and missing-credit guidance. A native
+development attempt returned `author-decision-required` for a supported missing-credit finding.
+The generic formatter now produces a preview for that case with exact support and clear
+attribution. The owned journey checks that it enters the ZIP only after authenticated acceptance
+and that rejecting a missing-credit preview leaves the finding unresolved. Canonical DOI case and arXiv-wrapper
 tests in the append/arXiv suites prevent false conflicts between equivalent identifier renderings.

@@ -29,6 +29,8 @@ The experimental branch now checkpoints its first assessed batch without another
 Unit failure checks cover storage limits/outages, a stalled journal, late acknowledgment, changed
 draft and cancellation; the PostgreSQL restart check reads the exact partial guidance with no
 active engine. These are engineering checks for #150, not an accuracy or native-deployment gain.
+The owned section journey now exercises a supported generic missing-credit preview through
+authenticated acceptance and ZIP download, and a rejected missing-credit preview stays unresolved.
 Multi-lookup long-source regressions page all evidence without hiding its finding. The transport
 boundary test retains private-call MIME, origin, body-size and browser-parser restrictions.
 

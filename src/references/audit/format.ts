@@ -171,7 +171,7 @@ export function formatCitation(
   if (
     gap.kind === 'possible-omission' ||
     gap.kind === 'partial-claim' ||
-    gap.kind === 'missing-credit' ||
+    (fairmeta && gap.kind === 'missing-credit') ||
     evidence.role === 'secondary-report' ||
     (gap.kind === 'original-attribution' && evidence.role !== 'original-result')
   )

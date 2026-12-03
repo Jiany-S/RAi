@@ -171,9 +171,15 @@ async function previewAtClause(
   {
     support = 'supported',
     punctuation = 'before',
+    kind = 'uncited-claim',
+    ambiguous = false,
+    role,
   }: {
-    support?: 'supported' | 'partially-supported';
+    support?: 'supported' | 'partially-supported' | 'not-enough-evidence';
     punctuation?: 'before' | 'after';
+    kind?: Gap['kind'];
+    ambiguous?: boolean;
+    role?: SourceEvidence['role'];
   } = {},
 ) {
   const document = { sources: { ...draft.sources, 'body.tex': prose } };
@@ -187,9 +193,9 @@ async function previewAtClause(
     line: 1,
     column: 1,
     claim: claimed,
-    kind: 'uncited-claim',
+    kind,
     reason: 'The manuscript reports a borrowed result.',
-    ambiguous: false,
+    ambiguous,
     citationKeys: [],
     contextHash: 'fixture-context',
   };
@@ -206,10 +212,12 @@ async function previewAtClause(
     abstractQuotes: [excerpt(record.abstract!, claim.length)],
   });
   if (decision.status !== 'assessed') throw new Error(decision.reason);
-  return formatCitation(document, gap, decision.evidence, {
-    ...template,
-    punctuation,
-  });
+  return formatCitation(
+    document,
+    gap,
+    { ...decision.evidence, ...(role ? { role } : {}) },
+    { ...template, punctuation },
+  );
 }
 
 describe('citation audit', () => {
@@ -668,6 +676,64 @@ describe('citation audit', () => {
     expect(await previewFor(occupied)).toEqual({
       status: 'review-needed',
       reason: 'key-collision',
+    });
+  });
+});
+
+describe('generic missing-credit previews', () => {
+  it('previews fully supported missing-credit with the source bibliography key', async () => {
+    const preview = await previewAtClause(claim + '.', claim, {
+      kind: 'missing-credit',
+    });
+    if (preview.status !== 'proposed') throw new Error(preview.reason);
+    expect(preview.edits[0]).toEqual({
+      file: 'body.tex',
+      start: claim.length,
+      end: claim.length,
+      before: '',
+      after: ' \\cite{' + preview.key + '}',
+    });
+    expect(preview.edits[1]?.file).toBe('refs.bib');
+    expect(preview.edits[1]?.after).toContain('@article{' + preview.key + ',');
+    expect(preview.edits[1]?.after).toContain('doi = {' + record.doi + '}');
+  });
+
+  it.each([
+    [
+      'insufficient support',
+      { support: 'not-enough-evidence' },
+      'evidence-or-attribution-needs-review',
+    ],
+    [
+      'partial support',
+      { support: 'partially-supported' },
+      'evidence-or-attribution-needs-review',
+    ],
+    [
+      'ambiguous attribution',
+      { ambiguous: true },
+      'evidence-or-attribution-needs-review',
+    ],
+    [
+      'secondary report',
+      { role: 'secondary-report' },
+      'author-decision-required',
+    ],
+    [
+      'possible omission',
+      { kind: 'possible-omission' },
+      'author-decision-required',
+    ],
+    ['partial claim', { kind: 'partial-claim' }, 'author-decision-required'],
+  ] as const)('withholds a preview for %s', async (_label, options, reason) => {
+    await expect(
+      previewAtClause(claim + '.', claim, {
+        kind: 'missing-credit',
+        ...options,
+      }),
+    ).resolves.toEqual({
+      status: 'review-needed',
+      reason,
     });
   });
 });

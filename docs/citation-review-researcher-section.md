@@ -21,8 +21,10 @@ development target have separate contracts.
 3. Open the signed-in RAi review page. Check the selected range, assessed and unassessed counts
    and out-of-scope count. Use **Inspect source evidence** to see source identity, inspected
    version/scope, exact text and proposed correction. Review the original claim, reason and
-   qualifications. Accept or reject material proposals there. Rejected suggestions and clauses
-   without adequate evidence remain unresolved.
+   qualifications. A confirmed generic template can preview a missing-credit finding when the
+   inspected source fully supports the exact claim and attribution is unambiguous. Accept or reject
+   material proposals in the signed-in page. Rejected suggestions and claims without adequate
+   evidence remain unresolved.
 4. Save guidance and download the accepted source ZIP. It includes changed `.tex` and `.bib`
    copies at their original relative paths. Inspect and overlay them on a copy of the original
    project. The active run's guidance JSON includes the report, decisions and complete reviewed

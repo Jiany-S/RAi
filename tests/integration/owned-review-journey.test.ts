@@ -454,7 +454,10 @@ it('reviews a selected owned TeX section, records separate decisions and downloa
           .filter((claim) => paragraph.text.includes(claim))
           .map((claim) => ({
             claim,
-            kind: 'uncited-claim',
+            kind:
+              claim === tracing || claim === rejectedClaim
+                ? 'missing-credit'
+                : 'uncited-claim',
             reason: 'Declared fixture citation gap.',
             ambiguous: false,
           })),
@@ -656,6 +659,12 @@ it('reviews a selected owned TeX section, records separate decisions and downloa
     const unapproved = await download();
     expect(unapproved.proposedSources).toEqual(sources);
     expect(unapproved.report.decisions).toEqual([]);
+    expect(unapproved.report.resolution.accepted).toBe(0);
+    expect(
+      unapproved.report.findings
+        .filter(({ gap }) => gap.kind === 'missing-credit')
+        .map(({ gap }) => gap.claim),
+    ).toEqual(expect.arrayContaining([tracing, rejectedClaim]));
     expect((await downloadSources()).json()).toMatchObject({
       code: 'REVIEW_NO_ACCEPTED_EDITS',
     });
@@ -854,6 +863,9 @@ it('reviews a selected owned TeX section, records separate decisions and downloa
       rejected: 1,
       unresolved: 2,
     });
+    expect(
+      artifact.report.unresolvedFindings.map(({ gap }) => gap.claim),
+    ).toEqual(expect.arrayContaining([rejectedClaim, unresolved]));
     expect(artifact.report.previews.map((item) => item.claimId)).toEqual(
       proposals.map(({ preview }) => preview.claimId),
     );

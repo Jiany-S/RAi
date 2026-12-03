@@ -353,6 +353,8 @@ Generic clause previews extend only the punctuation boundary; they do not weaken
 operator requirements. New clause placements are refused inside literal math and optional
 arguments as well as braced groups. These are bounded syntactic checks, not TeX execution or a
 complete macro-language parser, and they cannot establish support for the adjacent clause.
+For a missing-credit finding, the generic formatter creates a preview only after the same claim,
+source, attribution and placement checks. Acceptance remains a separate authenticated decision.
 
 ## Experimental compact coverage labels
 

@@ -163,6 +163,18 @@ it('stores the observed preprint revision and renders an explicit versioned URL'
   });
 });
 
+it('keeps fully supported missing-credit findings in FairMeta guidance', () => {
+  const { draft, gap, evidence } = fixture();
+  expect(
+    formatCitation(
+      draft,
+      { ...gap, kind: 'missing-credit' },
+      evidence,
+      fairmetaSmokeTemplate,
+    ),
+  ).toEqual({ status: 'review-needed', reason: 'author-decision-required' });
+});
+
 it('leaves clause-only or narrative edits for review', () => {
   const { draft, gap, evidence } = fixture({
     prose: 'The authors report that ' + claim + '.',
