@@ -25,6 +25,7 @@ const requiredTables = [
   'citation_import_keys',
   'citation_review_checkpoints',
   'citation_supporting_papers',
+  'citation_chat_reviews',
 ] as const;
 const login = 'rai_intake_test_login';
 let container: StartedPostgreSqlContainer;
@@ -94,7 +95,7 @@ it('fails without CRUD grants, then runs identity/project intake under the restr
     runtime.checkRuntimeRole(requiredTables),
   ).resolves.toBeUndefined();
   await expect(
-    runtime.checkSchema(requiredTables, 14),
+    runtime.checkSchema(requiredTables, 15),
   ).resolves.toBeUndefined();
   const capability = await owner.pool.query<{ rolcanlogin: boolean }>(
     "select rolcanlogin from pg_roles where rolname='rai_web_runtime'",
@@ -263,6 +264,11 @@ it('runs the citation-only migration command and refuses mismatched applied SQL 
   const granted = run('--grant-runtime');
   expect(granted.status, granted.stderr).toBe(0);
   expect(granted.stdout).toContain('"status":"complete"');
+  const beforeCount = (
+    await owner.pool.query<{ n: number }>(
+      'select count(*)::int as n from drizzle.__drizzle_migrations',
+    )
+  ).rows[0]!.n;
   const [first] = (
     await owner.pool.query<{ id: number; hash: string }>(
       'select id,hash from drizzle.__drizzle_migrations order by id limit 1',
@@ -282,7 +288,7 @@ it('runs the citation-only migration command and refuses mismatched applied SQL 
           'select count(*)::int as n from drizzle.__drizzle_migrations',
         )
       ).rows[0].n,
-    ).toBe(14);
+    ).toBe(beforeCount);
   } finally {
     await owner.pool.query(
       'update drizzle.__drizzle_migrations set hash=$1 where id=$2',

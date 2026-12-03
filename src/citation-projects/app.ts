@@ -185,6 +185,7 @@ export function createCitationProjectApp(options: {
     registerCitationProjectMcp(app, {
       origin,
       authorization,
+      publicReviewUi: options.chatgptUi === true,
       createServer: (authorize, signal) =>
         createCitationProjectServer({
           service,
