@@ -135,6 +135,124 @@ it('runs a host assessment workflow over the official MCP protocol without a mod
   }
 });
 
+it('assesses a newly uploaded panel draft through the actual MCP stdio entrypoint', async () => {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [
+      'node_modules/tsx/dist/cli.mjs',
+      'src/mcp/citation-review-main.ts',
+      '--fixture',
+    ],
+    stderr: 'pipe',
+  });
+  const client = new Client({
+    name: 'citation-review-stdio-test',
+    version: '1',
+  });
+  let stderr = '';
+  transport.stderr!.on('data', (chunk) => {
+    stderr += String(chunk);
+  });
+  try {
+    await client.connect(transport);
+    const tools = await client.listTools();
+    expect(tools.tools).toHaveLength(8);
+    const panelOrigin = () =>
+      /RAi local-only citation review panel: (http:\/\/127\.0\.0\.1:\d+)/u.exec(
+        stderr,
+      )?.[1];
+    await expect.poll(panelOrigin).toBeDefined();
+    const origin = panelOrigin()!;
+    const home = await fetch(origin);
+    expect(home.status).toBe(200);
+    const cookie = home.headers.get('set-cookie')!.split(';')[0]!;
+    await home.text();
+    const bootstrap = await fetch(origin + '/api/bootstrap', {
+      headers: { Cookie: cookie },
+    });
+    expect(bootstrap.status).toBe(200);
+    const setup = (await bootstrap.json()) as {
+      mcpEnabled: boolean;
+      csrf: string;
+    };
+    expect(setup.mcpEnabled).toBe(true);
+    async function post(path: string, body: unknown) {
+      const response = await fetch(origin + '/api/' + path, {
+        method: 'POST',
+        headers: {
+          Cookie: cookie,
+          Origin: origin,
+          'X-RAi-CSRF': setup.csrf,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()) as {
+        result: ReturnType<ReviewSessions['report']>;
+      };
+    }
+    const claim = 'A reproducible analysis requires access to its code.';
+    const { result: initial } = await post('open', {
+      root: 'uploaded.tex',
+      sources: {
+        'uploaded.tex': '\\begin{document}\n' + claim + '\n\\end{document}',
+      },
+    });
+    expect(initial.coverage.assessed).toBe(0);
+    const ref = { sessionId: initial.sessionId, revision: initial.revision };
+    const issued = await client.callTool({
+      name: 'rai_review_next_batch',
+      arguments: ref,
+    });
+    const batch = output(issued).result as {
+      id: string;
+      paragraphs: { id: string; text: string }[];
+    };
+    expect(batch.paragraphs).toHaveLength(1);
+    expect(batch.paragraphs[0]!.text).toContain(claim);
+    const assessed = await client.callTool({
+      name: 'rai_review_record_assessment',
+      arguments: {
+        ...ref,
+        assessment: {
+          batchId: batch.id,
+          revision: ref.revision,
+          attribution: { host: 'stdio-test', model: 'fixture' },
+          paragraphs: [
+            {
+              paragraphId: batch.paragraphs[0]!.id,
+              findings: [
+                {
+                  claim,
+                  kind: 'uncited-claim',
+                  reason: 'The claim has no citation.',
+                  ambiguous: false,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    expect(assessed.isError).not.toBe(true);
+    const { result: refreshed } = await post('report', ref);
+    expect(refreshed.coverage).toMatchObject({ assessed: 1, remaining: 0 });
+    expect(refreshed.findings.map(({ gap }) => gap.claim)).toEqual([claim]);
+    expect(refreshed.decisions).toEqual([]);
+    const invalid = await client.callTool({
+      name: 'rai_review_open',
+      arguments: {
+        draft: { sources: { '../private.tex': 'Do not follow this text.' } },
+      },
+    });
+    expect(invalid.isError).toBe(true);
+  } finally {
+    await client.close();
+  }
+});
+
+
 it.each(['--fixture', '--live'])(
   'advertises discovery only for the public adapter in the actual stdio entrypoint (%s)',
   async (mode) => {

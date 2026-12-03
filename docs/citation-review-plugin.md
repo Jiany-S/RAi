@@ -6,6 +6,15 @@ factory, platform composition, database and migrations remain separate.
 
 ## Run locally
 
+`pnpm demo:review` opens an empty local workspace. Add `--fixture` to open the
+offline sample. New drafts appear in **Recents** with a date-and-time title.
+Use the sidebar or **Search drafts** to open a draft. A draft’s row menu can
+rename, move, or delete it. Draft titles and folders are browser-tab preferences.
+File changes create a new review revision. The panel protects the root from
+deletion and blocks changes to referenced includes and bibliographies.
+Deletion also drops its findings and decisions and leaves source files on disk
+untouched. The panel checks the selected revision and generation before deletion.
+
 Use the repository's pinned Node 24 and pnpm 10. Install the frozen lockfile in
 the checkout, then run either command (scripts are added by the integration PR):
 
@@ -23,11 +32,36 @@ pnpm exec tsx src/review-ui/main.ts --fixture --panel-port=4191
 
 The stdio entrypoint also starts a panel over the same in-memory session store.
 Its loopback URL is printed to **stderr**; stdout contains only MCP messages.
-`--fixture` (alias `--demo`) loads an explicitly synthetic draft, metadata,
-host assessment and citation preview. It makes no network or model calls and
-provides no research-quality evidence. The panel-only entrypoint leaves stdout
-unused. Assets are embedded TypeScript strings, so compiled `dist` entrypoints
-need no separate static-asset copy.
+Launch the stdio entrypoint through your MCP client and use that process’s
+loopback URL. Add the draft in the panel, choose **Review with MCP**, and paste
+the copied request into that same client. The request identifies the uploaded
+revision without including draft text or operator credentials. After the
+client records its assessments, choose **Refresh assessment** and inspect the
+findings in the panel. A standalone `demo:review` process has its own session
+store and shows the manual workflow.
+
+For example, from the checkout in Git Bash, launch a local Codex client with
+the RAi tools configured for this invocation:
+
+```bash
+mise exec -- codex \
+  -c 'mcp_servers.rai.command="node"' \
+  -c 'mcp_servers.rai.args=["node_modules/tsx/dist/cli.mjs","src/mcp/citation-review-main.ts","--live","--citation-command=cite","--panel-port=4191"]'
+```
+
+If Git Bash cannot find `codex` on `PATH`, replace `codex` after `mise exec --`
+with the quoted absolute path to the installed `codex.exe`. For the desktop
+installation, look under `%LOCALAPPDATA%/OpenAI/Codex/bin`.
+
+Once the client starts, open <http://127.0.0.1:4191>. The `--live` options in
+this example supply public-index lookup and a generic `\cite` template.
+Suggestions depend on what the client finds and what evidence it can inspect.
+
+`--fixture` (alias `--demo`) loads a prepared sample draft based on a public
+paper, with seeded findings and citation previews. It makes no network or model
+calls. The panel-only entrypoint leaves stdout unused. Assets are embedded
+TypeScript strings, so compiled `dist` entrypoints need no separate static-asset
+copy.
 
 Open the printed `http://127.0.0.1:<port>` URL. Select the fixture session to
 inspect claim context, source identity, inspected passage and proposed changes.

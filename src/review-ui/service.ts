@@ -17,6 +17,7 @@ import {
   sourceEvidenceArtifact,
 } from '../references/audit/evidence.js';
 import { formatCitation } from '../references/audit/format.js';
+import { locate } from '../references/latex/index.js';
 import type {
   CitationEdit,
   CitationPreview,
@@ -35,6 +36,7 @@ import {
   editInput,
   evidenceAssessmentInput,
   evidenceInput,
+  fileActionInput,
   nextBatchInput,
   parseInput,
   previewInput,
@@ -121,6 +123,7 @@ interface Session {
   previews: Map<string, ProposedPreview>;
   decisions: Decision[];
   staleDecisions: Decision[];
+  createdAt: number;
   touchedAt: number;
   generation: AbortController;
   busy: boolean;
@@ -284,6 +287,7 @@ export class ReviewSessions {
       },
     });
     if (!human) throw new ReviewTransportError('HUMAN_BOUNDARY_UNAVAILABLE');
+    const createdAt = this.#now();
     this.#sessions.set(id, {
       id,
       generationId: randomBytes(16).toString('hex'),
@@ -295,7 +299,8 @@ export class ReviewSessions {
       previews: new Map(),
       decisions: [],
       staleDecisions: [],
-      touchedAt: this.#now(),
+      createdAt,
+      touchedAt: createdAt,
       generation: new AbortController(),
       busy: false,
     });
@@ -309,6 +314,76 @@ export class ReviewSessions {
       revision: session.review.summary().revision,
       coverage: session.review.summary().coverage,
     }));
+  }
+  listForPanel() {
+    return this.list().map((summary) => {
+      const session = this.#sessions.get(summary.sessionId)!;
+      return {
+        ...summary,
+        root: session.draft.root,
+        files: Object.keys(session.draft.sources),
+        createdAt: session.createdAt,
+      };
+    });
+  }
+  changeFileForPanel(raw: unknown) {
+    const input = parseInput(fileActionInput, raw);
+    const session = this.#session(input);
+    if (session.generationId !== input.generation)
+      throw new ReviewTransportError('STALE_PROPOSAL');
+    const { file, name } = input;
+    const { sources, root } = session.draft;
+    if (!Object.hasOwn(sources, file))
+      throw new ReviewTransportError('FILE_NOT_FOUND');
+    if (name === file) return this.report(sessionRef(input));
+    if (
+      name &&
+      (Object.keys(sources).some(
+        (path) => path.toLowerCase() === name.toLowerCase() && path !== file,
+      ) ||
+        name.slice(0, name.lastIndexOf('/') + 1) !==
+          file.slice(0, file.lastIndexOf('/') + 1) ||
+        name.slice(-4).toLowerCase() !== file.slice(-4).toLowerCase())
+    )
+      throw new ReviewTransportError('INVALID_FILE_NAME');
+    const parsed = locate(sources, root ? { root } : {});
+    if (!parsed.ok) throw new ReviewTransportError('FILE_DEPENDENCIES_UNKNOWN');
+    const actualRoot = parsed.project.root;
+    if (file === actualRoot && !name)
+      throw new ReviewTransportError('ROOT_FILE_REQUIRED');
+    if (
+      file !== actualRoot &&
+      (parsed.project.files.includes(file) ||
+        parsed.project.bibliographies.includes(file) ||
+        parsed.project.warnings.some(
+          (warning) => warning.code === 'UNSUPPORTED_ARGUMENT',
+        ))
+    )
+      throw new ReviewTransportError('FILE_REFERENCED');
+    const revised = { ...sources };
+    delete revised[file];
+    if (name)
+      Object.defineProperty(revised, name, {
+        value: sources[file],
+        enumerable: true,
+      });
+    return this.edit({
+      ...sessionRef(input),
+      generation: input.generation,
+      draft: {
+        sources: revised,
+        root: actualRoot === file ? name : actualRoot,
+      },
+    });
+  }
+  deleteForPanel(raw: unknown) {
+    const input = parseInput(applyInput, raw);
+    const session = this.#session(input);
+    if (session.generationId !== input.generation)
+      throw new ReviewTransportError('STALE_PROPOSAL');
+    session.generation.abort();
+    this.#sessions.delete(session.id);
+    return { deleted: true };
   }
   /** Trusted composition port. Never registered as a model tool or ownership proof. */
   trustedSnapshot(raw: unknown) {

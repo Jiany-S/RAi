@@ -1,10 +1,7 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createCitationReviewServer } from './tools/citation-review.js';
 import { ReviewSessions } from '../review-ui/service.js';
-import {
-  createSyntheticDemoSessions,
-  seedSyntheticDemo,
-} from '../review-ui/demo.js';
+import { createPublicDemoSessions, seedPublicDemo } from '../review-ui/demo.js';
 import { startCitationReviewPanel } from '../review-ui/server.js';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -30,6 +27,7 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     args.find((arg) => arg.startsWith('--panel-port='))?.split('=')[1] ?? '0',
   );
   const fixture = args.includes('--demo') || args.includes('--fixture');
+  const mcpEnabled = !args.includes('--panel-only');
   const live = args.includes('--live');
   const sourceArgs = args.filter((arg) => arg.startsWith('--source-snapshot='));
   if (sourceArgs.length > 1) throw new Error('INVALID_ARGUMENT');
@@ -56,21 +54,21 @@ export async function runCitationReview(args = process.argv.slice(2)) {
       }
     : undefined;
   const sessions = fixture
-    ? createSyntheticDemoSessions()
+    ? createPublicDemoSessions()
     : new ReviewSessions({
         ...(sourceSnapshot ? { maxBatchParagraphs: 20 } : {}),
         ...(evidence ? { evidence } : {}),
         ...(template ? { template } : {}),
       });
-  if (fixture) await seedSyntheticDemo(sessions);
-  const panel = await startCitationReviewPanel(sessions, { port });
+  if (fixture) await seedPublicDemo(sessions);
+  const panel = await startCitationReviewPanel(sessions, { port, mcpEnabled });
   // stdout is reserved for MCP. The URL contains no session token or CSRF credential.
   process.stderr.write(
     `RAi local-only citation review panel: ${panel.origin}\n`,
   );
   if (fixture)
     process.stderr.write(
-      'Synthetic offline walkthrough loaded; no provider/model/network calls.\n',
+      'Public-source offline walkthrough loaded; no provider/model/network calls.\n',
     );
   if (live)
     process.stderr.write(
@@ -80,16 +78,16 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     process.stderr.write(
       'Host-selected source snapshot enabled; local retrieval and cited-claim proposals, no network/model or remote ownership claim.\n',
     );
-  const server = args.includes('--panel-only')
-    ? undefined
-    : createCitationReviewServer(sessions, {
+  const server = mcpEnabled
+    ? createCitationReviewServer(sessions, {
         publicIndexDiscovery: live,
         onTrace(trace) {
           process.stderr.write(
             JSON.stringify({ event: 'citation_review_tool', ...trace }) + '\n',
           );
         },
-      });
+      })
+    : undefined;
   if (server && sourceSnapshot) {
     registerCitedReviewTools(
       server,
