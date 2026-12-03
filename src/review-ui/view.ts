@@ -3915,9 +3915,12 @@ async function pollReview() {
       return;
     }
     if (!current) return;
-    const sessionId = current.sessionId;
-    const report = await api('report', { sessionId });
-    if (current?.sessionId !== sessionId || reviewSignature(report) === reviewSignature(current)) return;
+    const requested = current;
+    const version = switchVersion;
+    const report = await api('report', { sessionId: requested.sessionId });
+    // An operator action or draft switch may finish while this request is in flight.
+    if (version !== switchVersion || current !== requested ||
+        reviewSignature(report) === reviewSignature(current)) return;
     const added = report.findings.length - current.findings.length;
     await updateReport(async () => report,
       added > 0 ? added + (added === 1 ? ' new finding.' : ' new findings.') : 'Review updated.');

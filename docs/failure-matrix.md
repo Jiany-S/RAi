@@ -1,5 +1,10 @@
 # Application Failure Matrix
 
+An older in-flight local-panel poll must not replace a newer operator decision or
+draft selection. The shipped-script polling regression records a synthetic acceptance
+through the real session engine, then releases an earlier report and checks that the
+accepted result remains visible.
+
 ## Hosted review v3 (#150)
 
 A successful read after a transient busy response clears that notice even when the finding page
