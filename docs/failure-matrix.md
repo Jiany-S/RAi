@@ -453,6 +453,13 @@ tests in the append/arXiv suites prevent false conflicts between equivalent iden
 
 ## Ordinary supporting PDFs
 
+The #146 manuscript-PDF entry path explicitly labels chat-only reading before import and at
+review entry, and links to the same project's source-ZIP upload. A prose chat report must not be
+shown as tracked RAi coverage. The draft upload window permits five minutes, reports transfer
+progress separately from confirmation, and retains file/request identity through an uncertain
+timeout so retrying the same intent does not create a duplicate. Client-script regressions cover
+PDF-to-ZIP guidance and transfer/timeout/retry behavior; these do not simulate network throughput.
+
 | Failure                                                          | Required behavior                                                                                            | Check                                              |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | Scanned, locked, empty or partly extracted PDF                   | Show unavailable or partial state, exact available physical pages and searchable/unlocked replacement action | `supporting-papers.test.ts` unit                   |

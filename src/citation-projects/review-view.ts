@@ -7,6 +7,7 @@ export const reviewPageHtml = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Citation review · RAi</title><link rel="stylesheet" href="/assets/citation-review.css"><script defer src="/assets/citation-review.js"></script><script defer src="/assets/citation-papers.js"></script></head>
 <body><header><a href="/projects">RAi <span>Citation review</span></a><a href="/projects">Your projects</a></header>
 <main><p class="eyebrow">YOUR MANUSCRIPT</p><h1 id="title">Citation review</h1><p id="draft">Loading your project…</p>
+<section id="pdf-guidance" hidden aria-labelledby="pdf-guidance-heading"><h2 id="pdf-guidance-heading">PDF reading stays in ChatGPT</h2><p>This manuscript is a PDF. ChatGPT can read its available page text, but findings written in the chat do not update the review progress or findings on this page.</p><p>For tracked findings, source evidence, accept/reject decisions and accepted TeX/BibTeX changes, upload the manuscript's LaTeX/BibTeX source ZIP. From Overleaf, download the project's source ZIP.</p><a id="upload-source" href="/projects">Upload a source ZIP to this project</a></section>
 ${paperSectionHtml}
 <fieldset id="selection" hidden><legend>Review a section</legend>${sectionPickerHtml}</fieldset>
 <div class="actions"><button id="copy-review" type="button">Copy ChatGPT review request</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a><button id="copy-baseline" type="button">Copy comparison prompt</button><button id="refresh" type="button">Refresh results</button></div><p class="note">In ChatGPT, enable your connected RAi app and paste the request in a new chat. Use the same sign-in account as this portal. If RAi asks you to reconnect, reconnect in ChatGPT, then retry this request. A working portal sign-in does not establish the ChatGPT connection.</p>
@@ -74,7 +75,7 @@ export const reviewPageScript = String.raw`(() => {
   function prompt(useRai) {
     const objective='Review this manuscript for missing citations, incorrect references, unsupported or overstated claims, and indirect attribution. Preserve the authors’ own results, common knowledge, justified synthesis, continuing attribution and legitimate secondary citations. Use nearby text for context. For each concern give its exact location, reason, source identity, inspected passage and scope, and a suggested correction. Keep materially unsupported clauses and unavailable evidence unresolved. An example can support existence but cannot establish prevalence or a guarantee. Do not invent references.';
     const active=manifest.snapshots.find(s=>s.id===manifest.project.activeSnapshotId);
-    if(useRai && active && active.mediaType==='application/pdf') return 'Use RAi to read the prepared PDF pages for project '+projectId+' (snapshot '+manifest.project.activeSnapshotId+'). Follow the text tool continuation fields and report exactly which pages/text you inspected. '+objective+' Give read-only page/quote guidance in this chat. The source-ZIP review, correction and coverage tools do not support this PDF; do not invent TeX locations, tracked coverage or full-text source verification.';
+    if(useRai && active && active.mediaType==='application/pdf') return 'Use RAi to read the prepared PDF pages for project '+projectId+' (snapshot '+manifest.project.activeSnapshotId+'). Begin by explaining that this is reading-only guidance in this chat: its findings will not update the RAi platform. For tracked findings, decisions and source export, the researcher needs to upload the manuscript’s LaTeX/BibTeX source ZIP. Follow the text tool continuation fields and report exactly which pages/text you inspected. '+objective+' Give read-only page/quote guidance in this chat. The source-ZIP review, correction and coverage tools do not support this PDF; do not invent TeX locations, tracked coverage or full-text source verification.';
     let scope='', selection='';
     if(active && active.mediaType==='application/zip') {
       const file=el('selection-file').value.trim(), first=el('selection-start').value, last=el('selection-end').value;
@@ -113,6 +114,10 @@ export const reviewPageScript = String.raw`(() => {
     manifest=value;
     el('title').textContent=value.project.title;
     const active=value.snapshots.find(s=>s.id===value.project.activeSnapshotId);
+    const pdf=active?.mediaType==='application/pdf';
+    el('pdf-guidance').hidden=!pdf;
+    el('upload-source').href='/projects/'+encodeURIComponent(projectId)+'#upload-heading';
+    el('copy-review').textContent=pdf?'Copy PDF reading request':'Copy ChatGPT review request';
     el('selection').hidden=active?.mediaType!=='application/zip';
     el('draft').textContent=(active ? active.filename+' · '+active.state : 'No active manuscript')+' · Project revision '+value.project.version;
     const select=el('runs');

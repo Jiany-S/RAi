@@ -10,6 +10,7 @@ class Element {
   textContent = '';
   className = '';
   download = '';
+  href = '';
   click?: () => void;
   value = '';
   hidden = false;
@@ -54,6 +55,96 @@ class Element {
     ];
   }
 }
+
+it('makes PDF chat-only reading explicit and restores the tracked request after switching to a source ZIP', async () => {
+  const projectId = '10000000-0000-4000-8000-000000000001';
+  const elements = new Map<string, Element>();
+  const el = (id: string) => {
+    let value = elements.get(id);
+    if (!value) {
+      value = new Element('div');
+      elements.set(id, value);
+    }
+    return value;
+  };
+  const manifest = {
+    project: {
+      id: projectId,
+      title: 'Reading fixture',
+      activeSnapshotId: 'snapshot',
+      version: 1,
+    },
+    snapshots: [
+      {
+        id: 'snapshot',
+        filename: 'manuscript.pdf',
+        state: 'partial',
+        mediaType: 'application/pdf',
+      },
+    ],
+    active: [],
+    saved: [],
+  };
+  const copied = vi.fn();
+  const fetch = vi.fn(async (path: string) =>
+    Response.json(
+      path === '/auth/session' ? { csrfToken: 'fixture' } : manifest,
+    ),
+  );
+  new Script(reviewPageScript).runInNewContext({
+    document: {
+      visibilityState: 'visible',
+      getElementById: el,
+      createElement: (tag: string) => new Element(tag),
+    },
+    location: { pathname: '/projects/' + projectId + '/review', search: '' },
+    navigator: { clipboard: { writeText: copied } },
+    window: { addEventListener: vi.fn() },
+    URLSearchParams,
+    AbortSignal,
+    Option: class extends Element {
+      constructor(text: string, value: string) {
+        super('option', text, value);
+      }
+    },
+    setTimeout: vi.fn(),
+    fetch,
+  });
+  await vi.waitFor(() =>
+    expect(el('findings').allText).toContain('PDF text can be read'),
+  );
+  expect(el('pdf-guidance').hidden).toBe(false);
+  expect(el('upload-source').href).toBe(
+    '/projects/' + projectId + '#upload-heading',
+  );
+  expect(el('copy-review').textContent).toBe('Copy PDF reading request');
+  el('copy-review').onclick!();
+  expect(copied).toHaveBeenLastCalledWith(
+    expect.stringContaining('its findings will not update the RAi platform'),
+  );
+  expect(el('save').disabled).toBe(true);
+  manifest.project.activeSnapshotId = 'source-snapshot';
+  manifest.project.version = 2;
+  manifest.snapshots[0]!.id = 'source-snapshot';
+  manifest.snapshots[0]!.mediaType = 'application/zip';
+  manifest.snapshots[0]!.filename = 'source.zip';
+  await el('refresh').onclick!();
+  expect(el('pdf-guidance').hidden).toBe(true);
+  expect(el('copy-review').textContent).toBe('Copy ChatGPT review request');
+  el('copy-review').onclick!();
+  expect(copied).toHaveBeenLastCalledWith(
+    expect.stringContaining('Use RAi to review my project ' + projectId),
+  );
+  expect(copied).toHaveBeenLastCalledWith(
+    expect.stringContaining('active snapshot source-snapshot'),
+  );
+  expect(
+    fetch.mock.calls.every(
+      ([path]) => path === '/auth/session' || path.endsWith('/reviews'),
+    ),
+  ).toBe(true);
+});
+
 it('renders hostile evidence inertly and sends the signed-in decision with exact review/generation/claim bindings', async () => {
   const sessions = createSyntheticDemoSessions();
   try {
@@ -63,6 +154,8 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
     const elements = new Map<string, Element>();
     for (const id of [
       'title',
+      'pdf-guidance',
+      'upload-source',
       'draft',
       'status',
       'runs',
