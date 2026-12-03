@@ -57,8 +57,9 @@ export const panelHtml = `<!doctype html>
 <div class="summary-group">
     <span class="summary-label">Findings</span>
 <div class="finding-counts">
-      <span><strong id="resolution"></strong> unresolved</span>
+      <span><strong id="resolution"></strong> to review</span>
       <span><strong id="accepted-count"></strong> accepted</span>
+      <span><strong id="rejected-count"></strong> left unresolved</span>
     </div>
   </div>
 <button id="apply" disabled>Apply accepted changes</button>
@@ -76,6 +77,10 @@ export const panelHtml = `<!doctype html>
 <button id="toggle-source" class="secondary" type="button" aria-pressed="false">LaTeX source</button>
   </div>
 </div>
+<details id="accepted-changes" class="accepted-changes" hidden>
+<summary id="accepted-changes-title">Accepted LaTeX changes</summary>
+<ol id="accepted-change-list"></ol>
+</details>
 <details id="host-assessment" class="workflow-tools" hidden>
 <summary>Manual assessment</summary>
 <section>
@@ -2276,6 +2281,32 @@ body {
   background: var(--red-soft);
   color: light-dark(#8a3426, #e8b5ad);
 }
+.next-step {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--teal);
+  background: light-dark(#eef4f1, #1d2a27);
+  font-size: 14px;
+}
+.accepted-changes {
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+.accepted-changes summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.accepted-changes ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.accepted-changes li + li {
+  margin-top: 12px;
+}
+.accepted-change-label {
+  margin: 0;
+  font-weight: 600;
+}
 .shortcut-hint {
   margin: 14px 0 0;
   font-size: 12px;
@@ -2469,9 +2500,10 @@ function nameImportedDraft(sessionId, sources, rootName, pasted) {
   const base = pasted && !/\\title/.test(String(sources[rootName] ?? ''))
     ? 'Pasted draft'
     : nameFromSource(sources, rootName);
-  const used = new Set(Object.entries(draftDetails)
-    .filter(([id]) => id !== sessionId)
-    .map(([, details]) => details?.name || details?.defaultName)
+  // Only drafts this panel still holds; names kept from earlier panel runs do not count.
+  const used = new Set(knownDrafts
+    .filter((draft) => draft.sessionId !== sessionId)
+    .map((draft) => draftDetails[draft.sessionId]?.name || draftDetails[draft.sessionId]?.defaultName)
     .filter(Boolean));
   let name = base, suffix = 2;
   while (used.has(name)) name = base + ' (' + suffix++ + ')';
@@ -2740,26 +2772,12 @@ function openFinding(report, index, { focus = true } = {}) {
     const details = node('details', undefined, 'popover-details');
     details.open = true;
     details.append(node('summary', 'Proposed change'));
-    for (const edit of preview.edits) {
-      const source = currentDraft?.sources?.[edit.file];
-      details.append(node('p', edit.file, 'popover-meta'));
-      if (typeof source !== 'string') {
-        details.append(node('pre', (edit.before ? '− ' + edit.before + '\n' : '') + '+ ' + edit.after));
-        continue;
-      }
-      const from = Math.max(0, edit.start - 110);
-      let lead = source.slice(from, edit.start).replace(/\s+/g, ' ');
-      if (from > 0) lead = '…' + lead.replace(/^\S*\s/, '');
-      const rest = source.slice(edit.end).split('\n')[0];
-      const tail = rest.length > 40 ? rest.slice(0, 40).replace(/\s\S*$/, '') + '…' : rest;
-      const change = node('p', undefined, 'change-preview');
-      change.append(node('span', lead, 'change-context'));
-      if (edit.before) change.append(node('del', edit.before));
-      change.append(node('ins', edit.after), node('span', tail, 'change-context'));
-      details.append(change);
-    }
+    for (const edit of preview.edits) details.append(...editNodes(edit));
     popup.append(details);
   }
+  const decisionForClaim = report.decisions.find((item) => item.claimId === gap.id);
+  const step = nextStep(report, gap, evidence, preview, decisionForClaim);
+  if (step) popup.append(node('p', step, 'next-step'));
 
   const navigation = node('div', undefined, 'finding-navigation');
   const previous = navigationButton('Previous', 'previous', () => openFinding(report, index - 1));
@@ -2800,7 +2818,6 @@ function openFinding(report, index, { focus = true } = {}) {
         }
       });
     }, 'secondary'));
-    else if (report.template) popup.append(node('p', 'A citation preview needs a verified source and a passage assessed as supporting this claim.', 'popover-copy'));
     actions.append(button('Reject suggestion', () => decide('reject'), 'secondary'));
     shortcuts.r = () => decide('reject');
   } else if (report.capabilities.evidence) {
@@ -2811,8 +2828,6 @@ function openFinding(report, index, { focus = true } = {}) {
         return api('report', reportRef(report));
       });
     }, 'secondary'));
-  } else {
-    popup.append(node('p', 'No evidence source is configured.', 'popover-copy'));
   }
   if (actions.childElementCount) popup.append(actions);
   findingShortcuts = { gapId: gap.id, ...shortcuts };
@@ -2826,6 +2841,65 @@ function openFinding(report, index, { focus = true } = {}) {
     anchor?.scrollIntoView({ block: window.innerWidth <= 760 ? 'start' : 'center' });
     title.focus({ preventScroll: true });
   }
+}
+// One proposed edit, shown in its source context: removed text struck, inserted text marked.
+function editNodes(edit) {
+  const source = currentDraft?.sources?.[edit.file];
+  const file = node('p', edit.file, 'popover-meta');
+  if (typeof source !== 'string') {
+    return [file, node('pre', (edit.before ? '− ' + edit.before + '\n' : '') + '+ ' + edit.after)];
+  }
+  const from = Math.max(0, edit.start - 110);
+  let lead = source.slice(from, edit.start).replace(/\s+/g, ' ');
+  if (from > 0) lead = '…' + lead.replace(/^\S*\s/, '');
+  const rest = source.slice(edit.end).split('\n')[0];
+  const tail = rest.length > 40 ? rest.slice(0, 40).replace(/\s\S*$/, '') + '…' : rest;
+  const change = node('p', undefined, 'change-preview');
+  change.append(node('span', lead, 'change-context'));
+  if (edit.before) change.append(node('del', edit.before));
+  change.append(node('ins', edit.after), node('span', tail, 'change-context'));
+  return [file, change];
+}
+// What the operator can do next with a finding; an abstention is a result, not a failure.
+function nextStep(report, gap, evidence, preview, decision) {
+  if (decision?.action === 'accept') return 'Accepted. The change is in Download fixed .tex.';
+  if (decision?.action === 'reject') return 'Left unresolved on purpose. The draft is unchanged here.';
+  if (!evidence) {
+    return report.capabilities.evidence
+      ? 'No source inspected yet. Inspect evidence or ask the MCP client to search for this claim.'
+      : 'No evidence source is configured, so this stays a flagged sentence.';
+  }
+  if (evidence.identity !== 'verified') {
+    return evidence.limitations?.includes('discovery-observation')
+      ? 'Unverified lead. Verify the matching record before judging support.'
+      : 'Source identity is not verified. No search result is not proof the claim is wrong; broaden the search.';
+  }
+  if (!evidence.passage && !evidence.inspectedText) {
+    return 'Identity matched, passage unavailable. Inspect or supply the full text before citing.';
+  }
+  if (evidence.support === 'not-assessed') return 'Source matched. Its passage has not been assessed against the claim yet.';
+  if (evidence.support === 'partially-supported') return 'The passage supports a narrower claim. Revise the wording, or reject and leave it unresolved.';
+  if (evidence.support === 'unsupported') return 'Real source, wrong claim. Reject it and leave the gap open.';
+  if (evidence.support === 'not-enough-evidence') return 'The passage is not enough to judge. Find a fuller passage, or leave it unresolved.';
+  if (preview) return 'Ready to accept. Check the citation key and bibliography change above.';
+  return report.template ? 'Supported by a verified source. Preview the citation.' : 'Supported, but no citation template is configured.';
+}
+function renderAcceptedChanges(report) {
+  const panel = $('accepted-changes');
+  if (!panel) return;
+  const accepted = report.decisions.filter((item) => item.action === 'accept');
+  panel.hidden = accepted.length === 0;
+  const list = $('accepted-change-list');
+  if (!list) return;
+  $('accepted-changes-title').textContent = 'Accepted LaTeX changes (' + accepted.length + ')';
+  list.replaceChildren(...accepted.map((decision) => {
+    const preview = report.previews.find((item) => item.id === decision.previewId);
+    const finding = report.findings.findIndex(({ gap }) => gap.id === decision.claimId);
+    const item = node('li');
+    item.append(node('p', 'Finding ' + (finding + 1), 'accepted-change-label'));
+    for (const edit of preview?.edits ?? []) item.append(...editNodes(edit));
+    return item;
+  }));
 }
 function render(report, draft = currentDraft) {
  const sameRevision = current?.sessionId === report.sessionId &&
@@ -2861,7 +2935,12 @@ function render(report, draft = currentDraft) {
    meter.value = report.coverage.assessed;
  }
  if ($('accepted-count')) $('accepted-count').textContent = report.resolution.accepted;
- $('resolution').textContent = report.resolution.unresolved;
+ // Per finding: accepted, deliberately left unresolved (a source rejected, none accepted), or still to review.
+ const decided = (finding, action) => report.decisions.some((item) => item.claimId === finding.gap.id && item.action === action);
+ const leftOpen = report.findings.filter((finding) => decided(finding, 'reject') && !decided(finding, 'accept')).length;
+ if ($('rejected-count')) $('rejected-count').textContent = leftOpen;
+ renderAcceptedChanges(report);
+ $('resolution').textContent = $('rejected-count') ? report.resolution.unresolved - leftOpen : report.resolution.unresolved;
  const activeIndex = report.findings.findIndex((finding) => finding.gap.id === activeFindingId);
  if (activeIndex >= 0) {
    openFinding(report, activeIndex, { focus: false });
