@@ -927,13 +927,22 @@ export class OwnedReviewSessions {
     reviewId: string,
     signal: AbortSignal,
   ) {
+    return (await this.readSavedForDelivery(actor, projectId, reviewId, signal))
+      .report;
+  }
+  async readSavedForDelivery(
+    actor: Actor,
+    projectId: string,
+    reviewId: string,
+    signal: AbortSignal,
+  ) {
     const checkpoint = await this.#readSavedCheckpoint(
       actor,
       projectId,
       reviewId,
       signal,
     );
-    return {
+    const report = {
       ...checkpoint,
       sourceScopeAvailable:
         checkpoint.schemaVersion === 'rai-owned-review-checkpoint@2',
@@ -947,6 +956,7 @@ export class OwnedReviewSessions {
       resume: 'fresh-run-required-after-restart',
       sourceEditsApplied: false,
     };
+    return { report, checkpointHash: fingerprint(checkpoint) };
   }
   /** Read a current saved proposal without recreating the active review or new decisions. */
   async downloadSavedSources(
@@ -1006,8 +1016,8 @@ export class OwnedReviewSessions {
       this.#release(this.#checking, actor.subject);
     }
   }
-  /** Recheck the same saved decisions and current source after final browser reauthorization. */
-  async assertSavedSourceDownload(
+  /** Recheck the same stored checkpoint and current source after final browser reauthorization. */
+  async assertSavedCurrent(
     actor: Actor,
     projectId: string,
     reviewId: string,

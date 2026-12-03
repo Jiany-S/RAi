@@ -1,11 +1,14 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import Fastify from 'fastify';
 import { expect, it } from 'vitest';
+import { snapshotMetadataSchema } from '../../src/citation-projects/contracts.js';
 import { createOwnedReviewBridge } from '../../src/citation-projects/review-composition.js';
 import { createCitationProjectServer } from '../../src/citation-projects/mcp.js';
 import { createCitationProjectService } from '../../src/citation-projects/service.js';
 import type { CitationProjectRepository } from '../../src/citation-projects/repository.js';
 import type { ReviewCheckpoint } from '../../src/citation-projects/review-journal.js';
+import { registerOwnedReviewRoutes } from '../../src/citation-projects/review-http.js';
 import { readOwnedSourceDraft } from '../../src/citation-projects/review-source.js';
 import {
   otherReviewOwner,
@@ -565,3 +568,237 @@ it('retains exact inspected source text and saves cited guidance for large contr
     reviews.close();
   }
 });
+
+it.each([
+  { operation: 'evidence', change: 'snapshot' },
+  { operation: 'view', change: 'snapshot' },
+  { operation: 'warnings', change: 'snapshot' },
+  { operation: 'cited', change: 'snapshot' },
+  { operation: 'download', change: 'snapshot' },
+  { operation: 'saved', change: 'snapshot' },
+  { operation: 'saved', change: 'checkpoint' },
+])(
+  'fences $operation JSON when final browser auth changes the $change',
+  async ({ operation, change }) => {
+    const originalText =
+      sourceText +
+      ' Private fixture detail appears only in the supplied paper.';
+    const original = await sourceReviewAccess(
+      files({
+        ...snapshot,
+        documents: [{ ...snapshot.documents[0]!, text: originalText }],
+      }),
+    );
+    const changed = await sourceReviewAccess(
+      files({
+        ...snapshot,
+        documents: [
+          { ...snapshot.documents[0]!, text: 'Replacement supplied source.' },
+        ],
+      }),
+    );
+    let current = original;
+    let saved: ReviewCheckpoint | undefined;
+    let duringFinalAuth: (() => void) | undefined;
+    const reviews = createOwnedReviewBridge(
+      {
+        async getCurrentReviewSnapshot(
+          owner,
+          project,
+          snapshotId,
+          includeArchive,
+        ) {
+          if (
+            owner === current.project.ownerId &&
+            project === current.project.id &&
+            snapshotId === current.snapshot.id
+          )
+            return {
+              ...current,
+              archive: includeArchive ? current.archive : null,
+            };
+        },
+      },
+      {
+        suppliedSources: true,
+        journal: {
+          async save(_actor, value) {
+            saved = structuredClone(value);
+          },
+          async list() {
+            return [];
+          },
+          async read() {
+            return structuredClone(saved);
+          },
+        },
+      },
+    );
+    const unexpected = async () => {
+      throw Error('Unexpected project operation');
+    };
+    const repository: CitationProjectRepository = {
+      importFile: unexpected,
+      list: unexpected,
+      rename: unexpected,
+      delete: unexpected,
+      getImport: unexpected,
+      getSnapshot: unexpected,
+      async get() {
+        return {
+          project: current.project,
+          snapshots: [snapshotMetadataSchema.strip().parse(current.snapshot)],
+        };
+      },
+    };
+    const app = Fastify();
+    const signal = AbortSignal.timeout(10000);
+    registerOwnedReviewRoutes(app, {
+      service: createCitationProjectService(repository),
+      reviews,
+      context: () => ({ actor: reviewOwner, signal }),
+      async reauthorize() {
+        duringFinalAuth?.();
+        return reviewOwner;
+      },
+    });
+    try {
+      const opened = await reviews.open(
+        reviewOwner,
+        {
+          projectId: original.project.id,
+          snapshotId: original.snapshot.id,
+          selection: { file: 'section.tex', startLine: 3, endLine: 5 },
+        },
+        signal,
+      );
+      const ref = { reviewId: opened.reviewId, revision: opened.revision };
+      const context = await reviews.citedContext(reviewOwner, ref, signal);
+      const windows = await reviews.sourceText(
+        reviewOwner,
+        {
+          ...ref,
+          request: { operation: 'search', query: 'token caching' },
+        },
+        signal,
+      );
+      if (!('hits' in windows)) throw Error('Expected source search');
+      const inspected = await reviews.inspectCited(
+        reviewOwner,
+        {
+          ...ref,
+          request: {
+            operation: 'inspect',
+            occurrenceId: context.occurrences[0]!.id,
+            claim: { text: cited },
+            selectionId: windows.hits[0]!.selectionId,
+          },
+        },
+        signal,
+      );
+      expect(inspected.ok).toBe(true);
+      const batch = (await reviews.nextBatch(reviewOwner, ref, signal)).batch!;
+      await reviews.recordAssessment(
+        reviewOwner,
+        {
+          ...ref,
+          assessment: {
+            revision: ref.revision,
+            batchId: batch.id,
+            attribution: { host: 'fixture', model: 'no-inference' },
+            paragraphs: batch.paragraphs.map((p) => ({
+              paragraphId: p.id,
+              findings:
+                p.text === gap
+                  ? [
+                      {
+                        claim: gap,
+                        kind: 'uncited-claim',
+                        reason: 'Declared synthetic feature.',
+                        ambiguous: false,
+                      },
+                    ]
+                  : [],
+            })),
+          },
+        },
+        signal,
+      );
+      const before = await reviews.operatorView(reviewOwner, ref, signal);
+      const claimId = before.page.items[0]!.finding.gap.id;
+      const evidence = await reviews.inspectEvidence(
+        reviewOwner,
+        {
+          ...ref,
+          claimId,
+          input: { searchTerms: 'incremental updates' },
+        },
+        signal,
+      );
+      expect(evidence.candidates[0]).toMatchObject({
+        inspectedText: originalText,
+        identityBasis: 'supplied-snapshot-metadata',
+      });
+      await reviews.checkpoint(reviewOwner, ref, signal);
+      expect(saved?.citedReview?.records[0]?.evidence?.inspectedText).toBe(
+        originalText,
+      );
+      const base =
+        '/api/citation-projects/' + original.project.id + '/reviews/';
+      const request = () =>
+        operation === 'saved'
+          ? app.inject({ method: 'GET', url: base + 'saved/' + ref.reviewId })
+          : app.inject({
+              method: 'POST',
+              url: base + operation,
+              payload: {
+                ...ref,
+                ...(operation === 'evidence' ? { claimId } : {}),
+                ...(operation === 'warnings' ? { section: 'evidence' } : {}),
+              },
+            });
+      const available = await request();
+      expect(available.statusCode, available.body).toBe(200);
+      expect(available.body).toContain(
+        operation === 'view' ? gap : originalText,
+      );
+      if (operation === 'evidence')
+        expect(available.json().page.items[0].identityBasis).toBe(
+          'supplied-snapshot-metadata',
+        );
+
+      let finalAuthReached = false;
+      duringFinalAuth = () => {
+        finalAuthReached = true;
+        if (change === 'checkpoint') {
+          saved = { ...saved!, savedAt: '2026-12-03T10:10:00Z' };
+        } else {
+          current = {
+            ...changed,
+            project: {
+              ...original.project,
+              activeSnapshotId: changed.snapshot.id,
+            },
+            snapshot: {
+              ...changed.snapshot,
+              projectId: original.project.id,
+              documentId: original.snapshot.documentId,
+            },
+          };
+        }
+      };
+      const stale = await request();
+      expect(finalAuthReached).toBe(true);
+      expect(stale.statusCode, stale.body).toBe(409);
+      expect(stale.json()).toEqual({
+        status: 'error',
+        code: 'OWNED_REVIEW_STALE',
+      });
+      expect(stale.headers['content-disposition']).toBeUndefined();
+      expect(stale.body).not.toContain(originalText);
+    } finally {
+      await app.close();
+      reviews.close();
+    }
+  },
+);

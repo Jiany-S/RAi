@@ -378,5 +378,10 @@ draft before sending. The archive includes only changed source copies from accep
 bounded UTF-8 entries and validation of relative paths, file/directory collisions, case and
 Unicode aliases, and Windows device names. The saved-source route matches the stored owner,
 review, draft revision and snapshot, verifies accepted previews with the shared citation formatter
-and confirms the same checkpoint and snapshot after browser reauthorization.
+and confirms the same checkpoint and snapshot after browser reauthorization. Active review JSON
+rechecks the bound run and current upload after final browser reauthorization. Saved report JSON
+rechecks the exact stored checkpoint and current upload at the same boundary. Replacing only the
+supplied paper text invalidates earlier responses even when the TeX revision is identical.
+Supplied metadata can establish consistency with the uploaded record. The evidence payload identifies
+that basis and the review page labels the match as lacking independent identity verification.
 Drafts, evidence and reports never grant model-side approval or write access to original files.

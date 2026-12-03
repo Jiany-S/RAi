@@ -54,6 +54,7 @@ export function createOwnedReviewBridge(
             ...result,
             candidates: result.candidates.map((candidate) => ({
               ...candidate,
+              identityBasis: 'supplied-snapshot-metadata' as const,
               limitations: [...candidate.limitations, ...access.limitations],
             })),
             limitations: [...result.limitations, ...access.limitations],

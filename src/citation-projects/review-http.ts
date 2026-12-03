@@ -52,7 +52,12 @@ export function registerOwnedReviewRoutes(
     return reply.type('text/html; charset=utf-8').send(reviewPageHtml);
   });
   app.register(async (scope) => {
+    const currentSourceChecks = new WeakMap<
+      FastifyRequest,
+      () => Promise<void>
+    >();
     scope.setErrorHandler((error, _request, reply) => {
+      reply.removeHeader('content-disposition');
       if (error instanceof ApplicationError)
         return reply
           .code(errorStatus[error.code])
@@ -77,17 +82,8 @@ export function registerOwnedReviewRoutes(
       const before = options.context(request).actor;
       if ((await options.reauthorize(request)).subject !== before.subject)
         throw new ApplicationError('UNAUTHORIZED');
-      if (request.routeOptions.url?.endsWith('/cited')) {
-        const body = request.body as Record<string, unknown>;
-        await options.reviews.assertCurrent(
-          before,
-          {
-            reviewId: body.reviewId,
-            revision: body.revision,
-          },
-          options.context(request).signal,
-        );
-      }
+      // The final browser auth can await storage while an owned upload changes.
+      await currentSourceChecks.get(request)?.();
       return payload;
     });
     const base = '/api/citation-projects/:projectId/reviews';
@@ -109,7 +105,23 @@ export function registerOwnedReviewRoutes(
         reviewId: string;
       };
       await options.service.get(actor, projectId, signal);
-      return options.reviews.readSaved(actor, projectId, reviewId, signal);
+      const { report, checkpointHash } =
+        await options.reviews.readSavedForDelivery(
+          actor,
+          projectId,
+          reviewId,
+          signal,
+        );
+      currentSourceChecks.set(request, () =>
+        options.reviews.assertSavedCurrent(
+          actor,
+          projectId,
+          reviewId,
+          checkpointHash,
+          signal,
+        ),
+      );
+      return report;
     });
     scope.post(base + '/saved-source-download', async (request, reply) => {
       const { actor, signal } = options.context(request);
@@ -127,7 +139,7 @@ export function registerOwnedReviewRoutes(
       // Fastify skips preSerialization for buffers.
       if ((await options.reauthorize(request)).subject !== actor.subject)
         throw new ApplicationError('UNAUTHORIZED');
-      await options.reviews.assertSavedSourceDownload(
+      await options.reviews.assertSavedCurrent(
         actor,
         projectId,
         ref.data.reviewId,
@@ -159,6 +171,10 @@ export function registerOwnedReviewRoutes(
         });
         if (!ref.success) throw new OwnedReviewError('INVALID_INPUT');
         await options.reviews.assertProject(actor, ref.data, projectId, signal);
+        if (operation !== 'source-download')
+          currentSourceChecks.set(request, () =>
+            options.reviews.assertCurrent(actor, ref.data, signal),
+          );
         switch (operation) {
           case 'view':
             return options.reviews.operatorView(actor, request.body, signal);

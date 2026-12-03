@@ -110,7 +110,11 @@ export const reviewPageScript = String.raw`(() => {
       const f=item.finding;
       const section=node('div',undefined,'source');
       const record=evidence.record || {};
-      section.append(node('h3',record.title || 'Unverified source candidate'),node('p','Identity: '+evidence.identity+' · Inspected scope: '+evidence.scope+' · Model support proposal: '+evidence.support,'note'));
+      const suppliedIdentity=evidence.identityBasis==='supplied-snapshot-metadata' || evidence.limitations?.includes('metadata-trusted-host-supplied-not-independently-attested');
+      const identity=suppliedIdentity
+        ? (evidence.identity==='verified'?'Matched supplied metadata':evidence.identity+' within supplied metadata')+' (no independent verification)'
+        : evidence.identity;
+      section.append(node('h3',record.title || 'Unverified source candidate'),node('p','Identity: '+identity+' · Inspected scope: '+evidence.scope+' · Model support proposal: '+evidence.support,'note'));
       if(evidence.qualifications) section.append(node('p',evidence.qualifications));
       const details=node('details'); details.append(node('summary','Inspect source text and provenance'));
       const identifiers=[record.doi&&'DOI: '+record.doi,record.arxivId&&'arXiv: '+record.arxivId].filter(Boolean);

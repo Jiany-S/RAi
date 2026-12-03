@@ -51,6 +51,8 @@ export interface SourceEvidence {
   revision: string;
   claimId: string;
   identity: 'verified' | 'ambiguous' | 'unverified';
+  /** A match against an uploaded record establishes consistency with that record only. */
+  identityBasis?: 'supplied-snapshot-metadata';
   relevance: 'candidate' | 'not-relevant';
   record?: ResolvedRecord;
   original: Candidate;

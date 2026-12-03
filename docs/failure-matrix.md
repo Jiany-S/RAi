@@ -20,6 +20,10 @@
 | Browser session is revoked or draft is replaced during source download          | Block ZIP output. Byte-identical restored TeX cannot resurrect stale decisions.                           | `owned-review-journey.test.ts`                                    |
 | Run stops after the first saved assessment                                      | Keep selected-scope partial coverage in the journal, require a new active run after restart.              | `owned-review-journey.test.ts`, `owned-review-checkpoint.test.ts` |
 
+Replacing the owned source bundle during final browser authorization blocks active and saved JSON,
+including when the TeX revision stays the same. A changed checkpoint also blocks stale saved JSON
+from the same source revision. The supplied-source HTTP fixture covers both cases.
+
 A saved report with current source binding and valid acceptances can reproduce the accepted source
 ZIP after restart. A legacy report, a stale decision generation or a modified preview yields no
 ZIP. The PostgreSQL journey checks exact bytes, and the checkpoint unit test covers legacy reports.

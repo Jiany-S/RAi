@@ -22,7 +22,9 @@ test. The native ChatGPT pilot, genuine researcher feedback and semantic compari
 Warning-heavy checkpoint/download tests retain complete extraction scope after restart and mark
 legacy reports with missing scope explicitly. A restarted fixture downloads identical accepted
 source bytes from a current saved checkpoint and rejects stale or altered decisions and previews.
-These are report reliability checks.
+A supplied-source HTTP fixture confirms that source-only replacement during final authorization
+blocks active and saved review JSON. A DOM fixture checks the independent-verification caveat
+shown with uploaded metadata. These are reliability checks.
 The experimental branch now checkpoints its first assessed batch without another model action.
 Unit failure checks cover storage limits/outages, a stalled journal, late acknowledgment, changed
 draft and cancellation; the PostgreSQL restart check reads the exact partial guidance with no
