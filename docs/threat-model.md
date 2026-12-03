@@ -31,6 +31,13 @@ session and Accept checks still apply. Logs retain the mapped original media cla
 upload routes use their own parsers. Evidence pages recheck owner, current revision and exact
 claim binding before delivery.
 
+Open source evidence lives in the current page only. A late response must match the active snapshot,
+review, revision, generation, claim and evidence hash before its text can render. The page clears
+source text when these bindings or its authorization change and redraws decision controls from the
+latest report. An expired browser can resume a validated project or review GET through the encrypted
+one-use login transaction. External URLs and extra destination parameters are rejected. The known
+ChatGPT tracking field is removed before admission. The callback cannot replay a decision request.
+
 An unlinked title-search record cannot veto an exact DOI or pinned arXiv record merely because
 another publication has different metadata. It remains an explicitly unverified alternative,
 never an inferred work alias or inspected text for the requested source. Contradictory metadata

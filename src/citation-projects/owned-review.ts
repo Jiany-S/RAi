@@ -1096,11 +1096,17 @@ export class OwnedReviewSessions {
       });
       if (!report.findings.some((f) => f.gap.id === input.claimId))
         throw new ReviewTransportError('CLAIM_NOT_FOUND');
+      const evidence = report.evidence.filter(
+        (e) => e.claimId === input.claimId,
+      );
       return this.#paginate(
-        this.#summary(entry, report),
-        report.evidence
-          .filter((e) => e.claimId === input.claimId)
-          .map(evidenceView),
+        {
+          ...this.#summary(entry, report),
+          generation: report.generation,
+          claimId: input.claimId,
+          evidenceHash: descriptor(evidence).sha256,
+        },
+        evidence.map(evidenceView),
         input,
         'evidence',
         'rai-owned-review-report@3',

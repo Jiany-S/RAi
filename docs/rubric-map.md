@@ -223,6 +223,10 @@ The hosted discovery transport regression sends actual HTTP requests through Fas
 SDK. It checks octet-stream discovery, catalog parity, credential and origin guards, the size cap,
 and private-call refusal. A native client refresh still needs direct verification.
 
+The portal regressions exercise preserved evidence expansion during a real polling callback, current
+decision controls, stale response rejection and the expired-session login callback to an owned review
+link. Hosted browser verification of these UX changes is recorded separately.
+
 The same branch supports plain clause citation positions and canonical generic identifier fields.
 Regression tests preserve partial-support refusal and the frozen Fairmeta profile. The exact
 owned-fixture export compiled through LaTeX/BibTeX with three placements and two entries; this

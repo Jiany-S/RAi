@@ -46,6 +46,9 @@ warning records and scope limitations. Legacy `@1` reads explicitly disclose mis
 Browser findings carry an evidence count/hash. The authenticated POST `evidence` route pages one
 claim's sources independently. Evidence pages replace exact duplicated abstract/passage text with
 explicit references to `inspectedText`; internal evidence and saved exports retain the original.
+Evidence pages include the review generation, claim ID and evidence hash from the same report as
+their contents. The review page uses these fields, the review revision and the active snapshot to
+keep already inspected sources expanded during a background report update.
 MCP tool calls use the standard JSON transport. The hosted discovery exception is specified below.
 
 ### Researcher section development revision
@@ -111,6 +114,12 @@ origin or `https://chatgpt.com`. Query credentials and MCP session IDs are rejec
 requests run concurrently; authenticated actors are limited to 60 requests/minute. Public discovery
 includes OAuth protected-resource metadata, `/mcp-info`, and standard MCP initialization/tool listing.
 Production composition registers hosted MCP only for an HTTPS public origin.
+
+After session expiry, browser GET navigation to an owned project or review page may pass a validated
+relative destination through the existing login transaction. A review link can retain its exact
+`reviewId` and `revision`; the known ChatGPT tracking parameter is dropped. The callback redirects
+to that page after login, where normal ownership and revision checks still apply. API requests keep
+their authorization response without a login redirect.
 
 On `POST /mcp` only, `application/octet-stream` may carry a single UTF-8 JSON-RPC `initialize`,
 `tools/list`, `ping` or `notifications/initialized` message matching the installed MCP SDK schema.
