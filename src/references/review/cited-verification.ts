@@ -20,7 +20,11 @@ import {
   openDraft,
   prepareCitationParagraphs,
 } from '../audit/scan.js';
-import type { Draft, PreparedParagraph } from '../audit/scan.js';
+import type {
+  Draft,
+  ParagraphSelection,
+  PreparedParagraph,
+} from '../audit/scan.js';
 import { parse } from '../bibtex/index.js';
 import type { Citation } from '../latex/index.js';
 import { referenceFromBibtex } from '../match/index.js';
@@ -249,7 +253,7 @@ export function createCitedVerification(
     reviewId: string;
     resolution: EvidencePreparationDependencies['resolution'];
     selectedText?: readonly PermittedText[];
-    selection?: import('../audit/scan.js').ParagraphSelection;
+    selection?: ParagraphSelection;
   },
 ) {
   if (!allowedId.safeParse(options.reviewId).success)
