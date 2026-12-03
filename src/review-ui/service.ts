@@ -32,6 +32,7 @@ import {
   assessmentInput,
   decisionInput,
   draftInput,
+  hostedDraftInput,
   editInput,
   evidenceAssessmentInput,
   evidenceInput,
@@ -169,6 +170,8 @@ export class ReviewSessions {
       /** Trusted-host preparation and batch caps, validated by the domain. */
       maxParagraphs?: number;
       maxBatchParagraphs?: number;
+      /** Trusted owned-ZIP composition only; standalone profiles retain forty files. */
+      hostedSourceFiles?: boolean;
     } = {},
   ) {
     this.#now = options.now ?? Date.now;
@@ -217,7 +220,12 @@ export class ReviewSessions {
     return evidence;
   }
   open(raw: unknown, selection?: ParagraphSelection) {
-    const draft = draftValue(parseInput(draftInput, raw));
+    const draft = draftValue(
+      parseInput(
+        this.options.hostedSourceFiles ? hostedDraftInput : draftInput,
+        raw,
+      ),
+    );
     this.#prune();
     if (this.#sessions.size >= 8)
       throw new ReviewTransportError('SESSION_LIMIT');
@@ -564,7 +572,12 @@ export class ReviewSessions {
   }
   /** Intentional user edit invalidates all evidence/previews and their decisions. */
   edit(raw: unknown) {
-    const input = parseInput(editInput, raw),
+    const input = parseInput(
+        this.options.hostedSourceFiles
+          ? editInput.extend({ draft: hostedDraftInput })
+          : editInput,
+        raw,
+      ),
       session = this.#session(input);
     if (input.generation !== session.generationId)
       throw new ReviewTransportError('STALE_PROPOSAL');

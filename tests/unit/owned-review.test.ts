@@ -210,7 +210,7 @@ it('keeps warning-heavy summaries bounded and pages every complete warning throu
       count: h.initial.snapshot.limitations.length,
       sha256: hash(h.initial.snapshot.limitations),
     });
-    expect(opened.reviewRepresentation.id).toBe('original-source-zip@1');
+    expect(opened.reviewRepresentation.id).toBe('reachable-source-zip@2');
     expect(opened.limitations).toHaveLength(3);
     expect(JSON.stringify(opened)).not.toContain(core.limitations[0]);
     expect(Buffer.byteLength(JSON.stringify(opened))).toBeLessThan(12_000);
@@ -353,7 +353,14 @@ it('reviews original exact UTF-8 sources/root, preserving BOM/CRLF and source be
       sessionId: opened.reviewId,
       revision: opened.revision,
     }),
-  ).toEqual({ sources, root: 'main.tex' });
+  ).toEqual({
+    sources: {
+      'main.tex': sources['main.tex'],
+      'references.bib': sources['references.bib'],
+    },
+    root: 'main.tex',
+  });
+  expect(opened.source.sourceFiles).toBe(2);
   expect(opened).toMatchObject({
     persistence: 'process-local',
     source: { root: 'main.tex', intakeState: 'partial' },

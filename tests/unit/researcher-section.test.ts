@@ -126,7 +126,7 @@ describe('accepted source ZIP', () => {
     expect(() =>
       sourceProposalZip(
         Object.fromEntries(
-          Array.from({ length: 41 }, (_, index) => [index + '.tex', 'TeX']),
+          Array.from({ length: 65 }, (_, index) => [index + '.tex', 'TeX']),
         ),
       ),
     ).toThrow('REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE');

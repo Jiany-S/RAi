@@ -18,28 +18,33 @@ const sourcePath = z
       !/[\x00-\x1f]/.test(path),
   );
 
+/** The authenticated host may prepare a larger, reachable-only source map. */
+export const HOSTED_MAX_SOURCE_FILES = 64;
 /** Source names are virtual paths. This adapter never reads a supplied path or URL. */
-export const draftInput = z
-  .strictObject({
-    sources: z
-      .record(sourcePath, z.string().max(1_000_000))
-      .refine((sources) => {
-        const entries = Object.entries(sources);
-        return (
-          entries.length > 0 &&
-          entries.length <= 40 &&
-          entries.reduce(
-            (bytes, [path, text]) => bytes + Buffer.byteLength(path + text),
-            0,
-          ) <= 1_000_000
-        );
-      }),
-    root: sourcePath.optional(),
-  })
-  .refine(
-    (draft) =>
-      draft.root === undefined || Object.hasOwn(draft.sources, draft.root),
-  );
+const sourceDraftInput = (maxFiles: number) =>
+  z
+    .strictObject({
+      sources: z
+        .record(sourcePath, z.string().max(1_000_000))
+        .refine((sources) => {
+          const entries = Object.entries(sources);
+          return (
+            entries.length > 0 &&
+            entries.length <= maxFiles &&
+            entries.reduce(
+              (bytes, [path, text]) => bytes + Buffer.byteLength(path + text),
+              0,
+            ) <= 1_000_000
+          );
+        }),
+      root: sourcePath.optional(),
+    })
+    .refine(
+      (draft) =>
+        draft.root === undefined || Object.hasOwn(draft.sources, draft.root),
+    );
+export const draftInput = sourceDraftInput(40);
+export const hostedDraftInput = sourceDraftInput(HOSTED_MAX_SOURCE_FILES);
 
 export const sessionInput = z.strictObject({
   sessionId: reviewId,

@@ -72,6 +72,27 @@ unresolved proposals never become accepted changes.
 
 ## Checks and limits
 
+The server permits up to five minutes to receive a request body, matching the portal's bounded
+upload/confirmation window. Headers retain a 30-second deadline. Existing route body-byte caps,
+rate limits, stored-byte quotas and post-upload extraction/authorization deadlines still apply.
+This removes a separate 30-second receive cap; it does not establish the cause of a user's earlier
+client-side `UPLOAD_TIMEOUT` or guarantee a specific network throughput.
+
+Owned generic citation templates use the configured command only when literal reachable citation
+use or a top-level root-preamble package declaration makes it available. Otherwise they use standard
+`\cite` and report the chosen template before preview/acceptance. Explicit venue templates remain
+explicit. Saved compatible previews retain their exact bytes; an older incompatible generic
+acceptance is refused, with a fresh review required instead of silently rewriting its approved edit.
+
+Ordinary Overleaf exports may include historical, unlinked source fragments. The source-ZIP v2
+preparer resolves one literal manuscript root before bounding the complete reachable TeX/BibTeX
+map to 64 files and 1 MB including paths. It preserves original file bytes and the uploaded archive;
+unlinked counts and unavailable scope remain visible. Multiple roots require an unambiguous export,
+and a projection cannot silently resolve an ambiguous include. The intake text excerpt may truncate
+at its existing limit while review re-reads the exact full reachable source map. Earlier immutable
+receipts keep their original representation and saved approvals. A stored blocked import can be
+retried using the original ZIP and the visible **Create a new project** destination.
+
 Unit tests in `supporting-papers.test.ts` cover physical-page receipts, empty/encrypted/partial
 outcomes, identity validation and repeated-heading CRLF selection. Its integration test uses real
 PostgreSQL, extraction, source bridge and journal for exact original ZIP bytes, ownership, source-only

@@ -17,7 +17,10 @@ export const projectPageScript = String.raw`(() => {
   const stateLabels = {received:'Queued',processing:'Reading file',ready:'Text ready',partial:'Text ready with limits',blocked:'Needs input',failed:'Could not read'};
   function stateLabel(state) { return stateLabels[state] || 'Unknown status'; }
   const limitLabels = {PDF_TEXT_ONLY:'PDF text only; figures, equations, and layout may be incomplete.',SOURCE_LITERAL_ONLY:'Literal source text only; macros and included files are not compiled.'};
-  function limitLabel(code) { return limitLabels[code] || 'Extraction limit: ' + code; }
+  function limitLabel(code) {
+    if (/^SOURCE_UNLINKED_FILES:\d+$/.test(code)) return code.split(':')[1] + ' unlinked TeX/BibTeX files are preserved in the uploaded ZIP and excluded from this manuscript review.';
+    return limitLabels[code] || 'Extraction limit: ' + code;
+  }
   const path = location.pathname.split('/');
   const currentId = path.length === 3 && path[1] === 'projects' ? path[2] : undefined;
   function say(text) { el('message').textContent = text; }
@@ -59,6 +62,9 @@ export const projectPageScript = String.raw`(() => {
     for (const snapshot of detail.snapshots) {
       const item = element('li', snapshot.filename + ' — ' + stateLabel(snapshot.state) + (snapshot.id === detail.project.activeSnapshotId ? ' · current draft' : '') + (snapshot.limitations.length ? ' · ' + snapshot.limitations.map(limitLabel).join(' ') : ''));
       el('snapshots').append(item);
+      if (snapshot.state === 'blocked' && snapshot.mediaType === 'application/zip' && snapshot.limitations.some(code => code.startsWith('SOURCE_SELECTION_LIMIT:'))) {
+        item.append(element('p', 'This stored import reached the source limits in effect when it was prepared. To try the current source preparation, select the original ZIP again, choose Create a new project, and import. This project and its original versions are kept.'));
+      }
       if ((snapshot.state === 'received' || snapshot.state === 'processing') && !retired.has(snapshot.importId)) pending.set(snapshot.importId, snapshot.projectId);
     }
     renderProjects();

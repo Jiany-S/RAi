@@ -247,3 +247,8 @@ and evaluation engineering. They do not establish native GPT superiority,
 whole-paper scientific completeness, researcher approval or an instructor grade.
 
 The [supporting-PDF self-service slice](citation-review-supporting-pdfs.md) adds ordinary owned PDF intake, inspectable page text, supplied identity, heading/paragraph selection and persistent source-revision fencing while preserving manuscript bytes. Unit and PostgreSQL checks establish these mechanics; independent visible-UI and deployment receipts are separate. No human semantic acceptance, native connection success or scientific quality improvement is inferred from these checks.
+
+The ordinary-source preparation follow-up covers a bounded reachable manuscript with archived
+fragments, strict include ambiguity, exact BOM/CRLF preservation, unchanged private input hashes,
+and legacy representation recovery. Engineering tests and compilation of actual fixture overlays
+remain separate from human semantic acceptance or measured citation quality.

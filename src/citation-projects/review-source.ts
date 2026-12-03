@@ -1,18 +1,19 @@
 import { createHash } from 'node:crypto';
 import { readManualProjectZip } from '../connectors/overleaf-git/zip.js';
-import { locate } from '../references/latex/index.js';
 import type { Draft } from '../references/audit/scan.js';
-import { draftInput } from '../review-ui/contracts.js';
 import type { CurrentReviewSnapshot } from './repository.js';
 import { OwnedReviewError } from './review-contracts.js';
 import { createSnapshotSourceAccess } from '../review-ui/source-snapshot.js';
 import type { SourceSnapshot } from '../review-ui/source-snapshot.js';
 import { paperBundle } from './supporting-papers.js';
+import { prepareSourceFiles } from './source-preparation.js';
+import type { SourceRepresentation } from './source-preparation.js';
 
 export interface OwnedSourceDraft {
   draft: Draft;
   sourceAccess?: ReturnType<typeof createSnapshotSourceAccess>;
   scope: {
+    representation?: SourceRepresentation;
     root: string;
     fileCount: number;
     sourceBytes: number;
@@ -48,36 +49,22 @@ export async function readOwnedSourceDraft(
       signal.aborted ? 'CANCELLED' : 'SOURCE_REVIEW_UNAVAILABLE',
     );
   }
-  const selected = archive.files.filter((file) =>
-    /\.(tex|bib)$/i.test(file.path),
-  );
-  if (
-    !selected.length ||
-    selected.length > 40 ||
-    selected.reduce((total, file) => total + file.bytes.byteLength, 0) > 1000000
+  // Older saved approvals must retain their original all-file draft/revision exactly.
+  const representation = snapshot.extractorVersion?.startsWith(
+    'citation-source-zip@2/',
   )
+    ? 'reachable-source-zip@2'
+    : 'original-source-zip@1';
+  let prepared;
+  try {
+    prepared = prepareSourceFiles(archive.files, representation);
+  } catch {
     throw new OwnedReviewError('SOURCE_REVIEW_UNAVAILABLE');
-  const sources: Record<string, string> = {};
-  for (const file of selected) {
-    // Retain UTF-8 BOMs and CRLF exactly; no replacement decoding or normalization.
-    const text = new TextDecoder('utf-8', {
-      fatal: true,
-      ignoreBOM: true,
-    }).decode(file.bytes);
-    if (!Buffer.from(text, 'utf8').equals(Buffer.from(file.bytes)))
-      throw new OwnedReviewError('SOURCE_REVIEW_UNAVAILABLE');
-    sources[file.path] = text;
   }
-  const found = locate(sources);
-  if (!found.ok) throw new OwnedReviewError('SOURCE_REVIEW_UNAVAILABLE');
-  if (found.project.root !== snapshot.extraction.rootPath)
+  const { draft, project } = prepared;
+  const sources = draft.sources;
+  if (project.root !== snapshot.extraction.rootPath)
     throw new OwnedReviewError('SOURCE_ROOT_MISMATCH');
-  const parsed = draftInput.safeParse({ sources, root: found.project.root });
-  if (!parsed.success) throw new OwnedReviewError('SOURCE_REVIEW_UNAVAILABLE');
-  const draft: Draft = {
-    sources: parsed.data.sources,
-    root: found.project.root,
-  };
   const bundle = archive.files.find((file) => file.path === 'rai-sources.txt');
   let sourceAccess: OwnedSourceDraft['sourceAccess'];
   if (options.suppliedSources && (bundle || access.supportingPapers?.length)) {
@@ -121,25 +108,32 @@ export async function readOwnedSourceDraft(
     draft,
     ...(sourceAccess ? { sourceAccess } : {}),
     scope: {
-      root: found.project.root,
-      fileCount: selected.length,
-      sourceBytes: selected.reduce(
-        (total, file) => total + file.bytes.byteLength,
-        0,
-      ),
+      representation,
+      root: project.root,
+      fileCount: Object.keys(sources).length,
+      sourceBytes: prepared.sourceBytes,
       sourceHash: createHash('sha256')
         .update(
           JSON.stringify([
-            found.project.root,
+            project.root,
             Object.entries(sources).sort(([a], [b]) =>
               a < b ? -1 : a > b ? 1 : 0,
             ),
           ]),
         )
         .digest('hex'),
-      inspectedFiles: [...found.project.files, ...found.project.bibliographies],
+      inspectedFiles: [...project.files, ...project.bibliographies],
       limitations: [
-        ...new Set(found.project.warnings.map((warning) => warning.code)),
+        ...new Set(project.warnings.map((warning) => warning.code)),
+        ...(prepared.excludedFiles
+          ? [
+              'Review includes only the ' +
+                Object.keys(sources).length +
+                ' files reachable from the manuscript root. ' +
+                prepared.excludedFiles +
+                ' unlinked TeX/BibTeX files remain unchanged in the original ZIP and were not reviewed.',
+            ]
+          : []),
         ...(sourceAccess ? sourceAccess.limitations : []),
         ...(bundle && !options.suppliedSources
           ? ['supplied-source-bundle-disabled']

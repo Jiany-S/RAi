@@ -262,6 +262,36 @@ async function harness(
   };
 }
 
+it('explains preserved unlinked files and normal recovery from an older blocked ZIP receipt', async () => {
+  const snapshots = [
+    {
+      id: randomUUID(),
+      importId: randomUUID(),
+      projectId: project.id,
+      filename: 'source.zip',
+      mediaType: 'application/zip',
+      state: 'blocked',
+      limitations: [
+        'SOURCE_SELECTION_LIMIT:choose at most 40 files',
+        'SOURCE_UNLINKED_FILES:168',
+      ],
+    },
+  ];
+  const h = await harness(snapshots, snapshots[0]!.id);
+  const texts = h
+    .el('snapshots')
+    .children.flatMap((item) => [
+      item.textContent,
+      ...item.children.map((child) => child.textContent),
+    ])
+    .join(' ');
+  expect(texts).toContain('168 unlinked TeX/BibTeX files are preserved');
+  expect(texts).toContain(
+    'select the original ZIP again, choose Create a new project',
+  );
+  expect(texts).toContain('original versions are kept');
+});
+
 it('keeps automatic target resolution, a lost-response retry key and the selected file through a target question', async () => {
   const h = await harness();
   h.select();
