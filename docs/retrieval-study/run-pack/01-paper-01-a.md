@@ -1,6 +1,6 @@
 # Development · Arm A
 
-**December 3 development run.** Use only if every gate clears by 11:00 UTC. [Schedule and gates](README.md)
+**December 3 development run.** The revised 13:00 UTC cutoff is pending team confirmation. Use only if it is confirmed and every gate clears. [Schedule and gates](README.md)
 
 Slot 01 in the full schedule. Reviewer folder `paper-01`. Use the exact attempt ID in the selected freeze.
 

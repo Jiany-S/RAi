@@ -1,6 +1,6 @@
 # Citation-review attempt sheets
 
-**December 3 development run.** Run development only, slots 01–03 on one paper, if all gates clear by December 3 at 11:00 UTC (13:00 Beirut). Otherwise record the entire run as **NOT RUN** and retain the blockers. The nine-slot design remains visible.
+**December 3 development run.** Run development only, slots 01–03 on one paper, if all gates clear by December 3 at 13:00 UTC (15:00 Beirut). The revised cutoff is pending team confirmation. If confirmation or any gate is missing at 13:00 UTC, record the entire run as **NOT RUN** and retain the blockers. The nine-slot design remains visible.
 
 ## Full nine-attempt schedule
 
@@ -22,18 +22,18 @@ All times UTC. Add two hours for Beirut. Open a fresh Temporary chat for every a
 
 | UTC         | Slot        | Activity                                                                                           |
 | ----------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| By 11:00    | Gate review | Confirm receipts and verify the pre-run freeze. Record a go or no-go.                              |
-| 11:00–11:10 | Setup       | Open terminals and stage pinned artifacts for A.                                                   |
-| 11:10–12:10 | 01 A        | Fresh chat. Attach and verify the three pinned files together. Review and capture within the hour. |
-| 12:10–12:25 | Break       | File local records and verify the next attempt inputs.                                             |
-| 12:25–13:25 | 02 B        | Fresh chat. Bootstrap the generic relay and capture each in-budget reply.                          |
-| 13:25–13:40 | Break       | File local records and verify the next attempt inputs.                                             |
-| 13:40–14:40 | 03 C        | Fresh chat. Bootstrap the guided relay and capture each in-budget reply.                           |
-| 14:40–15:00 | Closeout    | Reconcile local receipts and attempted slots. Preserve diagnostics separately.                     |
+| By 13:00   | Gate review | Confirm receipts and verify the pre-run freeze. Record a go or no-go.                              |
+| 13:00–13:10 | Setup       | Open terminals and stage pinned artifacts for A.                                                   |
+| 13:10–14:10 | 01 A        | Fresh chat. Attach and verify the three pinned files together. Review and capture within the hour. |
+| 14:10–14:25 | Break       | File local records and verify the next attempt inputs.                                             |
+| 14:25–15:25 | 02 B        | Fresh chat. Bootstrap the generic relay and capture each in-budget reply.                          |
+| 15:25–15:40 | Break       | File local records and verify the next attempt inputs.                                             |
+| 15:40–16:40 | 03 C        | Fresh chat. Bootstrap the guided relay and capture each in-budget reply.                           |
+| 16:40–17:00 | Closeout    | Reconcile local receipts and attempted slots. Preserve diagnostics separately.                     |
 
 Maximum 20 files per message. Arm A requires three files. For B/C verify the agreed paste or attachment route for each exact frame. If time runs short after a go, cut optional debrief and retries first. Preserve slot order, record unstarted slots as **NOT RUN** and keep partial outcomes in their original slots. Never begin validation to fill time. Closing or reloading a window loses its attempt.
 
-## Gates due at 11:00 UTC
+## Gates due at 13:00 UTC
 
 | Gate                                                           | Owner                            | Required local evidence                                                                                    |
 | -------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------- |

@@ -21,7 +21,7 @@ export const limits = {
 export const developmentPlan = {
   familyId: 'paper-01',
   slots: [1, 2, 3],
-  gatesDueUtc: '2026-12-03T11:00:00Z',
+  gatesDueUtc: '2026-12-03T13:00:00Z',
   validation: 'NOT RUN',
 } as const;
 

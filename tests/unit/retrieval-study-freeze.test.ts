@@ -922,7 +922,7 @@ test('measured dual-copy freeze requires and pins a separate approval naming the
     );
     assert.equal(
       strictFreeze.developmentPlan?.gatesDueUtc,
-      '2026-12-03T11:00:00Z',
+      '2026-12-03T13:00:00Z',
     );
     assert.deepEqual(
       strictFreeze.evidence.find((entry) => entry.path === path),
