@@ -1,5 +1,9 @@
 # Application Failure Matrix
 
+Project deletion purges active and retired supporting-PDF rows, including extracted
+text, filenames and supplied identity. The real PostgreSQL supporting-paper regression
+checks physical row removal and rejects context access or a late add after deletion.
+
 ## Owned permitted source text
 
 | Failure                                                                        | Required behavior                                                                                                                     | Evidence                      |

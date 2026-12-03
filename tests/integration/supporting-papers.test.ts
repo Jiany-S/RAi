@@ -184,6 +184,37 @@ it('owns ordinary PDFs, preserves original ZIP bytes and retires active and save
       [actor.subject],
     );
     expect(raw.rows.every((r) => r.bytes === null)).toBe(true);
+
+    // Project deletion must purge both active and retired private PDF projections,
+    // identities and filenames, not only the original PDF bytea column.
+    context = await papers.context(actor, id, signal());
+    await papers.add(actor, id, input(), bytes, signal());
+    context = await papers.context(actor, id, signal());
+    const retained = await database.pool.query(
+      'select filename, identity, projection from citation_supporting_papers where owner_id=$1 and project_id=$2',
+      [actor.subject, id],
+    );
+    expect(retained.rows.length).toBeGreaterThan(1);
+    expect(JSON.stringify(retained.rows)).toContain('uses a cache');
+    await projects.delete(
+      actor,
+      {
+        projectId: id,
+        expectedVersion: context.expectedVersion,
+      },
+      signal(),
+    );
+    const afterDelete = await database.pool.query(
+      'select * from citation_supporting_papers where owner_id=$1 and project_id=$2',
+      [actor.subject, id],
+    );
+    expect(afterDelete.rows).toEqual([]);
+    await expect(papers.context(actor, id, signal())).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      papers.add(actor, id, input(), bytes, signal()),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   } finally {
     reviews.close();
     await processor.close();
