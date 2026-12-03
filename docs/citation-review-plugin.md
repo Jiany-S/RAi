@@ -85,6 +85,11 @@ The transport is stateless: each request gets a fresh MCP server over the shared
 sessions, with no server-initiated stream. Stop the server with Ctrl+C; drafts are
 not persisted.
 
+With `--live`, the shared server allows 250 Crossref/arXiv requests per process
+(the stdio default is 100). The budget is shared by every client and reset only by a
+restart. A finding typically costs three to four requests: one search queries both
+indexes, then one lead is verified.
+
 `--fixture` (alias `--demo`) loads a prepared sample draft based on a public
 paper, with seeded findings and citation previews. It makes no network or model
 calls. The panel-only entrypoint leaves stdout unused. Assets are embedded
