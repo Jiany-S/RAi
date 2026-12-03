@@ -1,6 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { createOwnedReviewBridge } from '../../src/citation-projects/review-composition.js';
+import { registerOwnedReviewTools } from '../../src/citation-projects/review-mcp.js';
+import type { ReviewCheckpoint } from '../../src/citation-projects/review-journal.js';
+import {
+  otherReviewOwner,
+  reviewOwner,
+  sourceReviewAccess,
+} from '../helpers/owned-review.js';
 import { createCitationReviewServer } from '../../src/mcp/tools/citation-review.js';
 import { registerCitedReviewTools } from '../../src/mcp/tools/cited-review.js';
 import { ReviewSessions } from '../../src/review-ui/service.js';
@@ -138,7 +147,7 @@ const span = (text: string, quote: string): Quote => {
   return { text: quote, start, end: start + quote.length };
 };
 
-async function fixture() {
+async function fixture(owned = false) {
   const access = createSnapshotSourceAccess({
     schemaVersion: 'rai-source-snapshot@1',
     documents,
@@ -150,8 +159,66 @@ async function fixture() {
     resolution: access.resolution,
     sources: () => authorized,
   });
-  const server = createCitationReviewServer(sessions);
-  registerCitedReviewTools(server, sourceSessions);
+  const ownedDraft = owned
+    ? await sourceReviewAccess({
+        ...draft.sources,
+        'rai-sources.txt': JSON.stringify({
+          schemaVersion: 'rai-source-snapshot@1',
+          documents,
+          records,
+        }),
+      })
+    : undefined;
+  let actor = reviewOwner;
+  let sourceGeneration = 0;
+  let checkpoint: ReviewCheckpoint | undefined;
+  const server = ownedDraft
+    ? new McpServer({ name: 'owned-cited-provenance-test', version: '1' })
+    : createCitationReviewServer(sessions);
+  if (ownedDraft) {
+    const reviews = createOwnedReviewBridge(
+      {
+        async getCurrentReviewSnapshot(
+          owner,
+          project,
+          snapshot,
+          includeArchive,
+        ) {
+          if (
+            owner !== ownedDraft.project.ownerId ||
+            project !== ownedDraft.project.id ||
+            snapshot !== ownedDraft.snapshot.id
+          )
+            return undefined;
+          return {
+            ...ownedDraft,
+            sourceGeneration,
+            archive: includeArchive ? ownedDraft.archive : null,
+          };
+        },
+      },
+      {
+        suppliedSources: true,
+        journal: {
+          async save(_actor, record) {
+            checkpoint = structuredClone(record);
+          },
+          async list() {
+            return [];
+          },
+          async read() {
+            return checkpoint;
+          },
+        },
+      },
+    );
+    registerOwnedReviewTools(server, {
+      reviews,
+      authorize: async () => actor,
+    });
+  } else {
+    registerCitedReviewTools(server, sourceSessions);
+  }
   const client = new Client({
     name: 'cited-report-provenance-test',
     version: '1',
@@ -165,7 +232,14 @@ async function fixture() {
   await server.connect(right);
   await client.connect(left);
   async function call<T>(name: string, args: Record<string, unknown>) {
-    const reply = await client.callTool({ name, arguments: args });
+    const { sessionId, ...fields } = args;
+    const reply = await client.callTool({
+      name: ownedDraft
+        ? name.replace('rai_review_', 'rai_project_review_')
+        : name,
+      arguments:
+        ownedDraft && sessionId ? { ...fields, reviewId: sessionId } : args,
+    });
     expect(reply.isError).not.toBe(true);
     const content = reply.structuredContent as { status: string; result: T };
     expect(content.status).toBe('ok');
@@ -175,12 +249,25 @@ async function fixture() {
     };
   }
   const opened = (
-    await call<{ sessionId: string; revision: string; generation: string }>(
+    await call<{
+      sessionId?: string;
+      reviewId?: string;
+      revision: string;
+      generation: string;
+    }>(
       'rai_review_open',
-      { draft },
+      ownedDraft
+        ? {
+            projectId: ownedDraft.project.id,
+            snapshotId: ownedDraft.snapshot.id,
+          }
+        : { draft },
     )
   ).result;
-  const ref = { sessionId: opened.sessionId, revision: opened.revision };
+  const ref = {
+    sessionId: opened.reviewId ?? opened.sessionId!,
+    revision: opened.revision,
+  };
   const context = (
     await call<{ occurrences: { id: string }[] }>(
       'rai_review_cited_context',
@@ -273,14 +360,72 @@ async function fixture() {
     secondHop,
     review,
     middle,
+    saved: () => checkpoint,
     revoke: () => {
+      sourceGeneration++;
       authorized = [];
+    },
+    changeOwner: () => {
+      actor = otherReviewOwner;
+    },
+    restoreOwner: () => {
+      actor = reviewOwner;
     },
     restore: () => {
       authorized = access.documents;
     },
   };
 }
+
+it('preserves original-source lineage on the hosted profile and fences old reports', async () => {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('UNEXPECTED_FETCH');
+  });
+  const f = await fixture(true);
+  const report = (await f.call<Report>('rai_review_cited_report', f.ref))
+    .result;
+  expect(report.coverage).toMatchObject({
+    attributionFollowUps: 2,
+    hostAssessedAttributionFollowUps: 2,
+  });
+  const lineage = {
+    parentEvidenceId: f.firstHop.evidence.id,
+    parentMarker: { marker: '[3]', offset: middleBody.indexOf('[3]') },
+    parentQuote: span(middleBody, middleQuote),
+    hop: 2,
+  };
+  expect(
+    report.records.find((row) => row.evidence.id === f.secondHop.evidence.id)
+      ?.followUp,
+  ).toEqual(lineage);
+  await f.call('rai_review_save', f.ref);
+  expect(f.saved()?.report.decisions).toEqual([]);
+  expect(
+    f
+      .saved()
+      ?.citedReview?.records.find(
+        (row) => row.evidence?.id === f.secondHop.evidence.id,
+      ),
+  ).toMatchObject({
+    followUp: lineage,
+    evidence: { inspectedText: originalQuote },
+  });
+  const read = () =>
+    f.client.callTool({
+      name: 'rai_project_review_cited_report',
+      arguments: { reviewId: f.ref.sessionId, revision: f.ref.revision },
+    });
+  f.changeOwner();
+  const denied = await read();
+  expect(denied.isError).toBe(true);
+  expect(JSON.stringify(denied)).not.toContain(originalQuote);
+  f.restoreOwner();
+  f.revoke();
+  const stale = await read();
+  expect(stale.isError).toBe(true);
+  expect(JSON.stringify(stale)).toContain('OWNED_REVIEW_STALE');
+  expect(JSON.stringify(stale)).not.toContain(originalQuote);
+});
 
 it('reconstructs shared bindings and exact two-hop provenance from bounded real SDK report pages', async () => {
   const fetcher = vi.fn(() => {
