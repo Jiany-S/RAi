@@ -35,7 +35,9 @@ Its loopback URL is printed to **stderr**; stdout contains only MCP messages.
 Launch the stdio entrypoint through your MCP client and use that process’s
 loopback URL. Add the draft in the panel, choose **Review with MCP**, and paste
 the copied request into that same client. The request identifies the uploaded
-revision without including draft text or operator credentials. After the
+revision without including draft text or operator credentials. It uses a local
+evidence search for a supplied snapshot and the discovery and verification
+steps for the opt-in public index. After the
 client records its assessments, choose **Refresh assessment** and inspect the
 findings in the panel. A standalone `demo:review` process has its own session
 store and shows the manual workflow.

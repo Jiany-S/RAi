@@ -1,6 +1,8 @@
 import { createContext, Script } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { panelScript } from '../../src/review-ui/view.js';
+import { createCorpusEvidencePort } from '../../src/review-ui/corpus-evidence.js';
+import { createSnapshotSourceAccess } from '../../src/review-ui/source-snapshot.js';
 import {
   createSyntheticDemoSessions,
   seedSyntheticDemo,
@@ -14,9 +16,9 @@ function requestBuilder() {
   expect(end).toBeGreaterThan(start);
   const context = createContext({ JSON });
   new Script(panelScript.slice(start, end)).runInContext(context);
-  return (report: unknown) =>
-    new Script('mcpReviewRequest(input)').runInContext(
-      Object.assign(context, { input: report }),
+  return (report: unknown, publicIndex = false) =>
+    new Script('mcpReviewRequest(input, publicIndex)').runInContext(
+      Object.assign(context, { input: report, publicIndex }),
     ) as string;
 }
 
@@ -27,15 +29,19 @@ describe('Review with MCP request', () => {
       const ref = await seedSyntheticDemo(sessions);
       const report = sessions.report(ref);
       const build = requestBuilder();
-      const request = build({
-        ...report,
-        capabilities: { ...report.capabilities, evidence: true },
-        template: { id: 'operator-latex-cite@1' },
-      });
+      const request = build(
+        {
+          ...report,
+          capabilities: { ...report.capabilities, evidence: true },
+          template: { id: 'operator-latex-cite@1' },
+        },
+        true,
+      );
       expect(request).toContain(JSON.stringify(ref));
       expect(request).toContain('"discoveryOnly":true');
       expect(request).toContain('"candidateId"');
-      expect(request).toContain('only the verified record');
+      expect(request).toContain('only a verified record');
+      expect(request).toContain('Ask me once before sending');
       expect(request).toContain('rai_review_record_evidence_assessment');
       expect(request).toContain('"abstractQuotes"');
       expect(request).toContain('templateId = "operator-latex-cite@1"');
@@ -48,6 +54,40 @@ describe('Review with MCP request', () => {
       expect(
         request.indexOf('rai_review_record_evidence_assessment'),
       ).toBeLessThan(request.indexOf('rai_review_preview_citation'));
+    } finally {
+      sessions.close();
+    }
+  });
+
+  it('generates a search payload that the local snapshot adapter accepts', async () => {
+    const sessions = createSyntheticDemoSessions();
+    try {
+      const ref = await seedSyntheticDemo(sessions);
+      const report = sessions.report(ref);
+      const request = requestBuilder()(report);
+      expect(request).toContain('configured local evidence');
+      expect(request).not.toMatch(
+        /discoveryOnly|candidateId|public index|sourceUsage/,
+      );
+      expect(request).toContain('rai_review_record_evidence_assessment');
+      expect(request).toContain('rai_review_preview_citation');
+      const search =
+        /rai_review_inspect_evidence with input (\{[^\n]+?\})/u.exec(request);
+      expect(search).not.toBeNull();
+      const adapter = createCorpusEvidencePort(
+        createSnapshotSourceAccess({
+          schemaVersion: 'rai-source-snapshot@1',
+          documents: [],
+          records: [],
+        }),
+      );
+      const response = await adapter.prepare(
+        sessions.draft(ref),
+        report.findings[0]!.gap,
+        JSON.parse(search![1]!),
+        new AbortController().signal,
+      );
+      expect(response.limitations).toContain('source-corpus-only');
     } finally {
       sessions.close();
     }
