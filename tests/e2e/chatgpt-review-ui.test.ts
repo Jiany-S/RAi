@@ -1,0 +1,117 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { expect, it } from 'vitest';
+import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
+import {
+  isPublicReviewResourceRequest,
+  reviewUiMimeType,
+  reviewUiResourceUri,
+} from '../../src/chatgpt-review/ui-resource.js';
+import { McpAuthorizationError } from '../../src/mcp/authorization-error.js';
+
+it('serves a document-free UI resource and a separately authenticated read-only intake render', async () => {
+  const actor = { subject: '00000000-0000-4000-8000-000000000001' };
+  let revoked = false;
+  const scopes: string[] = [];
+  const server = new McpServer({ name: 'rai-ui-contract', version: '1' });
+  registerChatReviewTools(server, {
+    origin: 'https://rai.example',
+    html: '<!doctype html><main id="root">RAi intake</main>',
+    authorize: async (scope) => {
+      scopes.push(scope);
+      if (revoked) throw new McpAuthorizationError(401, 'Bearer realm="RAi"');
+      return actor;
+    },
+  });
+  const client = new Client({ name: 'synthetic-ui-contract', version: '1' });
+  const [left, right] = InMemoryTransport.createLinkedPair();
+  await server.connect(right);
+  await client.connect(left);
+  try {
+    const resources = await client.listResources();
+    expect(resources.resources).toEqual([
+      expect.objectContaining({
+        uri: reviewUiResourceUri,
+        mimeType: reviewUiMimeType,
+      }),
+    ]);
+    const resource = await client.readResource({ uri: reviewUiResourceUri });
+    expect(resource.contents[0]).toMatchObject({
+      uri: reviewUiResourceUri,
+      mimeType: reviewUiMimeType,
+      text: '<!doctype html><main id="root">RAi intake</main>',
+      _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
+    });
+    expect(scopes).toEqual([]);
+    const tool = (await client.listTools()).tools.find(
+      (t) => t.name === 'rai_review_panel',
+    );
+    expect(tool).toMatchObject({
+      annotations: { readOnlyHint: true, destructiveHint: false },
+      _meta: { ui: { resourceUri: reviewUiResourceUri } },
+    });
+    const result = await client.callTool({
+      name: 'rai_review_panel',
+      arguments: {},
+    });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      status: 'ok',
+      view: 'intake',
+    });
+    expect(result.structuredContent).not.toHaveProperty('panel');
+    expect(result._meta).toMatchObject({
+      hostProbe: {
+        mode: 'intake',
+        downloadUrl: 'https://rai.example/chatgpt/download-check',
+      },
+    });
+    expect(result._meta).not.toHaveProperty('uiCapability');
+    expect(scopes).toEqual(['rai:read', 'rai:read']);
+    revoked = true;
+    const denied = await client.callTool({
+      name: 'rai_review_panel',
+      arguments: {},
+    });
+    expect(denied.isError).toBe(true);
+    expect(denied.structuredContent).toBeUndefined();
+    expect(denied._meta).toMatchObject({
+      'mcp/www_authenticate': ['Bearer realm="RAi"'],
+    });
+    const stillPublic = await client.readResource({ uri: reviewUiResourceUri });
+    expect(stillPublic.contents[0]).not.toHaveProperty('uiCapability');
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});
+
+it('allows only the exact static UI resource into anonymous discovery', () => {
+  const request = (method: string, params?: Record<string, unknown>) => ({
+    jsonrpc: '2.0',
+    id: 1,
+    method,
+    ...(params ? { params } : {}),
+  });
+  expect(isPublicReviewResourceRequest(request('resources/list'))).toBe(true);
+  expect(
+    isPublicReviewResourceRequest(
+      request('resources/read', { uri: reviewUiResourceUri }),
+    ),
+  ).toBe(true);
+  for (const uri of [
+    'ui://rai/private-draft.html',
+    reviewUiResourceUri + '?owner=other',
+    'file:///draft.pdf',
+  ])
+    expect(
+      isPublicReviewResourceRequest(request('resources/read', { uri })),
+    ).toBe(false);
+  expect(
+    isPublicReviewResourceRequest(
+      request('tools/call', { name: 'rai_review_panel' }),
+    ),
+  ).toBe(false);
+  expect(isPublicReviewResourceRequest(request('resources/read'))).toBe(false);
+});

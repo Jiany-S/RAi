@@ -62,6 +62,7 @@ const schema = z
         .max(10),
     ).default([]),
     RAI_REVIEW_PUBLIC_METADATA: z.enum(['true', 'false']).default('false'),
+    RAI_CHATGPT_UI: z.enum(['true', 'false']).default('false'),
     RAI_REVIEW_SUPPLIED_SOURCES: z.enum(['true', 'false']).default('false'),
     RAI_REVIEW_PUBLIC_REQUESTS: z.coerce
       .number()

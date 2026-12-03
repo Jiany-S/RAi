@@ -23,6 +23,7 @@ import type { SelectedFileFetcher } from './file-fetch.js';
 import { FileFetchError } from './file-fetch.js';
 import type { OwnedReviewSessions } from './owned-review.js';
 import { registerOwnedReviewTools } from './review-mcp.js';
+import { registerChatReviewTools } from '../chatgpt-review/mcp.js';
 import {
   ownedReviewInstructions,
   ownedSourceReviewInstructions,
@@ -41,6 +42,7 @@ export interface CitationProjectToolDependencies {
   reviews?: OwnedReviewSessions;
   origin?: string;
   onImport?: (actor: Actor, receipt: ImportReceipt) => void | Promise<void>;
+  chatgptUi?: boolean;
 }
 const profileSchema = z.strictObject({
   id: z.string().min(1).regex(/\S/),
@@ -268,6 +270,11 @@ export function registerCitationProjectTools(
       authorize: options.authorize,
       ...(options.origin ? { origin: options.origin } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
+    });
+  if (options.chatgptUi)
+    registerChatReviewTools(server, {
+      authorize: options.authorize,
+      ...(options.origin ? { origin: options.origin } : {}),
     });
 }
 

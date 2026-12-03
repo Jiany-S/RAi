@@ -158,6 +158,7 @@ async function main() {
       identity,
       service,
       reviews,
+      chatgptUi: config.RAI_CHATGPT_UI === 'true',
       ...(papers ? { papers } : {}),
       origin: config.RAI_PUBLIC_ORIGIN,
       trustProxyHops: config.RAI_TRUST_PROXY_HOPS as 0 | 1,

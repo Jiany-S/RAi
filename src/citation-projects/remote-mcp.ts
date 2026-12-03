@@ -18,6 +18,7 @@ import type { Actor } from '../domain/context.js';
 import type { McpAuthorization, McpScope } from '../mcp/oauth.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
 import { sanitizeLogFields } from '../observability/logger.js';
+import { isPublicReviewResourceRequest } from '../chatgpt-review/ui-resource.js';
 
 const mcpRequestErrors = new Map([
   [400, 'MCP_BAD_REQUEST'],
@@ -58,7 +59,8 @@ function decodeDiscoveryBody(bytes: unknown) {
     const body: unknown = JSON.parse(utf8.decode(bytes));
     if (
       (JSONRPCRequestSchema.safeParse(body).success &&
-        discoveryRequests.some((schema) => schema.safeParse(body).success)) ||
+        (discoveryRequests.some((schema) => schema.safeParse(body).success) ||
+          isPublicReviewResourceRequest(body))) ||
       (JSONRPCNotificationSchema.safeParse(body).success &&
         InitializedNotificationSchema.safeParse(body).success)
     )
@@ -89,13 +91,17 @@ const reads = new Set([
   'rai_project_import_status',
   'rai_project_review_report',
   'rai_project_review_export',
+  'rai_review_panel',
+  'rai_review_panel_read',
+  'rai_review_download',
 ]);
 const anonymous = (body: unknown) =>
   object(body) &&
   typeof body.method === 'string' &&
-  ['initialize', 'notifications/initialized', 'ping', 'tools/list'].includes(
+  (['initialize', 'notifications/initialized', 'ping', 'tools/list'].includes(
     body.method,
-  );
+  ) ||
+    isPublicReviewResourceRequest(body));
 const scopeFor = (body: unknown): McpScope =>
   object(body) &&
   body.method === 'tools/call' &&

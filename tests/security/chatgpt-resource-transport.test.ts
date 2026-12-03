@@ -1,0 +1,143 @@
+import { request as httpRequest } from 'node:http';
+import Fastify from 'fastify';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { expect, it } from 'vitest';
+import { registerCitationProjectMcp } from '../../src/citation-projects/remote-mcp.js';
+import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
+import { reviewUiResourceUri } from '../../src/chatgpt-review/ui-resource.js';
+import { mcpOAuthHarness } from '../helpers/mcp-oauth.js';
+
+it('serves exact static resource discovery on JSON/octet without opening private operations', async () => {
+  const oauth = await mcpOAuthHarness();
+  const app = Fastify({ logger: false });
+  registerCitationProjectMcp(app, {
+    origin: 'https://rai.example',
+    authorization: oauth.authorization,
+    createServer: (authorize) => {
+      const server = new McpServer({
+        name: 'rai-resource-boundary',
+        version: '1',
+      });
+      registerChatReviewTools(server, {
+        authorize,
+        html: '<main id="root">RAi intake</main>',
+      });
+      return server;
+    },
+  });
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const address = app.server.address();
+  if (!address || typeof address === 'string') throw Error('TEST_ADDRESS');
+  const port = address.port;
+  async function rpc(body: unknown, mediaType: string, token?: string) {
+    return new Promise<{ status: number; body: Record<string, unknown> }>(
+      (resolve, reject) => {
+        const request = httpRequest(
+          {
+            hostname: '127.0.0.1',
+            port,
+            path: '/mcp',
+            method: 'POST',
+            headers: {
+              host: 'rai.example',
+              origin: 'https://chatgpt.com',
+              'content-type': mediaType,
+              accept: 'application/json, text/event-stream',
+              'mcp-protocol-version': '2025-03-26',
+              ...(token ? { authorization: 'Bearer ' + token } : {}),
+            },
+          },
+          (response) => {
+            const chunks: Buffer[] = [];
+            response.on('data', (part: Buffer) => chunks.push(part));
+            response.on('end', () => {
+              try {
+                resolve({
+                  status: response.statusCode ?? 0,
+                  body: JSON.parse(
+                    Buffer.concat(chunks).toString('utf8'),
+                  ) as Record<string, unknown>,
+                });
+              } catch (error) {
+                reject(error);
+              }
+            });
+          },
+        );
+        request.once('error', reject);
+        request.end(JSON.stringify(body));
+      },
+    );
+  }
+  const body = (method: string, params?: Record<string, unknown>) => ({
+    jsonrpc: '2.0',
+    id: 1,
+    method,
+    ...(params ? { params } : {}),
+  });
+  try {
+    for (const mediaType of ['application/json', 'application/octet-stream']) {
+      const listed = await rpc(body('resources/list'), mediaType);
+      expect(listed.status).toBe(200);
+      expect(listed.body.result).toMatchObject({
+        resources: [{ uri: reviewUiResourceUri }],
+      });
+      const resource = await rpc(
+        body('resources/read', { uri: reviewUiResourceUri }),
+        mediaType,
+      );
+      expect(resource.status).toBe(200);
+      expect(resource.body.result).toMatchObject({
+        contents: [
+          {
+            mimeType: 'text/html;profile=mcp-app',
+            text: '<main id="root">RAi intake</main>',
+          },
+        ],
+      });
+    }
+    expect(
+      (
+        await rpc(
+          body('resources/read', { uri: 'ui://rai/private.html' }),
+          'application/json',
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await rpc(
+          body('resources/read', { uri: 'ui://rai/private.html' }),
+          'application/octet-stream',
+        )
+      ).status,
+    ).toBe(415);
+    expect(
+      (
+        await rpc(
+          body('tools/call', { name: 'rai_review_panel', arguments: {} }),
+          'application/octet-stream',
+        )
+      ).status,
+    ).toBe(415);
+    expect(
+      (
+        await rpc(
+          body('tools/call', { name: 'rai_review_panel', arguments: {} }),
+          'application/json',
+        )
+      ).status,
+    ).toBe(401);
+    const authorized = await rpc(
+      body('tools/call', { name: 'rai_review_panel', arguments: {} }),
+      'application/json',
+      await oauth.token(),
+    );
+    expect(authorized.status).toBe(200);
+    expect(authorized.body.result).toMatchObject({
+      structuredContent: { view: 'intake' },
+    });
+  } finally {
+    await app.close();
+  }
+});

@@ -37,6 +37,7 @@ export function createCitationProjectApp(options: {
   onImport?: (actor: Actor, receipt: ImportReceipt) => void | Promise<void>;
   reviews?: OwnedReviewSessions;
   papers?: SupportingPaperService;
+  chatgptUi?: boolean;
 }) {
   const { origin, identity, service, authorization, logger } = options;
   const app = Fastify<Server, IncomingMessage, ServerResponse>({
@@ -97,6 +98,21 @@ export function createCitationProjectApp(options: {
     reply.code(404).send({ status: 'error', code: 'NOT_FOUND' }),
   );
   app.get('/health', async () => getHealth());
+  if (options.chatgptUi)
+    app.get(
+      '/chatgpt/download-check',
+      { exposeHeadRoute: false },
+      async (_request, reply) =>
+        reply
+          .type('text/plain; charset=utf-8')
+          .header(
+            'content-disposition',
+            'attachment; filename="rai-chatgpt-connection.txt"',
+          )
+          .send(
+            'RAi ChatGPT connection check. No manuscript review was run.\n',
+          ),
+    );
   app.get('/ready', async (_request, reply) => {
     try {
       await options.readiness.check();
@@ -161,6 +177,7 @@ export function createCitationProjectApp(options: {
           ...(options.fileFetcher ? { fileFetcher: options.fileFetcher } : {}),
           ...(options.onImport ? { onImport: options.onImport } : {}),
           ...(options.reviews ? { reviews: options.reviews } : {}),
+          ...(options.chatgptUi ? { chatgptUi: true } : {}),
         }),
     });
   }
