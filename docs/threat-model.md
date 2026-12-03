@@ -1,5 +1,10 @@
 # Lightweight threat model
 
+Project deletion removes supporting-paper originals and private projection/identity
+rows, including withdrawn versions, within the existing owner/project transaction.
+The deleted project record blocks late publication without retaining extracted page
+text or filenames as tombstones. This does not establish backup/media erasure.
+
 The opt-in supplied-source profile treats `rai-sources.txt` as untrusted data in the authorized
 owned ZIP. It grants no tool-defined permission or approval. The full archive raw hash and current
 snapshot fence source-only changes even when the TeX/BibTeX revision is identical. The five

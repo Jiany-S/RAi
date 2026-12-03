@@ -53,6 +53,12 @@ fresh authority. ZIP and PDF admission share the owner storage budget. Extractio
 worker per owner and four globally per service process. HTTP reauthenticates before publishing
 extracted sources and before returning data, and checks the current source after final authentication.
 
+Deleting the project purges every active and retired supporting-paper row in the same
+transaction as manuscript content and checkpoint deletion. This removes extracted page
+text, supplied bibliography identity and filenames as well as original PDF bytes. The
+deleted project record continues to reject late uploads and retries; supporting-paper
+content is not needed as a deletion tombstone.
+
 Active entries, model operations, evidence, decisions, checkpoints, saved reads and active/saved
 ZIP delivery compare generation as well as current snapshot/hashes. Older checkpoints mean
 generation zero. Source mutation invalidates outputs even with an identical manuscript or restored

@@ -1,5 +1,8 @@
 # Rubric map
 
+The supporting-paper PostgreSQL regression checks deletion of both active and retired
+private PDF projections/identities and rejects a late upload after project deletion.
+
 The [researcher section slice](citation-review-researcher-section.md) demonstrates one bounded
 section in the authenticated fixture. Its real ZIP endpoint returns only accepted changed TeX
 and BibTeX copies. The trace covers an existential citation, a preserved original-work control,

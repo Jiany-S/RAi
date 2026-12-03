@@ -589,8 +589,9 @@ export function createPostgresCitationProjectRepository(
           .set({ data: null })
           .where(and(eq(assets.ownerId, owner), eq(assets.projectId, row.id)));
         await tx
-          .update(citationSupportingPapers)
-          .set({ data: null, removedAt: time })
+          // Projections and supplied identities also contain private source content.
+          // The deleted project itself is the tombstone blocking late publication.
+          .delete(citationSupportingPapers)
           .where(
             and(
               eq(citationSupportingPapers.ownerId, owner),
