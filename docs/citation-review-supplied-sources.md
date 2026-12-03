@@ -7,7 +7,9 @@ With `RAI_REVIEW_SUPPLIED_SOURCES=true`, the owned host exposes the twenty-tool
 under `rai_project_review_`. The default fifteen-tool catalog remains available with the flag
 off. The eight-tool evaluator and local thirteen-tool profile have their own contracts.
 
-Include a UTF-8 `rai-sources.txt` in the researcher-selected source ZIP. Its contents use the
+For normal researcher use, [add ordinary supporting PDFs in the portal](citation-review-supporting-pdfs.md).
+The server stores owned original PDFs and deterministic page receipts and builds the source snapshot.
+As an optional technical fallback, include a UTF-8 `rai-sources.txt` in the selected source ZIP. Its contents use the
 existing strict `rai-source-snapshot@1` JSON schema, with records and permitted document text
 units. Each document names an exact DOI or versioned arXiv work, source ID, access basis, text,
 and optional page or section. The existing snapshot and corpus validators enforce metadata,

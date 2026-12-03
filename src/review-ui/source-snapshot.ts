@@ -94,7 +94,7 @@ const recordSchema = z
     type: text(128),
     doi: text(2048).nullable(),
     arxivId: text(100).nullable(),
-    source: z.enum(indexNames),
+    source: z.enum([...indexNames, 'researcher-supplied']),
     sourceUrl: z
       .url({ protocol: /^https?$/ })
       .max(4096)
@@ -220,7 +220,10 @@ export function createSnapshotSourceAccess(raw: unknown) {
     throw new SourceSnapshotError('SOURCE_SNAPSHOT_CANDIDATE_LIMIT');
   const grouped = new Map<IndexName, typeof records>();
   for (const record of records) {
-    const source = record.source as IndexName;
+    // Resolver slots are local replay adapters; retain the actual supplied origin.
+    const source = (
+      record.source === 'researcher-supplied' ? 'crossref' : record.source
+    ) as IndexName;
     const group = grouped.get(source) ?? [];
     group.push(record);
     grouped.set(source, group);

@@ -12,6 +12,7 @@ import type {
   SnapshotMetadata,
   UploadMediaType,
 } from './contracts.js';
+import type { SupportingPaper } from './supporting-papers.js';
 
 /** Server-held bytes only. Never serialize this value into tools, logs or model results. */
 export interface PreparedImport {
@@ -116,6 +117,8 @@ export interface CitationProjectStore
 
 /** Private bridge capability. Raw archive bytes must never be a tool result. */
 export interface CurrentReviewSnapshot {
+  sourceGeneration?: number;
+  supportingPapers?: SupportingPaper[];
   project: CitationProject;
   snapshot: DocumentSnapshot;
   archive: Uint8Array | null;

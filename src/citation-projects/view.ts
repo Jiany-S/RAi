@@ -50,7 +50,7 @@ export const projectPageScript = String.raw`(() => {
   async function loadDetail(id) {
     detail = await api('/api/citation-projects/' + encodeURIComponent(id));
     el('detail').hidden = false; el('detail-heading').textContent = detail.project.title; el('rename-title').value = detail.project.title;
-    el('project-identity').textContent = 'Project ' + detail.project.id + ' · Document ' + detail.project.documentId;
+    el('project-identity').textContent = 'Manuscript version ' + detail.project.version;
     el('snapshots').replaceChildren();
     const reviewLink = element('a', 'Open citation review'); reviewLink.href = '/projects/' + encodeURIComponent(id) + '/review'; const reviewItem = element('li'); reviewItem.append(reviewLink); el('snapshots').append(reviewItem);
     for (const snapshot of detail.snapshots) {
@@ -86,7 +86,7 @@ export const projectPageScript = String.raw`(() => {
       const result = await upload({input,contentBase64:await readFile(file)});
       if (result.status === 'needs_target') { await loadProjects(); el('target').value = ''; say('Choose an existing project or Create a new project, then import again. No project was created.'); el('upload-status').textContent = 'Destination required: ' + result.reason; }
       else {
-        el('upload-status').textContent = 'Import ' + result.status + ' · ' + stateLabel(result.receipt.state) + ' · ' + result.receipt.id;
+        el('upload-status').textContent = 'Import ' + result.status + ' · ' + stateLabel(result.receipt.state) + ' · Draft stored';
         if ((result.receipt.state === 'received' || result.receipt.state === 'processing') && !retired.has(result.receipt.id)) pending.set(result.receipt.id,result.project.id);
         key = ''; intent = ''; el('file').value = ''; history.replaceState(null, '', '/projects/' + encodeURIComponent(result.project.id));
         try {
@@ -129,7 +129,7 @@ export const projectPageScript = String.raw`(() => {
         }
         if (receipt.state === 'received' || receipt.state === 'processing') pending.set(id,projectId);
         else { pending.delete(id); retired.add(id); }
-        el('upload-status').textContent = 'Import ' + receipt.id + ' · ' + stateLabel(receipt.state) + (receipt.errorCode ? ' · ' + receipt.errorCode : '');
+        el('upload-status').textContent = 'Import status · ' + stateLabel(receipt.state) + (receipt.errorCode ? ' · ' + receipt.errorCode : '');
         if (detail && detail.project.id === projectId) {
           try { await loadDetail(projectId); }
           catch(error) {
@@ -142,6 +142,6 @@ export const projectPageScript = String.raw`(() => {
   }
   const timer = setInterval(() => { void poll(); },2500);
   addEventListener('pagehide', () => { stopped = true; clearInterval(timer); });
-  async function start() { const session = await api('/auth/session'); csrf = session.csrfToken; const account = await api('/api/citation-account'); el('account').textContent = 'RAi account ' + account.id; await loadProjects(); if(currentId) { await loadDetail(currentId); el('target').value = currentId; } say('Choose a project or import a selected draft.'); }
+  async function start() { const session = await api('/auth/session'); csrf = session.csrfToken; const account = await api('/api/citation-account'); el('account').textContent = 'Signed in to RAi'; await loadProjects(); if(currentId) { await loadDetail(currentId); el('target').value = currentId; } say('Choose a project or import a selected draft.'); }
   void start().catch(failure);
 })();`;

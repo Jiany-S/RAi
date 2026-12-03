@@ -1,10 +1,15 @@
+import {
+  paperSectionHtml,
+  sectionPickerHtml,
+} from './supporting-papers-view.js';
 /** No private value is interpolated into HTML. All review text is rendered through textContent. */
 export const reviewPageHtml = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Citation review · RAi</title><link rel="stylesheet" href="/assets/citation-review.css"><script defer src="/assets/citation-review.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Citation review · RAi</title><link rel="stylesheet" href="/assets/citation-review.css"><script defer src="/assets/citation-review.js"></script><script defer src="/assets/citation-papers.js"></script></head>
 <body><header><a href="/projects">RAi <span>Citation review</span></a><a href="/projects">Your projects</a></header>
 <main><p class="eyebrow">YOUR MANUSCRIPT</p><h1 id="title">Citation review</h1><p id="draft">Loading your project…</p>
-<fieldset id="selection" hidden><legend>Review a section</legend><p class="note">Use your original TeX file path and inclusive line numbers. Include whole paragraphs and use up to 200 lines. Leave all three fields blank for the parsed project.</p><div class="actions"><label>TeX path <input id="selection-file" maxlength="240" placeholder="sections/method.tex"></label><label>First line <input id="selection-start" type="number" min="1" step="1"></label><label>Last line <input id="selection-end" type="number" min="1" step="1"></label></div></fieldset>
-<div class="actions"><button id="copy-review" type="button">Copy ChatGPT review prompt</button><button id="copy-baseline" type="button">Copy comparison prompt</button><button id="refresh" type="button">Refresh results</button></div>
+${paperSectionHtml}
+<fieldset id="selection" hidden><legend>Review a section</legend>${sectionPickerHtml}</fieldset>
+<div class="actions"><button id="copy-review" type="button">Copy ChatGPT review request</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a><button id="copy-baseline" type="button">Copy comparison prompt</button><button id="refresh" type="button">Refresh results</button></div><p class="note">In ChatGPT, enable your connected RAi app and paste the request in a new chat. Use the same sign-in account as this portal. If RAi asks you to reconnect, reconnect in ChatGPT, then retry this request. A working portal sign-in does not establish the ChatGPT connection.</p>
 <p id="status" role="status" aria-live="polite">Loading review…</p>
 <section aria-labelledby="progress-heading"><div class="section-top"><h2 id="progress-heading">Review progress</h2><label>Review run <select id="runs"><option value="">No active run</option></select></label></div><progress id="progress" value="0" max="1"></progress><p id="coverage">Start a review in ChatGPT to see findings here.</p><p class="note">Paragraphs assessed, evidence support and resolved findings are separate. A complete sweep does not certify correct citations or complete literature coverage.</p><div class="actions"><button id="save" type="button" disabled>Save review</button><button id="download" type="button" disabled>Download guidance JSON</button><button id="source-download" type="button" disabled>Download accepted source changes</button></div><p class="note">The ZIP contains only changed TeX and BibTeX copies. Inspect the files and apply them to a copy of this draft.</p></section>
 <details><summary>Review scope and extraction limits</summary><p id="scope"></p><ul id="limits"></ul><button id="warnings" type="button" disabled>Read extraction warnings</button></details>
@@ -28,7 +33,7 @@ export const reviewPageScript = String.raw`(() => {
   const preferred = query.get('reviewId'), preferredRevision = query.get('revision');
   const node = (tag, text, cls) => { const n = document.createElement(tag); if(text !== undefined) n.textContent = text; if(cls) n.className = cls; return n; };
   const say = text => { el('status').textContent = text; };
-  const errors = {OWNED_REVIEW_STALE:'The draft changed. Start a fresh review of the current version.', OWNED_REVIEW_NOT_FOUND:'This active review expired or the server restarted. Open a saved report or start a fresh review.', OWNED_REVIEW_BUSY:'The review is updating. Refresh shortly.', REVIEW_PAGE_TOO_SMALL:'This finding is too large to display as one evidence group. The review remains unresolved.', REVIEW_NO_ACCEPTED_EDITS:'Accept a correction to download changed source copies.', REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE:'These source copies could not be packaged. Review the recorded edits in the guidance JSON.', REVIEW_STORAGE_LIMIT:'Saved-review storage is full or this report exceeds the limit. Download the current guidance before leaving.', REVIEW_STORAGE_UNAVAILABLE:'The review could not be saved. Try Save review again or download the current guidance.', UNAUTHORIZED:'Your session expired. Reload this page to sign in again.'};
+  const errors = {OWNED_REVIEW_STALE:'The manuscript or supporting papers changed. Start a fresh review of the current version.', OWNED_REVIEW_NOT_FOUND:'This active review expired or the server restarted. Open a saved report or start a fresh review.', OWNED_REVIEW_BUSY:'The review is updating. Refresh shortly.', REVIEW_PAGE_TOO_SMALL:'This finding is too large to display as one evidence group. The review remains unresolved.', REVIEW_NO_ACCEPTED_EDITS:'Accept a correction to download changed source copies.', REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE:'These source copies could not be packaged. Review the recorded edits in the guidance JSON.', REVIEW_STORAGE_LIMIT:'Saved-review storage is full or this report exceeds the limit. Download the current guidance before leaving.', REVIEW_STORAGE_UNAVAILABLE:'The review could not be saved. Try Save review again or download the current guidance.', UNAUTHORIZED:'Your session expired. Reload this page to sign in again.'};
   const invalidated = new Set(['UNAUTHORIZED','OWNED_REVIEW_STALE','OWNED_REVIEW_NOT_FOUND','NOT_FOUND']);
   const evidenceChanged = 'Source evidence changed. Refresh results to inspect the current sources.';
   const updating = 'Review findings update here while ChatGPT works.';
@@ -82,7 +87,7 @@ export const reviewPageScript = String.raw`(() => {
         scope=' The selected scope is '+selection+'. Review and propose changes within that range only. Use surrounding text for context and report outside-scope coverage separately.';
       }
     }
-    return useRai ? 'Use RAi to review my project ' + projectId + ' (active snapshot ' + manifest.project.activeSnapshotId + '). ' + objective + scope + (selection ? ' Pass this exact selection to rai_project_review_open.' : '') + ' Assess every issued paragraph explicitly, inspect evidence before proposing additions, preview supported corrections and return the authenticated review link. Researcher decisions stay in the RAi page.' : objective + scope + ' Use the identical original manuscript and permitted sources uploaded to this chat. State which text and sources you could actually inspect. For fully supported proposals, give the exact TeX edits and matching BibTeX entries.';
+    return useRai ? 'Use RAi to review my project ' + projectId + ' (active snapshot ' + manifest.project.activeSnapshotId + '). ' + objective + scope + (selection ? ' Pass this exact selection to rai_project_review_open.' : '') + ' Pass sourceGeneration '+(manifest.sourceGeneration??0)+' to rai_project_review_open. Assess every issued paragraph explicitly, inspect evidence before proposing additions, preview supported corrections and return the authenticated review link. Researcher decisions stay in the RAi page.' : objective + scope + ' Use the identical original manuscript and permitted sources uploaded to this chat. State which text and sources you could actually inspect. For fully supported proposals, give the exact TeX edits and matching BibTeX entries.';
   }
   function renderSaved() {
     el('saved').replaceChildren();
@@ -104,7 +109,7 @@ export const reviewPageScript = String.raw`(() => {
     const request=viewRequest;
     const value=await api(base);
     if(stopped || viewRequest!==request) return false;
-    const snapshotChanged=manifest && manifest.project.activeSnapshotId!==value.project.activeSnapshotId;
+    const snapshotChanged=manifest && (manifest.project.activeSnapshotId!==value.project.activeSnapshotId || (manifest.sourceGeneration??0)!==(value.sourceGeneration??0));
     manifest=value;
     el('title').textContent=value.project.title;
     const active=value.snapshots.find(s=>s.id===value.project.activeSnapshotId);
@@ -203,7 +208,7 @@ export const reviewPageScript = String.raw`(() => {
               await api(base+'/decision','POST',{reviewId:report.reviewId,revision:report.revision,generation:report.generation,claimId:f.gap.id,evidenceId:evidence.id,action,...(action==='accept'?{previewId:preview.id}:{})});
             } catch(error) {
               failure(error);
-              if(!stopped) await refresh().catch(()=>undefined);
+              if(!stopped && !invalidated.has(error.message)) { await refresh().catch(()=>undefined); failure(error); }
               for(const choice of buttons.children) choice.disabled=choice.className==='accept'&&!preview;
               return;
             }

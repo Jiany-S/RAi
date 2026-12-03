@@ -28,6 +28,12 @@ export function passageFromSourceWindow(window: SourceWindow): SelectedPassage {
     work: window.work,
     text: window.text,
     locator:
+      (window.page === undefined
+        ? ''
+        : (window.section ? window.section + ' \u00b7 ' : '') +
+          'Physical page ' +
+          window.page +
+          ' \u00b7 ') +
       'Source ' +
       window.sourceId +
       ' sha256 ' +

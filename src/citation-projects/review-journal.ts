@@ -15,6 +15,7 @@ interface ReviewCheckpointContents {
   savedAt: string;
 }
 export interface ReviewSourceScope {
+  sourceGeneration?: number;
   projectId: string;
   documentId: string;
   snapshotId: string;

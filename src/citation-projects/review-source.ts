@@ -6,6 +6,8 @@ import { draftInput } from '../review-ui/contracts.js';
 import type { CurrentReviewSnapshot } from './repository.js';
 import { OwnedReviewError } from './review-contracts.js';
 import { createSnapshotSourceAccess } from '../review-ui/source-snapshot.js';
+import type { SourceSnapshot } from '../review-ui/source-snapshot.js';
+import { paperBundle } from './supporting-papers.js';
 
 export interface OwnedSourceDraft {
   draft: Draft;
@@ -78,13 +80,39 @@ export async function readOwnedSourceDraft(
   };
   const bundle = archive.files.find((file) => file.path === 'rai-sources.txt');
   let sourceAccess: OwnedSourceDraft['sourceAccess'];
-  if (options.suppliedSources && bundle) {
+  if (options.suppliedSources && (bundle || access.supportingPapers?.length)) {
     try {
-      sourceAccess = createSnapshotSourceAccess(
-        JSON.parse(
-          new TextDecoder('utf-8', { fatal: true }).decode(bundle.bytes),
-        ),
+      const base = bundle
+        ? (JSON.parse(
+            new TextDecoder('utf-8', { fatal: true }).decode(bundle.bytes),
+          ) as SourceSnapshot)
+        : undefined;
+      const supplied = createSnapshotSourceAccess(
+        paperBundle(access.supportingPapers ?? [], base),
       );
+      sourceAccess = {
+        ...supplied,
+        limitations: Object.freeze([
+          ...supplied.limitations,
+          ...(access.supportingPapers ?? []).map(
+            (p) =>
+              p.filename +
+              ' (uploaded ' +
+              p.createdAt +
+              '): ' +
+              p.projection.status +
+              '; available physical pages ' +
+              p.projection.pages.map((page) => page.page).join(', ') +
+              ' of ' +
+              (p.projection.extraction?.pageCoverage?.totalPages ?? 0) +
+              '; pages with no text ' +
+              (p.projection.extraction?.pageCoverage?.emptyPages.join(', ') ||
+                'none') +
+              '. ' +
+              p.projection.limitations.join(' '),
+          ),
+        ]),
+      };
     } catch {
       throw new OwnedReviewError('REVIEW_SOURCE_BUNDLE_INVALID');
     }

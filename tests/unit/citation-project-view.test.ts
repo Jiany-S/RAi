@@ -257,7 +257,7 @@ it('keeps automatic target resolution, a lost-response retry key and the selecte
     h.requests[1]!.input.idempotencyKey,
   );
   expect(h.el('file').files).toEqual([]);
-  expect(h.el('upload-status').textContent).toContain(receipt.id);
+  expect(h.el('upload-status').textContent).toContain('Draft stored');
 });
 
 it.each(['catalog', 'detail'] as const)(
@@ -270,7 +270,7 @@ it.each(['catalog', 'detail'] as const)(
     await h.submit();
     expect(h.requests).toHaveLength(1);
     expect(h.el('upload-status').textContent).toBe(
-      'Import created · Queued · ' + receipt.id,
+      'Import created · Queued · Draft stored',
     );
     expect(h.el('message').textContent).toBe(
       'Draft stored. The project view could not refresh. Reload this page to see the saved import.',
@@ -296,9 +296,7 @@ it('retires a missing first receipt and updates the next one without resurrectin
   ]);
   await h.poll();
   expect(h.receiptReads).toEqual([missing!.importId, valid!.importId]);
-  expect(h.el('upload-status').textContent).toBe(
-    'Import ' + valid!.importId + ' · Text ready',
-  );
+  expect(h.el('upload-status').textContent).toBe('Import status · Text ready');
   await h.poll();
   expect(h.receiptReads).toHaveLength(2);
 });
@@ -323,9 +321,7 @@ it('retries a transient receipt failure while updating later receipts in the sam
     valid!.importId,
     retry!.importId,
   ]);
-  expect(h.el('upload-status').textContent).toBe(
-    'Import ' + retry!.importId + ' · Text ready',
-  );
+  expect(h.el('upload-status').textContent).toBe('Import status · Text ready');
 });
 
 it('rotates five persistent transient failures so the sixth receipt gets polled and attempts stay bounded', async () => {
@@ -346,9 +342,7 @@ it('rotates five persistent transient failures so the sixth receipt gets polled 
   await h.poll();
   expect(h.receiptReads).toHaveLength(10);
   expect(h.receiptReads[5]).toBe(sixth.importId);
-  expect(h.el('upload-status').textContent).toBe(
-    'Import ' + sixth.importId + ' · Text ready',
-  );
+  expect(h.el('upload-status').textContent).toBe('Import status · Text ready');
   await h.poll();
   expect(h.receiptReads).toHaveLength(15);
   for (const snapshot of snapshots.slice(0, 5))
@@ -365,9 +359,7 @@ it('keeps a successful receipt status distinct from a later detail-refresh failu
   h.receiptOutcomes.set(id, [{ body: { id, state: 'ready' } }]);
   h.failRefresh('detail');
   await h.poll();
-  expect(h.el('upload-status').textContent).toBe(
-    'Import ' + id + ' · Text ready',
-  );
+  expect(h.el('upload-status').textContent).toBe('Import status · Text ready');
   expect(h.el('message').textContent).toBe(
     'Import status updated. The project view could not refresh. Reload this page to see the latest details.',
   );

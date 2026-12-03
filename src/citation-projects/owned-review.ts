@@ -74,6 +74,7 @@ export interface OwnedReviewSnapshotPort {
   ): Promise<CurrentReviewSnapshot | undefined>;
 }
 interface Binding {
+  sourceGeneration?: number;
   projectId: string;
   documentId: string;
   snapshotId: string;
@@ -238,7 +239,8 @@ export class OwnedReviewSessions {
         !this.#valid(access, actor, entry.binding) ||
         access.snapshot.rawHash !== entry.binding.rawHash ||
         access.snapshot.derivedHash !== entry.binding.extractionDerivedHash ||
-        access.snapshot.documentId !== entry.binding.documentId
+        access.snapshot.documentId !== entry.binding.documentId ||
+        (access.sourceGeneration ?? 0) !== (entry.binding.sourceGeneration ?? 0)
       )
         throw new OwnedReviewError('OWNED_REVIEW_STALE');
     } catch (error) {
@@ -351,7 +353,10 @@ export class OwnedReviewSessions {
   }
   async open(actor: Actor, raw: unknown, caller: AbortSignal) {
     this.#actor(actor);
-    const { selection, ...ref } = parseOwnedReview(ownedReviewOpenInput, raw);
+    const { selection, sourceGeneration, ...ref } = parseOwnedReview(
+      ownedReviewOpenInput,
+      raw,
+    );
     this.#prune();
     const checking = [...this.#checking.values()].reduce(
       (sum, count) => sum + count,
@@ -386,6 +391,11 @@ export class OwnedReviewSessions {
       if (!this.#valid(head, actor, ref))
         throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
       if (
+        sourceGeneration !== undefined &&
+        sourceGeneration !== (head.sourceGeneration ?? 0)
+      )
+        throw new OwnedReviewError('OWNED_REVIEW_STALE');
+      if (
         head.snapshot.mediaType !== 'application/zip' ||
         head.snapshot.extraction?.format !== 'source_zip'
       )
@@ -397,7 +407,9 @@ export class OwnedReviewSessions {
           (previous.binding.snapshotId !== head.snapshot.id ||
             previous.binding.rawHash !== head.snapshot.rawHash ||
             previous.binding.extractionDerivedHash !==
-              head.snapshot.derivedHash)
+              head.snapshot.derivedHash ||
+            (previous.binding.sourceGeneration ?? 0) !==
+              (head.sourceGeneration ?? 0))
         )
           this.#drop(previous);
       }
@@ -423,6 +435,8 @@ export class OwnedReviewSessions {
       );
       if (!this.#valid(access, actor, ref))
         throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
+      if ((access.sourceGeneration ?? 0) !== (head.sourceGeneration ?? 0))
+        throw new OwnedReviewError('OWNED_REVIEW_STALE');
       if (
         access.snapshot.mediaType !== 'application/zip' ||
         access.snapshot.extraction?.format !== 'source_zip'
@@ -454,6 +468,7 @@ export class OwnedReviewSessions {
         savedAt: null,
         earlyCheckpointAttempted: false,
         binding: {
+          sourceGeneration: access.sourceGeneration ?? 0,
           ...ref,
           documentId: access.snapshot.documentId,
           rawHash: access.snapshot.rawHash,
@@ -602,6 +617,28 @@ export class OwnedReviewSessions {
       }
       return this.#summary(entry, report);
     });
+  }
+  async sourceGeneration(
+    actor: Actor,
+    projectId: string,
+    snapshotId: string,
+    signal: AbortSignal,
+  ) {
+    this.#actor(actor);
+    const access = await this.options.snapshots.read(
+      actor,
+      { projectId, snapshotId },
+      false,
+      signal,
+    );
+    if (
+      !access ||
+      access.project.ownerId !== actor.subject ||
+      access.project.id !== projectId ||
+      access.project.activeSnapshotId !== snapshotId
+    )
+      throw new OwnedReviewError('OWNED_REVIEW_STALE');
+    return access.sourceGeneration ?? 0;
   }
   async list(actor: Actor, projectId: string, signal: AbortSignal) {
     this.#actor(actor);
@@ -904,6 +941,10 @@ export class OwnedReviewSessions {
       !this.#valid(access, actor, ref) ||
       access.snapshot.rawHash !== checkpoint.rawHash ||
       access.snapshot.derivedHash !== checkpoint.derivedHash ||
+      (access.sourceGeneration ?? 0) !==
+        ('source' in checkpoint
+          ? (checkpoint.source.sourceGeneration ?? 0)
+          : 0) ||
       (checkpoint.schemaVersion === 'rai-owned-review-checkpoint@2' &&
         (checkpoint.source.projectId !== ref.projectId ||
           checkpoint.source.snapshotId !== ref.snapshotId ||

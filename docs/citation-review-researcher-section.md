@@ -10,10 +10,10 @@ profile have separate contracts.
 
 ## Researcher run
 
-1. Keep a copy of the original LaTeX project. Sign in to the project portal, upload the authorized
-   source ZIP and open **Citation review**. Check the active filename and revision. Enter the
-   exact path and inclusive line numbers of one section in the original TeX. Choose complete
-   paragraphs in a reachable file and no more than 200 lines.
+1. Keep a copy of the original project. Sign in, upload the LaTeX/BibTeX ZIP and open **Citation review**.
+   [Add permitted supporting-paper PDFs](citation-review-supporting-pdfs.md), inspect their available
+   physical pages and supplied identity, then choose a heading or displayed paragraph. Advanced
+   original-path/line selection remains available for complete paragraphs in reachable TeX, up to 200 lines.
 2. Copy the review prompt into a fresh ChatGPT chat with the matching development RAi profile.
    Supply the permitted source set. The open tool binds the scope to the owned current source
    snapshot. It rejects empty, partial-paragraph and unreachable selections. The host reads

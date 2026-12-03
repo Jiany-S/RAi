@@ -517,3 +517,7 @@ existing service. Admission records proposed assessments; it does not establish
 scientific correctness, hosted ownership, researcher acceptance or applied changes.
 This helper adds no hosted/default tool or implicit model call. See the
 [development result](citation-review-cue-routing-results.md).
+
+## Ordinary supporting PDF contract
+
+See [supporting-PDF intake](citation-review-supporting-pdfs.md). Signed-in GET/POST `/api/citation-projects/:projectId/papers` returns visible page text/section choices or adds an owned permitted PDF. DELETE `.../papers/:paperId` withdraws it. Mutations compare current snapshot, project version and monotonic source generation; server extraction and source bundles preserve original manuscript bytes. Active/saved review and download authority includes this generation. `rai_project_review_open.sourceGeneration` is optional for compatibility and included by the portal. No upload or researcher-decision model tools are added.

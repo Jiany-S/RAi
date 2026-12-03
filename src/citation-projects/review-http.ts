@@ -94,6 +94,14 @@ export function registerOwnedReviewRoutes(
       return {
         project: detail.project,
         snapshots: detail.snapshots,
+        sourceGeneration: detail.project.activeSnapshotId
+          ? await options.reviews.sourceGeneration(
+              actor,
+              projectId,
+              detail.project.activeSnapshotId,
+              signal,
+            )
+          : 0,
         active: await options.reviews.list(actor, projectId, signal),
         saved: await options.reviews.saved(actor, projectId, signal),
       };

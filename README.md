@@ -8,9 +8,8 @@ The host path requires no researcher model API key and adds no hidden backend in
 Presentation: **December 5, 2026**. [Delivery board](https://github.com/Jiany-S/RAi/issues/141) ·
 [Release candidate #174](https://github.com/Jiany-S/RAi/pull/174) · [Current tasks](docs/delivery-plan.md).
 
-**Branch to use:** main after #174 merges. Until then, #174's
-`codex/dec5-release-consolidation` contains the integrated work; the older stacked PRs are
-superseded. See the [consolidation record](docs/repo-consolidation.md) for exact retained heads.
+**Branch to use:** `main` for the consolidated foundation. The supporting-PDF self-service
+release candidate is described in the [PDF upload and section-review workflow](docs/citation-review-supporting-pdfs.md); deployment and native account acceptance are recorded separately.
 
 ## Start here
 
@@ -30,6 +29,7 @@ The walkthrough uses synthetic input and scripted judgments. It needs no databas
 or inference. Keep private drafts and source text outside Git and logs.
 
 For the authenticated source-ZIP workflow, follow the [portal and ChatGPT walkthrough](docs/citation-review-hosted-journey.md).
+The [ordinary supporting-PDF workflow](docs/citation-review-supporting-pdfs.md) adds signed-in PDFs, visible physical-page text and heading/paragraph selection, preserving the original manuscript.
 To reproduce the success and stale-revision failure against disposable PostgreSQL, run this from a
 clean checkout with Docker running:
 

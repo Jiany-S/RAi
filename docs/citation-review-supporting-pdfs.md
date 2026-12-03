@@ -1,0 +1,71 @@
+# Supporting PDFs and manuscript section review
+
+The signed-in citation-review page accepts ordinary permitted supporting-paper PDFs. Upload the
+original LaTeX/BibTeX project ZIP, open **Citation review**, add PDFs, choose a heading or displayed
+paragraph, and copy the generated request into a new ChatGPT conversation with RAi enabled. The
+researcher authors no source JSON and calculates no offsets. The portal provides **Open ChatGPT**
+and same-account/reconnection instructions. Portal sign-in does not establish a working ChatGPT
+connection. Keep the evidence and decisions attached to your manuscript, then apply only changes
+you approve. No comparative accuracy, efficiency or researcher-satisfaction claim is established.
+
+## Bounded input and identity
+
+Choose an existing linked bibliography entry with a DOI or exact versioned arXiv identifier, or
+supply title, authors, year and identifier. Syntax and consistency with a supplied record do not
+attest PDF identity. The portal labels identity as supplied; evidence retains
+`supplied-snapshot-metadata` qualifications. New records have `researcher-supplied` origin. No
+identifier is invented from a filename. Title-only identity and unversioned arXiv text are outside
+this bounded corpus. Supply authors/year for a formatter to propose a new BibTeX entry.
+
+Limits are ten active papers, ten MiB per PDF and twenty page-text units across the current corpus.
+Each PDF is bounded to 40,000 extracted characters (and the extractor byte ceiling); truncation is partial.
+An optional technical bundle consumes the same twenty-unit budget. The deterministic parser uses
+no OCR, inference, URL fetch or institutional credentials. Text order, figures and formulas need
+checking. Available physical pages and exact extracted text are visible before review. Empty,
+scanned, encrypted and invalid files retain unavailable outcomes with replacement actions. Page
+or text limits and missing-text pages remain partial; recovering some text is never called complete.
+
+## Storage and authority
+
+Migration `0013_supporting_papers` adds `citation_projects.source_generation` and owned
+`citation_supporting_papers`, with a narrow runtime CRUD grant. Original manuscript ZIP and
+TeX/BibTeX bytes, offsets and draft snapshot stay unchanged. Each PDF stores original bytes,
+SHA-256, supplied identity, upload time and `rai-pdf-projection@1`: extractor/config/version,
+raw/text hashes, physical-page coverage, UTF-16 scope, page-text hashes, warnings and limits.
+The server constructs `rai-source-snapshot@1` internally. Raw PDFs never enter model results.
+
+Add/replace/remove take the existing owner lock and compare project version, current manuscript
+snapshot and evidence generation. Each successful mutation increments persistent generation and
+project version. Replacement creates a new asset identity. Removal clears withdrawn PDF bytes;
+retired receipt metadata is bounded and reclaimed on admission. Restoring identical bytes creates
+fresh authority. ZIP and PDF admission share the owner storage budget. Extraction allows one
+worker per owner and four globally per service process. HTTP reauthenticates before publishing
+extracted sources and before returning data, and checks the current source after final authentication.
+
+Active entries, model operations, evidence, decisions, checkpoints, saved reads and active/saved
+ZIP delivery compare generation as well as current snapshot/hashes. Older checkpoints mean
+generation zero. Source mutation invalidates outputs even with an identical manuscript or restored
+PDF. The optional `sourceGeneration` on `rai_project_review_open` rejects stale copied requests;
+the portal supplies it. The twenty-tool profile remains, with normal-PDF descriptions.
+
+## Review and delivery
+
+Heading choices group by exact heading occurrence. Scope is derived from reachable original TeX,
+preserving CRLF and complete paragraphs within the existing two-hundred-line bound. Advanced
+original-line selection remains available. The existing portal connects claim, reason, exact
+passage, paper/page/upload version, limits, proposal and separate signed-in accept/reject decisions.
+Background refresh preserves unchanged evidence panels. Accepted-only ZIPs contain changed
+TeX/BibTeX copies at their original relative paths; overlay them on a copy of the original project.
+Saved reports/exports use the journal. Restarted engines require a fresh review. Rejected and
+unresolved proposals never become accepted changes.
+
+## Checks and limits
+
+Unit tests in `supporting-papers.test.ts` cover physical-page receipts, empty/encrypted/partial
+outcomes, identity validation and repeated-heading CRLF selection. Its integration test uses real
+PostgreSQL, extraction, source bridge and journal for exact original ZIP bytes, ownership, source-only
+replacement/removal/restore, stale opens/saved reports and a concurrent mutation race. Existing
+owned-journey suites exercise separate decisions and accepted ZIPs. Exact release-candidate and
+independent ordinary-input portal receipts are recorded separately. Scripted or AI operator actions
+establish software mechanics. Researcher semantic acceptance and effective native account/tool
+connection remain separate gates.

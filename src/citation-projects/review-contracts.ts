@@ -27,6 +27,7 @@ import {
 export const ownedReviewOpenInput = z.strictObject({
   projectId: projectIdSchema,
   snapshotId: projectIdSchema,
+  sourceGeneration: z.int().nonnegative().optional(),
   selection: paragraphSelectionSchema.optional(),
 });
 export const ownedReviewRefInput = z.strictObject({

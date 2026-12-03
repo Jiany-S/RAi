@@ -188,6 +188,7 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       },
     };
     let failNextView = false,
+      failNextDecision = false,
       sessionExpired = false;
     let holdEvidence: Promise<void> | undefined,
       overrideEvidenceHash: string | undefined;
@@ -248,6 +249,13 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
           };
         if (path.endsWith('/view') && failNextView) {
           failNextView = false;
+          return {
+            ok: false,
+            json: async () => ({ code: 'OWNED_REVIEW_BUSY' }),
+          };
+        }
+        if (path.endsWith('/decision') && failNextDecision) {
+          failNextDecision = false;
           return {
             ok: false,
             json: async () => ({ code: 'OWNED_REVIEW_BUSY' }),
@@ -412,6 +420,11 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       .get('findings')!
       .descendants()
       .find((n) => n.textContent === 'Reject source suggestion')!;
+    failNextDecision = true;
+    await accept.onclick!();
+    expect(elements.get('status')!.textContent).toBe(
+      'The review is updating. Refresh shortly.',
+    );
     failNextView = true;
     await accept.onclick!();
     expect(elements.get('status')!.textContent).toBe(

@@ -150,7 +150,7 @@ export function registerOwnedReviewTools(
     );
     register(
       'rai_project_review_source_text',
-      'Search or read permitted source text from the owned uploaded rai-sources.txt bundle. request.operation is catalog, search, or read. Preserve exact work/version, source hash, UTF16 offsets, scope and selectionId receipts. No URL fetch or model call. Supplied metadata is snapshot replay, not independent identity attestation.',
+      'Search or read exact extracted page text from supporting PDFs added in the signed-in project portal (or a technical source bundle). request.operation is catalog, search, or read. Preserve work/version, physical page, source hash, UTF16 scope and selectionId receipts. Only displayed available text is evidence; partial extraction is incomplete. No URL fetch or model call. Identity is researcher-supplied, not independently verified.',
       'rai:read',
       ownedSourceAccessInput,
       (actor, input, signal) =>

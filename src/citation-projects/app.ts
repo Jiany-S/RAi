@@ -22,6 +22,7 @@ import { registerCitationProjectRoutes } from './http.js';
 import { createCitationProjectServer } from './mcp.js';
 import { registerCitationProjectMcp } from './remote-mcp.js';
 import type { OwnedReviewSessions } from './owned-review.js';
+import type { SupportingPaperService } from './supporting-papers.js';
 
 /** Authenticated project hub only. Historical Scout/Inbox/Radar and the local approval panel are absent. */
 export function createCitationProjectApp(options: {
@@ -35,6 +36,7 @@ export function createCitationProjectApp(options: {
   trustProxyHops?: 0 | 1;
   onImport?: (actor: Actor, receipt: ImportReceipt) => void | Promise<void>;
   reviews?: OwnedReviewSessions;
+  papers?: SupportingPaperService;
 }) {
   const { origin, identity, service, authorization, logger } = options;
   const app = Fastify<Server, IncomingMessage, ServerResponse>({
@@ -108,6 +110,7 @@ export function createCitationProjectApp(options: {
     origin,
     ...(options.onImport ? { onImport: options.onImport } : {}),
     ...(options.reviews ? { reviews: options.reviews } : {}),
+    ...(options.papers ? { papers: options.papers } : {}),
   });
   if (authorization) {
     app.get('/auth/mcp-authorizations', async (request) => {

@@ -446,3 +446,13 @@ The generic formatter now produces a preview for that case with exact support an
 attribution. The owned journey checks that it enters the ZIP only after authenticated acceptance
 and that rejecting a missing-credit preview leaves the finding unresolved. Canonical DOI case and arXiv-wrapper
 tests in the append/arXiv suites prevent false conflicts between equivalent identifier renderings.
+
+## Ordinary supporting PDFs
+
+| Failure                                                          | Required behavior                                                                                            | Check                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Scanned, locked, empty or partly extracted PDF                   | Show unavailable or partial state, exact available physical pages and searchable/unlocked replacement action | `supporting-papers.test.ts` unit                   |
+| Supporting source replaced, removed and restored with same draft | Persistent generation invalidates active/saved evidence, decisions and downloads                             | `supporting-papers.test.ts` integration            |
+| Draft/source changes while extraction or authentication awaits   | CAS refuses publication or final delivery against stale owner/project/source                                 | supporting-PDF integration and owned-journey races |
+| Repeated TeX heading title or CRLF source                        | Scope groups by occurrence and complete canonical paragraphs                                                 | supporting-PDF unit                                |
+| PDFs already consume owner storage before ZIP import             | Both intake directions count combined private retained bytes under owner lock                                | intake repository admission                        |

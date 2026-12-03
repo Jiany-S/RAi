@@ -403,3 +403,7 @@ supplied paper text invalidates earlier responses even when the TeX revision is 
 Supplied metadata can establish consistency with the uploaded record. The evidence payload identifies
 that basis and the review page labels the match as lacking independent identity verification.
 Drafts, evidence and reports never grant model-side approval or write access to original files.
+
+## Supporting PDF intake
+
+Authenticated browser upload requires exact origin, CSRF and an explicit permission assertion. Server-held PDF identity and projection cannot be selected by a model-authored asset ID. Original bytes, extraction/config/version, physical-page and text hashes stay owner/project bound. Deterministic worker/page/text/time limits and per-owner/global worker bounds constrain extraction; no OCR, fetch, model or credentials are added. Monotonic source generations fence every active/saved review and output, including same-byte restoration. Final HTTP reauthentication precedes current-source checks; binary download guards remain explicit. Supplied identity is never publisher verification. See [source contract](citation-review-supporting-pdfs.md).
