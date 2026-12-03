@@ -76,6 +76,7 @@ interface Entry {
   busy: boolean;
   needsSave: boolean;
   savedAt: string | null;
+  checkpointSequence: number;
 }
 const bytes = (value: unknown) =>
   Buffer.byteLength(JSON.stringify(value), 'utf8');
@@ -127,6 +128,7 @@ const limits = {
   perOwner: 4,
   ttlMs: 3600000,
   operationMs: 30000,
+  assessmentCheckpointMs: 5000,
 } as const;
 const limitations = [
   'Only literal TeX/BibTeX reachable from the selected root is reviewed; assets, macros and compiled PDF appearance are not inspected.',
@@ -242,6 +244,14 @@ export class OwnedReviewSessions {
       this.#drop(entry);
       throw new OwnedReviewError('OWNED_REVIEW_STALE');
     }
+    const { maxPreparedParagraphs, ...traversal } = report.paragraphTraversal;
+    const nextAction = traversal.pendingAssessment
+      ? 'record-assessment'
+      : traversal.remainingReachable
+        ? 'request-next-batch'
+        : report.coverage.status === 'partial'
+          ? 'review-warnings'
+          : 'none';
     return {
       reviewId: entry.id,
       status: report.decisions.length
@@ -251,6 +261,7 @@ export class OwnedReviewSessions {
       surfaceVersion: 'owned-source-review@3' as const,
       source: this.#source(entry),
       coverage: report.coverage,
+      paragraphTraversal: { ...traversal, nextAction },
       template: report.template,
       resolution: report.resolution,
       coverageScope: 'parsed-paragraph-triage' as const,
@@ -270,7 +281,7 @@ export class OwnedReviewSessions {
           maxSourceFiles: 40,
           maxSourceBytes: 1000000,
           maxPathChars: 240,
-          maxParagraphs: 500,
+          maxParagraphs: maxPreparedParagraphs,
           maxBatchParagraphs: 10,
           maxBatchBytes: 24000,
         },
@@ -401,6 +412,7 @@ export class OwnedReviewSessions {
         busy: false,
         needsSave: true,
         savedAt: null,
+        checkpointSequence: 0,
         binding: {
           ...ref,
           documentId: access.snapshot.documentId,
@@ -503,13 +515,47 @@ export class OwnedReviewSessions {
   }
   async recordAssessment(actor: Actor, raw: unknown, signal: AbortSignal) {
     const input = parseOwnedReview(ownedReviewAssessmentInput, raw);
-    return this.#run(actor, input, signal, async (entry) => {
+    return this.#run(actor, input, signal, async (entry, boundedSignal) => {
       const report = await entry.engine.recordAssessment({
         sessionId: entry.id,
         revision: entry.revision,
         assessment: input.assessment,
       });
       entry.needsSave = true;
+      if (this.options.journal && input.assessment.paragraphs.length > 0) {
+        await this.#authority(entry, actor, boundedSignal);
+        const checkpointSignal = AbortSignal.any([
+          boundedSignal,
+          AbortSignal.timeout(limits.assessmentCheckpointMs),
+        ]);
+        try {
+          await this.#save(entry, actor, report, checkpointSignal);
+        } catch (error) {
+          boundedSignal.throwIfAborted();
+          const code =
+            error instanceof OwnedReviewError ? error.code : undefined;
+          const checkpointError =
+            checkpointSignal.aborted &&
+            (code === undefined || code === 'CANCELLED')
+              ? 'REVIEW_STORAGE_UNAVAILABLE'
+              : code;
+          if (
+            checkpointError !== 'REVIEW_STORAGE_LIMIT' &&
+            checkpointError !== 'REVIEW_STORAGE_UNAVAILABLE' &&
+            checkpointError !== 'REVIEW_STORAGE_SUPERSEDED'
+          )
+            throw error;
+          // The accepted batch is already consumed. A later batch or explicit save
+          // can checkpoint its coverage without replaying its assessment.
+          return {
+            ...this.#summary(entry, report),
+            checkpointError,
+            ...(report.coverage.assessed === input.assessment.paragraphs.length
+              ? { earlyCheckpointError: checkpointError }
+              : {}),
+          };
+        }
+      }
       return this.#summary(entry, report);
     });
   }
@@ -662,8 +708,10 @@ export class OwnedReviewSessions {
   ) {
     if (!this.options.journal)
       throw new OwnedReviewError('REVIEW_STORAGE_UNAVAILABLE');
+    const saveSequence = ++entry.checkpointSequence;
     const checkpoint: ReviewCheckpoint = {
       schemaVersion: 'rai-owned-review-checkpoint@2',
+      saveSequence,
       reviewId: entry.id,
       revision: entry.revision,
       projectId: entry.binding.projectId,
@@ -679,12 +727,20 @@ export class OwnedReviewSessions {
     };
     try {
       this.#summary(entry, report);
-      await this.options.journal.save(actor, checkpoint, signal);
+      await untilStopped(signal, () =>
+        this.options.journal!.save(actor, checkpoint, signal),
+      );
     } catch (error) {
       throw error instanceof OwnedReviewError
         ? error
         : new OwnedReviewError('REVIEW_STORAGE_UNAVAILABLE');
     }
+    signal.throwIfAborted();
+    if (
+      entry.checkpointSequence !== saveSequence ||
+      this.#entries.get(entry.id) !== entry
+    )
+      throw new OwnedReviewError('REVIEW_STORAGE_SUPERSEDED');
     entry.needsSave = false;
     entry.savedAt = checkpoint.savedAt;
     return {

@@ -253,6 +253,12 @@ describe('host-driven citation review', () => {
       assessed: 0,
       total: 2,
     });
+    expect(update.paragraphTraversal).toMatchObject({
+      prepared: 2,
+      remainingReachable: 2,
+      unreachable: 0,
+      pendingAssessment: 0,
+    });
     expect(update.findings).toEqual([]);
     expect(update.staleFindings).toHaveLength(1);
     expect(review.recordAssessment(assessment(issued))).toEqual(
@@ -314,6 +320,26 @@ describe('host-driven citation review', () => {
     expect(human.record({ ...decision, decision: 'confirm' })).toEqual(
       error('stale-revision'),
     );
+  });
+
+  it('retains the 500-paragraph default outside an explicit hosted preparation limit', () => {
+    const paragraphs = Array.from(
+      { length: 501 },
+      (_, index) => 'Authored paragraph ' + (index + 1),
+    );
+    const review = createCitationReview(
+      { root: 'main.tex', sources: { 'main.tex': paragraphs.join('\n\n') } },
+      { reviewId: 'default-preparation-limit' },
+    );
+    expect(review.summary()).toMatchObject({
+      coverage: { status: 'partial', total: 501, remaining: 501 },
+      paragraphTraversal: {
+        maxPreparedParagraphs: 500,
+        prepared: 500,
+        unreachable: 1,
+      },
+      limitations: ['paragraph-limit'],
+    });
   });
 
   it('enforces count/byte bounds and reports blocked coverage honestly', () => {
