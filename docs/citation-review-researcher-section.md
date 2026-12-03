@@ -1,10 +1,12 @@
 # Review and cite one manuscript section
 
-This development slice under #150 uses the 15 tools of `owned-source-review@3` with the
-`researcher-section@1` workflow revision. It adds one optional selection to the existing open
-tool. The branch uses the existing evidence adapter, authenticated decision channel and report
-journal. The eight-tool evaluator, thirteen-tool local source profile and #144's twenty-tool
-development target have separate contracts.
+The `researcher-section@1` workflow adds optional section selection to the existing open
+tool. The default `owned-source-review@3` catalog has 15 tools. With supplied sources
+enabled, `owned-source-review@4` exposes 20 tools and the
+[supplied-source development profile](citation-review-supplied-sources.md) provides scoped
+cited-source access and evidence-window receipts. Both use authenticated researcher decisions
+and the existing report journal. The eight-tool evaluator and thirteen-tool local source
+profile have separate contracts.
 
 ## Researcher run
 
@@ -116,9 +118,17 @@ fixtures, with no paid model calls.
 
 ## Native and human acceptance
 
+A first native ChatGPT `6.2 High` staging attempt retained partial guidance with a cached
+15-tool client schema and zero accepted exports. A separate `1dd3876` transport repair then
+passed one actual native refresh and exposed all 20 tools. A fresh native review assessed
+2/2 selected paragraphs with two outside scope, produced one supported preview and retained
+unresolved clauses. Scripted signed-in browser acceptance/rejection yielded matching active
+and saved source ZIPs whose exact downloaded TeX/BibTeX compiled without repairs.
+
+The [source development results](citation-review-source-development-results.md) retain both
+first attempts, precise capture limits, the separate negative proxy comparisons and current
+verification evidence. Native post-restart source delivery was not exercised in the new run.
+The source bundle was developer-prepared permitted text; this is engineering acceptance.
+
 The [one-researcher pilot kit](researcher-section-pilot/README.md) is ready for authorized
-enrollment. This branch has not been deployed or tested in native ChatGPT. The supplied staging
-handoff describes a blocked email/password connection for the third-party Auth0 client even
-though portal upload worked. The rehearsal used fixture identity and did not change live
-authentication or link accounts by email. Actual-host access and real researcher acceptance
-remain open. Previous exposed comparisons did not establish a quality or efficiency win.
+enrollment. Consent, decisions, feedback and author time remain unrecorded.

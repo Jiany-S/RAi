@@ -66,6 +66,12 @@ matched the preceding development revision byte for byte.
 | Opt-in 20-tool list  | f8cd976529b4f38c71c29928e4a298ad026a022b71ae8172076d09f2bd632444 |
 | Default 15-tool list | 8c4398c7a9608661e55eff02c435306eeca8aa701dfc2d8bd210176b6b37cba2 |
 
-These checks use synthetic identity, source text and judgments. The small public paper comparison
-has a separate frozen operator setup and first-response record. Its model judgments and native
-client status require their own evidence.
+These checks use synthetic identity, source text and judgments. The
+[source development results](citation-review-source-development-results.md) report the
+separate frozen comparison, exposed F01 repair and first native attempt. The experiments used
+developer-prepared source bundles, and the pilot still requires authorized researcher enrollment.
+
+On exact transport candidate `1dd3876`, one actual native refresh exposed all 20 tools. A native
+selected-section review then produced a supported preview and usable active/saved source ZIPs
+after scripted browser decisions. This establishes the bounded engineering journey with the
+supplied bundle, not private publisher access, real researcher acceptance or a quality/token win.
