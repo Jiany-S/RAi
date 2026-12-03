@@ -4,7 +4,10 @@ import { ReviewSessions } from '../review-ui/service.js';
 import { createPublicDemoSessions, seedPublicDemo } from '../review-ui/demo.js';
 import { startCitationReviewPanel } from '../review-ui/server.js';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import { createPublicIndexEvidence } from '../review-ui/live-evidence.js';
 import type { ConfirmedTemplate } from '../references/audit/format.js';
 import { loadSourceSnapshot } from '../review-ui/source-snapshot-file.js';
@@ -12,22 +15,61 @@ import { createCorpusEvidencePort } from '../review-ui/corpus-evidence.js';
 import { ReviewSourceSessions } from '../review-ui/source-review.js';
 import { registerCitedReviewTools } from './tools/cited-review.js';
 
+const DEFAULT_SERVE_PORT = 4191;
+
+/** Where --serve keeps its MCP bearer token: the user's profile, never the repository. */
+export function serveTokenPath() {
+  return join(homedir(), '.rai', 'review-mcp-token');
+}
+
+/** RAI_REVIEW_MCP_TOKEN wins; otherwise reuse or create the per-user token file. */
+async function loadServeToken(): Promise<string> {
+  const valid = (value: string | undefined): value is string =>
+    typeof value === 'string' && /^[A-Za-z0-9_-]{32,256}$/.test(value);
+  const fromEnv = process.env.RAI_REVIEW_MCP_TOKEN?.trim();
+  if (fromEnv !== undefined) {
+    if (!valid(fromEnv)) throw new Error('INVALID_MCP_TOKEN');
+    return fromEnv;
+  }
+  const path = serveTokenPath();
+  const existing = await readFile(path, 'utf8').then(
+    (text) => text.trim(),
+    () => undefined,
+  );
+  if (existing !== undefined) {
+    if (!valid(existing)) throw new Error('INVALID_MCP_TOKEN');
+    return existing;
+  }
+  const token = randomBytes(32).toString('hex');
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await writeFile(path, token + '\n', { mode: 0o600, flag: 'wx' });
+  return token;
+}
+
 export async function runCitationReview(args = process.argv.slice(2)) {
   if (
     args.some(
       (arg) =>
-        !['--demo', '--fixture', '--panel-only', '--live'].includes(arg) &&
+        !['--demo', '--fixture', '--panel-only', '--live', '--serve'].includes(
+          arg,
+        ) &&
         !/^--panel-port=\d{1,5}$/.test(arg) &&
         !/^--source-snapshot=[^\u0000-\u001f]{1,4096}$/u.test(arg) &&
         !/^--citation-command=(?:cite|citep|parencite|autocite)$/.test(arg),
     )
   )
     throw new Error('INVALID_ARGUMENT');
+  // --serve: one long-running panel that also serves the tools over loopback HTTP,
+  // so every MCP client (Codex CLI, Codex app, other chats) shares one session store.
+  const serve = args.includes('--serve');
+  if (serve && args.includes('--panel-only'))
+    throw new Error('CONFLICTING_ARGUMENTS');
   const port = Number(
-    args.find((arg) => arg.startsWith('--panel-port='))?.split('=')[1] ?? '0',
+    args.find((arg) => arg.startsWith('--panel-port='))?.split('=')[1] ??
+      (serve ? String(DEFAULT_SERVE_PORT) : '0'),
   );
   const fixture = args.includes('--demo') || args.includes('--fixture');
-  const mcpEnabled = !args.includes('--panel-only');
+  const mcpEnabled = !serve && !args.includes('--panel-only');
   const live = args.includes('--live');
   const sourceArgs = args.filter((arg) => arg.startsWith('--source-snapshot='));
   if (sourceArgs.length > 1) throw new Error('INVALID_ARGUMENT');
@@ -61,11 +103,40 @@ export async function runCitationReview(args = process.argv.slice(2)) {
         ...(template ? { template } : {}),
       });
   if (fixture) await seedPublicDemo(sessions);
-  const panel = await startCitationReviewPanel(sessions, { port, mcpEnabled });
+  const createServer = () => {
+    const server = createCitationReviewServer(sessions, {
+      publicIndexDiscovery: live,
+      onTrace(trace) {
+        process.stderr.write(
+          JSON.stringify({ event: 'citation_review_tool', ...trace }) + '\n',
+        );
+      },
+    });
+    if (sourceSnapshot)
+      registerCitedReviewTools(
+        server,
+        new ReviewSourceSessions(sessions, {
+          resolution: sourceSnapshot.resolution,
+          sources: () => sourceSnapshot.documents,
+        }),
+      );
+    return server;
+  };
+  const panel = await startCitationReviewPanel(sessions, {
+    port,
+    mcpEnabled,
+    ...(serve
+      ? { mcp: { token: await loadServeToken(), create: createServer } }
+      : {}),
+  });
   // stdout is reserved for MCP. The URL contains no session token or CSRF credential.
   process.stderr.write(
     `RAi local-only citation review panel: ${panel.origin}\n`,
   );
+  if (serve)
+    process.stderr.write(
+      `MCP tools for local clients: ${panel.origin}/mcp (bearer token in ${serveTokenPath()})\n`,
+    );
   if (fixture)
     process.stderr.write(
       'Public-source offline walkthrough loaded; no provider/model/network calls.\n',
@@ -78,25 +149,7 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     process.stderr.write(
       'Host-selected source snapshot enabled; local retrieval and cited-claim proposals, no network/model or remote ownership claim.\n',
     );
-  const server = mcpEnabled
-    ? createCitationReviewServer(sessions, {
-        publicIndexDiscovery: live,
-        onTrace(trace) {
-          process.stderr.write(
-            JSON.stringify({ event: 'citation_review_tool', ...trace }) + '\n',
-          );
-        },
-      })
-    : undefined;
-  if (server && sourceSnapshot) {
-    registerCitedReviewTools(
-      server,
-      new ReviewSourceSessions(sessions, {
-        resolution: sourceSnapshot.resolution,
-        sources: () => sourceSnapshot.documents,
-      }),
-    );
-  }
+  const server = mcpEnabled ? createServer() : undefined;
   let closing = false;
   const close = async () => {
     if (closing) return;

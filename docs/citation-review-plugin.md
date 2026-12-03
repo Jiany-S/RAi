@@ -57,6 +57,34 @@ Once the client starts, open <http://127.0.0.1:4191>. The `--live` options in
 this example supply public-index lookup and a generic `\cite` template.
 Suggestions depend on what the client finds and what evidence it can inspect.
 
+### One shared server for several MCP clients
+
+Clients such as the Codex desktop app start a new stdio process for each chat or
+status check. Each process holds its own in-memory drafts and competes for the panel
+port, so a second process fails at startup. Instead, start one long-running server:
+
+```powershell
+pnpm review:serve            # add --live for Crossref/arXiv evidence
+```
+
+It serves the panel at <http://127.0.0.1:4191> and the same eight tools at
+`http://127.0.0.1:4191/mcp`, backed by one session store. Every client sees the
+drafts added in the panel. The endpoint binds to loopback only, rejects other `Host`
+values and any request carrying a browser `Origin`, and requires a bearer token. The
+token is `RAI_REVIEW_MCP_TOKEN` when set, otherwise the per-user file
+`~/.rai/review-mcp-token`, created on first start and never stored in the repository.
+Point the client at it, for example in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.rai]
+url = "http://127.0.0.1:4191/mcp"
+http_headers = { Authorization = "Bearer <contents of ~/.rai/review-mcp-token>" }
+```
+
+The transport is stateless: each request gets a fresh MCP server over the shared
+sessions, with no server-initiated stream. Stop the server with Ctrl+C; drafts are
+not persisted.
+
 `--fixture` (alias `--demo`) loads a prepared sample draft based on a public
 paper, with seeded findings and citation previews. It makes no network or model
 calls. The panel-only entrypoint leaves stdout unused. Assets are embedded
