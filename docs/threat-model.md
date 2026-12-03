@@ -369,6 +369,11 @@ snapshot as current is not prevented by a stateless helper. Structural admission
 does not validate semantic review or approve a patch. The helper is experimental
 and introduces no default catalog, network/model call or new source grant.
 
+The owned MCP POST route records a static rejection code and allowlisted media class for
+HTTP 400, 406, 413 and 415. The diagnostic uses the application logger without request bindings.
+Media parameters and unknown values, request body, credentials and URL are excluded.
+Parser and authentication behavior are unchanged.
+
 ## Researcher section source download
 
 The selected line range is interpreted only against reachable owned TeX bytes with original

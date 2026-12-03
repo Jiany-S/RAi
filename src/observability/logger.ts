@@ -56,11 +56,19 @@ const safeLogSchema = z.object({
   outputTokens: z.number().int().nonnegative().optional(),
   costUsd: z.number().nonnegative().optional(),
   outcome: z.enum(['success', 'failure', 'degraded']).optional(),
+  mcpHttpMethod: z.literal('POST').optional(),
+  mcpMediaType: z
+    .enum(['json', 'plain', 'octet', 'form', 'missing', 'other'])
+    .optional(),
   errorCode: z
     .enum([
       'DB_UNAVAILABLE',
       'JOB_ERROR',
       'REQUEST_ERROR',
+      'MCP_BAD_REQUEST',
+      'MCP_NOT_ACCEPTABLE',
+      'MCP_BODY_TOO_LARGE',
+      'MCP_UNSUPPORTED_MEDIA_TYPE',
       'STARTUP_FAILED',
       'SHUTDOWN_FAILED',
       'SHUTDOWN_TIMEOUT',

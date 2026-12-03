@@ -1,10 +1,36 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, RouteShorthandOptions } from 'fastify';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { Actor } from '../domain/context.js';
 import type { McpAuthorization, McpScope } from '../mcp/oauth.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
+import { sanitizeLogFields } from '../observability/logger.js';
+
+const mcpRequestErrors = new Map([
+  [400, 'MCP_BAD_REQUEST'],
+  [406, 'MCP_NOT_ACCEPTABLE'],
+  [413, 'MCP_BODY_TOO_LARGE'],
+  [415, 'MCP_UNSUPPORTED_MEDIA_TYPE'],
+]);
+function mediaTypeClass(value: string | undefined) {
+  switch (value?.split(';', 1)[0]?.trim().toLowerCase()) {
+    case 'application/json':
+      return 'json';
+    case 'text/plain':
+      return 'plain';
+    case 'application/octet-stream':
+      return 'octet';
+    case 'application/x-www-form-urlencoded':
+    case 'multipart/form-data':
+      return 'form';
+    case '':
+    case undefined:
+      return 'missing';
+    default:
+      return 'other';
+  }
+}
 
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -73,7 +99,22 @@ export function registerCitationProjectMcp(
   });
   let active = 0;
   const actorRates = new Map<string, { until: number; count: number }>();
-  app.post('/mcp', { bodyLimit: 32768 }, async (request, reply) => {
+  const postOptions: RouteShorthandOptions = {
+    bodyLimit: 32768,
+    async onResponse(request, reply) {
+      const errorCode = mcpRequestErrors.get(reply.statusCode);
+      if (errorCode)
+        app.log.warn(
+          sanitizeLogFields({
+            event: 'request_error',
+            errorCode,
+            mcpHttpMethod: 'POST',
+            mcpMediaType: mediaTypeClass(request.headers['content-type']),
+          }),
+        );
+    },
+  };
+  app.post('/mcp', postOptions, async (request, reply) => {
     reply
       .header('cache-control', 'no-store')
       .header('referrer-policy', 'no-referrer');

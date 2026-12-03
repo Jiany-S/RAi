@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { expect, it } from 'vitest';
+import { createLogger } from '../../src/observability/logger.js';
 import { registerCitationProjectMcp } from '../../src/citation-projects/remote-mcp.js';
 import { mcpOAuthHarness } from '../helpers/mcp-oauth.js';
 
@@ -155,6 +156,98 @@ it('keeps discovery and private calls on the standard JSON transport with origin
     });
     expect(allowed.statusCode, allowed.body).toBe(200);
     expect(calls).toBe(1);
+  } finally {
+    await app.close();
+  }
+});
+
+it('records only static media and rejection classes for failed MCP POSTs', async () => {
+  const h = await mcpOAuthHarness();
+  const logs: string[] = [];
+  const app = Fastify({
+    loggerInstance: createLogger('warn', {
+      write: (line) => {
+        logs.push(line);
+      },
+    }),
+  });
+  app.post('/outside', async () => ({ status: 'ok' }));
+  registerCitationProjectMcp(app, {
+    origin: 'https://rai.example',
+    authorization: h.authorization,
+    createServer: () =>
+      new McpServer({ name: 'media-diagnostic-fixture', version: '1' }),
+  });
+  const token = await h.token();
+  const headers = {
+    host: 'rai.example',
+    origin: 'https://chatgpt.com',
+    accept: 'application/json, text/event-stream',
+    authorization: 'Bearer ' + token,
+    'request-id': 'hidden-request-header',
+  };
+  const invalidBody = '{hidden-test-body';
+  const secretParameter = 'hidden-content-parameter';
+  const unsupported = 'application/x-hidden-raw-media';
+  try {
+    for (const [media, status, payload] of [
+      ['application/json', 400, invalidBody],
+      ['text/plain; charset=' + secretParameter, 415, invalidBody],
+      ['application/octet-stream', 415, invalidBody],
+      ['application/x-www-form-urlencoded', 415, invalidBody],
+      [unsupported + '; private=' + secretParameter, 415, invalidBody],
+      [undefined, 415, undefined],
+    ] as const) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers: { ...headers, ...(media ? { 'content-type': media } : {}) },
+        ...(payload === undefined ? {} : { payload }),
+      });
+      expect(response.statusCode, response.body).toBe(status);
+    }
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/outside',
+          headers: { ...headers, 'content-type': unsupported },
+          payload: invalidBody,
+        })
+      ).statusCode,
+    ).toBe(415);
+
+    expect(
+      logs
+        .map((line) => JSON.parse(line))
+        .map((entry) => ({
+          event: entry.event,
+          mcpHttpMethod: entry.mcpHttpMethod,
+          mcpMediaType: entry.mcpMediaType,
+          errorCode: entry.errorCode,
+        })),
+    ).toEqual([
+      {
+        event: 'request_error',
+        mcpHttpMethod: 'POST',
+        mcpMediaType: 'json',
+        errorCode: 'MCP_BAD_REQUEST',
+      },
+      ...['plain', 'octet', 'form', 'other', 'missing'].map((mcpMediaType) => ({
+        event: 'request_error',
+        mcpHttpMethod: 'POST',
+        mcpMediaType,
+        errorCode: 'MCP_UNSUPPORTED_MEDIA_TYPE',
+      })),
+    ]);
+    for (const secret of [
+      token,
+      invalidBody,
+      secretParameter,
+      unsupported,
+      'hidden-request-header',
+    ])
+      expect(logs.join('')).not.toContain(secret);
   } finally {
     await app.close();
   }
