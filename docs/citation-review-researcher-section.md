@@ -130,5 +130,6 @@ first attempts, precise capture limits, the separate negative proxy comparisons 
 verification evidence. Native post-restart source delivery was not exercised in the new run.
 The source bundle was developer-prepared permitted text; this is engineering acceptance.
 
-The [one-researcher pilot kit](researcher-section-pilot/README.md) is ready for authorized
-enrollment. Consent, decisions, feedback and author time remain unrecorded.
+The [one-researcher pilot kit](researcher-section-pilot/README.md) is available. Enrollment,
+consent, source preparation and condition freezing remain pending. Decisions, feedback and
+author time remain unrecorded.

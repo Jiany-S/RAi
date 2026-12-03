@@ -1,8 +1,13 @@
 # One-researcher citation pilot
 
-Status as of December 3, 2026: ready for enrollment. No participant, consent, first outputs,
-human decisions, elapsed times or native acceptance have been recorded. This protocol is separate
+Status as of December 3, 2026: kit available; enrollment, consent, source preparation and condition
+freezing remain pending. No participant, first outputs, human decisions, elapsed times or native
+acceptance have been recorded for this pilot. This protocol is separate
 from the frozen nine-attempt retrieval study.
+
+The [separate native engineering journey](../citation-review-source-development-results.md)
+used developer-prepared evidence and scripted browser decisions. It is not a participant run.
+The blank record's preparation fields remain empty until actual enrollment and observation.
 
 ## Prepare before dispatch
 
@@ -27,7 +32,30 @@ from the frozen nine-attempt retrieval study.
    ordinary ChatGPT chat. Flip a coin to assign the run order and record it. Preserve the resulting
    order effect in the interpretation even if only one mode has working onboarding.
 
-### Match inspectable material
+### Source preparation and onboarding
+
+For the supplied-text route, the current portal accepts a manuscript ZIP containing the technical
+`rai-sources.txt` snapshot. It does not prepare that snapshot from normal paper PDFs. PDF draft
+intake and bounded reading are separate from adding papers as evidence. Record this limitation
+and the operator/developer assistance; do not describe the bundle as self-service source upload.
+
+Before a supplied-text run, the researcher and operator must:
+
+1. Select permitted original papers and versions, with their bibliographic identities.
+2. Extract and check exact bounded text, recording original/projected hashes, locators and limits.
+3. Have the operator validate the strict snapshot and package `rai-sources.txt` with the original
+   TeX/BibTeX ZIP, preserving its source bytes and paths.
+4. Supply the same inspectable text, identities and scopes to the ordinary arm, upload the RAi
+   bundle to the correct owned project, and check intake limitations before dispatch.
+
+Record who performed each step, help required, failed attempts and whether the researcher could
+repeat it without a developer. Shared material preparation has its own timing. RAi-specific
+packaging is part of RAi onboarding; record its duration as a subset without adding it twice.
+Ordinary file preparation/attachment belongs in that arm's onboarding. Unknown preparation time
+stays unknown. A prebuilt developer packet cannot be treated as zero setup time or proof of
+researcher self-service. Keep participant task/decision time separate from all preparation.
+
+### Public metadata/abstract option
 
 For the current public evidence route, use records with identifiable Crossref/arXiv metadata and
 actual public abstracts. Before dispatch capture the exact permitted abstracts and metadata that
@@ -38,7 +66,8 @@ configured adapter. Record any differences between the common snapshot and the a
 Treat failed access, extra material, unavailable versions and differences in inspection granularity
 as part of the result. If same-source access cannot be established, retain both runs as a practical
 workflow observation and leave the matched comparison unproven. Do not route private papers
-through arbitrary URLs or assume the 20-tool development target is connected.
+through arbitrary URLs. Pin the actual configured profile, source access and native catalog
+before dispatch; the supplied-source 20-tool profile and public metadata option are distinct.
 
 ### Stop and retain
 

@@ -1,5 +1,5 @@
 {
-  "protocol": "rai-researcher-section-pilot@1",
+  "protocol": "rai-researcher-section-pilot@2",
   "status": "run-not-performed",
   "enrollment": {
     "researcherStudyId": null,
@@ -12,6 +12,16 @@
     "sourceIdentitiesVersionsScopesAndHashes": null,
     "evaluatorOnlyCriteriaPrivateRef": null,
     "effectiveAccessCheckPrivateRef": null
+  },
+  "sourcePreparation": {
+    "mode": null,
+    "performedBy": null,
+    "originalFileHashesAndPermissionBasis": null,
+    "projectionVersionsScopesHashesPrivateRef": null,
+    "stepsAssistanceAndFailuresPrivateRef": null,
+    "sharedMaterialPreparationSeconds": null,
+    "timeObserverAndBoundaries": null,
+    "researcherCanRepeatWithoutDeveloper": null
   },
   "frozenBeforeDispatch": {
     "recordedAt": null,
@@ -28,6 +38,7 @@
     {
       "condition": "ordinary-chatgpt",
       "onboardingSeconds": null,
+      "sourcePreparationSecondsWithinOnboarding": null,
       "requestToFirstOutputSeconds": null,
       "researcherDecisionSeconds": null,
       "firstOutputPrivateRef": null,
@@ -59,6 +70,7 @@
     {
       "condition": "native-chatgpt-with-rai",
       "onboardingSeconds": null,
+      "sourcePreparationSecondsWithinOnboarding": null,
       "requestToFirstOutputSeconds": null,
       "researcherDecisionSeconds": null,
       "firstOutputPrivateRef": null,

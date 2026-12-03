@@ -4,14 +4,14 @@ A native ChatGPT section review now produces an inspected citation preview and u
 TeX/BibTeX copies through both active and saved downloads. This is engineering acceptance with
 scripted browser decisions. Real researcher acceptance remains untested.
 
-The separate first frozen comparison failed. Both masked provisional model judges rated all
+The separate first frozen local subscription-proxy comparison failed. Both masked provisional model judges rated all
 three ordinary GPT first reports acceptable and all three RAi attempts failed because no final
 report arrived. An exposed repair completed one section and tied the ordinary baseline.
 Neither comparison established an overall quality or efficiency advantage.
 
 ## First frozen comparison
 
-The December 3 comparison pinned code `f37d50512500acf0f9d7ee6c2bf668681333a354` and ran
+The December 3 local subscription-proxy comparison pinned code `f37d50512500acf0f9d7ee6c2bf668681333a354` and ran
 one first attempt per arm on SWMManywhere, MultiVae and abspy. Both arms used the same requested
 `gpt-6.2-sol` model at `xhigh` reasoning in isolated Codex subscription CLI contexts. The
 ordinary baseline had a competent common review prompt, generic lexical search and bounded
@@ -97,8 +97,8 @@ public software example. Its cached 15-tool client schema lacked the selection i
 cited-source wrappers. Four calls sent array values to the string `searchTerms` input and
 failed validation. Later valid calls returned inspected text. The generic missing-credit
 preview was blocked on that build, leaving zero previews and zero accepted exports. The
-first visible report and saved guidance are retained. Native response bytes, token counts
-and cost are unavailable. Native delivery with the 20-tool profile remains unproven.
+first visible report and saved guidance are retained. Raw provider response bytes, token counts
+and cost are unavailable. At that point, native delivery with the 20-tool profile was unproven.
 
 The first staging rollout attempt for `197d419` failed while `d3c522d` remained healthy. The
 deployment failure cause had not been established from that attempt. A separately retained retry
@@ -162,10 +162,10 @@ while background report data changed, and expired-session navigation returned to
 list before a second project selection succeeded. Neither was repaired during the first native
 attempt. No additional model prompt or critic pass was sent.
 
-The [one-researcher pilot](researcher-section-pilot/README.md) remains ready for authorized
-enrollment. Consent, feedback, accept/edit/reject outcomes and author time remain null in
-the pilot record. The comparisons used no project-paid inference. Subscription costs and
-prior shared spend remain unknown.
+The [one-researcher pilot kit](researcher-section-pilot/README.md) is available. Actual
+enrollment, consent, source preparation and condition freezing remain pending. Feedback,
+accept/edit/reject outcomes and author time remain null in the pilot record. The comparisons
+used no project-paid inference. Subscription costs and prior shared spend remain unknown.
 
 ## Local evidence receipts
 
