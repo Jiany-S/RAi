@@ -196,6 +196,12 @@ is eligible for support assessment and preview. The two modes share the cumulati
 budget, including upstream retries. Candidate IDs expire on draft changes. The search-terms-only
 form retains combined discovery and verification.
 
+A review stores at most 400 evidence records, 16 per claim. Of a claim's 16, at most 10 are
+unverified discovery leads, so the rest stays free for verifying selected leads. Leads past a
+claim's ten are dropped from the result, which then lists `discovery-lead-limit`. Verified
+evidence is stored whole or not at all. When a claim or the review is full, inspection fails with
+`EVIDENCE_LIMIT`. A review holds at most 200 citation previews.
+
 For support, pass `{sessionId,revision,claimId,evidenceId,assessment:{attribution,
 answer}}`. The answer follows the existing `SupportAnswer` contract:
 `label`, `explanation`, `sentenceQuotes`, `abstractQuotes`; each quote has exact
