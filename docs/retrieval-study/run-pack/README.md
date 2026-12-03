@@ -22,7 +22,7 @@ All times UTC. Add two hours for Beirut. Open a fresh Temporary chat for every a
 
 | UTC         | Slot        | Activity                                                                                           |
 | ----------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| By 13:00   | Gate review | Confirm receipts and verify the pre-run freeze. Record a go or no-go.                              |
+| By 13:00    | Gate review | Confirm receipts and verify the pre-run freeze. Record a go or no-go.                              |
 | 13:00–13:10 | Setup       | Open terminals and stage pinned artifacts for A.                                                   |
 | 13:10–14:10 | 01 A        | Fresh chat. Attach and verify the three pinned files together. Review and capture within the hour. |
 | 14:10–14:25 | Break       | File local records and verify the next attempt inputs.                                             |
