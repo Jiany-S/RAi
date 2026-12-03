@@ -107,3 +107,16 @@ owned-journey suites exercise separate decisions and accepted ZIPs. Exact releas
 independent ordinary-input portal receipts are recorded separately. Scripted or AI operator actions
 establish software mechanics. Researcher semantic acceptance and effective native account/tool
 connection remain separate gates.
+
+## Native engineering retest — December 4
+
+The [sanitized actual-account receipt](evidence/citation-native-self-service-20261204.json)
+records ordinary ZIP/PDF intake, heading selection, native source inspection, separate signed-in
+decisions, actual accepted TeX/BibTeX downloads and compilation without repairs. Active, saved
+and reopened ZIPs matched exactly. Replacement, removal and identical restoration kept earlier
+approvals retired; a scanned PDF remained unavailable until replaced with searchable text.
+
+The accepted export followed a plain-language authorship clarification. The first uncoached
+response is retained separately, and one saved download needed a retry. These are AI-tester
+engineering observations on synthetic inputs, not genuine researcher acceptance or a measured
+quality, reliability or efficiency improvement. Private evidence remains outside Git.

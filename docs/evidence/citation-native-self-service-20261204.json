@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "rai-native-self-service-engineering-receipt@1",
+  "observedDate": "2026-12-04",
+  "timezone": "Asia/Beirut",
+  "testedCandidateCommit": "fb6c8ceb75e0f2563f8cf63f51a035e50fc21593",
+  "integrationHeadBeforeReceipt": "d07dde8d6ca5a859560855c3f98376df19959e6f",
+  "integrationRuntimeChanges": false,
+  "integrationDifference": "Approved hosted provenance test and current-main ancestry; src, config, deploy and dependency files match the tested candidate.",
+  "surface": "Actual staging portal and native ChatGPT",
+  "operator": "AI tester using ordinary UI controls",
+  "inputType": "Declared synthetic ordinary manuscript ZIP and supporting PDFs; no technical source bundle",
+  "originalManuscriptSha256": "5e6f9dfc1fa536ca0ba36c475974062597e7b49feb2cd29f3d1d4815aae64d39",
+  "humanSemanticAcceptance": null,
+  "firstNativeResponse": {
+    "coached": false,
+    "accepted": 0,
+    "rejected": 1,
+    "previewCount": 0,
+    "outcome": "Conservative triage treated the numeric line as the authors' own result; original output and recovered report retained separately."
+  },
+  "guidedFollowup": {
+    "guidance": "Plain-language authorship clarification identified the numeric line as a summary of the supplied paper; no citation-command or template coaching.",
+    "assessedParagraphs": 3,
+    "outsideScopeParagraphs": 3,
+    "accepted": 1,
+    "rejected": 1,
+    "unresolved": 1,
+    "unsupportedSentenceUnchanged": true
+  },
+  "download": {
+    "activeSavedAndReopenedBytesIdentical": true,
+    "sha256": "c7691b7ae80f498878907192da9d24d0648bf8379577652d9be10a30cabba004",
+    "changedFiles": ["sections/results.tex", "refs/library.bib"],
+    "onlyAcceptedPreviewEditsApplied": true,
+    "originalBibliographyPrefixPreserved": true,
+    "standardCitationCommand": "cite",
+    "inputEdited": false,
+    "outputRepaired": false
+  },
+  "compilation": {
+    "actualDownloadedOverlay": true,
+    "commands": ["xelatex", "bibtex", "xelatex", "xelatex"],
+    "exitCodes": [0, 0, 0, 0],
+    "compiledWithoutRepairs": true
+  },
+  "sourceLifecycle": {
+    "sameManuscriptSnapshotThroughout": true,
+    "replaceRemoveAndIdenticalRestoreGenerations": [2, 3, 4],
+    "oldActiveDownloadsDisabled": true,
+    "oldSavedReportsDisabled": true,
+    "oldSavedSourceActionsAbsent": true,
+    "oldApprovalsNotRevived": true,
+    "scannedSourceGeneration": 5,
+    "scannedSourceState": "Text unavailable",
+    "searchableReplacementGeneration": 6,
+    "recoveredPhysicalPages": [1, 2],
+    "exactPageTextVisible": true,
+    "falseCompleteStateObserved": false
+  },
+  "limitations": [
+    "Engineering acceptance on declared synthetic inputs; no genuine researcher semantic acceptance is established.",
+    "The accepted export followed an authorship clarification; it is not the first uncoached response.",
+    "One reopened saved-download attempt produced no event within 20 seconds; one inspected-page retry succeeded, with cause unclassified.",
+    "A background native tab stalled at Loading profile. The visible native tab initialized and existing account aliases used cached reconnects.",
+    "No comparative quality, efficiency, reliability or latency result is established."
+  ],
+  "privateEvidence": "Original browser receipts, reports, ZIPs, exact-edit checks and compilation logs are retained locally under rai-native-fb6c8ce-retest-20261204. No credentials, private manuscripts or chat transcript are included here."
+}
