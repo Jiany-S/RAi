@@ -94,6 +94,23 @@ pdflatex -halt-on-error -interaction=nonstopmode main.tex
 pdflatex -halt-on-error -interaction=nonstopmode main.tex
 ```
 
+## Verification receipt
+
+Executable snapshot `eb7596237bccec2841d8a0780ecdd2c4fbc2b134` passed `pnpm verify` on
+December 3, 2026, with Node 24.22.3, pnpm 10.32.1 and Docker Desktop Linux. It passed 2,305
+unit/e2e/security/failure tests, 101 PostgreSQL tests and 28 Python tests, plus typecheck, lint,
+formatting, offline evaluations, app and container builds, container smoke and the legacy offline
+rehearsal. The final artifacts confirmed the catalog and archive hashes above. Applying only the
+actual downloaded copies to the original ZIP reproduced the reviewed source bytes and compiled
+with two bibliography entries and no undefined citations.
+
+The preliminary run was stopped during PostgreSQL checks after the independent review found and
+reproduced a file/directory path collision in ZIP export. The fixed archive writer rejects that
+collision in both insertion orders, including case aliases. The new boundary tests cover that
+case, unsafe paths, limits, UTF-8 roundtrip and selected paragraph context and coverage. The exact
+implementation run above includes the fix. Authentication and functional checks used synthetic
+fixtures, with no paid model calls.
+
 ## Native and human acceptance
 
 The [one-researcher pilot kit](researcher-section-pilot/README.md) is ready for authorized

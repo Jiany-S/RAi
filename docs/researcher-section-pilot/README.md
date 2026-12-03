@@ -47,8 +47,10 @@ final task report or stop in each. A report counts even if partial or invalid. A
 does not end the timer. Allow only format-neutral clarification about the exact files, source
 permissions or scope, using identical information if needed. Retain all first-response bytes,
 including earlier progress, the first report, visible tool actions, warnings, partial results,
-timeout or blocked sign-in. Save any active partial RAi guidance. A retry after a failure belongs in a
-separately labelled run. For ordinary ChatGPT, retain the first exact TeX/BibTeX proposals as files
+timeout or blocked sign-in. Record the first report's capture time and SHA-256 before validation,
+transcription or normalization. Hash the original bytes when the client exposes them, or the
+directly saved visible capture as-is. Save any active partial RAi guidance. A retry after a
+failure belongs in a separately labelled run. For ordinary ChatGPT, retain the first exact TeX/BibTeX proposals as files
 if actually provided or transcribed unambiguously by the operator. Keep that transcription and
 the original first answer together and record operator time. Never add an inferred correction.
 
