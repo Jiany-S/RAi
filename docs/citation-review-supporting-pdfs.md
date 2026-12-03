@@ -8,6 +8,17 @@ and same-account/reconnection instructions. Portal sign-in does not establish a 
 connection. Keep the evidence and decisions attached to your manuscript, then apply only changes
 you approve. No comparative accuracy, efficiency or researcher-satisfaction claim is established.
 
+The manuscript itself must be the LaTeX/BibTeX source ZIP for tracked findings, evidence,
+accept/reject and accepted source export. A manuscript PDF provides reading-only guidance in
+ChatGPT; prose findings in that chat do not create RAi review records. Import and review entry
+label this distinction and link back to upload the source ZIP to the same project. Supporting-paper
+PDFs are added separately within the source project's review page.
+
+The browser permits up to five minutes for draft transfer and confirmation, displays transfer
+progress, and distinguishes sending the file from receiving a successful intake receipt. A timeout
+retains the selected file and upload identity so retrying the same intent can reuse a committed
+upload. A timeout is never displayed as successful intake or extraction.
+
 ## Bounded input and identity
 
 Choose an existing linked bibliography entry with a DOI or exact versioned arXiv identifier, or
