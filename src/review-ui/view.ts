@@ -2590,18 +2590,20 @@ async function switchSession(sessionId, openedReport, openedDraft) {
     }
   }
 }
-async function updateReport(action, message = '') {
+async function updateReport(action, message = '', expectedCurrent) {
   if (switching || !current) return;
   const version = switchVersion;
   const sessionId = current.sessionId;
+  const stillCurrent = () => version === switchVersion && current?.sessionId === sessionId &&
+    (expectedCurrent === undefined || current === expectedCurrent);
   try {
     const report = await action();
-    if (version !== switchVersion || current.sessionId !== sessionId) return;
+    if (!stillCurrent()) return;
     const draft = currentDraft && report.revision === current.revision ? currentDraft :
       await api('draft', reportRef(report));
     const reading = draft === currentDraft || !$('toggle-source') ? currentReading :
       await api('reading', reportRef(report));
-    if (version !== switchVersion || current.sessionId !== sessionId) return;
+    if (!stillCurrent()) return;
     currentReading = reading;
     render(report, draft);
     notice(message);
@@ -3923,7 +3925,8 @@ async function pollReview() {
         reviewSignature(report) === reviewSignature(current)) return;
     const added = report.findings.length - current.findings.length;
     await updateReport(async () => report,
-      added > 0 ? added + (added === 1 ? ' new finding.' : ' new findings.') : 'Review updated.');
+      added > 0 ? added + (added === 1 ? ' new finding.' : ' new findings.') : 'Review updated.',
+      requested);
   } catch {
     // A failed poll is retried on the next tick; explicit actions still report errors.
   } finally {
