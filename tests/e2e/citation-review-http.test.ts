@@ -4,6 +4,18 @@ import {
   seedSyntheticDemo,
 } from '../../src/review-ui/demo.js';
 import { startCitationReviewPanel } from '../../src/review-ui/server.js';
+import { readManualProjectZip } from '../../src/connectors/overleaf-git/zip.js';
+import { sourceProposalZip } from '../../src/review-ui/source-proposal-zip.js';
+
+it('keeps distinct source files with the same basename in one archive', async () => {
+  const source = {
+    'intro/section.tex': 'Introduction edit.',
+    'methods/section.tex': 'Methods edit.',
+    'refs.bib': '@misc{reference,title={A work}}',
+  };
+  const archive = await readManualProjectZip(sourceProposalZip(source));
+  expect(archive.files.map(({ path }) => path)).toEqual(Object.keys(source));
+});
 
 it('serves a runnable panel and exports only explicitly accepted, revision-bound source proposals', async () => {
   const sessions = createSyntheticDemoSessions(),
@@ -81,6 +93,29 @@ it('serves a runnable panel and exports only explicitly accepted, revision-bound
       accepted: 1,
       unresolved: 0,
     });
+    const download = await fetch(panel.origin + '/api/source-download', {
+      method: 'POST',
+      headers: {
+        Cookie: cookie,
+        Origin: panel.origin,
+        'X-RAi-CSRF': bootstrap.csrf,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(ref),
+    });
+    expect(download.status).toBe(200);
+    expect(download.headers.get('content-type')).toBe('application/zip');
+    const downloaded = await readManualProjectZip(
+      new Uint8Array(await download.arrayBuffer()),
+    );
+    expect(downloaded.files.map(({ path }) => path).sort()).toEqual(
+      Object.entries(result.data.result.proposedSources)
+        .filter(
+          ([path, text]) => result.data.result.draft.sources[path] !== text,
+        )
+        .map(([path]) => path)
+        .sort(),
+    );
     expect(JSON.stringify(result.data)).not.toContain(bootstrap.csrf);
     const applied = await post('apply-accepted', {
       ...ref,
