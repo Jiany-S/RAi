@@ -85,7 +85,10 @@ This removes a separate 30-second receive cap; it does not establish the cause o
 client-side `UPLOAD_TIMEOUT` or guarantee a specific network throughput.
 
 Owned generic citation templates use the configured command only when literal reachable citation
-use or a top-level root-preamble package declaration makes it available. Otherwise they use standard
+use or a top-level preamble package declaration makes it available. Literal preamble inputs are
+followed in document order using the source parser's path and ambiguity rules. Inspection stops at
+the first document start, including one reached through an input; inactive, grouped, dynamic and
+body-only includes do not establish package availability. Otherwise the templates use standard
 `\cite` and report the chosen template before preview/acceptance. Explicit venue templates remain
 explicit. Saved compatible previews retain their exact bytes; an older incompatible generic
 acceptance is refused, with a fresh review required instead of silently rewriting its approved edit.
@@ -120,3 +123,7 @@ The accepted export followed a plain-language authorship clarification. The firs
 response is retained separately, and one saved download needed a retry. These are AI-tester
 engineering observations on synthetic inputs, not genuine researcher acceptance or a measured
 quality, reliability or efficiency improvement. Private evidence remains outside Git.
+
+That receipt is pinned to deployed `fb6c8ce`. The subsequent included-preamble compatibility fix
+has separate automated regression coverage, including exact saved ZIP bytes for a first `citep`,
+`parencite` or `autocite` acceptance. The native journey has not been repeated on that later fix.

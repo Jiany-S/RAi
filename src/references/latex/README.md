@@ -18,6 +18,10 @@ scanned once. Cycles, missing includes/bibliographies, ambiguous paths and
 unsupported known-command arguments produce located warnings. Consumers must
 retain these warnings when reporting partial inspection.
 
+`resolveTexInclude(project, currentFile, target)` shares the parser's literal path resolver for
+consumers inspecting include order. It returns only an unambiguous existing `.tex` path, without
+reading files or executing TeX. It does not establish that the include is active in the document.
+
 Supported citation commands are `cite`, `citep`, `citet`, `citeauthor`, `citeyear`,
 `citealp`, `citealt`, `parencite`, `textcite`, `autocite`, `citeyearpar`, `shortcite`,
 `citenum`, `nocite`, `footcite`, `supercite` and `fullcite`, including capitalized

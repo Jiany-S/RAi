@@ -463,6 +463,12 @@ instead of rewriting accepted edits. `owned-citation-template.test.ts` covers ma
 literal-package/command boundaries and compatible legacy export bytes; actual fixture overlay
 compilation is recorded separately.
 
+Packages loaded through literal preamble inputs remain available to first-citation proposals and
+saved exports. Follow nested inputs in document order, stop at the first document start, and reuse
+the parser's refusal of ambiguous or escaping paths. Inactive and body-only inputs do not establish
+availability. The same template suite covers first accepted natbib/biblatex ZIPs without rewriting
+their bytes, nested paths, inactive includes, cycles and an included document start.
+
 | Ordinary source preparation failure                                              | Required behavior                                                                                                        | Check                                                          |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
 | Archive contains many unlinked historic TeX fragments                            | Resolve the literal root first, prepare the complete bounded reachable map, preserve original ZIP, expose excluded count | `owned-source-preparation.test.ts`                             |
