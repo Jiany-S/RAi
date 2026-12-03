@@ -1,3 +1,4 @@
+import { MAX_PREPARED_REVIEW_PARAGRAPHS } from '../references/review/index.js';
 import { ReviewSessions } from '../review-ui/service.js';
 import type { EvidencePort } from '../review-ui/service.js';
 import type { ConfirmedTemplate } from '../references/audit/format.js';
@@ -83,6 +84,7 @@ export function createOwnedReviewBridge(
         },
       };
       const engine = new ReviewSessions({
+        maxParagraphs:MAX_PREPARED_REVIEW_PARAGRAPHS,
         ...engineOptions,
         ...(source.sourceAccess
           ? {

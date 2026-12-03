@@ -30,17 +30,13 @@ retains whole items and an advancing cursor within its explicit byte budget. Tex
 resolve only when exact and unique; explicit offsets still undergo the core exact-match check.
 Active sessions remain process-local; migration 0012 stores bounded report checkpoints. Missing
 storage is explicit and unsaved changes remain distinguishable/downloadable.
-On the experimental uncited-draft branch, a configured journal gets one automatic checkpoint
-after the first nonempty batch assessment, including assessments with no findings. This uses
-the existing assessment action and checkpoint format; it adds no model call or tool. Later
-work remains explicitly unsaved until the normal save. The automatic attempt has a five-second
-storage deadline. A storage limit/failure returns accepted coverage, `unsaved`, and a static
-`earlyCheckpointError`; when reauthorization succeeds, callers can continue or explicitly save
-without replaying the batch. The deadline bounds waiting, not cancellation of an in-flight SQL
-transaction. If storage contention also blocks the mandatory authority check, the operation
-still fails closed; continued triage through every database stall is not guaranteed.
-This preserves partial guidance after restart, not the active engine or a completed review.
-It is not deployed or part of the earlier frozen native comparison (#150).
+Hosted composition sets the preparation cap to 1,000 parsed paragraphs. Summary
+`paragraphTraversal` reports prepared, remaining reachable, unreachable and pending-assessment
+counts; hosted summaries add `nextAction`. Report `page.nextOffset` remains local to its section.
+Every nonempty accepted batch attempts a checkpoint. Recoverable storage errors are returned as
+`checkpointError` while accepted coverage remains available. Checkpoints carry a monotonic
+`saveSequence`; `REVIEW_STORAGE_SUPERSEDED` refuses delayed saves that would overwrite newer
+coverage. Earlier stored checkpoints remain readable without the new optional metadata.
 Checkpoint `rai-owned-review-checkpoint@2` includes the owned source descriptor, full origin-tagged
 warning records and scope limitations. Legacy `@1` reads explicitly disclose missing source scope.
 Browser findings carry an evidence count/hash. The authenticated POST `evidence` route pages one

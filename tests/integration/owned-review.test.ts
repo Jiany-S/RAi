@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createDatabase } from '../../src/db/client.js';
 import { users } from '../../src/db/schema/identity.js';
 import { createLogger } from '../../src/observability/logger.js';
@@ -14,6 +14,10 @@ import { sourceZip, sourceFiles } from '../helpers/owned-review.js';
 import { pdfFixture } from '../helpers/document-extract.js';
 import type { OwnedReviewSessions } from '../../src/citation-projects/owned-review.js';
 import { createPostgresReviewJournal } from '../../src/citation-projects/review-journal-postgres.js';
+import type {
+  ReviewCheckpoint,
+  ReviewJournal,
+} from '../../src/citation-projects/review-journal.js';
 
 let container: StartedPostgreSqlContainer,
   database: ReturnType<typeof createDatabase>,
@@ -77,6 +81,278 @@ async function imported(
   );
   return result;
 }
+async function seededCheckpoint(
+  journal: ReviewJournal,
+): Promise<ReviewCheckpoint> {
+  const project = await imported();
+  const bridge = createOwnedReviewBridge(repository, { journal });
+  try {
+    const opened = await bridge.open(
+      actor,
+      { projectId: project.project.id, snapshotId: project.snapshot.id },
+      signal(),
+    );
+    const ref = { reviewId: opened.reviewId, revision: opened.revision };
+    await bridge.checkpoint(actor, ref, signal());
+    const saved = await journal.read(
+      actor,
+      project.project.id,
+      ref.reviewId,
+      signal(),
+    );
+    if (
+      saved?.schemaVersion !== 'rai-owned-review-checkpoint@2' ||
+      saved.saveSequence === undefined
+    )
+      throw Error('EXPECTED_ORDERED_CHECKPOINT_FIXTURE');
+    return { ...saved, saveSequence: saved.saveSequence };
+  } finally {
+    bridge.close();
+  }
+}
+
+async function holdDatabaseLock(statement: string, params: string[] = []) {
+  const connection = await database.pool.connect();
+  try {
+    await connection.query('begin');
+    const identity = await connection.query<{ pid: number }>(
+      'select pg_backend_pid() as pid',
+    );
+    await connection.query(statement, params);
+    let finished = false;
+    return {
+      pid: identity.rows[0]!.pid,
+      async finish(commit = false) {
+        if (finished) return;
+        finished = true;
+        try {
+          await connection.query(commit ? 'commit' : 'rollback');
+        } finally {
+          connection.release();
+        }
+      },
+    };
+  } catch (error) {
+    try {
+      await connection.query('rollback');
+    } finally {
+      connection.release();
+    }
+    throw error;
+  }
+}
+
+async function waitForDatabaseQueue(blockerPid: number) {
+  await vi.waitFor(
+    async () => {
+      const result = await database.pool.query<{ waiting: boolean }>(
+        "select exists (select 1 from pg_stat_activity where datname = current_database() and application_name = 'rai' and wait_event_type = 'Lock' and $1::int = any(pg_blocking_pids(pid))) as waiting",
+        [blockerPid],
+      );
+      expect(result.rows[0]?.waiting).toBe(true);
+    },
+    { timeout: 2500, interval: 20 },
+  );
+}
+
+async function storedCheckpointArtifact(before: ReviewCheckpoint) {
+  const row = await database.pool.query<{ artifact: ReviewCheckpoint }>(
+    'select artifact from citation_review_checkpoints where owner_id = $1 and review_id = $2',
+    [before.savedBy, before.reviewId],
+  );
+  return row.rows[0]?.artifact;
+}
+
+it.each(['owner', 'project'] as const)(
+  'cancels a timed-out checkpoint queued at the %s lock before attempting the next blocked query',
+  async (stage) => {
+    const journal = createPostgresReviewJournal(database.db);
+    const before = await seededCheckpoint(journal);
+    const projectLock =
+      'select id from citation_projects where id = $1 for update';
+    const queued =
+      stage === 'owner'
+        ? await holdDatabaseLock(
+            'select id from users where id = $1 for update',
+            [actor.subject],
+          )
+        : await holdDatabaseLock(projectLock, [before.projectId]);
+    let downstream: Awaited<ReturnType<typeof holdDatabaseLock>> | undefined;
+    let finished: unknown;
+    let pending: Promise<void> | undefined;
+    const deadline = new AbortController();
+    try {
+      downstream =
+        stage === 'owner'
+          ? await holdDatabaseLock(projectLock, [before.projectId])
+          : await holdDatabaseLock(
+              'lock table citation_review_checkpoints in access exclusive mode',
+            );
+      pending = journal
+        .save(
+          actor,
+          { ...before, saveSequence: before.saveSequence + 1 },
+          deadline.signal,
+        )
+        .then(
+          () => {
+            finished = 'unexpectedly saved';
+          },
+          (error: unknown) => {
+            finished = error;
+          },
+        );
+      await waitForDatabaseQueue(queued.pid);
+      // Start the small test deadline only after Postgres confirms the save is queued.
+      await new Promise<void>((resolve) => {
+        setTimeout(() => {
+          deadline.abort(
+            new DOMException('Fixture checkpoint wait expired', 'TimeoutError'),
+          );
+          resolve();
+        }, 25);
+      });
+      await queued.finish();
+      // The downstream lock is still held. A late authority/quota query would stall here.
+      await vi.waitFor(
+        () => expect(finished).toMatchObject({ code: 'CANCELLED' }),
+        { timeout: 2000, interval: 20 },
+      );
+    } finally {
+      await queued.finish();
+      await downstream?.finish();
+      await pending;
+    }
+    expect(await storedCheckpointArtifact(before)).toEqual(before);
+  },
+);
+
+it('refuses a queued checkpoint when owner disablement wins the Postgres row lock', async () => {
+  const journal = createPostgresReviewJournal(database.db);
+  const before = await seededCheckpoint(journal);
+  const disable = await holdDatabaseLock(
+    "update users set status = 'disabled' where id = $1",
+    [actor.subject],
+  );
+  const pending = journal
+    .save(actor, { ...before, saveSequence: before.saveSequence + 1 }, signal())
+    .then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+  try {
+    await waitForDatabaseQueue(disable.pid);
+    await disable.finish(true);
+    expect(await pending).toMatchObject({ code: 'OWNED_REVIEW_STALE' });
+    expect(await storedCheckpointArtifact(before)).toEqual(before);
+  } finally {
+    await disable.finish();
+    await pending;
+  }
+});
+
+it('rejects delayed older and equal-order Postgres writes after a later assessment checkpoint', async () => {
+  const journal = createPostgresReviewJournal(database.db);
+  const bridge = createOwnedReviewBridge(repository, { journal });
+  try {
+    const project = await imported();
+    const opened = await bridge.open(
+      actor,
+      { projectId: project.project.id, snapshotId: project.snapshot.id },
+      signal(),
+    );
+    const ref = { reviewId: opened.reviewId, revision: opened.revision };
+    const assess = async () => {
+      const { batch } = await bridge.nextBatch(
+        actor,
+        { ...ref, maxParagraphs: 1 },
+        signal(),
+      );
+      expect(batch).not.toBeNull();
+      return bridge.recordAssessment(
+        actor,
+        {
+          ...ref,
+          assessment: {
+            batchId: batch!.id,
+            revision: ref.revision,
+            attribution: {
+              host: 'Postgres record-order fixture',
+              model: 'authored-no-model',
+            },
+            paragraphs: batch!.paragraphs.map(({ id }) => ({
+              paragraphId: id,
+              findings: [],
+            })),
+          },
+        },
+        signal(),
+      );
+    };
+    await assess();
+    const first = await journal.read(
+      actor,
+      project.project.id,
+      ref.reviewId,
+      signal(),
+    );
+    if (
+      first?.schemaVersion !== 'rai-owned-review-checkpoint@2' ||
+      first.saveSequence === undefined
+    )
+      throw Error('EXPECTED_ORDERED_FIRST_CHECKPOINT');
+    expect(first.saveSequence).toBe(1);
+    expect(first.report.coverage.assessed).toBe(1);
+    await assess();
+    const second = await journal.read(
+      actor,
+      project.project.id,
+      ref.reviewId,
+      signal(),
+    );
+    if (
+      second?.schemaVersion !== 'rai-owned-review-checkpoint@2' ||
+      second.saveSequence === undefined
+    )
+      throw Error('EXPECTED_ORDERED_SECOND_CHECKPOINT');
+    expect(second.saveSequence).toBe(2);
+    expect(second.report.coverage.assessed).toBe(2);
+    await bridge.checkpoint(actor, ref, signal());
+    for (const old of [first, second]) {
+      await expect(
+        journal.save(
+          actor,
+          { ...old, saveSequence: old.saveSequence! },
+          signal(),
+        ),
+      ).rejects.toMatchObject({ code: 'REVIEW_STORAGE_SUPERSEDED' });
+    }
+    const newest = await journal.read(
+      actor,
+      project.project.id,
+      ref.reviewId,
+      signal(),
+    );
+    expect(newest).toMatchObject({
+      saveSequence: 3,
+      report: { coverage: { assessed: 2 } },
+    });
+    if (newest?.schemaVersion !== 'rai-owned-review-checkpoint@2')
+      throw Error('EXPECTED_ORDERED_CURRENT_CHECKPOINT');
+    await expect(
+      journal.save(actor, { ...newest, saveSequence: 3 }, signal()),
+    ).rejects.toMatchObject({ code: 'REVIEW_STORAGE_SUPERSEDED' });
+    await expect(
+      journal.save(actor, { ...first, saveSequence: 4 }, signal()),
+    ).rejects.toMatchObject({ code: 'REVIEW_STORAGE_SUPERSEDED' });
+    expect(
+      await journal.read(actor, project.project.id, ref.reviewId, signal()),
+    ).toEqual(newest);
+  } finally {
+    bridge.close();
+  }
+});
+
 it('reclaims retired report slots on the next save while retaining another project and enforcing the current limit', async () => {
   const journal = createPostgresReviewJournal(database.db);
   const bridge = createOwnedReviewBridge(repository, { journal });
@@ -98,18 +374,22 @@ it('reclaims retired report slots on the next save while retaining another proje
       opened.reviewId,
       signal(),
     );
-    if (stored?.schemaVersion !== 'rai-owned-review-checkpoint@2')
+    if (
+      stored?.schemaVersion !== 'rai-owned-review-checkpoint@2' ||
+      stored.saveSequence === undefined
+    )
       throw Error('EXPECTED_CHECKPOINT_FIXTURE');
+    const { saveSequence } = stored;
     for (let index = 1; index < 20; index++)
       await journal.save(
         actor,
-        { ...stored, reviewId: randomUUID().replaceAll('-', '') },
+        { ...stored, saveSequence, reviewId: randomUUID().replaceAll('-', '') },
         signal(),
       );
     await expect(
       journal.save(
         actor,
-        { ...stored, reviewId: randomUUID().replaceAll('-', '') },
+        { ...stored, saveSequence, reviewId: randomUUID().replaceAll('-', '') },
         signal(),
       ),
     ).rejects.toMatchObject({ code: 'REVIEW_STORAGE_LIMIT' });

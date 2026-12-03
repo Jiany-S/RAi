@@ -3,13 +3,13 @@ import { formatCitation } from '../references/audit/format.js';
 import { draftRevision, fingerprint } from '../references/audit/scan.js';
 import type { Draft } from '../references/audit/scan.js';
 import { composeProposedSources } from '../review-ui/proposed-sources.js';
-import type { ReviewCheckpoint } from './review-journal.js';
+import type { StoredReviewCheckpoint } from './review-journal.js';
 import { OwnedReviewError } from './review-contracts.js';
 import { sourceProposalZip } from './source-proposal-zip.js';
 
 /** Verify and compose saved acceptances against the original draft without an engine. */
 export function savedSourceProposalZip(
-  checkpoint: ReviewCheckpoint,
+  checkpoint: Extract<StoredReviewCheckpoint,{schemaVersion:'rai-owned-review-checkpoint@2'}>,
   draft: Draft,
 ): Buffer {
   const { report, reviewId, revision, savedBy } = checkpoint;

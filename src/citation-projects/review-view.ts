@@ -15,7 +15,7 @@ ${paperSectionHtml}
 <details><summary>Review scope and extraction limits</summary><p id="scope"></p><ul id="limits"></ul><button id="warnings" type="button" disabled>Read extraction warnings</button></details>
 <section aria-labelledby="findings-heading"><h2 id="findings-heading">Citation findings</h2><div id="findings"><p>No findings loaded.</p></div><div class="actions"><button id="previous" type="button" hidden>Previous findings</button><button id="more" type="button" hidden>Next findings</button></div></section>
 <section id="cited-section" hidden aria-labelledby="cited-heading"><h2 id="cited-heading">Existing citation support</h2><p id="cited-coverage"></p><div id="cited-findings"></div><button id="cited-more" type="button" hidden>Read more citation assessments</button></section>
-<section aria-labelledby="saved-heading"><h2 id="saved-heading">Saved reviews</h2><p class="note">Saved reports and researcher decisions survive restart. An active review does not: ask ChatGPT to start a fresh run from the saved manuscript. Changed drafts invalidate older suggestions.</p><ul id="saved"></ul></section>
+<section aria-labelledby="saved-heading"><h2 id="saved-heading">Saved reviews</h2><p class="note">Saved reports and researcher decisions survive restart. An active review does not: ask ChatGPT to start a fresh run from the saved manuscript. Changed manuscripts or supporting papers invalidate older suggestions.</p><ul id="saved"></ul></section>
 <details><summary>How to compare against ordinary ChatGPT</summary><p>Use the same original manuscript file in two new chats, select the same visible model and record its settings. In the first chat leave RAi disabled and use the comparison prompt. In the second enable RAi and use the review prompt. Keep the first complete outputs, unavailable evidence and failures. Different file processing or source access remains a comparison limitation; this is a practical pilot, not the controlled API benchmark.</p></details>
 <p class="note">RAi stores proposals. Only this signed-in browser channel records your decisions; model tools cannot accept them. Downloads do not change your original manuscript.</p></main></body></html>`;
 
@@ -92,7 +92,7 @@ export const reviewPageScript = String.raw`(() => {
   function renderSaved() {
     el('saved').replaceChildren();
     for(const saved of manifest.saved) {
-      const item=node('li',new Date(saved.savedAt).toLocaleString() + (saved.current ? ' · saved guidance' : ' · older draft; suggestions invalidated'));
+      const item=node('li',new Date(saved.savedAt).toLocaleString() + (saved.current ? ' · saved guidance' : ' · manuscript or supporting papers changed; suggestions invalidated'));
       const button=node('button','Download saved report'); button.type='button'; button.disabled=!saved.current;
       button.onclick=async()=>{try{download(await api(base+'/saved/'+saved.reviewId),'rai-saved-review.json');}catch(error){failure(error);}};
       item.append(' ',button);
@@ -209,6 +209,7 @@ export const reviewPageScript = String.raw`(() => {
             } catch(error) {
               failure(error);
               if(!stopped && !invalidated.has(error.message)) { await refresh().catch(()=>undefined); failure(error); }
+              if(error.message==='OWNED_REVIEW_BUSY') say('Your decision was not saved because the review is updating. Try again shortly.');
               for(const choice of buttons.children) choice.disabled=choice.className==='accept'&&!preview;
               return;
             }

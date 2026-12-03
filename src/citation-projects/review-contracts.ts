@@ -139,6 +139,7 @@ export const ownedReviewErrorCodes = [
   'REVIEW_EVIDENCE_TOO_LARGE',
   'REVIEW_STORAGE_UNAVAILABLE',
   'REVIEW_STORAGE_LIMIT',
+  'REVIEW_STORAGE_SUPERSEDED',
   'REVIEW_QUOTE_NOT_UNIQUE',
 ] as const;
 export class OwnedReviewError extends Error {

@@ -8,6 +8,12 @@ denials. The distinct [native pilot kit](researcher-section-pilot/README.md) con
 task criteria and blank human outcome fields. Local fixture actions do not establish native,
 scientific or author acceptance.
 
+The hosted large-draft follow-up raises paragraph preparation from 500 to 1,000, distinguishes
+report pagination from remaining traversal, and checkpoints every accepted batch. Actual SDK
+exhaustion, PostgreSQL delayed-write/owner controls, and deterministic checkpoint-budget tests
+exercise coverage and progress preservation. These are reliability checks, not citation accuracy,
+automatic review completion, or active-engine restoration after restart.
+
 The [paragraph experiment](citation-review-paragraph-workflow.md) reduces scripted SDK bookkeeping
 (8 to 4 calls; 2 to 1 actual reads) with identical proposals and structural decisions. Tests cover
 atomicity, actual evidence reuse, safe schema recovery, final byte budgets, literal formatting,

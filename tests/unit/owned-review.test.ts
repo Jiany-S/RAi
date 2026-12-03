@@ -121,6 +121,9 @@ it('preserves full warning-heavy source scope after restart and labels legacy sa
     expect(saved.limitations).toEqual(opened.limitations);
     expect(download.ownedWarnings).toEqual(saved.warnings);
     expect(download.ownedLimitations).toEqual(saved.limitations);
+    expect(saved.report.paragraphTraversal).toBeDefined();
+    const historicalReport = { ...saved.report };
+    delete historicalReport.paragraphTraversal;
     stored = {
       schemaVersion: 'rai-owned-review-checkpoint@1',
       reviewId: saved.reviewId,
@@ -129,7 +132,7 @@ it('preserves full warning-heavy source scope after restart and labels legacy sa
       snapshotId: saved.snapshotId,
       rawHash: saved.rawHash,
       derivedHash: saved.derivedHash,
-      report: saved.report,
+      report: historicalReport,
       savedBy: saved.savedBy,
       savedAt: saved.savedAt,
     };
@@ -148,6 +151,8 @@ it('preserves full warning-heavy source scope after restart and labels legacy sa
         signal(),
       ),
     ).rejects.toMatchObject({ code: 'REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE' });
+
+    expect(old.report).not.toHaveProperty('paragraphTraversal');
     expect(old.limitations.join(' ')).toContain(
       'did not retain the owned source scope',
     );

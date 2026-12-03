@@ -8,6 +8,24 @@ The [researcher section development revision](citation-review-researcher-section
 an explicit TeX line range and an authenticated ZIP of accepted source copies on a separate
 branch. The instructions below describe the original v3 journey.
 
+## Large drafts and saved progress
+
+The hosted source-ZIP review prepares up to 1,000 parsed paragraphs, increased from 500.
+This is a paragraph limit, not a citation count. File, source-byte and per-batch limits still
+apply. The standalone review core retains its 500-paragraph default unless explicitly configured.
+`paragraphTraversal` distinguishes prepared, reachable, pending and unavailable paragraphs;
+`nextAction` identifies the remaining batch work. Reaching the end of one report page does not
+finish the paragraph sweep. A lost pending batch can be requested again on the same review and
+revision with the published batch limits.
+
+With a configured journal, each accepted nonempty paragraph assessment attempts a bounded
+checkpoint. A storage failure leaves the accepted batch in memory and reports unsaved progress;
+the next batch or an explicit save can retry without replaying the assessment. Monotonic save
+ordering prevents an older delayed write from replacing newer coverage. PostgreSQL lock and
+statement budgets bound checkpoint work separately from the five-second acknowledgment wait.
+These changes preserve progress, but do not restore an active engine after restart, force the
+model to finish its review, or establish citation correctness.
+
 Staging checks on November 29: the host advertised 15 tools, accepted a labelled synthetic source
 ZIP through the authenticated portal and reused its exact duplicate. A fresh ChatGPT conversation
 listed/retrieved that same owned project. A real SDK connected over HTTPS and listed all 15 tools.

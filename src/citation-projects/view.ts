@@ -50,7 +50,7 @@ export const projectPageScript = String.raw`(() => {
   async function loadDetail(id) {
     detail = await api('/api/citation-projects/' + encodeURIComponent(id));
     el('detail').hidden = false; el('detail-heading').textContent = detail.project.title; el('rename-title').value = detail.project.title;
-    el('project-identity').textContent = 'Manuscript version ' + detail.project.version;
+    el('project-identity').textContent = 'Project version ' + detail.project.version;
     el('snapshots').replaceChildren();
     const reviewLink = element('a', 'Open citation review'); reviewLink.href = '/projects/' + encodeURIComponent(id) + '/review'; const reviewItem = element('li'); reviewItem.append(reviewLink); el('snapshots').append(reviewItem);
     for (const snapshot of detail.snapshots) {

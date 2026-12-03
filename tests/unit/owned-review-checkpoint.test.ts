@@ -13,11 +13,17 @@ import {
   reviewOwner,
   otherReviewOwner,
   sourceReviewAccess,
+  sourceFiles,
 } from '../helpers/owned-review.js';
 
 const signal = () => new AbortController().signal;
 async function fixture(save?: ReviewJournal['save']) {
-  const access: CurrentReviewSnapshot = await sourceReviewAccess();
+  const access: CurrentReviewSnapshot = await sourceReviewAccess({
+    ...sourceFiles,
+    'sections/method.tex':
+      sourceFiles['sections/method.tex'] +
+      '\r\nAn authored third paragraph.\r\n',
+  });
   let stored: StoredReviewCheckpoint | undefined;
   const journal: ReviewJournal = {
     save: vi.fn(
@@ -56,6 +62,12 @@ async function fixture(save?: ReviewJournal['save']) {
     reviews.nextBatch(reviewOwner, { ...ref, maxParagraphs: 1 }, signal());
   const input = (
     batch: NonNullable<Awaited<ReturnType<typeof next>>['batch']>,
+    findings: {
+      claim: string;
+      kind: 'uncited-claim';
+      reason: string;
+      ambiguous: boolean;
+    }[] = [],
   ) => ({
     ...ref,
     assessment: {
@@ -67,7 +79,7 @@ async function fixture(save?: ReviewJournal['save']) {
       },
       paragraphs: batch.paragraphs.map((paragraph) => ({
         paragraphId: paragraph.id,
-        findings: [],
+        findings,
       })),
     },
   });
@@ -86,7 +98,7 @@ async function fixture(save?: ReviewJournal['save']) {
   };
 }
 
-it('preserves the first assessed batch across restart without a save action, and makes later unsaved work explicit', async () => {
+it('preserves later empty and finding batches across restart without a separate save action', async () => {
   const h = await fixture();
   let restarted: OwnedReviewSessions | undefined;
   try {
@@ -109,14 +121,39 @@ it('preserves the first assessed batch across restart without a save action, and
     const second = (await h.next()).batch!;
     const later = await h.reviews.recordAssessment(
       reviewOwner,
-      h.input(second),
+      h.input(second, [
+        {
+          claim: 'Another external result needs attribution.',
+          kind: 'uncited-claim',
+          reason: 'Authored fixture finding.',
+          ambiguous: false,
+        },
+      ]),
       signal(),
     );
     expect(later).toMatchObject({
       coverage: { assessed: 2 },
-      reportPersistence: { state: 'unsaved' },
+      findings: 1,
+      reportPersistence: { state: 'saved' },
     });
-    expect(h.journal.save).toHaveBeenCalledOnce();
+    const third = (await h.next()).batch!;
+    const finished = await h.reviews.recordAssessment(
+      reviewOwner,
+      h.input(third),
+      signal(),
+    );
+    expect(finished).toMatchObject({
+      coverage: { assessed: 3 },
+      findings: 1,
+      reportPersistence: { state: 'saved' },
+    });
+    expect(h.journal.save).toHaveBeenCalledTimes(3);
+    expect(h.journal.save).toHaveBeenNthCalledWith(
+      3,
+      reviewOwner,
+      expect.objectContaining({ saveSequence: 3 }),
+      expect.any(AbortSignal),
+    );
     h.reviews.close();
     restarted = new OwnedReviewSessions(h.options);
     expect(
@@ -128,7 +165,9 @@ it('preserves the first assessed batch across restart without a save action, and
       h.ref.reviewId,
       signal(),
     );
-    expect(saved.report.coverage.assessed).toBe(1);
+    expect(saved.report.coverage.assessed).toBe(3);
+    expect(saved.report.findings).toHaveLength(1);
+    expect(saved.report.decisions).toEqual([]);
     expect(saved.resume).toBe('fresh-run-required-after-restart');
     await expect(
       restarted.readSaved(
@@ -154,49 +193,63 @@ it('preserves the first assessed batch across restart without a save action, and
 });
 
 it.each(['REVIEW_STORAGE_LIMIT', 'REVIEW_STORAGE_UNAVAILABLE'] as const)(
-  'returns accepted coverage on %s and permits explicit save recovery without replay',
+  'returns accepted later coverage on %s and recovers without replay',
   async (code) => {
-    let fail = true;
-    const h = await fixture(async () => {
-      if (fail) throw new OwnedReviewError(code);
+    const h = await fixture(async (_actor, checkpoint) => {
+      if (checkpoint.saveSequence === 2) throw new OwnedReviewError(code);
     });
     try {
       const first = (await h.next()).batch!;
-      const accepted = await h.reviews.recordAssessment(
+      const saved = await h.reviews.recordAssessment(
         reviewOwner,
         h.input(first),
         signal(),
       );
-      expect(accepted).toMatchObject({
-        coverage: { assessed: 1 },
-        earlyCheckpointError: code,
-        reportPersistence: { state: 'unsaved', savedAt: null },
-      });
       const second = (await h.next()).batch!;
-      await h.reviews.recordAssessment(reviewOwner, h.input(second), signal());
-      expect(h.journal.save).toHaveBeenCalledOnce();
-      fail = false;
-      await h.reviews.checkpoint(reviewOwner, h.ref, signal());
-      expect(h.journal.save).toHaveBeenCalledTimes(2);
-      expect(
-        await h.reviews.report(reviewOwner, h.ref, signal()),
-      ).toMatchObject({
+      const assessment = h.input(second);
+      const accepted = await h.reviews.recordAssessment(
+        reviewOwner,
+        assessment,
+        signal(),
+      );
+      expect(accepted).toMatchObject({
         coverage: { assessed: 2 },
+        checkpointError: code,
+        reportPersistence: {
+          state: 'unsaved',
+          savedAt: saved.reportPersistence.savedAt,
+        },
+      });
+      expect(accepted).not.toHaveProperty('earlyCheckpointError');
+      await expect(
+        h.reviews.recordAssessment(reviewOwner, assessment, signal()),
+      ).rejects.toMatchObject({ code: 'replayed-batch' });
+      expect(h.journal.save).toHaveBeenCalledTimes(2);
+      await h.reviews.checkpoint(reviewOwner, h.ref, signal());
+      expect(h.journal.save).toHaveBeenCalledTimes(3);
+      const third = (await h.next()).batch!;
+      expect(
+        await h.reviews.recordAssessment(reviewOwner, h.input(third), signal()),
+      ).toMatchObject({
+        coverage: { assessed: 3 },
         reportPersistence: { state: 'saved' },
       });
+      expect(h.journal.save).toHaveBeenCalledTimes(4);
     } finally {
       h.reviews.close();
     }
   },
 );
 
-it('bounds an unresponsive journal when authority remains available, without marking later work saved after a late acknowledgment', async () => {
+it('does not let a late first acknowledgment mark newer unsaved coverage as saved', async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const h = await fixture(async () => {
-    await gate;
+  const h = await fixture(async (_actor, checkpoint) => {
+    if (checkpoint.saveSequence === 1) await gate;
+    if (checkpoint.saveSequence === 3)
+      throw new OwnedReviewError('REVIEW_STORAGE_UNAVAILABLE');
   });
   try {
     const first = (await h.next()).batch!;
@@ -207,21 +260,37 @@ it('bounds an unresponsive journal when authority remains available, without mar
     );
     expect(accepted).toMatchObject({
       coverage: { assessed: 1 },
+      checkpointError: 'REVIEW_STORAGE_UNAVAILABLE',
       earlyCheckpointError: 'REVIEW_STORAGE_UNAVAILABLE',
       reportPersistence: { state: 'unsaved', savedAt: null },
     });
     const second = (await h.next()).batch!;
-    await h.reviews.recordAssessment(reviewOwner, h.input(second), signal());
+    const saved = await h.reviews.recordAssessment(
+      reviewOwner,
+      h.input(second),
+      signal(),
+    );
+    expect(saved.reportPersistence.state).toBe('saved');
+    const third = (await h.next()).batch!;
+    expect(
+      await h.reviews.recordAssessment(reviewOwner, h.input(third), signal()),
+    ).toMatchObject({
+      coverage: { assessed: 3 },
+      reportPersistence: { state: 'unsaved' },
+    });
     release();
     await vi.waitFor(async () =>
       expect(
         await h.reviews.report(reviewOwner, h.ref, signal()),
       ).toMatchObject({
-        coverage: { assessed: 2 },
-        reportPersistence: { state: 'unsaved', savedAt: null },
+        coverage: { assessed: 3 },
+        reportPersistence: {
+          state: 'unsaved',
+          savedAt: saved.reportPersistence.savedAt,
+        },
       }),
     );
-    expect(h.journal.save).toHaveBeenCalledOnce();
+    expect(h.journal.save).toHaveBeenCalledTimes(3);
   } finally {
     release();
     h.reviews.close();
@@ -229,9 +298,11 @@ it('bounds an unresponsive journal when authority remains available, without mar
 }, 15000);
 
 it('still blocks output when storage failure is followed by an unavailable authority check', async () => {
-  const h = await fixture(async () => {
-    blockAuthority();
-    throw new OwnedReviewError('REVIEW_STORAGE_UNAVAILABLE');
+  const h = await fixture(async (_actor, checkpoint) => {
+    if (checkpoint.saveSequence === 2) {
+      blockAuthority();
+      throw new OwnedReviewError('REVIEW_STORAGE_UNAVAILABLE');
+    }
   });
   const blockAuthority = () => {
     vi.spyOn(h.options.snapshots, 'read').mockRejectedValue(
@@ -239,6 +310,8 @@ it('still blocks output when storage failure is followed by an unavailable autho
     );
   };
   try {
+    const first = (await h.next()).batch!;
+    await h.reviews.recordAssessment(reviewOwner, h.input(first), signal());
     const batch = (await h.next()).batch!;
     await expect(
       h.reviews.recordAssessment(reviewOwner, h.input(batch), signal()),
@@ -258,21 +331,23 @@ it.each(['change', 'cancel'] as const)(
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const h = await fixture(async () => {
-      await gate;
+    const h = await fixture(async (_actor, checkpoint) => {
+      if (checkpoint.saveSequence === 2) await gate;
     });
     try {
       const controller = new AbortController();
       const first = (await h.next()).batch!;
+      await h.reviews.recordAssessment(reviewOwner, h.input(first), signal());
+      const second = (await h.next()).batch!;
       const pending = h.reviews.recordAssessment(
         reviewOwner,
-        h.input(first),
+        h.input(second),
         controller.signal,
       );
       const rejected = expect(pending).rejects.toMatchObject({
         code: mode === 'change' ? 'OWNED_REVIEW_STALE' : 'CANCELLED',
       });
-      await vi.waitFor(() => expect(h.journal.save).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(h.journal.save).toHaveBeenCalledTimes(2));
       if (mode === 'change') h.change();
       else controller.abort();
       release();
