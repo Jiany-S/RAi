@@ -46,6 +46,27 @@ it('pins an allowlisted HTTPS host to a verified public DNS answer without accep
   expect(result.close).toHaveBeenCalledOnce();
 });
 
+it('accepts zero-byte manifest files only through the trusted allowEmpty constructor option', async () => {
+  for (const allowEmpty of [false, true]) {
+    const result = { ...response([]), contentLength: '0' };
+    const fetchFile = createSelectedFileFetcher({
+      allowedHosts: [allowed],
+      allowEmpty,
+      resolve: async () => [publicAddress],
+      transport: async () => result,
+    });
+    if (allowEmpty)
+      expect(await fetchFile(selected, new AbortController().signal)).toEqual(
+        Buffer.alloc(0),
+      );
+    else
+      await expect(
+        fetchFile(selected, new AbortController().signal),
+      ).rejects.toMatchObject({ code: 'FILE_DOWNLOAD_FAILED' });
+    expect(result.close).toHaveBeenCalledOnce();
+  }
+});
+
 it.each([
   'http://files.example.test/x',
   'https://files.example.test.evil.test/x',

@@ -1,0 +1,154 @@
+import { randomUUID } from 'node:crypto';
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { expect, it } from 'vitest';
+import { createDatabase } from '../../src/db/client.js';
+import { createLogger } from '../../src/observability/logger.js';
+import { createPostgresCitationProjectRepository } from '../../src/citation-projects/postgres.js';
+import { createCitationProjectService } from '../../src/citation-projects/service.js';
+import { createCitationImportProcessor } from '../../src/citation-projects/processor.js';
+import { createPostgresChatReviewStore } from '../../src/chatgpt-review/store.js';
+import { createChatReviewService } from '../../src/chatgpt-review/service.js';
+import { sourceFiles, sourceZip } from '../helpers/owned-review.js';
+const signal = () => new AbortController().signal;
+
+it('persists decisions through independent service instances, rejects CAS/source races and purges private excerpts on project deletion', async () => {
+  const container = await new PostgreSqlContainer('postgres:17-alpine').start();
+  const database = createDatabase(
+    container.getConnectionUri(),
+    5000,
+    createLogger('silent'),
+  );
+  const repository = createPostgresCitationProjectRepository(database.db),
+    intake = createCitationProjectService(repository),
+    processor = createCitationImportProcessor({ repository });
+  try {
+    await migrate(database.db, { migrationsFolder: 'src/db/migrations' });
+    const actor = { subject: randomUUID() };
+    await database.pool.query(
+      "insert into users(id,status) values($1,'active')",
+      [actor.subject],
+    );
+    const imported = await intake.importFile(
+      actor,
+      {
+        idempotencyKey: 'app-review-pg',
+        filename: 'ordinary.zip',
+        newProject: true,
+      },
+      sourceZip(sourceFiles),
+      signal(),
+    );
+    if (imported.status === 'needs_target') throw Error('FIXTURE_TARGET');
+    processor.schedule(actor, imported.receipt);
+    await processor.idle();
+    const store = createPostgresChatReviewStore(database.pool),
+      service = createChatReviewService({ snapshots: repository, store });
+    const panel = await service.open(
+      actor,
+      { projectId: imported.project.id, snapshotId: imported.snapshot.id },
+      signal(),
+    );
+    const work = await service.work(
+      actor,
+      { handle: panel.ref.handle },
+      signal(),
+    );
+    if (!work.batch) throw Error('FIXTURE_BATCH');
+    const assessed = await service.record(
+      actor,
+      {
+        handle: panel.ref.handle,
+        expectedVersion: panel.ref.version,
+        batchId: work.batch.id,
+        assessments: work.batch.units.map((u, i) => ({
+          unitId: u.id,
+          findings: i
+            ? []
+            : [
+                {
+                  claim: 'A borrowed method improves benchmark performance.',
+                  kind: 'uncited-claim',
+                  reason: 'Borrowed result needs attribution.',
+                  ambiguous: false,
+                },
+              ],
+        })),
+      },
+      signal(),
+    );
+    const request = {
+      handle: panel.ref.handle,
+      expectedVersion: assessed.ref.version,
+      findingId: assessed.findings[0]!.id,
+    };
+    const service2 = createChatReviewService({
+      snapshots: repository,
+      store: createPostgresChatReviewStore(database.pool),
+    });
+    const outcomes = await Promise.allSettled([
+      service.decide(
+        actor,
+        { ...request, action: 'reject', idempotencyKey: 'pg-race-reject' },
+        signal(),
+      ),
+      service2.decide(
+        actor,
+        {
+          ...request,
+          action: 'unresolved',
+          idempotencyKey: 'pg-race-unresolved',
+        },
+        signal(),
+      ),
+    ]);
+    expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.filter((o) => o.status === 'rejected')).toHaveLength(1);
+    const reopened = await service2.panel(
+      actor,
+      { handle: panel.ref.handle },
+      signal(),
+    );
+    expect(reopened.counts.rejected + reopened.counts.unresolved).toBe(1);
+    const state = await store.load(actor.subject, panel.ref.handle, signal());
+    if (!state) throw Error('FIXTURE_STATE');
+    await database.pool.query(
+      'update citation_projects set source_generation=source_generation+1 where id=$1',
+      [imported.project.id],
+    );
+    await expect(
+      service2.panel(actor, { handle: panel.ref.handle }, signal()),
+    ).rejects.toMatchObject({ code: 'REVIEW_STALE' });
+    await expect(
+      store.save(
+        { ...state, version: state.version + 1 },
+        state.version,
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_STALE' });
+    const detail = await intake.get(actor, imported.project.id, signal());
+    await intake.delete(
+      actor,
+      {
+        projectId: imported.project.id,
+        expectedVersion: detail.project.version,
+      },
+      signal(),
+    );
+    expect(
+      (
+        await database.pool.query(
+          'select count(*)::int as count from citation_chat_reviews where owner_id=$1',
+          [actor.subject],
+        )
+      ).rows[0]?.count,
+    ).toBe(0);
+    expect(
+      await store.load(actor.subject, panel.ref.handle, signal()),
+    ).toBeUndefined();
+  } finally {
+    await processor.close();
+    await database.close();
+    await container.stop();
+  }
+}, 60000);

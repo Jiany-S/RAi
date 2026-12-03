@@ -1,35 +1,292 @@
+import { createHash } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { Actor } from '../domain/context.js';
 import { actorSchema } from '../domain/context.js';
+import type { Actor } from '../domain/context.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
+import type { CitationProjectService } from '../citation-projects/service.js';
+import { CitationProjectError } from '../citation-projects/contracts.js';
+import type { ImportReceipt } from '../citation-projects/contracts.js';
+import { FileFetchError } from '../citation-projects/file-fetch.js';
+import type { SelectedFileFetcher } from '../citation-projects/file-fetch.js';
+import { paperUploadInput } from '../citation-projects/supporting-papers.js';
+import type { SupportingPaperService } from '../citation-projects/supporting-papers.js';
+import type { ChatReviewService } from './service.js';
+import { UiCapabilityError } from './capabilities.js';
+import type { UiCapabilities } from './capabilities.js';
+import { ReviewDownloadError } from './downloads.js';
+import type { ReviewDownloads, ReviewDownload } from './downloads.js';
+import type { GitHubIntake } from './github-intake.js';
+import { GitHubImportError, githubInputSchema } from './github.js';
+import { GitHubFilesError, githubFilesInputSchema } from './github-files.js';
+import type { createGitHubFilesFetcher } from './github-files.js';
 import {
   registerReviewUiResource,
   reviewUiResourceUri,
 } from './ui-resource.js';
+import { reviewPanelSchema } from './contracts.js';
+import type { ReviewPanel } from './contracts.js';
+import {
+  ChatReviewError,
+  chatOpenInput,
+  chatRefInput,
+  chatWorkInput,
+  chatRecordInput,
+  chatSourceInput,
+  chatProposeInput,
+  chatDecisionInput,
+  chatExportInput,
+} from './workflow-contracts.js';
+
+export interface ChatReviewMcpOptions {
+  authorize(scope: 'rai:read' | 'rai:write'): Promise<Actor>;
+  origin?: string;
+  html?: string;
+  signal?: AbortSignal;
+  reviews?: ChatReviewService;
+  capabilities?: UiCapabilities;
+  downloads?: ReviewDownloads;
+  projects?: Pick<CitationProjectService, 'importFile'>;
+  fileFetcher?: SelectedFileFetcher;
+  onImport?: (actor: Actor, receipt: ImportReceipt) => void | Promise<void>;
+  github?: GitHubIntake;
+  githubFiles?: ReturnType<typeof createGitHubFilesFetcher>;
+  papers?: Pick<SupportingPaperService, 'context' | 'add'>;
+}
+const nativeFile = z.strictObject({
+  download_url: z.string().min(1).max(8192),
+  file_id: z
+    .string()
+    .min(1)
+    .max(512)
+    .refine((s) => !/[\x00-\x20\x7f]/u.test(s)),
+  mime_type: z.string().min(1).max(128).optional(),
+  file_name: z.string().min(1).max(255).optional(),
+});
+const nativeImportInput = z.strictObject({
+  file: nativeFile,
+  title: z.string().trim().min(1).max(200).optional(),
+});
+const sourceImportInput = z
+  .strictObject({
+    projectId: z.uuid(),
+    file: nativeFile,
+    bibliographyKey: paperUploadInput.shape.bibliographyKey,
+    metadata: paperUploadInput.shape.metadata,
+  })
+  .refine((v) => !!v.bibliographyKey !== !!v.metadata);
+const uiToken = z.string().max(2048).optional();
+const uiReadInput = chatRefInput.extend({ uiCapability: uiToken });
+const uiDecisionInput = chatDecisionInput.extend({ uiCapability: uiToken });
+const uiExportInput = chatExportInput.extend({ uiCapability: uiToken });
+const toolOutput = z.strictObject({
+  status: z.literal('ok'),
+  result: z.record(z.string(), z.unknown()),
+});
+const renderOutput = z.strictObject({
+  status: z.literal('ok'),
+  view: z.enum(['intake', 'review']),
+  message: z.string(),
+  review: z.record(z.string(), z.unknown()).optional(),
+});
+class HostReviewError extends Error {
+  constructor(readonly code: 'UI_CAPABILITY_REQUIRED' | 'REVIEW_UNAVAILABLE') {
+    super(code);
+  }
+}
+function summary(
+  panel: ReviewPanel,
+  findings = false,
+): Record<string, unknown> {
+  return {
+    ref: panel.ref,
+    state: panel.state,
+    manuscript: panel.manuscript,
+    progress: panel.progress,
+    counts: panel.counts,
+    saved: panel.saved,
+    limitations: panel.limitations,
+    ...(findings
+      ? {
+          findings: panel.findings.map((f) => ({
+            id: f.id,
+            kind: f.kind,
+            claim: f.manuscript.text,
+            reason: f.reason,
+            decision: f.decision,
+            proposalReady: f.proposal?.canAccept ?? false,
+            ...(f.proposal?.blockedReason
+              ? { blockedReason: f.proposal.blockedReason }
+              : {}),
+          })),
+        }
+      : {}),
+  };
+}
+function errorResult(error: unknown) {
+  const code =
+    error instanceof ChatReviewError ||
+    error instanceof UiCapabilityError ||
+    error instanceof HostReviewError ||
+    error instanceof CitationProjectError ||
+    error instanceof FileFetchError ||
+    error instanceof GitHubImportError ||
+    error instanceof GitHubFilesError ||
+    error instanceof ReviewDownloadError
+      ? error.code
+      : error instanceof McpAuthorizationError
+        ? 'UNAUTHORIZED'
+        : 'REVIEW_UNAVAILABLE';
+  return {
+    isError: true as const,
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify({ status: 'error', code }),
+      },
+    ],
+    ...(error instanceof McpAuthorizationError
+      ? { _meta: { 'mcp/www_authenticate': [error.challenge] } }
+      : {}),
+  };
+}
+interface ToolValue {
+  result: Record<string, unknown>;
+  panel?: ReviewPanel;
+  download?: ReviewDownload;
+}
 
 export function registerChatReviewTools(
   server: McpServer,
-  options: {
-    authorize(scope: 'rai:read' | 'rai:write'): Promise<Actor>;
-    origin?: string;
-    html?: string;
-  },
+  options: ChatReviewMcpOptions,
 ): void {
   registerReviewUiResource(server, options);
-  const outputSchema = z.strictObject({
-    status: z.literal('ok'),
-    view: z.literal('intake'),
-    message: z.string(),
+  const reviews = () => {
+    if (!options.reviews) throw new HostReviewError('REVIEW_UNAVAILABLE');
+    return options.reviews;
+  };
+  const checkCapability = (
+    actor: Actor,
+    handle: string,
+    token: string | undefined,
+    version?: number,
+  ) => {
+    if (!token || !options.capabilities)
+      throw new HostReviewError('UI_CAPABILITY_REQUIRED');
+    return options.capabilities.verify(actor, handle, token, version);
+  };
+  const privatePanel = (actor: Actor, panel: ReviewPanel) => ({
+    panel: reviewPanelSchema.parse(panel),
+    ...(options.capabilities
+      ? { uiCapability: options.capabilities.issue(actor, panel.ref) }
+      : {}),
   });
+  async function finalPanel(
+    actor: Actor,
+    panel: ReviewPanel,
+    signal: AbortSignal,
+  ) {
+    const current = await reviews().panel(
+      actor,
+      { handle: panel.ref.handle },
+      signal,
+    );
+    if (current.ref.version !== panel.ref.version)
+      throw new ChatReviewError('REVIEW_VERSION_CONFLICT');
+  }
+  function register(
+    name: string,
+    description: string,
+    scope: 'rai:read' | 'rai:write',
+    inputSchema: z.ZodObject,
+    action: (
+      actor: Actor,
+      input: Record<string, unknown>,
+      signal: AbortSignal,
+    ) => Promise<ToolValue>,
+    meta: Record<string, unknown> = {},
+    appOnly = false,
+  ) {
+    server.registerTool(
+      name,
+      {
+        description,
+        inputSchema,
+        outputSchema: toolOutput,
+        annotations: {
+          readOnlyHint: scope === 'rai:read',
+          destructiveHint: false,
+          openWorldHint:
+            name === 'rai_review_import_repository' ||
+            name === 'rai_review_import_github_files' ||
+            name === 'rai_review_source',
+          idempotentHint:
+            scope === 'rai:read' ||
+            name === 'rai_review_decide' ||
+            name === 'rai_review_import_file',
+        },
+        _meta: {
+          securitySchemes: [{ type: 'oauth2', scopes: [scope] }],
+          ui: { visibility: appOnly ? ['app'] : ['model'] },
+          ...(appOnly
+            ? {
+                'openai/visibility': 'private',
+                'openai/widgetAccessible': true,
+              }
+            : {}),
+          ...meta,
+        },
+      },
+      async (input, extra) => {
+        try {
+          const signal = AbortSignal.any([
+            extra.signal,
+            ...(options.signal ? [options.signal] : []),
+          ]);
+          signal.throwIfAborted();
+          const actor = actorSchema.parse(await options.authorize(scope));
+          const value = await action(actor, input, signal);
+          if ((await options.authorize(scope)).subject !== actor.subject)
+            throw new ChatReviewError('REVIEW_NOT_FOUND');
+          signal.throwIfAborted();
+          if (value.panel) await finalPanel(actor, value.panel, signal);
+          const structuredContent = toolOutput.parse({
+            status: 'ok',
+            result: value.result,
+          });
+          return {
+            structuredContent,
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify(structuredContent),
+              },
+            ],
+            ...(value.panel || value.download
+              ? {
+                  _meta: {
+                    ...(value.panel ? privatePanel(actor, value.panel) : {}),
+                    ...(value.download ? { download: value.download } : {}),
+                  },
+                }
+              : {}),
+          };
+        } catch (error) {
+          return errorResult(error);
+        }
+      },
+    );
+  }
   server.registerTool(
     'rai_review_panel',
     {
       title: 'Open RAi citation review',
       description:
-        'Open the RAi citation-review panel inside ChatGPT. This read-only intake view runs no review and creates no researcher approval.',
-      inputSchema: z.strictObject({}),
-      outputSchema,
+        'Show the RAi review panel inside ChatGPT. After preparing a review pass its returned handle. Omit handle for manuscript intake. Rendering does not review text or approve changes.',
+      inputSchema: z.strictObject({
+        handle: chatRefInput.shape.handle.optional(),
+      }),
+      outputSchema: renderOutput,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -39,28 +296,40 @@ export function registerChatReviewTools(
       _meta: {
         securitySchemes: [{ type: 'oauth2', scopes: ['rai:read'] }],
         ui: { resourceUri: reviewUiResourceUri, visibility: ['model', 'app'] },
+        'openai/outputTemplate': reviewUiResourceUri,
         'openai/toolInvocation/invoking': 'Opening citation review',
         'openai/toolInvocation/invoked': 'Citation review panel ready',
       },
     },
-    async () => {
+    async (input, extra) => {
       try {
+        const signal = AbortSignal.any([
+          extra.signal,
+          ...(options.signal ? [options.signal] : []),
+        ]);
         const actor = actorSchema.parse(await options.authorize('rai:read'));
+        const panel = input.handle
+          ? await reviews().panel(actor, { handle: input.handle }, signal)
+          : undefined;
         if ((await options.authorize('rai:read')).subject !== actor.subject)
-          throw new Error('REVIEW_NOT_FOUND');
-        const structuredContent = outputSchema.parse({
+          throw new ChatReviewError('REVIEW_NOT_FOUND');
+        if (panel) await finalPanel(actor, panel, signal);
+        const structuredContent = renderOutput.parse({
           status: 'ok',
-          view: 'intake',
-          message:
-            'Attach a manuscript PDF or LaTeX project ZIP, or provide a public GitHub repository. No manuscript review has been run.',
+          view: panel ? 'review' : 'intake',
+          message: panel
+            ? 'Review exact evidence and proposed changes in the panel. Decisions are saved only after your action.'
+            : 'Attach a manuscript PDF or LaTeX project ZIP, or provide a public GitHub repository. No manuscript review has been run.',
+          ...(panel ? { review: summary(panel) } : {}),
         });
         return {
           structuredContent,
           content: [{ type: 'text' as const, text: structuredContent.message }],
           _meta: {
+            ...(panel ? privatePanel(actor, panel) : {}),
             hostProbe: {
               schemaVersion: 'rai-chatgpt-host@1',
-              mode: 'intake',
+              mode: panel ? 'review' : 'intake',
               ...(options.origin
                 ? { downloadUrl: options.origin + '/chatgpt/download-check' }
                 : {}),
@@ -68,16 +337,287 @@ export function registerChatReviewTools(
           },
         };
       } catch (error) {
-        return {
-          isError: true,
-          content: [
-            { type: 'text' as const, text: 'RAi sign-in is required.' },
-          ],
-          ...(error instanceof McpAuthorizationError
-            ? { _meta: { 'mcp/www_authenticate': [error.challenge] } }
-            : {}),
-        };
+        return errorResult(error);
       }
     },
   );
+  if (!options.reviews) return;
+  register(
+    'rai_review_open',
+    'Prepare a current owned manuscript PDF or source ZIP for citation review. Use internal IDs from its completed import receipt; never ask the researcher to calculate IDs. Returns a durable handle, no semantic judgment or approval.',
+    'rai:write',
+    chatOpenInput,
+    async (actor, input, signal) => {
+      const panel = await reviews().open(actor, input, signal);
+      return { panel, result: { review: summary(panel, true) } };
+    },
+  );
+  register(
+    'rai_review_work',
+    'Read the next bounded batch of exact manuscript passages, citation keys, permitted source catalog and budgets. Assess every unit explicitly, including empty findings; continue until batch is null or report the partial stop.',
+    'rai:read',
+    chatWorkInput,
+    async (actor, input, signal) => {
+      const { panel, ...work } = await reviews().work(actor, input, signal);
+      return { panel, result: { ...work, review: summary(panel, true) } };
+    },
+  );
+  register(
+    'rai_review_record',
+    'Record proposed findings for every unit in the issued batch with exact contiguous claim text. Advances coverage, saves durably and returns finding IDs. Creates no researcher decision.',
+    'rai:write',
+    chatRecordInput,
+    async (actor, input, signal) => {
+      const panel = await reviews().record(actor, input, signal);
+      return { panel, result: { review: summary(panel, true) } };
+    },
+  );
+  register(
+    'rai_review_source',
+    'Read exact permitted supporting text by sourceId/start, or search enabled scholarly evidence using searchTerms. Returns server-issued passage receipts and explicit scope/limitations. No match is not evidence of absence. RAi runs no model.',
+    'rai:write',
+    chatSourceInput,
+    async (actor, input, signal) => {
+      const { panel, ...sources } = await reviews().source(
+        actor,
+        input,
+        signal,
+      );
+      return { panel, result: { ...sources, review: summary(panel, true) } };
+    },
+  );
+  register(
+    'rai_review_propose',
+    'Resolve one citation question against server-issued passages. Give exact quotes, claim-specific support, grounds, concise question and stop reason. Check proposed wording once; missing evidence stays unresolved. A replacement is only a proposal.',
+    'rai:write',
+    chatProposeInput,
+    async (actor, input, signal) => {
+      const panel = await reviews().propose(actor, input, signal);
+      return { panel, result: { review: summary(panel, true) } };
+    },
+  );
+  register(
+    'rai_review_panel_read',
+    'Read current owned panel state from the app. A previously issued handle-bound UI capability permits refresh and renewal, not a changed-version decision.',
+    'rai:read',
+    uiReadInput,
+    async (actor, input, signal) => {
+      const p = uiReadInput.parse(input);
+      checkCapability(actor, p.handle, p.uiCapability);
+      const panel = await reviews().panel(actor, { handle: p.handle }, signal);
+      return { panel, result: { review: summary(panel) } };
+    },
+    {},
+    true,
+  );
+  register(
+    'rai_review_decide',
+    'Save the researcher action from the authenticated UI against its exact displayed version. Requires app-only invocation plus private capability. Model proposals cannot approve changes.',
+    'rai:write',
+    uiDecisionInput,
+    async (actor, input, signal) => {
+      const { uiCapability, ...decision } = uiDecisionInput.parse(input);
+      checkCapability(
+        actor,
+        decision.handle,
+        uiCapability,
+        decision.expectedVersion,
+      );
+      const panel = await reviews().decide(actor, decision, signal);
+      return { panel, result: { review: summary(panel) } };
+    },
+    {},
+    true,
+  );
+  register(
+    'rai_review_download',
+    'Prepare a current saved review download. PDF mode exports a page-anchored report; source exports contain accepted changes only. App chooses host-mediated or direct attachment delivery without a dashboard.',
+    'rai:read',
+    uiExportInput,
+    async (actor, input, signal) => {
+      const { uiCapability, ...request } = uiExportInput.parse(input),
+        claims = checkCapability(actor, request.handle, uiCapability);
+      const panel = await reviews().panel(
+        actor,
+        { handle: request.handle },
+        signal,
+      );
+      if (claims.version !== panel.ref.version)
+        throw new ChatReviewError('REVIEW_VERSION_CONFLICT');
+      if (!options.downloads)
+        throw new ReviewDownloadError('REVIEW_DOWNLOAD_UNAVAILABLE');
+      const value = await reviews().export(actor, request, signal);
+      const download = options.downloads.issue(
+        value,
+        async (downloadSignal) => {
+          if ((await options.authorize('rai:read')).subject !== actor.subject)
+            throw new ChatReviewError('REVIEW_NOT_FOUND');
+          await finalPanel(actor, panel, downloadSignal);
+        },
+      );
+      return {
+        panel,
+        download,
+        result: {
+          review: summary(panel),
+          download: {
+            filename: download.filename,
+            mimeType: download.mimeType,
+            byteLength: download.byteLength,
+            sha256: download.sha256,
+            expiresAt: download.expiresAt,
+          },
+        },
+      };
+    },
+    {},
+    true,
+  );
+  if (options.projects)
+    register(
+      'rai_review_import_file',
+      'Import the manuscript PDF or LaTeX ZIP selected in ChatGPT. Creates a project automatically and reuses retries. Wait for ready/partial import status, open the returned owned snapshot, then review. No researcher destination IDs or developer preparation are needed.',
+      'rai:write',
+      nativeImportInput,
+      async (actor, input, signal) => {
+        const p = nativeImportInput.parse(input);
+        if (!options.fileFetcher) throw new FileFetchError('FILE_HOST_DENIED');
+        const bytes = await options.fileFetcher(p.file.download_url, signal);
+        const idempotencyKey =
+          'chat-' +
+          createHash('sha256')
+            .update(
+              JSON.stringify([
+                actor.subject,
+                p.file.file_id,
+                createHash('sha256').update(bytes).digest('hex'),
+                p.title ?? null,
+              ]),
+            )
+            .digest('hex');
+        const result = await options.projects!.importFile(
+          actor,
+          {
+            idempotencyKey,
+            newProject: true,
+            ...(p.file.file_name ? { filename: p.file.file_name } : {}),
+            ...(p.file.mime_type ? { mediaType: p.file.mime_type } : {}),
+            ...(p.title ? { title: p.title } : {}),
+          },
+          bytes,
+          signal,
+        );
+        if (
+          result.status !== 'needs_target' &&
+          ['received', 'processing'].includes(result.receipt.state)
+        ) {
+          try {
+            void Promise.resolve(
+              options.onImport?.(actor, structuredClone(result.receipt)),
+            ).catch(() => undefined);
+          } catch {
+            /* receipt is committed */
+          }
+        }
+        return { result: result as unknown as Record<string, unknown> };
+      },
+      { 'openai/fileParams': ['file'], ui: { visibility: ['model', 'app'] } },
+    );
+  if (options.github)
+    register(
+      'rai_review_import_repository',
+      'Import a user-provided GitHub manuscript URL as an owned commit-pinned ZIP. Public repositories need no credentials. Private access requires an explicit per-user connector; never request developer credentials. Open the completed receipt and review inside ChatGPT.',
+      'rai:write',
+      githubInputSchema,
+      async (actor, input, signal) => ({
+        result: (await options.github!.importRepository(
+          actor,
+          input,
+          signal,
+        )) as unknown as Record<string, unknown>,
+      }),
+      { ui: { visibility: ['model', 'app'] } },
+    );
+  if (options.github && options.githubFiles)
+    register(
+      'rai_review_import_github_files',
+      "Import selected manuscript files through a fresh handoff from the researcher's already connected GitHub app. First try ordinary public repository import. On private-access refusal, resolve a commit and recursively list Contents directories at that exact commit; use returned type=file path, sha (Git blob SHA1), size and download_url for manuscript dependencies/assets. Reject symlinks/submodules/nonfiles. Never ask for PAT/local credentials or echo temporary URLs. Raw URLs must bind exact owner/repo/commit/path. One bounded handoff: max32 files,24KiB manifest,10MiB bytes,30s; verify every size/blob hash. This proves selected files only, never a complete tree inventory. If connected GitHub access is unavailable, ask for a source ZIP.",
+      'rai:write',
+      githubFilesInputSchema,
+      async (actor, input, signal) => {
+        const bounded = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+        const project = await options.githubFiles!(actor, input, bounded);
+        const result = await options.github!.importPrepared(
+          actor,
+          project,
+          bounded,
+        );
+        return { result: result as unknown as Record<string, unknown> };
+      },
+    );
+  if (options.papers && options.fileFetcher)
+    register(
+      'rai_review_import_source',
+      'Add a user-selected supporting-paper PDF. Bind to bibliography identity or supplied metadata with DOI/versioned arXiv ID. Identity is supplied, not publisher-attested; never invent an identifier. Request a missing identifier or use permitted corpus evidence. Adding sources invalidates prior review; open a fresh current review.',
+      'rai:write',
+      sourceImportInput,
+      async (actor, input, signal) => {
+        const p = sourceImportInput.parse(input);
+        const needsIdentity = () => ({
+          result: {
+            status: 'needs_input',
+            code: 'SOURCE_IDENTITY_REQUIRED',
+            message:
+              "Supply this supporting paper's DOI or versioned arXiv identifier, or select a bibliography entry with that identifier. The manuscript itself needs no identifier. No source was added.",
+          },
+        });
+        if (p.metadata && !p.metadata.doi && !p.metadata.arxivId)
+          return needsIdentity();
+        const context = await options.papers!.context(
+          actor,
+          p.projectId,
+          signal,
+        );
+        const linked = p.bibliographyKey
+          ? context.bibliography.find(
+              (entry) => entry.key === p.bibliographyKey,
+            )
+          : undefined;
+        if (linked && !linked.doi && !linked.arxivId) return needsIdentity();
+        const bytes = await options.fileFetcher!(p.file.download_url, signal);
+        const receipt = await options.papers!.add(
+          actor,
+          p.projectId,
+          {
+            snapshotId: context.snapshotId,
+            expectedVersion: context.expectedVersion,
+            sourceGeneration: context.sourceGeneration,
+            filename: p.file.file_name ?? 'supporting-paper.pdf',
+            permitted: true,
+            ...(p.bibliographyKey
+              ? { bibliographyKey: p.bibliographyKey }
+              : {}),
+            ...(p.metadata ? { metadata: p.metadata } : {}),
+          },
+          bytes,
+          signal,
+          async () => {
+            if (
+              (await options.authorize('rai:write')).subject !== actor.subject
+            )
+              throw new ChatReviewError('REVIEW_NOT_FOUND');
+          },
+        );
+        return {
+          result: {
+            ...receipt,
+            projectId: p.projectId,
+            identityOrigin: 'supplied',
+            instruction:
+              'Supporting evidence changed. Open a fresh review of the current manuscript.',
+          },
+        };
+      },
+      { 'openai/fileParams': ['file'] },
+    );
 }

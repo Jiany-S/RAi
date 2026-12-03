@@ -1,0 +1,1263 @@
+import { reviewPanelSchema } from './contracts.js';
+import type {
+  ExactPassage,
+  ReviewDecision,
+  ReviewExportKind,
+  ReviewFinding,
+  ReviewPanel,
+} from './contracts.js';
+import { reviewPanelStyles } from './styles.js';
+
+export interface ReviewToolResult {
+  isError?: boolean;
+  structuredContent?: unknown;
+  _meta?: Record<string, unknown>;
+  content?: readonly unknown[];
+}
+export type ReviewAction =
+  | { action: 'refresh'; handle: string }
+  | {
+      action: 'decision';
+      handle: string;
+      expectedVersion: number;
+      findingId: string;
+      decision: 'accept' | 'reject' | 'unresolved' | 'undo';
+      idempotencyKey: string;
+    }
+  | { action: 'export'; handle: string; kind: ReviewExportKind };
+
+/** The host adapter owns OAuth, private UI capabilities, and file downloads. */
+export interface ReviewBridge {
+  subscribe(listener: (result: ReviewToolResult) => void): (() => void) | void;
+  callAction(input: ReviewAction): Promise<ReviewToolResult>;
+  connect?(): Promise<void>;
+  uploadManuscript?(file: File): Promise<ReviewToolResult | undefined>;
+  selectManuscript?(): Promise<ReviewToolResult | undefined>;
+  importRepository?(url: string): Promise<ReviewToolResult | undefined>;
+  requestDisplayMode?(mode: 'inline' | 'fullscreen'): Promise<unknown>;
+  sendMessage?(text: string): Promise<unknown>;
+}
+
+type Filter = 'all' | ReviewDecision;
+type Busy = 'refresh' | 'decision' | 'export' | 'intake' | 'continue' | null;
+const decisionLabels: Record<ReviewDecision, string> = {
+  pending: 'Not reviewed',
+  accepted: 'Accepted',
+  rejected: 'Rejected',
+  unresolved: 'Unresolved',
+};
+const errorCopy: Record<string, string> = {
+  UNAUTHORIZED: 'Reconnect RAi in ChatGPT, then refresh this review.',
+  FORBIDDEN: 'This review is not available through the current RAi connection.',
+  UI_CAPABILITY_REQUIRED:
+    'Open the latest review card in this chat to save decisions.',
+  UI_CAPABILITY_INVALID:
+    'Open the latest review card in this chat to save decisions.',
+  UI_CAPABILITY_EXPIRED:
+    'Open the latest review card in this chat to save decisions.',
+  REVIEW_STALE:
+    'The manuscript or supporting papers changed. Start a new review of the current manuscript.',
+  OWNED_REVIEW_STALE:
+    'The manuscript or supporting papers changed. Start a new review of the current manuscript.',
+  VERSION_CONFLICT:
+    'The review changed while you were deciding. Check the current suggestion and try again.',
+  REVIEW_VERSION_CONFLICT:
+    'The review changed while you were deciding. Check the current suggestion and try again.',
+  REVIEW_NOT_FOUND:
+    'This review is no longer available. Ask ChatGPT to reopen or start the review.',
+  OWNED_REVIEW_NOT_FOUND:
+    'This review is no longer available. Ask ChatGPT to reopen or start the review.',
+  OWNED_REVIEW_BUSY:
+    'The review is updating. Your decision was not saved; try again shortly.',
+  REVIEW_BUSY:
+    'The review is updating. Your decision was not saved; try again shortly.',
+  REVIEW_STORAGE_UNAVAILABLE:
+    'Your decision could not be saved. Try again; your previous decision is unchanged.',
+  STORAGE_UNAVAILABLE: 'The operation could not be saved. Try again shortly.',
+  REVIEW_NO_ACCEPTED_EDITS:
+    'Accept a supported correction before downloading source changes.',
+  REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE:
+    'These source changes could not be validated. Your saved review remains available.',
+  UPLOAD_TOO_LARGE:
+    'This file exceeds the upload limit. Choose a smaller manuscript file.',
+  UNSUPPORTED_MEDIA_TYPE: 'Choose a manuscript PDF or LaTeX project ZIP.',
+  FILE_REFERENCE_UNAVAILABLE:
+    'The file could not be opened. Attach it to a new message or choose it again.',
+  DOWNLOAD_UNAVAILABLE: 'The download could not start. Try the download again.',
+  GITHUB_ACCESS_REQUIRED:
+    'This repository needs access. Use a public repository or attach its source ZIP.',
+  GITHUB_REPOSITORY_NOT_FOUND:
+    'This repository could not be opened. Check the link or attach its source ZIP.',
+  CANCELLED: 'The operation was interrupted. You can try again.',
+};
+const staleCodes = new Set(['REVIEW_STALE', 'OWNED_REVIEW_STALE']);
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function errorCode(value: unknown): string | undefined {
+  if (value instanceof Error && /^[A-Z][A-Z0-9_]{1,100}$/u.test(value.message))
+    return value.message;
+  const object = record(value);
+  if (!object) return undefined;
+  if (
+    typeof object.code === 'string' &&
+    /^[A-Z][A-Z0-9_]{1,100}$/u.test(object.code)
+  )
+    return object.code;
+  const structured = record(object.structuredContent);
+  if (structured) {
+    const code = errorCode(structured);
+    if (code) return code;
+  }
+  if (Array.isArray(object.content)) {
+    for (const item of object.content) {
+      const text = record(item);
+      if (text?.type !== 'text' || typeof text.text !== 'string') continue;
+      try {
+        const code = errorCode(JSON.parse(text.text));
+        if (code) return code;
+      } catch {
+        // Provider messages and arbitrary source text never become UI error copy.
+      }
+    }
+  }
+  return undefined;
+}
+
+function locatorText(passage: ExactPassage): string {
+  const locator = passage.locator;
+  switch (locator.kind) {
+    case 'pdf':
+      return `${locator.filename} · Physical page ${locator.physicalPage}`;
+    case 'tex':
+      return `${locator.file} · ${locator.startLine === locator.endLine ? 'Line ' + locator.startLine : 'Lines ' + locator.startLine + '–' + locator.endLine}`;
+    case 'web':
+      return locator.label;
+  }
+}
+
+function safeWebUrl(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+let keySequence = 0;
+function requestKey(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ?? `review-${Date.now()}-${++keySequence}`
+  );
+}
+
+export interface ReviewPanelOptions {
+  /** Set to zero for controlled embedding; active preparations otherwise refresh in place. */
+  refreshIntervalMs?: number;
+}
+
+/** Actual component controller. Importing this module does not create UI or contact a service. */
+export class ReviewPanelClient {
+  private panel: ReviewPanel | undefined;
+  private hasCapability = false;
+  private filter: Filter = 'all';
+  private selectedId: string | undefined;
+  private busy: Busy = null;
+  private decisionFinding: string | undefined;
+  private message = '';
+  private error = '';
+  private blocked: 'stale' | 'auth' | null = null;
+  private expanded = false;
+  private repository = '';
+  private selectedFile: File | undefined;
+  private unsubscribe: (() => void) | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
+  private connected = false;
+  private readonly focusable = new Map<string, HTMLElement>();
+  private readonly attempts = new Map<string, string>();
+  private readonly openDetails = new Set<string>();
+  private pendingFocus: string | undefined;
+  private readonly doc: Document;
+  private readonly shell: HTMLElement;
+  private readonly status: HTMLElement;
+  private readonly alert: HTMLElement;
+  private readonly body: HTMLElement;
+  private readonly refreshIntervalMs: number;
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly bridge: ReviewBridge,
+    options: ReviewPanelOptions = {},
+  ) {
+    this.doc = root.ownerDocument;
+    this.refreshIntervalMs = options.refreshIntervalMs ?? 5000;
+    const style = this.make('style');
+    style.textContent = reviewPanelStyles;
+    this.shell = this.make('main', undefined, 'rai-shell');
+    this.shell.setAttribute('aria-label', 'RAi citation review');
+    this.status = this.make('p', '', 'rai-status');
+    this.status.setAttribute('role', 'status');
+    this.status.setAttribute('aria-live', 'polite');
+    this.status.setAttribute('aria-atomic', 'true');
+    this.alert = this.make('p', '', 'rai-error');
+    this.alert.setAttribute('role', 'alert');
+    this.alert.hidden = true;
+    this.body = this.make('div');
+    root.classList.add('rai-app');
+    root.replaceChildren(style, this.shell);
+    this.shell.append(this.status, this.alert, this.body);
+    this.unsubscribe =
+      bridge.subscribe((result) => this.receive(result)) ?? undefined;
+    this.render();
+  }
+
+  async start(): Promise<void> {
+    try {
+      await this.bridge.connect?.();
+      if (this.disposed) return;
+      this.connected = true;
+      this.render();
+    } catch (error) {
+      this.fail(
+        error,
+        'RAi could not connect. Try reopening the review in ChatGPT.',
+      );
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.unsubscribe?.();
+    if (this.timer) clearTimeout(this.timer);
+  }
+
+  receive(result: ReviewToolResult): void {
+    if (this.disposed) return;
+    this.apply(result);
+    if (result.isError)
+      this.fail(result, 'The review could not load. Try refreshing.');
+    else this.render();
+  }
+
+  private make<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    text?: string,
+    className?: string,
+  ): HTMLElementTagNameMap[K] {
+    const node = this.doc.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  private button(
+    label: string,
+    key: string,
+    action: () => void | Promise<void>,
+    className = 'rai-button',
+  ): HTMLButtonElement {
+    const button = this.make('button', label, className);
+    button.type = 'button';
+    button.setAttribute('data-focus-key', key);
+    button.addEventListener('click', () => {
+      if (!button.disabled) void action();
+    });
+    this.focusable.set(key, button);
+    return button;
+  }
+
+  private apply(result: ReviewToolResult, expectedHandle?: string): boolean {
+    if (this.disposed) return false;
+    if (expectedHandle && this.panel?.ref.handle !== expectedHandle)
+      return false;
+    const meta = result._meta;
+    const parsed = reviewPanelSchema.safeParse(meta?.panel);
+    if (!parsed.success) return false;
+    const next = parsed.data;
+    if (expectedHandle && next.ref.handle !== expectedHandle) return false;
+    const same = this.panel?.ref.handle === next.ref.handle;
+    if (same && this.panel && next.ref.version < this.panel.ref.version)
+      return false;
+    if (!same) {
+      this.filter = 'all';
+      this.selectedId = undefined;
+      this.hasCapability = false;
+      this.attempts.clear();
+      this.openDetails.clear();
+    }
+    if (meta && Object.prototype.hasOwnProperty.call(meta, 'uiCapability'))
+      this.hasCapability =
+        typeof meta.uiCapability === 'string' && meta.uiCapability.length > 0;
+    this.panel = next;
+    this.blocked = null;
+    if (!this.busy) {
+      this.error = '';
+      this.message = '';
+    }
+    this.scheduleRefresh();
+    return true;
+  }
+
+  private fail(value: unknown, fallback: string): void {
+    if (this.disposed) return;
+    const code = errorCode(value);
+    this.error = (code && errorCopy[code]) || fallback;
+    this.message = '';
+    if (code && staleCodes.has(code)) this.blocked = 'stale';
+    if (code === 'UNAUTHORIZED' || code === 'FORBIDDEN') this.blocked = 'auth';
+    if (this.blocked && this.timer) clearTimeout(this.timer);
+    this.render();
+  }
+
+  private scheduleRefresh(): void {
+    if (this.timer) clearTimeout(this.timer);
+    const panel = this.panel;
+    if (
+      this.disposed ||
+      this.blocked ||
+      !this.hasCapability ||
+      this.refreshIntervalMs <= 0 ||
+      !panel ||
+      !['preparing', 'reviewing'].includes(panel.state)
+    )
+      return;
+    this.timer = setTimeout(() => {
+      if (this.doc.visibilityState !== 'hidden' && !this.busy)
+        void this.refresh(true);
+      else this.scheduleRefresh();
+    }, this.refreshIntervalMs);
+  }
+
+  private async refresh(quiet = false): Promise<void> {
+    if (!this.panel || this.busy || this.disposed) return;
+    const handle = this.panel.ref.handle;
+    this.busy = 'refresh';
+    if (!quiet) {
+      this.error = '';
+      this.message = 'Refreshing review…';
+    }
+    this.render();
+    try {
+      const result = await this.bridge.callAction({
+        action: 'refresh',
+        handle,
+      });
+      if (this.disposed || this.panel?.ref.handle !== handle) return;
+      const applied = this.apply(result, handle);
+      if (result.isError) throw result;
+      if (!applied) throw new Error('INVALID_PANEL_RESULT');
+      this.error = '';
+      this.message = quiet ? '' : 'Review is up to date.';
+    } catch (error) {
+      if (this.panel?.ref.handle === handle)
+        this.fail(
+          error,
+          'The review could not refresh. Your saved decisions are unchanged.',
+        );
+    } finally {
+      this.busy = null;
+      if (!this.disposed) {
+        this.render();
+        this.scheduleRefresh();
+      }
+    }
+  }
+
+  private async decide(
+    finding: ReviewFinding,
+    action: 'accept' | 'reject' | 'unresolved' | 'undo',
+  ): Promise<void> {
+    if (
+      !this.panel ||
+      this.busy ||
+      !this.canDecide() ||
+      (action === 'accept' && !finding.proposal?.canAccept)
+    )
+      return;
+    const panel = this.panel;
+    const attempt = [
+      panel.ref.handle,
+      panel.ref.version,
+      finding.id,
+      action,
+    ].join(':');
+    let idempotencyKey = this.attempts.get(attempt);
+    if (!idempotencyKey) {
+      idempotencyKey = requestKey();
+      if (this.attempts.size >= 32) this.attempts.clear();
+      this.attempts.set(attempt, idempotencyKey);
+    }
+    this.busy = 'decision';
+    this.decisionFinding = finding.id;
+    this.error = '';
+    this.message = 'Saving decision…';
+    this.render();
+    try {
+      const result = await this.bridge.callAction({
+        action: 'decision',
+        handle: panel.ref.handle,
+        expectedVersion: panel.ref.version,
+        findingId: finding.id,
+        decision: action,
+        idempotencyKey,
+      });
+      if (this.disposed || this.panel?.ref.handle !== panel.ref.handle) return;
+      const applied = this.apply(result, panel.ref.handle);
+      if (result.isError) throw result;
+      const expected = {
+        accept: 'accepted',
+        reject: 'rejected',
+        unresolved: 'unresolved',
+        undo: 'pending',
+      }[action];
+      const current = this.panel?.findings.find(
+        (item) => item.id === finding.id,
+      );
+      if (
+        !applied ||
+        current?.decision !== expected ||
+        this.panel?.saved.state !== 'saved'
+      )
+        throw new Error('DECISION_NOT_CONFIRMED');
+      this.message =
+        action === 'undo'
+          ? 'Decision undone · saved.'
+          : `${decisionLabels[current.decision]} · saved.`;
+      this.error = '';
+    } catch (error) {
+      if (this.panel?.ref.handle === panel.ref.handle)
+        this.fail(
+          error,
+          'Your decision was not confirmed. Refresh to check its saved state before trying again.',
+        );
+    } finally {
+      this.busy = null;
+      this.decisionFinding = undefined;
+      if (!this.disposed) {
+        this.render();
+        this.scheduleRefresh();
+      }
+    }
+  }
+
+  private async download(kind: ReviewExportKind): Promise<void> {
+    if (!this.panel || this.busy || !this.canDecide()) return;
+    const handle = this.panel.ref.handle;
+    this.busy = 'export';
+    this.error = '';
+    this.message = 'Preparing download…';
+    this.render();
+    try {
+      const result = await this.bridge.callAction({
+        action: 'export',
+        handle,
+        kind,
+      });
+      if (this.disposed || this.panel?.ref.handle !== handle) return;
+      this.apply(result, handle);
+      if (result.isError) throw result;
+      this.message = 'Download started.';
+    } catch (error) {
+      if (this.panel?.ref.handle === handle)
+        this.fail(
+          error,
+          'The download could not start. Your saved review is unchanged; try again.',
+        );
+    } finally {
+      this.busy = null;
+      if (!this.disposed) this.render();
+    }
+  }
+
+  private async intake(
+    action: () => Promise<ReviewToolResult | undefined>,
+    message: string,
+  ): Promise<void> {
+    if (this.busy || this.disposed) return;
+    this.busy = 'intake';
+    this.error = '';
+    this.message = message;
+    this.render();
+    try {
+      const result = await action();
+      if (this.disposed) return;
+      if (result?.isError) throw result;
+      if (result) {
+        this.apply(result);
+        const handoff =
+          record(record(result.structuredContent)?.result)?.status ===
+          'handoff_requested';
+        this.message = handoff
+          ? 'Asked ChatGPT to open the selected repository through connected GitHub. The manuscript has not been imported yet.'
+          : this.panel
+            ? 'Manuscript added. The review will appear here.'
+            : 'Manuscript added. ChatGPT can now prepare the review.';
+        this.selectedFile = undefined;
+      } else this.message = '';
+    } catch (error) {
+      this.fail(
+        error,
+        'The manuscript could not be added. Your selection is kept so you can try again.',
+      );
+    } finally {
+      this.busy = null;
+      if (!this.disposed) this.render();
+    }
+  }
+
+  private async importRepository(): Promise<void> {
+    const value = this.repository.trim();
+    let url: URL;
+    try {
+      if (
+        value
+          .split(/[?#]/u, 1)[0]!
+          .split('/')
+          .some((part) => part === '.' || part === '..')
+      )
+        throw new Error();
+      url = new URL(value);
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (
+        url.protocol !== 'https:' ||
+        url.hostname !== 'github.com' ||
+        url.username ||
+        url.password ||
+        parts.length < 2
+      )
+        throw new Error();
+    } catch {
+      this.error =
+        'Enter a GitHub repository link, such as https://github.com/author/manuscript.';
+      this.render();
+      return;
+    }
+    if (this.bridge.importRepository)
+      await this.intake(
+        () => this.bridge.importRepository!(url.href),
+        'Opening repository…',
+      );
+    else if (this.bridge.sendMessage)
+      await this.intake(async () => {
+        await this.bridge.sendMessage!(
+          `Use RAi to review the manuscript in this GitHub repository: ${url.href}`,
+        );
+        return undefined;
+      }, 'Asking ChatGPT to open the repository…');
+  }
+
+  private async continueReview(): Promise<void> {
+    if (!this.bridge.sendMessage || !this.panel || this.busy) return;
+    this.busy = 'continue';
+    this.error = '';
+    this.message = 'Asking ChatGPT to continue the review…';
+    this.render();
+    try {
+      await this.bridge.sendMessage(
+        'Continue the citation review shown in the RAi panel. Inspect the remaining available manuscript text, record the findings and evidence, and show the updated review panel. Preserve my saved decisions.',
+      );
+      this.message =
+        'ChatGPT can continue the review. Your saved decisions are kept.';
+    } catch (error) {
+      this.fail(
+        error,
+        'The request could not be sent. Ask ChatGPT to continue this review.',
+      );
+    } finally {
+      this.busy = null;
+      if (!this.disposed) this.render();
+    }
+  }
+
+  private canDecide(): boolean {
+    return (
+      !!this.panel &&
+      this.hasCapability &&
+      !this.blocked &&
+      !['stale', 'failed', 'preparing', 'needs-input'].includes(
+        this.panel.state,
+      )
+    );
+  }
+
+  private render(): void {
+    if (this.disposed) return;
+    const focused = this.doc.activeElement;
+    const focusKey =
+      focused && this.root.contains(focused)
+        ? focused.getAttribute('data-focus-key')
+        : this.pendingFocus;
+    this.focusable.clear();
+    this.root.classList.toggle('rai-is-expanded', this.expanded);
+    this.status.textContent = this.message;
+    this.alert.textContent = this.error;
+    this.alert.hidden = !this.error;
+    const nodes: HTMLElement[] = [this.header()];
+    if (this.panel) nodes.push(...this.review(this.panel));
+    else nodes.push(this.empty());
+    this.body.replaceChildren(...nodes);
+    if (focusKey) {
+      const next = this.focusable.get(focusKey);
+      const undoKey = /^(?:accept|reject|unresolved)-(.+)$/u.exec(
+        focusKey,
+      )?.[1];
+      const undo = undoKey ? this.focusable.get('undo-' + undoKey) : undefined;
+      const target =
+        next && !('disabled' in next && next.disabled)
+          ? next
+          : undo && !('disabled' in undo && undo.disabled)
+            ? undo
+            : undefined;
+      if (target) {
+        target.focus({ preventScroll: true });
+        this.pendingFocus = undefined;
+      } else this.pendingFocus = focusKey;
+    }
+  }
+
+  private header(): HTMLElement {
+    const header = this.make('header', undefined, 'rai-header');
+    const brand = this.make('div', undefined, 'rai-brand');
+    const mark = this.make('span', 'RAi', 'rai-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    const title = this.make('div');
+    title.append(this.make('h1', 'Citation review'));
+    title.append(
+      this.make(
+        'p',
+        this.panel?.manuscript.name ??
+          'Your manuscript, evidence, and decisions in one place.',
+        'rai-muted rai-subtitle',
+      ),
+    );
+    brand.append(mark, title);
+    header.append(brand);
+    const actions = this.make('div', undefined, 'rai-header-actions');
+    if (this.panel) {
+      const refresh = this.button(
+        this.busy === 'refresh' ? 'Refreshing…' : 'Refresh',
+        'refresh',
+        () => this.refresh(),
+      );
+      refresh.disabled = !!this.busy;
+      actions.append(refresh);
+    }
+    if (this.bridge.requestDisplayMode) {
+      const expand = this.button(
+        this.expanded ? 'Compact view' : 'Expand review',
+        'expand',
+        async () => {
+          try {
+            await this.bridge.requestDisplayMode!(
+              this.expanded ? 'inline' : 'fullscreen',
+            );
+            this.expanded = !this.expanded;
+            this.render();
+          } catch {
+            this.fail(
+              undefined,
+              'The view could not expand. You can continue reviewing here.',
+            );
+          }
+        },
+      );
+      expand.setAttribute('aria-expanded', String(this.expanded));
+      actions.append(expand);
+    }
+    header.append(actions);
+    return header;
+  }
+
+  private empty(): HTMLElement {
+    const empty = this.make('section', undefined, 'rai-empty');
+    empty.append(this.make('h2', 'Start with your manuscript'));
+    empty.append(
+      this.make(
+        'p',
+        'Attach a manuscript PDF or LaTeX project ZIP to your message, or provide a GitHub repository link.',
+      ),
+    );
+    empty.append(
+      this.make(
+        'p',
+        'Review exact passages alongside source evidence, then choose which suggestions to keep.',
+      ),
+    );
+    const controls = this.make('div', undefined, 'rai-intake-controls');
+    const fileRow = this.make('div', undefined, 'rai-row');
+    if (this.bridge.uploadManuscript) {
+      const file = this.make('input');
+      file.type = 'file';
+      file.accept = '.pdf,.zip,application/pdf,application/zip';
+      file.hidden = true;
+      file.setAttribute('aria-label', 'Choose manuscript PDF or LaTeX ZIP');
+      file.addEventListener('change', () => {
+        const selected = file.files?.[0];
+        if (!selected) return;
+        this.selectedFile = selected;
+        void this.intake(
+          () => this.bridge.uploadManuscript!(selected),
+          'Uploading manuscript…',
+        );
+      });
+      const upload = this.button(
+        'Upload manuscript',
+        'upload',
+        () => file.click(),
+        'rai-button rai-button-primary',
+      );
+      upload.disabled = !!this.busy;
+      fileRow.append(file, upload);
+    }
+    if (this.bridge.selectManuscript) {
+      const select = this.button(
+        'Choose from ChatGPT files',
+        'select-file',
+        () =>
+          this.intake(
+            () => this.bridge.selectManuscript!(),
+            'Opening your files…',
+          ),
+      );
+      select.disabled = !!this.busy;
+      fileRow.append(select);
+    }
+    controls.append(fileRow);
+    if (this.selectedFile) {
+      const selected = this.make(
+        'p',
+        `Selected: ${this.selectedFile.name}`,
+        'rai-file-note',
+      );
+      controls.append(selected);
+      if (this.error && this.bridge.uploadManuscript) {
+        const retry = this.button('Retry upload', 'retry-upload', () =>
+          this.intake(
+            () => this.bridge.uploadManuscript!(this.selectedFile!),
+            'Uploading manuscript…',
+          ),
+        );
+        retry.disabled = !!this.busy;
+        controls.append(retry);
+      }
+    }
+    if (this.bridge.importRepository || this.bridge.sendMessage) {
+      const label = this.make(
+        'label',
+        'Or use a GitHub repository',
+        'rai-input-label',
+      );
+      const input = this.make('input', undefined, 'rai-input');
+      input.type = 'url';
+      input.value = this.repository;
+      input.placeholder = 'https://github.com/author/manuscript';
+      input.setAttribute('aria-label', 'GitHub manuscript repository URL');
+      input.setAttribute('data-focus-key', 'repository');
+      this.focusable.set('repository', input);
+      input.addEventListener('input', () => {
+        this.repository = input.value;
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !this.busy) {
+          event.preventDefault();
+          void this.importRepository();
+        }
+      });
+      const row = this.make('div', undefined, 'rai-row');
+      const open = this.button('Open repository', 'import-repository', () =>
+        this.importRepository(),
+      );
+      open.disabled = !!this.busy;
+      row.append(input, open);
+      label.append(row);
+      controls.append(label);
+    }
+    empty.append(controls);
+    if (!this.connected && this.bridge.connect)
+      empty.append(this.make('p', 'Connecting to RAi…', 'rai-muted'));
+    return empty;
+  }
+
+  private review(panel: ReviewPanel): HTMLElement[] {
+    const result: HTMLElement[] = [];
+    if (this.blocked === 'stale' || panel.state === 'stale') {
+      result.push(
+        this.banner(
+          'This review needs a fresh manuscript check',
+          'The manuscript or supporting papers changed. Older suggestions cannot be accepted or exported as current corrections.',
+          true,
+        ),
+      );
+    } else if (panel.state === 'preparing') {
+      result.push(
+        this.banner(
+          'Preparing manuscript text',
+          'The review will appear here as the manuscript becomes available. You can keep this card open.',
+        ),
+      );
+    } else if (panel.state === 'needs-input') {
+      result.push(
+        this.banner(
+          'One more step is needed',
+          panel.limitations[0] ??
+            'Ask ChatGPT to continue preparing this manuscript.',
+        ),
+      );
+    } else if (panel.state === 'failed') {
+      result.push(
+        this.banner(
+          'The manuscript could not be prepared',
+          'Your file has not been changed. Check the details below or try adding the manuscript again.',
+          true,
+        ),
+      );
+    } else if (panel.state === 'partial') {
+      result.push(
+        this.banner(
+          'Some of the review is still unresolved',
+          'Review the available findings below. Extraction limits and unavailable evidence are listed with the review.',
+          true,
+        ),
+      );
+    }
+    const progress = this.make('section', undefined, 'rai-progress');
+    const progressLabel = this.make('div', undefined, 'rai-progress-label');
+    const progressText = `${panel.progress.assessed} of ${panel.progress.total} ${panel.progress.unit} reviewed`;
+    progressLabel.append(
+      this.make('span', progressText),
+      this.make(
+        'span',
+        panel.saved.state === 'saved'
+          ? 'Saved'
+          : panel.saved.state === 'saving'
+            ? 'Saving…'
+            : 'Not saved',
+      ),
+    );
+    const bar = this.make('progress');
+    bar.max = Math.max(1, panel.progress.total);
+    bar.value = Math.min(panel.progress.assessed, bar.max);
+    bar.setAttribute('aria-label', progressText);
+    progress.append(progressLabel, bar);
+    result.push(progress);
+    if (panel.saved.state === 'failed')
+      result.push(
+        this.banner(
+          'The latest review could not be saved',
+          'Refresh to check the saved state before leaving this chat.',
+          true,
+        ),
+      );
+    const filters = this.make('div', undefined, 'rai-filters');
+    filters.setAttribute('aria-label', 'Filter citation findings');
+    const total =
+      panel.counts.pending +
+      panel.counts.accepted +
+      panel.counts.rejected +
+      panel.counts.unresolved;
+    const choices: [Filter, string, number][] = [
+      ['all', 'All', total],
+      ['pending', 'Needs review', panel.counts.pending],
+      ['accepted', 'Accepted', panel.counts.accepted],
+      ['rejected', 'Rejected', panel.counts.rejected],
+      ['unresolved', 'Unresolved', panel.counts.unresolved],
+    ];
+    for (const [filter, label, count] of choices) {
+      const button = this.button(
+        `${label} ${count}`,
+        `filter-${filter}`,
+        () => {
+          this.filter = filter;
+          this.render();
+        },
+        'rai-filter',
+      );
+      button.setAttribute('aria-pressed', String(this.filter === filter));
+      filters.append(button);
+    }
+    result.push(filters);
+    const visible = panel.findings.filter(
+      (finding) => this.filter === 'all' || finding.decision === this.filter,
+    );
+    const selected =
+      visible.find((finding) => finding.id === this.selectedId) ?? visible[0];
+    this.selectedId = selected?.id;
+    if (!selected) {
+      const empty = this.make('section', undefined, 'rai-empty');
+      empty.append(
+        this.make(
+          'h2',
+          this.filter === 'all'
+            ? 'No findings recorded yet'
+            : 'No findings in this view',
+        ),
+      );
+      empty.append(
+        this.make(
+          'p',
+          this.filter !== 'all'
+            ? 'Choose another filter to see the other findings.'
+            : panel.state === 'reviewing' || panel.state === 'preparing'
+              ? 'Findings will appear here while ChatGPT reviews the available text.'
+              : 'No citation concerns were recorded in the text reviewed. The progress above shows the scope inspected.',
+        ),
+      );
+      result.push(empty);
+    } else {
+      const workspace = this.make('div', undefined, 'rai-workspace');
+      const nav = this.make('nav');
+      nav.setAttribute('aria-label', 'Citation findings');
+      const list = this.make('ol', undefined, 'rai-finding-list');
+      for (const finding of visible) {
+        const item = this.make('li');
+        const button = this.button(
+          '',
+          `finding-${finding.id}`,
+          () => {
+            this.selectedId = finding.id;
+            this.render();
+          },
+          'rai-finding-link',
+        );
+        button.setAttribute('aria-current', String(finding.id === selected.id));
+        const snippet =
+          finding.manuscript.text.length > 150
+            ? finding.manuscript.text.slice(0, 147) + '…'
+            : finding.manuscript.text;
+        button.append(
+          this.make('span', finding.kind || 'Citation concern', 'rai-kind'),
+          this.make('span', snippet, 'rai-snippet'),
+          this.decisionTag(finding.decision),
+        );
+        item.append(button);
+        list.append(item);
+      }
+      nav.append(list);
+      workspace.append(nav, this.finding(selected, panel));
+      result.push(workspace);
+    }
+    if (panel.nextCursor) {
+      const note = this.make(
+        'p',
+        'More findings are available. Ask ChatGPT to show the next findings.',
+        'rai-muted',
+      );
+      result.push(note);
+    }
+    result.push(this.footer(panel));
+    return result;
+  }
+
+  private banner(title: string, text: string, warning = false): HTMLElement {
+    const banner = this.make(
+      'section',
+      undefined,
+      `rai-banner${warning ? ' rai-banner-warning' : ''}`,
+    );
+    banner.append(this.make('strong', title), this.make('p', text));
+    return banner;
+  }
+
+  private decisionTag(decision: ReviewDecision): HTMLElement {
+    return this.make(
+      'span',
+      decisionLabels[decision],
+      `rai-tag rai-decision-tag${decision === 'accepted' ? ' rai-tag-accepted' : ''}`,
+    );
+  }
+
+  private passage(passage: ExactPassage): HTMLElement {
+    const block = this.make('div');
+    const locator = this.make('p', locatorText(passage), 'rai-locator');
+    if (passage.locator.kind === 'web') {
+      const href = safeWebUrl(passage.locator.url);
+      if (href) {
+        const link = this.make('a', passage.locator.label);
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        locator.replaceChildren(link);
+      }
+    }
+    const quote = this.make('blockquote', passage.text);
+    quote.tabIndex = 0;
+    quote.setAttribute('aria-label', 'Exact inspected passage');
+    block.append(locator, quote);
+    if (passage.before || passage.after) {
+      const context = this.disclosure(
+        'passage-' + passage.receipt,
+        'Read nearby text',
+      );
+      if (passage.before) context.append(this.make('p', passage.before));
+      const exact = this.make('p');
+      exact.append(this.make('mark', passage.text));
+      context.append(exact);
+      if (passage.after) context.append(this.make('p', passage.after));
+      block.append(context);
+    }
+    return block;
+  }
+
+  private finding(finding: ReviewFinding, panel: ReviewPanel): HTMLElement {
+    const article = this.make('article', undefined, 'rai-detail');
+    article.setAttribute('aria-label', 'Selected citation finding');
+    const heading = this.make('div', undefined, 'rai-finding-heading');
+    heading.append(
+      this.make('span', finding.kind || 'Citation concern', 'rai-tag'),
+      this.make('h2', 'Review this passage'),
+      this.make('p', finding.reason),
+    );
+    article.append(heading);
+    const grid = this.make('div', undefined, 'rai-passage-grid');
+    const manuscript = this.make('section', undefined, 'rai-card');
+    manuscript.append(
+      this.make('h3', 'Your manuscript'),
+      this.passage(finding.manuscript),
+    );
+    const evidence = this.make('section', undefined, 'rai-card');
+    evidence.append(this.make('h3', 'Source evidence'));
+    if (!finding.evidence.length)
+      evidence.append(
+        this.make(
+          'p',
+          'No source passage is available for this finding.',
+          'rai-muted',
+        ),
+      );
+    for (const source of finding.evidence) {
+      const block = this.make('div', undefined, 'rai-source');
+      block.append(this.make('p', source.title, 'rai-source-title'));
+      const identity =
+        source.identityOrigin === 'supplied'
+          ? 'Identity supplied with the paper'
+          : source.identityOrigin === 'host-supplied'
+            ? 'Source supplied by ChatGPT'
+            : 'Retrieved source identity';
+      const access = {
+        'fulltext-window': 'Inspected full-text passage',
+        abstract: 'Abstract only',
+        metadata: 'Metadata only',
+        unavailable: 'Source text unavailable',
+      }[source.access];
+      block.append(this.make('p', `${identity} · ${access}`, 'rai-muted'));
+      if (source.passage) block.append(this.passage(source.passage));
+      else
+        block.append(
+          this.make(
+            'p',
+            'No inspected source passage is available.',
+            'rai-muted',
+          ),
+        );
+      if (source.limitations.length)
+        block.append(this.limitations(source.limitations));
+      evidence.append(block);
+    }
+    grid.append(manuscript, evidence);
+    article.append(grid);
+    const correction = this.make(
+      'section',
+      undefined,
+      'rai-card rai-correction',
+    );
+    correction.append(this.make('h3', 'Suggested correction'));
+    const proposal = finding.proposal;
+    if (proposal) {
+      correction.append(this.diff(proposal.before, proposal.after));
+      if (proposal.edits?.length) {
+        const edits = this.disclosure(
+          'edits-' + finding.id,
+          'View exact source changes',
+        );
+        for (const edit of proposal.edits) {
+          edits.append(
+            this.make('p', edit.file, 'rai-locator'),
+            this.diff(edit.before, edit.after),
+          );
+        }
+        correction.append(edits);
+      }
+      if (!proposal.canAccept)
+        correction.append(
+          this.make(
+            'p',
+            proposal.blockedReason ||
+              'This suggestion needs more evidence before it can be accepted.',
+            'rai-decision-note',
+          ),
+        );
+    } else
+      correction.append(
+        this.make(
+          'p',
+          'No supported correction is ready yet. Keep this finding unresolved or reject it.',
+          'rai-muted',
+        ),
+      );
+    article.append(correction);
+    const decisions = this.make('section', undefined, 'rai-decision-bar');
+    decisions.setAttribute('aria-label', 'Your decision');
+    const actions = this.make('div', undefined, 'rai-decision-actions');
+    const accept = this.button(
+      'Accept',
+      `accept-${finding.id}`,
+      () => this.decide(finding, 'accept'),
+      'rai-button rai-button-primary',
+    );
+    const reject = this.button('Reject', `reject-${finding.id}`, () =>
+      this.decide(finding, 'reject'),
+    );
+    const unresolved = this.button(
+      'Unresolved',
+      `unresolved-${finding.id}`,
+      () => this.decide(finding, 'unresolved'),
+    );
+    accept.disabled =
+      !!this.busy ||
+      !this.canDecide() ||
+      !proposal?.canAccept ||
+      finding.decision === 'accepted';
+    reject.disabled =
+      !!this.busy || !this.canDecide() || finding.decision === 'rejected';
+    unresolved.disabled =
+      !!this.busy || !this.canDecide() || finding.decision === 'unresolved';
+    accept.setAttribute(
+      'aria-pressed',
+      String(finding.decision === 'accepted'),
+    );
+    reject.setAttribute(
+      'aria-pressed',
+      String(finding.decision === 'rejected'),
+    );
+    unresolved.setAttribute(
+      'aria-pressed',
+      String(finding.decision === 'unresolved'),
+    );
+    actions.append(accept, reject, unresolved);
+    if (finding.decision !== 'pending') {
+      const undo = this.button(
+        'Undo',
+        `undo-${finding.id}`,
+        () => this.decide(finding, 'undo'),
+        'rai-text-link',
+      );
+      undo.disabled = !!this.busy || !this.canDecide();
+      actions.append(undo);
+    }
+    decisions.append(actions);
+    const pending =
+      this.busy === 'decision' && this.decisionFinding === finding.id;
+    let note = pending
+      ? 'Saving decision…'
+      : `${decisionLabels[finding.decision]}${finding.decision !== 'pending' && panel.saved.state === 'saved' ? ' · saved' : ''}`;
+    if (!this.hasCapability)
+      note = 'Open the latest review card in this chat to save decisions.';
+    decisions.append(this.make('p', note, 'rai-decision-note'));
+    if (panel.manuscript.format === 'pdf')
+      decisions.append(
+        this.make(
+          'p',
+          'Accepted suggestions are included in your review report. The original PDF stays unchanged.',
+          'rai-decision-note',
+        ),
+      );
+    else
+      decisions.append(
+        this.make(
+          'p',
+          'Only accepted source changes are included in the correction download.',
+          'rai-decision-note',
+        ),
+      );
+    article.append(decisions);
+    return article;
+  }
+
+  private diff(before: string, after: string): HTMLElement {
+    const diff = this.make('div', undefined, 'rai-diff');
+    for (const [label, text] of [
+      ['Original', before],
+      ['Suggested', after],
+    ]) {
+      const part = this.make('div', undefined, 'rai-diff-part');
+      const passage = this.make('p', text, 'rai-diff-text');
+      passage.tabIndex = 0;
+      part.append(this.make('span', label, 'rai-diff-label'), passage);
+      diff.append(part);
+    }
+    return diff;
+  }
+
+  private limitations(items: string[]): HTMLElement {
+    const list = this.make('ul', undefined, 'rai-limitations');
+    for (const limitation of items) list.append(this.make('li', limitation));
+    return list;
+  }
+
+  private disclosure(key: string, label: string): HTMLDetailsElement {
+    const details = this.make('details');
+    details.open = this.openDetails.has(key);
+    details.append(this.make('summary', label));
+    details.addEventListener('toggle', () => {
+      if (details.open) this.openDetails.add(key);
+      else this.openDetails.delete(key);
+    });
+    return details;
+  }
+
+  private footer(panel: ReviewPanel): HTMLElement {
+    const footer = this.make('footer', undefined, 'rai-footer');
+    const actions = this.make('div', undefined, 'rai-export-actions');
+    for (const item of panel.exports) {
+      const download = this.button(item.label, `export-${item.kind}`, () =>
+        this.download(item.kind),
+      );
+      download.disabled = !!this.busy || !this.canDecide() || !item.available;
+      if (item.reason) download.title = item.reason;
+      actions.append(download);
+      if (!item.available && item.reason)
+        footer.append(this.make('p', item.reason, 'rai-muted'));
+    }
+    if (
+      this.bridge.sendMessage &&
+      ['reviewing', 'partial', 'needs-input'].includes(panel.state)
+    ) {
+      const more = this.button('Continue review', 'continue', () =>
+        this.continueReview(),
+      );
+      more.disabled = !!this.busy || !!this.blocked;
+      actions.append(more);
+    }
+    footer.prepend(actions);
+    if (panel.limitations.length) {
+      const limitations = this.disclosure(
+        'review-limitations',
+        'Review scope and limitations',
+      );
+      limitations.append(this.limitations(panel.limitations));
+      footer.append(limitations);
+    }
+    footer.append(
+      this.make(
+        'p',
+        'Review progress describes the text inspected. It does not certify complete literature coverage.',
+        'rai-muted',
+      ),
+    );
+    return footer;
+  }
+}
+
+export function mountReviewPanel(
+  root: HTMLElement,
+  bridge: ReviewBridge,
+  options?: ReviewPanelOptions,
+): ReviewPanelClient {
+  return new ReviewPanelClient(root, bridge, options);
+}

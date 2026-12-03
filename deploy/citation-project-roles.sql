@@ -32,7 +32,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.citation_import_operations,
   public.citation_import_keys,
   public.citation_review_checkpoints,
-  public.citation_supporting_papers
+  public.citation_supporting_papers,
+  public.citation_chat_reviews
 TO rai_web_runtime;
 
 -- Preserve pre-existing legitimate grants, including proof SELECT/UPDATE.

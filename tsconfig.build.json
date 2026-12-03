@@ -8,6 +8,7 @@
     "src/chatgpt-review/client.ts",
     "src/chatgpt-review/styles.ts",
     "src/chatgpt-review/entry.ts",
-    "src/chatgpt-review/host-spike.ts"
+    "src/chatgpt-review/host-spike.ts",
+    "src/chatgpt-review/host-bridge.ts"
   ]
 }

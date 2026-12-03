@@ -4,9 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const result = await build({
   entryPoints: [
-    fileURLToPath(
-      new URL('../src/chatgpt-review/host-spike.ts', import.meta.url),
-    ),
+    fileURLToPath(new URL('../src/chatgpt-review/entry.ts', import.meta.url)),
   ],
   bundle: true,
   platform: 'browser',

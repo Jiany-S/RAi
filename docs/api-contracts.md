@@ -1,5 +1,20 @@
 # API and interface contracts
 
+## ChatGPT-native prototype
+
+The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
+`rai-review-panel@1` for its private app view and a separate native PDF/LaTeX domain contract.
+Model tools prepare/import, open, issue/record work, inspect evidence and propose corrections.
+App-only `rai_review_panel_read`, `rai_review_decide` and `rai_review_download` require OAuth
+plus a server-issued owner/handle/version capability delivered only in `_meta`. They cannot be
+authorized by manuscript contents, a model verdict or a model-supplied human-approval field.
+
+Exact PDF physical pages and original TeX passages retain receipt-bound context. Durable state
+uses migration `0014`, version CAS and current snapshot/source-generation fences. PDF exports
+are review reports; LaTeX corrected-project exports preserve imported files and accepted validated
+citation additions. See [the shared backend contract](../src/chatgpt-review/README.md) for bounds,
+unsupported replacement edits and recovery. Earlier profiles below are retained independently.
+
 The opt-in [owned supplied-source development profile](citation-review-supplied-sources.md)
 binds the existing `rai-source-snapshot@1` corpus to the owned uploaded archive and exposes
 the agreed five cited wrappers as `owned-source-review@4`. Reports retain exact inspected text,

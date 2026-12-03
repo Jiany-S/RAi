@@ -1,6 +1,13 @@
 import { loadCitationProjectConfig } from './config.js';
 import { ConfigurationError } from '../security/config.js';
 import { assertNoReviewCredential } from '../security/review-credential.js';
+import { createChatReviewService } from '../chatgpt-review/service.js';
+import { createPostgresChatReviewStore } from '../chatgpt-review/store.js';
+import { createPublicChatEvidence } from '../chatgpt-review/evidence.js';
+import { createUiCapabilities } from '../chatgpt-review/capabilities.js';
+import { createReviewDownloads } from '../chatgpt-review/downloads.js';
+import { createGitHubIntake } from '../chatgpt-review/github-intake.js';
+import { createGitHubFilesFetcher } from '../chatgpt-review/github-files.js';
 
 async function main() {
   assertNoReviewCredential(process.env);
@@ -123,6 +130,57 @@ async function main() {
         logger.error({ event: 'job_error', errorCode: 'JOB_ERROR' }),
     });
     closeProcessor = () => processor.close();
+    const scheduleImport: NonNullable<
+      Parameters<typeof createCitationProjectApp>[0]['onImport']
+    > = (actor, receipt) => processor.schedule(actor, receipt);
+    const githubIntake =
+      config.RAI_CHATGPT_UI === 'true'
+        ? createGitHubIntake({ service, onImport: scheduleImport })
+        : undefined;
+    const chatReviews =
+      config.RAI_CHATGPT_UI === 'true'
+        ? createChatReviewService({
+            snapshots: repository,
+            store: createPostgresChatReviewStore(database.pool),
+            ...(config.RAI_REVIEW_PUBLIC_METADATA === 'true'
+              ? {
+                  evidence: createPublicChatEvidence({
+                    maxRequests: config.RAI_REVIEW_PUBLIC_REQUESTS,
+                  }),
+                }
+              : {}),
+            ...(githubIntake
+              ? {
+                  provenance: async (actor, ref) => {
+                    const origin = githubIntake.getProvenance(
+                      actor,
+                      ref.projectId,
+                      ref.snapshotId,
+                    );
+                    return origin
+                      ? {
+                          repository: origin.repository,
+                          commit: origin.commit,
+                          ...(origin.scope ? { scope: origin.scope } : {}),
+                          ...(origin.limitations
+                            ? { limitations: origin.limitations }
+                            : {}),
+                        }
+                      : undefined;
+                  },
+                }
+              : {}),
+          })
+        : undefined;
+    const uiCapabilities = chatReviews
+      ? createUiCapabilities({
+          activeKeyId: config.RAI_ACTIVE_KEY_ID,
+          keys: config.RAI_ENCRYPTION_KEYS,
+        })
+      : undefined;
+    const reviewDownloads = chatReviews
+      ? createReviewDownloads({ origin: config.RAI_PUBLIC_ORIGIN })
+      : undefined;
     const authorization = config.RAI_PUBLIC_ORIGIN.startsWith('https:')
       ? createMcpAuthorization({
           issuer: config.RAI_OIDC_ISSUER,
@@ -144,10 +202,14 @@ async function main() {
       'citation_import_keys',
       'citation_review_checkpoints',
       'citation_supporting_papers',
+      ...(chatReviews ? ['citation_chat_reviews'] : []),
     ] as const;
     const readiness = {
       async check() {
-        await database.checkSchema(requiredRuntimeTables, 14);
+        await database.checkSchema(
+          requiredRuntimeTables,
+          chatReviews ? 15 : 14,
+        );
         if (config.NODE_ENV === 'production')
           await database.checkRuntimeRole(requiredRuntimeTables);
       },
@@ -159,6 +221,11 @@ async function main() {
       service,
       reviews,
       chatgptUi: config.RAI_CHATGPT_UI === 'true',
+      ...(chatReviews ? { chatReviews } : {}),
+      ...(uiCapabilities ? { uiCapabilities } : {}),
+      ...(reviewDownloads ? { reviewDownloads } : {}),
+      ...(githubIntake ? { githubIntake } : {}),
+      ...(githubIntake ? { githubFiles: createGitHubFilesFetcher() } : {}),
       ...(papers ? { papers } : {}),
       origin: config.RAI_PUBLIC_ORIGIN,
       trustProxyHops: config.RAI_TRUST_PROXY_HOPS as 0 | 1,
@@ -170,7 +237,7 @@ async function main() {
             }),
           }
         : {}),
-      onImport: (actor, receipt) => processor.schedule(actor, receipt),
+      onImport: scheduleImport,
     });
     closeApp = () => app.close();
     process.once('SIGINT', () => {

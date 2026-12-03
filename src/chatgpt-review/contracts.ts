@@ -99,6 +99,8 @@ export const reviewPanelSchema = z.strictObject({
       .strictObject({
         repository: z.string().max(2000),
         commit: z.string().regex(/^[a-f0-9]{40}$/),
+        scope: z.enum(['repository-archive', 'selected-files']).optional(),
+        limitations: z.array(z.string().min(1).max(4000)).max(10).optional(),
       })
       .optional(),
   }),

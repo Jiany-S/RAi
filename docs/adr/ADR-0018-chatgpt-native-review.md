@@ -1,0 +1,43 @@
+# ADR-0018: Review and researcher decisions inside ChatGPT
+
+Status: prototype, December 4, 2026. Tracks the researcher journey in #141/#150.
+
+## Problem
+
+The previous journey split file preparation, model output and researcher decisions across a
+ChatGPT conversation and an external project hub. A normal researcher could receive useful prose
+without a tracked review, or export citation changes requiring manual source repair.
+
+## Decision
+
+Introduce an opt-in `RAI_CHATGPT_UI=true` composition. An MCP Apps resource renders the same
+typed PDF/LaTeX review state inside ChatGPT. Native selected-file input creates an owned project
+automatically; commit-pinned GitHub intake uses the same immutable source path. The model works
+through bounded preparation, explicit coverage, inspected evidence and validated proposals.
+The app receives a separate capability in private tool metadata for researcher decisions and
+exports. Model-facing tools cannot accept a proposal on the researcher's behalf.
+
+Use one controller with plan, act, observe and check steps, explicit uncertainty and stopping
+rules. Deterministic code prepares original text, validates receipts, stores state and applies
+accepted citation additions. No hidden backend model calls or decorative persona handoffs.
+
+PDF mode exports a readable review report with physical-page locations, rather than claiming to
+rewrite a PDF. LaTeX mode retains imported original assets and uses the manuscript's compatible
+citation command. Only accepted validated edits enter the corrected project. Changed drafts,
+withdrawn supporting sources and same-byte restoration invalidate earlier review authority.
+
+Public GitHub input downloads an archive pinned to the resolved commit. Private input requires
+the user's own access; a selected-file handoff from their connected GitHub app is explicitly
+partial and does not prove complete repository inventory. Never borrow developer credentials.
+
+## Consequences and evidence
+
+Migration `0014_chatgpt_reviews` adds isolated PostgreSQL state and deletion cleanup. Existing
+legacy checkpoints remain separate. UI capabilities bind owner, handle and version; exports use
+short-lived, one-use attachment delivery and recheck current OAuth/source authority.
+
+See the [plan](../plans/chatgpt-native-prototype.md), [backend contract](../../src/chatgpt-review/README.md)
+and native-review tests. Controlled tests, compilation, local responsive rendering, actual-host
+acceptance and human evaluation are separate evidence levels. Qualitative workflow advantages
+are inspectability, durable decisions and accepted-only output. Higher citation accuracy than
+competent vanilla GPT remains an unmeasured hypothesis.

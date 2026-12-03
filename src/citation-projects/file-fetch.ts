@@ -137,6 +137,7 @@ export function createSelectedFileFetcher(options: {
   allowedHosts: readonly string[];
   maxBytes?: number;
   timeoutMs?: number;
+  allowEmpty?: boolean;
   resolve?: (hostname: string) => Promise<readonly PublicAddress[]>;
   transport?: typeof download;
 }): SelectedFileFetcher {
@@ -247,7 +248,7 @@ export function createSelectedFileFetcher(options: {
         chunks.push(Buffer.from(part.value));
       }
       if (
-        !size ||
+        (!size && options.allowEmpty !== true) ||
         (response.contentLength !== undefined &&
           size !== Number(response.contentLength))
       )

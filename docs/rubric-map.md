@@ -1,5 +1,13 @@
 # Rubric map
 
+The [ChatGPT-native prototype](adr/ADR-0018-chatgpt-native-review.md) adds a focused review panel,
+durable PDF/LaTeX state, explicit coverage, receipt-bound evidence and app-only researcher
+decisions. Its course-grounded controller separates semantic proposals from deterministic
+validation, storage and accepted-only exports. Controlled PostgreSQL/HTTP/client checks and an
+unrepaired ordinary-project compilation are engineering evidence. Native-host acceptance, real
+researcher satisfaction and a matched vanilla-GPT comparison must be reported separately; these
+changes do not establish a score increase or scientific accuracy improvement.
+
 The supporting-paper PostgreSQL regression checks deletion of both active and retired
 private PDF projections/identities and rejects a late upload after project deletion.
 

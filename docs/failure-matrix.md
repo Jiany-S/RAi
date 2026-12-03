@@ -1,5 +1,20 @@
 # Application Failure Matrix
 
+## ChatGPT-native review prototype
+
+| Failure                                                                            | Required behavior                                                                                    | Evidence                                                                   |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Model supplies a forged app capability, foreign review or researcher approval      | Refuse private state/decisions; keep capabilities outside model-visible results                      | `chatgpt-review-authority.test.ts`, `chatgpt-ui-capabilities.test.ts`      |
+| Double click, uncertain save or out-of-order response                              | Bind retries to the exact action/version; show saved only after confirmation; preserve newer state   | `chatgpt-review-client.test.ts`, `chatgpt-review-store.test.ts`            |
+| Supporting source changes, is withdrawn, or is restored byte-identically           | Invalidate old review/proposals/decisions/downloads with monotonic generation                        | `chatgpt-review-authority.test.ts`, `chatgpt-review-store.test.ts`         |
+| PDF text is partial or source access is unavailable                                | Keep page/extraction limits and unresolved questions visible; export a report, not a rewritten PDF   | `chatgpt-review-workflow.test.ts`                                          |
+| Accepted LaTeX export uses an incompatible command or loses binary assets          | Use the existing manuscript formatter; preserve imported originals and accepted-only changes         | `chatgpt-review-workflow.test.ts`, independent HTTP export/compile receipt |
+| GitHub URL is ambiguous, private access is absent, DNS stalls or archive is unsafe | Reject through bounded static errors; no ambient developer credentials, execution or arbitrary fetch | `chatgpt-github.test.ts`, `overleaf-zip.test.ts`                           |
+| App download is reused, expired, revoked or source/version changes after issuance  | Return no bytes; a valid single use rechecks authority                                               | `chatgpt-downloads.test.ts`                                                |
+
+These are engineering checks. Actual ChatGPT rendering/file handoff and comparative scientific
+quality must be recorded separately; local component behavior does not establish either.
+
 Project deletion purges active and retired supporting-PDF rows, including extracted
 text, filenames and supplied identity. The real PostgreSQL supporting-paper regression
 checks physical row removal and rejects context access or a late add after deletion.

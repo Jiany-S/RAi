@@ -1,5 +1,26 @@
 # Lightweight threat model
 
+## Embedded ChatGPT review
+
+The static `ui://rai/citation-review-v1.html` resource contains no private manuscript data.
+Anonymous discovery permits only the exact static resource. Private model operations require
+current OAuth ownership; app decisions also require a purpose-bound signed capability held in
+private tool metadata. Version CAS, final authorization and monotonic source-generation checks
+prevent stale or foreign mutation, including same-byte restoration. No tool/model verdict is
+researcher approval. The capability channel is not proof of physical human presence.
+
+The component renders untrusted text as text and permits only safe web links. The bundled UI
+loads no external scripts or arbitrary network resources. Native host file URLs are transient,
+allowlisted, public-address-pinned downloads. GitHub intake restricts provider origins, pins the
+commit and validates archive paths without executing repository code or using local credentials.
+Private selected-file handoff proves the transferred files, not a complete repository inventory.
+
+Export attachments use a short-lived one-use bearer URL outside model-visible content, tied to
+the originating OAuth authorization and current saved review version. Native host download is
+preferred; direct attachment fallback opens no project dashboard. Logs omit capability paths and
+provider URLs. Deletion purges stored review excerpts/decisions. See
+[ADR-0018](adr/ADR-0018-chatgpt-native-review.md) and the independent authority tests.
+
 Project deletion removes supporting-paper originals and private projection/identity
 rows, including withdrawn versions, within the existing owner/project transaction.
 The deleted project record blocks late publication without retaining extracted page

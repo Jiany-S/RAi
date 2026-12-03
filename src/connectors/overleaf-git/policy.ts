@@ -63,7 +63,8 @@ export function publicIpv4(address: string): boolean {
   return isIP(address) === 4 && !blocked.check(address, 'ipv4');
 }
 
-export function safePath(path: string): boolean {
+/** Archive metadata can have dot-prefixed names; it never becomes selected model text. */
+export function safeArchivePath(path: string): boolean {
   return (
     path.length > 0 &&
     path.length <= 512 &&
@@ -76,9 +77,17 @@ export function safePath(path: string): boolean {
           part.length > 0 &&
           part !== '.' &&
           part !== '..' &&
-          !part.startsWith('.') &&
+          !/^\.(?:git|hg|svn|bzr)$/i.test(part) &&
+          !/^\.env(?:$|\.)/i.test(part) &&
           !/[. ]$/.test(part),
       )
+  );
+}
+
+export function safePath(path: string): boolean {
+  return (
+    safeArchivePath(path) &&
+    path.split('/').every((part) => !part.startsWith('.'))
   );
 }
 

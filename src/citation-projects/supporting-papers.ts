@@ -383,9 +383,13 @@ export function createSupportingPaperService(options: {
       signal,
     );
     if (!current) throw new CitationProjectError('VERSION_CONFLICT');
-    const source = await readOwnedSourceDraft(current, signal, {
-      suppliedSources: false,
-    });
+    const source =
+      current.snapshot.mediaType === 'application/pdf' &&
+      current.snapshot.extraction?.format === 'pdf'
+        ? undefined
+        : await readOwnedSourceDraft(current, signal, {
+            suppliedSources: false,
+          });
     return { current, source };
   }
   return {
@@ -398,8 +402,8 @@ export function createSupportingPaperService(options: {
         snapshotId: current.snapshot.id,
         expectedVersion: current.project.version,
         ...state,
-        bibliography: bibliography(source.draft),
-        sections: sectionChoices(source.draft),
+        bibliography: source ? bibliography(source.draft) : [],
+        sections: source ? sectionChoices(source.draft) : [],
         limits: { papers: 10, textPages: 20, pdfBytes: MAX_UPLOAD_BYTES },
         extractorConfigHash: configHash,
       };
@@ -442,11 +446,12 @@ export function createSupportingPaperService(options: {
         (current.sourceGeneration ?? 0) !== input.sourceGeneration
       )
         throw new CitationProjectError('VERSION_CONFLICT');
-      const linked = input.bibliographyKey
-        ? bibliography(source.draft).filter(
-            (b) => b.key === input.bibliographyKey,
-          )
-        : [];
+      const linked =
+        input.bibliographyKey && source
+          ? bibliography(source.draft).filter(
+              (b) => b.key === input.bibliographyKey,
+            )
+          : [];
       if (input.bibliographyKey && linked.length !== 1)
         throw new CitationProjectError('INVALID_INPUT');
       const ref = linked[0];
@@ -467,12 +472,16 @@ export function createSupportingPaperService(options: {
       const existing = (current.supportingPapers ?? []).filter(
         (p) => p.id !== input.replaceId,
       );
-      const retained = await readOwnedSourceDraft(
-        { ...current, supportingPapers: existing },
-        signal,
-        { suppliedSources: true },
-      );
-      const used = retained.sourceAccess?.documents.length ?? 0;
+      const retained = source
+        ? await readOwnedSourceDraft(
+            { ...current, supportingPapers: existing },
+            signal,
+            { suppliedSources: true },
+          )
+        : undefined;
+      const used = source
+        ? (retained?.sourceAccess?.documents.length ?? 0)
+        : paperBundle(existing).documents.length;
       if (used >= 20) throw new CitationProjectError('QUOTA_EXCEEDED');
       const projected = await projection(
         actor.subject,
@@ -490,11 +499,13 @@ export function createSupportingPaperService(options: {
         projection: projected,
         createdAt: new Date().toISOString(),
       };
-      await readOwnedSourceDraft(
-        { ...current, supportingPapers: [...existing, paper] },
-        signal,
-        { suppliedSources: true },
-      );
+      if (source)
+        await readOwnedSourceDraft(
+          { ...current, supportingPapers: [...existing, paper] },
+          signal,
+          { suppliedSources: true },
+        );
+      else paperBundle([...existing, paper]);
       await reauthorize?.();
       await options.papers.mutate(
         owner(actor),

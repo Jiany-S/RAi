@@ -93,6 +93,7 @@ const reads = new Set([
   'rai_project_review_export',
   'rai_review_panel',
   'rai_review_panel_read',
+  'rai_review_work',
   'rai_review_download',
 ]);
 const anonymous = (body: unknown) =>
