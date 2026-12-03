@@ -835,6 +835,93 @@ test('plan bytes and revision are verified before conversion', async () => {
   );
 });
 
+test('Arm A keeps on-time timing evidence and never scores a capture at cutoff', async (t) => {
+  const { folder, pins, plan, outputId } = await setup();
+  const approvalPath = join(folder, 'synthetic-arm-a-approval.json');
+  await writeJson(approvalPath, {
+    route: DUAL_COPY_ROUTE,
+    approved: true,
+    record: 'synthetic-arm-a',
+  });
+  t.onTestFinished(() => unlink(approvalPath));
+  const codePath = join(folder, 'code.reply');
+  const wholePath = join(folder, 'whole.reply');
+  const code = JSON.stringify(review);
+  await writeFile(codePath, code);
+  await writeFile(wholePath, '\x60\x60\x60json\n' + code + '\n\x60\x60\x60');
+  const startedAt = '2026-12-03T08:00:00.000Z';
+  const deadlineAt = '2026-12-03T09:00:00.000Z';
+  const attempts = [];
+  for (const [id, capturedAt] of [
+    ['on-time', '2026-12-03T08:59:59.999Z'],
+    ['late', deadlineAt],
+  ] as const) {
+    const outDir = join(folder, id);
+    await captureDualCopy({ approvalPath, codePath, wholePath, outDir });
+    await writeJson(join(outDir, 'arm-a-timing.json'), {
+      kind: 'citation-review-arm-a-timing@1',
+      startedAt,
+      deadlineAt,
+      capturedAt,
+      captureRecord: receipt(await readFile(join(outDir, 'capture.json'))),
+    });
+    attempts.push({
+      id,
+      arm: 'A',
+      draftId: 'sample',
+      captureDirectory: outDir,
+    });
+  }
+  const planPath = await plan(attempts);
+  const converted = await convert(planPath, outputId('arm-a-timing'));
+  const [onTime, late] = converted.report.attempts;
+  assert.equal(onTime!.firstFinal?.observations.status, 'valid');
+  assert.equal(onTime!.armATiming?.startedAt, startedAt);
+  assert.equal(late!.status, 'missing');
+  assert.equal(late!.firstFinal, null);
+  assert.equal(late!.lateCapture?.timing.capturedAt, deadlineAt);
+  assert.equal(
+    await readFile(
+      join(converted.directory, 'late', 'late-response.reply'),
+      'utf8',
+    ),
+    code,
+  );
+  const scored = score(converted.report, {
+    kind: 'citation-review-proposed-target-plan@1',
+    labelBasis: 'citation-review-cases@1',
+    families: [
+      {
+        id: 'sample',
+        draftId: 'sample',
+        revision: pins.revision,
+        draftSha256: pins.draft.sha256,
+        sourceSnapshotSha256: pins.snapshot.sha256,
+        split: 'development',
+        slots: [
+          { id: 'not-applicable', status: 'inapplicable', reason: 'synthetic' },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(
+    scored.families[0]?.attempts.map(({ selectedView }) => selectedView),
+    ['first-final', null],
+  );
+  assert.equal(
+    scored.families[0]?.attempts[1]?.lateCapture?.timing.capturedAt,
+    deadlineAt,
+  );
+  const timingPath = join(folder, 'on-time', 'arm-a-timing.json');
+  const timing = JSON.parse(await readFile(timingPath, 'utf8'));
+  timing.captureRecord.sha256 = '0'.repeat(64);
+  await writeFile(timingPath, JSON.stringify(timing));
+  await assert.rejects(
+    convert(planPath, outputId('arm-a-timing-tampered')),
+    /ARM_A_TIMING_INVALID/,
+  );
+});
+
 test('conversion enforces route dispositions in all three arms', async (t) => {
   const { folder, plan, open, outputId } = await setup();
   const approvalPath = join(folder, 'synthetic-capture-approval.json');

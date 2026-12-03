@@ -593,6 +593,7 @@ function evaluate(report: ObservationReport, rawPlan: unknown) {
               ? first.view
               : null,
           server: attempt.server,
+          ...(attempt.lateCapture ? { lateCapture: attempt.lateCapture } : {}),
           views,
         };
       }),

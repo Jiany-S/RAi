@@ -233,6 +233,67 @@ shellTest(
 );
 
 shellTest(
+  'binds Arm A start, cutoff and capture completion to the selected dual-copy record',
+  { timeout: 20000 },
+  async (t) => {
+    const { output, run, approval } = await harness();
+    const code = '{"note":"synthetic"}';
+    const result = await run(
+      [code, framed(code)],
+      ['submit'],
+      (await approval(t)) +
+        " -AttemptStartedUtc '2026-12-03T08:00:00Z' -DeadlineUtc '2026-12-03T09:00:00Z' -GetUtc { [DateTimeOffset]'2026-12-03T08:59:59Z' }",
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const { createHash } = await import('node:crypto');
+    const raw = await readFile(join(output, 'capture', 'capture.json'));
+    const timing = JSON.parse(
+      await readFile(join(output, 'capture', 'arm-a-timing.json'), 'utf8'),
+    );
+    assert.deepEqual(timing, {
+      kind: 'citation-review-arm-a-timing@1',
+      startedAt: '2026-12-03T08:00:00.000Z',
+      deadlineAt: '2026-12-03T09:00:00.000Z',
+      capturedAt: '2026-12-03T08:59:59.000Z',
+      captureRecord: {
+        bytes: raw.length,
+        sha256: createHash('sha256').update(raw).digest('hex'),
+      },
+    });
+  },
+);
+
+shellTest(
+  'keeps Arm A comparison finishing at cutoff as diagnostic only',
+  { timeout: 20000 },
+  async (t) => {
+    const { output, run, approval } = await harness();
+    const code = '{"note":"synthetic"}';
+    const record = join(output, 'capture', 'capture.json').replaceAll(
+      "'",
+      "''",
+    );
+    const status = await run(
+      [code, framed(code)],
+      ['submit'],
+      (await approval(t)) +
+        " -AttemptStartedUtc '2026-12-03T08:00:00Z' -DeadlineUtc '2026-12-03T09:00:00Z'" +
+        " -GetUtc { if (Test-Path -LiteralPath '" +
+        record +
+        "') { [DateTimeOffset]'2026-12-03T09:00:00Z' } else { [DateTimeOffset]'2026-12-03T08:59:59Z' } }",
+    );
+    assert.notEqual(status.status, 0);
+    assert.match(status.stdout, /^LATE_CAPTURE_DIRECTORY /mu);
+    assert.doesNotMatch(status.stdout, /^CAPTURE_DIRECTORY /mu);
+    assert.match(status.stderr, /MEASURED_DEADLINE_REACHED/);
+    const timing = JSON.parse(
+      await readFile(join(output, 'capture', 'arm-a-timing.json'), 'utf8'),
+    );
+    assert.equal(timing.capturedAt, timing.deadlineAt);
+  },
+);
+
+shellTest(
   'supports a deliberate no-code copy and preserves first bytes on timeout or abort',
   { timeout: 20000 },
   async () => {

@@ -30,7 +30,7 @@ node --import tsx evals/retrieval-study/arm-a-attachments.ts REVIEWER_FAMILY_DIR
 
 Paste the frozen A instructions once. Attach exactly the three pinned files together: `combined-draft.txt`, `paragraph-inventory.json`, and `source-corpus.json`. Keep `manifest.json` local. The combined draft uses path headers and UTF-8 byte lengths. Consume each section by its byte length. File content may contain lines that look like headers. The corpus contains the authorized source units, metadata and access limits.
 
-Set the measured recipe family's `armAManifest` to its repository-relative bundle manifest. The freeze reconstructs the three files from the pinned reviewer inputs and verifies their bytes. End A after capturing its first visible reply. Use `study-latex-cite@1` for suggestions. Propose `\cite{key}` immediately before sentence-ending punctuation with verified authors and year. Leave ambiguous placement or missing metadata pending.
+Set the measured recipe family's `armAManifest` to its repository-relative bundle manifest. The freeze reconstructs the three files from the pinned reviewer inputs and verifies their bytes. End A after capturing its first visible reply. Supply `-AttemptStartedUtc` and `-DeadlineUtc` to the helper. Keep `arm-a-timing.json` with `capture.json` and the copies. It records capture completion and binds the capture record's exact hash. `LATE_CAPTURE_DIRECTORY` reports diagnostic evidence only. Use `study-latex-cite@1` for suggestions. Propose `\cite{key}` immediately before sentence-ending punctuation with verified authors and year. Leave ambiguous placement or missing metadata pending.
 
 ## Arms B and C delivery
 

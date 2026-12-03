@@ -6,7 +6,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { decode, receipt, writeJson } from './capture.js';
@@ -36,6 +36,42 @@ const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/u);
 const path = z.string().min(1);
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 const pin = z.strictObject({ path, sha256, bytes: z.int().nonnegative() });
+const armATimingFile = 'arm-a-timing.json';
+const utc = z.iso.datetime({ precision: 3 });
+const armATimingSchema = z.strictObject({
+  kind: z.literal('citation-review-arm-a-timing@1'),
+  startedAt: utc,
+  deadlineAt: utc,
+  capturedAt: utc,
+  captureRecord: z.strictObject({ sha256, bytes: z.int().nonnegative() }),
+});
+type ArmATiming = z.infer<typeof armATimingSchema>;
+
+async function readArmATiming(
+  directory: string,
+  captureRecord: ReturnType<typeof receipt>,
+) {
+  const path = join(directory, armATimingFile);
+  const bytes = await optionalBytes(path);
+  if (!bytes) return null;
+  let parsed;
+  try {
+    parsed = armATimingSchema.safeParse(JSON.parse(decode(bytes)));
+  } catch {
+    throw new Error('ARM_A_TIMING_INVALID');
+  }
+  if (
+    !parsed.success ||
+    Date.parse(parsed.data.deadlineAt) - Date.parse(parsed.data.startedAt) !==
+      3_600_000 ||
+    parsed.data.capturedAt < parsed.data.startedAt ||
+    parsed.data.captureRecord.sha256 !== captureRecord.sha256 ||
+    parsed.data.captureRecord.bytes !== captureRecord.bytes
+  )
+    throw new Error('ARM_A_TIMING_INVALID');
+  return { path, bytes, timing: parsed.data };
+}
+
 const slotBase = { id, draftId: id, reason: z.string().min(1).optional() };
 const ordinary = z.union([
   z.strictObject({ ...slotBase, arm: z.literal('A'), reply: path }),
@@ -94,6 +130,7 @@ async function rejectReusedInputs(
         ? 'captureDirectory' in slot
           ? [
               slot.captureDirectory,
+              join(slot.captureDirectory, armATimingFile),
               join(slot.captureDirectory, 'whole.reply'),
               join(slot.captureDirectory, 'code.reply'),
               join(slot.captureDirectory, 'second-whole.reply'),
@@ -255,6 +292,15 @@ async function deriveReport(
     };
     let present = false;
     let locked = false;
+    let armATiming: ArmATiming | undefined;
+    let lateCapture:
+      | {
+          timing: ArmATiming;
+          original: string | null;
+          path: string | null;
+          reply: ReturnType<typeof receipt> | null;
+        }
+      | undefined;
     let issues: string[] = [];
     let integrityReasons: string[] = [];
     if (slot.arm === 'A') {
@@ -271,39 +317,73 @@ async function deriveReport(
         if (exists) {
           if (!exists.isDirectory())
             throw new Error('DUAL_COPY_RECORD_INVALID');
-          const { record, selected } = await verifyDualCopyCapture(
+          const { record, recordPin, selected } = await verifyDualCopyCapture(
             path,
             expectedApproval,
           );
-          locked = record.status === 'capture-failure';
-          present = true;
-          if (record.status === 'capture-failure') {
-            terminal.reason = 'capture-failure';
-            terminal.code = record.reason;
+          const timed = await readArmATiming(path, recordPin);
+          if (frozen?.manifest.mode === 'measured') {
+            if (!timed) throw new Error('ARM_A_TIMING_REQUIRED');
+            const relativePath = relative(repository, timed.path).replaceAll(
+              '\\',
+              '/',
+            );
+            const pin = frozen.manifest.replies.find(
+              (reply) => reply.path === relativePath,
+            );
+            if (!pin) throw new Error('ARM_A_TIMING_PIN_REQUIRED');
+            requirePinnedBytes(timed.bytes, pin, 'ARM_A_TIMING');
           }
-          if (selected?.bytes) {
-            const captureError = locked
-              ? 'DUAL_COPY_FAILURE'
-              : record.status === 'format-failure'
-                ? 'INVALID_OUTER_BLOCK'
-                : undefined;
-            const file = join(slot.captureDirectory, basename(selected.path));
-            responses = [
-              response(
-                'ordinary-file',
-                null,
-                file,
+          armATiming = timed?.timing;
+          if (armATiming && armATiming.capturedAt >= armATiming.deadlineAt) {
+            terminal.reason = 'arm-a-capture-late';
+            lateCapture = {
+              timing: armATiming,
+              original: selected
+                ? join(slot.captureDirectory, basename(selected.path))
+                : null,
+              path: selected?.bytes ? slot.id + '/late-response.reply' : null,
+              reply: selected?.pin ?? null,
+            };
+            if (directory && lateCapture.path && selected?.bytes)
+              await writeFile(
+                join(directory, lateCapture.path),
                 selected.bytes,
-                false,
-                captureError,
-              ),
-            ];
+                { flag: 'wx' },
+              );
+          } else {
+            locked = record.status === 'capture-failure';
+            present = true;
+            if (record.status === 'capture-failure') {
+              terminal.reason = 'capture-failure';
+              terminal.code = record.reason;
+            }
+            if (selected?.bytes) {
+              const captureError = locked
+                ? 'DUAL_COPY_FAILURE'
+                : record.status === 'format-failure'
+                  ? 'INVALID_OUTER_BLOCK'
+                  : undefined;
+              const file = join(slot.captureDirectory, basename(selected.path));
+              responses = [
+                response(
+                  'ordinary-file',
+                  null,
+                  file,
+                  selected.bytes,
+                  false,
+                  captureError,
+                ),
+              ];
+            }
           }
         }
       } else {
         if (expectedApproval) throw new Error('DUAL_COPY_DISPOSITION_MISMATCH');
         const bytes = await optionalBytes(resolve(base, slot.reply));
         if (bytes) {
+          if (frozen?.manifest.mode === 'measured')
+            throw new Error('ARM_A_TIMING_REQUIRED');
           present = true;
           responses = [response('ordinary-file', null, slot.reply, bytes)];
         }
@@ -435,6 +515,8 @@ async function deriveReport(
       },
       planned: bound.inputs.planned,
       raw,
+      ...(armATiming ? { armATiming } : {}),
+      ...(lateCapture ? { lateCapture } : {}),
       firstFinal,
       relayAcceptedFinal,
       finalComparison: {

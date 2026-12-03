@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { writeArmAAttachments } from '../../evals/retrieval-study/arm-a-attachments.js';
 import { randomUUID } from 'node:crypto';
-import { convertDiagnostic } from '../../evals/retrieval-study/convert.js';
+import {
+  convertDiagnostic,
+  reconvertFrozen,
+} from '../../evals/retrieval-study/convert.js';
+import { captureDualCopy } from '../../evals/retrieval-study/dual-copy-capture.js';
 import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
 import {
   mkdir,
@@ -21,6 +25,7 @@ import {
   materialize,
   recipeOrder,
   verifyFreeze,
+  verifyFreezeReceipt,
 } from '../../evals/retrieval-study/freeze.js';
 import {
   instructionParts,
@@ -928,6 +933,76 @@ test('measured dual-copy freeze requires and pins a separate approval naming the
       },
     );
     await verifyFreeze(strictDirectory, root, environment);
+    const planPath = join(root, developmentRecipe.scoringInputs.operatorPlan);
+    const originalPlan = await readFile(planPath);
+    const plan = JSON.parse(originalPlan.toString()) as { attempts: object[] };
+    plan.attempts[0] = {
+      id: developmentRecipe.attempts[0]!.id,
+      arm: 'A',
+      draftId: 'paper-01',
+      captureDirectory: 'arm-a-selected',
+    };
+    const reply = await readFile(join(root, 'attempt-1.reply'), 'utf8');
+    await create(
+      'arm-a-whole.reply',
+      '\x60\x60\x60json\n' + reply + '\n\x60\x60\x60',
+    );
+    await captureDualCopy({
+      approvalPath: join(root, path),
+      wholePath: join(root, 'arm-a-whole.reply'),
+      codePath: join(root, 'attempt-1.reply'),
+      outDir: join(root, 'arm-a-selected'),
+    });
+    await writeFile(planPath, JSON.stringify(plan));
+    try {
+      const unpinned = await materialize(withApproval, root, environment);
+      await assert.rejects(
+        reconvertFrozen(
+          { manifest: unpinned.manifest, sha256: '0'.repeat(64) },
+          root,
+        ),
+        /ARM_A_TIMING_REQUIRED/,
+      );
+      const timing = 'arm-a-selected/arm-a-timing.json';
+      await create(
+        timing,
+        JSON.stringify({
+          kind: 'citation-review-arm-a-timing@1',
+          startedAt: '2026-12-03T08:00:00.000Z',
+          deadlineAt: '2026-12-03T09:00:00.000Z',
+          capturedAt: '2026-12-03T08:30:00.000Z',
+          captureRecord: receipt(
+            await readFile(join(root, 'arm-a-selected/capture.json')),
+          ),
+        }),
+      );
+      await assert.rejects(
+        reconvertFrozen(
+          { manifest: unpinned.manifest, sha256: '0'.repeat(64) },
+          root,
+        ),
+        /ARM_A_TIMING_PIN_REQUIRED/,
+      );
+      const timedDir = join(root, 'synthetic-arm-a-timing-freeze');
+      await buildFreeze(
+        { ...withApproval, replies: [timing] },
+        timedDir,
+        root,
+        environment,
+      );
+      const verified = await verifyFreezeReceipt(timedDir, root, environment);
+      const observed = await reconvertFrozen(verified, root);
+      assert.equal(
+        observed.attempts[0]?.armATiming?.capturedAt,
+        '2026-12-03T08:30:00.000Z',
+      );
+      assert.equal(
+        observed.attempts[0]?.firstFinal?.observations.status,
+        'valid',
+      );
+    } finally {
+      await writeFile(planPath, originalPlan);
+    }
     const wrongOption = JSON.stringify({
       route,
       approved: true,
