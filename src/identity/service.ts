@@ -4,6 +4,7 @@ import type { IdentityProvider, IdentityStore } from './contracts.js';
 import { validatedIdentity } from './contracts.js';
 import type { SecretBox } from '../security/secret-box.js';
 import { ApplicationError } from '../domain/errors.js';
+import { projectLoginReturnPath } from './project-return.js';
 
 export const digest = (value: string) =>
   createHash('sha256').update(value).digest('hex');
@@ -13,6 +14,7 @@ const transaction = z.strictObject({
   state: handle,
   nonce: handle,
   verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+  returnTo: projectLoginReturnPath.optional(),
 });
 export interface BrowserCredentials {
   session: unknown;
@@ -34,7 +36,7 @@ export function createIdentityService(options: {
     sessionCookieName: origin.startsWith('https:')
       ? '__Host-rai_session'
       : 'rai_local_session',
-    async begin(signup = false) {
+    async begin(signup = false, returnTo?: string) {
       const cookie = secret(),
         state = secret(),
         nonce = secret();
@@ -42,7 +44,14 @@ export function createIdentityService(options: {
       await store.saveLogin(
         digest(cookie),
         digest(state),
-        box.seal('login:' + digest(cookie), { state, nonce, verifier }),
+        box.seal('login:' + digest(cookie), {
+          state,
+          nonce,
+          verifier,
+          ...(returnTo === undefined
+            ? {}
+            : { returnTo: projectLoginReturnPath.parse(returnTo) }),
+        }),
         later(300_000),
       );
       return { cookie, url };
@@ -57,7 +66,7 @@ export function createIdentityService(options: {
           now(),
         );
         if (!encrypted) throw new ApplicationError('UNAUTHORIZED');
-        const checks = transaction.parse(
+        const { returnTo, ...checks } = transaction.parse(
           box.open('login:' + digest(token), encrypted),
         );
         const identity = validatedIdentity.parse(
@@ -76,7 +85,7 @@ export function createIdentityService(options: {
         // A new login replaces the current browser session; callback replay is already consumed.
         if (typeof previous === 'string' && handle.safeParse(previous).success)
           await store.revokeSession(digest(previous));
-        return { actor, session, csrf };
+        return { actor, session, csrf, returnTo };
       } catch {
         throw new ApplicationError('UNAUTHORIZED');
       }

@@ -7,6 +7,7 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import type { Actor } from '../domain/context.js';
 import { ApplicationError, errorStatus } from '../domain/errors.js';
+import { parseProjectLoginReturnPath } from '../identity/project-return.js';
 import { browserCredentials } from '../identity/http.js';
 import type { IdentityService } from '../identity/service.js';
 import {
@@ -172,8 +173,16 @@ export function registerCitationProjectRoutes<Log extends FastifyBaseLogger>(
           request.routeOptions.url?.startsWith('/projects') &&
           error instanceof ApplicationError &&
           error.code === 'UNAUTHORIZED'
-        )
-          return reply.redirect('/auth/login');
+        ) {
+          const target = parseProjectLoginReturnPath(
+            request.method === 'GET' ? request.url : '',
+          );
+          return reply.redirect(
+            target.success
+              ? '/auth/login?returnTo=' + encodeURIComponent(target.data)
+              : '/auth/login',
+          );
+        }
         throw error;
       }
     });
