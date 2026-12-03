@@ -1,6 +1,7 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Actor } from '../domain/context.js';
 import type { CitationProjectService } from './service.js';
+import { projectIdSchema } from './contracts.js';
 import type { OwnedReviewSessions } from './owned-review.js';
 import { OwnedReviewError } from './review-contracts.js';
 import { ApplicationError, errorStatus } from '../domain/errors.js';
@@ -13,6 +14,17 @@ import {
   ownedReviewRefInput,
   safeOwnedReviewError,
 } from './review-contracts.js';
+
+function sendSourceDownload(reply: FastifyReply, archive: Buffer) {
+  return reply
+    .type('application/zip')
+    .header('cache-control', 'private, no-store')
+    .header(
+      'content-disposition',
+      'attachment; filename="rai-accepted-source-changes.zip"',
+    )
+    .send(archive);
+}
 
 /** This router inherits the browser-session/CSRF/origin hooks; MCP bearer tokens do not authorize it. */
 export function registerOwnedReviewRoutes(
@@ -65,6 +77,17 @@ export function registerOwnedReviewRoutes(
       const before = options.context(request).actor;
       if ((await options.reauthorize(request)).subject !== before.subject)
         throw new ApplicationError('UNAUTHORIZED');
+      if (request.routeOptions.url?.endsWith('/cited')) {
+        const body = request.body as Record<string, unknown>;
+        await options.reviews.assertCurrent(
+          before,
+          {
+            reviewId: body.reviewId,
+            revision: body.revision,
+          },
+          options.context(request).signal,
+        );
+      }
       return payload;
     });
     const base = '/api/citation-projects/:projectId/reviews';
@@ -88,10 +111,36 @@ export function registerOwnedReviewRoutes(
       await options.service.get(actor, projectId, signal);
       return options.reviews.readSaved(actor, projectId, reviewId, signal);
     });
+    scope.post(base + '/saved-source-download', async (request, reply) => {
+      const { actor, signal } = options.context(request);
+      const projectId = (request.params as { projectId: string }).projectId;
+      const ref = ownedReviewRefInput.safeParse(request.body);
+      if (!ref.success || !projectIdSchema.safeParse(projectId).success)
+        throw new OwnedReviewError('INVALID_INPUT');
+      const { archive, checkpointHash } =
+        await options.reviews.downloadSavedSources(
+          actor,
+          projectId,
+          ref.data,
+          signal,
+        );
+      // Fastify skips preSerialization for buffers.
+      if ((await options.reauthorize(request)).subject !== actor.subject)
+        throw new ApplicationError('UNAUTHORIZED');
+      await options.reviews.assertSavedSourceDownload(
+        actor,
+        projectId,
+        ref.data.reviewId,
+        checkpointHash,
+        signal,
+      );
+      return sendSourceDownload(reply, archive);
+    });
     for (const operation of [
       'view',
       'warnings',
       'evidence',
+      'cited',
       'decision',
       'save',
       'download',
@@ -121,6 +170,8 @@ export function registerOwnedReviewRoutes(
               request.body,
               signal,
             );
+          case 'cited':
+            return options.reviews.citedReport(actor, request.body, signal);
           case 'decision':
             return options.reviews.decide(actor, request.body, signal);
           case 'save':
@@ -149,14 +200,7 @@ export function registerOwnedReviewRoutes(
               projectId,
               signal,
             );
-            return reply
-              .type('application/zip')
-              .header('cache-control', 'private, no-store')
-              .header(
-                'content-disposition',
-                'attachment; filename="rai-accepted-source-changes.zip"',
-              )
-              .send(archive);
+            return sendSourceDownload(reply, archive);
           }
         }
       });

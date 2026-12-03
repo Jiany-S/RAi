@@ -5,9 +5,11 @@ import type { Draft } from '../references/audit/scan.js';
 import { draftInput } from '../review-ui/contracts.js';
 import type { CurrentReviewSnapshot } from './repository.js';
 import { OwnedReviewError } from './review-contracts.js';
+import { createSnapshotSourceAccess } from '../review-ui/source-snapshot.js';
 
 export interface OwnedSourceDraft {
   draft: Draft;
+  sourceAccess?: ReturnType<typeof createSnapshotSourceAccess>;
   scope: {
     root: string;
     fileCount: number;
@@ -21,6 +23,7 @@ export interface OwnedSourceDraft {
 export async function readOwnedSourceDraft(
   access: CurrentReviewSnapshot,
   signal: AbortSignal,
+  options: { suppliedSources?: boolean } = {},
 ): Promise<OwnedSourceDraft> {
   const snapshot = access.snapshot;
   if (
@@ -73,8 +76,22 @@ export async function readOwnedSourceDraft(
     sources: parsed.data.sources,
     root: found.project.root,
   };
+  const bundle = archive.files.find((file) => file.path === 'rai-sources.txt');
+  let sourceAccess: OwnedSourceDraft['sourceAccess'];
+  if (options.suppliedSources && bundle) {
+    try {
+      sourceAccess = createSnapshotSourceAccess(
+        JSON.parse(
+          new TextDecoder('utf-8', { fatal: true }).decode(bundle.bytes),
+        ),
+      );
+    } catch {
+      throw new OwnedReviewError('REVIEW_SOURCE_BUNDLE_INVALID');
+    }
+  }
   return {
     draft,
+    ...(sourceAccess ? { sourceAccess } : {}),
     scope: {
       root: found.project.root,
       fileCount: selected.length,
@@ -95,6 +112,10 @@ export async function readOwnedSourceDraft(
       inspectedFiles: [...found.project.files, ...found.project.bibliographies],
       limitations: [
         ...new Set(found.project.warnings.map((warning) => warning.code)),
+        ...(sourceAccess ? sourceAccess.limitations : []),
+        ...(bundle && !options.suppliedSources
+          ? ['supplied-source-bundle-disabled']
+          : []),
       ],
     },
   };

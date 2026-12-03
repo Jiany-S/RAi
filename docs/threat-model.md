@@ -1,5 +1,12 @@
 # Lightweight threat model
 
+The opt-in supplied-source profile treats `rai-sources.txt` as untrusted data in the authorized
+owned ZIP. It grants no tool-defined permission or approval. The full archive raw hash and current
+snapshot fence source-only changes even when the TeX/BibTeX revision is identical. The five
+owned cited wrappers reauthenticate, then recheck current snapshot authority before output.
+The signed-in cited report applies the same serialization fence. Imported metadata retains
+explicit replay provenance. It cannot attest a fresh provider response.
+
 The experimental [paragraph profile](citation-review-paragraph-workflow.md) is local selected-corpus
 tooling, separate from hosted authorization. Reuse requires retained actual receipt/window IDs,
 exact quotes and current revision/generation/catalog. Scope drift fails before cache reuse or
@@ -369,5 +376,7 @@ assessment credit. The new ZIP is an authenticated browser POST with origin and 
 Binary responses explicitly reauthenticate the browser subject and recheck the current owned
 draft before sending. The archive includes only changed source copies from accepted edits, with
 bounded UTF-8 entries and validation of relative paths, file/directory collisions, case and
-Unicode aliases, and Windows device names.
+Unicode aliases, and Windows device names. The saved-source route matches the stored owner,
+review, draft revision and snapshot, verifies accepted previews with the shared citation formatter
+and confirms the same checkpoint and snapshot after browser reauthorization.
 Drafts, evidence and reports never grant model-side approval or write access to original files.

@@ -86,6 +86,7 @@ async function main() {
     const repository = createPostgresCitationProjectRepository(database.db);
     const service = createCitationProjectService(repository);
     const reviews = createOwnedReviewBridge(repository, {
+      suppliedSources: config.RAI_REVIEW_SUPPLIED_SOURCES === 'true',
       journal: createPostgresReviewJournal(database.db),
       ...(config.RAI_REVIEW_PUBLIC_METADATA === 'true'
         ? {

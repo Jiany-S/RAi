@@ -20,7 +20,9 @@ upload through decision/export, restart, stale draft and foreign-owner failures.
 the actual script with hostile content; they are not a visual browser or actual-account acceptance
 test. The native ChatGPT pilot, genuine researcher feedback and semantic comparison remain open.
 Warning-heavy checkpoint/download tests retain complete extraction scope after restart and mark
-legacy reports with missing scope explicitly; this is report reliability, not semantic accuracy.
+legacy reports with missing scope explicitly. A restarted fixture downloads identical accepted
+source bytes from a current saved checkpoint and rejects stale or altered decisions and previews.
+These are report reliability checks.
 The experimental branch now checkpoints its first assessed batch without another model action.
 Unit failure checks cover storage limits/outages, a stalled journal, late acknowledgment, changed
 draft and cancellation; the PostgreSQL restart check reads the exact partial guidance with no

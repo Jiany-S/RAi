@@ -100,6 +100,14 @@ it('preserves full warning-heavy source scope after restart and labels legacy sa
     if (saved.schemaVersion !== 'rai-owned-review-checkpoint@2')
       throw Error('EXPECTED_CURRENT_CHECKPOINT');
     expect(saved.sourceScopeAvailable).toBe(true);
+    await expect(
+      restarted.downloadSavedSources(
+        reviewOwner,
+        h.ref.projectId,
+        ref,
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_NO_ACCEPTED_EDITS' });
     expect(saved.source).toEqual(opened.source);
     expect(saved.warnings.length).toBe(opened.warnings.count);
     expect(
@@ -132,6 +140,14 @@ it('preserves full warning-heavy source scope after restart and labels legacy sa
       signal(),
     );
     expect(old.sourceScopeAvailable).toBe(false);
+    await expect(
+      restarted.downloadSavedSources(
+        reviewOwner,
+        h.ref.projectId,
+        ref,
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE' });
     expect(old.limitations.join(' ')).toContain(
       'did not retain the owned source scope',
     );

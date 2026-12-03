@@ -9,6 +9,8 @@ import {
 class Element {
   textContent = '';
   className = '';
+  download = '';
+  click?: () => void;
   value = '';
   hidden = false;
   disabled = false;
@@ -77,6 +79,11 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       'save',
       'download',
       'source-download',
+      'cited-section',
+      'cited-heading',
+      'cited-coverage',
+      'cited-findings',
+      'cited-more',
       'selection',
       'selection-file',
       'selection-start',
@@ -121,7 +128,26 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
         },
       ],
       active: [run],
-      saved: [],
+      saved: [
+        {
+          ...run,
+          current: true,
+          sourceDownloadAvailable: true,
+          savedAt: '2026-12-01T00:00:00Z',
+        },
+        {
+          ...run,
+          current: true,
+          sourceDownloadAvailable: false,
+          savedAt: '2026-11-30T00:00:00Z',
+        },
+        {
+          ...run,
+          current: false,
+          sourceDownloadAvailable: true,
+          savedAt: '2026-11-29T00:00:00Z',
+        },
+      ],
     };
     const value = {
       ...run,
@@ -147,17 +173,22 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
     };
     let failNextView = false;
     const copy = vi.fn();
+    const downloaded = vi.fn();
     const context = createContext({
       document: {
         visibilityState: 'visible',
         getElementById: (id: string) => elements.get(id),
-        createElement: (tag: string) => new Element(tag),
+        createElement: (tag: string) => {
+          const element = new Element(tag);
+          if (tag === 'a') element.click = () => downloaded(element.download);
+          return element;
+        },
       },
       location: { pathname: '/projects/' + projectId + '/review', search: '' },
       navigator: { clipboard: { writeText: copy } },
       window: { addEventListener: vi.fn() },
       URLSearchParams,
-      URL,
+      URL: { createObjectURL: () => 'blob:fixture', revokeObjectURL: vi.fn() },
       Blob,
       AbortSignal,
       Option: class extends Element {
@@ -178,6 +209,12 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
           ...(body ? { body } : {}),
           ...(options?.headers ? { headers: options.headers } : {}),
         });
+        if (path.endsWith('/saved-source-download'))
+          return {
+            ok: true,
+            headers: new Headers({ 'content-type': 'application/zip' }),
+            blob: async () => new Blob([], { type: 'application/zip' }),
+          };
         if (path.endsWith('/view') && failNextView) {
           failNextView = false;
           return {
@@ -213,6 +250,22 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       '2 outside section',
     );
     expect(elements.get('source-download')!.disabled).toBe(true);
+    const savedDownloadButtons = elements
+      .get('saved')!
+      .descendants()
+      .filter(
+        (element) =>
+          element.textContent === 'Download saved accepted source changes',
+      );
+    expect(savedDownloadButtons).toHaveLength(1);
+    await savedDownloadButtons[0]!.onclick!();
+    expect(downloaded).toHaveBeenCalledWith('rai-accepted-source-changes.zip');
+    expect(
+      calls.find((call) => call.path.endsWith('/saved-source-download')),
+    ).toMatchObject({
+      body: { reviewId: run.reviewId, revision: run.revision },
+      headers: { 'x-csrf-token': 'declared-fixture-csrf' },
+    });
     elements.get('selection-file')!.value = 'sections/method.tex';
     elements.get('selection-start')!.value = '3';
     elements.get('copy-review')!.onclick!();

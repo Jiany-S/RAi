@@ -1,5 +1,14 @@
 # Application Failure Matrix
 
+## Owned permitted source text
+
+| Failure                                                         | Required behavior                                                                                                       | Evidence                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Supplied metadata claims approval or carries unsupported fields | Refuse the bundle and preserve the independent browser decision channel.                                                | `owned-source-bundle.test.ts` |
+| Only the source bundle changes while TeX remains byte-identical | Invalidate old handles and exports through the owned archive snapshot. A later restore cannot revive them.              | `owned-source-bundle.test.ts` |
+| Same owner replaces sources during final MCP authorization      | Recheck the current owned snapshot before returning private text.                                                       | `owned-source-bundle.test.ts` |
+| Admitted source metadata is large                               | Preserve exact inspected text, bound display metadata with explicit omissions/count/hash, and keep the report saveable. | `owned-source-bundle.test.ts` |
+
 ## Researcher section and accepted source download (#150)
 
 | Failure                                                                         | Required behavior                                                                                         | Evidence                                                          |
@@ -10,6 +19,10 @@
 | No accepted edits, foreign owner, or CSRF fails                                 | Return a static error with no attachment bytes.                                                           | `owned-review-journey.test.ts`                                    |
 | Browser session is revoked or draft is replaced during source download          | Block ZIP output. Byte-identical restored TeX cannot resurrect stale decisions.                           | `owned-review-journey.test.ts`                                    |
 | Run stops after the first saved assessment                                      | Keep selected-scope partial coverage in the journal, require a new active run after restart.              | `owned-review-journey.test.ts`, `owned-review-checkpoint.test.ts` |
+
+A saved report with current source binding and valid acceptances can reproduce the accepted source
+ZIP after restart. A legacy report, a stale decision generation or a modified preview yields no
+ZIP. The PostgreSQL journey checks exact bytes, and the checkpoint unit test covers legacy reports.
 
 ## Experimental compact coverage transport (#145)
 

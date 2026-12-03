@@ -9,6 +9,7 @@ export const reviewPageHtml = `<!doctype html>
 <section aria-labelledby="progress-heading"><div class="section-top"><h2 id="progress-heading">Review progress</h2><label>Review run <select id="runs"><option value="">No active run</option></select></label></div><progress id="progress" value="0" max="1"></progress><p id="coverage">Start a review in ChatGPT to see findings here.</p><p class="note">Paragraphs assessed, evidence support and resolved findings are separate. A complete sweep does not certify correct citations or complete literature coverage.</p><div class="actions"><button id="save" type="button" disabled>Save review</button><button id="download" type="button" disabled>Download guidance JSON</button><button id="source-download" type="button" disabled>Download accepted source changes</button></div><p class="note">The ZIP contains only changed TeX and BibTeX copies. Inspect the files and apply them to a copy of this draft.</p></section>
 <details><summary>Review scope and extraction limits</summary><p id="scope"></p><ul id="limits"></ul><button id="warnings" type="button" disabled>Read extraction warnings</button></details>
 <section aria-labelledby="findings-heading"><h2 id="findings-heading">Citation findings</h2><div id="findings"><p>No findings loaded.</p></div><div class="actions"><button id="previous" type="button" hidden>Previous findings</button><button id="more" type="button" hidden>Next findings</button></div></section>
+<section id="cited-section" hidden aria-labelledby="cited-heading"><h2 id="cited-heading">Existing citation support</h2><p id="cited-coverage"></p><div id="cited-findings"></div><button id="cited-more" type="button" hidden>Read more citation assessments</button></section>
 <section aria-labelledby="saved-heading"><h2 id="saved-heading">Saved reviews</h2><p class="note">Saved reports and researcher decisions survive restart. An active review does not: ask ChatGPT to start a fresh run from the saved manuscript. Changed drafts invalidate older suggestions.</p><ul id="saved"></ul></section>
 <details><summary>How to compare against ordinary ChatGPT</summary><p>Use the same original manuscript file in two new chats, select the same visible model and record its settings. In the first chat leave RAi disabled and use the comparison prompt. In the second enable RAi and use the review prompt. Keep the first complete outputs, unavailable evidence and failures. Different file processing or source access remains a comparison limitation; this is a practical pilot, not the controlled API benchmark.</p></details>
 <p class="note">RAi stores proposals. Only this signed-in browser channel records your decisions; model tools cannot accept them. Downloads do not change your original manuscript.</p></main></body></html>`;
@@ -22,11 +23,11 @@ export const reviewPageScript = String.raw`(() => {
   if (!/^[a-f0-9-]{36}$/.test(projectId || '')) return;
   const base = '/api/citation-projects/' + encodeURIComponent(projectId) + '/reviews';
   const query = new URLSearchParams(location.search);
-  let csrf = '', manifest, ref, nextOffset = null, offset = 0, previousOffsets = [], warningOffset = 0, warningsHash = '', busy = false, stopped = false;
+  let csrf = '', manifest, ref, nextOffset = null, offset = 0, previousOffsets = [], warningOffset = 0, warningsHash = '', busy = false, stopped = false, citedOffset = 0;
   const preferred = query.get('reviewId');
   const node = (tag, text, cls) => { const n = document.createElement(tag); if(text !== undefined) n.textContent = text; if(cls) n.className = cls; return n; };
   const say = text => { el('status').textContent = text; };
-  const errors = {OWNED_REVIEW_STALE:'The draft changed. Start a fresh review of the current version.', OWNED_REVIEW_NOT_FOUND:'This active review expired or the server restarted. Open a saved report or start a fresh review.', OWNED_REVIEW_BUSY:'The review is updating. Refresh shortly.', REVIEW_PAGE_TOO_SMALL:'This finding is too large to display as one evidence group. The review remains unresolved.', REVIEW_NO_ACCEPTED_EDITS:'Accept a correction to download changed source copies.', REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE:'These source copies could not be packaged. Use the guidance JSON for the proposed source text.', REVIEW_STORAGE_LIMIT:'Saved-review storage is full or this report exceeds the limit. Download the current guidance before leaving.', REVIEW_STORAGE_UNAVAILABLE:'The review could not be saved. Try Save review again or download the current guidance.', UNAUTHORIZED:'Your session expired. Sign in again from Your projects.'};
+  const errors = {OWNED_REVIEW_STALE:'The draft changed. Start a fresh review of the current version.', OWNED_REVIEW_NOT_FOUND:'This active review expired or the server restarted. Open a saved report or start a fresh review.', OWNED_REVIEW_BUSY:'The review is updating. Refresh shortly.', REVIEW_PAGE_TOO_SMALL:'This finding is too large to display as one evidence group. The review remains unresolved.', REVIEW_NO_ACCEPTED_EDITS:'Accept a correction to download changed source copies.', REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE:'These source copies could not be packaged. Review the recorded edits in the guidance JSON.', REVIEW_STORAGE_LIMIT:'Saved-review storage is full or this report exceeds the limit. Download the current guidance before leaving.', REVIEW_STORAGE_UNAVAILABLE:'The review could not be saved. Try Save review again or download the current guidance.', UNAUTHORIZED:'Your session expired. Sign in again from Your projects.'};
   function failure(error) { say(errors[error.message] || 'The operation could not finish: ' + error.message); if(error.message === 'UNAUTHORIZED') stopped = true; }
   async function api(path, method = 'GET', body, binary = false) {
     const response = await fetch(path,{method,credentials:'same-origin',headers:{...(body ? {'content-type':'application/json'} : {}),...(method !== 'GET' ? {'x-csrf-token':csrf} : {})},...(body ? {body:JSON.stringify(body)} : {}),signal:AbortSignal.timeout(20000)});
@@ -61,7 +62,13 @@ export const reviewPageScript = String.raw`(() => {
       const item=node('li',new Date(saved.savedAt).toLocaleString() + (saved.current ? ' · saved guidance' : ' · older draft; suggestions invalidated'));
       const button=node('button','Download saved report'); button.type='button'; button.disabled=!saved.current;
       button.onclick=async()=>{try{download(await api(base+'/saved/'+saved.reviewId),'rai-saved-review.json');}catch(error){failure(error);}};
-      item.append(' ',button); el('saved').append(item);
+      item.append(' ',button);
+      if(saved.current && saved.sourceDownloadAvailable){
+        const source=node('button','Download saved accepted source changes'); source.type='button';
+        source.onclick=async()=>{try{download(await api(base+'/saved-source-download','POST',{reviewId:saved.reviewId,revision:saved.revision},true),'rai-accepted-source-changes.zip');}catch(error){failure(error);}};
+        item.append(' ',source);
+      }
+      el('saved').append(item);
     }
     if(!manifest.saved.length) el('saved').append(node('li','No saved reviews yet.'));
   }
@@ -75,7 +82,7 @@ export const reviewPageScript = String.raw`(() => {
     el('runs').replaceChildren(new Option('Choose a review run',''));
     for(const run of value.active) el('runs').append(new Option((run.selectedCoverage ? run.selectedCoverage.file+' '+run.selectedCoverage.startLine+'–'+run.selectedCoverage.endLine : 'Project review')+' · '+run.coverage.assessed+'/'+run.coverage.total+' paragraphs',run.reviewId));
     const run=value.active.find(r=>r.reviewId===selected) || value.active.find(r=>r.reviewId===preferred) || value.active[0];
-    if(!run || run.reviewId!==selected){offset=0;previousOffsets=[];warningsHash='';el('more').hidden=true;el('previous').hidden=true;el('warnings').disabled=true;el('limits').replaceChildren();}
+    if(!run || run.reviewId!==selected){offset=0;previousOffsets=[];warningsHash='';el('more').hidden=true;el('previous').hidden=true;el('warnings').disabled=true;el('limits').replaceChildren();el('cited-section').hidden=true;el('cited-findings').replaceChildren();el('cited-findings').dataset.signature='';el('cited-coverage').textContent='';citedOffset=0;el('cited-more').hidden=true;}
     ref=run ? {reviewId:run.reviewId,revision:run.revision} : undefined;
     el('runs').value=run ? run.reviewId : '';
     el('save').disabled=!ref; el('download').disabled=!ref; el('source-download').disabled=!run?.resolution.accepted; renderSaved();
@@ -146,6 +153,8 @@ export const reviewPageScript = String.raw`(() => {
     const target={...ref};
     const report=await api(base+'/view','POST',{...target,offset,maxBytes:128000});
     if(!ref || report.reviewId!==ref.reviewId || report.revision!==ref.revision) return;
+    el('cited-section').hidden=!report.capabilities.suppliedSources;
+    if(report.capabilities.suppliedSources) await loadCited(target,0);
     if(el('status').textContent===errors.OWNED_REVIEW_BUSY) say('Review findings update here while ChatGPT works.');
     nextOffset=report.page.nextOffset;
     el('progress').max=Math.max(1,report.coverage.total); el('progress').value=report.coverage.assessed;
@@ -163,6 +172,31 @@ export const reviewPageScript = String.raw`(() => {
     el('more').hidden=nextOffset===null;
     el('previous').hidden=previousOffsets.length===0;
   }
+  async function loadCited(target, offset) {
+    const page=await api(base+'/cited','POST',{...target,offset,maxPairs:10,maxBytes:48000});
+    if(!ref||ref.reviewId!==target.reviewId||ref.revision!==target.revision)return;
+    if(offset===0) {
+      const signature=JSON.stringify([target,page]);
+      if(el('cited-findings').dataset.signature===signature)return;
+      el('cited-findings').dataset.signature=signature;
+      el('cited-findings').replaceChildren();
+    }
+    el('cited-coverage').textContent='Host support proposals for existing citations. Inspect source scope and any unresolved qualifications. Supplied source metadata is recorded from the owned upload.';
+    for(const record of page.records) {
+      const block=node('article',undefined,'finding');
+      block.append(node('p',record.claim.file+' · source offsets '+record.claim.start+'–'+record.claim.end,'note'),node('p',record.claim.text,'claim'));
+      if(record.evidence) {
+        const evidence=record.evidence;
+        block.append(node('p',(evidence.source?.title||evidence.inspectedWork||'Unverified source')+' · '+evidence.scope+' · '+evidence.support));
+        if(evidence.qualifications)block.append(node('p',evidence.qualifications));
+        const detail=node('details');detail.append(node('summary','Read inspected evidence and provenance'),node('pre',evidence.inspectedText||'Source text unavailable.'),node('pre',JSON.stringify({work:evidence.inspectedWork,locator:evidence.locator,provenance:record.provenance,sourceWindow:record.sourceWindow,scopeDecision:record.scopeDecision,limitations:evidence.limitations},null,2)));block.append(detail);
+      } else block.append(node('p','Source evidence unavailable. This claim remains unassessed.'));
+      el('cited-findings').append(block);
+    }
+    if(!page.records.length&&offset===0)el('cited-findings').append(node('p','No existing-citation assessment has been recorded.'));
+    citedOffset=page.nextOffset;el('cited-more').hidden=citedOffset===null;
+    el('cited-coverage').append(node('pre',JSON.stringify(page.coverage,null,2)));
+  }
   async function refresh() { if(busy) return; busy=true; try{await loadManifest();await loadView();}finally{busy=false;} }
   async function refreshAfterSave(message) {
     say(message);
@@ -173,6 +207,7 @@ export const reviewPageScript = String.raw`(() => {
   el('runs').onchange=()=>{const run=manifest.active.find(r=>r.reviewId===el('runs').value); ref=run?{reviewId:run.reviewId,revision:run.revision}:undefined; el('source-download').disabled=!run?.resolution.accepted; offset=0;previousOffsets=[];void loadView().catch(failure);};
   el('more').onclick=()=>{previousOffsets.push(offset);offset=nextOffset;return loadView().catch(failure);};
   el('previous').onclick=()=>{offset=previousOffsets.pop()||0;return loadView().catch(failure);};
+  el('cited-more').onclick=()=>{if(ref)void loadCited({...ref},citedOffset).catch(failure);};
   el('warnings').onclick=async()=>{if(!ref)return;try{const page=await api(base+'/warnings','POST',{...ref,section:'warnings',offset:warningOffset,maxBytes:24000});for(const warning of page.page.items)el('limits').append(node('li',warning.origin+': '+warning.message));warningOffset=page.page.nextOffset;el('warnings').disabled=warningOffset===null;el('warnings').textContent=warningOffset===null?'All warnings displayed':'Read more warnings';}catch(error){failure(error);}};
   el('copy-review').onclick=()=>{const text=manifest&&prompt(true);if(text)void copy(text);};
   el('copy-baseline').onclick=()=>{const text=manifest&&prompt(false);if(text)void copy(text);};

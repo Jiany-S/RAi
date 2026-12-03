@@ -13,6 +13,11 @@ import {
   ownedReviewEvidenceAssessmentInput,
   ownedReviewPreviewInput,
   ownedReviewRefInput,
+  ownedCitedContextInput,
+  ownedSourceAccessInput,
+  ownedCitedInspectInput,
+  ownedCitedAssessmentInput,
+  ownedCitedReportInput,
   safeOwnedReviewError,
 } from './review-contracts.js';
 
@@ -54,7 +59,7 @@ export function registerOwnedReviewTools(
         },
         _meta: {
           securitySchemes: [{ type: 'oauth2', scopes: [scope] }],
-          'rai/surface': 'owned-source-review@3',
+          'rai/surface': options.reviews.surfaceVersion,
           'rai/workflow': 'researcher-section@1',
         },
       },
@@ -69,6 +74,15 @@ export function registerOwnedReviewTools(
           // Revocation during an asynchronous operation must also block its output.
           if ((await options.authorize(scope)).subject !== actor.subject)
             throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
+          const ref =
+            name === 'rai_project_review_open'
+              ? (result as { reviewId: string; revision: string })
+              : (input as { reviewId: string; revision: string });
+          await options.reviews.assertCurrent(
+            actor,
+            { reviewId: ref.reviewId, revision: ref.revision },
+            signal,
+          );
           const structuredContent = {
             status: 'ok' as const,
             result: result as Record<string, unknown>,
@@ -117,6 +131,48 @@ export function registerOwnedReviewTools(
           };
         }
       },
+    );
+  }
+  if (options.reviews.surfaceVersion === 'owned-source-review@4') {
+    register(
+      'rai_project_review_cited_context',
+      'List existing citation occurrences and complete paragraph context within the owned selected review scope. Use this even when triage reports no gap. No citation is judged by listing it.',
+      'rai:read',
+      ownedCitedContextInput,
+      (actor, input, signal) =>
+        options.reviews.citedContext(actor, input, signal),
+    );
+    register(
+      'rai_project_review_source_text',
+      'Search or read permitted source text from the owned uploaded rai-sources.txt bundle. request.operation is catalog, search, or read. Preserve exact work/version, source hash, UTF16 offsets, scope and selectionId receipts. No URL fetch or model call. Supplied metadata is snapshot replay, not independent identity attestation.',
+      'rai:read',
+      ownedSourceAccessInput,
+      (actor, input, signal) =>
+        options.reviews.sourceText(actor, input, signal),
+    );
+    register(
+      'rai_project_review_inspect_cited',
+      'Inspect one exact claim at an existing citation using its returned occurrenceId and an optional source selectionId. Read/search first to select supplied full-text evidence. Omission uses available metadata/abstract only. A bounded follow-reference operation preserves source lineage. Owner, source snapshot and draft revision are rechecked.',
+      'rai:write',
+      ownedCitedInspectInput,
+      (actor, input, signal) =>
+        options.reviews.inspectCited(actor, input, signal),
+    );
+    register(
+      'rai_project_review_record_cited_assessment',
+      'Record a host semantic proposal for an inspected existing citation. Give grounds, claimScope, materiality, answer with exact quotes, and self-reported attribution. Absence from an excerpt requires not-enough-evidence. This cannot create researcher approval or manuscript edits.',
+      'rai:write',
+      ownedCitedAssessmentInput,
+      (actor, input, signal) =>
+        options.reviews.recordCitedAssessment(actor, input, signal),
+    );
+    register(
+      'rai_project_review_cited_report',
+      'Page existing-citation proposals with exact inspected text, provenance, occurrence/pair coverage and unresolved scope. Persist with review_save and inspect in the signed-in portal. Source support proposals do not accept edits.',
+      'rai:read',
+      ownedCitedReportInput,
+      (actor, input, signal) =>
+        options.reviews.citedReport(actor, input, signal),
     );
   }
   register(

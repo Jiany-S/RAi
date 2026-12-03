@@ -957,6 +957,10 @@ it('reviews a selected owned TeX section, records separate decisions and downloa
     expect(restored.statusCode, restored.body).toBe(200);
     expect(restored.json().active).toEqual([]);
     expect(restored.json().saved).toHaveLength(1);
+    expect(restored.json().saved[0]).toMatchObject({
+      current: true,
+      sourceDownloadAvailable: true,
+    });
     const restoredReport = (
       await restarted.inject({
         url: base + '/saved/' + ref.reviewId,
@@ -966,6 +970,109 @@ it('reviews a selected owned TeX section, records separate decisions and downloa
     expect(restoredReport.resume).toBe('fresh-run-required-after-restart');
     expect(restoredReport.source).toEqual(saved.source);
     expect(restoredReport.warnings).toEqual(saved.warnings);
+    const downloadRestoredSources = (
+      headers: Record<string, string> = alice.headers,
+      input = ref,
+    ) =>
+      restarted!.inject({
+        method: 'POST',
+        url: base + '/saved-source-download',
+        headers,
+        payload: input,
+      });
+    const restoredSourceDownload = await downloadRestoredSources();
+    expect(restoredSourceDownload.statusCode, restoredSourceDownload.body).toBe(
+      200,
+    );
+    expect(restoredSourceDownload.headers['content-type']).toBe(
+      'application/zip',
+    );
+    expect(restoredSourceDownload.headers['cache-control']).toBe(
+      'private, no-store',
+    );
+    expect(restoredSourceDownload.rawPayload).toEqual(sourceDownload.raw);
+    trace.push({
+      channel: 'browser',
+      name: 'saved-source-download-after-restart',
+      status: restoredSourceDownload.statusCode,
+      zipSha256: archiveHash,
+    });
+    expect((await downloadRestoredSources(bob.headers)).statusCode).toBe(404);
+    expect(
+      (
+        await downloadRestoredSources(alice.headers, {
+          ...ref,
+          revision: 'a'.repeat(64),
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await downloadRestoredSources({
+          ...alice.headers,
+          'x-csrf-token': 'wrong',
+        })
+      ).statusCode,
+    ).toBe(403);
+    const staleGeneration = structuredClone(saved);
+    staleGeneration.report.decisions.find(
+      ({ action }) => action === 'accept',
+    )!.generation = 'stale';
+    const changedPreview = structuredClone(saved);
+    changedPreview.report.previews.find(
+      ({ id }) => id === decision.previewId,
+    )!.edits[0]!.after = ' altered ';
+    for (const invalidCheckpoint of [staleGeneration, changedPreview]) {
+      const checkpointSpy = vi
+        .spyOn(journal, 'read')
+        .mockResolvedValueOnce(invalidCheckpoint);
+      try {
+        const response = await downloadRestoredSources();
+        expect(response.statusCode, response.body).toBe(503);
+        expect(response.json()).toMatchObject({
+          code: 'REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE',
+        });
+        expect(response.headers['content-type']).not.toBe('application/zip');
+      } finally {
+        checkpointSpy.mockRestore();
+      }
+    }
+    const thirdAlice = await login();
+    const prepareSaved = fresh.downloadSavedSources.bind(fresh);
+    const authSaved = identity.authenticate.bind(identity);
+    let preparedSaved = false;
+    let revokedSaved = false;
+    const savedSourceSpy = vi
+      .spyOn(fresh, 'downloadSavedSources')
+      .mockImplementationOnce(async (...args) => {
+        const result = await prepareSaved(...args);
+        preparedSaved = true;
+        return result;
+      });
+    const savedAuthSpy = vi
+      .spyOn(identity, 'authenticate')
+      .mockImplementation(async (...args) => {
+        if (preparedSaved) {
+          preparedSaved = false;
+          const logout = await browser({
+            method: 'POST',
+            url: '/auth/logout',
+            headers: thirdAlice.headers,
+          });
+          expect(logout.statusCode).toBe(200);
+          revokedSaved = true;
+        }
+        return authSaved(...args);
+      });
+    try {
+      const response = await downloadRestoredSources(thirdAlice.headers);
+      expect(revokedSaved).toBe(true);
+      expect(response.statusCode, response.body).toBe(401);
+      expect(response.headers['content-type']).not.toBe('application/zip');
+    } finally {
+      savedAuthSpy.mockRestore();
+      savedSourceSpy.mockRestore();
+    }
     const replace = async (contentBase64: string, expectedVersion: number) => {
       const changed = await browser({
         method: 'POST',
@@ -1007,6 +1114,7 @@ it('reviews a selected owned TeX section, records separate decisions and downloa
       return replacement;
     })();
     const revised = changedInFlight;
+    expect((await downloadRestoredSources()).statusCode).toBe(404);
     const stale = await browser({
       method: 'POST',
       url: base + '/decision',
@@ -1075,6 +1183,7 @@ it('reviews a selected owned TeX section, records separate decisions and downloa
     expect(reopenedOriginal.reviewId).not.toBe(ref.reviewId);
     expect(reopenedOriginal.resolution.accepted).toBe(0);
     expect((await downloadSources()).statusCode).toBe(404);
+    expect((await downloadRestoredSources()).statusCode).toBe(404);
     const staleAfterRestore = await browser({
       method: 'POST',
       url: base + '/decision',
@@ -1115,6 +1224,10 @@ it('reviews a selected owned TeX section, records separate decisions and downloa
         writeFile(
           join(output, 'rai-accepted-source-changes.zip'),
           sourceDownload.raw,
+        ),
+        writeFile(
+          join(output, 'rai-saved-accepted-source-changes.zip'),
+          restoredSourceDownload.rawPayload,
         ),
         writeFile(
           join(output, 'rai-citation-review.json'),

@@ -157,6 +157,7 @@ export function createPostgresReviewJournal(db: Database): ReviewJournal {
           snapshotId: checkpoints.snapshotId,
           savedAt: checkpoints.savedAt,
           current: sql<boolean>`${projects.activeSnapshotId}=${checkpoints.snapshotId}`,
+          sourceDownloadAvailable: sql<boolean>`coalesce(${projects.activeSnapshotId}=${checkpoints.snapshotId} and jsonb_path_exists(${checkpoints.artifact}, '$ ? (@.schemaVersion == "rai-owned-review-checkpoint@2" && @.report.resolution.accepted > 0)'), false)`,
         })
         .from(checkpoints)
         .innerJoin(

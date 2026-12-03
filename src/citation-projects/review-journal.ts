@@ -1,5 +1,6 @@
 import type { Actor } from '../domain/context.js';
 import type { ReviewSessions } from '../review-ui/service.js';
+import type { ReviewSourceSessions } from '../review-ui/source-review.js';
 
 /** Saved guidance is not a rehydratable engine or permission to apply source changes. */
 interface ReviewCheckpointContents {
@@ -29,6 +30,7 @@ export interface ReviewSourceScope {
   intakeLimitations: { count: number; sha256: string };
 }
 export interface ReviewCheckpoint extends ReviewCheckpointContents {
+  citedReview?: ReturnType<ReviewSourceSessions['snapshot']>;
   schemaVersion: 'rai-owned-review-checkpoint@2';
   source: ReviewSourceScope;
   warnings: { origin: 'parser' | 'intake' | 'review'; message: string }[];
@@ -46,6 +48,7 @@ export interface ReviewCheckpointSummary {
   snapshotId: string;
   savedAt: string;
   current: boolean;
+  sourceDownloadAvailable?: boolean;
 }
 /** Implementations must atomically recheck owner, live project and exact active snapshot on save. */
 export interface ReviewJournal {

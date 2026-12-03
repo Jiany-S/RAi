@@ -23,15 +23,16 @@ development target have separate contracts.
    version/scope, exact text and proposed correction. Review the original claim, reason and
    qualifications. Accept or reject material proposals there. Rejected suggestions and clauses
    without adequate evidence remain unresolved.
-4. Save guidance and download the accepted source ZIP while the active run is available. The ZIP
-   includes changed `.tex` and `.bib` copies at their original relative paths. Inspect and overlay
-   them on a copy of the original project. Use the JSON guidance for the report, decisions and
-   complete reviewed source map. Confirm the citation style against the manuscript's own template.
-5. After a draft change, start a fresh review. After expiry or restart, retrieve the last saved
-   guidance and open a fresh active review to continue. An early checkpoint saves the first
-   assessed batch before optional evidence work. Later unsaved work can be lost. Save and download
-   partial guidance if the run stops with work outstanding. Saved reports and decisions survive
-   restart, but generating the accepted source ZIP requires a live review.
+4. Save guidance and download the accepted source ZIP. It includes changed `.tex` and `.bib`
+   copies at their original relative paths. Inspect and overlay them on a copy of the original
+   project. The active run's guidance JSON includes the report, decisions and complete reviewed
+   source map. Confirm the citation style against the manuscript's own template.
+5. After expiry or restart, use **Download saved accepted source changes** next to the saved report
+   for the same current draft. A current checkpoint must retain its source binding and an accepted
+   correction to offer the ZIP. The saved report lists the recorded decisions and edit previews.
+   Open a fresh review to continue assessing a draft or after replacing one. The first assessed
+   batch is checkpointed before optional evidence work. Later unsaved work can be lost. Save
+   partial guidance if the run stops with work outstanding.
 
 The code treats parser warnings conservatively. The review may be partial even when every issued
 paragraph was assessed. Neighbors provide bounded context only and receive no coverage credit.
