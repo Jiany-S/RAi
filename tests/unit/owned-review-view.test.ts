@@ -188,7 +188,7 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
       },
     };
     let failNextView = false,
-      manifestError: string | undefined;
+      sessionExpired = false;
     let holdEvidence: Promise<void> | undefined,
       overrideEvidenceHash: string | undefined;
     const pauseEvidence = () => {
@@ -253,8 +253,8 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
             json: async () => ({ code: 'OWNED_REVIEW_BUSY' }),
           };
         }
-        if (path.endsWith('/reviews') && manifestError)
-          return { ok: false, json: async () => ({ code: manifestError }) };
+        if (path.endsWith('/reviews') && sessionExpired)
+          return { ok: false, json: async () => ({ code: 'UNAUTHORIZED' }) };
         if (path.endsWith('/cited'))
           return {
             ok: true,
@@ -496,7 +496,7 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
     await poll();
     resumeEvidence = pauseEvidence();
     const obsoleteAuth = inspect().onclick!();
-    manifestError = 'UNAUTHORIZED';
+    sessionExpired = true;
     await poll();
     resumeEvidence();
     await obsoleteAuth;
