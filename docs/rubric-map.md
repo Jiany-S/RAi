@@ -219,6 +219,10 @@ Repeated use of one work shares a bibliography entry while evidence remains clai
 synthetic checks establish mechanics and failure behavior. The charter and hosted source
 integration gates remain unchanged; model-quality results and researcher feedback stay separate.
 
+The hosted discovery transport regression sends actual HTTP requests through Fastify and the MCP
+SDK. It checks octet-stream discovery, catalog parity, credential and origin guards, the size cap,
+and private-call refusal. A native client refresh still needs direct verification.
+
 The same branch supports plain clause citation positions and canonical generic identifier fields.
 Regression tests preserve partial-support refusal and the frozen Fairmeta profile. The exact
 owned-fixture export compiled through LaTeX/BibTeX with three placements and two entries; this

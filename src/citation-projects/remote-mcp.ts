@@ -1,7 +1,19 @@
-import type { FastifyInstance, RouteShorthandOptions } from 'fastify';
+import type {
+  FastifyInstance,
+  RouteHandlerMethod,
+  RouteShorthandOptions,
+} from 'fastify';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import {
+  InitializedNotificationSchema,
+  InitializeRequestSchema,
+  JSONRPCNotificationSchema,
+  JSONRPCRequestSchema,
+  ListToolsRequestSchema,
+  PingRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
 import type { Actor } from '../domain/context.js';
 import type { McpAuthorization, McpScope } from '../mcp/oauth.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
@@ -30,6 +42,41 @@ function mediaTypeClass(value: string | undefined) {
     default:
       return 'other';
   }
+}
+
+const mcpBodyLimit = 32 * 1024;
+const discoveryRequests = [
+  InitializeRequestSchema,
+  ListToolsRequestSchema,
+  PingRequestSchema,
+];
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+function decodeDiscoveryBody(bytes: unknown) {
+  if (!Buffer.isBuffer(bytes)) return undefined;
+  try {
+    const body: unknown = JSON.parse(utf8.decode(bytes));
+    if (
+      (JSONRPCRequestSchema.safeParse(body).success &&
+        discoveryRequests.some((schema) => schema.safeParse(body).success)) ||
+      (JSONRPCNotificationSchema.safeParse(body).success &&
+        InitializedNotificationSchema.safeParse(body).success)
+    )
+      return body;
+  } catch {
+    // Reject invalid UTF-8 or JSON without disclosing contents or parse errors.
+  }
+  return undefined;
+}
+
+function singleContentTypeIndex(headers: string[]) {
+  let valueIndex: number | undefined;
+  for (let index = 0; index < headers.length; index += 2) {
+    if (headers[index]?.toLowerCase() !== 'content-type') continue;
+    if (valueIndex !== undefined) return undefined;
+    valueIndex = index + 1;
+  }
+  return valueIndex;
 }
 
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -100,7 +147,7 @@ export function registerCitationProjectMcp(
   let active = 0;
   const actorRates = new Map<string, { until: number; count: number }>();
   const postOptions: RouteShorthandOptions = {
-    bodyLimit: 32768,
+    bodyLimit: mcpBodyLimit,
     async onResponse(request, reply) {
       const errorCode = mcpRequestErrors.get(reply.statusCode);
       if (errorCode)
@@ -114,7 +161,7 @@ export function registerCitationProjectMcp(
         );
     },
   };
-  app.post('/mcp', postOptions, async (request, reply) => {
+  const post: RouteHandlerMethod = async (request, reply) => {
     reply
       .header('cache-control', 'no-store')
       .header('referrer-policy', 'no-referrer');
@@ -126,14 +173,19 @@ export function registerCitationProjectMcp(
       request.headers['mcp-session-id']
     )
       return reply.code(403).send({ code: 'FORBIDDEN' });
+    const octet = mediaTypeClass(request.headers['content-type']) === 'octet';
+    const rawHeaders = request.raw.rawHeaders;
+    const contentTypeIndex = octet
+      ? singleContentTypeIndex(rawHeaders)
+      : undefined;
+    const body = octet ? decodeDiscoveryBody(request.body) : request.body;
+    if (octet && (contentTypeIndex === undefined || body === undefined))
+      return reply.code(415).send({ code: 'MCP_UNSUPPORTED_MEDIA_TYPE' });
     try {
-      if (
-        request.headers.authorization !== undefined ||
-        !anonymous(request.body)
-      ) {
+      if (request.headers.authorization !== undefined || !anonymous(body)) {
         const actor = await authorization.authenticate(
           request.headers.authorization,
-          scopeFor(request.body),
+          scopeFor(body),
         );
         const now = Date.now();
         for (const [key, value] of actorRates)
@@ -168,7 +220,7 @@ export function registerCitationProjectMcp(
       controller.signal,
     );
     const transport = new StreamableHTTPServerTransport({
-      maxRequestBodySize: 32768,
+      maxRequestBodySize: mcpBodyLimit,
       enableJsonResponse: true,
     });
     const send = transport.send.bind(transport);
@@ -228,7 +280,14 @@ export function registerCitationProjectMcp(
     reply.hijack();
     try {
       await server.connect(wire);
-      await transport.handleRequest(request.raw, reply.raw, request.body);
+      // The SDK's Node adapter builds its own Headers from rawHeaders. Keep Fastify's
+      // original parsed headers for diagnostics and pass the exact object already validated.
+      if (contentTypeIndex !== undefined)
+        request.raw.rawHeaders = rawHeaders.with(
+          contentTypeIndex,
+          'application/json',
+        );
+      await transport.handleRequest(request.raw, reply.raw, body);
     } catch {
       request.log.error({ event: 'request_error', errorCode: 'REQUEST_ERROR' });
       if (!reply.raw.headersSent)
@@ -237,8 +296,17 @@ export function registerCitationProjectMcp(
           .end('{"code":"REQUEST_ERROR"}');
       else reply.raw.end();
     } finally {
+      if (contentTypeIndex !== undefined) request.raw.rawHeaders = rawHeaders;
       clean();
       request.raw.removeListener('aborted', clean);
     }
+  };
+  app.register(async (scope) => {
+    scope.addContentTypeParser(
+      'application/octet-stream',
+      { parseAs: 'buffer' },
+      (_request, bytes, done) => done(null, bytes),
+    );
+    scope.post('/mcp', postOptions, post);
   });
 }

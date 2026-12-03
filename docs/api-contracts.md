@@ -46,7 +46,7 @@ warning records and scope limitations. Legacy `@1` reads explicitly disclose mis
 Browser findings carry an evidence count/hash. The authenticated POST `evidence` route pages one
 claim's sources independently. Evidence pages replace exact duplicated abstract/passage text with
 explicit references to `inspectedText`; internal evidence and saved exports retain the original.
-MCP retains the standard JSON transport; malformed/non-JSON requests are not promoted to discovery.
+MCP tool calls use the standard JSON transport. The hosted discovery exception is specified below.
 
 ### Researcher section development revision
 
@@ -111,6 +111,12 @@ origin or `https://chatgpt.com`. Query credentials and MCP session IDs are rejec
 requests run concurrently; authenticated actors are limited to 60 requests/minute. Public discovery
 includes OAuth protected-resource metadata, `/mcp-info`, and standard MCP initialization/tool listing.
 Production composition registers hosted MCP only for an HTTPS public origin.
+
+On `POST /mcp` only, `application/octet-stream` may carry a single UTF-8 JSON-RPC `initialize`,
+`tools/list`, `ping` or `notifications/initialized` message matching the installed MCP SDK schema.
+RAi presents the validated message as JSON to the SDK. Octet tool calls, batches, ambiguous media
+headers and invalid bodies return 415. Bodies above 32 KiB return 413. Accept header checks and
+authorization checks for requests carrying credentials also apply to this discovery path.
 
 | MCP tool                    | Scope       | Strict input / result                                                                        |
 | --------------------------- | ----------- | -------------------------------------------------------------------------------------------- |

@@ -23,9 +23,13 @@ the recorded actor comes from verified credentials. MCP can save existing decisi
 create one. Browser authentication is a channel, not proof of physical human presence. Model
 support labels and validated quote positions are still proposals, not scientific ground truth.
 
-Raw headers, authorization values, URLs and request bodies remain excluded from logs. MCP retains
-the standard JSON transport; browser/import parsing, origin and authentication checks remain in
-force. Evidence pages recheck owner/current revision and exact claim binding before delivery.
+Raw headers, authorization values, URLs and request bodies remain excluded from logs. The hosted
+MCP octet-stream exception validates a single bounded UTF-8 JSON discovery message against the
+SDK before normalizing its media type for the SDK. It cannot dispatch a tool call or batch.
+Supplied credentials still require read scope and revocation checks. The host, origin, query,
+session and Accept checks still apply. Logs retain the mapped original media class. Browser and
+upload routes use their own parsers. Evidence pages recheck owner, current revision and exact
+claim binding before delivery.
 
 An unlinked title-search record cannot veto an exact DOI or pinned arXiv record merely because
 another publication has different metadata. It remains an explicitly unverified alternative,

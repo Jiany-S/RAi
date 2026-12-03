@@ -13,9 +13,11 @@ ZIP through the authenticated portal and reused its exact duplicate. A fresh Cha
 listed/retrieved that same owned project. A real SDK connected over HTTPS and listed all 15 tools.
 These establish intake/transport behavior, not a complete actual-client review.
 
-The legacy ChatGPT plugin retains its historical catalog and its refresh sends a non-JSON request.
-A permissive parser did not resolve that request, so the candidate retains the standard JSON MCP
-transport. The fresh **RAi Citation Review** connection now authenticates against the existing
+The legacy ChatGPT plugin retains its historical catalog. A later refresh on the researcher
+development branch returned HTTP 415 with the mapped media class `octet`. The request body format
+is unknown. A scoped [transport compatibility candidate](api-contracts.md#owned-citation-project-intake)
+admits only proven MCP discovery messages from octet-stream. Native refresh still needs a retest.
+The fresh **RAi Citation Review** connection authenticated against the existing
 tenant/client after adding the exact callback `https://chatgpt.com/connector_platform_oauth_redirect`;
 the legacy callback and redirect protection were preserved. Its first native run opened a review
 but then expired: the API issued five-minute access tokens without refresh. With explicit operator
