@@ -56,6 +56,19 @@ export const nextBatchInput = sessionInput.extend({
 export const claimInput = sessionInput.extend({ claimId: revisionId });
 export const assessmentInput = sessionInput.extend({ assessment: z.unknown() });
 export const evidenceInput = claimInput.extend({ input: z.unknown() });
+export const corpusSearchInput = z.strictObject({
+  searchTerms: z.string().trim().min(1).max(240).optional(),
+});
+export const selectedSourceWindowInput = z.strictObject({
+  selectionId: revisionId,
+});
+export const selectedEvidenceInput = z.strictObject({
+  candidateId: revisionId,
+});
+export const publicDiscoveryEvidenceInput = z.strictObject({
+  discoveryOnly: z.literal(true),
+  searchTerms: corpusSearchInput.shape.searchTerms.unwrap(),
+});
 export const evidenceAssessmentInput = claimInput.extend({
   evidenceId: revisionId,
   assessment: z.unknown(),

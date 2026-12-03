@@ -297,6 +297,18 @@ export class ReviewSourceSessions {
       };
     });
   }
+  /** Trusted handoff of an already admitted full-text window, using the current review. */
+  selectedWindow(input: {
+    sessionId: string;
+    revision: string;
+    selectionId: string;
+  }) {
+    const { snapshot, state } = this.#state(input);
+    const window = state.windows.get(input.selectionId);
+    this.#stillCurrent(snapshot, state);
+    if (!window) throw new ReviewTransportError('INVALID_SOURCE_SELECTION');
+    return structuredClone(window);
+  }
   context(raw: unknown) {
     const input = parseInput(citedContextInput, raw);
     const { snapshot, state } = this.#state(input);

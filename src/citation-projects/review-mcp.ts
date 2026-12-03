@@ -10,6 +10,7 @@ import {
   ownedReviewAssessmentInput,
   ownedReviewPageInput,
   ownedReviewEvidenceInput,
+  ownedSuppliedReviewEvidenceInput,
   ownedReviewEvidenceAssessmentInput,
   ownedReviewPreviewInput,
   ownedReviewRefInput,
@@ -31,6 +32,8 @@ export function registerOwnedReviewTools(
     origin?: string;
   },
 ) {
+  const suppliedSources =
+    options.reviews.surfaceVersion === 'owned-source-review@4';
   function register(
     name: string,
     description: string,
@@ -61,6 +64,9 @@ export function registerOwnedReviewTools(
           securitySchemes: [{ type: 'oauth2', scopes: [scope] }],
           'rai/surface': options.reviews.surfaceVersion,
           'rai/workflow': 'researcher-section@1',
+          ...(suppliedSources
+            ? { 'rai/development-contract': 'supplied-source-development@2' }
+            : {}),
         },
       },
       async (input, extra) => {
@@ -133,7 +139,7 @@ export function registerOwnedReviewTools(
       },
     );
   }
-  if (options.reviews.surfaceVersion === 'owned-source-review@4') {
+  if (suppliedSources) {
     register(
       'rai_project_review_cited_context',
       'List existing citation occurrences and complete paragraph context within the owned selected review scope. Use this even when triage reports no gap. No citation is judged by listing it.',
@@ -184,9 +190,13 @@ export function registerOwnedReviewTools(
   );
   register(
     'rai_project_review_inspect_evidence',
-    'Inspect evidence for a proposed citation gap in the current owned draft. When the public index adapter is enabled and the user authorizes discovery, send input {searchTerms, discoveryOnly:true} to obtain unverified leads. Then verify a selected lead with input {candidateId} using a returned ID for this claim. The adapter reports metadata and abstract coverage. Claim support assessment, citation preview and researcher approval are separate steps.',
+    suppliedSources
+      ? 'Bind evidence to a citation gap in the current owned draft. If source_text already returned a relevant full-text window, send input {selectionId} with only that receipt. This reuses the exact supplied window without searching again. For a new corpus search send input {searchTerms}. If open reports no suppliedSourceBundle, use the enabled public adapter only with user authorization: input {searchTerms, discoveryOnly:true}, then {candidateId}. Do not send DOI, work, source text or mix the forms. Assess support separately.'
+      : 'Inspect evidence for a proposed citation gap in the current owned draft. When the public index adapter is enabled and the user authorizes discovery, send input {searchTerms, discoveryOnly:true} to obtain unverified leads. Then verify a selected lead with input {candidateId} using a returned ID for this claim. The adapter reports metadata and abstract coverage. Claim support assessment, citation preview and researcher approval are separate steps.',
     'rai:write',
-    ownedReviewEvidenceInput,
+    suppliedSources
+      ? ownedSuppliedReviewEvidenceInput
+      : ownedReviewEvidenceInput,
     (actor, input, signal) =>
       options.reviews.inspectEvidence(actor, input, signal),
   );

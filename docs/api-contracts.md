@@ -4,7 +4,13 @@ The opt-in [owned supplied-source development profile](citation-review-supplied-
 binds the existing `rai-source-snapshot@1` corpus to the owned uploaded archive and exposes
 the agreed five cited wrappers as `owned-source-review@4`. Reports retain exact inspected text,
 replay provenance and selected-scope citation coverage. Authenticated saved-source export
-reconstructs accepted copies from still-current v2 reports after restart.
+reconstructs accepted copies from still-current v2 reports after restart. The
+`supplied-source-development@2` tools accept a gap evidence `input: { selectionId }` from
+`source_text` in the current review, or `input: { searchTerms }` for a new corpus search.
+The two forms are exclusive. The receipt binds the exact window and work version. Prepared
+evidence still needs a claim-specific support assessment before preview. The enabled public
+adapter remains available on bundle-less projects with its existing discovery and candidate
+receipt forms.
 
 Evidence identity checks retain an exact requested DOI/arXiv record when a different index's
 title-search record has no identifier in the requested namespace. The evidence discloses

@@ -8,6 +8,7 @@ import type { CitationProjectReviewRepository } from './repository.js';
 import { createCorpusEvidencePort } from '../review-ui/corpus-evidence.js';
 import { createSnapshotSourceAccess } from '../review-ui/source-snapshot.js';
 import { ReviewSourceSessions } from '../review-ui/source-review.js';
+import { ReviewTransportError } from '../review-ui/contracts.js';
 
 /** Trusted host composition; optional evidence is explicit and never invokes a model. */
 export function createOwnedReviewBridge(
@@ -45,7 +46,27 @@ export function createOwnedReviewBridge(
           documents: [],
           records: [],
         });
-      const corpus = createCorpusEvidencePort(access);
+      const corpus = createCorpusEvidencePort({
+        corpus: access.corpus,
+        resolution: access.resolution,
+        candidates: access.candidates,
+        ...(suppliedSources
+          ? {
+              selectedWindow: ({ generation, revision, selectionId }) => {
+                const current = engine
+                  .list()
+                  .find((session) => session.generation === generation);
+                if (!current || current.revision !== revision)
+                  throw new ReviewTransportError('INVALID_SOURCE_SELECTION');
+                return sourceSessions.selectedWindow({
+                  sessionId: current.sessionId,
+                  revision,
+                  selectionId,
+                });
+              },
+            }
+          : {}),
+      });
       const evidence: EvidencePort = {
         ...corpus,
         async prepare(...args) {
@@ -70,21 +91,24 @@ export function createOwnedReviewBridge(
           : {}),
         decisionActor: actor.subject,
       });
-      return suppliedSources
-        ? Object.assign(engine, {
-            sources: new ReviewSourceSessions(engine, {
-              resolution: access.resolution,
-              sources: () => access.documents,
-              reportTool: 'rai_project_review_cited_report',
-              includeInspectedText: true,
-              provenanceLimitations: access.limitations,
-            }),
-            sourceLimitations: [
+      if (!suppliedSources) return engine;
+      const sourceSessions = new ReviewSourceSessions(engine, {
+        resolution: access.resolution,
+        sources: () => access.documents,
+        reportTool: 'rai_project_review_cited_report',
+        includeInspectedText: true,
+        provenanceLimitations: access.limitations,
+      });
+      return Object.assign(engine, {
+        sources: sourceSessions,
+        suppliedSourceBundle: !!source.sourceAccess,
+        sourceLimitations: source.sourceAccess
+          ? [
               ...access.limitations,
               'source-permission-bound-to-owned-upload-snapshot',
-            ],
-          })
-        : engine;
+            ]
+          : [],
+      });
     },
   });
 }

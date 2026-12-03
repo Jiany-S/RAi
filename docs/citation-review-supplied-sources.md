@@ -1,7 +1,8 @@
 # Owned supplied-source development profile
 
 With `RAI_REVIEW_SUPPLIED_SOURCES=true`, the owned host exposes the twenty-tool
-`owned-source-review@4` development catalog. It retains `researcher-section@1` and adds
+`owned-source-review@4` catalog with `supplied-source-development@2`. It retains
+`researcher-section@1` and adds
 `cited_context`, `source_text`, `inspect_cited`, `record_cited_assessment`, and `cited_report`
 under `rai_project_review_`. The default fifteen-tool catalog remains available with the flag
 off. The eight-tool evaluator and local thirteen-tool profile have their own contracts.
@@ -21,11 +22,21 @@ count and omitted oversized metadata. Exact inspected source text remains availa
 source text neither approves changes nor expands an external source grant. Replacing or deleting
 the uploaded snapshot withdraws access to its source bundle.
 
-ChatGPT may search or read exact source windows and use their returned selection receipts for
-existing citations. Missing-citation inspection searches the same immutable corpus. Both paths
-use the existing evidence code and source/version provenance. The selected TeX range limits
-existing citation occurrences as well as paragraph review. Nearby text supplies context.
-Models cannot register arbitrary URLs, fetch private full text or create researcher decisions.
+ChatGPT may search or read exact source windows with `rai_project_review_source_text`. Pass the
+returned full-text `selectionId` to existing-citation inspection or send `input: { selectionId }`
+to `rai_project_review_inspect_evidence` for a proposed gap. The same current receipt can be used
+for multiple claims, each with a separate evidence assessment. For a new gap search use
+`input: { searchTerms }`. The supplied-source catalog refuses mixed input and additional fields
+such as DOI, work and replacement text. When open reports `suppliedSourceBundle` as false, the
+configured and authorized public adapter still accepts `{searchTerms, discoveryOnly: true}` and
+then `{candidateId}`. Public discovery does not run for a project with an uploaded bundle.
+
+Receipt reuse binds the exact supplied bytes, source hash and offsets within the current owned
+review and performs no additional corpus search or network fetch. A missing exact identity or
+arXiv version leaves no reusable candidate. An old or foreign receipt cannot supply text. The
+model still judges whether the exact claim is supported. The selected TeX range limits existing
+citation occurrences as well as paragraph review, and nearby text supplies context. Models
+cannot register arbitrary URLs, fetch private full text or create researcher decisions.
 
 The signed-in page shows existing-citation proposals and their inspected text alongside the
 missing-citation workflow. Save retains these proposals and coverage in the existing journal.
@@ -38,11 +49,22 @@ that deterministic export.
 
 `tests/e2e/owned-source-bundle.test.ts` exercises the actual MCP SDK with an injected owned
 snapshot repository. It covers the 20-tool opt-in, exact versioned text, section-limited cited
-coverage, gap evidence from the same corpus, durable cited guidance, foreign owner refusal,
+coverage, reuse of one exact source receipt for two independently assessed gap previews,
+wrong-version and foreign receipt refusal, durable cited guidance,
 source-only replacement and restoration with the same draft revision, forged bundle fields,
 large author metadata, and a source change during final authentication. Default MCP tests retain
-the fifteen-tool contract. PostgreSQL/HTTP journey tests cover restarted saved export, exact ZIP
+the fifteen-tool contract. The source-window unit test checks that receipt reuse does not search
+the corpus again and leaves the local corpus tool input alone. PostgreSQL/HTTP journey tests cover restarted saved export, exact ZIP
 bytes, stale and forged decisions, browser-session revocation and CSRF.
+
+Catalog hashes below are SHA-256 of the UTF-8 MCP SDK lists sorted by tool name, with
+two-space JSON indentation and a trailing newline. The default catalog and server instructions
+matched the preceding development revision byte for byte.
+
+| Catalog              | SHA-256                                                          |
+| -------------------- | ---------------------------------------------------------------- |
+| Opt-in 20-tool list  | f8cd976529b4f38c71c29928e4a298ad026a022b71ae8172076d09f2bd632444 |
+| Default 15-tool list | 8c4398c7a9608661e55eff02c435306eeca8aa701dfc2d8bd210176b6b37cba2 |
 
 These checks use synthetic identity, source text and judgments. The small public paper comparison
 has a separate frozen operator setup and first-response record. Its model judgments and native

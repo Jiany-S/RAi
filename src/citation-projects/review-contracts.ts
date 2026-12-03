@@ -14,6 +14,10 @@ import {
 } from '../review-ui/source-review.js';
 import {
   evidenceInput,
+  corpusSearchInput,
+  publicDiscoveryEvidenceInput,
+  selectedEvidenceInput,
+  selectedSourceWindowInput,
   evidenceAssessmentInput,
   previewInput,
   decisionInput,
@@ -76,6 +80,16 @@ export const ownedReviewPageInput = ownedReviewRefInput.extend({
 export const ownedReviewEvidenceInput = evidenceInput
   .omit({ sessionId: true })
   .extend(ownedReviewRefInput.shape);
+export const ownedSuppliedReviewEvidenceInput = ownedReviewEvidenceInput.extend(
+  {
+    input: z.union([
+      selectedSourceWindowInput,
+      corpusSearchInput,
+      publicDiscoveryEvidenceInput,
+      selectedEvidenceInput,
+    ]),
+  },
+);
 export const ownedReviewEvidenceAssessmentInput = evidenceAssessmentInput
   .omit({ sessionId: true })
   .extend({

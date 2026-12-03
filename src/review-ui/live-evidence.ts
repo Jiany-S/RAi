@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { createCrossrefResolver } from '../connectors/crossref/index.js';
 import { createArxivResolver } from '../connectors/arxiv/index.js';
 import type { ResolvedRecord } from '../connectors/resolver.js';
@@ -20,16 +19,15 @@ import type {
   ResolutionCache,
 } from '../references/resolution-contracts.js';
 import { canonicalQuery } from '../references/resolution-contracts.js';
-import { ReviewTransportError } from './contracts.js';
+import {
+  publicDiscoveryEvidenceInput,
+  ReviewTransportError,
+} from './contracts.js';
 import { deterministicEvidencePort } from './service.js';
 import type { EvidencePort } from './service.js';
 
 // Keep the result below the owned review's 128 KB evidence response ceiling.
 const maxDiscoveryCandidateBytes = 120_000;
-const discoveryInput = z.strictObject({
-  discoveryOnly: z.literal(true),
-  searchTerms: z.string().trim().min(1).max(240),
-});
 
 function discoveryObservation(
   gap: Gap,
@@ -173,7 +171,7 @@ export function createPublicIndexEvidence(
     assess: assessSourceEvidence,
     async prepare(...args: Parameters<EvidencePort['prepare']>) {
       const [draft, gap, input, signal, observationScope] = args;
-      const discovery = discoveryInput.safeParse(input);
+      const discovery = publicDiscoveryEvidenceInput.safeParse(input);
       if (discovery.success) {
         if (
           draftRevision(draft) !== gap.revision ||

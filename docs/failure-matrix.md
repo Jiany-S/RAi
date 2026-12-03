@@ -2,12 +2,13 @@
 
 ## Owned permitted source text
 
-| Failure                                                         | Required behavior                                                                                                       | Evidence                      |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Supplied metadata claims approval or carries unsupported fields | Refuse the bundle and preserve the independent browser decision channel.                                                | `owned-source-bundle.test.ts` |
-| Only the source bundle changes while TeX remains byte-identical | Invalidate old handles and exports through the owned archive snapshot. A later restore cannot revive them.              | `owned-source-bundle.test.ts` |
-| Same owner replaces sources during final MCP authorization      | Recheck the current owned snapshot before returning private text.                                                       | `owned-source-bundle.test.ts` |
-| Admitted source metadata is large                               | Preserve exact inspected text, bound display metadata with explicit omissions/count/hash, and keep the report saveable. | `owned-source-bundle.test.ts` |
+| Failure                                                                        | Required behavior                                                                                                                     | Evidence                      |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Supplied metadata claims approval or carries unsupported fields                | Refuse the bundle and preserve the independent browser decision channel.                                                              | `owned-source-bundle.test.ts` |
+| Only the source bundle changes while TeX remains byte-identical                | Invalidate old handles and exports through the owned archive snapshot. A later restore cannot revive them.                            | `owned-source-bundle.test.ts` |
+| Gap inspection receives a foreign, revoked or mismatched source-window receipt | Refuse stale or foreign receipts. If the selected version lacks matching metadata, keep the gap unresolved without substituting text. | `owned-source-bundle.test.ts` |
+| Same owner replaces sources during final MCP authorization                     | Recheck the current owned snapshot before returning private text.                                                                     | `owned-source-bundle.test.ts` |
+| Admitted source metadata is large                                              | Preserve exact inspected text, bound display metadata with explicit omissions/count/hash, and keep the report saveable.               | `owned-source-bundle.test.ts` |
 
 ## Researcher section and accepted source download (#150)
 

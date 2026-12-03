@@ -878,11 +878,12 @@ export function prepareSelectedSourceEvidence(
   candidate: Candidate,
   resolution: EvidencePreparationDependencies['resolution'],
   signal: AbortSignal,
+  passages?: EvidencePreparationDependencies['passages'],
 ): Promise<EvidenceResult> {
   return collectSourceEvidence(
     draft,
     gap,
-    { resolution },
+    { resolution, ...(passages ? { passages } : {}) },
     signal,
     undefined,
     undefined,

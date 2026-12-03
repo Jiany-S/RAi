@@ -1,7 +1,7 @@
-import { z } from 'zod';
 import {
   assessSourceEvidence,
   prepareSourceEvidence,
+  prepareSelectedSourceEvidence,
   sourceCandidateKey,
   workIdentifiers,
 } from '../references/audit/evidence.js';
@@ -14,7 +14,12 @@ import type {
   createSourceCorpus,
   SourceWindow,
 } from '../references/retrieval/source-corpus.js';
-import { parseInput } from './contracts.js';
+import {
+  corpusSearchInput,
+  parseInput,
+  ReviewTransportError,
+  selectedSourceWindowInput,
+} from './contracts.js';
 import type { EvidencePort } from './service.js';
 
 export function passageFromSourceWindow(window: SourceWindow): SelectedPassage {
@@ -44,17 +49,62 @@ export function createCorpusEvidencePort(options: {
   resolution: EvidencePreparationDependencies['resolution'];
   /** Metadata candidates from the trusted source snapshot, not inferred from text. */
   candidates: readonly Candidate[];
+  /** Trusted lookup of a window already delivered within this review generation. */
+  selectedWindow?(input: {
+    generation: string;
+    revision: string;
+    selectionId: string;
+  }): SourceWindow;
 }): EvidencePort {
   if (options.candidates.length > 50) throw new Error('SOURCE_CANDIDATE_LIMIT');
   return {
     assess: assessSourceEvidence,
-    async prepare(draft, gap, raw, signal) {
-      const input = parseInput(
-        z.strictObject({
-          searchTerms: z.string().trim().min(1).max(240).optional(),
-        }),
-        raw,
-      );
+    async prepare(draft, gap, raw, signal, generation) {
+      const selection = selectedSourceWindowInput.safeParse(raw);
+      if (options.selectedWindow && selection.success) {
+        if (!generation)
+          throw new ReviewTransportError('INVALID_SOURCE_SELECTION');
+        signal.throwIfAborted();
+        const window = options.selectedWindow({
+          generation,
+          revision: gap.revision,
+          selectionId: selection.data.selectionId,
+        });
+        const candidate = options.candidates.find((item) =>
+          workIdentifiers(item.reference).includes(window.work),
+        );
+        const result = candidate
+          ? await prepareSelectedSourceEvidence(
+              draft,
+              gap,
+              candidate,
+              options.resolution,
+              signal,
+              [passageFromSourceWindow(window)],
+            )
+          : null;
+        const candidates = (result?.candidates ?? []).filter(
+          (item) =>
+            item.scope === 'full-text-passage' &&
+            item.inspectedWork === window.work,
+        );
+        return {
+          status: 'partial',
+          candidates,
+          limitations: [
+            ...new Set([
+              ...(result?.limitations ?? []),
+              ...window.limitations,
+              ...(!candidates.length
+                ? ['source-window-identity-unavailable']
+                : []),
+              'source-corpus-only',
+              'retrieval-is-not-support',
+            ]),
+          ],
+        };
+      }
+      const input = parseInput(corpusSearchInput, raw);
       const search = input.searchTerms
         ? options.corpus.search({ query: input.searchTerms, maxResults: 5 })
         : null;

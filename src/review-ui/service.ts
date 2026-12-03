@@ -38,7 +38,7 @@ import {
   nextBatchInput,
   parseInput,
   previewInput,
-  revisionId,
+  selectedEvidenceInput,
   ReviewTransportError,
   reportInput,
   sessionInput,
@@ -125,7 +125,6 @@ interface Session {
   generation: AbortController;
   busy: boolean;
 }
-const selectedEvidenceInput = z.strictObject({ candidateId: revisionId });
 const attributionAnswer = z.strictObject({
   attribution: z.strictObject({
     host: z.string().min(1).max(160),

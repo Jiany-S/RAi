@@ -8,6 +8,8 @@ import { createCitationProjectServer } from '../../src/citation-projects/mcp.js'
 import { createCitationProjectService } from '../../src/citation-projects/service.js';
 import type { CitationProjectRepository } from '../../src/citation-projects/repository.js';
 import type { ReviewCheckpoint } from '../../src/citation-projects/review-journal.js';
+import type { SourceEvidence } from '../../src/references/audit/evidence.js';
+import { createPublicIndexEvidence } from '../../src/review-ui/live-evidence.js';
 import { registerOwnedReviewRoutes } from '../../src/citation-projects/review-http.js';
 import { readOwnedSourceDraft } from '../../src/citation-projects/review-source.js';
 import {
@@ -18,7 +20,8 @@ import {
 
 const cited = 'One parser supports token caching';
 const gap = 'A second parser supports incremental updates.';
-const sourceText = cited + '. ' + gap;
+const secondGap = 'The parser preserves a stable cursor.';
+const sourceText = [cited + '.', gap, secondGap].join(' ');
 const snapshot = {
   schemaVersion: 'rai-source-snapshot@1',
   documents: [
@@ -29,6 +32,14 @@ const snapshot = {
       kind: 'source-text',
       text: sourceText,
       section: 'Synthetic features',
+    },
+    {
+      sourceId: 'parser-v2-unmatched',
+      work: 'arxiv:2401.01234v2',
+      authorization: 'operator-selected',
+      kind: 'source-text',
+      text: 'The later parser needs a different tokenization strategy.',
+      section: 'Synthetic v2 features',
     },
   ],
   records: [
@@ -47,7 +58,7 @@ const snapshot = {
     },
   ],
 };
-const files = (bundle = snapshot) => ({
+const files = (bundle = snapshot, twoGaps = false) => ({
   'main.tex':
     '\\documentclass{article}\n\\begin{document}\n\\input{section}\n\\bibliography{refs}\n\\end{document}\n',
   'section.tex': [
@@ -55,7 +66,7 @@ const files = (bundle = snapshot) => ({
     '',
     cited + ' \\cite{parser}.',
     '',
-    gap,
+    twoGaps ? gap + ' ' + secondGap : gap,
     '',
     'Our implementation records its own timing.',
   ].join('\n'),
@@ -65,10 +76,40 @@ const files = (bundle = snapshot) => ({
 });
 
 it('binds the 20-tool catalog to owned supplied source versions, scoped citations, saved guidance and revocation', async () => {
-  const original = await sourceReviewAccess(files());
+  const sectionFiles = (bundle = snapshot) => files(bundle, true);
+  const original = await sourceReviewAccess(sectionFiles());
   let current = original,
     actor = reviewOwner;
   let saved: ReviewCheckpoint | undefined;
+  const publicEvidence = createPublicIndexEvidence({
+    async fetch(input) {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.origin === 'https://export.arxiv.org')
+        return new Response(
+          '<feed xmlns="http://www.w3.org/2005/Atom" xmlns:o="http://a9.com/-/spec/opensearch/1.1/"><o:totalResults>0</o:totalResults></feed>',
+        );
+      if (url.origin !== 'https://api.crossref.org')
+        throw new Error('PUBLIC_FIXTURE_ORIGIN');
+      const record = {
+        DOI: '10.1234/synthetic.parser',
+        title: ['Public fixture parser'],
+        author: [{ given: 'Example', family: 'Tester' }],
+        published: { 'date-parts': [[2024]] },
+        'container-title': ['Synthetic publication'],
+        type: 'journal-article',
+        abstract: gap,
+      };
+      return Response.json(
+        url.search
+          ? {
+              status: 'ok',
+              'message-type': 'work-list',
+              message: { items: [record] },
+            }
+          : { status: 'ok', 'message-type': 'work', message: record },
+      );
+    },
+  });
   const reviews = createOwnedReviewBridge(
     {
       async getCurrentReviewSnapshot(
@@ -86,6 +127,7 @@ it('binds the 20-tool catalog to owned supplied source versions, scoped citation
     },
     {
       suppliedSources: true,
+      evidence: publicEvidence,
       journal: {
         async save(_actor, value) {
           saved = structuredClone(value);
@@ -141,17 +183,47 @@ it('binds the 20-tool catalog to owned supplied source versions, scoped citation
     expect(
       tools.filter((tool) => /cited|source_text/.test(tool.name)),
     ).toHaveLength(5);
-    const opened = await reviews.open(
-      reviewOwner,
-      {
-        projectId: current.project.id,
-        snapshotId: current.snapshot.id,
-        selection: { file: 'section.tex', startLine: 3, endLine: 5 },
-      },
-      AbortSignal.timeout(10000),
-    );
+    const evidenceTool = tools.find(
+      (tool) => tool.name === 'rai_project_review_inspect_evidence',
+    )!;
+    expect(evidenceTool.description).toContain('input {selectionId}');
+    expect(evidenceTool.inputSchema.properties?.input).toMatchObject({
+      anyOf: [
+        {
+          properties: { selectionId: expect.any(Object) },
+          additionalProperties: false,
+        },
+        {
+          properties: { searchTerms: expect.any(Object) },
+          additionalProperties: false,
+        },
+        {
+          properties: {
+            searchTerms: expect.any(Object),
+            discoveryOnly: { const: true },
+          },
+          additionalProperties: false,
+        },
+        {
+          properties: { candidateId: expect.any(Object) },
+          additionalProperties: false,
+        },
+      ],
+    });
+    const openSelected = () =>
+      reviews.open(
+        reviewOwner,
+        {
+          projectId: current.project.id,
+          snapshotId: current.snapshot.id,
+          selection: { file: 'section.tex', startLine: 3, endLine: 5 },
+        },
+        AbortSignal.timeout(10000),
+      );
+    const opened = await openSelected();
     const ref = { reviewId: opened.reviewId, revision: opened.revision };
     expect(opened.surfaceVersion).toBe('owned-source-review@4');
+    expect(opened.capabilities.suppliedSourceBundle).toBe(true);
     expect(opened.limitations).toContain(
       'snapshot-replay-not-fresh-identity-validation',
     );
@@ -208,48 +280,50 @@ it('binds the 20-tool catalog to owned supplied source versions, scoped citation
         abstractQuotes: [{ text: cited }],
       },
     });
-    const batch = (
-      await reviews.nextBatch(reviewOwner, ref, AbortSignal.timeout(10000))
-    ).batch!;
-    await reviews.recordAssessment(
-      reviewOwner,
-      {
-        ...ref,
-        assessment: {
-          revision: ref.revision,
-          batchId: batch.id,
-          attribution: { host: 'fixture', model: 'no-inference' },
-          paragraphs: batch.paragraphs.map((p) => ({
-            paragraphId: p.id,
-            findings:
-              p.text === gap
-                ? [
-                    {
-                      claim: gap,
-                      kind: 'uncited-claim',
-                      reason: 'Declared synthetic feature.',
-                      ambiguous: false,
-                    },
-                  ]
-                : [],
-          })),
+    async function recordGaps(currentRef: typeof ref) {
+      const batch = (
+        await reviews.nextBatch(
+          reviewOwner,
+          currentRef,
+          AbortSignal.timeout(10000),
+        )
+      ).batch!;
+      await reviews.recordAssessment(
+        reviewOwner,
+        {
+          ...currentRef,
+          assessment: {
+            revision: currentRef.revision,
+            batchId: batch.id,
+            attribution: { host: 'fixture', model: 'no-inference' },
+            paragraphs: batch.paragraphs.map((p) => ({
+              paragraphId: p.id,
+              findings: [gap, secondGap]
+                .filter((claim) => p.text.includes(claim))
+                .map((claim) => ({
+                  claim,
+                  kind: 'uncited-claim',
+                  reason: 'Declared synthetic feature.',
+                  ambiguous: false,
+                })),
+            })),
+          },
         },
-      },
-      AbortSignal.timeout(10000),
-    );
+        AbortSignal.timeout(10000),
+      );
+    }
+    await recordGaps(ref);
     const view = await reviews.operatorView(
       reviewOwner,
       ref,
       AbortSignal.timeout(10000),
     );
-    const claimId = view.page.items[0]!.finding.gap.id;
+    const findings = view.page.items.map((item) => item.finding.gap);
+    expect(findings.map((finding) => finding.claim)).toEqual([gap, secondGap]);
+    const claimId = findings[0]!.id;
     const evidence = await reviews.inspectEvidence(
       reviewOwner,
-      {
-        ...ref,
-        claimId,
-        input: { searchTerms: 'incremental updates' },
-      },
+      { ...ref, claimId, input: { searchTerms: 'incremental updates' } },
       AbortSignal.timeout(10000),
     );
     expect(
@@ -258,12 +332,127 @@ it('binds the 20-tool catalog to owned supplied source versions, scoped citation
     expect(evidence.candidates[0]?.limitations).toContain(
       'metadata-trusted-host-supplied-not-independently-attested',
     );
+    const receipt = { selectionId: window.selectionId };
+    const gapWindowIds = new Set<string>();
+    for (const finding of findings) {
+      const reuse = await call('inspect_evidence', {
+        ...ref,
+        claimId: finding.id,
+        input: receipt,
+      });
+      const candidates = reuse.candidates as SourceEvidence[];
+      expect(candidates).toHaveLength(1);
+      const candidate = candidates[0]!;
+      gapWindowIds.add(candidate.id);
+      expect(candidate).toMatchObject({
+        claimId: finding.id,
+        scope: 'full-text-passage',
+        support: 'not-assessed',
+        inspectedWork: window.work,
+        inspectedText: window.text,
+        record: { arxivId: '2401.01234v1', version: 1 },
+        passage: {
+          locator:
+            'Source ' +
+            window.sourceId +
+            ' sha256 ' +
+            window.sourceTextSha256 +
+            ' UTF16 ' +
+            window.start +
+            ':' +
+            window.end,
+        },
+      });
+      await call('record_evidence_assessment', {
+        ...ref,
+        claimId: finding.id,
+        evidenceId: candidate.id,
+        assessment: {
+          attribution: { host: 'fixture', model: 'no-inference' },
+          answer: {
+            label: 'supported',
+            explanation: 'Matching synthetic feature.',
+            sentenceQuotes: [{ text: finding.claim }],
+            abstractQuotes: [{ text: finding.claim }],
+          },
+        },
+      });
+      const preview = await call('preview_citation', {
+        ...ref,
+        claimId: finding.id,
+        evidenceId: candidate.id,
+        templateId: 'source-test@1',
+      });
+      expect(preview.status).toBe('proposed');
+    }
+    expect(gapWindowIds.size).toBe(2);
+    for (const injected of [
+      { ...receipt, doi: '10.0000/forged' },
+      { ...receipt, searchTerms: 'also search' },
+      { ...receipt, work: 'arxiv:2401.01234v2', text: 'Injected' },
+    ]) {
+      expect(
+        (
+          await client.callTool({
+            name: 'rai_project_review_inspect_evidence',
+            arguments: { ...ref, claimId, input: injected },
+          })
+        ).isError,
+      ).toBe(true);
+    }
+
+    await expect(
+      reviews.inspectEvidence(
+        reviewOwner,
+        { ...ref, claimId, input: { searchTerms: gap, discoveryOnly: true } },
+        AbortSignal.timeout(10000),
+      ),
+    ).rejects.toThrow('INVALID_INPUT');
+    expect(publicEvidence.usage().requests).toBe(0);
+
+    const read = await call('source_text', {
+      ...ref,
+      request: { operation: 'read', sourceId: 'parser-v2-unmatched', start: 0 },
+    });
+    const unbound = await call('inspect_evidence', {
+      ...ref,
+      claimId,
+      input: {
+        selectionId: (read.window as { selectionId: string }).selectionId,
+      },
+    });
+    expect(unbound.candidates).toEqual([]);
+    expect(unbound.limitations).toContain('source-window-identity-unavailable');
+
+    const freshGeneration = await openSelected();
+    expect(freshGeneration.revision).toBe(ref.revision);
+    const freshRef = {
+      reviewId: freshGeneration.reviewId,
+      revision: freshGeneration.revision,
+    };
+    await recordGaps(freshRef);
+    await expect(
+      reviews.inspectEvidence(
+        reviewOwner,
+        { ...freshRef, claimId, input: receipt },
+        AbortSignal.timeout(10000),
+      ),
+    ).rejects.toThrow('INVALID_SOURCE_SELECTION');
+
     await call('save', ref);
     expect(saved?.citedReview?.records).toHaveLength(1);
     expect(saved?.citedReview?.records[0]?.evidence?.inspectedText).toBe(
       sourceText,
     );
     actor = otherReviewOwner;
+    expect(
+      (
+        await client.callTool({
+          name: 'rai_project_review_inspect_evidence',
+          arguments: { ...ref, claimId, input: receipt },
+        })
+      ).isError,
+    ).toBe(true);
     expect(
       (
         await client.callTool({
@@ -274,7 +463,7 @@ it('binds the 20-tool catalog to owned supplied source versions, scoped citation
     ).toBe(true);
     actor = reviewOwner;
     const replacement = await sourceReviewAccess(
-      files({
+      sectionFiles({
         ...snapshot,
         documents: [
           {
@@ -297,9 +486,13 @@ it('binds the 20-tool catalog to owned supplied source versions, scoped citation
       },
     };
     await expect(
-      reviews.checkpoint(reviewOwner, ref, AbortSignal.timeout(10000)),
+      reviews.inspectEvidence(
+        reviewOwner,
+        { ...ref, claimId, input: receipt },
+        AbortSignal.timeout(10000),
+      ),
     ).rejects.toThrow('OWNED_REVIEW_STALE');
-    const restored = await sourceReviewAccess(files());
+    const restored = await sourceReviewAccess(sectionFiles());
     current = {
       ...restored,
       project: { ...original.project, activeSnapshotId: restored.snapshot.id },
@@ -323,6 +516,59 @@ it('binds the 20-tool catalog to owned supplied source versions, scoped citation
     );
     expect(fresh.revision).toBe(ref.revision);
     expect(fresh.resolution.accepted).toBe(0);
+
+    const {
+      'main.tex': main,
+      'section.tex': section,
+      'refs.bib': bib,
+    } = sectionFiles();
+    current = await sourceReviewAccess({
+      'main.tex': main,
+      'section.tex': section,
+      'refs.bib': bib,
+    });
+    const noBundle = await openSelected();
+    expect(noBundle.capabilities).toMatchObject({
+      suppliedSources: true,
+      suppliedSourceBundle: false,
+      sourceIdentityMode: 'configured-adapter',
+    });
+    const publicRef = {
+      reviewId: noBundle.reviewId,
+      revision: noBundle.revision,
+    };
+    await recordGaps(publicRef);
+    await expect(
+      reviews.inspectEvidence(
+        reviewOwner,
+        { ...publicRef, claimId, input: receipt },
+        AbortSignal.timeout(10000),
+      ),
+    ).rejects.toThrow('REVIEW_CAPABILITY_UNAVAILABLE');
+    expect(publicEvidence.usage().requests).toBe(0);
+    const discovered = await call('inspect_evidence', {
+      ...publicRef,
+      claimId,
+      input: { searchTerms: 'Public fixture parser', discoveryOnly: true },
+    });
+    const candidate = (discovered.candidates as SourceEvidence[])[0]!;
+    expect(candidate).toMatchObject({
+      identity: 'unverified',
+      scope: 'abstract-only',
+    });
+    const verified = await call('inspect_evidence', {
+      ...publicRef,
+      claimId,
+      input: { candidateId: candidate.id },
+    });
+    expect(verified.candidates).toEqual([
+      expect.objectContaining({
+        identity: 'verified',
+        scope: 'abstract-only',
+        inspectedText: gap,
+      }),
+    ]);
+    expect(publicEvidence.usage().requests).toBeGreaterThan(0);
   } finally {
     reviews.close();
     await client.close();

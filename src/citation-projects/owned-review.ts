@@ -10,7 +10,10 @@ import type { Draft, ParagraphSelection } from '../references/audit/scan.js';
 import type { ReviewBatch } from '../references/review/index.js';
 import type { ReviewSessions } from '../review-ui/service.js';
 import type { ReviewSourceSessions } from '../review-ui/source-review.js';
-import { ReviewTransportError } from '../review-ui/contracts.js';
+import {
+  ReviewTransportError,
+  selectedSourceWindowInput,
+} from '../review-ui/contracts.js';
 import type { CurrentReviewSnapshot } from './repository.js';
 import type { OwnedSourceDraft } from './review-source.js';
 import type {
@@ -29,6 +32,7 @@ import {
   ownedReviewPageInput,
   ownedReviewRefInput,
   ownedReviewEvidenceInput,
+  ownedSuppliedReviewEvidenceInput,
   ownedReviewEvidenceAssessmentInput,
   ownedReviewPreviewInput,
   ownedReviewDecisionInput,
@@ -47,6 +51,7 @@ type Awaitable<T> = T | Promise<T>;
 /** Model operations and the separate authenticated operator capability share revision guards. */
 export interface OwnedReviewEngine {
   sources?: ReviewSourceSessions;
+  suppliedSourceBundle?: boolean;
   sourceLimitations?: string[];
   open(draft: Draft, selection?: ParagraphSelection): Awaitable<CoreReport>;
   nextBatch(input: unknown): Awaitable<ReviewBatch | null>;
@@ -320,7 +325,10 @@ export class OwnedReviewSessions {
             'authenticated-operator-channel',
         sourceEdits: false,
         suppliedSources: !!entry.engine.sources,
-        sourceIdentityMode: entry.engine.sources
+        ...(entry.engine.sources
+          ? { suppliedSourceBundle: entry.engine.suppliedSourceBundle === true }
+          : {}),
+        sourceIdentityMode: entry.engine.suppliedSourceBundle
           ? 'supplied-snapshot-observations'
           : 'configured-adapter',
       },
@@ -649,9 +657,19 @@ export class OwnedReviewSessions {
   }
   /** Prepared evidence and semantic proposals remain distinct from researcher decisions. */
   async inspectEvidence(actor: Actor, raw: unknown, signal: AbortSignal) {
-    const input = parseOwnedReview(ownedReviewEvidenceInput, raw);
+    const input = parseOwnedReview(
+      this.options.suppliedSources
+        ? ownedSuppliedReviewEvidenceInput
+        : ownedReviewEvidenceInput,
+      raw,
+    );
     return this.#run(actor, input, signal, async (entry, boundedSignal) => {
-      if (!entry.engine.inspectEvidence)
+      if (
+        !entry.engine.inspectEvidence ||
+        (this.options.suppliedSources &&
+          selectedSourceWindowInput.safeParse(input.input).success &&
+          !entry.engine.suppliedSourceBundle)
+      )
         throw new OwnedReviewError('REVIEW_CAPABILITY_UNAVAILABLE');
       const { reviewId, ...rest } = input;
       const result = await entry.engine.inspectEvidence(
