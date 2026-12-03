@@ -85,7 +85,9 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   const evidence = sourceSnapshot
     ? createCorpusEvidencePort(sourceSnapshot)
     : live
-      ? createPublicIndexEvidence()
+      ? // The budget is per process. A long-running shared server takes the adapter's
+        // maximum so one paper (a search plus a verification per finding) can finish.
+        createPublicIndexEvidence(serve ? { maxRequests: 250 } : {})
       : undefined;
   const template: ConfirmedTemplate | undefined = command
     ? {
