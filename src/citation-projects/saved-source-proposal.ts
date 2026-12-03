@@ -9,7 +9,10 @@ import { sourceProposalZip } from './source-proposal-zip.js';
 
 /** Verify and compose saved acceptances against the original draft without an engine. */
 export function savedSourceProposalZip(
-  checkpoint: Extract<StoredReviewCheckpoint,{schemaVersion:'rai-owned-review-checkpoint@2'}>,
+  checkpoint: Extract<
+    StoredReviewCheckpoint,
+    { schemaVersion: 'rai-owned-review-checkpoint@2' }
+  >,
   draft: Draft,
 ): Buffer {
   const { report, reviewId, revision, savedBy } = checkpoint;

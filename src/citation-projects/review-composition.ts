@@ -84,7 +84,7 @@ export function createOwnedReviewBridge(
         },
       };
       const engine = new ReviewSessions({
-        maxParagraphs:MAX_PREPARED_REVIEW_PARAGRAPHS,
+        maxParagraphs: MAX_PREPARED_REVIEW_PARAGRAPHS,
         ...engineOptions,
         ...(source.sourceAccess
           ? {

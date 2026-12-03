@@ -17,6 +17,24 @@ const identity = {
   arxivId: null,
   basis: 'researcher-supplied' as const,
 };
+it('offers normal section choices beyond the former 500-paragraph limit', () => {
+  const text =
+    '\\documentclass{article}\n\\begin{document}\n' +
+    Array.from(
+      { length: 520 },
+      (_, i) => 'A complete synthetic paragraph ' + i + '.\n\n',
+    ).join('') +
+    '\\section{Final section}\nThe final paragraph remains selectable.\n\n\\end{document}';
+  const draft = { root: 'main.tex', sources: { 'main.tex': text } };
+  const final = sectionChoices(draft).find((choice) =>
+    choice.label.startsWith('Final section'),
+  );
+  expect(final).toBeDefined();
+  expect(
+    prepareCitationParagraphs(draft, 1000, final!.selection).paragraphs[0]
+      ?.text,
+  ).toContain('final paragraph');
+});
 it('projects exact physical pages and binds PDF/config/text hashes without inference', async () => {
   const bytes = pdfFixture([
     'The supplied method uses a bounded cache.',

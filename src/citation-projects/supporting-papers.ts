@@ -25,7 +25,7 @@ import type {
   CitationProjectReviewRepository,
 } from './repository.js';
 import { readOwnedSourceDraft } from './review-source.js';
-import {MAX_PREPARED_REVIEW_PARAGRAPHS} from './review-contracts.js';
+import { MAX_PREPARED_REVIEW_PARAGRAPHS } from '../references/review/index.js';
 const sha = (v: string | Uint8Array) =>
   createHash('sha256').update(v).digest('hex');
 const clean = (max: number) =>
@@ -281,7 +281,10 @@ export function sectionChoices(draft: {
   sources: Readonly<Record<string, string>>;
   root?: string;
 }) {
-  const prepared = prepareCitationParagraphs(draft,MAX_PREPARED_REVIEW_PARAGRAPHS);
+  const prepared = prepareCitationParagraphs(
+    draft,
+    MAX_PREPARED_REVIEW_PARAGRAPHS,
+  );
   const choices: {
     label: string;
     preview: string;

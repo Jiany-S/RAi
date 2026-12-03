@@ -88,7 +88,12 @@ export function createPostgresReviewJournal(
             .where(live(actor.subject, checkpoint.projectId))
             .for('update'),
         );
-        if (!project || project.activeSnapshotId !== checkpoint.snapshotId || (project.sourceGeneration??0)!==(checkpoint.source.sourceGeneration??0))
+        if (
+          !project ||
+          project.activeSnapshotId !== checkpoint.snapshotId ||
+          (project.sourceGeneration ?? 0) !==
+            (checkpoint.source.sourceGeneration ?? 0)
+        )
           throw new OwnedReviewError('OWNED_REVIEW_STALE');
         const [source] = await query(() =>
           tx
@@ -159,7 +164,7 @@ export function createPostgresReviewJournal(
                   ne(checkpoints.snapshotId, checkpoint.snapshotId),
                   ne(checkpoints.rawHash, source.rawHash),
                   ne(checkpoints.derivedHash, checkpoint.derivedHash),
-                  sql`coalesce((${checkpoints.artifact}->'source'->>'sourceGeneration')::integer,0)<>${project.sourceGeneration??0}`,
+                  sql`coalesce((${checkpoints.artifact}->'source'->>'sourceGeneration')::integer,0)<>${project.sourceGeneration ?? 0}`,
                 ),
               ),
             ),

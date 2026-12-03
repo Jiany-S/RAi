@@ -371,7 +371,7 @@ it('renders hostile evidence inertly and sends the signed-in decision with exact
     failNextView = true;
     await elements.get('refresh')!.onclick!();
     expect(elements.get('status')!.textContent).toBe(
-      'Your decision was not saved because the review is updating. Try again shortly.',
+      'The review is updating. Refresh shortly.',
     );
     await elements.get('refresh')!.onclick!();
     expect(elements.get('status')!.textContent).toBe(
