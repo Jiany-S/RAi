@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import type { FastifyBaseLogger } from 'fastify';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { expect, it } from 'vitest';
@@ -164,13 +165,12 @@ it('keeps discovery and private calls on the standard JSON transport with origin
 it('records only static media and rejection classes for failed MCP POSTs', async () => {
   const h = await mcpOAuthHarness();
   const logs: string[] = [];
-  const app = Fastify({
-    loggerInstance: createLogger('warn', {
-      write: (line) => {
-        logs.push(line);
-      },
-    }),
+  const logger: FastifyBaseLogger = createLogger('warn', {
+    write: (line) => {
+      logs.push(line);
+    },
   });
+  const app = Fastify({ loggerInstance: logger });
   app.post('/outside', async () => ({ status: 'ok' }));
   registerCitationProjectMcp(app, {
     origin: 'https://rai.example',
