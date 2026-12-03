@@ -25,7 +25,7 @@ export const panelHtml = `<!doctype html>
 <button id="toggle-theme" class="secondary theme-toggle" type="button" aria-pressed="false" aria-label="Dark mode" title="Dark mode"><svg class="icon-moon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 12.2A6.5 6.5 0 0 1 7.8 3.5a6.5 6.5 0 1 0 8.7 8.7Z"/></svg><svg class="icon-sun" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2m0 12v2M2 10h2m12 0h2M4.3 4.3l1.4 1.4m8.6 8.6 1.4 1.4M4.3 15.7l1.4-1.4m8.6-8.6 1.4-1.4"/></svg></button>
 <button id="open-source" class="secondary" type="button">Add draft</button>
 <button id="download" class="secondary" type="button" disabled><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9m-3.5-3.5L10 12l3.5-3.5M4 13v3h12v-3"/></svg><span>Download result</span></button>
-<button id="download-tex" class="secondary" type="button" disabled title="Download the .tex and .bib files with your accepted citations applied">Download fixed .tex</button>
+<button id="download-tex" class="secondary" type="button" disabled title="Download a ZIP of updated .tex and .bib files">Download edited sources</button>
   </div>
 </header>
 <main class="app-shell" aria-label="Citation review">
@@ -2862,7 +2862,7 @@ function editNodes(edit) {
 }
 // What the operator can do next with a finding; an abstention is a result, not a failure.
 function nextStep(report, gap, evidence, preview, decision) {
-  if (decision?.action === 'accept') return 'Accepted. The change is in Download fixed .tex.';
+  if (decision?.action === 'accept') return 'Accepted. Use Download edited sources to get the change.';
   if (decision?.action === 'reject') return 'Left unresolved on purpose. The draft is unchanged here.';
   if (!evidence) {
     return report.capabilities.evidence
@@ -3803,20 +3803,26 @@ $('download-tex')?.addEventListener('click', () => run(async () => {
   if (reason) return notice(reason, true);
   const requested = ref();
   const version = switchVersion;
-  const result = await api('export', requested);
-  if (version !== switchVersion) return;
-  const original = result.draft?.sources ?? {};
-  const changed = Object.entries(result.proposedSources ?? {}).filter(([file, text]) => original[file] !== text);
-  if (!changed.length) return notice('No accepted change alters the source yet.');
-  for (const [file, text] of changed) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-    const link = node('a');
-    link.href = url;
-    link.download = file.split(/[\\/]/).pop();
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const response = await fetch('/api/source-download', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-RAi-CSRF': csrf },
+    body: JSON.stringify(requested),
+  });
+  if (!response.ok) {
+    const { code } = await response.json();
+    throw new Error(code === 'REVIEW_NO_ACCEPTED_EDITS'
+      ? 'No accepted change alters the source yet.'
+      : 'The source archive could not be created. Use the JSON report for the proposed sources.');
   }
-  notice('Downloaded ' + changed.map(([file]) => file).join(', ') + ' with accepted citations applied.');
+  const archive = await response.blob();
+  if (version !== switchVersion) return;
+  const url = URL.createObjectURL(archive);
+  const link = node('a');
+  link.href = url;
+  link.download = 'rai-citation-edits.zip';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  notice('Downloaded edited sources as a ZIP.');
 }));
 
 // Keyboard review: J/K move between findings, A accepts, R rejects, then the next finding opens.
@@ -3863,8 +3869,11 @@ document.addEventListener?.('keydown', handleReviewKey);
 
 // Live refresh: pick up findings, evidence and drafts that Codex adds through MCP.
 function reviewSignature(report) {
-  return [report.sessionId, report.revision, report.generation, report.coverage.assessed, report.coverage.total,
-    report.findings.length, report.evidence.length, report.previews.length, report.decisions.length].join('|');
+  return JSON.stringify([report.sessionId, report.revision, report.generation,
+    report.coverage.assessed, report.coverage.total, report.findings.length,
+    report.previews.length, report.decisions.length,
+    report.evidence.map(({ id, identity, relevance, scope, support, qualifications, evidenceQuotes }) =>
+      [id, identity, relevance, scope, support, qualifications, evidenceQuotes])]);
 }
 let polling = false;
 async function pollReview() {

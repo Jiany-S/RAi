@@ -8,6 +8,7 @@ import type { ReviewSessions } from './service.js';
 import { ReviewTransportError } from './contracts.js';
 import { panelCss, panelHtml, panelScript } from './view.js';
 import { readingSources } from './reading.js';
+import { sourceProposalZip } from './source-proposal-zip.js';
 
 const MAX_BODY = 1_200_000;
 function equal(left: string | undefined, right: string): boolean {
@@ -253,6 +254,22 @@ export async function startCitationReviewPanel(
         case '/api/export':
           result = sessions.export(body);
           break;
+        case '/api/source-download': {
+          const exported = sessions.export(body);
+          const changed = Object.fromEntries(
+            Object.entries(exported.proposedSources).filter(
+              ([path, text]) => exported.draft.sources[path] !== text,
+            ),
+          );
+          const archive = sourceProposalZip(changed);
+          response.writeHead(200, {
+            'Content-Type': 'application/zip',
+            'Content-Disposition':
+              'attachment; filename="rai-citation-edits.zip"',
+          });
+          response.end(archive);
+          return;
+        }
         default:
           send(response, 404, { status: 'error', code: 'NOT_FOUND' });
           return;

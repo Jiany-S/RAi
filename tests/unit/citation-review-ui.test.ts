@@ -175,6 +175,14 @@ it('renders intact draft text, binds the inspector decision to exact IDs, and cl
     const draft = sessions.draft(ref);
     context.fixtureReport = displayed;
     context.fixtureDraft = draft;
+    const reassessed = structuredClone(displayed);
+    reassessed.evidence[0]!.support = 'unsupported';
+    context.reassessedReport = reassessed;
+    expect(
+      new Script(
+        'reviewSignature(fixtureReport) !== reviewSignature(reassessedReport)',
+      ).runInContext(context),
+    ).toBe(true);
     new Script('render(fixtureReport, fixtureDraft)').runInContext(context);
     const manuscript = elements.get('manuscript')!;
     expect(
