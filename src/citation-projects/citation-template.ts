@@ -35,8 +35,8 @@ function packages(project: Project): Set<string> {
       if (conditionalDepth) continue;
       if (name === 'endinput') {
         // TeX finishes the current line before ending the included file.
-        const lineEnd = preamble.indexOf('\n', index + 1);
-        if (lineEnd >= 0) end = lineEnd;
+        const lineEnd = preamble.slice(index + 1).search(/[\r\n]/u);
+        if (lineEnd >= 0) end = index + 1 + lineEnd;
         continue;
       }
       const rest = preamble.slice(index + 1, end);

@@ -88,7 +88,9 @@ Owned generic citation templates use the configured command only when literal re
 use or a top-level preamble package declaration makes it available. Literal preamble inputs are
 followed in document order using the source parser's path and ambiguity rules. Inspection stops at
 the first document start, including one reached through an input; inactive, grouped, dynamic and
-body-only includes do not establish package availability. Otherwise the templates use standard
+body-only includes do not establish package availability. A literal `\endinput` ends an included
+preamble after its current line for LF, CRLF and CR sources; later package declarations are ignored
+while processing resumes in the parent file. The templates otherwise use standard
 `\cite` and report the chosen template before preview/acceptance. Explicit venue templates remain
 explicit. Saved compatible previews retain their exact bytes; an older incompatible generic
 acceptance is refused, with a fresh review required instead of silently rewriting its approved edit.
