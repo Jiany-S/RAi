@@ -13,6 +13,11 @@
 | App download is reused, expired, revoked or source/version changes after issuance        | Return no bytes; a valid single use rechecks authority                                                                                                  | `chatgpt-downloads.test.ts`                                                                                 |
 | ChatGPT adds a return query to a one-use artifact link despite supporting standard links | Prefer documented `openExternal` with `redirectUrl:false`; keep the server's exact-ticket/no-query fence; do not retry a refusal through another method | `chatgpt-artifact-links.test.ts`, `chatgpt-downloads.test.ts`; retained native ced1 direct-delivery failure |
 
+Native source-selector refusal retains the static `PMLR_URL_REFUSED` code and a fixed canonical
+publication-URL recovery hint. A subsequent exact original selection retrieves its bounded PDF
+pages without using an unrelated title-search hit. No input URL or provider exception is echoed;
+identity, access and source-generation fences remain unchanged. See `chatgpt-source-route.test.ts`.
+
 These are engineering checks. Actual ChatGPT rendering/file handoff and comparative scientific
 quality must be recorded separately; local component behavior does not establish either.
 

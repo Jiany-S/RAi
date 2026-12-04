@@ -23,6 +23,14 @@ query parameters, recheck current authority, and deliver at most once. A decline
 still requires an explicit direct-download action and a fresh ticket. Other MCP hosts retain
 standard link delivery. See the [official host reference](https://developers.openai.com/plugins/reference).
 
+For native `rai_review_source`, an exact canonical PMLR `.html` publication URL supplied by the
+researcher, linked bibliography or server lookup hint is sent alone in `searchTerms` before a
+title query. This original-source route applies to PDF and LaTeX drafts and returns physical-page
+receipts plus related page IDs. Provider failures retain their static `PMLR_*` code;
+`PMLR_URL_REFUSED` includes a fixed recovery hint without echoing input or provider errors. A direct
+PDF URL is not accepted as a publication-page selector. Provider origins, identity checks and
+network bounds remain unchanged. An outside web excerpt cannot replace a server-issued receipt.
+
 The opt-in [owned supplied-source development profile](citation-review-supplied-sources.md)
 binds the existing `rai-source-snapshot@1` corpus to the owned uploaded archive and exposes
 the agreed five cited wrappers as `owned-source-review@4`. Reports retain exact inspected text,
