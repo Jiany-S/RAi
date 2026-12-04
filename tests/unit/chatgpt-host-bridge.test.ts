@@ -873,3 +873,124 @@ it('does not turn a bare upload identifier into a file parameter object', async 
     clientCode: 'FILE_ID_MISSING',
   });
 });
+
+it.each([true, false])(
+  'keeps file preparation separate from the synchronous download click (native=%s)',
+  async (native) => {
+    const f = fixture(native);
+    f.host.requiresDownloadGesture = true;
+    let gesture = false;
+    const delivered = vi.fn(() => {
+      expect(gesture).toBe(true);
+      return Promise.resolve({});
+    });
+    if (native) f.host.download = delivered;
+    else f.host.openLink = delivered;
+    const bridge = createHostReviewBridge(f.host);
+    f.emit(hydrated());
+    const receipt = downloadReceipt();
+    (receipt._meta!.download as Record<string, unknown>).expiresAt = new Date(
+      Date.now() + 90000,
+    ).toISOString();
+    f.callTool.mockResolvedValueOnce(receipt);
+    const prepared = await bridge.callAction({
+      action: 'export',
+      handle,
+      expectedVersion: 1,
+      kind: 'review-report',
+    });
+    expect(prepared._meta?.downloadDelivery).toBe('prepared');
+    expect(delivered).not.toHaveBeenCalled();
+    expect(JSON.stringify(prepared)).not.toContain('/chatgpt/download/');
+    gesture = true;
+    const pending = bridge.deliverPreparedDownload!({
+      handle,
+      expectedVersion: 1,
+      kind: 'review-report',
+    });
+    gesture = false;
+    expect(delivered).toHaveBeenCalledOnce();
+    await pending;
+    expect(() =>
+      bridge.deliverPreparedDownload!({
+        handle,
+        expectedVersion: 1,
+        kind: 'review-report',
+      }),
+    ).toThrow('REVIEW_VERSION_CONFLICT');
+  },
+);
+it.each(['version', 'handle', 'expiry', 'discard'] as const)(
+  'refuses a prepared download after %s invalidation',
+  async (mode) => {
+    const f = fixture();
+    f.host.requiresDownloadGesture = true;
+    const bridge = createHostReviewBridge(f.host);
+    f.emit(hydrated());
+    const now = Date.now();
+    const receipt = downloadReceipt();
+    (receipt._meta!.download as Record<string, unknown>).expiresAt = new Date(
+      now + 1000,
+    ).toISOString();
+    f.callTool.mockResolvedValueOnce(receipt);
+    await bridge.callAction({
+      action: 'export',
+      handle,
+      expectedVersion: 1,
+      kind: 'review-report',
+    });
+    let clock: ReturnType<typeof vi.spyOn> | undefined;
+    try {
+      if (mode === 'version') f.emit(hydrated(2));
+      if (mode === 'handle') {
+        const other = hydrated();
+        (other._meta!.panel as ReviewPanel).ref.handle = 'b'.repeat(48);
+        f.emit(other);
+      }
+      if (mode === 'expiry')
+        clock = vi.spyOn(Date, 'now').mockReturnValue(now + 2000);
+      if (mode === 'discard') bridge.discardPreparedDownload!();
+      expect(() =>
+        bridge.deliverPreparedDownload!({
+          handle,
+          expectedVersion: 1,
+          kind: 'review-report',
+        }),
+      ).toThrow(
+        mode === 'expiry' ? 'DOWNLOAD_EXPIRED' : 'REVIEW_VERSION_CONFLICT',
+      );
+      expect(f.host.openLink).not.toHaveBeenCalled();
+      expect(f.host.download).not.toHaveBeenCalled();
+    } finally {
+      clock?.mockRestore();
+    }
+  },
+);
+it('does not fall back after a prepared direct download is declined', async () => {
+  const f = fixture(true);
+  f.host.requiresDownloadGesture = true;
+  f.host.preferredDownloadDelivery = () => 'direct';
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  const receipt = downloadReceipt();
+  (receipt._meta!.download as Record<string, unknown>).expiresAt = new Date(
+    Date.now() + 90000,
+  ).toISOString();
+  f.callTool.mockResolvedValueOnce(receipt);
+  vi.mocked(f.host.openLink!).mockResolvedValueOnce({ isError: true });
+  await bridge.callAction({
+    action: 'export',
+    handle,
+    expectedVersion: 1,
+    kind: 'review-report',
+  });
+  await expect(
+    bridge.deliverPreparedDownload!({
+      handle,
+      expectedVersion: 1,
+      kind: 'review-report',
+    }),
+  ).rejects.toThrow('DOWNLOAD_DIRECT_REJECTED');
+  expect(f.host.download).not.toHaveBeenCalled();
+  expect(f.callTool).toHaveBeenCalledOnce();
+});

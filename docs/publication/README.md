@@ -1,8 +1,9 @@
 # RAi publication preparation
 
-This is a publication candidate, not a submitted or approved directory listing. The actual
-Plus-account installation, native completion, recording, reviewer login, verified publisher,
-domain proof and approved provider-retention disclosures remain separate evidence.
+This is a publication candidate, not a submitted or approved directory listing. A Plus staging
+workflow passed with an uploaded supporting paper. Acceptance of this newer candidate,
+recording, reviewer login, verified publisher, domain proof and approved provider-retention
+disclosures remain separate evidence.
 
 ## Build the reviewable package
 
@@ -59,11 +60,20 @@ Validated issuer/subject mappings are provisioned on first sign-in, including fi
 from ChatGPT. The website is not a prerequisite. Each tester uses their own identity and consent.
 Provider access and actual second-account success still need live verification.
 
-The current Plus test confirms that this account can install the custom MCP connection, sign
-in, import the public sample and save assessed findings. It does not establish public-directory
-installation or a complete supported-edit/export journey. The first exact-paper retrieval failed;
-the scoped fix is in #194 at `015325d` and remains separate from deployed acceptance. See
-[the sanitized checkpoint](plus-engineering-20261204.json).
+The Plus test completed custom installation, public-sample import, bounded assessment, a
+supported citation proposal using an uploaded original paper, saved Accept/Unresolved decisions,
+fresh-chat reopen and an actual accepted-only ZIP download. The original seven-file inventory
+was preserved; only the accepted inline citation changed. Its first four XeLaTeX/BibTeX commands
+passed without repair or package installation, and the resulting PDF was visually inspected.
+The separate PDF input also produced a downloaded page-anchored recommendations report.
+See [the final supplied-source receipt](plus-supported-export-20261204.json).
+
+This was an AI-operated engineering test on the unchanged `4e22c2f` image. The first scholarly
+lookup failed and remains in [the earlier checkpoint](plus-engineering-20261204.json); uploading
+a paper does not establish that retrieval works. The exact-identifier repair in #194 and the
+bounded title/version follow-up in this candidate still require deployed native acceptance.
+This is not human semantic acceptance, a fresh RAi-identity isolation test, universal Plus
+eligibility or public-directory installation.
 
 The separate public Native **RAi Staging Codex** client is
 `tpc_cVHe7oTMgoEaeu9BukuTFE`. Its single allowed callback was updated to Jad's pinned

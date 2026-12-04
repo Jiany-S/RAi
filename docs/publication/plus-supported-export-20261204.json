@@ -1,0 +1,104 @@
+{
+  "schema": "rai-plus-supplied-source-acceptance@1",
+  "checkedOn": "2026-12-04",
+  "actor": "AI-operated native ChatGPT engineering acceptance",
+  "priorCheckpoints": [
+    "plus-native-observation-20261204.json",
+    "plus-engineering-20261204.json"
+  ],
+  "planObservedInProfileBeforeAndAfter": "Plus",
+  "installation": {
+    "route": "fresh-custom-mcp-connection",
+    "oauth": "authorized; existing connection renewed once during save",
+    "publicDirectory": "not-published-not-tested",
+    "freshSeparateRaiIdentity": "not-proven"
+  },
+  "runtime": {
+    "sourceCommit": "4e22c2f9b823b1fda9b379d2e1740846bde0fe80",
+    "deploymentId": "90163a2d-ce58-4da8-9c8f-5df95b9133e4",
+    "imageDigest": "sha256:bf0ff9ee66d2f802f20cee3421a77063a494ed8ad6cccaac8ed3297eedc85cbc",
+    "unchangedImageRecheckedAt": "2026-12-04T14:16:41.564Z",
+    "certifiesNewerPublicationCandidate": false
+  },
+  "manuscript": {
+    "repository": "https://github.com/Jiany-S/rai-public-samples",
+    "commit": "b3da478625383effa8ca8b9f8c634cdb5a23b973",
+    "kind": "original synthetic LaTeX manuscript with real source metadata",
+    "originalFileCount": 7
+  },
+  "supportingSource": {
+    "url": "https://arxiv.org/pdf/1706.03762v7",
+    "title": "Attention Is All You Need",
+    "byteLength": 2215244,
+    "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+    "physicalPages": 15,
+    "extractedPages": 14,
+    "extractionLimit": "TEXT_LIMIT",
+    "identity": "researcher-supplied metadata; not independent identity attestation",
+    "supportInspected": "actual first-page passage supporting the bounded architecture claim",
+    "redistributedInRepository": false
+  },
+  "review": {
+    "sourceGeneration": 1,
+    "assessed": 4,
+    "total": 4,
+    "accepted": 1,
+    "unresolved": 1,
+    "pending": 0,
+    "savedVersion": 6,
+    "freshConversationReopen": "same authoritative coverage and saved decision counts",
+    "acceptedChange": "insert one inline \\cite{vaswani2017attention}",
+    "unsupportedUniversalBiasClaim": "remained Unresolved"
+  },
+  "acceptedSourceDownload": {
+    "delivery": "actual ZIP downloaded using explicit Direct download after host delivery failed",
+    "byteLength": 8054,
+    "sha256": "35834582bfbc6751cd11c225bad9f15eb073703bff688a9d0f62ddb0d1631d8e",
+    "exactOriginalFileInventory": true,
+    "unchangedFiles": 6,
+    "onlyAcceptedInlineCitationChanged": true,
+    "firstCompilation": {
+      "commands": ["xelatex", "bibtex", "xelatex", "xelatex"],
+      "exitCodes": [0, 0, 0, 0],
+      "sourceRepairs": 0,
+      "automaticPackageInstallation": false,
+      "shellExecutionEnabled": false,
+      "resultPages": 1,
+      "visuallyInspected": true,
+      "observation": "clean page with citation [1] and the eight-author bibliography"
+    }
+  },
+  "savedReviewDownload": {
+    "format": "HTML",
+    "byteLength": 11314,
+    "sha256": "202ceb2e29afec941c001c7e507800ec3821b0d322bfd36d9a933d1e8b92354d",
+    "contains": "full assessed coverage, Accepted and Unresolved decisions, and the citation key"
+  },
+  "separatePdfInput": {
+    "sampleBytes": 2518,
+    "physicalPages": 1,
+    "assessed": 1,
+    "total": 1,
+    "savedUnresolved": 2,
+    "originalPdfRewritten": false,
+    "recommendationsDownload": {
+      "format": "HTML",
+      "byteLength": 6012,
+      "sha256": "d5850652f367489514299eadb28c79b4c5d0bde17c7e071b6c7de2e697d86edb",
+      "physicalPageAnchorsObserved": true
+    }
+  },
+  "retainedFailuresAndRetries": [
+    "Initial scholarly lookup failed; supplied PDF acceptance does not turn retrieval into a pass.",
+    "Supporting-source intake with an explicit bibliography key returned INVALID_INPUT before a supplied-metadata retry succeeded.",
+    "The first Accept encountered OAuth renewal. Reopened authoritative state showed it was unsaved; one explicit retry saved it.",
+    "Host-first output delivery reported cancelled or declined; explicit Direct download produced the verified artifacts."
+  ],
+  "overall": "bounded-Plus-custom-MCP-supplied-source-workflow-passed",
+  "remainingAcceptance": [
+    "Deploy and test the exact newer release candidate, including source-retrieval repairs.",
+    "Complete the full positive/negative, mobile, identity-isolation and revocation matrix.",
+    "Obtain independent researcher semantic acceptance and normal directory installation after approval."
+  ],
+  "privacy": "Account names, private project/review handles, conversation URLs, capabilities and local paths omitted."
+}

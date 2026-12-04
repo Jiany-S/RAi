@@ -104,6 +104,13 @@ allowlisted, public-address-pinned downloads. GitHub intake restricts provider o
 commit and validates archive paths without executing repository code or using local credentials.
 Private selected-file handoff proves the transferred files, not a complete repository inventory.
 
+Native public title discovery checks both fixed indexes and rechecks bounded candidates before
+sharing the three-result cap. ArXiv candidates retain their observed source-URL revision through
+recheck even when a DOI is present; another or unknown requested revision cannot supply its text.
+The same per-search dispatch ceiling, provider pacing/deadlines and caller cancellation apply.
+Index abstracts remain untrusted, abstract-only evidence; neither identity nor a quote authorizes
+a researcher decision. No caller URL fetch or general arXiv PDF retrieval is added.
+
 Export attachments use a short-lived one-use bearer URL outside model-visible content, tied to
 the originating OAuth authorization and current saved review version. Native host download is
 preferred; direct attachment fallback opens no project dashboard. Logs omit capability paths and
@@ -303,9 +310,10 @@ Actual ChatGPT connection and browser acceptance are not established by syntheti
 | Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                                                                        |
 
 The native-only `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true` policy admits the anchored
-`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family and the single observed Codex
-hostname `sdmntprdenmarkeast.oaiusercontent.com` in addition to configured exact hosts. The Codex
-addition is an exact endpoint observed through its authorized provided-file adapter; no other
+`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family and the observed Codex hostnames
+`sdmntprdenmarkeast.oaiusercontent.com` and `sdmntprpolandcentral.oaiusercontent.com` in addition
+to configured exact hosts. These are exact endpoints observed through authorized ZIP and PDF
+provided-file transfers; no other
 `sdmntpr` hostname, sibling subdomain or general `*.oaiusercontent.com` wildcard is admitted.
 Both Poland Central and Denmark East account names were observed in actual failed native transfers;
 this is not a published vendor host inventory. Azure account names are customer-chosen in a global
@@ -572,3 +580,16 @@ Drafts, evidence and reports never grant model-side approval or write access to 
 ## Supporting PDF intake
 
 Authenticated browser upload requires exact origin, CSRF and an explicit permission assertion. Server-held PDF identity and projection cannot be selected by a model-authored asset ID. Original bytes, extraction/config/version, physical-page and text hashes stay owner/project bound. Deterministic worker/page/text/time limits and per-owner/global worker bounds constrain extraction; no OCR, fetch, model or credentials are added. Monotonic source generations fence every active/saved review and output, including same-byte restoration. Final HTTP reauthentication precedes current-source checks; binary download guards remain explicit. Supplied identity is never publisher verification. See [source contract](citation-review-supporting-pdfs.md).
+
+## Review presentation boundaries
+
+Available-text completion is a display of exact saved assessed/prepared counts, not permission,
+source identity verification, citation support, whole-document completeness or researcher approval.
+Unknown legacy counts remain unknown. Continuation controls capture the displayed handle/version
+and recheck that reference and coverage before sending. Changing the reference invalidates the
+pending UI attempt; late success, error and cleanup cannot affect a newer review or attempt.
+All existing host authorization, version, source-generation, private-capability and export guards
+remain authoritative. Added/removed word emphasis uses text nodes and semantic markup, never
+document-authored HTML. It reproduces the exact proposal strings and cannot create a source edit
+or enable a no-op acceptance. Host-neutral visible copy does not rewrite stored protocol markers
+or introduce new connection, network, upload or identity privileges.

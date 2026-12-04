@@ -50,6 +50,7 @@ class TestElement {
   type = '';
   files: File[] | null = null;
   href = '';
+  max = 0;
   tabIndex = -1;
   title = '';
   readonly scrollIntoView = vi.fn();
@@ -84,7 +85,7 @@ class TestElement {
   }
   get textContent(): string {
     return (
-      this.ownText + this.children.map((child) => child.textContent).join(' ')
+      this.ownText + this.children.map((child) => child.textContent).join('')
     );
   }
   set innerHTML(_value: string) {
@@ -490,10 +491,10 @@ it('leads with one primary upload control and describes outputs before the alter
 it.each([
   ['received', 'Waiting for manuscript text to be extracted.'],
   ['processing', 'Waiting for manuscript text to be extracted.'],
-  ['ready', 'Ready to review. Ask ChatGPT to review the manuscript.'],
+  ['ready', 'Ready to review. Ask the assistant to review the manuscript.'],
   [
     'partial',
-    'Ready to review the available text. Ask ChatGPT to review the manuscript.',
+    'Ready to review the available text. Ask the assistant to review the manuscript.',
   ],
 ])(
   'shows the current next step for a %s import and then the active review',
@@ -1140,15 +1141,28 @@ it('reports a definite pre-write refusal at the finding without an automatic re-
   );
 });
 
-it.each(['UNAUTHORIZED', 'UI_CAPABILITY_EXPIRED'])(
-  'waits for an explicit refresh after a decision receives %s',
-  async (code) => {
+it.each([
+  { state: 'ready', code: 'UNAUTHORIZED' },
+  { state: 'ready', code: 'UI_CAPABILITY_EXPIRED' },
+  { state: 'partial', code: 'UNAUTHORIZED' },
+  { state: 'partial', code: 'UI_CAPABILITY_EXPIRED' },
+] as const)(
+  'waits for an explicit refresh without certifying completed text after a $state decision receives $code',
+  async ({ state, code }) => {
+    const current = panel();
+    current.state = state;
+    current.progress = { assessed: 2, prepared: 2, total: 2, unit: 'pages' };
     const callAction = vi
       .fn<ReviewBridge['callAction']>()
+      .mockResolvedValueOnce(result(current))
       .mockResolvedValueOnce({ isError: true, structuredContent: { code } })
-      .mockResolvedValueOnce(result(panel()));
-    const h = harness({ callAction });
-    h.emit(result(panel()));
+      .mockResolvedValueOnce(result(current));
+    const h = harness({ callAction }, 0, true);
+    h.emit(result(current));
+    await h.client.start();
+    expect(h.root.textContent).toContain('Available text reviewed');
+    expect(h.root.textContent).toContain('All available text inspected');
+    expect(h.button('Accept').disabled).toBe(false);
     h.button('Accept').focus();
     h.button('Accept').click();
     const row = () =>
@@ -1157,7 +1171,7 @@ it.each(['UNAUTHORIZED', 'UI_CAPABILITY_EXPIRED'])(
         .find((item) => item.className === 'rai-decision-bar')!;
     await vi.waitFor(() =>
       expect(row().textContent).toContain(
-        'Connection expired. Reconnect the RAi app in ChatGPT, then refresh this review.',
+        'Connection expired. Reconnect the RAi connection in this app, then refresh this review.',
       ),
     );
     const refresh = row()
@@ -1165,14 +1179,27 @@ it.each(['UNAUTHORIZED', 'UI_CAPABILITY_EXPIRED'])(
       .find((item) => item.tag === 'button' && item.textContent === 'Refresh')!;
     expect(h.doc.activeElement).toBe(refresh);
     expect(row().textContent).not.toContain('Try again');
-    h.emit(result(panel()));
+    expect(h.root.textContent).not.toContain('Available text reviewed');
+    expect(h.root.textContent).not.toContain('All available text inspected');
+    for (const label of [
+      'Accept',
+      'Reject',
+      'Unresolved',
+      'Download page-anchored review report (HTML)',
+    ])
+      expect(h.button(label).disabled).toBe(true);
+    h.emit(result(current));
+    expect(h.root.textContent).not.toContain('Available text reviewed');
     expect(h.button('Accept').disabled).toBe(true);
     h.button('Accept').click();
     h.button('Reject').click();
-    expect(callAction).toHaveBeenCalledTimes(1);
+    expect(callAction).toHaveBeenCalledTimes(2);
     refresh.click();
     await vi.waitFor(() => expect(h.button('Accept').disabled).toBe(false));
+    expect(h.root.textContent).toContain('Available text reviewed');
+    expect(h.root.textContent).toContain('All available text inspected');
     expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+      'refresh',
       'decision',
       'refresh',
     ]);
@@ -1523,9 +1550,7 @@ it('retains the selected original file after upload failure and retries the same
   expect(control.hidden).toBe(false);
   h.button('Retry upload').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain(
-      'All available text inspected (2 of 2 pages)',
-    ),
+    expect(h.root.textContent).toContain('2 of 2 pages inspected'),
   );
   expect(upload).toHaveBeenNthCalledWith(1, file);
   expect(upload).toHaveBeenNthCalledWith(2, file);
@@ -1609,7 +1634,7 @@ it.each([
     h.emit(result(value));
     h.button(label).click();
     await vi.waitFor(() =>
-      expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+      expect(h.root.textContent).toContain('Download requested.'),
     );
     expect(h.bridge.callAction).toHaveBeenCalledWith({
       action: 'export',
@@ -1643,7 +1668,7 @@ it.each([
       kind,
     });
     await vi.waitFor(() =>
-      expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+      expect(h.root.textContent).toContain('Download requested.'),
     );
   },
 );
@@ -1940,9 +1965,7 @@ it('offers a saved-file retry after FILE_HOST_DENIED and preserves it if the lib
   await vi.waitFor(() => expect(h.button('Retry import').disabled).toBe(false));
   h.button('Retry import').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain(
-      'All available text inspected (2 of 2 pages)',
-    ),
+    expect(h.root.textContent).toContain('2 of 2 pages inspected'),
   );
   expect(h.bridge.retryIntake).toHaveBeenCalledOnce();
 });
@@ -2017,10 +2040,10 @@ it('offers explicit direct recovery after native delivery failure and displays o
   h.button('Download page-anchored review report (HTML)').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain(
-      'ChatGPT did not deliver this download',
+      'This app did not complete this download',
     ),
   );
-  expect(h.root.textContent).toContain('Stage: ChatGPT file delivery.');
+  expect(h.root.textContent).toContain('Stage: In-app file delivery.');
   expect(h.root.textContent).toContain('Host response code: -32601.');
   expect(h.root.textContent).not.toMatch(
     /private-capability|private-download|https:\/\/rai/,
@@ -2222,7 +2245,7 @@ it('puts the claim, selected evidence and proposed edit before decisions in the 
   const assessment = h.root
     .descendants()
     .find((item) => item.className === 'rai-model-assessment')!;
-  expect(assessment.textContent).toContain('ChatGPT’s assessment');
+  expect(assessment.textContent).toContain('Assistant’s assessment');
   expect(assessment.textContent).toContain('Insufficient evidence');
   expect(
     assessment.descendants().some((item) => item.tag === 'blockquote'),
@@ -2409,7 +2432,7 @@ it('shows the native delivery wait after preparation instead of leaving an ambig
   h.emit(result(panel()));
   h.button('Download page-anchored review report (HTML)').click();
   expect(h.root.textContent).toContain(
-    'Waiting for ChatGPT’s download response…',
+    'Waiting for this app’s download response…',
   );
   expect(
     h.root
@@ -2417,9 +2440,504 @@ it('shows the native delivery wait after preparation instead of leaving an ambig
       .find((item) => item.className === 'rai-status')!
       .getAttribute('data-review-stage'),
   ).toBe('native-download');
-  expect(h.root.textContent).not.toContain('Download requested in ChatGPT.');
+  expect(h.root.textContent).not.toContain('Download requested.');
   pending.resolve({ _meta: { downloadDelivery: 'native' } });
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+    expect(h.root.textContent).toContain('Download requested.'),
   );
+});
+
+it.each(['ready', 'partial'] as const)(
+  'does not present legacy total-only counts as certified completion in state %s',
+  (state) => {
+    const h = harness();
+    const value = panel();
+    value.state = state;
+    value.progress = { assessed: 2, total: 2, unit: 'pages' };
+    h.emit(result(value));
+    expect(h.root.textContent).toContain('2 of 2 pages inspected');
+    expect(h.root.textContent).not.toContain('All available text inspected');
+    expect(h.root.textContent).not.toContain('Available text reviewed');
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
+it('ends available-text continuation while retaining unresolved evidence and decision safeguards', () => {
+  const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+    async () => undefined,
+  );
+  const h = harness({ sendMessage });
+  const value = panel();
+  value.state = 'partial';
+  value.progress = { assessed: 2, total: 5, prepared: 2, unit: 'paragraphs' };
+  value.findings[0]!.proposal!.canAccept = false;
+  value.findings[0]!.proposal!.blockedReason =
+    'Insufficient evidence for this wording.';
+  value.findings[0]!.decision = 'unresolved';
+  value.counts = { accepted: 0, rejected: 0, unresolved: 1, pending: 1 };
+  const original = structuredClone(value);
+  h.emit(result(value));
+  expect(h.root.textContent).toContain('Available text reviewed');
+  expect(h.root.textContent).toContain(
+    'All available text inspected (2 of 2 available paragraphs)',
+  );
+  expect(h.root.textContent).toContain(
+    '3 paragraphs were not available to this review',
+  );
+  expect(h.root.textContent).toContain(
+    'Citation questions may still need evidence',
+  );
+  expect(h.root.textContent).toContain('Unresolved · saved');
+  expect(
+    h.root
+      .descendants()
+      .some(
+        (item) =>
+          item.tag === 'button' && item.textContent === 'Continue review',
+      ),
+  ).toBe(false);
+  expect(
+    h.root.descendants().find((item) => item.tag === 'progress')!.max,
+  ).toBe(2);
+  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.button('Undo').disabled).toBe(false);
+  expect(sendMessage).not.toHaveBeenCalled();
+  expect(h.callAction).not.toHaveBeenCalled();
+  expect(value).toEqual(original);
+});
+
+it.each(['reviewing', 'partial'] as const)(
+  'offers same-review continuation when exact prepared text remains in state %s',
+  async (state) => {
+    const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+      async () => undefined,
+    );
+    const h = harness({ sendMessage });
+    const value = panel();
+    value.state = state;
+    value.progress = { assessed: 1, total: 5, prepared: 2, unit: 'paragraphs' };
+    h.emit(result(value));
+    expect(h.root.textContent).not.toContain('Available text reviewed');
+    h.button('Continue review').click();
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sendMessage.mock.calls[0]![0]).toContain(
+      'remaining available manuscript text',
+    );
+    expect(sendMessage.mock.calls[0]![0]).toContain(
+      'Preserve my saved decisions',
+    );
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
+it('does not send a stale continuation click after newer saved coverage is terminal', () => {
+  const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+    async () => undefined,
+  );
+  const h = harness({ sendMessage });
+  const value = panel();
+  value.state = 'reviewing';
+  value.progress = { assessed: 1, total: 2, prepared: 2, unit: 'paragraphs' };
+  h.emit(result(value));
+  const previousContinue = h.button('Continue review');
+  const terminal = structuredClone(value);
+  terminal.ref.version = 2;
+  terminal.state = 'partial';
+  terminal.progress.assessed = 2;
+  h.emit(result(terminal));
+  previousContinue.click();
+  expect(sendMessage).not.toHaveBeenCalled();
+  expect(h.root.textContent).toContain('Available text reviewed');
+});
+
+it.each(['newer version', 'different review'] as const)(
+  'binds detached continuation controls to their original reference: %s',
+  async (change) => {
+    const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+      async () => undefined,
+    );
+    const h = harness({ sendMessage });
+    const original = panel();
+    original.state = 'reviewing';
+    original.progress = {
+      assessed: 1,
+      total: 3,
+      prepared: 3,
+      unit: 'paragraphs',
+    };
+    h.emit(result(original));
+    const detached = h.button('Continue review');
+    const current = structuredClone(original);
+    if (change === 'newer version') current.ref.version = 2;
+    else current.ref.handle = 'different-review-handle';
+    h.emit(result(current));
+
+    detached.click();
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(h.button('Continue review').disabled).toBe(false);
+    h.button('Continue review').click();
+    await vi.waitFor(() =>
+      expect(h.root.textContent).toContain('Continuation requested.'),
+    );
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ['newer version', 'success'],
+  ['different review', 'success'],
+  ['newer version', 'error'],
+  ['different review', 'error'],
+] as const)(
+  'ignores old continuation feedback after %s: %s',
+  async (change, outcome) => {
+    const pending = deferred<void>();
+    const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+      () => pending.promise,
+    );
+    const h = harness({ sendMessage });
+    const original = panel();
+    original.state = 'reviewing';
+    original.progress = {
+      assessed: 1,
+      total: 3,
+      prepared: 3,
+      unit: 'paragraphs',
+    };
+    h.emit(result(original));
+    h.button('Continue review').click();
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const current = structuredClone(original);
+    if (change === 'newer version') current.ref.version = 2;
+    else current.ref.handle = 'different-review-handle';
+    h.emit(result(current));
+
+    if (outcome === 'success') pending.resolve(undefined);
+    else pending.reject({ structuredContent: { code: 'UNAUTHORIZED' } });
+    await pending.promise.catch(() => undefined);
+
+    expect(h.root.textContent).not.toContain('Continuation requested.');
+    expect(h.root.textContent).not.toContain('Requesting more text review');
+    expect(h.root.textContent).not.toContain('Reconnect the RAi connection');
+    expect(h.button('Continue review').disabled).toBe(false);
+    expect(h.button('Accept').disabled).toBe(false);
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['success', 'error'] as const)(
+  'keeps the current continuation pending when an earlier request ends: %s',
+  async (outcome) => {
+    const earlier = deferred<void>();
+    const latest = deferred<void>();
+    const sendMessage = vi
+      .fn<NonNullable<ReviewBridge['sendMessage']>>()
+      .mockReturnValueOnce(earlier.promise)
+      .mockReturnValueOnce(latest.promise);
+    const h = harness({ sendMessage });
+    const original = panel();
+    original.state = 'reviewing';
+    original.progress = {
+      assessed: 1,
+      total: 3,
+      prepared: 3,
+      unit: 'paragraphs',
+    };
+    h.emit(result(original));
+    h.button('Continue review').click();
+    const current = structuredClone(original);
+    current.ref.version = 2;
+    h.emit(result(current));
+    expect(h.button('Continue review').disabled).toBe(false);
+    h.button('Continue review').click();
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+
+    if (outcome === 'success') earlier.resolve(undefined);
+    else earlier.reject({ structuredContent: { code: 'UNAUTHORIZED' } });
+    await earlier.promise.catch(() => undefined);
+    expect(h.button('Continue review').disabled).toBe(true);
+    expect(h.root.textContent).toContain('Requesting more text review');
+    expect(h.root.textContent).not.toContain('Continuation requested.');
+    expect(h.root.textContent).not.toContain('Reconnect the RAi connection');
+
+    latest.resolve(undefined);
+    await latest.promise;
+    expect(h.button('Continue review').disabled).toBe(false);
+    expect(h.button('Accept').disabled).toBe(false);
+    expect(h.root.textContent).toContain('Continuation requested.');
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
+it('checks a saved card against the server before offering its remaining text continuation', async () => {
+  const requested = deferred<void>();
+  const fresh = deferred<ReviewToolResult>();
+  const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+    async () => undefined,
+  );
+  const h = harness(
+    {
+      sendMessage,
+      callAction: async () => {
+        requested.resolve(undefined);
+        return fresh.promise;
+      },
+    },
+    0,
+    true,
+  );
+  const snapshot = panel();
+  snapshot.state = 'reviewing';
+  snapshot.progress = {
+    assessed: 1,
+    total: 2,
+    prepared: 2,
+    unit: 'paragraphs',
+  };
+  h.emit(result(snapshot));
+  expect(h.root.textContent).toContain('Saved snapshot');
+  expect(
+    h.root
+      .descendants()
+      .some(
+        (item) =>
+          item.tag === 'button' && item.textContent === 'Continue review',
+      ),
+  ).toBe(false);
+  const starting = h.client.start();
+  await requested.promise;
+  const current = structuredClone(snapshot);
+  current.ref.version = 2;
+  fresh.resolve(result(current));
+  await starting;
+  expect(h.root.textContent).not.toContain('Saved snapshot');
+  expect(h.button('Continue review').disabled).toBe(false);
+  expect(sendMessage).not.toHaveBeenCalled();
+});
+
+it('keeps legacy scope unknown and requires an explicit reviewing state to continue', () => {
+  const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+    async () => undefined,
+  );
+  const h = harness({ sendMessage });
+  const value = panel();
+  value.state = 'partial';
+  h.emit(result(value));
+  expect(h.root.textContent).not.toContain('Available text reviewed');
+  expect(
+    h.root
+      .descendants()
+      .some(
+        (item) =>
+          item.tag === 'button' && item.textContent === 'Continue review',
+      ),
+  ).toBe(false);
+  const remaining = structuredClone(value);
+  remaining.ref.version = 2;
+  remaining.state = 'reviewing';
+  remaining.progress.assessed = 1;
+  h.emit(result(remaining));
+  expect(h.button('Continue review').disabled).toBe(false);
+  expect(h.root.textContent).not.toContain('Available text reviewed');
+});
+
+it.each(['preparing', 'needs-input', 'failed', 'stale'] as const)(
+  'does not offer text continuation as recovery for state %s',
+  (state) => {
+    const h = harness({ sendMessage: vi.fn(async () => undefined) });
+    const value = panel();
+    value.state = state;
+    value.progress = { assessed: 1, total: 2, prepared: 2, unit: 'paragraphs' };
+    h.emit(result(value));
+    expect(
+      h.root
+        .descendants()
+        .some(
+          (item) =>
+            item.tag === 'button' && item.textContent === 'Continue review',
+        ),
+    ).toBe(false);
+    expect(h.root.textContent).not.toContain('Available text reviewed');
+  },
+);
+
+it('makes a citation insertion visible without interpreting manuscript markup or changing exact text', () => {
+  const h = harness();
+  const value = panel();
+  value.manuscript.format = 'latex';
+  const proposal = value.findings[0]!.proposal!;
+  proposal.before = 'We compare <img src=x onerror=alert(1)> methods.';
+  proposal.after =
+    'We compare <img src=x onerror=alert(1)> methods\\cite{guo17a}.';
+  proposal.edits = [
+    { file: 'main.tex', before: proposal.before, after: proposal.after },
+  ];
+  const original = structuredClone(proposal);
+  h.emit(result(value));
+  const comparison = h.root
+    .descendants()
+    .find((item) => item.className === 'rai-diff')!;
+  expect(comparison.getAttribute('role')).toBe('group');
+  expect(comparison.textContent).toContain(
+    'Added text is underlined. No text was removed.',
+  );
+  expect(
+    comparison
+      .descendants()
+      .filter((item) => item.tag === 'ins')
+      .map((item) => item.textContent),
+  ).toEqual(['\\cite{guo17a}']);
+  expect(
+    comparison.descendants().filter((item) => item.tag === 'del'),
+  ).toHaveLength(0);
+  expect(
+    comparison
+      .descendants()
+      .filter((item) => item.className === 'rai-diff-text')
+      .map((item) => item.textContent),
+  ).toEqual([proposal.before, proposal.after]);
+  expect(
+    h.root
+      .descendants()
+      .some((item) => item.tag === 'img' || item.tag === 'script'),
+  ).toBe(false);
+  expect(proposal).toEqual(original);
+});
+
+it('identifies both removed and added wording without relying on color', () => {
+  const h = harness();
+  const value = panel();
+  value.findings[0]!.proposal!.before = 'The method always works.';
+  value.findings[0]!.proposal!.after = 'The method sometimes works.';
+  h.emit(result(value));
+  const comparison = h.root
+    .descendants()
+    .find((item) => item.className === 'rai-diff')!;
+  expect(comparison.textContent).toContain(
+    'Added text is underlined. Removed text is struck through.',
+  );
+  expect(
+    comparison.descendants().find((item) => item.tag === 'del')!.textContent,
+  ).toBe('always');
+  expect(
+    comparison.descendants().find((item) => item.tag === 'ins')!.textContent,
+  ).toBe('sometimes');
+});
+
+it('keeps reconnect recovery host-neutral while retaining disabled decision controls', () => {
+  const h = harness();
+  h.emit(result(panel()));
+  h.emit({ isError: true, structuredContent: { code: 'UNAUTHORIZED' } });
+  expect(h.root.textContent).toContain(
+    'Reconnect the RAi connection in this app',
+  );
+  const recovery = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'alert')!;
+  expect(recovery.textContent).toContain(
+    'Reconnect the RAi connection in this app',
+  );
+  expect(recovery.textContent).not.toContain('ChatGPT');
+  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.callAction).not.toHaveBeenCalled();
+});
+
+it.each(['Accept', 'Reject', 'Unresolved', 'Undo'] as const)(
+  'binds a rendered %s control to its original preview version',
+  async (action) => {
+    const h = harness();
+    const first = panel();
+    if (action === 'Undo') {
+      first.findings[0]!.decision = 'accepted';
+      first.counts = { accepted: 1, rejected: 0, unresolved: 0, pending: 1 };
+    }
+    h.emit(result(first));
+    const old = h.button(action);
+    expect(old.disabled).toBe(false);
+    const newer = structuredClone(first);
+    newer.ref.version = 2;
+    newer.findings[0]!.proposal!.after =
+      'A different, newly proposed correction.';
+    h.emit(result(newer));
+    old.click();
+    await Promise.resolve();
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+it('offers a second download click and invokes delivery synchronously', async () => {
+  let gesture = false;
+  const deliver = vi.fn(() => {
+    expect(gesture).toBe(true);
+    return Promise.resolve('direct' as const);
+  });
+  const h = harness({ deliverPreparedDownload: deliver });
+  const value = panel();
+  h.emit(result(value));
+  const descriptor = {
+    handle: value.ref.handle,
+    version: 1,
+    kind: 'review-report',
+    filename: 'rai-review.html',
+    expiresAt: new Date(Date.now() + 90000).toISOString(),
+  };
+  h.callAction.mockResolvedValueOnce({
+    _meta: {
+      ...result(value)._meta,
+      downloadDelivery: 'prepared',
+      preparedDownload: descriptor,
+    },
+  });
+  h.button('Download page-anchored review report (HTML)').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Your file is ready.'),
+  );
+  expect(deliver).not.toHaveBeenCalled();
+  gesture = true;
+  h.button('Download prepared file').click();
+  gesture = false;
+  expect(deliver).toHaveBeenCalledExactlyOnceWith({
+    handle: value.ref.handle,
+    expectedVersion: 1,
+    kind: 'review-report',
+  });
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'Download requested. Check your browser',
+    ),
+  );
+});
+it('discards a prepared-file button when its preview changes', async () => {
+  const deliver = vi.fn(async () => 'direct' as const);
+  const discard = vi.fn();
+  const h = harness({
+    deliverPreparedDownload: deliver,
+    discardPreparedDownload: discard,
+  });
+  const value = panel();
+  h.emit(result(value));
+  h.callAction.mockResolvedValueOnce({
+    _meta: {
+      ...result(value)._meta,
+      downloadDelivery: 'prepared',
+      preparedDownload: {
+        handle: value.ref.handle,
+        version: 1,
+        kind: 'review-report',
+        filename: 'rai-review.html',
+        expiresAt: new Date(Date.now() + 90000).toISOString(),
+      },
+    },
+  });
+  h.button('Download page-anchored review report (HTML)').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Your file is ready.'),
+  );
+  const old = h.button('Download prepared file');
+  const next = structuredClone(value);
+  next.ref.version = 2;
+  h.emit(result(next));
+  old.click();
+  expect(deliver).not.toHaveBeenCalled();
+  expect(discard).toHaveBeenCalled();
 });

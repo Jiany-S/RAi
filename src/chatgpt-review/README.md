@@ -17,6 +17,12 @@ plan/act/observe/check loop, selective structured state and bounded stopping rul
 - Optional `provenance` returns a repository and actual fetched commit for this owned snapshot.
   Missing provenance does not acquire a GitHub attestation.
 
+Public title discovery checks Crossref and arXiv independently, rechecks at most three candidates
+from each, then interleaves at most three returned abstracts. An arXiv candidate is rechecked by
+its observed source-URL revision even when it has a DOI; a changed, missing or different requested
+revision is refused. Provider pacing, per-search dispatch ceilings and caller cancellation remain
+authoritative. This retrieves abstracts only and does not add general arXiv PDF access.
+
 Model operations are `open`, `work`, `record`, `source`, `propose` and `panel`. `decide` and
 `export` require the integration's separate authenticated app capability. Service possession
 alone is a trusted-host capability, not authentication or proof that a physical human clicked.
@@ -77,9 +83,25 @@ an exhausted evidence budget leaves ordinary text traversal available. After an 
 limit or explicit stop, the same durable handle resumes the next unassessed batch without reimport.
 An exact zero-remaining prepared checkpoint ends the available text sweep; `batch:null` confirms
 it. A completed operation may request one panel render, while completed renders/reads are terminal
-with finish guidance. Partial renders still point to work and unknown legacy counts prove no completion.
+with finish guidance. Renders with remaining prepared text still point to work; unknown legacy
+counts prove no completion.
 These deterministic checkpoints and controller instructions cannot force ChatGPT to continue a
 turn; actual-host completion and interruption behavior require separate native acceptance.
+
+The review window labels exact assessed/prepared equality as **Available text reviewed**, while
+retaining unresolved evidence questions, researcher decisions and scope limits. Its progress bar
+uses the exact available count and discloses known unprepared units separately. A partial status
+alone does not offer Continue: exact remaining prepared text or a legacy explicit reviewing state
+is required. Each Continue control captures the displayed handle and version, then rechecks both
+and current coverage before sending a chat request. A new reference releases that pending UI
+operation; an older request's late success/error cannot replace the new review's feedback or clear
+a newer pending request. Missing legacy prepared counts do not establish completion.
+
+Original/Suggested comparisons keep exact text in escaped DOM nodes and mark one bounded changed
+range with semantic additions/removals, underline/strikethrough and a visible text legend. The
+proposal, source edits and no-op acceptance guard remain unchanged. Visible recovery and assistant
+labels are host-neutral; stored protocol markers and source identity/access semantics are not
+rewritten. Styling retains the existing host light/dark tokens and introduces no dependency.
 
 Tool descriptions disclose each operation's reads, writes and outputs. Traversal navigation is
 information about saved state, not permission to act: normal host tool authorization, user scope,

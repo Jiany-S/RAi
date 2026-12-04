@@ -283,11 +283,18 @@ it('keeps caller budgets at dispatch after shared provider pacing and externally
   }, 20);
   try {
     const port = createPublicChatEvidence({
-      maxRequests: 2,
+      maxRequests: 3,
       fetch: async (input) => {
         const request = new URL(String(input));
         if (request.hostname !== 'api.crossref.org') {
-          observed.push({ caller: 'unexpected', host: request.hostname });
+          observed.push({
+            caller: request.searchParams
+              .get('search_query')!
+              .includes('caller A')
+              ? 'A'
+              : 'B',
+            host: request.hostname,
+          });
           return new Response(
             '<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"><opensearch:totalResults>0</opensearch:totalResults></feed>',
           );
@@ -327,11 +334,16 @@ it('keeps caller budgets at dispatch after shared provider pacing and externally
       port.search('CONTROL caller B', AbortSignal.timeout(12000)),
     ]);
     expect(found.map((records) => records.length)).toEqual([1, 1]);
-    expect(observed.filter((item) => item.caller === 'A')).toHaveLength(2);
-    expect(observed.filter((item) => item.caller === 'B')).toHaveLength(2);
-    expect(observed.every((item) => item.host === 'api.crossref.org')).toBe(
-      true,
-    );
+    for (const caller of ['A', 'B']) {
+      const dispatches = observed.filter((item) => item.caller === caller);
+      expect(dispatches).toHaveLength(3);
+      expect(
+        dispatches.filter((item) => item.host === 'api.crossref.org'),
+      ).toHaveLength(2);
+      expect(
+        dispatches.filter((item) => item.host === 'export.arxiv.org'),
+      ).toHaveLength(1);
+    }
   } finally {
     clearInterval(drain);
   }

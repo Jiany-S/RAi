@@ -59,8 +59,9 @@ receipt; owned review acceptance/export retains linked original Bib and asset by
 engineering evidence, distinct from deployment, native retry, permanent panel display or human acceptance.
 
 Native regional-file boundary checks cover the default-denied and explicitly enabled observed
-Azure family, exact account/suffix/length limits, hostile raw URLs, private/mixed DNS, redirects,
-bytes and cancellation. Separate GitHub/PMLR fetchers retain exact-host policy. These are controlled
+Azure family and exact observed Codex ZIP/PDF hosts, exact account/suffix/length limits, hostile raw
+URLs, private/mixed DNS, redirects, bytes and cancellation. Controlled SDK PDF handoff checks retain
+original bytes and prepared PDF text units. Separate GitHub/PMLR fetchers retain exact-host policy. These are controlled
 engineering checks; matching a storage-account prefix proves neither OpenAI ownership nor source
 authenticity, and does not establish successful native transfer or researcher acceptance.
 
@@ -333,3 +334,16 @@ The ordinary-source preparation follow-up covers a bounded reachable manuscript 
 fragments, strict include ambiguity, exact BOM/CRLF preservation, unchanged private input hashes,
 and legacy representation recovery. Engineering tests and compilation of actual fixture overlays
 remain separate from human semantic acceptance or measured citation quality.
+
+The bounded review-clarity follow-up separates completed available text from unresolved evidence
+and researcher decisions, prevents no-op continuation, and emphasizes exact added/removed text
+without interpreting manuscript markup. Focused component controls cover these states, legacy
+unknown coverage, literal unsafe-looking input and unchanged no-op/decision behavior. Their run
+status belongs in the pinned validation receipt; their presence alone is not a pass or native,
+human, accessibility or scientific-quality acceptance claim.
+
+The continuation reference follow-up preserves the first detached-control failure and adds
+same-handle/new-version and different-handle controls plus late success/auth-error and overlapping
+request cases. A request and its feedback stay bound to the displayed handle/version and the
+specific pending UI attempt. These are controlled engineering checks, not a native host or human
+acceptance result; exact results and the retained red baseline belong to the pinned receipt.
