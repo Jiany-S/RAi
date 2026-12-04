@@ -1376,36 +1376,37 @@ export class ReviewPanelClient {
     const status = this.make('section', undefined, 'rai-progress');
     status.setAttribute('aria-label', 'Review status');
 
-    const decisions = this.make('div');
-    decisions.append(
-      this.make('h2', summary.decisions.headline),
-      this.make('p', summary.decisions.counts),
-    );
-
     const inspection = this.make('div');
     const bar = this.make('progress');
     bar.max = Math.max(1, panel.progress.total);
     bar.value = Math.min(panel.progress.assessed, panel.progress.total);
     bar.setAttribute('aria-label', summary.text.progressLabel);
-    inspection.append(
-      this.make('h3', 'Text inspected'),
-      this.make('p', summary.text.headline),
-      bar,
-    );
+    inspection.append(this.make('p', summary.text.headline), bar);
     if (summary.text.scope)
       inspection.append(this.make('p', summary.text.scope));
 
-    const outputs = this.make('div');
+    const outputs = this.disclosure(
+      'review-outputs-and-counts',
+      'Outputs and counts',
+    );
+    outputs.className = 'rai-review-outputs';
     const list = this.make('ul');
     for (const line of summary.outputs.lines)
       list.append(this.make('li', line));
-    outputs.append(this.make('h3', summary.outputs.heading), list);
-
-    status.append(
-      decisions,
-      inspection,
-      outputs,
+    outputs.append(
+      this.make('p', summary.decisions.counts),
+      this.make('h3', summary.outputs.heading),
+      list,
+    );
+    const footer = this.make('div', undefined, 'rai-progress-footer');
+    footer.append(
       this.make('p', summary.saveSource, 'rai-review-save'),
+      outputs,
+    );
+    status.append(
+      this.make('h2', summary.decisions.headline),
+      inspection,
+      footer,
     );
     return status;
   }
@@ -1876,11 +1877,8 @@ export class ReviewPanelClient {
           'rai-muted',
         ),
       );
-    grid.append(
-      manuscript,
-      this.findingDecisions(finding, panel, limits),
-      evidence,
-    );
+    evidence.append(...limits);
+    grid.append(manuscript, evidence);
     article.append(grid);
 
     const correction = this.make(
@@ -1917,6 +1915,7 @@ export class ReviewPanelClient {
           'rai-muted',
         ),
       );
+    correction.append(this.findingDecisions(finding, panel));
     article.append(correction);
     if (details.length) {
       const supportingDetails = this.make(
@@ -2032,7 +2031,6 @@ export class ReviewPanelClient {
   private findingDecisions(
     finding: ReviewFinding,
     panel: ReviewPanel,
-    evidenceLimits: HTMLElement[],
   ): HTMLElement {
     const proposal = finding.proposal;
     const decisions = this.make('section', undefined, 'rai-decision-bar');
@@ -2085,7 +2083,6 @@ export class ReviewPanelClient {
       undo.disabled = !!this.busy || !this.canDecide();
       actions.append(undo);
     }
-    decisions.append(...evidenceLimits);
     if (!proposal?.canAccept)
       decisions.append(
         this.make(

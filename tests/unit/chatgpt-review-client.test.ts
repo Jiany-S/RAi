@@ -487,6 +487,22 @@ it('renders decision and scope status and announces a saved decision once withou
   expect(status.textContent).toContain('Scope: Available text only.');
   const bar = status.descendants().find((item) => item.tag === 'progress')!;
   expect(bar.getAttribute('aria-label')).toBe('Text inspected: 2 of 2 pages');
+  const outputs = () =>
+    h.root
+      .descendants()
+      .find(
+        (item) =>
+          item.tag === 'details' &&
+          item.children[0]?.textContent === 'Outputs and counts',
+      )!;
+  expect(outputs().open).toBe(false);
+  expect(outputs().textContent).toContain(
+    '0 accepted · 0 rejected · 0 marked unresolved',
+  );
+  expect(outputs().textContent).toContain(
+    'Ready: page-anchored review report (HTML)',
+  );
+  outputs().open = true;
 
   const liveRegions = h.root
     .descendants()
@@ -513,6 +529,7 @@ it('renders decision and scope status and announces a saved decision once withou
   );
   expect(live.textWrites).toBe(before + 1);
   expect(h.doc.activeElement).toBe(h.button('All 2'));
+  expect(outputs().open).toBe(true);
 
   h.emit(result(saved));
   expect(
@@ -1338,7 +1355,7 @@ it('does not promote a missing or ambiguous quote from source qualifications', (
   );
 });
 
-it('leads with the title and state, explanation, exact claim, selected quote and edit before expanded material', () => {
+it('puts the claim, selected evidence and proposed edit before decisions in the shared narrow and wide DOM order', () => {
   const value = panel();
   const finding = value.findings[0]!,
     source = finding.evidence[0]!;
@@ -1408,6 +1425,9 @@ it('leads with the title and state, explanation, exact claim, selected quote and
         node.tag === 'blockquote' && node.textContent === 'a single setting',
     ),
     readingPath.findIndex(
+      (node) => node.className === 'rai-source-qualifications',
+    ),
+    readingPath.findIndex(
       (node) => node.tag === 'h3' && node.textContent === 'Proposed edit',
     ),
     readingPath.findIndex(
@@ -1420,6 +1440,8 @@ it('leads with the title and state, explanation, exact claim, selected quote and
         node.className === 'rai-diff-text' &&
         node.textContent === finding.proposal!.after,
     ),
+    readingPath.findIndex((node) => node.className === 'rai-decision-bar'),
+    readingPath.findIndex((node) => node === h.button('Accept')),
     readingPath.findIndex((node) => node.tag === 'details'),
   ];
   expect(order[0]).toBeGreaterThan(0);
@@ -1430,7 +1452,9 @@ it('leads with the title and state, explanation, exact claim, selected quote and
       node.tag === 'details' &&
       node.children[0]?.textContent === 'View complete inspected passage',
   )!;
-  expect(readingPath.indexOf(fullPassage)).toBeGreaterThan(order[7]!);
+  expect(readingPath.indexOf(fullPassage)).toBeGreaterThan(
+    readingPath.indexOf(h.button('Accept')),
+  );
   expect(
     fullPassage
       .descendants()
