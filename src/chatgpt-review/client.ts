@@ -15,8 +15,10 @@ import {
 import {
   explanationSummary,
   findingLabel,
+  preparedCoverage,
   publicSourceUrl,
   sourceNotes,
+  textChange,
 } from './presentation.js';
 
 export interface ReviewToolResult {
@@ -110,7 +112,8 @@ const decisionLabels: Record<ReviewDecision, string> = {
   unresolved: 'Unresolved',
 };
 const errorCopy: Record<string, string> = {
-  UNAUTHORIZED: 'Reconnect RAi in ChatGPT, then refresh this review.',
+  UNAUTHORIZED:
+    'Reconnect the RAi connection in this app, then refresh this review.',
   FORBIDDEN: 'This review is not available through the current RAi connection.',
   UI_CAPABILITY_REQUIRED:
     'Open the latest review card in this chat to save decisions.',
@@ -127,9 +130,9 @@ const errorCopy: Record<string, string> = {
   REVIEW_VERSION_CONFLICT:
     'The review changed while you were deciding. Check the current suggestion and try again.',
   REVIEW_NOT_FOUND:
-    'This review is no longer available. Ask ChatGPT to reopen or start the review.',
+    'This review is no longer available. Ask the assistant to reopen or start the review.',
   OWNED_REVIEW_NOT_FOUND:
-    'This review is no longer available. Ask ChatGPT to reopen or start the review.',
+    'This review is no longer available. Ask the assistant to reopen or start the review.',
   OWNED_REVIEW_BUSY:
     'The review is updating. Your decision was not saved; try again shortly.',
   REVIEW_BUSY:
@@ -156,9 +159,9 @@ const errorCopy: Record<string, string> = {
   DOWNLOAD_RECEIPT_INVALID:
     'The download link could not be validated. Refresh the review and try again.',
   DOWNLOAD_NATIVE_FAILED:
-    'ChatGPT did not complete this download. Try again, or choose a direct download.',
+    'This app did not complete this download. Try again, or choose a direct download.',
   DOWNLOAD_NATIVE_REJECTED:
-    'ChatGPT did not complete this download. Try again, or choose a direct download.',
+    'This app did not complete this download. Try again, or choose a direct download.',
   DOWNLOAD_DIRECT_FAILED:
     'The direct download could not be opened. Refresh the review and try again.',
   DOWNLOAD_DIRECT_REJECTED:
@@ -166,9 +169,9 @@ const errorCopy: Record<string, string> = {
   DOWNLOAD_METHOD_UNAVAILABLE:
     'File delivery is unavailable in this view. Reopen the review and try again.',
   UI_TOOL_CALL_FAILED:
-    'ChatGPT could not complete the review request. Try again or reopen the review.',
+    'The review request could not finish. Try again or reopen the review.',
   FILE_DOWNLOAD_URL_MISSING:
-    'ChatGPT did not provide a download link for the selected file. Retry the import or choose the file again.',
+    'This app did not provide a download link for the selected file. Retry the import or choose the file again.',
   FILE_DOWNLOAD_URL_INVALID:
     'The selected file has no usable secure download link. Retry the import or choose the file again.',
   FILE_ID_MISSING:
@@ -330,7 +333,7 @@ export class ReviewPanelClient {
           diagnostic.outcome === 'pending'
         ) {
           if (diagnostic.stage === 'native-download')
-            this.message = 'Waiting for ChatGPT’s download response…';
+            this.message = 'Waiting for this app’s download response…';
           if (diagnostic.stage === 'direct-download')
             this.message = 'Waiting for the direct download to open…';
           this.render();
@@ -356,7 +359,7 @@ export class ReviewPanelClient {
     } catch (error) {
       this.fail(
         error,
-        'RAi could not connect. Try reopening the review in ChatGPT.',
+        'RAi could not connect. Try reopening the review in this chat.',
       );
     }
   }
@@ -681,7 +684,7 @@ export class ReviewPanelClient {
       this.message =
         result._meta?.downloadDelivery === 'direct'
           ? 'Direct download requested.'
-          : 'Download requested in ChatGPT.';
+          : 'Download requested.';
     } catch (error) {
       if (this.panel?.ref.handle === handle) {
         this.failedDownload = { handle, kind };
@@ -718,7 +721,7 @@ export class ReviewPanelClient {
         if (this.verifyOnConnect) this.freshness = 'failed';
         this.fail(
           error,
-          'The current review could not reopen. Try reconnecting RAi in ChatGPT.',
+          'The current review could not reopen. Try reconnecting the RAi connection in this app.',
         );
       }
     } finally {
@@ -779,10 +782,10 @@ export class ReviewPanelClient {
           return;
         }
         this.message = handoff
-          ? 'Asked ChatGPT to open the selected repository through connected GitHub. The manuscript has not been imported yet.'
+          ? 'Asked the assistant to open the selected repository through connected GitHub. The manuscript has not been imported yet.'
           : this.panel
             ? 'Manuscript added. The review will appear here.'
-            : 'Manuscript added. ChatGPT can now prepare the review.';
+            : 'Manuscript added. The assistant can now prepare the review.';
         this.selectedFiles = [];
         if (this.fileInput) this.fileInput.value = '';
       } else {
@@ -865,25 +868,43 @@ export class ReviewPanelClient {
           `Use RAi to review the manuscript in this GitHub repository: ${url.href}`,
         );
         return undefined;
-      }, 'Asking ChatGPT to open the repository…');
+      }, 'Asking the assistant to open the repository…');
+  }
+
+  private canContinueReview(panel: ReviewPanel): boolean {
+    if (this.disposed || (this.verifyOnConnect && this.freshness !== 'current'))
+      return false;
+    if (!['reviewing', 'partial'].includes(panel.state)) return false;
+    const coverage = preparedCoverage(panel.progress);
+    // A legacy reviewing state is an explicit server indication of remaining work.
+    // A partial state alone only describes scope/evidence limits, not more text.
+    return coverage.remaining === null
+      ? panel.state === 'reviewing'
+      : coverage.remaining > 0;
   }
 
   private async continueReview(): Promise<void> {
-    if (!this.bridge.sendMessage || !this.panel || this.busy) return;
+    if (
+      !this.bridge.sendMessage ||
+      !this.panel ||
+      this.busy ||
+      this.blocked ||
+      !this.canContinueReview(this.panel)
+    )
+      return;
     this.busy = 'continue';
     this.error = '';
-    this.message = 'Asking ChatGPT to continue the review…';
+    this.message = 'Requesting more text review…';
     this.render();
     try {
       await this.bridge.sendMessage(
         'Continue the citation review shown in the RAi panel. Inspect the remaining available manuscript text, record the findings and evidence, and show the updated review panel. Preserve my saved decisions.',
       );
-      this.message =
-        'ChatGPT can continue the review. Your saved decisions are kept.';
+      this.message = 'Continuation requested. Your saved decisions are kept.';
     } catch (error) {
       this.fail(
         error,
-        'The request could not be sent. Ask ChatGPT to continue this review.',
+        'The request could not be sent. Ask the assistant to continue this review.',
       );
     } finally {
       this.busy = null;
@@ -931,7 +952,7 @@ export class ReviewPanelClient {
       progress.append(
         this.make(
           'p',
-          `Stage: ${this.diagnostic.stage === 'native-download' ? 'ChatGPT file delivery' : this.diagnostic.stage === 'direct-download' ? 'Direct link delivery' : 'Preparing the download'}. Awaiting a response.`,
+          `Stage: ${this.diagnostic.stage === 'native-download' ? 'In-app file delivery' : this.diagnostic.stage === 'direct-download' ? 'Direct link delivery' : 'Preparing the download'}. Awaiting a response.`,
         ),
       );
       nodes.push(progress);
@@ -1056,12 +1077,12 @@ export class ReviewPanelClient {
       details.setAttribute('data-review-outcome', diagnostic.outcome);
       const stages: Record<ReviewDiagnostic['stage'], string> = {
         authority: 'Review access check',
-        'host-tool': 'ChatGPT tool request',
+        'host-tool': 'Review tool request',
         server: 'RAi server response',
         'panel-response': 'Review response validation',
-        'file-helper': 'ChatGPT file selection',
+        'file-helper': 'File selection',
         'download-receipt': 'Download link validation',
-        'native-download': 'ChatGPT file delivery',
+        'native-download': 'In-app file delivery',
         'direct-download': 'Direct link delivery',
       };
       details.append(this.make('p', `Stage: ${stages[diagnostic.stage]}.`));
@@ -1257,6 +1278,7 @@ export class ReviewPanelClient {
 
   private review(panel: ReviewPanel): HTMLElement[] {
     const result: HTMLElement[] = [];
+    const coverage = preparedCoverage(panel.progress);
     if (this.verifyOnConnect && this.freshness !== 'current')
       result.push(
         this.banner(
@@ -1286,7 +1308,7 @@ export class ReviewPanelClient {
         this.banner(
           'One more step is needed',
           panel.limitations[0] ??
-            'Ask ChatGPT to continue preparing this manuscript.',
+            'Ask the assistant to continue preparing this manuscript.',
         ),
       );
     } else if (panel.state === 'failed') {
@@ -1295,6 +1317,17 @@ export class ReviewPanelClient {
           'The manuscript could not be prepared',
           'Your file has not been changed. Check the details below or try adding the manuscript again.',
           true,
+        ),
+      );
+    } else if (
+      coverage.checked &&
+      (!this.verifyOnConnect || this.freshness === 'current') &&
+      (panel.state === 'ready' || panel.state === 'partial')
+    ) {
+      result.push(
+        this.banner(
+          'Available text reviewed',
+          'All text available to this review has been checked. Citation questions may still need evidence, and your decisions are separate from this text review.',
         ),
       );
     } else if (panel.state === 'partial') {
@@ -1307,7 +1340,12 @@ export class ReviewPanelClient {
     }
     const progress = this.make('section', undefined, 'rai-progress');
     const progressLabel = this.make('div', undefined, 'rai-progress-label');
-    const progressText = `${panel.progress.assessed} of ${panel.progress.total} ${panel.progress.unit} reviewed`;
+    const availableTotal = coverage.prepared ?? panel.progress.total;
+    const unit =
+      availableTotal === 1
+        ? panel.progress.unit.replace(/s$/u, '')
+        : panel.progress.unit;
+    const progressText = `${panel.progress.assessed} of ${availableTotal} ${coverage.prepared === null ? '' : 'available '}${unit} reviewed`;
     progressLabel.append(
       this.make('span', progressText),
       this.make(
@@ -1322,10 +1360,23 @@ export class ReviewPanelClient {
       ),
     );
     const bar = this.make('progress');
-    bar.max = Math.max(1, panel.progress.total);
+    bar.max = Math.max(1, coverage.prepared ?? panel.progress.total);
     bar.value = Math.min(panel.progress.assessed, bar.max);
     bar.setAttribute('aria-label', progressText);
     progress.append(progressLabel, bar);
+    if (coverage.unavailable) {
+      const unavailableUnit =
+        coverage.unavailable === 1
+          ? panel.progress.unit.replace(/s$/u, '')
+          : panel.progress.unit;
+      progress.append(
+        this.make(
+          'p',
+          `${coverage.unavailable} ${unavailableUnit} ${coverage.unavailable === 1 ? 'was' : 'were'} not available to this review. See the scope limits below.`,
+          'rai-muted',
+        ),
+      );
+    }
     result.push(progress);
     if (panel.saved.state === 'failed')
       result.push(
@@ -1385,7 +1436,7 @@ export class ReviewPanelClient {
           this.filter !== 'all'
             ? 'Choose another filter to see the other findings.'
             : panel.state === 'reviewing' || panel.state === 'preparing'
-              ? 'Findings will appear here while ChatGPT reviews the available text.'
+              ? 'Findings will appear here while the assistant reviews the available text.'
               : 'No citation concerns were recorded in the text reviewed. The progress above shows the scope inspected.',
         ),
       );
@@ -1451,7 +1502,7 @@ export class ReviewPanelClient {
     if (panel.nextCursor) {
       const note = this.make(
         'p',
-        'More findings are available. Ask ChatGPT to show the next findings.',
+        'More findings are available. Ask the assistant to show the next findings.',
         'rai-muted',
       );
       result.push(note);
@@ -1624,7 +1675,7 @@ export class ReviewPanelClient {
     const reasoning = this.make('section', undefined, 'rai-reasoning');
     reasoning.append(this.make('h3', 'Why this needs attention'));
     reasoning.append(
-      this.make('p', 'ChatGPT’s explanation', 'rai-reasoning-origin'),
+      this.make('p', 'Assistant’s explanation', 'rai-reasoning-origin'),
     );
     const explanation = explanationSummary(finding.reason);
     reasoning.append(
@@ -1662,7 +1713,7 @@ export class ReviewPanelClient {
         source.identityOrigin === 'supplied'
           ? 'Identity supplied with the paper'
           : source.identityOrigin === 'host-supplied'
-            ? 'Source supplied by ChatGPT'
+            ? 'Source identity supplied in this review'
             : 'Retrieved source identity';
       const access = {
         'fulltext-window': 'Inspected full-text passage',
@@ -1701,7 +1752,7 @@ export class ReviewPanelClient {
           undefined,
           'rai-model-assessment',
         );
-        assessment.append(this.make('h4', 'ChatGPT’s assessment'));
+        assessment.append(this.make('h4', 'Assistant’s assessment'));
         for (const note of notes.assessments)
           assessment.append(
             this.make('p', note.verdict, 'rai-assessment-verdict'),
@@ -1891,12 +1942,41 @@ export class ReviewPanelClient {
 
   private diff(before: string, after: string): HTMLElement {
     const diff = this.make('div', undefined, 'rai-diff');
+    diff.setAttribute('role', 'group');
+    diff.setAttribute('aria-label', 'Original and suggested text changes');
+    const change = textChange(before, after);
+    if (change) {
+      const description =
+        change.added && change.removed
+          ? 'Added text is underlined. Removed text is struck through.'
+          : change.added
+            ? 'Added text is underlined. No text was removed.'
+            : 'Removed text is struck through. No text was added.';
+      diff.append(this.make('p', description, 'rai-diff-legend'));
+    }
     for (const [label, text] of [
       ['Original', before],
       ['Suggested', after],
-    ]) {
-      const part = this.make('div', undefined, 'rai-diff-part');
-      const passage = this.make('p', text, 'rai-diff-text');
+    ] as const) {
+      const part = this.make(
+        'div',
+        undefined,
+        label === 'Original'
+          ? 'rai-diff-part rai-diff-original'
+          : 'rai-diff-part',
+      );
+      const passage = this.make('p', undefined, 'rai-diff-text');
+      if (change) {
+        if (change.prefix) passage.append(this.make('span', change.prefix));
+        const changed = label === 'Original' ? change.removed : change.added;
+        if (changed)
+          passage.append(
+            label === 'Original'
+              ? this.make('del', changed, 'rai-diff-removed')
+              : this.make('ins', changed, 'rai-diff-added'),
+          );
+        if (change.suffix) passage.append(this.make('span', change.suffix));
+      } else passage.textContent = text;
       part.append(this.make('span', label, 'rai-diff-label'), passage);
       diff.append(part);
     }
@@ -1933,10 +2013,7 @@ export class ReviewPanelClient {
       if (!item.available && item.reason)
         footer.append(this.make('p', item.reason, 'rai-muted'));
     }
-    if (
-      this.bridge.sendMessage &&
-      ['reviewing', 'partial', 'needs-input'].includes(panel.state)
-    ) {
+    if (this.bridge.sendMessage && this.canContinueReview(panel)) {
       const more = this.button('Continue review', 'continue', () =>
         this.continueReview(),
       );

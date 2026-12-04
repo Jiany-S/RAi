@@ -1,3 +1,5 @@
+import type { ReviewPanel } from './contracts.js';
+
 /** Presentation only. These labels never alter a finding or its acceptance rules. */
 const findingLabels: Readonly<Record<string, string>> = {
   'uncited-claim': 'A citation may be needed',
@@ -29,6 +31,67 @@ export function explanationSummary(reason: string): {
   return {
     summary: reason.slice(0, boundary > 180 ? boundary : 300) + '…',
     expanded: true,
+  };
+}
+
+/** Exact saved coverage describes available text, never literature or evidence completeness. */
+export function preparedCoverage(progress: ReviewPanel['progress']): {
+  prepared: number | null;
+  remaining: number | null;
+  unavailable: number | null;
+  checked: boolean;
+} {
+  const candidate = progress.prepared;
+  const prepared =
+    candidate !== undefined &&
+    Number.isSafeInteger(candidate) &&
+    candidate >= progress.assessed &&
+    candidate <= progress.total
+      ? candidate
+      : null;
+  return {
+    prepared,
+    remaining: prepared === null ? null : prepared - progress.assessed,
+    unavailable: prepared === null ? null : progress.total - prepared,
+    checked:
+      prepared !== null && prepared > 0 && prepared === progress.assessed,
+  };
+}
+
+/** One bounded changed range; concatenating each side still reproduces its exact text. */
+export function textChange(
+  before: string,
+  after: string,
+):
+  | { prefix: string; removed: string; added: string; suffix: string }
+  | undefined {
+  if (before === after) return undefined;
+  const tokens = (text: string) =>
+    text.match(/\s+|[\p{L}\p{M}\p{N}_]+|[^\s\p{L}\p{M}\p{N}_]/gu) ?? [];
+  const left = tokens(before),
+    right = tokens(after);
+  let start = 0;
+  while (
+    start < left.length &&
+    start < right.length &&
+    left[start] === right[start]
+  )
+    start++;
+  let endLeft = left.length,
+    endRight = right.length;
+  while (
+    endLeft > start &&
+    endRight > start &&
+    left[endLeft - 1] === right[endRight - 1]
+  ) {
+    endLeft--;
+    endRight--;
+  }
+  return {
+    prefix: left.slice(0, start).join(''),
+    removed: left.slice(start, endLeft).join(''),
+    added: right.slice(start, endRight).join(''),
+    suffix: left.slice(endLeft).join(''),
   };
 }
 

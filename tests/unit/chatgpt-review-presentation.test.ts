@@ -2,8 +2,10 @@ import { expect, it } from 'vitest';
 import {
   explanationSummary,
   findingLabel,
+  preparedCoverage,
   publicSourceUrl,
   sourceNotes,
+  textChange,
 } from '../../src/chatgpt-review/presentation.js';
 
 it('uses researcher language for every current issue kind without exposing unknown protocol slugs', () => {
@@ -90,4 +92,77 @@ it('separates model judgments and technical replay details without dropping mean
   expect(notes.technical.join(' ')).toContain(checksum);
   expect(notes.technical).not.toContain(raw[6]);
   expect(raw).toEqual(original);
+});
+
+it('distinguishes checked available text from unavailable scope without inferring legacy completion', () => {
+  const progress = {
+    assessed: 2,
+    total: 5,
+    prepared: 2,
+    unit: 'paragraphs' as const,
+  };
+  expect(preparedCoverage(progress)).toEqual({
+    prepared: 2,
+    remaining: 0,
+    unavailable: 3,
+    checked: true,
+  });
+  expect(progress).toEqual({
+    assessed: 2,
+    total: 5,
+    prepared: 2,
+    unit: 'paragraphs',
+  });
+  expect(
+    preparedCoverage({ assessed: 2, total: 5, unit: 'paragraphs' }),
+  ).toEqual({
+    prepared: null,
+    remaining: null,
+    unavailable: null,
+    checked: false,
+  });
+  expect(preparedCoverage({ ...progress, assessed: 1 }).remaining).toBe(1);
+  expect(preparedCoverage({ ...progress, prepared: 1 }).checked).toBe(false);
+  expect(preparedCoverage({ ...progress, prepared: 6 }).checked).toBe(false);
+  expect(
+    preparedCoverage({ assessed: 0, total: 0, prepared: 0, unit: 'text units' })
+      .checked,
+  ).toBe(false);
+});
+
+it.each([
+  ['A claim.', 'A claim\\cite{guo17a}.', '', '\\cite{guo17a}'],
+  [
+    'The method always works.',
+    'The method sometimes works.',
+    'always',
+    'sometimes',
+  ],
+  [
+    'αβ café 🙂.\r\nNext.',
+    'αβ café 🙂\\cite{key}.\r\nNext.',
+    '',
+    '\\cite{key}',
+  ],
+  [
+    '',
+    '@article{source,\n  title={A study}\n}\n',
+    '',
+    '@article{source,\n  title={A study}\n}\n',
+  ],
+])(
+  'retains exact text while exposing the changed citation or wording range',
+  (before, after, removed, added) => {
+    const change = textChange(before, after)!;
+    expect(change.removed).toBe(removed);
+    expect(change.added).toBe(added);
+    expect(change.prefix + change.removed + change.suffix).toBe(before);
+    expect(change.prefix + change.added + change.suffix).toBe(after);
+  },
+);
+
+it('does not manufacture an added or removed range for identical text', () => {
+  expect(
+    textChange('The same source text.', 'The same source text.'),
+  ).toBeUndefined();
 });

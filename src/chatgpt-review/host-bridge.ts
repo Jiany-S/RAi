@@ -768,7 +768,7 @@ export function createHostReviewBridge(
               result: {
                 status: 'handoff_requested',
                 message:
-                  'Asked ChatGPT to open the selected repository through connected GitHub. The manuscript has not been imported yet.',
+                  'Asked the assistant to open the selected repository through connected GitHub. The manuscript has not been imported yet.',
               },
             },
           };
