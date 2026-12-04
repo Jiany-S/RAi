@@ -303,3 +303,10 @@ The ordinary-source preparation follow-up covers a bounded reachable manuscript 
 fragments, strict include ambiguity, exact BOM/CRLF preservation, unchanged private input hashes,
 and legacy representation recovery. Engineering tests and compilation of actual fixture overlays
 remain separate from human semantic acceptance or measured citation quality.
+
+The bounded review-clarity follow-up separates completed available text from unresolved evidence
+and researcher decisions, prevents no-op continuation, and emphasizes exact added/removed text
+without interpreting manuscript markup. Focused component controls cover these states, legacy
+unknown coverage, literal unsafe-looking input and unchanged no-op/decision behavior. Their run
+status belongs in the pinned validation receipt; their presence alone is not a pass or native,
+human, accessibility or scientific-quality acceptance claim.

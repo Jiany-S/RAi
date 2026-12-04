@@ -77,9 +77,23 @@ an exhausted evidence budget leaves ordinary text traversal available. After an 
 limit or explicit stop, the same durable handle resumes the next unassessed batch without reimport.
 An exact zero-remaining prepared checkpoint ends the available text sweep; `batch:null` confirms
 it. A completed operation may request one panel render, while completed renders/reads are terminal
-with finish guidance. Partial renders still point to work and unknown legacy counts prove no completion.
+with finish guidance. Renders with remaining prepared text still point to work; unknown legacy
+counts prove no completion.
 These deterministic checkpoints and controller instructions cannot force ChatGPT to continue a
 turn; actual-host completion and interruption behavior require separate native acceptance.
+
+The review window labels exact assessed/prepared equality as **Available text reviewed**, while
+retaining unresolved evidence questions, researcher decisions and scope limits. Its progress bar
+uses the exact available count and discloses known unprepared units separately. A partial status
+alone does not offer Continue: exact remaining prepared text or a legacy explicit reviewing state
+is required. A detached older Continue control also rechecks current coverage before sending a
+chat request. Missing legacy prepared counts do not establish completion.
+
+Original/Suggested comparisons keep exact text in escaped DOM nodes and mark one bounded changed
+range with semantic additions/removals, underline/strikethrough and a visible text legend. The
+proposal, source edits and no-op acceptance guard remain unchanged. Visible recovery and assistant
+labels are host-neutral; stored protocol markers and source identity/access semantics are not
+rewritten. Styling retains the existing host light/dark tokens and introduces no dependency.
 
 Tool descriptions disclose each operation's reads, writes and outputs. Traversal navigation is
 information about saved state, not permission to act: normal host tool authorization, user scope,

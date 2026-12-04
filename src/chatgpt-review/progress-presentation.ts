@@ -1,5 +1,6 @@
 import { nativeDownloadLabel } from '../citation-projects/review-output-copy.js';
 import type { ReviewPanel } from './contracts.js';
+import { preparedCoverage } from './presentation.js';
 
 interface ProgressContext {
   snapshotOnly: boolean;
@@ -18,17 +19,24 @@ export function presentReviewProgress(
   context: ProgressContext,
 ) {
   const { assessed, total, unit } = panel.progress;
-  const quantity = `${assessed} of ${total} ${unit}`;
+  const coverage = preparedCoverage(panel.progress);
+  const availableTotal = coverage.prepared ?? total;
+  const quantity = `${assessed} of ${availableTotal} ${coverage.unavailable ? 'available ' : ''}${unit}`;
   const selectedFiles = panel.manuscript.origin?.scope === 'selected-files';
-  const scope = selectedFiles
+  const selectedScope = selectedFiles
     ? 'Scope: Available text from only the files you supplied.'
     : panel.state === 'partial'
       ? 'Scope: Available text only.'
       : undefined;
+  const unavailable = coverage.unavailable
+    ? `${coverage.unavailable} ${coverage.unavailable === 1 ? unit.replace(/s$/u, '') : unit} ${coverage.unavailable === 1 ? 'was' : 'were'} not available to this review. See the scope limits below.`
+    : undefined;
+  const scope =
+    [selectedScope, unavailable].filter(Boolean).join(' ') || undefined;
   const inspection =
     panel.state === 'reviewing' || panel.state === 'preparing'
       ? `${quantity} inspected so far. Inspection is still running.`
-      : total > 0 && assessed === total
+      : availableTotal > 0 && assessed === availableTotal
         ? `All available text inspected (${quantity})`
         : `${quantity} inspected`;
 

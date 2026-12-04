@@ -133,6 +133,56 @@ const current = { snapshotOnly: false, blocked: null } as const;
 const allDecided = { pending: 0, accepted: 1, rejected: 1, unresolved: 1 };
 const allInspected = 'All available text inspected (12 of 12 paragraphs)';
 
+it('finishes only the prepared text and keeps unavailable scope separate from decisions', () => {
+  const value = progressPanel({
+    state: 'partial',
+    progress: { assessed: 2, prepared: 2, total: 5, unit: 'paragraphs' },
+  });
+  const original = structuredClone(value);
+  const summary = presentReviewProgress(value, current);
+  expect(summary.text.headline).toBe(
+    'All available text inspected (2 of 2 available paragraphs)',
+  );
+  expect(summary.text.progressLabel).toBe(
+    'Text inspected: 2 of 2 available paragraphs',
+  );
+  expect(summary.text.scope).toContain(
+    '3 paragraphs were not available to this review',
+  );
+  expect(summary.decisions.headline).toBe('3 findings need your decision');
+  expect(value).toEqual(original);
+});
+
+it('retains in-progress inspection for remaining prepared text', () => {
+  const summary = presentReviewProgress(
+    progressPanel({
+      state: 'reviewing',
+      progress: { assessed: 1, prepared: 2, total: 5, unit: 'paragraphs' },
+    }),
+    current,
+  );
+  expect(summary.text.headline).toBe(
+    '1 of 2 available paragraphs inspected so far. Inspection is still running.',
+  );
+  expect(summary.text.scope).toContain(
+    '3 paragraphs were not available to this review',
+  );
+});
+
+it('does not describe an empty prepared scope as fully inspected', () => {
+  const summary = presentReviewProgress(
+    progressPanel({
+      state: 'partial',
+      progress: { assessed: 0, prepared: 0, total: 3, unit: 'paragraphs' },
+    }),
+    current,
+  );
+  expect(summary.text.headline).toBe('0 of 0 available paragraphs inspected');
+  expect(summary.text.scope).toContain(
+    '3 paragraphs were not available to this review',
+  );
+});
+
 it.each([
   {
     name: 'all text inspected with three decisions pending',

@@ -533,3 +533,14 @@ Drafts, evidence and reports never grant model-side approval or write access to 
 ## Supporting PDF intake
 
 Authenticated browser upload requires exact origin, CSRF and an explicit permission assertion. Server-held PDF identity and projection cannot be selected by a model-authored asset ID. Original bytes, extraction/config/version, physical-page and text hashes stay owner/project bound. Deterministic worker/page/text/time limits and per-owner/global worker bounds constrain extraction; no OCR, fetch, model or credentials are added. Monotonic source generations fence every active/saved review and output, including same-byte restoration. Final HTTP reauthentication precedes current-source checks; binary download guards remain explicit. Supplied identity is never publisher verification. See [source contract](citation-review-supporting-pdfs.md).
+
+## Review presentation boundaries
+
+Available-text completion is a display of exact saved assessed/prepared counts, not permission,
+source identity verification, citation support, whole-document completeness or researcher approval.
+Unknown legacy counts remain unknown. Continuation controls recheck current displayed coverage;
+all existing host authorization, version, source-generation, private-capability and export guards
+remain authoritative. Added/removed word emphasis uses text nodes and semantic markup, never
+document-authored HTML. It reproduces the exact proposal strings and cannot create a source edit
+or enable a no-op acceptance. Host-neutral visible copy does not rewrite stored protocol markers
+or introduce new connection, network, upload or identity privileges.
