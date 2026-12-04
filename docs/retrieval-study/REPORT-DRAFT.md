@@ -74,6 +74,8 @@ Applicable slots 4. Inapplicable slots 3.
 
 The preflight did not establish byte-preserving whole-reply export. Both long pastes became attachments. Agree and verify capture and delivery for measured sessions. See the [preflight findings](REAL-SESSION-CHECK.md#findings-from-preflight-01). Agree scoring, record adjudication status, verify official packet byte counts and hashes, and approve an exact-head measured freeze with the selected tool profile and visible settings.
 
+**Status at submission (December 4, 2026, main `af6e3af`):** no measured reviewer run was completed. All nine planned slots above, including development `2608.18656v1`, remain pending and stay visible. The separate one-section researcher pilot was not run either: it still needs consent, an authorized section and evaluator reference judgments (#112). The fallback wording below applies. Reproducible software evidence, with one rerunnable success and one rerunnable failure, is in the [submission evidence index](../rubric-map.md).
+
 If no measured runs are available, use this wording:
 
 > Only the capture, conversion, scoring, and freeze pipeline was exercised with scripted inputs. No measured reviewer runs were completed. These checks establish pipeline behavior and support no claim about comparative citation-review quality.
