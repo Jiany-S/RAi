@@ -12,11 +12,12 @@ jobs:
     env:
       CANDIDATE_COMMIT: 4899437223f4ae879577cee3a2a2354a69d81f0b
       CANDIDATE_TREE: df3e05c4b4f4c3478f4e1001075acaab15ff5a78
-      EVIDENCE_DIR: ${{ runner.temp }}/rai-aggregate-4899437
     steps:
       - name: Prepare evidence outside the checkout
         shell: bash
         run: |
+          EVIDENCE_DIR="$RUNNER_TEMP/rai-aggregate-4899437"
+          printf 'EVIDENCE_DIR=%s\n' "$EVIDENCE_DIR" >> "$GITHUB_ENV"
           mkdir -p "$EVIDENCE_DIR"
           printf 'workflow_event_sha=%s\nrun_id=%s\nattempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$EVIDENCE_DIR/workflow.txt"
           printf 'not-run\n' > "$EVIDENCE_DIR/pnpm-verify.exit"
