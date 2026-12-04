@@ -2,6 +2,12 @@ import type { Pool, PoolClient } from 'pg';
 import { chatStateSchema, parseChatState } from './state.js';
 import type { ChatReviewState, ChatReviewStore } from './state.js';
 import { ChatReviewError } from './workflow-contracts.js';
+import { CHAT_PREPARATION_VERSION } from './preparation.js';
+import { maxSavedReviewsPerProject } from './review-list-contracts.js';
+import type {
+  ReviewListProject,
+  ReviewListSnapshot,
+} from './review-list-contracts.js';
 
 /** Durable owner/current-source fenced state. No raw PDF/ZIP bytes are duplicated here. */
 export function createPostgresChatReviewStore(pool: Pool): ChatReviewStore {
@@ -75,7 +81,7 @@ export function createPostgresChatReviewStore(pool: Pool): ChatReviewStore {
       if (
         Number(quota.rows[0]?.bytes ?? 0) + Buffer.byteLength(artifact) >
           64 * 1024 * 1024 ||
-        Number(quota.rows[0]?.project_count ?? 0) >= 20
+        Number(quota.rows[0]?.project_count ?? 0) >= maxSavedReviewsPerProject
       )
         throw new ChatReviewError('REVIEW_LIMIT');
       if (expected === null)
@@ -115,6 +121,59 @@ export function createPostgresChatReviewStore(pool: Pool): ChatReviewStore {
   return {
     create: (s, signal) => write(s, null, signal),
     save: (s, version, signal) => write(s, version, signal),
+    async list(owner, projectId, signal) {
+      if (signal.aborted) throw new ChatReviewError('CANCELLED');
+      try {
+        const { rows } = await pool.query<{
+          project: ReviewListProject;
+          review: Omit<ReviewListSnapshot['reviews'][number], 'savedAt'> | null;
+          saved_at: Date | null;
+        }>(
+          `select jsonb_build_object('id', p.id, 'title', p.title,
+                    'activeSnapshotId', p.active_snapshot_id, 'sourceGeneration', p.source_generation) as project,
+                  case when r.handle is not null then jsonb_build_object(
+                    'handle', r.handle, 'version', r.version,
+                    'manuscript', jsonb_build_object(
+                      'name', r.artifact #>> '{document,name}',
+                      'format', r.artifact #>> '{document,format}'),
+                    'sourceStatus', case when r.snapshot_id=p.active_snapshot_id
+                      and r.source_generation=p.source_generation
+                      and r.raw_hash=a.raw_hash and r.derived_hash=s.derived_hash
+                      and r.artifact #>> '{document,preparationVersion}' = $4
+                      then 'current' else 'stale' end) end as review,
+                  r.saved_at
+             from citation_projects p
+             join users u on u.id=p.owner_id and u.status='active'
+             left join citation_document_snapshots s on s.id=p.active_snapshot_id
+               and s.owner_id=p.owner_id and s.project_id=p.id and s.state in ('ready','partial')
+             left join citation_assets a on a.id=s.asset_id
+               and a.owner_id=p.owner_id and a.project_id=p.id and a.data is not null
+             left join citation_chat_reviews r on r.owner_id=p.owner_id and r.project_id=p.id
+            where p.owner_id=$1 and p.id=$2 and p.deleted_at is null
+            order by r.saved_at desc, r.handle desc limit $3`,
+          [
+            owner,
+            projectId,
+            maxSavedReviewsPerProject + 1,
+            CHAT_PREPARATION_VERSION,
+          ],
+        );
+        if (signal.aborted) throw new ChatReviewError('CANCELLED');
+        const first = rows[0];
+        if (!first) return undefined;
+        return {
+          project: first.project,
+          reviews: rows.flatMap(({ review, saved_at }) =>
+            review && saved_at
+              ? [{ ...review, savedAt: saved_at.toISOString() }]
+              : [],
+          ),
+        };
+      } catch (error) {
+        if (error instanceof ChatReviewError) throw error;
+        throw new ChatReviewError('REVIEW_STORAGE_UNAVAILABLE');
+      }
+    },
     async load(owner, handle, signal) {
       if (signal.aborted) throw new ChatReviewError('CANCELLED');
       try {
