@@ -6,15 +6,17 @@ coverage tracking, and proposed corrections. Researchers control decisions and e
 The host path requires no researcher model API key and adds no hidden backend inference.
 
 Presentation: **December 5, 2026**. [Delivery board](https://github.com/Jiany-S/RAi/issues/141) ·
-[Release candidate #174](https://github.com/Jiany-S/RAi/pull/174) · [Current tasks](docs/delivery-plan.md).
+[Current tasks](docs/delivery-plan.md).
 
-**Branch to use:** `main` for the consolidated foundation. The supporting-PDF self-service
-release candidate is described in the [PDF upload and section-review workflow](docs/citation-review-supporting-pdfs.md); deployment and native account acceptance are recorded separately.
+**Graders:** start at the [submission evidence index](docs/rubric-map.md). It gives the pinned
+commit, inputs, commands, expected results, the 13 Application criteria with their evidence, and
+the evidence that is still missing.
 
-For the current embedded ChatGPT interface, start from [PR #194](https://github.com/Jiany-S/RAi/pull/194)
-and the [UI team handoff](docs/chatgpt-ui-team-handoff.md). It identifies the component files,
-portable checks, verified native checkpoint and open PDF/plain-source reliability work. The
-loopback walkthrough below is a separate development profile.
+**Branch to use:** `main`. Release candidate #174 and the ChatGPT interface in #194 are merged.
+The [UI team handoff](docs/chatgpt-ui-team-handoff.md) covers the embedded ChatGPT interface and
+the [supporting-PDF workflow](docs/citation-review-supporting-pdfs.md) covers PDF intake.
+Deployment and native account acceptance are recorded separately. The loopback walkthrough below
+is a separate local development profile.
 
 ## Start here
 
@@ -22,16 +24,26 @@ Use Node 24+ and pnpm 10.32.1:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm demo:review
+pnpm demo:review --fixture
 ```
 
-Open the printed loopback URL and select the seeded review. Inspect the claim, evidence and
-citation preview. Accept the proposal in the panel and download the report. The proposed copy
-contains one added citation and the original draft remains separately available. Choose **Use
-reviewed proposal as next draft** to start a fresh review of the new revision.
+`--fixture` loads the seeded walkthrough. Without it, `pnpm demo:review` opens an empty workspace
+for your own draft.
 
-The walkthrough uses synthetic input and scripted judgments. It needs no database, credentials
-or inference. Keep private drafts and source text outside Git and logs.
+1. Open the URL printed as `RAi local-only citation review panel: http://127.0.0.1:<port>`.
+   The `main` draft shows **3 / 3** paragraphs assessed and **2** findings to review.
+2. Click a highlighted sentence. The finding shows the claim, the source (_Attention Is All You
+   Need_, abstract only, identity verified, support: Supported) and the proposed `\cite` change.
+3. Choose **Accept suggestion**, then **Next** and **Reject suggestion**. The counters read
+   **1 accepted** and **1 left unresolved**.
+4. **Download edited sources** saves `rai-citation-edits.zip`. It contains only `main.tex`, with
+   `\cite{vaswani2017attention}` added to the accepted sentence. `refs.bib` already has that key,
+   so it is unchanged and not included. **Download result** saves the JSON report
+   (`rai-citation-review-export@1`) with accepted 1, rejected 1 and unresolved 1.
+
+This is a software demonstration. It uses a public abstract and scripted assessments. No model,
+network, database or credential is involved, and no researcher decision is recorded. Keep private
+drafts and source text outside Git and logs.
 
 For the authenticated source-ZIP workflow, follow the [portal and ChatGPT walkthrough](docs/citation-review-hosted-journey.md).
 The [ordinary supporting-PDF workflow](docs/citation-review-supporting-pdfs.md) adds signed-in PDFs, visible physical-page text and heading/paragraph selection, preserving the original manuscript.
@@ -39,8 +51,13 @@ To reproduce the success and stale-revision failure against disposable PostgreSQ
 clean checkout with Docker running:
 
 ```sh
+pnpm install --frozen-lockfile
 pnpm exec vitest run --project integration tests/integration/owned-review-journey.test.ts
 ```
+
+Expected: `Test Files 1 passed (1)`, `Tests 1 passed (1)`, exit code 0. If Windows Docker
+reports a container connection timeout, set `$env:TESTCONTAINERS_HOST_OVERRIDE='127.0.0.1'` in
+that PowerShell window only and rerun.
 
 On Windows, clone with `git -c core.autocrlf=false -c core.eol=lf clone ...` when the
 system uses automatic CRLF conversion. Prettier and the recorded study hashes require the original
@@ -94,7 +111,7 @@ citation MCP catalog/open/report inside isolated containers. They do not validat
 - [Fresh-paper study method](docs/citation-review-retrieval-study.md) · [Prospective amendments](docs/citation-review-retrieval-run-amendments.md)
 - [Earlier prompt-study results](docs/citation-review-prompt-study-results.md): no demonstrated quality gain
 - [Latest acquisition results](docs/citation-review-acquisition-v8-results.md): one useful-evidence win in five pairs, with extra model turns; retain retrieval repairs and simplify guidance
-- [Failure matrix](docs/failure-matrix.md) · [Threat model](docs/threat-model.md) · [Course rubric](docs/rubric-map.md)
+- [Failure matrix](docs/failure-matrix.md) · [Threat model](docs/threat-model.md) · [Submission evidence index](docs/rubric-map.md)
 - [All current docs](docs/README.md) · [PR consolidation audit](docs/repo-consolidation.md)
 
 The [three-paper model pilot](docs/citation-review-fresh-results.md) found equivalent labeled issue
