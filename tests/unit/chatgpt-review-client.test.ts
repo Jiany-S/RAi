@@ -1460,6 +1460,126 @@ it('does not send a stale continuation click after newer saved coverage is termi
   expect(h.root.textContent).toContain('Available text reviewed');
 });
 
+it.each(['newer version', 'different review'] as const)(
+  'binds detached continuation controls to their original reference: %s',
+  async (change) => {
+    const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+      async () => undefined,
+    );
+    const h = harness({ sendMessage });
+    const original = panel();
+    original.state = 'reviewing';
+    original.progress = {
+      assessed: 1,
+      total: 3,
+      prepared: 3,
+      unit: 'paragraphs',
+    };
+    h.emit(result(original));
+    const detached = h.button('Continue review');
+    const current = structuredClone(original);
+    if (change === 'newer version') current.ref.version = 2;
+    else current.ref.handle = 'different-review-handle';
+    h.emit(result(current));
+
+    detached.click();
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(h.button('Continue review').disabled).toBe(false);
+    h.button('Continue review').click();
+    await vi.waitFor(() =>
+      expect(h.root.textContent).toContain('Continuation requested.'),
+    );
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ['newer version', 'success'],
+  ['different review', 'success'],
+  ['newer version', 'error'],
+  ['different review', 'error'],
+] as const)(
+  'ignores old continuation feedback after %s: %s',
+  async (change, outcome) => {
+    const pending = deferred<void>();
+    const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+      () => pending.promise,
+    );
+    const h = harness({ sendMessage });
+    const original = panel();
+    original.state = 'reviewing';
+    original.progress = {
+      assessed: 1,
+      total: 3,
+      prepared: 3,
+      unit: 'paragraphs',
+    };
+    h.emit(result(original));
+    h.button('Continue review').click();
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const current = structuredClone(original);
+    if (change === 'newer version') current.ref.version = 2;
+    else current.ref.handle = 'different-review-handle';
+    h.emit(result(current));
+
+    if (outcome === 'success') pending.resolve(undefined);
+    else pending.reject({ structuredContent: { code: 'UNAUTHORIZED' } });
+    await pending.promise.catch(() => undefined);
+
+    expect(h.root.textContent).not.toContain('Continuation requested.');
+    expect(h.root.textContent).not.toContain('Requesting more text review');
+    expect(h.root.textContent).not.toContain('Reconnect the RAi connection');
+    expect(h.button('Continue review').disabled).toBe(false);
+    expect(h.button('Accept').disabled).toBe(false);
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['success', 'error'] as const)(
+  'keeps the current continuation pending when an earlier request ends: %s',
+  async (outcome) => {
+    const earlier = deferred<void>();
+    const latest = deferred<void>();
+    const sendMessage = vi
+      .fn<NonNullable<ReviewBridge['sendMessage']>>()
+      .mockReturnValueOnce(earlier.promise)
+      .mockReturnValueOnce(latest.promise);
+    const h = harness({ sendMessage });
+    const original = panel();
+    original.state = 'reviewing';
+    original.progress = {
+      assessed: 1,
+      total: 3,
+      prepared: 3,
+      unit: 'paragraphs',
+    };
+    h.emit(result(original));
+    h.button('Continue review').click();
+    const current = structuredClone(original);
+    current.ref.version = 2;
+    h.emit(result(current));
+    expect(h.button('Continue review').disabled).toBe(false);
+    h.button('Continue review').click();
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+
+    if (outcome === 'success') earlier.resolve(undefined);
+    else earlier.reject({ structuredContent: { code: 'UNAUTHORIZED' } });
+    await earlier.promise.catch(() => undefined);
+    expect(h.button('Continue review').disabled).toBe(true);
+    expect(h.root.textContent).toContain('Requesting more text review');
+    expect(h.root.textContent).not.toContain('Continuation requested.');
+    expect(h.root.textContent).not.toContain('Reconnect the RAi connection');
+
+    latest.resolve(undefined);
+    await latest.promise;
+    expect(h.button('Continue review').disabled).toBe(false);
+    expect(h.button('Accept').disabled).toBe(false);
+    expect(h.root.textContent).toContain('Continuation requested.');
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
 it('checks a saved card against the server before offering its remaining text continuation', async () => {
   const requested = deferred<void>();
   const fresh = deferred<ReviewToolResult>();

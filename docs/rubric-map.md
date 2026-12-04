@@ -310,3 +310,9 @@ without interpreting manuscript markup. Focused component controls cover these s
 unknown coverage, literal unsafe-looking input and unchanged no-op/decision behavior. Their run
 status belongs in the pinned validation receipt; their presence alone is not a pass or native,
 human, accessibility or scientific-quality acceptance claim.
+
+The continuation reference follow-up preserves the first detached-control failure and adds
+same-handle/new-version and different-handle controls plus late success/auth-error and overlapping
+request cases. A request and its feedback stay bound to the displayed handle/version and the
+specific pending UI attempt. These are controlled engineering checks, not a native host or human
+acceptance result; exact results and the retained red baseline belong to the pinned receipt.

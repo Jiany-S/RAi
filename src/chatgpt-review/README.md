@@ -86,8 +86,10 @@ The review window labels exact assessed/prepared equality as **Available text re
 retaining unresolved evidence questions, researcher decisions and scope limits. Its progress bar
 uses the exact available count and discloses known unprepared units separately. A partial status
 alone does not offer Continue: exact remaining prepared text or a legacy explicit reviewing state
-is required. A detached older Continue control also rechecks current coverage before sending a
-chat request. Missing legacy prepared counts do not establish completion.
+is required. Each Continue control captures the displayed handle and version, then rechecks both
+and current coverage before sending a chat request. A new reference releases that pending UI
+operation; an older request's late success/error cannot replace the new review's feedback or clear
+a newer pending request. Missing legacy prepared counts do not establish completion.
 
 Original/Suggested comparisons keep exact text in escaped DOM nodes and mark one bounded changed
 range with semantic additions/removals, underline/strikethrough and a visible text legend. The

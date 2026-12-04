@@ -524,8 +524,10 @@ Authenticated browser upload requires exact origin, CSRF and an explicit permiss
 
 Available-text completion is a display of exact saved assessed/prepared counts, not permission,
 source identity verification, citation support, whole-document completeness or researcher approval.
-Unknown legacy counts remain unknown. Continuation controls recheck current displayed coverage;
-all existing host authorization, version, source-generation, private-capability and export guards
+Unknown legacy counts remain unknown. Continuation controls capture the displayed handle/version
+and recheck that reference and coverage before sending. Changing the reference invalidates the
+pending UI attempt; late success, error and cleanup cannot affect a newer review or attempt.
+All existing host authorization, version, source-generation, private-capability and export guards
 remain authoritative. Added/removed word emphasis uses text nodes and semantic markup, never
 document-authored HTML. It reproduces the exact proposal strings and cannot create a source edit
 or enable a no-op acceptance. Host-neutral visible copy does not rewrite stored protocol markers
