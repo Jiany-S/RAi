@@ -88,34 +88,61 @@ export function createPublicChatEvidence(
           ),
         );
     }
-    for (const resolver of exact ? [] : resolvers) {
-      if (signal.aborted) break;
-      const result = await resolver.lookupByEntry({ title: terms }, { signal });
-      if (result.status !== 'found') continue;
-      for (const candidate of result.records.slice(0, 3)) {
-        const id = candidate.doi
-          ? { doi: candidate.doi }
-          : candidate.arxivId
-            ? { arxivId: candidate.arxivId }
-            : undefined;
-        if (!id) continue;
-        const verified = await resolver.lookupById(id, { signal });
-        if (verified.status !== 'found') continue;
-        const match = verified.records.find((r) =>
-          candidate.doi
-            ? r.doi?.toLowerCase() === candidate.doi.toLowerCase()
-            : r.arxivId === candidate.arxivId,
-        );
-        if (
-          match?.abstract?.trim() &&
-          !records.some(
-            (r) => r.doi === match.doi && r.arxivId === match.arxivId,
-          )
-        )
-          records.push(match);
-        if (records.length >= 3) break;
-      }
-      if (records.length >= 3) break;
+    if (!exact) {
+      const lists = await Promise.all(
+        resolvers.map(async (resolver, index) => {
+          if (signal.aborted) return [];
+          const result = await resolver.lookupByEntry(
+            { title: terms },
+            { signal },
+          );
+          if (result.status !== 'found' || signal.aborted) return [];
+          const matches: ResolvedRecord[] = [];
+          for (const candidate of result.records.slice(0, 3)) {
+            if (signal.aborted) break;
+            // An arXiv DOI is not an arXiv lookup key. Pin the observed revision.
+            const query =
+              index === 1
+                ? exactSourceQuery(candidate.sourceUrl)
+                : candidate.doi
+                  ? exactSourceQuery(candidate.doi)
+                  : undefined;
+            if (
+              !query ||
+              query.kind !== (index === 1 ? 'arxiv' : 'doi') ||
+              !exactSourceMatches(query, candidate)
+            )
+              continue;
+            const verified = await resolver.lookupById(
+              query.kind === 'arxiv'
+                ? { arxivId: query.query }
+                : { doi: query.doi },
+              { signal },
+            );
+            if (verified.status !== 'found' || signal.aborted) continue;
+            const match = verified.records.find((record) =>
+              exactSourceMatches(query, record),
+            );
+            if (
+              match?.abstract?.trim() &&
+              !matches.some(
+                (record) =>
+                  record.doi === match.doi &&
+                  record.arxivId === match.arxivId &&
+                  record.sourceUrl === match.sourceUrl,
+              )
+            )
+              matches.push(match);
+          }
+          return matches;
+        }),
+      );
+      // Verify each provider's bounded candidates before sharing the return cap.
+      for (let row = 0; row < 3 && records.length < 3; row++)
+        for (const list of lists) {
+          const record = list[row];
+          if (record && records.length < 3) records.push(record);
+        }
     }
     return records.map((raw): PreparedSource => {
       // Keep the durable record contract; arXiv's resolver also returns revision history fields.

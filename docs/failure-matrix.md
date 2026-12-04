@@ -8,6 +8,15 @@ controls cover direct dispatch, identity mismatch, cross-version cache isolation
 record serialization and arbitrary-URL refusal. These are offline engineering checks; the
 original Plus source-retrieval failure and fresh deployed acceptance remain separate.
 
+| Native title-discovery failure                                            | Required behavior                                                                                                     | Check                                                         |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Three Crossref abstracts occupy every result slot before arXiv is queried | Query both providers, verify their bounded candidates independently, then interleave at most three returned abstracts | `chatgpt-title-source.test.ts`                                |
+| ArXiv title hit has a DOI or loses its observed revision at recheck       | Use the observed arXiv source-URL revision, not its DOI or bare work ID; reject another/unknown requested revision    | `chatgpt-title-source.test.ts`                                |
+| Shared dispatch cap is exhausted or provider callbacks lose caller scope  | Keep the unchanged per-search ceiling, independent counters and provider pacing; do not invent missing evidence       | `chatgpt-title-source.test.ts`, `chatgpt-pmlr-source.test.ts` |
+
+These title controls are offline engineering checks and do not replace the retained original
+live failure, semantic validation or fresh native acceptance of a deployed revision.
+
 ## Correction availability
 
 | Failure                                                                           | Required behavior                                                                                                        | Check                                                                                           |
