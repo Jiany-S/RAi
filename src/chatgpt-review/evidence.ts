@@ -1,5 +1,8 @@
 import { createCrossrefResolver } from '../connectors/crossref/index.js';
-import { createArxivResolver } from '../connectors/arxiv/index.js';
+import {
+  createArxivResolver,
+  normalizeArxivId,
+} from '../connectors/arxiv/index.js';
 import type { ResolvedRecord } from '../connectors/resolver.js';
 import type { ChatEvidencePort } from './service.js';
 import type { PreparedSource } from './preparation.js';
@@ -14,6 +17,7 @@ import { createSelectedFileFetcher } from '../citation-projects/file-fetch.js';
 import type { SelectedFileFetcher } from '../citation-projects/file-fetch.js';
 import type { extractDocument } from '../documents/extract.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { exactSourceQuery, exactSourceMatches } from './source-query.js';
 
 /** Public indexes and explicit canonical PMLR publication selection. No model or arbitrary URL fetch. */
 export function createPublicChatEvidence(
@@ -63,10 +67,28 @@ export function createPublicChatEvidence(
   });
   const search: ChatEvidencePort['search'] = async (terms, signal) => {
     if (canonicalPmlrUrl(terms)) return publication(terms, signal);
-    if (/^https?:\/\//iu.test(terms) || /proceedings\.mlr\.press/iu.test(terms))
+    const exact = exactSourceQuery(terms);
+    if (
+      !exact &&
+      (/^https?:\/\//iu.test(terms) || /proceedings\.mlr\.press/iu.test(terms))
+    )
       throw new PmlrSourceError('PMLR_URL_REFUSED');
     const records: ResolvedRecord[] = [];
-    for (const resolver of resolvers) {
+    if (exact) {
+      const resolver = resolvers[exact.kind === 'doi' ? 0 : 1]!;
+      const result = await resolver.lookupById(
+        exact.kind === 'doi' ? { doi: exact.doi } : { arxivId: exact.query },
+        { signal },
+      );
+      if (result.status === 'found')
+        records.push(
+          ...result.records.filter(
+            (record) =>
+              exactSourceMatches(exact, record) && !!record.abstract?.trim(),
+          ),
+        );
+    }
+    for (const resolver of exact ? [] : resolvers) {
       if (signal.aborted) break;
       const result = await resolver.lookupByEntry({ title: terms }, { signal });
       if (result.status !== 'found') continue;
@@ -95,24 +117,53 @@ export function createPublicChatEvidence(
       }
       if (records.length >= 3) break;
     }
-    return records.map((record): PreparedSource => ({
-      id: 'public-' + digest([record.doi, record.arxivId, record.abstract]),
-      title: record.title,
-      work: record.doi ? 'doi:' + record.doi : 'arxiv:' + record.arxivId,
-      text: record.abstract!,
-      locator: {
-        kind: 'web',
-        url: record.sourceUrl,
-        label: 'Public-index abstract',
-      },
-      access: 'abstract',
-      record,
-      identityOrigin: 'retrieved',
-      limitations: [
-        'Public-index metadata and abstract only; publisher full text was not inspected.',
-        'Identifier matching establishes index consistency, not scientific truth or claim support.',
-      ],
-    }));
+    return records.map((raw): PreparedSource => {
+      // Keep the durable record contract; arXiv's resolver also returns revision history fields.
+      const observed = raw.arxivId ? normalizeArxivId(raw.sourceUrl) : null;
+      const record = {
+        title: raw.title,
+        authors: raw.authors,
+        year: raw.year,
+        venue: raw.venue,
+        type: raw.type,
+        doi: raw.doi,
+        arxivId: raw.arxivId,
+        source: raw.source,
+        sourceUrl: raw.sourceUrl,
+        retrievedAt: raw.retrievedAt,
+        abstract: raw.abstract!,
+        ...(observed?.version !== null && observed?.version !== undefined
+          ? { version: observed.version }
+          : {}),
+      };
+      return {
+        id:
+          'public-' +
+          digest([
+            record.doi,
+            record.arxivId,
+            record.sourceUrl,
+            record.abstract,
+          ]),
+        title: record.title,
+        work: record.arxivId
+          ? 'arxiv:' + (observed?.query ?? record.arxivId)
+          : 'doi:' + record.doi,
+        text: record.abstract!,
+        locator: {
+          kind: 'web',
+          url: record.sourceUrl,
+          label: 'Public-index abstract',
+        },
+        access: 'abstract',
+        record,
+        identityOrigin: 'retrieved',
+        limitations: [
+          'Public-index metadata and abstract only; publisher full text was not inspected.',
+          'Identifier matching establishes index consistency, not scientific truth or claim support.',
+        ],
+      };
+    });
   };
   return {
     search: (terms, signal) =>

@@ -47,9 +47,9 @@ const panel = {
   ref: { handle: 'synthetic-preview-only', version: 1 },
   state: 'partial',
   manuscript: { name: 'Synthetic calibration manuscript', format: 'latex' },
-  progress: { assessed: 3, total: 3, unit: 'paragraphs' },
+  progress: { assessed: 6, total: 6, unit: 'paragraphs' },
   saved: { state: 'saved', at: '2026-12-04T00:00:00Z' },
-  counts: { accepted: 0, rejected: 0, unresolved: 0, pending: 3 },
+  counts: { accepted: 0, rejected: 0, unresolved: 1, pending: 5 },
   findings: [
     {
       id: 'synthetic-finding-one',
@@ -62,6 +62,13 @@ const panel = {
         id: 'synthetic-proposal-one',
         before: claim,
         after: claim + ' \\cite{guo2017calibration}',
+        edits: [
+          {
+            file: 'sections/methods.tex',
+            before: claim,
+            after: claim + ' \\cite{guo2017calibration}',
+          },
+        ],
         canAccept: true,
       },
       decision: 'pending',
@@ -143,6 +150,69 @@ const panel = {
       proposal: null,
       decision: 'pending',
     },
+    {
+      id: 'synthetic-finding-four',
+      kind: 'original-attribution',
+      reason:
+        'This synthetic example needs an attribution clarification. No applicable source correction has been prepared.',
+      manuscript: manuscript(
+        'We adopt an earlier method in this synthetic demonstration.',
+        26,
+      ),
+      evidence: [],
+      proposal: {
+        id: 'synthetic-proposal-four',
+        before: 'We adopt an earlier method in this synthetic demonstration.',
+        after: 'We adopt an earlier method in this synthetic demonstration.',
+        canAccept: false,
+        blockedReason: 'Attribution is ambiguous; clarify before acceptance.',
+      },
+      decision: 'unresolved',
+    },
+    {
+      id: 'synthetic-finding-five',
+      kind: 'missing-credit',
+      reason:
+        'This legacy synthetic fixture has an acceptance flag but no actual source edit. The component must not offer acceptance or an identical comparison.',
+      manuscript: manuscript(
+        'The synthetic comparison uses the earlier method.',
+        30,
+      ),
+      evidence: [],
+      proposal: {
+        id: 'synthetic-proposal-five',
+        before: 'The synthetic comparison uses the earlier method.',
+        after: 'The synthetic comparison uses the earlier method.',
+        canAccept: true,
+      },
+      decision: 'pending',
+    },
+    {
+      id: 'synthetic-finding-six',
+      kind: 'citation-support',
+      reason:
+        'This synthetic layout case changes only a bibliography file. Show the actual file change rather than comparing identical manuscript wording.',
+      manuscript: manuscript(
+        'Our synthetic manuscript keeps its wording for this example.',
+        34,
+      ),
+      evidence: [],
+      proposal: {
+        id: 'synthetic-proposal-six',
+        before: 'Our synthetic manuscript keeps its wording for this example.',
+        after: 'Our synthetic manuscript keeps its wording for this example.',
+        edits: [
+          {
+            file: 'references.bib',
+            before: '',
+            after:
+              '@article{synthetic-example,\n  title={Synthetic source entry}\n}\n',
+          },
+        ],
+        canAccept: true,
+      },
+      decision: 'pending',
+    },
   ],
   nextCursor: null,
   limitations: [
@@ -160,8 +230,12 @@ const panel = {
 const clientPath = fileURLToPath(
   new URL('../src/chatgpt-review/client.ts', import.meta.url),
 );
+const correctionPath = fileURLToPath(
+  new URL('../src/chatgpt-review/correction.ts', import.meta.url),
+);
 const sourceCode = `
 import { mountReviewPanel } from ${JSON.stringify(clientPath)};
+import { hasCorrection } from ${JSON.stringify(correctionPath)};
 let panel=${JSON.stringify(panel)};
 let environment={theme:document.documentElement.dataset.theme,displayMode:'inline',safeAreaInsets:{top:0,right:0,bottom:0,left:0}};
 let notifyEnvironment;
@@ -176,7 +250,7 @@ const bridge={
    panel=structuredClone(panel);
    const finding=panel.findings.find(f=>f.id===input.findingId);
    if(!finding||input.expectedVersion!==panel.ref.version)throw Error('VERSION_CONFLICT');
-   if(input.decision==='accept'&&!finding.proposal?.canAccept)throw Error('REVIEW_PROPOSAL_BLOCKED');
+   if(input.decision==='accept'&&(!finding.proposal?.canAccept||!hasCorrection(finding.proposal,panel.manuscript.format)))throw Error('REVIEW_PROPOSAL_BLOCKED');
    finding.decision={accept:'accepted',reject:'rejected',unresolved:'unresolved',undo:'pending'}[input.decision];
    panel.counts={accepted:0,rejected:0,unresolved:0,pending:0};
    for(const f of panel.findings)panel.counts[f.decision]++;

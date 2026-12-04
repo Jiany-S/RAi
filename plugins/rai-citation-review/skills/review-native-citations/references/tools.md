@@ -21,9 +21,26 @@ server-issued references internally; a normal researcher should not calculate ID
 
 Use the returned handle, current expected version, batch ID and unit IDs. A record contains one
 assessment per issued unit, with each exact claim, finding kind, reason and ambiguity. A missing
-unit is not assessed. Read work again after recording; do not fabricate version increments.
+unit is not assessed. Follow the current nextAction after recording; remaining prepared text requires work again. Do not fabricate version increments.
+Every current review summary includes `traversal`: prepared, assessed, remaining prepared and
+unavailable unit counts, plus `nextAction` and a same-handle resume call. Work with a nonempty
+batch points to record; a saved record, source/proposal response or render with remaining prepared
+text points back to work. A per-question evidence stop or durable save is not a manuscript
+completion condition. The exact server `prepared-scope-assessed`/`remainingPrepared:0` checkpoint
+ends the prepared sweep; `batch:null` corroborates it. A completed operation may request one
+panel render; completed renders and panel reads return `nextAction:null` with finish guidance.
+Rendering partial work still points back to work. Unknown prepared counts remain recovery, not
+completion. Actual host/tool
+limits or an explicit user stop require an honest partial checkpoint and same-review continuation.
 
 A source query returns inspected passages and receipt IDs, access scope and limitations.
+Prefer an exact DOI or arXiv identifier supplied by the researcher/bibliography over title
+discovery: pass `doi:10.1234/example` or `arXiv:1706.03762v7` alone in `searchTerms`.
+Bare identifiers and exact doi.org/arxiv.org identifier URLs are also parsed; the server calls
+its existing fixed index endpoints, never the supplied URL. A requested arXiv version must
+match the observed index response. These index routes return abstracts only, not original
+paper PDF pages; preserve that limitation. Missing abstracts, unsupported DOI registration
+agencies and unavailable indexes remain unresolved; do not substitute a different paper or version.
 Proposals quote exact text from those receipts and use the schema's support values:
 `supported`, `contradicted`, or `insufficient`. Judge the complete replacement, when supplied.
 No inspected text means no affirmative semantic support. For source projects the server formats

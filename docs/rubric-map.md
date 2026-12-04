@@ -6,6 +6,11 @@ establish engineering behavior only. Plus-account installation, native completio
 reviewer access, publisher verification, video, policy approval and OpenAI directory approval
 remain external evidence; local readiness does not substitute for them.
 
+Native exact-source retrieval has offline regressions for DOI/arXiv ID dispatch, strict
+identity/version matching, bounded abstract scope, durable source records, cache isolation
+and arbitrary-URL refusal. This repairs a reproduced Plus workflow blocker; it is not yet
+deployed/native acceptance, researcher semantic approval or measured citation-quality evidence.
+
 Grouped-endinput regressions retain the initial false `citep` availability and cover current-line
 LF/CRLF/CR handling, parent resumption, masked/inactive examples, safe fresh `cite` selection and
 refusal of incompatible saved acceptance. These are controlled engineering checks, not a native or
