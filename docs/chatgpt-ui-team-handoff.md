@@ -8,12 +8,18 @@ The verified runtime checkpoint is `365177d50e10bb932cd4005b68fc80ee68661f1b` (D
 Later commits may add handoff documentation or pending fixes; the evidence below remains pinned
 to that checkpoint until a new revision is actually checked.
 
-The PR also includes these clean follow-up code checkpoints: source-layout recovery
+The PR also includes these follow-up code checkpoints: source-layout recovery
 `258288b`, the reading hierarchy/source-link design `d145587` with exact-link follow-up `72e7400`, and effective source-routing
 guidance/typed provider recovery `da7b611`. Their focused checks passed before composition.
 They still require combined verification and fresh native tests; staging remains on `365177d`.
 The shared branch also preserves the separately reviewed save-acknowledgment fix `7f0dc6d`
 and citation-template `\endinput` handling `b01f9cb` with boundary checks `4e22c2f`.
+
+Source-layout checkpoint `258288b` is **not approved**. Independent review found two pending
+fixes: explicitly qualified upload paths must stay in their supplied folders, and conditional
+TeX declarations or conditional-only descendants must not authorize automatic recovery.
+A `\newif` declaration is not itself an open conditional. The reviewed child fix is not yet
+included; combined verification and a fresh native retry remain pending.
 
 ## Get the code and run the focused checks
 
