@@ -371,6 +371,38 @@ function normalize(base: string, target: string): string | null {
 }
 const directory = (file: string) =>
   file.includes('/') ? file.slice(0, file.lastIndexOf('/')) : '';
+function sourcePathCandidates(
+  root: string,
+  current: string,
+  target: string,
+  extension: string,
+): string[] {
+  target = target.trim();
+  if (!target.toLowerCase().endsWith(extension)) target += extension;
+  return [
+    ...new Set(
+      [
+        normalize(directory(root), target),
+        normalize(directory(current), target),
+      ].filter((path): path is string => path !== null),
+    ),
+  ];
+}
+
+/** Resolve an in-memory literal include using locate's ambiguity and path rules. */
+export function resolveTexInclude(
+  project: Project,
+  current: string,
+  target: string,
+): string | undefined {
+  const found = sourcePathCandidates(
+    project.root,
+    current,
+    target,
+    '.tex',
+  ).filter((path) => own(project.sources, path));
+  return found.length === 1 ? found[0] : undefined;
+}
 interface Token {
   key: string;
   span: Span;
@@ -508,16 +540,12 @@ export function locate(
       current: string,
       at: number,
     ) => {
-      target = target.trim();
-      if (!target.toLowerCase().endsWith(ext)) target += ext;
-      const candidates = [
-        ...new Set(
-          [
-            normalize(directory(selectedRoot), target),
-            normalize(directory(current), target),
-          ].filter((s): s is string => s !== null),
-        ),
-      ];
+      const candidates = sourcePathCandidates(
+        selectedRoot,
+        current,
+        target,
+        ext,
+      );
       if (!candidates.length) {
         warn(
           'UNSUPPORTED_ARGUMENT',

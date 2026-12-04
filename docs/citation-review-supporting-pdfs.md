@@ -85,7 +85,10 @@ This removes a separate 30-second receive cap; it does not establish the cause o
 client-side `UPLOAD_TIMEOUT` or guarantee a specific network throughput.
 
 Owned generic citation templates use the configured command only when literal reachable citation
-use or a top-level root-preamble package declaration makes it available. Otherwise they use standard
+use or a top-level preamble package declaration makes it available. Literal preamble inputs are
+followed in document order using the source parser's path and ambiguity rules. Inspection stops at
+the first document start, including one reached through an input; inactive, grouped, dynamic and
+body-only includes do not establish package availability. Otherwise the templates use standard
 `\cite` and report the chosen template before preview/acceptance. Explicit venue templates remain
 explicit. Saved compatible previews retain their exact bytes; an older incompatible generic
 acceptance is refused, with a fresh review required instead of silently rewriting its approved edit.
@@ -107,3 +110,20 @@ owned-journey suites exercise separate decisions and accepted ZIPs. Exact releas
 independent ordinary-input portal receipts are recorded separately. Scripted or AI operator actions
 establish software mechanics. Researcher semantic acceptance and effective native account/tool
 connection remain separate gates.
+
+## Native engineering retest — December 4
+
+The [sanitized actual-account receipt](evidence/citation-native-self-service-20261204.json)
+records ordinary ZIP/PDF intake, heading selection, native source inspection, separate signed-in
+decisions, actual accepted TeX/BibTeX downloads and compilation without repairs. Active, saved
+and reopened ZIPs matched exactly. Replacement, removal and identical restoration kept earlier
+approvals retired; a scanned PDF remained unavailable until replaced with searchable text.
+
+The accepted export followed a plain-language authorship clarification. The first uncoached
+response is retained separately, and one saved download needed a retry. These are AI-tester
+engineering observations on synthetic inputs, not genuine researcher acceptance or a measured
+quality, reliability or efficiency improvement. Private evidence remains outside Git.
+
+That receipt is pinned to deployed `fb6c8ce`. The subsequent included-preamble compatibility fix
+has separate automated regression coverage, including exact saved ZIP bytes for a first `citep`,
+`parencite` or `autocite` acceptance. The native journey has not been repeated on that later fix.

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { ConfirmedTemplate } from '../../src/references/audit/format.js';
+import type { Draft } from '../../src/references/audit/scan.js';
 import {
   manuscriptCitationTemplate,
   savedCitationTemplateCompatible,
@@ -148,14 +149,19 @@ it('uses only reachable source and refuses ambiguous or malformed generic source
 });
 
 /** Real parser/evidence/preview/decision mechanics; declared synthetic evidence, no model. */
-async function accepted(template: ConfirmedTemplate, preamble = '') {
+async function accepted(
+  template: ConfirmedTemplate,
+  input: string | Draft = '',
+) {
   const synthetic = createSyntheticDemoSessions();
   const sessions = new ReviewSessions({
     ...synthetic.options,
     template,
     decisionActor: reviewOwner.subject,
   });
-  const opened = sessions.open(draft(preamble));
+  const opened = sessions.open(
+    typeof input === 'string' ? draft(input) : input,
+  );
   const ref = { sessionId: opened.sessionId, revision: opened.revision };
   const batch = sessions.nextBatch(ref)!;
   sessions.recordAssessment({
@@ -293,4 +299,99 @@ it('refuses an incompatible older acceptance without altering its edits, evidenc
     'REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE',
   );
   expect(checkpoint).toEqual(preserved);
+});
+
+it.each([
+  ['citep', 'natbib'],
+  ['parencite', 'biblatex'],
+  ['autocite', 'biblatex'],
+] as const)(
+  'preserves a first accepted %s citation when its package is loaded through nested preamble inputs',
+  async (citationCommand, packageName) => {
+    const template = {
+      ...generic,
+      id: 'operator-generic-' + citationCommand + '@1',
+      citationCommand,
+    };
+    const original = draft('\\input{config/preamble}');
+    const input = {
+      ...original,
+      sources: {
+        ...original.sources,
+        'config/preamble.tex': '\\input packages\n',
+        'config/packages.tex': '\\RequirePackage{' + packageName + '}\n',
+      },
+    };
+    const { artifact, checkpoint } = await accepted(template, input);
+    expect(artifact.proposedSources['main.tex']).toContain(
+      '\\' + citationCommand + '{synthetic}',
+    );
+    const preserved = structuredClone(checkpoint);
+    expect(savedSourceProposalZip(checkpoint, artifact.draft)).toEqual(
+      sourceProposalZip(
+        Object.fromEntries(
+          Object.entries(artifact.proposedSources).filter(
+            ([file, text]) => artifact.draft.sources[file] !== text,
+          ),
+        ),
+      ),
+    );
+    expect(checkpoint).toEqual(preserved);
+    expect(manuscriptCitationTemplate(input, template)).toBe(template);
+  },
+);
+
+it.each([
+  ['% \\input{preamble}\n', ''],
+  ['\\newcommand{\\example}{\\input{preamble}}', ''],
+  ['\\texttt{\\input{preamble}}', ''],
+  ['\\iffalse\\input{preamble}\\fi', ''],
+  ['', '\\input{preamble}'],
+])(
+  'ignores inactive or body-only preamble includes: %s / %s',
+  (before, body) => {
+    const original = draft(before, body);
+    const input = {
+      ...original,
+      sources: { ...original.sources, 'preamble.tex': '\\usepackage{natbib}' },
+    };
+    expect(manuscriptCitationTemplate(input, generic)?.citationCommand).toBe(
+      'cite',
+    );
+    expect(savedCitationTemplateCompatible(input, generic)).toBe(false);
+  },
+);
+
+it('stops at an included document start before later root packages', () => {
+  const original = draft('\\input{preamble}\n\\usepackage{natbib}');
+  const input = {
+    ...original,
+    sources: {
+      ...original.sources,
+      'preamble.tex': '\\begin{document}\n\\usepackage{natbib}',
+    },
+  };
+  expect(savedCitationTemplateCompatible(input, generic)).toBe(false);
+});
+
+it('refuses ambiguous include paths and terminates preamble cycles', () => {
+  const original = draft('\\input{config/preamble}');
+  const input = {
+    ...original,
+    sources: {
+      ...original.sources,
+      'config/preamble.tex': '\\input{packages}',
+      'config/packages.tex': '\\usepackage{natbib}',
+      'packages.tex': '\\usepackage{natbib}',
+    },
+  };
+  expect(savedCitationTemplateCompatible(input, generic)).toBe(false);
+  const cyclic = {
+    ...original,
+    sources: {
+      ...original.sources,
+      'config/preamble.tex': '\\input{preamble}\n\\usepackage{natbib}',
+    },
+  };
+  expect(savedCitationTemplateCompatible(cyclic, generic)).toBe(true);
 });
