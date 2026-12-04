@@ -113,7 +113,7 @@ function recommendation(
 ): string {
   const proposal = finding.proposal;
   if (!proposal || !hasCorrection(proposal, format))
-    return `<section class="recommendation"><h4>No correction available</h4><p class="muted">${escape(proposal?.blockedReason || (proposal ? (format === 'latex' ? missingSourceChangeReason : unchangedCorrectionReason) : 'No supported correction was recorded for this concern.'))}</p></section>`;
+    return `<section class="recommendation"><h4>No correction available</h4><p class="muted">${escape(proposal?.blockedReason || (proposal ? (format === 'latex' ? missingSourceChangeReason : unchangedCorrectionReason) : 'No supported correction was recorded for this concern.'))}</p>${proposal ? `<details class="technical"><summary>Recorded proposal text</summary><h4>Recorded original</h4><pre>${escape(proposal.before)}</pre><h4>Recorded wording</h4><pre>${escape(proposal.after)}</pre></details>` : ''}</section>`;
   const edits = (proposal.edits ?? []).filter(
     (edit) => edit.before !== edit.after,
   );
@@ -123,7 +123,7 @@ function recommendation(
       (edit) =>
         edit.before === proposal.before && edit.after === proposal.after,
     );
-  return `<section class="recommendation"><h4>${finding.decision === 'accepted' ? 'Accepted recommendation' : 'Proposed recommendation'}</h4>${!proposal.canAccept ? `<p class="blocked">${escape(proposal.blockedReason || 'This suggestion needs more evidence before it can be accepted.')}</p>` : ''}${wording ? changes(proposal.before, proposal.after) : ''}${edits.map((edit) => `<p class="location">Source change · ${escape(edit.file)}</p>${changes(edit.before, edit.after)}`).join('')}</section>`;
+  return `<section class="recommendation"><h4>${finding.decision === 'accepted' ? 'Accepted recommendation' : 'Proposed recommendation'}</h4>${!proposal.canAccept ? `<p class="blocked">${escape(proposal.blockedReason || 'This suggestion needs more evidence before it can be accepted.')}</p>` : ''}${wording ? changes(proposal.before, proposal.after) : ''}${edits.map((edit) => `<p class="location">Source change · ${escape(edit.file)}</p>${changes(edit.before, edit.after)}`).join('')}${proposal.before === proposal.after ? `<details class="technical"><summary>Unchanged proposal wording</summary><pre>${escape(proposal.after)}</pre></details>` : ''}</section>`;
 }
 
 function findingSection(

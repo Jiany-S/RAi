@@ -123,7 +123,9 @@ it('retains source-only LaTeX changes, line locations and their exact before/aft
     startLine: 21,
     endLine: 24,
   };
-  finding.proposal!.before = finding.proposal!.after;
+  finding.proposal!.before =
+    'Unchanged recorded wording outside the selected claim.';
+  finding.proposal!.after = finding.proposal!.before;
   finding.proposal!.edits = [
     { file: 'references.bib', before: 'year={2020}', after: 'year={2021}' },
   ];
@@ -132,6 +134,9 @@ it('retains source-only LaTeX changes, line locations and their exact before/aft
   expect(html).toContain('Source change · references.bib');
   expect(html).toContain('year={2020}');
   expect(html).toContain('year={2021}');
+  expect(html).toContain(
+    'Unchanged recorded wording outside the selected claim.',
+  );
   expect(html).toContain('Accepted changes are available separately');
 });
 
@@ -147,10 +152,28 @@ it('retains blocked and unchanged proposals without calling them ready correctio
   expect(html).toContain('Additional inspected evidence is needed.');
   expect(html).toContain('<dt>Corrections ready</dt><dd>0</dd>');
   finding.proposal!.canAccept = true;
+  finding.proposal!.before =
+    'Recorded no-op wording beyond the selected passage.';
   finding.proposal!.after = finding.proposal!.before;
   html = renderReviewReport(value);
   expect(html).not.toContain('Proposed recommendation');
   expect(html).toContain('No correction available');
+  expect(html).toContain('Recorded no-op wording beyond the selected passage.');
+});
+
+it('retains unvalidated LaTeX wording as recorded text without presenting a usable source correction', () => {
+  const value = panel(),
+    finding = value.findings[0]!;
+  value.manuscript.format = 'latex';
+  finding.proposal!.before =
+    'Recorded original context beyond the selected claim.';
+  finding.proposal!.after = 'Unvalidated replacement wording.';
+  finding.proposal!.edits = [];
+  const html = renderReviewReport(value);
+  expect(html).toContain(finding.proposal!.before);
+  expect(html).toContain(finding.proposal!.after);
+  expect(html).toContain('No correction available');
+  expect(html).not.toContain('Proposed recommendation');
 });
 
 it('includes every finding at the supported limit and retains long text without truncation', () => {
