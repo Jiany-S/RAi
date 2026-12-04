@@ -53,7 +53,7 @@ credentials. The browser and MCP use the existing managed identity system instea
 | `RAI_MCP_CLIENT_IDS`                                              | JSON array of allowed MCP OAuth client IDs, distinct from the browser client.                                                                                            |
 | `RAI_ACTIVE_KEY_ID`, `RAI_ENCRYPTION_KEYS`                        | Active key and JSON key map for encrypted identity secrets; each key is canonical base64 for 32 bytes.                                                                   |
 | `RAI_PROJECT_FILE_HOSTS`                                          | JSON array of exact, lowercase download hostnames. Defaults to `[]`; with the regional option false, native-file import fails closed. Portal upload works independently. |
-| `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS`                          | Defaults to `false`. Only exact `true` enables the bounded observed native regional family described below; it does not change other download providers.                 |
+| `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS`                          | Defaults to `false`. Exact `true` enables the bounded Azure family and single observed Codex host below; other download providers remain exact.                          |
 | `HOST`, `PORT`, `RAI_TRUST_PROXY_HOPS`                            | Default bind `127.0.0.1:3000`, no trusted proxy. Proxy hops are explicitly limited to 0 or 1.                                                                            |
 | `DB_TIMEOUT_MS`, `SHUTDOWN_TIMEOUT_MS`                            | Default database deadline 5 s and shutdown deadline 10 s.                                                                                                                |
 
@@ -61,8 +61,14 @@ Existing managed-identity names are compatible: `APP_BASE_URL`, `AUTH0_DOMAIN`, 
 `AUTH0_CLIENT_SECRET`, and a 64-hex-character `AUTH0_SECRET` supply the corresponding settings when
 the `RAI_*` settings are absent. Keep secrets outside Git and logs.
 
-The optional regional policy admits only one Azure storage-account label matching
+The optional regional policy admits an Azure storage-account label matching
 `^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$`, after the existing raw HTTPS URL checks.
+It also admits the single exact hostname `sdmntprdenmarkeast.oaiusercontent.com`, observed in an
+authorized Codex `provided-file-https@1` handoff of an ordinary synthetic ZIP. That attempt was
+denied before DNS because the enabled regional policy recognized only Azure. The compatibility
+addition remains behind the same opt-in and admits no other `sdmntpr` names or general
+`*.oaiusercontent.com` wildcard. No configuration, host-list, credential or authorization change
+is required by this source change; the normal reviewed rollout remains separate.
 Actual native attachment attempts used both `oaisdmntprpolandcentral.blob.core.windows.net` and
 `oaisdmntprdenmarkeast.blob.core.windows.net`; the family is an observation-derived compatibility
 policy, not a published OpenAI host guarantee. The suffix is bounded by Azure's 24-character

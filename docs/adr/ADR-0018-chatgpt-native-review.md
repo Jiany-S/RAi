@@ -55,3 +55,9 @@ observed regional variation while retaining URL, public-DNS/pinned-TLS, redirect
 cancellation and authorization boundaries. It is not OpenAI or source authentication: matching
 Azure account names live in a customer-chosen namespace. GitHub and evidence fetchers remain exact.
 See the [intake policy and primary references](../citation-project-intake.md).
+
+The same opt-in also admits exactly `sdmntprdenmarkeast.oaiusercontent.com`, observed in an
+authorized Codex file-adapter handoff. Other names under that domain remain denied unless separately
+configured as exact hosts. No new default, wildcard, environment setting or authentication scope
+is introduced. The native file schema, transport restrictions and original manuscript validation
+remain unchanged; actual native retesting follows the reviewed source rollout.

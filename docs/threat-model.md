@@ -271,13 +271,17 @@ Actual ChatGPT connection and browser acceptance are not established by syntheti
 | Project delete -> late retry/worker     | Purge bytes/extracted text/title/filenames; hide all artifacts; minimal ID/hash/key tombstones reject resurrection and late publication. Backup/media erasure is not proven.                                                                                                                                                                                                      |
 | Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                                                                        |
 
-The native-only `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true` policy admits exactly the anchored
-`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family in addition to configured exact hosts.
+The native-only `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true` policy admits the anchored
+`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family and the single observed Codex
+hostname `sdmntprdenmarkeast.oaiusercontent.com` in addition to configured exact hosts. The Codex
+addition is an exact endpoint observed through its authorized provided-file adapter; no other
+`sdmntpr` hostname, sibling subdomain or general `*.oaiusercontent.com` wildcard is admitted.
 Both Poland Central and Denmark East account names were observed in actual failed native transfers;
 this is not a published vendor host inventory. Azure account names are customer-chosen in a global
 namespace. A matching prefix, public IP or valid Azure TLS certificate does not prove OpenAI account
 ownership, file identity or source authenticity. The rule only permits bounded network egress;
-file metadata/content remain untrusted. The flag defaults false, is absent from model inputs, and
+file metadata/content remain untrusted. Exact Codex host admission also provides no scientific
+source or file-content attestation. The flag defaults false, is absent from model inputs, and
 is not passed to raw GitHub/PMLR fetchers. No general Azure wildcard or region inventory is inferred.
 URL validation, all-public DNS, pinned TLS, redirect refusal, all budgets and final authorization
 checks continue after host admission. See [configuration and primary references](citation-project-intake.md).

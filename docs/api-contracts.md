@@ -215,8 +215,10 @@ authorization checks for requests carrying credentials also apply to this discov
 `file` is `{download_url,file_id,mime_type?,file_name?}` and is declared through
 `openai/fileParams: ["file"]`. There are no owner/approval/header/path parameters. The trusted exact
 host allowlist defaults empty (`FILE_HOST_DENIED`). A separate trusted setting,
-`RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true`, optionally admits only the anchored native-download
-family `^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$`. It defaults to `false` and is wired
+`RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true`, optionally admits the anchored native-download
+family `^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` and the exact observed Codex delivery
+hostname `sdmntprdenmarkeast.oaiusercontent.com`. No sibling/prefix or `*.oaiusercontent.com`
+wildcard is enabled. It defaults to `false` and is wired
 only into native provided-file intake, including its legacy and supporting-paper routes. Raw GitHub
 and public evidence fetchers retain their separate exact-host policies. A matching Azure account
 name grants bounded network egress; it does not authenticate OpenAI, a file's identity or its content.
