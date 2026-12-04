@@ -9,17 +9,24 @@ Later commits may add handoff documentation or pending fixes; the evidence below
 to that checkpoint until a new revision is actually checked.
 
 The PR also includes these follow-up code checkpoints: source-layout recovery
-`258288b`, the reading hierarchy/source-link design `d145587` with exact-link follow-up `72e7400`, and effective source-routing
-guidance/typed provider recovery `da7b611`. Their focused checks passed before composition.
-They still require combined verification and fresh native tests; staging remains on `365177d`.
+`258288b` with boundary fixes `a97485d`, the reading hierarchy/source-link design `d145587`
+with exact-link follow-up `72e7400` and panel-width fixes `087fe70`, effective source-routing
+guidance/typed provider recovery `da7b611`, and accurate incomplete-download copy `ffa25d5`.
+Their focused checks passed before composition. They still require full combined verification
+and fresh native tests; staging remains on `365177d`.
 The shared branch also preserves the separately reviewed save-acknowledgment fix `7f0dc6d`
 and citation-template `\endinput` handling `b01f9cb` with boundary checks `4e22c2f`.
 
-Source-layout checkpoint `258288b` is **not approved**. Independent review found two pending
-fixes: explicitly qualified upload paths must stay in their supplied folders, and conditional
-TeX declarations or conditional-only descendants must not authorize automatic recovery.
-A `\newif` declaration is not itself an open conditional. The reviewed child fix is not yet
-included; combined verification and a fresh native retry remain pending.
+The original source-layout review found two boundaries that `a97485d` now fixes: explicitly
+qualified upload paths stay in their supplied folders, and conditional TeX declarations or
+conditional-only descendants do not authorize automatic recovery. A `\newif` declaration is
+not itself an open conditional. Independent AI review passed 34/34 controlled checks and
+approved this child for staging validation. The first failed review is retained. This is
+separate from composed verification, native acceptance and protected-main code-owner approval.
+
+Publication checks on the composed code passed 239 focused tests across 17 files, server/UI
+typecheck, full lint/format checks, the static UI build and preview generation. Full aggregate
+verification and fresh native tests of these new changes remain pending.
 
 ## Get the code and run the focused checks
 
@@ -113,7 +120,7 @@ Keep these behavior guarantees while improving presentation:
   and preserves the original PDF.
 - Temporary native-file references, app capabilities and one-use download URLs stay private.
   Public static resources contain no manuscript data, identity or credentials.
-- Keep explicit download recovery after a host refusal. Do not silently switch delivery methods
+- Keep explicit download recovery after incomplete host delivery. Do not silently switch delivery methods
   after a cancelled, denied or failed request.
 
 A rendered-paper viewer is deferred. Improve the exact text/evidence presentation and real source
@@ -125,24 +132,36 @@ The [sanitized engineering checkpoint](evidence/chatgpt-native-engineering-36517
 the scope and hashes without private conversation links, file IDs, tickets or local credentials.
 The [tiny synthetic input and actual accepted export](evidence/native-chatgpt-365177d/README.md)
 are included so collaborators can inspect the exact source difference or compile the example.
+The [PDF report evidence](evidence/chatgpt-native-pdf-365177d.json) and
+[supplied-source ZIP evidence](evidence/chatgpt-native-zip-support-365177d.json) summarize later
+independent checks at the same live pin. They contain hashes and scoped results, without
+private conversation links, user paths or full manuscript/source quotations.
 
-| Journey/check at `365177d`          | Observed state                                                                                                                                                                                |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full local verification             | 2,638 application tests, 109 PostgreSQL integration tests, 28 Python tests and all 13 validation stages passed.                                                                               |
-| Required CI                         | [Run 47305945592](https://github.com/Jiany-S/RAi/actions/runs/47305945592), attempt 1, passed all real required steps.                                                                        |
-| Deployed transport/static UI        | 126 read-only live checks passed; 34 matching JSON/octet tools and exact v3/v2/v1 static resources.                                                                                           |
-| Native private-GitHub demonstration | Five selected original files imported; source evidence, Accept/Reject/Unresolved/Undo and saved-state recovery exercised. This does not attest to a complete remote repository inventory.     |
-| Actual accepted project download    | Downloaded ZIP retained all five files; only the accepted 26-byte citation addition changed. All four first compiler commands passed without repairs or package installation.                 |
-| Ordinary ZIP + supporting PDF       | Both original files imported, supporting physical-page evidence and findings saved. Attribution ambiguity correctly prevents unconditional acceptance in that case.                           |
-| Plain TeX + bibliography            | ChatGPT renamed `references.bib` to `references(1).bib`, leaving the original literal dependency unlinked. The included filename-layout recovery still needs a fresh native retry.            |
-| Native PDF review                   | Import, page-anchored text and saved findings work. The tested original-source lookup returned unavailable/no permitted receipts, so supported correction acceptance/export is still pending. |
-| Public distribution/fresh account   | Not verified. The observed native checks use an existing connected development account.                                                                                                       |
+| Journey/check at `365177d`          | Observed state                                                                                                                                                                                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full local verification             | 2,638 application tests, 109 PostgreSQL integration tests, 28 Python tests and all 13 validation stages passed.                                                                                                                                                 |
+| Required CI                         | [Run 47305945592](https://github.com/Jiany-S/RAi/actions/runs/47305945592), attempt 1, passed all real required steps.                                                                                                                                          |
+| Deployed transport/static UI        | 126 read-only live checks passed; 34 matching JSON/octet tools and exact v3/v2/v1 static resources.                                                                                                                                                             |
+| Native private-GitHub demonstration | Five selected original files imported; source evidence, Accept/Reject/Unresolved/Undo and saved-state recovery exercised. This does not attest to a complete remote repository inventory.                                                                       |
+| Actual accepted project download    | Downloaded ZIP retained all five files; only the accepted 26-byte citation addition changed. All four first compiler commands passed without repairs or package installation.                                                                                   |
+| Ordinary ZIP + supporting PDF       | A fresh clarified review produced the actual three-file export: one accepted citation and supplied bibliography entry only; 45 independent checks and four first compiler commands passed without repairs. The earlier ambiguous review is retained.            |
+| Plain TeX + bibliography            | ChatGPT renamed `references.bib` to `references(1).bib`, leaving the original literal dependency unlinked. The included filename-layout recovery still needs a fresh native retry.                                                                              |
+| Native PDF review                   | The actual downloaded recommendations report passed 26 independent checks: 1 Accept / 1 Reject / 1 Unresolved, exact source physical pages 1 and 6, and unchanged original PDF. Initial source failure is retained; the ordinary canonical-URL retry succeeded. |
+| Public distribution/fresh account   | Not verified. The observed native checks use an existing connected development account.                                                                                                                                                                         |
 
 The first local run at this pin passed application tests but could not start PostgreSQL because
 Docker was stopped. That failure was retained; an unchanged full rerun after starting Docker
-passed. Native delivery initially returned a host error/decline. Explicit **Direct download**
+passed. Native delivery initially returned a host error, which does not establish cancellation
+or denial. Explicit **Direct download**
 produced the real file even though the in-app browser did not emit a download event; the actual
 on-disk bytes and unrepaired compilation were checked.
+
+The supplied-source ZIP required a fresh review after the author clarified attribution;
+the earlier ambiguous review was preserved, with no in-place recovery claim. Its first
+XeLaTeX/BibTeX/two XeLaTeX commands all exited zero; nonfatal empty-journal and inputenc warnings
+remain recorded. The PDF report is recommendations only: independent artifact checks do not
+rewrite the PDF or independently repeat the operator's browser clicks. These live results
+apply to `365177d`, not the newly composed layout, guidance or feedback changes.
 
 These are AI-operated engineering checks on a synthetic manuscript. Physical human acceptance,
 scientific citation accuracy and improvement over competent vanilla GPT remain unmeasured.

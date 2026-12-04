@@ -35,13 +35,17 @@
     "inputScope": "Five selected files; complete remote tree not independently attested",
     "sourcePdfSha256": "df7c93f97204f8a3c2b10f6d5bf5265baac25f00c1ae3b473a3e1dbc102dacb2",
     "sourcePhysicalPagesShown": [2, 6, 7],
-    "savedDecisions": { "accepted": 1, "rejected": 1, "unresolved": 1 },
+    "savedDecisions": {
+      "accepted": 1,
+      "rejected": 1,
+      "unresolved": 1
+    },
     "undoExercised": true,
     "reopenedAfterDeployment": true,
     "downloadSha256": "2ce5d67e697d54cb9f80e0d2354337a442311bcc944b7ace33b944970dbae61d",
     "originalArchiveSha256": "63421e54167aa4a9a95f9fe0bf010f68b6140970da480a0c3c763690b14db5e3",
     "downloadBytes": 2021,
-    "delivery": "Explicit Direct download after native host returned an error/decline; actual on-disk file verified despite absent parent browser download event",
+    "delivery": "Explicit Direct download after the native host returned an error; cancellation or denial was not established. Actual on-disk file verified despite absent parent browser download event.",
     "independentExportChecks": 56,
     "changedFiles": ["main.tex"],
     "change": "Exactly one 26-byte citation addition using the existing guo2017calibration key",
@@ -65,7 +69,6 @@
   },
   "openNativeGaps": [
     "Plain-file upload may receive a ChatGPT numeric filename suffix, leaving a literal bibliography dependency unlinked",
-    "The tested PDF original-source lookup returned unavailable/no permitted receipts; accepted evidence-backed recommendations still need live completion",
     "Fresh-account installation and public distribution are unverified",
     "Rendered paper preview is deferred"
   ],
@@ -73,5 +76,8 @@
   "nativeFileIdsOrDownloadTicketsIncluded": false,
   "humanAcceptance": null,
   "qualityImprovementOverVanillaGpt": null,
-  "humanCodeOwnerApproval": false
+  "humanCodeOwnerApproval": false,
+  "nativePdfReportEvidence": "chatgpt-native-pdf-365177d.json",
+  "nativeSuppliedSourceZipEvidence": "chatgpt-native-zip-support-365177d.json",
+  "retainedInitialPdfFailure": "Initial source lookup returned unavailable/no permitted receipts; an ordinary exact canonical-URL retry succeeded in the same review. The first failure remains recorded."
 }
