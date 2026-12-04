@@ -54,6 +54,13 @@ allowlisted, public-address-pinned downloads. GitHub intake restricts provider o
 commit and validates archive paths without executing repository code or using local credentials.
 Private selected-file handoff proves the transferred files, not a complete repository inventory.
 
+Native public title discovery checks both fixed indexes and rechecks bounded candidates before
+sharing the three-result cap. ArXiv candidates retain their observed source-URL revision through
+recheck even when a DOI is present; another or unknown requested revision cannot supply its text.
+The same per-search dispatch ceiling, provider pacing/deadlines and caller cancellation apply.
+Index abstracts remain untrusted, abstract-only evidence; neither identity nor a quote authorizes
+a researcher decision. No caller URL fetch or general arXiv PDF retrieval is added.
+
 Export attachments use a short-lived one-use bearer URL outside model-visible content, tied to
 the originating OAuth authorization and current saved review version. Native host download is
 preferred; direct attachment fallback opens no project dashboard. Logs omit capability paths and

@@ -42,6 +42,13 @@ receipts plus related page IDs. Provider failures retain their static `PMLR_*` c
 PDF URL is not accepted as a publication-page selector. Provider origins, identity checks and
 network bounds remain unchanged. An outside web excerpt cannot replace a server-issued receipt.
 
+Plain native title discovery queries both public indexes, rechecks at most three candidates from
+each, then interleaves at most three returned abstracts. Crossref's result count cannot suppress
+arXiv. ArXiv title candidates use the observed source-URL revision for their ID recheck, including
+records with a DOI; the returned work and revision must match. The existing per-search dispatch
+ceiling, provider pacing/deadlines and caller cancellation remain in force. Exhausted or unavailable
+providers can still leave evidence incomplete. This path remains abstract-only and adds no PDF fetch.
+
 The opt-in [owned supplied-source development profile](citation-review-supplied-sources.md)
 binds the existing `rai-source-snapshot@1` corpus to the owned uploaded archive and exposes
 the agreed five cited wrappers as `owned-source-review@4`. Reports retain exact inspected text,
