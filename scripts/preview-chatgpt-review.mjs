@@ -25,7 +25,7 @@ const source = {
     'PDF extracted text only; graphics, formulas, reading order and scientific support are not certified.',
     'Publication https://proceedings.mlr.press/v70/guo17a.html; PDF SHA-256 ' +
       '0'.repeat(64) +
-      '; physical page 6 of 15.',
+      '; physical page 6 of 10.',
     'ChatGPT proposed supported: The passage describes a single positive temperature parameter for all classes.',
     'Exact selected evidence quote: ' + quote,
   ],
