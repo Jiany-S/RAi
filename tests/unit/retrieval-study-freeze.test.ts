@@ -237,6 +237,14 @@ beforeAll(async () => {
     'reply.txt',
   ])
     await create(file, exact);
+  await create(
+    'approved-capture-route.json',
+    JSON.stringify({
+      route: 'whole-message-code-copy-exact',
+      approved: true,
+      record: 'synthetic-fixture',
+    }),
+  );
   targetPlan = {
     kind: 'citation-review-proposed-target-plan@1',
     labelBasis: 'citation-review-cases@1',
@@ -645,6 +653,40 @@ test('capture provenance regression rejects deletion of a retained reply check',
   );
 });
 
+test.each(['native-exact', 'clipboard-exact', 'clipboard-crlf-approved'])(
+  'rejects unsupported measured capture route %s before sealing a run',
+  async (capture) => {
+    await create('absent/evaluator.json', 'Synthetic packet.\r\n');
+    try {
+      await assert.rejects(
+        buildFreeze(
+          {
+            ...developmentRecipe,
+            mode: 'measured',
+            settings: {
+              model: 'visible-label',
+              visibleMode: 'visible-mode',
+              reasoningEffort: 'Medium',
+              temporaryChat: true,
+              personalization: 'off',
+              web: 'off',
+              research: 'off',
+            },
+            routes: { ...recipe.routes, capture, delivery: 'attach' },
+            scoring: { status: 'agreed', agreement: 'agreement.txt' },
+          },
+          join(root, 'unsupported-' + capture),
+          root,
+          environment,
+        ),
+        /MEASURED_CAPTURE_ROUTE_UNSUPPORTED/,
+      );
+    } finally {
+      await unlink(join(root, 'absent/evaluator.json'));
+    }
+  },
+);
+
 test('binding regression 3 accepts approved equal tool hashes different from the candidates', async () => {
   await create('absent/evaluator.json', 'Synthetic packet.\r\n');
   const measured = {
@@ -659,7 +701,12 @@ test('binding regression 3 accepts approved equal tool hashes different from the
       web: 'off',
       research: 'off',
     },
-    routes: { ...recipe.routes, capture: 'native-exact', delivery: 'attach' },
+    routes: {
+      ...recipe.routes,
+      capture: 'whole-message-code-copy-exact',
+      captureApproval: 'approved-capture-route.json',
+      delivery: 'attach',
+    },
     scoring: { status: 'agreed', agreement: 'agreement.txt' },
   };
   try {
@@ -841,7 +888,8 @@ test('measured refuses dirty tree, undecided routes, unagreed scoring, and missi
   );
   const routes = {
     ...recipe.routes,
-    capture: 'native-exact',
+    capture: 'whole-message-code-copy-exact',
+    captureApproval: 'approved-capture-route.json',
     delivery: 'attach',
   };
   await assert.rejects(

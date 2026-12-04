@@ -40,6 +40,15 @@ The December 3 measured recipe requires `scope: "development-only"`, one family 
 
 A measured freeze requires a clean tree, confirmed visible settings, capture and delivery routes with evidence, `routes.uploadAuthorization`, and an agreed scoring receipt. It pins the exact bytes of those records. It checks paper-01 reviewer packets and the evaluator artifact pins from the target-status receipt. Only the authorized local operator runs these packet checks. The receipt's `selectionSha256` must equal the selection pin under the freeze's UTF-8 LF hash policy.
 
+The current measured converter requires a pinned Arm A timing receipt bound to a
+dual-copy capture record. Measured freezes therefore accept only
+`whole-message-code-copy-exact`, with its separate strict capture approval.
+`native-exact`, `clipboard-exact` and `clipboard-crlf-approved` remain available
+for rehearsal and diagnostics; a measured recipe using one fails before sealing
+with `MEASURED_CAPTURE_ROUTE_UNSUPPORTED`. Agree and implement their timing
+contract before enabling them for a measured run. This guard does not approve the
+dual-copy route or clear any other measured gate.
+
 Set `toolApproval` to `{catalog, actionSchema, record}`. The record has kind `citation-review-tool-approval@1`, the same two hashes, and `approved: true`. Paper-01 candidate output records the two effective hashes for reapproval. Keep the original candidates as comparison values. Build the pre-run seal with approved reference frames. In the conversion recipe bind the actual B/C frames and selected on-time captures, and retain the pre-run seal alongside it.
 
 Set `scoringInputs.adjudication` to the local receipt covering each applicable paper-01 target and control. The builder checks coverage, distinct annotators and the exact target-plan hash. It pins the receipt by byte count and SHA-256. Keep annotator identities, inspected scope, retained disputes and adjudicated rulings local. [Blank record templates](run-pack/RECORD-TEMPLATES.md)

@@ -142,6 +142,13 @@ requests. Synthetic Python/Node regressions cover these controls; they are not s
 or researcher-adjudication evidence. Actual first replies and the original negative pilot stay
 separate from fixtures, gold and later scoring artifacts.
 
+The retrieval-study measured freeze rejects capture routes without a supported
+Arm A timing contract before sealing a run. Only separately approved strict
+dual-copy capture has that contract; other routes remain rehearsal/diagnostic
+options. `retrieval-study-freeze.test.ts` covers all three rejected routes and
+the approved dual-copy conversion with a pinned timing receipt. No measured run
+or route agreement is established by those synthetic checks.
+
 ## Earlier platform matrix
 
 Scout integration evidence is in `tests/integration/scout-platform.test.ts` and the

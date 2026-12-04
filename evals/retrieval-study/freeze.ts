@@ -147,6 +147,10 @@ async function measuredPackets(
   ) {
     throw new Error('MEASURED_ROUTES_UNDECIDED');
   }
+  // Only dual-copy capture has the bound Arm A timing receipt required by
+  // measured conversion. Reject other routes before an operator starts a run.
+  if (routes.capture !== DUAL_COPY_ROUTE)
+    throw new Error('MEASURED_CAPTURE_ROUTE_UNSUPPORTED');
   if (scoring.status !== 'agreed' || !scoring.agreement)
     throw new Error('MEASURED_SCORING_UNAGREED');
   if (!routes.uploadAuthorization)
