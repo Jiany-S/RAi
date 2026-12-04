@@ -10,9 +10,15 @@ import {
   ownedReviewAssessmentInput,
   ownedReviewPageInput,
   ownedReviewEvidenceInput,
+  ownedSuppliedReviewEvidenceInput,
   ownedReviewEvidenceAssessmentInput,
   ownedReviewPreviewInput,
   ownedReviewRefInput,
+  ownedCitedContextInput,
+  ownedSourceAccessInput,
+  ownedCitedInspectInput,
+  ownedCitedAssessmentInput,
+  ownedCitedReportInput,
   safeOwnedReviewError,
 } from './review-contracts.js';
 
@@ -26,6 +32,8 @@ export function registerOwnedReviewTools(
     origin?: string;
   },
 ) {
+  const suppliedSources =
+    options.reviews.surfaceVersion === 'owned-source-review@4';
   function register(
     name: string,
     description: string,
@@ -54,7 +62,11 @@ export function registerOwnedReviewTools(
         },
         _meta: {
           securitySchemes: [{ type: 'oauth2', scopes: [scope] }],
-          'rai/surface': 'owned-source-review@3',
+          'rai/surface': options.reviews.surfaceVersion,
+          'rai/workflow': 'researcher-section@1',
+          ...(suppliedSources
+            ? { 'rai/development-contract': 'supplied-source-development@2' }
+            : {}),
         },
       },
       async (input, extra) => {
@@ -68,6 +80,15 @@ export function registerOwnedReviewTools(
           // Revocation during an asynchronous operation must also block its output.
           if ((await options.authorize(scope)).subject !== actor.subject)
             throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
+          const ref =
+            name === 'rai_project_review_open'
+              ? (result as { reviewId: string; revision: string })
+              : (input as { reviewId: string; revision: string });
+          await options.reviews.assertCurrent(
+            actor,
+            { reviewId: ref.reviewId, revision: ref.revision },
+            signal,
+          );
           const structuredContent = {
             status: 'ok' as const,
             result: result as Record<string, unknown>,
@@ -118,6 +139,48 @@ export function registerOwnedReviewTools(
       },
     );
   }
+  if (suppliedSources) {
+    register(
+      'rai_project_review_cited_context',
+      'List existing citation occurrences and complete paragraph context within the owned selected review scope. Use this even when triage reports no gap. No citation is judged by listing it.',
+      'rai:read',
+      ownedCitedContextInput,
+      (actor, input, signal) =>
+        options.reviews.citedContext(actor, input, signal),
+    );
+    register(
+      'rai_project_review_source_text',
+      'Search or read exact extracted page text from supporting PDFs added in the signed-in project portal (or a technical source bundle). request.operation is catalog, search, or read. Preserve work/version, physical page, source hash, UTF16 scope and selectionId receipts. Only displayed available text is evidence; partial extraction is incomplete. No URL fetch or model call. Identity is researcher-supplied, not independently verified.',
+      'rai:read',
+      ownedSourceAccessInput,
+      (actor, input, signal) =>
+        options.reviews.sourceText(actor, input, signal),
+    );
+    register(
+      'rai_project_review_inspect_cited',
+      'Inspect one exact claim at an existing citation using its returned occurrenceId and an optional source selectionId. Read/search first to select supplied full-text evidence. Omission uses available metadata/abstract only. A bounded follow-reference operation preserves source lineage. Owner, source snapshot and draft revision are rechecked.',
+      'rai:write',
+      ownedCitedInspectInput,
+      (actor, input, signal) =>
+        options.reviews.inspectCited(actor, input, signal),
+    );
+    register(
+      'rai_project_review_record_cited_assessment',
+      'Record a host semantic proposal for an inspected existing citation. Give grounds, claimScope, materiality, answer with exact quotes, and self-reported attribution. Absence from an excerpt requires not-enough-evidence. This cannot create researcher approval or manuscript edits.',
+      'rai:write',
+      ownedCitedAssessmentInput,
+      (actor, input, signal) =>
+        options.reviews.recordCitedAssessment(actor, input, signal),
+    );
+    register(
+      'rai_project_review_cited_report',
+      'Page existing-citation proposals with exact inspected text, provenance, occurrence/pair coverage and unresolved scope. Persist with review_save and inspect in the signed-in portal. Source support proposals do not accept edits.',
+      'rai:read',
+      ownedCitedReportInput,
+      (actor, input, signal) =>
+        options.reviews.citedReport(actor, input, signal),
+    );
+  }
   register(
     'rai_project_review_save',
     'Save the current owned report and its existing researcher decisions durably. This does not accept findings or restore an active engine after restart. Old draft versions invalidate saved suggestions. A storage error is not a successful save.',
@@ -127,9 +190,13 @@ export function registerOwnedReviewTools(
   );
   register(
     'rai_project_review_inspect_evidence',
-    'Inspect evidence for a proposed citation gap in the current owned draft. When the public index adapter is enabled and the user authorizes discovery, send input {searchTerms, discoveryOnly:true} to obtain unverified leads. Then verify a selected lead with input {candidateId} using a returned ID for this claim. The adapter reports metadata and abstract coverage. Claim support assessment, citation preview and researcher approval are separate steps.',
+    suppliedSources
+      ? 'Bind evidence to a citation gap in the current owned draft. If source_text already returned a relevant full-text window, send input {selectionId} with only that receipt. This reuses the exact supplied window without searching again. For a new corpus search send input {searchTerms}. If open reports no suppliedSourceBundle, use the enabled public adapter only with user authorization: input {searchTerms, discoveryOnly:true}, then {candidateId}. Do not send DOI, work, source text or mix the forms. Assess support separately.'
+      : 'Inspect evidence for a proposed citation gap in the current owned draft. When the public index adapter is enabled and the user authorizes discovery, send input {searchTerms, discoveryOnly:true} to obtain unverified leads. Then verify a selected lead with input {candidateId} using a returned ID for this claim. The adapter reports metadata and abstract coverage. Claim support assessment, citation preview and researcher approval are separate steps.',
     'rai:write',
-    ownedReviewEvidenceInput,
+    suppliedSources
+      ? ownedSuppliedReviewEvidenceInput
+      : ownedReviewEvidenceInput,
     (actor, input, signal) =>
       options.reviews.inspectEvidence(actor, input, signal),
   );
@@ -151,7 +218,7 @@ export function registerOwnedReviewTools(
   );
   register(
     'rai_project_review_open',
-    'Start a fresh process-local review for the current owned ready/partial source-ZIP snapshot. Reads original source bytes/root and returns a signed-in browser reviewUrl when configured. Assess bounded paragraphs, inspect evidence, record host proposals and preview supported citations. Warning pages preserve extraction limits. PDF review is unsupported; starting a run invokes no model and grants no researcher acceptance.',
+    'Start a fresh process-local review for the current owned source-ZIP snapshot. For a user-selected section pass selection {file,startLine,endLine}, an inclusive 1-based range of at most 200 lines in one reachable TeX file. The range must contain whole parsed paragraphs. Without selection the review covers the parsed project. Returns separate selected/outside coverage and a signed-in browser reviewUrl when configured. PDF review is unsupported; opening invokes no model and grants no approval.',
     'rai:write',
     ownedReviewOpenInput,
     (actor, input, signal) => options.reviews.open(actor, input, signal),

@@ -456,6 +456,62 @@ it('reclaims retired report slots on the next save while retaining another proje
   }
 });
 
+it('automatically preserves the first assessed batch in PostgreSQL before evidence or explicit save, without restoring an active engine', async () => {
+  const made = await imported();
+  const journal = createPostgresReviewJournal(database.db);
+  const bridge = createOwnedReviewBridge(repository, { journal });
+  const fresh = createOwnedReviewBridge(repository, { journal });
+  try {
+    const opened = await bridge.open(
+      actor,
+      { projectId: made.project.id, snapshotId: made.snapshot.id },
+      signal(),
+    );
+    const ref = { reviewId: opened.reviewId, revision: opened.revision };
+    const batch = (
+      await bridge.nextBatch(actor, { ...ref, maxParagraphs: 1 }, signal())
+    ).batch!;
+    const assessed = await bridge.recordAssessment(
+      actor,
+      {
+        ...ref,
+        assessment: {
+          batchId: batch.id,
+          revision: ref.revision,
+          attribution: {
+            host: 'PostgreSQL checkpoint fixture',
+            model: 'no-inference',
+          },
+          paragraphs: batch.paragraphs.map((paragraph) => ({
+            paragraphId: paragraph.id,
+            findings: [],
+          })),
+        },
+      },
+      signal(),
+    );
+    expect(assessed.reportPersistence.state).toBe('saved');
+    bridge.close();
+    const saved = await fresh.readSaved(
+      actor,
+      made.project.id,
+      ref.reviewId,
+      signal(),
+    );
+    expect(saved.report.coverage.assessed).toBe(1);
+    expect(saved.report.evidence).toEqual([]);
+    expect(saved.report.decisions).toEqual([]);
+    expect(saved.resume).toBe('fresh-run-required-after-restart');
+    expect(await fresh.list(actor, made.project.id, signal())).toEqual([]);
+    await expect(
+      fresh.readSaved(other, made.project.id, ref.reviewId, signal()),
+    ).rejects.toMatchObject({ code: 'OWNED_REVIEW_NOT_FOUND' });
+  } finally {
+    bridge.close();
+    fresh.close();
+  }
+});
+
 it('binds a real owned current ZIP snapshot to shared review coverage/report state without exposing raw bytes', async () => {
   const made = await imported(),
     ref = { projectId: made.project.id, snapshotId: made.snapshot.id };

@@ -1,7 +1,12 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createCitationReviewServer } from './tools/citation-review.js';
 import { ReviewSessions } from '../review-ui/service.js';
-import { createPublicDemoSessions, seedPublicDemo } from '../review-ui/demo.js';
+import {
+  createPublicDemoSessions,
+  createSyntheticDemoSessions,
+  seedPublicDemo,
+  seedSyntheticDemo,
+} from '../review-ui/demo.js';
 import { startCitationReviewPanel } from '../review-ui/server.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -50,9 +55,14 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   if (
     args.some(
       (arg) =>
-        !['--demo', '--fixture', '--panel-only', '--live', '--serve'].includes(
-          arg,
-        ) &&
+        ![
+          '--demo',
+          '--fixture',
+          '--uncited-fixture',
+          '--panel-only',
+          '--live',
+          '--serve',
+        ].includes(arg) &&
         !/^--panel-port=\d{1,5}$/.test(arg) &&
         !/^--source-snapshot=[^\u0000-\u001f]{1,4096}$/u.test(arg) &&
         !/^--citation-command=(?:cite|citep|parencite|autocite)$/.test(arg),
@@ -68,7 +78,9 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     args.find((arg) => arg.startsWith('--panel-port='))?.split('=')[1] ??
       (serve ? String(DEFAULT_SERVE_PORT) : '0'),
   );
-  const fixture = args.includes('--demo') || args.includes('--fixture');
+  const uncitedFixture = args.includes('--uncited-fixture');
+  const fixture =
+    args.includes('--demo') || args.includes('--fixture') || uncitedFixture;
   const mcpEnabled = !serve && !args.includes('--panel-only');
   const live = args.includes('--live');
   const sourceArgs = args.filter((arg) => arg.startsWith('--source-snapshot='));
@@ -98,13 +110,25 @@ export async function runCitationReview(args = process.argv.slice(2)) {
       }
     : undefined;
   const sessions = fixture
-    ? createPublicDemoSessions()
+    ? uncitedFixture
+      ? createSyntheticDemoSessions()
+      : createPublicDemoSessions()
     : new ReviewSessions({
         ...(sourceSnapshot ? { maxBatchParagraphs: 20 } : {}),
         ...(evidence ? { evidence } : {}),
         ...(template ? { template } : {}),
       });
-  if (fixture) await seedPublicDemo(sessions);
+  if (uncitedFixture)
+    await seedSyntheticDemo(sessions, { emptyBibliography: true });
+  else if (fixture) await seedPublicDemo(sessions);
+  // HTTP transports are per request; cited selections belong to the runtime's
+  // existing review sessions and retain their review/generation fences.
+  const citedReviews = sourceSnapshot
+    ? new ReviewSourceSessions(sessions, {
+        resolution: sourceSnapshot.resolution,
+        sources: () => sourceSnapshot.documents,
+      })
+    : undefined;
   const createServer = () => {
     const server = createCitationReviewServer(sessions, {
       publicIndexDiscovery: live,
@@ -114,14 +138,7 @@ export async function runCitationReview(args = process.argv.slice(2)) {
         );
       },
     });
-    if (sourceSnapshot)
-      registerCitedReviewTools(
-        server,
-        new ReviewSourceSessions(sessions, {
-          resolution: sourceSnapshot.resolution,
-          sources: () => sourceSnapshot.documents,
-        }),
-      );
+    if (citedReviews) registerCitedReviewTools(server, citedReviews);
     return server;
   };
   const panel = await startCitationReviewPanel(sessions, {
@@ -142,7 +159,9 @@ export async function runCitationReview(args = process.argv.slice(2)) {
     );
   if (fixture)
     process.stderr.write(
-      'Public-source offline walkthrough loaded; no provider/model/network calls.\n',
+      uncitedFixture
+        ? 'Synthetic offline walkthrough loaded; no provider/model/network calls.\n'
+        : 'Public-source offline walkthrough loaded; no provider/model/network calls.\n',
     );
   if (live)
     process.stderr.write(

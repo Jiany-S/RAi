@@ -7,6 +7,7 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import type { Actor } from '../domain/context.js';
 import { ApplicationError, errorStatus } from '../domain/errors.js';
+import { parseProjectLoginReturnPath } from '../identity/project-return.js';
 import { browserCredentials } from '../identity/http.js';
 import type { IdentityService } from '../identity/service.js';
 import {
@@ -20,6 +21,9 @@ import type { ImportReceipt } from './contracts.js';
 import type { CitationProjectService } from './service.js';
 import type { OwnedReviewSessions } from './owned-review.js';
 import { registerOwnedReviewRoutes } from './review-http.js';
+import type { SupportingPaperService } from './supporting-papers.js';
+import { paperUploadInput } from './supporting-papers.js';
+import { paperPageScript } from './supporting-papers-view.js';
 import {
   projectPageHtml,
   projectPageScript,
@@ -27,6 +31,7 @@ import {
 } from './view.js';
 
 export interface CitationProjectHttpDependencies {
+  papers?: SupportingPaperService;
   reviews?: OwnedReviewSessions;
   service: CitationProjectService;
   identity: IdentityService;
@@ -105,6 +110,98 @@ export function registerCitationProjectRoutes<Log extends FastifyBaseLogger>(
     }
   }
   app.register(async (scope) => {
+    scope.get('/assets/citation-papers.js', async (_request, reply) =>
+      reply.type('text/javascript; charset=utf-8').send(paperPageScript),
+    );
+    if (options.papers)
+      scope.register(async (paperScope) => {
+        const papers = options.papers!;
+        const checks = new WeakMap<FastifyRequest, () => Promise<void>>();
+        const reauthorize = async (request: FastifyRequest) => {
+          const actor = await options.identity.authenticate(
+            browserCredentials(request, options.identity.sessionCookieName),
+          );
+          if (actor.subject !== context(request).actor.subject)
+            throw new ApplicationError('UNAUTHORIZED');
+        };
+        paperScope.addHook(
+          'preSerialization',
+          async (request, reply, payload) => {
+            if (reply.statusCode < 400) {
+              await reauthorize(request);
+              await checks.get(request)?.();
+            }
+            return payload;
+          },
+        );
+        const base = '/api/citation-projects/:projectId/papers';
+        const guard = (
+          request: FastifyRequest,
+          value: { snapshotId: string; sourceGeneration: number },
+        ) => {
+          const { actor, signal } = context(request),
+            id = (request.params as { projectId: string }).projectId;
+          checks.set(request, () =>
+            papers.assertCurrent(
+              actor,
+              id,
+              value.snapshotId,
+              value.sourceGeneration,
+              signal,
+            ),
+          );
+        };
+        paperScope.get(base, async (request) => {
+          const { actor, signal } = context(request),
+            id = (request.params as { projectId: string }).projectId;
+          const result = await papers.context(actor, id, signal);
+          guard(request, result);
+          return result;
+        });
+        paperScope.post(
+          base,
+          { bodyLimit: Math.ceil((MAX_UPLOAD_BYTES * 4) / 3) + 32768 },
+          async (request) => {
+            const { actor, signal } = context(request),
+              id = (request.params as { projectId: string }).projectId;
+            const body = parse(
+              z.strictObject({
+                input: paperUploadInput,
+                contentBase64: z.string().min(4).max(maxBase64),
+              }),
+              request.body,
+            );
+            const decoded = decodeProjectUpload({
+              input: { idempotencyKey: 'paper-upload' },
+              contentBase64: body.contentBase64,
+            });
+            const result = await papers.add(
+              actor,
+              id,
+              body.input,
+              decoded.bytes,
+              signal,
+              () => reauthorize(request),
+            );
+            guard(request, result);
+            return result;
+          },
+        );
+        paperScope.delete(base + '/:paperId', async (request) => {
+          const { actor, signal } = context(request),
+            params = request.params as { projectId: string; paperId: string };
+          await reauthorize(request);
+          const result = await papers.remove(
+            actor,
+            params.projectId,
+            params.paperId,
+            request.body,
+            signal,
+          );
+          guard(request, result);
+          return result;
+        });
+      });
     if (options.reviews)
       registerOwnedReviewRoutes(scope, {
         service: options.service,
@@ -172,8 +269,16 @@ export function registerCitationProjectRoutes<Log extends FastifyBaseLogger>(
           request.routeOptions.url?.startsWith('/projects') &&
           error instanceof ApplicationError &&
           error.code === 'UNAUTHORIZED'
-        )
-          return reply.redirect('/auth/login');
+        ) {
+          const target = parseProjectLoginReturnPath(
+            request.method === 'GET' ? request.url : '',
+          );
+          return reply.redirect(
+            target.success
+              ? '/auth/login?returnTo=' + encodeURIComponent(target.data)
+              : '/auth/login',
+          );
+        }
         throw error;
       }
     });

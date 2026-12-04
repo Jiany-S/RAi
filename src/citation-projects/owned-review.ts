@@ -1,14 +1,28 @@
 import { createHash } from 'node:crypto';
 import { actorSchema } from '../domain/context.js';
 import type { Actor } from '../domain/context.js';
-import { untilStopped } from '../references/audit/scan.js';
-import type { Draft } from '../references/audit/scan.js';
+import {
+  InvalidParagraphSelection,
+  fingerprint,
+  untilStopped,
+} from '../references/audit/scan.js';
+import type { Draft, ParagraphSelection } from '../references/audit/scan.js';
 import type { ReviewBatch } from '../references/review/index.js';
 import type { ReviewSessions } from '../review-ui/service.js';
-import { ReviewTransportError } from '../review-ui/contracts.js';
+import type { ReviewSourceSessions } from '../review-ui/source-review.js';
+import {
+  ReviewTransportError,
+  selectedSourceWindowInput,
+} from '../review-ui/contracts.js';
 import type { CurrentReviewSnapshot } from './repository.js';
 import type { OwnedSourceDraft } from './review-source.js';
-import type { ReviewJournal, ReviewCheckpoint } from './review-journal.js';
+import type {
+  ReviewJournal,
+  ReviewCheckpoint,
+  StoredReviewCheckpoint,
+} from './review-journal.js';
+import { sourceProposalZip } from './source-proposal-zip.js';
+import { savedSourceProposalZip } from './saved-source-proposal.js';
 import { anchorSupportAnswer } from '../references/support/quote-anchors.js';
 import {
   OwnedReviewError,
@@ -18,11 +32,17 @@ import {
   ownedReviewPageInput,
   ownedReviewRefInput,
   ownedReviewEvidenceInput,
+  ownedSuppliedReviewEvidenceInput,
   ownedReviewEvidenceAssessmentInput,
   ownedReviewPreviewInput,
   ownedReviewDecisionInput,
   ownedReviewOperatorPageInput,
   ownedReviewOperatorEvidenceInput,
+  ownedCitedContextInput,
+  ownedSourceAccessInput,
+  ownedCitedInspectInput,
+  ownedCitedAssessmentInput,
+  ownedCitedReportInput,
   parseOwnedReview,
 } from './review-contracts.js';
 
@@ -30,7 +50,10 @@ type CoreReport = ReturnType<ReviewSessions['report']>;
 type Awaitable<T> = T | Promise<T>;
 /** Model operations and the separate authenticated operator capability share revision guards. */
 export interface OwnedReviewEngine {
-  open(draft: Draft): Awaitable<CoreReport>;
+  sources?: ReviewSourceSessions;
+  suppliedSourceBundle?: boolean;
+  sourceLimitations?: string[];
+  open(draft: Draft, selection?: ParagraphSelection): Awaitable<CoreReport>;
   nextBatch(input: unknown): Awaitable<ReviewBatch | null>;
   recordAssessment(input: unknown): Awaitable<CoreReport>;
   report(input: unknown): Awaitable<CoreReport>;
@@ -51,6 +74,8 @@ export interface OwnedReviewSnapshotPort {
   ): Promise<CurrentReviewSnapshot | undefined>;
 }
 interface Binding {
+  representation?: 'original-source-zip@1' | 'reachable-source-zip@2';
+  sourceGeneration?: number;
   projectId: string;
   documentId: string;
   snapshotId: string;
@@ -147,16 +172,22 @@ export class OwnedReviewSessions {
   constructor(
     readonly options: {
       snapshots: OwnedReviewSnapshotPort;
+      suppliedSources?: boolean;
       readSource(
         access: CurrentReviewSnapshot,
         signal: AbortSignal,
       ): Promise<OwnedSourceDraft>;
-      createEngine(actor: Actor): OwnedReviewEngine;
+      createEngine(actor: Actor, source: OwnedSourceDraft): OwnedReviewEngine;
       journal?: ReviewJournal;
       now?: () => number;
     },
   ) {
     this.#now = options.now ?? Date.now;
+  }
+  get surfaceVersion() {
+    return this.options.suppliedSources
+      ? ('owned-source-review@4' as const)
+      : ('owned-source-review@3' as const);
   }
   #drop(entry: Entry) {
     entry.stop.abort();
@@ -200,7 +231,12 @@ export class OwnedReviewSessions {
       snapshot.derivedHash === snapshot.extraction.derivedHash
     );
   }
-  async #authority(entry: Entry, actor: Actor, signal: AbortSignal) {
+  async #authority(
+    entry: Entry,
+    actor: Actor,
+    signal: AbortSignal,
+    keepOnCancellation = false,
+  ) {
     try {
       const access = await untilStopped(signal, () =>
         this.options.snapshots.read(actor, entry.binding, false, signal),
@@ -209,11 +245,17 @@ export class OwnedReviewSessions {
         !this.#valid(access, actor, entry.binding) ||
         access.snapshot.rawHash !== entry.binding.rawHash ||
         access.snapshot.derivedHash !== entry.binding.extractionDerivedHash ||
-        access.snapshot.documentId !== entry.binding.documentId
+        access.snapshot.documentId !== entry.binding.documentId ||
+        (access.sourceGeneration ?? 0) !== (entry.binding.sourceGeneration ?? 0)
       )
         throw new OwnedReviewError('OWNED_REVIEW_STALE');
     } catch (error) {
-      this.#drop(entry);
+      if (
+        !keepOnCancellation ||
+        !signal.aborted ||
+        error instanceof OwnedReviewError
+      )
+        this.#drop(entry);
       throw error instanceof OwnedReviewError
         ? error
         : new OwnedReviewError(
@@ -258,13 +300,19 @@ export class OwnedReviewSessions {
         ? ('researcher-reviewed-proposal' as const)
         : ('unreviewed-proposal' as const),
       revision: entry.revision,
-      surfaceVersion: 'owned-source-review@3' as const,
+      surfaceVersion: this.surfaceVersion,
+      workflowRevision: 'researcher-section@1' as const,
       source: this.#source(entry),
       coverage: report.coverage,
       paragraphTraversal: { ...traversal, nextAction },
       template: report.template,
       resolution: report.resolution,
-      coverageScope: 'parsed-paragraph-triage' as const,
+      coverageScope: report.selectedCoverage
+        ? ('selected-paragraph-triage' as const)
+        : ('parsed-paragraph-triage' as const),
+      ...(report.selectedCoverage
+        ? { selectedCoverage: report.selectedCoverage }
+        : {}),
       findings: report.findings.length,
       unresolved: report.unresolvedFindings.length,
       persistence: 'process-local' as const,
@@ -274,11 +322,12 @@ export class OwnedReviewSessions {
         resume: 'fresh-run-required-after-restart' as const,
       },
       reviewRepresentation: {
-        id: 'original-source-zip@1',
+        id: entry.binding.representation ?? 'original-source-zip@1',
         root: entry.binding.root,
         sourceHash: entry.binding.sourceHash,
         parserLimits: {
-          maxSourceFiles: 40,
+          maxSourceFiles:
+            entry.binding.representation === 'reachable-source-zip@2' ? 64 : 40,
           maxSourceBytes: 1000000,
           maxPathChars: 240,
           maxParagraphs: maxPreparedParagraphs,
@@ -298,8 +347,15 @@ export class OwnedReviewSessions {
           report.capabilities.humanDecisions ===
             'authenticated-operator-channel',
         sourceEdits: false,
+        suppliedSources: !!entry.engine.sources,
+        ...(entry.engine.sources
+          ? { suppliedSourceBundle: entry.engine.suppliedSourceBundle === true }
+          : {}),
+        sourceIdentityMode: entry.engine.suppliedSourceBundle
+          ? 'supplied-snapshot-observations'
+          : 'configured-adapter',
       },
-      limitations: [...limitations],
+      limitations: [...limitations, ...(entry.engine.sourceLimitations ?? [])],
       warnings: {
         ...descriptor(this.#warnings(entry, report)),
         origins: {
@@ -318,7 +374,10 @@ export class OwnedReviewSessions {
   }
   async open(actor: Actor, raw: unknown, caller: AbortSignal) {
     this.#actor(actor);
-    const ref = parseOwnedReview(ownedReviewOpenInput, raw);
+    const { selection, sourceGeneration, ...ref } = parseOwnedReview(
+      ownedReviewOpenInput,
+      raw,
+    );
     this.#prune();
     const checking = [...this.#checking.values()].reduce(
       (sum, count) => sum + count,
@@ -353,6 +412,11 @@ export class OwnedReviewSessions {
       if (!this.#valid(head, actor, ref))
         throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
       if (
+        sourceGeneration !== undefined &&
+        sourceGeneration !== (head.sourceGeneration ?? 0)
+      )
+        throw new OwnedReviewError('OWNED_REVIEW_STALE');
+      if (
         head.snapshot.mediaType !== 'application/zip' ||
         head.snapshot.extraction?.format !== 'source_zip'
       )
@@ -364,7 +428,9 @@ export class OwnedReviewSessions {
           (previous.binding.snapshotId !== head.snapshot.id ||
             previous.binding.rawHash !== head.snapshot.rawHash ||
             previous.binding.extractionDerivedHash !==
-              head.snapshot.derivedHash)
+              head.snapshot.derivedHash ||
+            (previous.binding.sourceGeneration ?? 0) !==
+              (head.sourceGeneration ?? 0))
         )
           this.#drop(previous);
       }
@@ -390,6 +456,8 @@ export class OwnedReviewSessions {
       );
       if (!this.#valid(access, actor, ref))
         throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
+      if ((access.sourceGeneration ?? 0) !== (head.sourceGeneration ?? 0))
+        throw new OwnedReviewError('OWNED_REVIEW_STALE');
       if (
         access.snapshot.mediaType !== 'application/zip' ||
         access.snapshot.extraction?.format !== 'source_zip'
@@ -398,10 +466,17 @@ export class OwnedReviewSessions {
       const source = await untilStopped(signal, () =>
         this.options.readSource(access, signal),
       );
-      engine = this.options.createEngine(actor);
+      engine = this.options.createEngine(actor, source);
       const report = await untilStopped(signal, async () =>
-        engine!.open(source.draft),
+        engine!.open(source.draft, selection),
       );
+      if (
+        selection &&
+        (report.selectedCoverage?.file !== selection.file ||
+          report.selectedCoverage.startLine !== selection.startLine ||
+          report.selectedCoverage.endLine !== selection.endLine)
+      )
+        throw new OwnedReviewError('REVIEW_SELECTION_INVALID');
       entry = {
         id: report.sessionId,
         ownerId: actor.subject,
@@ -414,6 +489,10 @@ export class OwnedReviewSessions {
         savedAt: null,
         checkpointSequence: 0,
         binding: {
+          ...(source.scope.representation
+            ? { representation: source.scope.representation }
+            : {}),
+          sourceGeneration: access.sourceGeneration ?? 0,
           ...ref,
           documentId: access.snapshot.documentId,
           rawHash: access.snapshot.rawHash,
@@ -442,6 +521,8 @@ export class OwnedReviewSessions {
         } catch {
           /* safe disposal */
         }
+      if (error instanceof InvalidParagraphSelection)
+        throw new OwnedReviewError('REVIEW_SELECTION_INVALID');
       throw error instanceof OwnedReviewError
         ? error
         : new OwnedReviewError(
@@ -452,12 +533,7 @@ export class OwnedReviewSessions {
       this.#release(this.#checking, actor.subject);
     }
   }
-  async #run<T>(
-    actor: Actor,
-    ref: { reviewId: string; revision: string },
-    caller: AbortSignal,
-    action: (entry: Entry, signal: AbortSignal) => Awaitable<T>,
-  ): Promise<T> {
+  #currentEntry(actor: Actor, ref: { reviewId: string; revision: string }) {
     this.#actor(actor);
     this.#prune();
     const entry = this.#entries.get(ref.reviewId);
@@ -465,14 +541,26 @@ export class OwnedReviewSessions {
       throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
     if (entry.revision !== ref.revision)
       throw new OwnedReviewError('OWNED_REVIEW_STALE');
-    if (entry.busy) throw new OwnedReviewError('OWNED_REVIEW_BUSY');
-    entry.busy = true;
-    const signal = AbortSignal.any([
+    return entry;
+  }
+  #operationSignal(entry: Entry, caller: AbortSignal) {
+    return AbortSignal.any([
       caller,
       this.#stop.signal,
       entry.stop.signal,
       AbortSignal.timeout(limits.operationMs),
     ]);
+  }
+  async #run<T>(
+    actor: Actor,
+    ref: { reviewId: string; revision: string },
+    caller: AbortSignal,
+    action: (entry: Entry, signal: AbortSignal) => Awaitable<T>,
+  ): Promise<T> {
+    const entry = this.#currentEntry(actor, ref);
+    if (entry.busy) throw new OwnedReviewError('OWNED_REVIEW_BUSY');
+    entry.busy = true;
+    const signal = this.#operationSignal(entry, caller);
     try {
       await this.#authority(entry, actor, signal);
       const result = await untilStopped(signal, async () =>
@@ -559,6 +647,28 @@ export class OwnedReviewSessions {
       return this.#summary(entry, report);
     });
   }
+  async sourceGeneration(
+    actor: Actor,
+    projectId: string,
+    snapshotId: string,
+    signal: AbortSignal,
+  ) {
+    this.#actor(actor);
+    const access = await this.options.snapshots.read(
+      actor,
+      { projectId, snapshotId },
+      false,
+      signal,
+    );
+    if (
+      !access ||
+      access.project.ownerId !== actor.subject ||
+      access.project.id !== projectId ||
+      access.project.activeSnapshotId !== snapshotId
+    )
+      throw new OwnedReviewError('OWNED_REVIEW_STALE');
+    return access.sourceGeneration ?? 0;
+  }
   async list(actor: Actor, projectId: string, signal: AbortSignal) {
     this.#actor(actor);
     this.#prune();
@@ -607,11 +717,33 @@ export class OwnedReviewSessions {
         throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
     });
   }
+  async assertCurrent(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedReviewRefInput, raw);
+    const entry = this.#currentEntry(actor, input);
+    const bounded = this.#operationSignal(entry, signal);
+    // This final authority check reads no engine state. A concurrent portal
+    // read must not turn a previously committed mutation into a busy response.
+    await this.#authority(entry, actor, bounded, true);
+    if (this.#entries.get(entry.id) !== entry)
+      throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
+    if (bounded.aborted) throw new OwnedReviewError('CANCELLED');
+    entry.expires = this.#now() + limits.ttlMs;
+  }
   /** Prepared evidence and semantic proposals remain distinct from researcher decisions. */
   async inspectEvidence(actor: Actor, raw: unknown, signal: AbortSignal) {
-    const input = parseOwnedReview(ownedReviewEvidenceInput, raw);
+    const input = parseOwnedReview(
+      this.options.suppliedSources
+        ? ownedSuppliedReviewEvidenceInput
+        : ownedReviewEvidenceInput,
+      raw,
+    );
     return this.#run(actor, input, signal, async (entry, boundedSignal) => {
-      if (!entry.engine.inspectEvidence)
+      if (
+        !entry.engine.inspectEvidence ||
+        (this.options.suppliedSources &&
+          selectedSourceWindowInput.safeParse(input.input).success &&
+          !entry.engine.suppliedSourceBundle)
+      )
         throw new OwnedReviewError('REVIEW_CAPABILITY_UNAVAILABLE');
       const { reviewId, ...rest } = input;
       const result = await entry.engine.inspectEvidence(
@@ -623,6 +755,66 @@ export class OwnedReviewSessions {
         throw new OwnedReviewError('REVIEW_EVIDENCE_TOO_LARGE');
       return result;
     });
+  }
+  #sourceRun<T>(
+    actor: Actor,
+    input: { reviewId: string; revision: string },
+    signal: AbortSignal,
+    mutation: boolean,
+    action: (
+      sources: ReviewSourceSessions,
+      coreInput: Record<string, unknown>,
+      bounded: AbortSignal,
+    ) => Awaitable<T>,
+  ) {
+    return this.#run(actor, input, signal, async (entry, bounded) => {
+      if (!entry.engine.sources)
+        throw new OwnedReviewError('REVIEW_CAPABILITY_UNAVAILABLE');
+      const { reviewId, ...rest } = input;
+      const result = await action(
+        entry.engine.sources,
+        { ...rest, sessionId: reviewId },
+        bounded,
+      );
+      if (bytes(result) > 128000)
+        throw new OwnedReviewError('REVIEW_EVIDENCE_TOO_LARGE');
+      if (mutation) entry.needsSave = true;
+      return result;
+    });
+  }
+  citedContext(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedCitedContextInput, raw);
+    return this.#sourceRun(actor, input, signal, false, (sources, core) =>
+      sources.context(core),
+    );
+  }
+  sourceText(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedSourceAccessInput, raw);
+    return this.#sourceRun(actor, input, signal, false, (sources, core) =>
+      sources.access(core),
+    );
+  }
+  inspectCited(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedCitedInspectInput, raw);
+    return this.#sourceRun(
+      actor,
+      input,
+      signal,
+      true,
+      (sources, core, bounded) => sources.inspect(core, bounded),
+    );
+  }
+  recordCitedAssessment(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedCitedAssessmentInput, raw);
+    return this.#sourceRun(actor, input, signal, true, (sources, core) =>
+      sources.record(core),
+    );
+  }
+  citedReport(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedCitedReportInput, raw);
+    return this.#sourceRun(actor, input, signal, false, (sources, core) =>
+      sources.report(core),
+    );
   }
   async recordEvidenceAssessment(
     actor: Actor,
@@ -720,8 +912,16 @@ export class OwnedReviewSessions {
       derivedHash: entry.binding.extractionDerivedHash,
       source: this.#source(entry),
       warnings: this.#warnings(entry, report),
-      limitations: [...limitations],
+      limitations: [...limitations, ...(entry.engine.sourceLimitations ?? [])],
       report,
+      ...(entry.engine.sources
+        ? {
+            citedReview: entry.engine.sources.snapshot({
+              sessionId: entry.id,
+              revision: entry.revision,
+            }),
+          }
+        : {}),
       savedBy: actor.subject,
       savedAt: new Date(this.#now()).toISOString(),
     };
@@ -769,7 +969,38 @@ export class OwnedReviewSessions {
     if (!this.options.journal) return [];
     return this.options.journal.list(actor, projectId, signal);
   }
-  async readSaved(
+  async #savedSnapshot(
+    actor: Actor,
+    checkpoint: StoredReviewCheckpoint,
+    includeArchive: boolean,
+    signal: AbortSignal,
+  ) {
+    const ref = {
+      projectId: checkpoint.projectId,
+      snapshotId: checkpoint.snapshotId,
+    };
+    const access = await untilStopped(signal, () =>
+      this.options.snapshots.read(actor, ref, includeArchive, signal),
+    );
+    if (
+      !this.#valid(access, actor, ref) ||
+      access.snapshot.rawHash !== checkpoint.rawHash ||
+      access.snapshot.derivedHash !== checkpoint.derivedHash ||
+      (access.sourceGeneration ?? 0) !==
+        ('source' in checkpoint
+          ? (checkpoint.source.sourceGeneration ?? 0)
+          : 0) ||
+      (checkpoint.schemaVersion === 'rai-owned-review-checkpoint@2' &&
+        (checkpoint.source.projectId !== ref.projectId ||
+          checkpoint.source.snapshotId !== ref.snapshotId ||
+          checkpoint.source.documentId !== access.snapshot.documentId ||
+          checkpoint.source.rawHash !== checkpoint.rawHash ||
+          checkpoint.source.extractionDerivedHash !== checkpoint.derivedHash))
+    )
+      throw new OwnedReviewError('OWNED_REVIEW_STALE');
+    return access;
+  }
+  async #readSavedCheckpoint(
     actor: Actor,
     projectId: string,
     reviewId: string,
@@ -778,29 +1009,44 @@ export class OwnedReviewSessions {
     this.#actor(actor);
     if (!/^[a-f0-9]{32}$/.test(reviewId))
       throw new OwnedReviewError('INVALID_INPUT');
-    const checkpoint = await this.options.journal?.read(
+    const journal = this.options.journal;
+    const checkpoint =
+      journal &&
+      (await untilStopped(signal, () =>
+        journal.read(actor, projectId, reviewId, signal),
+      ));
+    if (
+      !checkpoint ||
+      checkpoint.savedBy !== actor.subject ||
+      checkpoint.projectId !== projectId ||
+      checkpoint.reviewId !== reviewId
+    )
+      throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
+    await this.#savedSnapshot(actor, checkpoint, false, signal);
+    return checkpoint;
+  }
+  async readSaved(
+    actor: Actor,
+    projectId: string,
+    reviewId: string,
+    signal: AbortSignal,
+  ) {
+    return (await this.readSavedForDelivery(actor, projectId, reviewId, signal))
+      .report;
+  }
+  async readSavedForDelivery(
+    actor: Actor,
+    projectId: string,
+    reviewId: string,
+    signal: AbortSignal,
+  ) {
+    const checkpoint = await this.#readSavedCheckpoint(
       actor,
       projectId,
       reviewId,
       signal,
     );
-    if (!checkpoint) throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
-    const access = await this.options.snapshots.read(
-      actor,
-      { projectId, snapshotId: checkpoint.snapshotId },
-      false,
-      signal,
-    );
-    if (
-      !this.#valid(access, actor, {
-        projectId,
-        snapshotId: checkpoint.snapshotId,
-      }) ||
-      access.snapshot.rawHash !== checkpoint.rawHash ||
-      access.snapshot.derivedHash !== checkpoint.derivedHash
-    )
-      throw new OwnedReviewError('OWNED_REVIEW_STALE');
-    return {
+    const report = {
       ...checkpoint,
       sourceScopeAvailable:
         checkpoint.schemaVersion === 'rai-owned-review-checkpoint@2',
@@ -814,6 +1060,87 @@ export class OwnedReviewSessions {
       resume: 'fresh-run-required-after-restart',
       sourceEditsApplied: false,
     };
+    return { report, checkpointHash: fingerprint(checkpoint) };
+  }
+  /** Read a current saved proposal without recreating the active review or new decisions. */
+  async downloadSavedSources(
+    actor: Actor,
+    projectId: string,
+    raw: unknown,
+    caller: AbortSignal,
+  ) {
+    this.#actor(actor);
+    const { reviewId, revision } = parseOwnedReview(ownedReviewRefInput, raw);
+    if (this.#closed) throw new OwnedReviewError('OWNED_REVIEW_UNAVAILABLE');
+    const checking = [...this.#checking.values()].reduce(
+      (sum, count) => sum + count,
+      0,
+    );
+    const ownedChecking = this.#checking.get(actor.subject) ?? 0;
+    if (checking >= limits.global || ownedChecking >= limits.perOwner)
+      throw new OwnedReviewError('OWNED_REVIEW_LIMIT');
+    this.#checking.set(actor.subject, ownedChecking + 1);
+    const signal = AbortSignal.any([
+      caller,
+      this.#stop.signal,
+      AbortSignal.timeout(limits.operationMs),
+    ]);
+    try {
+      const checkpoint = await this.#readSavedCheckpoint(
+        actor,
+        projectId,
+        reviewId,
+        signal,
+      );
+      if (checkpoint.revision !== revision)
+        throw new OwnedReviewError('OWNED_REVIEW_STALE');
+      if (checkpoint.schemaVersion !== 'rai-owned-review-checkpoint@2')
+        throw new OwnedReviewError('REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE');
+      if (checkpoint.report.resolution.accepted === 0)
+        throw new OwnedReviewError('REVIEW_NO_ACCEPTED_EDITS');
+      const access = await this.#savedSnapshot(actor, checkpoint, true, signal);
+      const source = await untilStopped(signal, () =>
+        this.options.readSource(access, signal),
+      );
+      if (
+        source.scope.root !== checkpoint.source.root ||
+        source.scope.sourceHash !== checkpoint.source.sourceHash
+      )
+        throw new OwnedReviewError('OWNED_REVIEW_STALE');
+      const archive = savedSourceProposalZip(checkpoint, source.draft);
+      await this.#savedSnapshot(actor, checkpoint, false, signal);
+      return { archive, checkpointHash: fingerprint(checkpoint) };
+    } catch (error) {
+      throw error instanceof OwnedReviewError
+        ? error
+        : new OwnedReviewError(
+            signal.aborted ? 'CANCELLED' : 'REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE',
+          );
+    } finally {
+      this.#release(this.#checking, actor.subject);
+    }
+  }
+  /** Recheck the same stored checkpoint and current source after final browser reauthorization. */
+  async assertSavedCurrent(
+    actor: Actor,
+    projectId: string,
+    reviewId: string,
+    checkpointHash: string,
+    caller: AbortSignal,
+  ) {
+    const signal = AbortSignal.any([
+      caller,
+      this.#stop.signal,
+      AbortSignal.timeout(limits.operationMs),
+    ]);
+    const checkpoint = await this.#readSavedCheckpoint(
+      actor,
+      projectId,
+      reviewId,
+      signal,
+    );
+    if (fingerprint(checkpoint) !== checkpointHash)
+      throw new OwnedReviewError('OWNED_REVIEW_STALE');
   }
   /** Whole claim/evidence groups for the separate authenticated researcher page. */
   async operatorView(actor: Actor, raw: unknown, signal: AbortSignal) {
@@ -855,11 +1182,17 @@ export class OwnedReviewSessions {
       });
       if (!report.findings.some((f) => f.gap.id === input.claimId))
         throw new ReviewTransportError('CLAIM_NOT_FOUND');
+      const evidence = report.evidence.filter(
+        (e) => e.claimId === input.claimId,
+      );
       return this.#paginate(
-        this.#summary(entry, report),
-        report.evidence
-          .filter((e) => e.claimId === input.claimId)
-          .map(evidenceView),
+        {
+          ...this.#summary(entry, report),
+          generation: report.generation,
+          claimId: input.claimId,
+          evidenceHash: descriptor(evidence).sha256,
+        },
+        evidence.map(evidenceView),
         input,
         'evidence',
         'rai-owned-review-report@3',
@@ -878,9 +1211,20 @@ export class OwnedReviewSessions {
       });
       const result = {
         ...artifact,
+        ...(entry.engine.sources
+          ? {
+              citedReview: entry.engine.sources.snapshot({
+                sessionId: entry.id,
+                revision: entry.revision,
+              }),
+            }
+          : {}),
         ownedSource: this.#source(entry),
         ownedWarnings: this.#warnings(entry, artifact.report),
-        ownedLimitations: [...limitations],
+        ownedLimitations: [
+          ...limitations,
+          ...(entry.engine.sourceLimitations ?? []),
+        ],
         reportPersistence: {
           state: entry.needsSave ? 'unsaved' : 'saved',
           savedAt: entry.savedAt,
@@ -889,6 +1233,24 @@ export class OwnedReviewSessions {
       if (bytes(result) > 4000000)
         throw new OwnedReviewError('REVIEW_PAGE_TOO_SMALL');
       return result;
+    });
+  }
+  /** Accepted changed source copies only, through the same owner/current-snapshot fences. */
+  async downloadSources(actor: Actor, raw: unknown, signal: AbortSignal) {
+    const input = parseOwnedReview(ownedReviewRefInput, raw);
+    return this.#run(actor, input, signal, async (entry) => {
+      if (!entry.engine.export)
+        throw new OwnedReviewError('REVIEW_CAPABILITY_UNAVAILABLE');
+      const result = await entry.engine.export({
+        sessionId: entry.id,
+        revision: entry.revision,
+      });
+      const changed = Object.fromEntries(
+        Object.entries(result.proposedSources).filter(
+          ([file, text]) => result.draft.sources[file] !== text,
+        ),
+      );
+      return sourceProposalZip(changed);
     });
   }
   #page(

@@ -51,6 +51,8 @@ export interface SourceEvidence {
   revision: string;
   claimId: string;
   identity: 'verified' | 'ambiguous' | 'unverified';
+  /** A match against an uploaded record establishes consistency with that record only. */
+  identityBasis?: 'supplied-snapshot-metadata';
   relevance: 'candidate' | 'not-relevant';
   record?: ResolvedRecord;
   original: Candidate;
@@ -876,11 +878,12 @@ export function prepareSelectedSourceEvidence(
   candidate: Candidate,
   resolution: EvidencePreparationDependencies['resolution'],
   signal: AbortSignal,
+  passages?: EvidencePreparationDependencies['passages'],
 ): Promise<EvidenceResult> {
   return collectSourceEvidence(
     draft,
     gap,
-    { resolution },
+    { resolution, ...(passages ? { passages } : {}) },
     signal,
     undefined,
     undefined,

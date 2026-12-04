@@ -81,6 +81,28 @@ export interface Draft {
   root?: string;
 }
 
+export const paragraphSelectionSchema = z
+  .strictObject({
+    file: z
+      .string()
+      .min(1)
+      .max(240)
+      .regex(/\.tex$/iu),
+    startLine: z.int().positive(),
+    endLine: z.int().positive(),
+  })
+  .refine(
+    ({ startLine, endLine }) =>
+      endLine >= startLine && endLine - startLine < 200,
+  );
+export type ParagraphSelection = z.infer<typeof paragraphSelectionSchema>;
+export interface ParagraphSelectionCoverage extends ParagraphSelection {
+  projectParagraphs: number;
+  outsideScope: number;
+  unavailable: number;
+}
+export class InvalidParagraphSelection extends Error {}
+
 export interface Scan {
   revision: string;
   status: 'complete' | 'partial';
@@ -147,20 +169,44 @@ export interface PreparedParagraph {
 }
 
 /** Shared deterministic preparation for a host or an injected model runner. */
-export function prepareCitationParagraphs(draft: Draft, maxParagraphs = 500) {
+function selectedOffsets(project: Project, input: ParagraphSelection) {
+  const checked = paragraphSelectionSchema.safeParse(input);
+  if (!checked.success || !project.files.includes(input.file))
+    throw new InvalidParagraphSelection();
+  const source = project.sources[input.file]!;
+  const starts = [0];
+  for (const newline of source.matchAll(/\r\n|[\r\n]/gu)) {
+    const next = newline.index + newline[0].length;
+    if (next < source.length) starts.push(next);
+  }
+  const start = starts[input.startLine - 1];
+  const end = starts[input.endLine] ?? source.length;
+  if (start === undefined || input.endLine > starts.length)
+    throw new InvalidParagraphSelection();
+  return { start, end };
+}
+
+export function prepareCitationParagraphs(
+  draft: Draft,
+  maxParagraphs = 500,
+  selection?: ParagraphSelection,
+) {
   const revision = draftRevision(draft);
   const paragraphs: PreparedParagraph[] = [];
   const limitations: string[] = [];
   let totalParagraphs = 0;
+  let projectParagraphs = 0;
   const limit = (detail: string) => {
     if (!limitations.includes(detail)) limitations.push(detail);
   };
   const parsed = locate(draft.sources, draft.root ? { root: draft.root } : {});
   if (!parsed.ok) {
+    if (selection) throw new InvalidParagraphSelection();
     limit(parsed.error.code);
     return { revision, paragraphs, totalParagraphs, limitations };
   }
   const project = parsed.project;
+  const scope = selection ? selectedOffsets(project, selection) : undefined;
   for (const warning of project.warnings)
     limit(warning.file + ': ' + warning.code);
   const references = new Map<
@@ -199,6 +245,13 @@ export function prepareCitationParagraphs(draft: Draft, maxParagraphs = 500) {
       last = current.value;
       current = blocks.next();
       const next = current.value;
+      projectParagraphs++;
+      if (selection && scope) {
+        if (file !== selection.file || end <= scope.start || start >= scope.end)
+          continue;
+        if (start < scope.start || end > scope.end)
+          throw new InvalidParagraphSelection();
+      }
       totalParagraphs++;
       if (paragraphs.length >= maxParagraphs) {
         limit('paragraph-limit');
@@ -248,7 +301,22 @@ export function prepareCitationParagraphs(draft: Draft, maxParagraphs = 500) {
       });
     }
   }
-  return { revision, paragraphs, totalParagraphs, limitations };
+  if (selection && !totalParagraphs) throw new InvalidParagraphSelection();
+  const selectedCoverage: ParagraphSelectionCoverage | undefined = selection
+    ? {
+        ...selection,
+        projectParagraphs,
+        outsideScope: projectParagraphs - totalParagraphs,
+        unavailable: totalParagraphs - paragraphs.length,
+      }
+    : undefined;
+  return {
+    revision,
+    paragraphs,
+    totalParagraphs,
+    limitations,
+    selectedCoverage,
+  };
 }
 
 /** Bind every model-proposed claim to one exact, unambiguous source span. */

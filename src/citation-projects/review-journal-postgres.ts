@@ -88,7 +88,12 @@ export function createPostgresReviewJournal(
             .where(live(actor.subject, checkpoint.projectId))
             .for('update'),
         );
-        if (!project || project.activeSnapshotId !== checkpoint.snapshotId)
+        if (
+          !project ||
+          project.activeSnapshotId !== checkpoint.snapshotId ||
+          (project.sourceGeneration ?? 0) !==
+            (checkpoint.source.sourceGeneration ?? 0)
+        )
           throw new OwnedReviewError('OWNED_REVIEW_STALE');
         const [source] = await query(() =>
           tx
@@ -159,6 +164,7 @@ export function createPostgresReviewJournal(
                   ne(checkpoints.snapshotId, checkpoint.snapshotId),
                   ne(checkpoints.rawHash, source.rawHash),
                   ne(checkpoints.derivedHash, checkpoint.derivedHash),
+                  sql`coalesce((${checkpoints.artifact}->'source'->>'sourceGeneration')::integer,0)<>${project.sourceGeneration ?? 0}`,
                 ),
               ),
             ),
@@ -220,7 +226,8 @@ export function createPostgresReviewJournal(
           revision: checkpoints.revision,
           snapshotId: checkpoints.snapshotId,
           savedAt: checkpoints.savedAt,
-          current: sql<boolean>`${projects.activeSnapshotId}=${checkpoints.snapshotId}`,
+          current: sql<boolean>`${projects.activeSnapshotId}=${checkpoints.snapshotId} and ${projects.sourceGeneration}=coalesce((${checkpoints.artifact}->'source'->>'sourceGeneration')::integer,0)`,
+          sourceDownloadAvailable: sql<boolean>`coalesce(${projects.activeSnapshotId}=${checkpoints.snapshotId} and ${projects.sourceGeneration}=coalesce((${checkpoints.artifact}->'source'->>'sourceGeneration')::integer,0) and jsonb_path_exists(${checkpoints.artifact}, '$ ? (@.schemaVersion == "rai-owned-review-checkpoint@2" && @.report.resolution.accepted > 0)'), false)`,
         })
         .from(checkpoints)
         .innerJoin(
@@ -278,6 +285,7 @@ export function createPostgresReviewJournal(
             eq(checkpoints.ownerId, actor.subject),
             eq(checkpoints.reviewId, reviewId),
             eq(projects.activeSnapshotId, checkpoints.snapshotId),
+            sql`${projects.sourceGeneration}=coalesce((${checkpoints.artifact}->'source'->>'sourceGeneration')::integer,0)`,
             eq(snapshots.derivedHash, checkpoints.derivedHash),
             eq(assets.rawHash, checkpoints.rawHash),
           ),

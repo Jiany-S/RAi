@@ -4,6 +4,10 @@ Implementation profile: `owned-source-review@3`, under #150 and dependent on rel
 Local fixtures establish engineering behavior. Actual-account sign-in, native-file transfer,
 deployment and the first ChatGPT comparison must be recorded separately before claiming acceptance.
 
+The [researcher section development revision](citation-review-researcher-section.md) adds
+an explicit TeX line range and an authenticated ZIP of accepted source copies on a separate
+branch. The instructions below describe the original v3 journey.
+
 ## Large drafts and saved progress
 
 The hosted source-ZIP review prepares up to 1,000 parsed paragraphs, increased from 500.
@@ -27,9 +31,11 @@ ZIP through the authenticated portal and reused its exact duplicate. A fresh Cha
 listed/retrieved that same owned project. A real SDK connected over HTTPS and listed all 15 tools.
 These establish intake/transport behavior, not a complete actual-client review.
 
-The legacy ChatGPT plugin retains its historical catalog and its refresh sends a non-JSON request.
-A permissive parser did not resolve that request, so the candidate retains the standard JSON MCP
-transport. The fresh **RAi Citation Review** connection now authenticates against the existing
+The legacy ChatGPT plugin retains its historical catalog. A later refresh on the researcher
+development branch returned HTTP 415 with the mapped media class `octet`. The request body format
+is unknown. A scoped [transport compatibility candidate](api-contracts.md#owned-citation-project-intake)
+admits only proven MCP discovery messages from octet-stream. Native refresh still needs a retest.
+The fresh **RAi Citation Review** connection authenticated against the existing
 tenant/client after adding the exact callback `https://chatgpt.com/connector_platform_oauth_redirect`;
 the legacy callback and redirect protection were preserved. Its first native run opened a review
 but then expired: the API issued five-minute access tokens without refresh. With explicit operator
@@ -138,8 +144,9 @@ migrations remain unchanged. `pnpm projects:migrate` now uses the citation migra
 without loading the historical local-token configuration. The compiled operator command is
 `node dist/citation-projects/migrate.js --grant-runtime`, with a migration-owner `DATABASE_URL` and
 the existing restricted `RAI_RUNTIME_LOGIN`. It applies narrow grants, never creates credentials.
-Production readiness requires all 13 migrations and CRUD on the required identity/intake/journal
-tables. The journal allows at most 20 saved runs per project, 1 MiB per record and 10 MB per owner.
+Production readiness requires all 14 migrations and CRUD on the required identity/intake/journal
+and supporting-paper tables. [Ordinary PDF intake](citation-review-supporting-pdfs.md) requires
+`0013_supporting_papers` and the corresponding narrow runtime grant. The journal allows at most 20 saved runs per project, 1 MiB per record and 10 MB per owner.
 Project deletion removes saved private reports in the same deletion transaction.
 
 ## Starting the practical comparison

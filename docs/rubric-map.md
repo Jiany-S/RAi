@@ -1,5 +1,22 @@
 # Rubric map
 
+The local source-snapshot HTTP regression exercises the complete 13-tool profile:
+read a source, inspect it in another request, and retain the inspected occurrence
+and claim/source binding in the report. Cross-review and draft-generation guards
+remain separate from transport lifetime. This is synthetic engineering evidence,
+with no remote ownership, durable storage or researcher semantic acceptance claim.
+
+The supporting-paper PostgreSQL regression checks deletion of both active and retired
+private PDF projections/identities and rejects a late upload after project deletion.
+
+The [researcher section slice](citation-review-researcher-section.md) demonstrates one bounded
+section in the authenticated fixture. Its real ZIP endpoint returns only accepted changed TeX
+and BibTeX copies. The trace covers an existential citation, a preserved original-work control,
+a material unresolved clause, a rejected suggestion, partial saved guidance and stale/foreign
+denials. The distinct [native pilot kit](researcher-section-pilot/README.md) contains preregistered
+task criteria and blank human outcome fields. Local fixture actions do not establish native,
+scientific or author acceptance.
+
 The hosted large-draft follow-up raises paragraph preparation from 500 to 1,000, distinguishes
 report pagination from remaining traversal, and checkpoints every accepted batch. Actual SDK
 exhaustion, PostgreSQL delayed-write/owner controls, and deterministic checkpoint-budget tests
@@ -18,7 +35,17 @@ upload through decision/export, restart, stale draft and foreign-owner failures.
 the actual script with hostile content; they are not a visual browser or actual-account acceptance
 test. The native ChatGPT pilot, genuine researcher feedback and semantic comparison remain open.
 Warning-heavy checkpoint/download tests retain complete extraction scope after restart and mark
-legacy reports with missing scope explicitly; this is report reliability, not semantic accuracy.
+legacy reports with missing scope explicitly. A restarted fixture downloads identical accepted
+source bytes from a current saved checkpoint and rejects stale or altered decisions and previews.
+A supplied-source HTTP fixture confirms that source-only replacement during final authorization
+blocks active and saved review JSON. A DOM fixture checks the independent-verification caveat
+shown with uploaded metadata. These are reliability checks.
+The experimental branch now checkpoints its first assessed batch without another model action.
+Unit failure checks cover storage limits/outages, a stalled journal, late acknowledgment, changed
+draft and cancellation; the PostgreSQL restart check reads the exact partial guidance with no
+active engine. These are engineering checks for #150, not an accuracy or native-deployment gain.
+The owned section journey now exercises a supported generic missing-credit preview through
+authenticated acceptance and ZIP download, and a rejected missing-credit preview stays unresolved.
 Multi-lookup long-source regressions page all evidence without hiding its finding. The transport
 boundary test retains private-call MIME, origin, body-size and browser-parser restrictions.
 
@@ -193,3 +220,44 @@ platform documentation, and adds regressions for asynchronous revision fencing, 
 provenance and PostgreSQL report reclamation. Its full validation and normal merge gate are
 recorded on #174. This is integration/reproducibility evidence, not a new model comparison or
 researcher pilot. Frozen results, failed attempts and uncompleted acceptance gates remain visible.
+
+The [selected-source follow-up comparison](citation-review-selected-source-results.md) audits
+historical shared misses, retains the failed six-review literal-lookup result, and rejects a
+section map after four new pairs tied under both judges with no action savings and more source
+calls. Exact first-byte/span and representation audits establish engineering/methodology evidence;
+neither tests nor these failed retention gates establish citation superiority, researcher acceptance
+or an instructor grade.
+
+The uncited-draft development branch adds an empty-bibliography walkthrough and exercises the
+existing owned upload/MCP/evidence/operator/export/reimport path with multiple new citations.
+Repeated use of one work shares a bibliography entry while evidence remains claim-bound. These
+synthetic checks establish mechanics and failure behavior. The charter and hosted source
+integration gates remain unchanged; model-quality results and researcher feedback stay separate.
+
+The hosted discovery transport regression sends actual HTTP requests through Fastify and the MCP
+SDK. It checks octet-stream discovery, catalog parity, credential and origin guards, the size cap,
+and private-call refusal. A native client refresh still needs direct verification.
+
+The portal regressions exercise preserved evidence expansion during a real polling callback, current
+decision controls, stale response rejection and the expired-session login callback to an owned review
+link. Hosted browser verification of these UX changes is recorded separately.
+
+The same branch supports plain clause citation positions and canonical generic identifier fields.
+Regression tests preserve partial-support refusal and the frozen Fairmeta profile. The exact
+owned-fixture export compiled through LaTeX/BibTeX with three placements and two entries; this
+is file usability evidence using synthetic decisions, not a researcher pilot or semantic result.
+
+The [cue-routing development comparison](citation-review-cue-routing-results.md)
+retains four malformed first reports, failed retention gates and separate
+scientific judging. The compact-coverage helper adds 17 regression cases for
+exact request/revision-bound mapping and demonstrates recording feasibility in
+two exposed final-state replays. These support failure handling, reproducibility
+and evaluation engineering. They do not establish native GPT superiority,
+whole-paper scientific completeness, researcher approval or an instructor grade.
+
+The [supporting-PDF self-service slice](citation-review-supporting-pdfs.md) adds ordinary owned PDF intake, inspectable page text, supplied identity, heading/paragraph selection and persistent source-revision fencing while preserving manuscript bytes. Unit and PostgreSQL checks establish these mechanics; independent visible-UI and deployment receipts are separate. No human semantic acceptance, native connection success or scientific quality improvement is inferred from these checks.
+
+The ordinary-source preparation follow-up covers a bounded reachable manuscript with archived
+fragments, strict include ambiguity, exact BOM/CRLF preservation, unchanged private input hashes,
+and legacy representation recovery. Engineering tests and compilation of actual fixture overlays
+remain separate from human semantic acceptance or measured citation quality.

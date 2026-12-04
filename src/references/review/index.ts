@@ -7,7 +7,14 @@ import {
   paragraphAssessmentSchema,
   prepareCitationParagraphs,
 } from '../audit/scan.js';
-import type { Draft, Gap, PreparedParagraph, Scan } from '../audit/scan.js';
+import type {
+  Draft,
+  Gap,
+  ParagraphSelection,
+  ParagraphSelectionCoverage,
+  PreparedParagraph,
+  Scan,
+} from '../audit/scan.js';
 
 export interface ReviewLimits {
   maxParagraphs: number;
@@ -93,6 +100,7 @@ export interface AttributedFinding {
 }
 export interface ReviewSummary {
   revision: string;
+  selectedCoverage?: ParagraphSelectionCoverage;
   coverage: {
     status: 'complete' | 'partial';
     assessed: number;
@@ -127,6 +135,8 @@ export interface CitationReview {
 export interface ReviewOptions {
   /** Must be unique for each review session, assigned by the trusted host. */
   reviewId: string;
+  /** Trusted host selection in the immutable original, never a sliced draft. */
+  selection?: ParagraphSelection;
   limits?: Partial<ReviewLimits>;
   /**
    * Separate host-only capability: never expose it through a model tool.
@@ -172,7 +182,12 @@ export function createCitationReview(
   const reviewId = options.reviewId;
   const limits = checkedLimits.data;
   let draft = snapshot(initial);
-  let prepared = prepareCitationParagraphs(draft, limits.maxParagraphs);
+  const selection = options.selection ? copy(options.selection) : undefined;
+  let prepared = prepareCitationParagraphs(
+    draft,
+    limits.maxParagraphs,
+    selection,
+  );
   let generation = 0;
   let sequence = 0;
   let pending: ReviewBatch | undefined;
@@ -188,6 +203,9 @@ export function createCitationReview(
     const remaining = prepared.totalParagraphs - assessed.size;
     return copy({
       revision: prepared.revision,
+      ...(prepared.selectedCoverage
+        ? { selectedCoverage: prepared.selectedCoverage }
+        : {}),
       coverage: {
         status:
           remaining === 0 && prepared.limitations.length === 0
@@ -342,6 +360,7 @@ export function createCitationReview(
     updateDraft(next) {
       const replacement = snapshot(next);
       if (draftRevision(replacement) === prepared.revision) return summary();
+      if (selection) throw new Error('SCOPED_REVIEW_REQUIRES_FRESH_RUN');
       staleFindings.push(...findings);
       if (staleFindings.length > limits.maxHistoryFindings) {
         staleFindings = staleFindings.slice(-limits.maxHistoryFindings);

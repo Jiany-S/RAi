@@ -4,6 +4,7 @@ import type {
 } from '../connectors/resolver.js';
 import { canonicalQuery } from '../references/resolution-contracts.js';
 import type { Observation } from '../references/resolution-contracts.js';
+import { discoveryFromResolver } from '../references/audit/evidence.js';
 import { deterministicEvidencePort, ReviewSessions } from './service.js';
 
 /** Synthetic engineering walkthrough. Neither this record nor its support is a research result. */
@@ -86,6 +87,7 @@ export function createSyntheticDemoSessions() {
       required: ['authors', 'year', 'venue'],
     },
     evidence: deterministicEvidencePort({
+      discover: discoveryFromResolver(resolver),
       resolution: {
         resolvers: { crossref: resolver },
         cache: {
@@ -101,7 +103,10 @@ export function createSyntheticDemoSessions() {
   });
 }
 
-export async function seedSyntheticDemo(sessions: ReviewSessions) {
+export async function seedSyntheticDemo(
+  sessions: ReviewSessions,
+  options: { emptyBibliography?: boolean } = {},
+) {
   const claim = 'Synthetic exposure improved recall.';
   const opened = sessions.open({
     root: 'main.tex',
@@ -109,9 +114,12 @@ export async function seedSyntheticDemo(sessions: ReviewSessions) {
       'main.tex':
         '\\documentclass{article}\n\\begin{document}\n' +
         claim +
-        '\n\n\\bibliography{refs}\n\\end{document}\n',
-      'refs.bib':
-        '@article{synthetic,\n title={Synthetic exposure improves recall},\n author={Demo, Alex},\n year={2026},\n journal={Synthetic Fixture Journal},\n doi={10.0000/rai.synthetic.example}\n}\n',
+        '\n\n' +
+        (options.emptyBibliography ? '\\bibliographystyle{plain}\n' : '') +
+        '\\bibliography{refs}\n\\end{document}\n',
+      'refs.bib': options.emptyBibliography
+        ? ''
+        : '@article{synthetic,\n title={Synthetic exposure improves recall},\n author={Demo, Alex},\n year={2026},\n journal={Synthetic Fixture Journal},\n doi={10.0000/rai.synthetic.example}\n}\n',
     },
   });
   const ref = { sessionId: opened.sessionId, revision: opened.revision };
@@ -145,7 +153,11 @@ export async function seedSyntheticDemo(sessions: ReviewSessions) {
   const gap = sessions.report(ref).findings[0]?.gap;
   if (!gap) throw new Error('DEMO_CLAIM_MISSING');
   const prepared = await sessions.inspectEvidence(
-    { ...ref, claimId: gap.id, input: {} },
+    {
+      ...ref,
+      claimId: gap.id,
+      input: options.emptyBibliography ? { searchTerms: record.title } : {},
+    },
     AbortSignal.timeout(10_000),
   );
   const evidence = prepared.candidates.find(

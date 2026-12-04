@@ -1,5 +1,17 @@
 # API and interface contracts
 
+The opt-in [owned supplied-source development profile](citation-review-supplied-sources.md)
+binds the existing `rai-source-snapshot@1` corpus to the owned uploaded archive and exposes
+the agreed five cited wrappers as `owned-source-review@4`. Reports retain exact inspected text,
+replay provenance and selected-scope citation coverage. Authenticated saved-source export
+reconstructs accepted copies from still-current v2 reports after restart. The
+`supplied-source-development@2` tools accept a gap evidence `input: { selectionId }` from
+`source_text` in the current review, or `input: { searchTerms }` for a new corpus search.
+The two forms are exclusive. The receipt binds the exact window and work version. Prepared
+evidence still needs a claim-specific support assessment before preview. The enabled public
+adapter remains available on bundle-less projects with its existing discovery and candidate
+receipt forms.
+
 Evidence identity checks retain an exact requested DOI/arXiv record when a different index's
 title-search record has no identifier in the requested namespace. The evidence discloses
 `unlinked-metadata-alternative`; it does not establish a work alias, change the cited version or
@@ -30,7 +42,30 @@ warning records and scope limitations. Legacy `@1` reads explicitly disclose mis
 Browser findings carry an evidence count/hash. The authenticated POST `evidence` route pages one
 claim's sources independently. Evidence pages replace exact duplicated abstract/passage text with
 explicit references to `inspectedText`; internal evidence and saved exports retain the original.
-MCP retains the standard JSON transport; malformed/non-JSON requests are not promoted to discovery.
+Evidence pages include the review generation, claim ID and evidence hash from the same report as
+their contents. The review page uses these fields, the review revision and the active snapshot to
+keep already inspected sources expanded during a background report update.
+MCP tool calls use the standard JSON transport. The hosted discovery exception is specified below.
+
+### Researcher section development revision
+
+`researcher-section@1` keeps the 15-tool `owned-source-review@3` names. Open optionally accepts
+`selection: {file, startLine, endLine}`, an inclusive 1-based range of at most 200 lines in one
+reachable TeX file for the owned snapshot. Selections that contain no parsed paragraph or split
+one return `REVIEW_SELECTION_INVALID`. The draft revision still hashes the entire original
+source map. Batches retain original paragraph IDs, bytes/offsets and nearby context without
+assessing out-of-scope paragraphs. `selectedCoverage` includes the total parsed project
+paragraphs, count outside scope, and unavailable selected paragraphs. Pending selected
+paragraphs remain in `coverage.remaining`. Current downloads and `@2` journal reports retain
+the selection within the report. Existing unscoped calls keep project-wide coverage.
+
+Browser POST `/api/citation-projects/:projectId/reviews/source-download` takes the strict
+`{reviewId, revision}` body, an authenticated browser session and CSRF. It returns a private
+`application/zip` attachment of changed accepted `.tex`/`.bib` copies, using the same edit
+composer as the JSON artifact. It rechecks session and current snapshot before sending the ZIP.
+No accepted changes gives `REVIEW_NO_ACCEPTED_EDITS`. Path or archive bounds failures give
+`REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE`; the JSON remains available while the active run exists.
+See [the development runbook](citation-review-researcher-section.md) for the exact catalog.
 
 ## Release entry points
 
@@ -75,6 +110,18 @@ origin or `https://chatgpt.com`. Query credentials and MCP session IDs are rejec
 requests run concurrently; authenticated actors are limited to 60 requests/minute. Public discovery
 includes OAuth protected-resource metadata, `/mcp-info`, and standard MCP initialization/tool listing.
 Production composition registers hosted MCP only for an HTTPS public origin.
+
+After session expiry, browser GET navigation to an owned project or review page may pass a validated
+relative destination through the existing login transaction. A review link can retain its exact
+`reviewId` and `revision`; the known ChatGPT tracking parameter is dropped. The callback redirects
+to that page after login, where normal ownership and revision checks still apply. API requests keep
+their authorization response without a login redirect.
+
+On `POST /mcp` only, `application/octet-stream` may carry a single UTF-8 JSON-RPC `initialize`,
+`tools/list`, `ping` or `notifications/initialized` message matching the installed MCP SDK schema.
+RAi presents the validated message as JSON to the SDK. Octet tool calls, batches, ambiguous media
+headers and invalid bodies return 415. Bodies above 32 KiB return 413. Accept header checks and
+authorization checks for requests carrying credentials also apply to this discovery path.
 
 | MCP tool                    | Scope       | Strict input / result                                                                        |
 | --------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
@@ -277,6 +324,26 @@ schema failures remain SDK rejections. Errors contain no raw source or upstream 
 `source.rawHash` binds the private archive; `source.extractionDerivedHash` binds stored intake text.
 `reviewRepresentation.id = "original-source-zip@1"` separately names the exact UTF-8 file/root source
 hash, parser limits and warnings. Intake's excerpt may be truncated while original source is retained.
+
+New source-ZIP extraction receipts use `citation-source-zip@2/yauzl3.4.0` and
+`reviewRepresentation.id = "reachable-source-zip@2"`. Root resolution examines the bounded archive
+before projecting the exact, literal reachable TeX/BibTeX files. The hosted projection allows 64
+files and 1,000,000 UTF-8 bytes including their paths; the standalone/local input remains 40 files.
+The archive reader's 500-entry, 10 MiB compressed, 16 MiB expanded and selected-text limits remain
+unchanged. Unlinked source files remain in the owned original ZIP, with excluded counts visible in
+intake and review limitations. Projection must preserve the original include/citation/warning
+interpretation; ambiguous roots or a projection that changes it are refused. Root-relative source
+paths, UTF-8 BOM and CRLF are preserved exactly. Accepted-only ZIPs allow at most 64 changed files.
+Existing `citation-source-zip@1` snapshots retain their original all-file draft, revision and source
+hash for saved decisions. Immutable blocked receipts are not reprocessed or overwritten: the normal
+portal explains selecting the same ZIP with **Create a new project** to use current preparation.
+
+Hosted `operator-generic-*` templates are resolved against the literal reachable manuscript before
+opening a run. An unavailable configured citation command falls back to standard `cite`, identified
+as `manuscript-generic-cite@1` in the report. Model callers cannot choose the command. Explicit venue
+templates remain unchanged. Saved generic previews are revalidated for command compatibility and
+retained exactly; incompatible old acceptances return `REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE` and
+require a new review. Neither old decisions nor downloaded source copies are silently repaired.
 Every summary has `surfaceVersion:"owned-source-review@2"`. Repeated source `parserLimitations` and
 `intakeLimitations`, and representation `limitations`, are `{count,sha256}` descriptors instead of
 full arrays. Fixed product limitations remain visible in the top-level `limitations` array. The
@@ -332,6 +399,11 @@ The [source retrieval contract](citation-review-source-retrieval.md) defines
 `rai-source-snapshot@1` and the five-tool `rai-cited-source-review@1` extension.
 `review:mcp --source-snapshot=...` explicitly selects a bounded host file; it conflicts with
 live/fixture modes. Default eight-tool registration remains unchanged.
+
+With `--serve --source-snapshot=...`, fresh request transports share one cited-review
+manager for the runtime's review sessions. Source selections, inspections and report
+bindings therefore survive separate HTTP calls. Review ID, draft generation and
+source-binding checks continue to refuse cross-review and stale selections.
 
 Source-text windows are hash/version/UTF-16-bound selections; abstract windows are explicitly
 abstract and cannot become full-text SelectedPassage objects. Existing-citation verification
@@ -408,3 +480,65 @@ explicitly identify `split: frozen-validation`; historical exposed protocols rem
   project under the existing owner/project locks, before count/byte admission. Other projects,
   current reports and existing 20-report/10 MB owner ceilings remain intact. Reclamation commits
   only with a successful save; stale saves still fail. The live source and its hashes are rechecked.
+
+### Experimental selected-source preparation
+
+`evals/agents/targeted-source-inspection.ts` reuses an injected current source search port for a
+literal clause in up to three host-selected works. It returns at most two new complete windows,
+skips ranges fully covered by caller-supplied delivered intervals of the same source/hash, and
+fences revision/generation/scope around asynchronous calls and serialization. Search attempts,
+omissions, timeouts and static failures remain explicit. The caller owns authentic delivery and
+ownership/grant receipts. The [model comparison](citation-review-selected-source-results.md)
+rejected automatic literal-query preparation as a default despite fewer model actions.
+
+`evals/agents/source-navigation.ts` projects heuristic exact heading lines/read offsets from
+trusted already selected snapshots, with source identities/hashes and whole-entry byte limits.
+It is navigation, not an evidence receipt, semantic assessment or complete table of contents.
+The caller binds the stateless projection to the current draft/source lifecycle before delivery.
+Both helpers are experimental evaluation APIs, not additions to hosted/default MCP catalogs.
+No backend inference, arbitrary URL registration or source-grant expansion is introduced.
+The section-map treatment also failed its four-family retention gate and stays outside defaults.
+
+## Uncited-draft branch
+
+The `codex/uncited-draft-workflow` experiment reuses the existing review/evidence/preview and
+separate operator/export contracts. It accepts a supported project with a selected, referenced
+empty bibliography; it does not add a hosted catalog, infer author approval or create an
+unselected bibliography. Generic newly generated keys use the verified work identifier set,
+including explicit arXiv version, rather than a claim-specific evidence ID. Multiple accepted
+claims can reuse that entry; evidence IDs remain separately bound to each claim and passage.
+Existing bibliography keys are preserved. Distinct metadata under a shared generated key still
+blocks group acceptance atomically. The frozen Fairmeta smoke key scheme is unchanged.
+Generic new entries render canonical DOI/arXiv identifiers from that same set, preventing a
+case-only DOI variant or wrapped arXiv identifier from creating a false entry conflict.
+`--uncited-fixture` is a synthetic offline panel/MCP demonstration, incompatible with live or
+snapshot-source mode. An unaccepted preview never inserts a citation into `proposedSources`.
+
+Generic templates also support fully assessed plain-text clauses ending at a comma, semicolon
+or colon, with the punctuation included in or immediately after the exact claim span. They
+insert only the citation, preserving surrounding prose and the configured punctuation placement.
+Support remains bound to that clause. Partial compound support, ambiguity, stale evidence,
+literal math and macro/optional-argument positions still withhold a preview. These bounded
+checks do not implement a general TeX parser. Fairmeta retains its sentence-only restriction.
+
+## Experimental compact paragraph coverage
+
+`evals/agents/compact-paragraph-coverage.ts` is a local evaluation transport helper.
+`issueCompactCoverage(draft, requestId)` retains canonical IDs, revision and native
+preparation digests on the controller; only `reviewer.paragraphIndex` is the compact
+model index. Preserve the full manuscript, context and preparation limitations in
+the surrounding request. The model reports one explicit assessment per `p1`–`pN`.
+
+`admitCompactCoverage(currentDraft, issued, dispatched, proposal)` rechecks the
+current snapshot and actual captured request/index, rejects incomplete or altered
+label sets, and maps exact labels back to canonical IDs without changing report
+text, notes or order. A caller must obtain current authorized draft/source state,
+capture the actual outbound request and commit coverage through the appropriate
+existing service. Admission records proposed assessments; it does not establish
+scientific correctness, hosted ownership, researcher acceptance or applied changes.
+This helper adds no hosted/default tool or implicit model call. See the
+[development result](citation-review-cue-routing-results.md).
+
+## Ordinary supporting PDF contract
+
+See [supporting-PDF intake](citation-review-supporting-pdfs.md). Signed-in GET/POST `/api/citation-projects/:projectId/papers` returns visible page text/section choices or adds an owned permitted PDF. DELETE `.../papers/:paperId` withdraws it. Mutations compare current snapshot, project version and monotonic source generation; server extraction and source bundles preserve original manuscript bytes. Active/saved review and download authority includes this generation. `rai_project_review_open.sourceGeneration` is optional for compatibility and included by the portal. No upload or researcher-decision model tools are added.

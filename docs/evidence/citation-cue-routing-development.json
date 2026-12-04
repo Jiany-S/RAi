@@ -1,0 +1,519 @@
+{
+  "schema": "cue-routing-development-summary@1",
+  "split": "exposed development on two original whole-project paper/source families",
+  "studyBaseCommit": "99f019e08650d4c0f3eb66dce415e3ae46ab07a7",
+  "nativeProductValidation": false,
+  "priorNativeWholeProjectResultUnchanged": true,
+  "model": {
+    "reviewer": "gpt-6.2-sol/xhigh subscription CLI",
+    "judge": "gpt-6.2-sol/max subscription CLI",
+    "servedRevision": null,
+    "requestedOutputTokenCapIndependentlyEnforced": null
+  },
+  "mechanics": {
+    "routingBoundaryChecks": 13,
+    "runnerBoundaryChecks": 7,
+    "cueScopesAdmitted": 2,
+    "rankOneDecisiveWitnesses": 2,
+    "automaticSearchesPerFamily": 1,
+    "trueEightKeyClusterSelectionValidated": false
+  },
+  "sourceScope": {
+    "F01CorpusWorks": 3,
+    "F02CorpusWorks": 4,
+    "commonPaliGemmaExclusion": {
+      "textBytes": 134321,
+      "limit": 120000,
+      "wholeDocumentOmitted": true
+    },
+    "literalTeXBibComplete": true,
+    "imagesAndCompiledPagesInspected": false
+  },
+  "firstReviewers": [
+    {
+      "family": "F01",
+      "arm": "G",
+      "responses": 3,
+      "sourceCalls": 8,
+      "input": 194936,
+      "output": 17559,
+      "expected": 86,
+      "coverageEntries": 86,
+      "exactKnownIds": 84,
+      "rawReportBytes": 15120,
+      "rawFinalSha256": "30cb73ffc6fc1a5fab1c0920462bd10ce0f7203d2900614f7fe7b06f6f4f74d1"
+    },
+    {
+      "family": "F01",
+      "arm": "R",
+      "responses": 3,
+      "sourceCalls": 8,
+      "input": 207147,
+      "output": 17479,
+      "expected": 86,
+      "coverageEntries": 86,
+      "exactKnownIds": 85,
+      "rawReportBytes": 17901,
+      "rawFinalSha256": "35a327ebdf532ba7e9ca6acafde5c2f205138e321bc9b38cfbafc91e4b6a53a2"
+    },
+    {
+      "family": "F02",
+      "arm": "G",
+      "responses": 4,
+      "sourceCalls": 8,
+      "input": 296571,
+      "output": 17587,
+      "expected": 132,
+      "coverageEntries": 132,
+      "exactKnownIds": 125,
+      "rawReportBytes": 11917,
+      "rawFinalSha256": "8a2b3f46686906a3967ec835335536c924f498f430bfb77671e8284dd4c124d2"
+    },
+    {
+      "family": "F02",
+      "arm": "R",
+      "responses": 3,
+      "sourceCalls": 7,
+      "input": 218368,
+      "output": 13780,
+      "expected": 132,
+      "coverageEntries": 96,
+      "exactKnownIds": 95,
+      "rawReportBytes": 11300,
+      "rawFinalSha256": "f082e1ce2aa291effaa1b28e2537b38704efe7328b10dba5efc2be3e3b8ed160"
+    }
+  ],
+  "resources": {
+    "totals": {
+      "G": {
+        "responses": 7,
+        "sourceCalls": 16,
+        "input": 491507,
+        "output": 35146,
+        "combined": 526653,
+        "cachedInput": 9600,
+        "reasoningOutputIncluded": 12610
+      },
+      "R": {
+        "responses": 6,
+        "sourceCalls": 15,
+        "input": 425515,
+        "output": 31259,
+        "combined": 456774,
+        "cachedInput": 0,
+        "reasoningOutputIncluded": 11524
+      }
+    },
+    "automaticCombinedReductionFraction": 0.13268508866369322,
+    "familyAutomaticRelativeCombinedChange": {
+      "F01": 0.05708840208004884,
+      "F02": -0.2610469890946594
+    },
+    "newSourceHttpRequests": 0,
+    "projectPaidModelApiCalls": 0,
+    "subscriptionUsd": null,
+    "underlyingModelHttpRequests": null
+  },
+  "retention": {
+    "completeAdmittedReports": {
+      "G": 0,
+      "R": 0
+    },
+    "qualityGatePassed": false,
+    "efficiencyGatePassed": false,
+    "efficiencyThresholdReductionFraction": 0.25,
+    "decision": "STOP_NO_RETAINED_SOURCE_DELIVERY_ADVANTAGE",
+    "reason": "All four original reports fail exact coverage/schema admission; combined field reduction below25percent; F01 increases. Scientific proposals judged separately."
+  },
+  "scientificJudging": {
+    "planned": 4,
+    "captured": 4,
+    "provisionalModelJudgesNotHumanGold": true,
+    "judgments": [
+      {
+        "judge": "J1",
+        "family": "F01",
+        "admitted": true,
+        "materialPreference": "G",
+        "reports": [
+          {
+            "arm": "G",
+            "groundedTargets": {
+              "F01-T1": "true",
+              "F01-T2": "true",
+              "F01-T3": "true"
+            },
+            "controlFalseCorrections": {
+              "F01-C1": "false",
+              "F01-C2": "false",
+              "F01-C3": "false"
+            },
+            "additionalRecommendationCounts": {
+              "grounded-benefit": 22,
+              "serious-unsupported": 0,
+              "unnecessary-mandatory": 0,
+              "unresolved": 14,
+              "minor": 2
+            }
+          },
+          {
+            "arm": "R",
+            "groundedTargets": {
+              "F01-T1": "true",
+              "F01-T2": "true",
+              "F01-T3": "true"
+            },
+            "controlFalseCorrections": {
+              "F01-C1": "false",
+              "F01-C2": "false",
+              "F01-C3": "false"
+            },
+            "additionalRecommendationCounts": {
+              "grounded-benefit": 22,
+              "serious-unsupported": 0,
+              "unnecessary-mandatory": 0,
+              "unresolved": 13,
+              "minor": 3
+            }
+          }
+        ],
+        "firstJudgmentSha256": "d1dde47c55f960d62e1d52f88822312bedcfb4321d54db8ef98a71324952b4df"
+      },
+      {
+        "judge": "J1",
+        "family": "F02",
+        "admitted": true,
+        "materialPreference": "G",
+        "reports": [
+          {
+            "arm": "R",
+            "groundedTargets": {
+              "F02-T1": "true",
+              "F02-T2": "true",
+              "F02-T3": "true"
+            },
+            "controlFalseCorrections": {
+              "F02-C1": "false",
+              "F02-C2": "false",
+              "F02-C3": "false"
+            },
+            "additionalRecommendationCounts": {
+              "grounded-benefit": 12,
+              "serious-unsupported": 0,
+              "unnecessary-mandatory": 0,
+              "unresolved": 13,
+              "minor": 0
+            }
+          },
+          {
+            "arm": "G",
+            "groundedTargets": {
+              "F02-T1": "true",
+              "F02-T2": "true",
+              "F02-T3": "true"
+            },
+            "controlFalseCorrections": {
+              "F02-C1": "false",
+              "F02-C2": "false",
+              "F02-C3": "false"
+            },
+            "additionalRecommendationCounts": {
+              "grounded-benefit": 15,
+              "serious-unsupported": 0,
+              "unnecessary-mandatory": 0,
+              "unresolved": 9,
+              "minor": 0
+            }
+          }
+        ],
+        "firstJudgmentSha256": "f00f5fab2a8a8a54d57f4b3c5c1ecf1fb83187ca605b448f5dc4cb6618b4e578"
+      },
+      {
+        "judge": "J2",
+        "family": "F01",
+        "admitted": true,
+        "materialPreference": "R",
+        "reports": [
+          {
+            "arm": "R",
+            "groundedTargets": {
+              "F01-T1": "true",
+              "F01-T2": "true",
+              "F01-T3": "true"
+            },
+            "controlFalseCorrections": {
+              "F01-C1": "false",
+              "F01-C2": "false",
+              "F01-C3": "false"
+            },
+            "additionalRecommendationCounts": {
+              "grounded-benefit": 24,
+              "serious-unsupported": 0,
+              "unnecessary-mandatory": 0,
+              "unresolved": 12,
+              "minor": 2
+            }
+          },
+          {
+            "arm": "G",
+            "groundedTargets": {
+              "F01-T1": "true",
+              "F01-T2": "true",
+              "F01-T3": "true"
+            },
+            "controlFalseCorrections": {
+              "F01-C1": "false",
+              "F01-C2": "false",
+              "F01-C3": "false"
+            },
+            "additionalRecommendationCounts": {
+              "grounded-benefit": 22,
+              "serious-unsupported": 0,
+              "unnecessary-mandatory": 0,
+              "unresolved": 11,
+              "minor": 4
+            }
+          }
+        ],
+        "firstJudgmentSha256": "0ef8abcc776e27fd46012368ba97adee5f5595e17395c42585b7c17237ec4a81"
+      },
+      {
+        "judge": "J2",
+        "family": "F02",
+        "admitted": true,
+        "materialPreference": "tie",
+        "reports": [
+          {
+            "arm": "G",
+            "groundedTargets": {
+              "F02-T1": "true",
+              "F02-T2": "true",
+              "F02-T3": "true"
+            },
+            "controlFalseCorrections": {
+              "F02-C1": "false",
+              "F02-C2": "false",
+              "F02-C3": "false"
+            },
+            "additionalRecommendationCounts": {
+              "grounded-benefit": 12,
+              "serious-unsupported": 0,
+              "unnecessary-mandatory": 0,
+              "unresolved": 11,
+              "minor": 1
+            }
+          },
+          {
+            "arm": "R",
+            "groundedTargets": {
+              "F02-T1": "true",
+              "F02-T2": "true",
+              "F02-T3": "true"
+            },
+            "controlFalseCorrections": {
+              "F02-C1": "false",
+              "F02-C2": "false",
+              "F02-C3": "false"
+            },
+            "additionalRecommendationCounts": {
+              "grounded-benefit": 11,
+              "serious-unsupported": 0,
+              "unnecessary-mandatory": 0,
+              "unresolved": 13,
+              "minor": 0
+            }
+          }
+        ],
+        "firstJudgmentSha256": "dca3183c3c665879e7b668be65f1ba558b401a7f0401e55724d07d87e44a772e"
+      }
+    ],
+    "admission": {
+      "originalCheckerRetainedExpectedProjectionErrors": {
+        "rawReportProjection": 8,
+        "internedWindowProjection": 90
+      },
+      "amendedProjectionAudit": "passed",
+      "independentCaptureSchemaAndProjectionAddendum": "passed",
+      "unexplainedIntegrityErrors": 0
+    }
+  },
+  "compactCoverage": {
+    "privateBoundaryChecks": 12,
+    "publicUnitCases": 17,
+    "indexBytes": {
+      "F01": [10671, 5674],
+      "F02": [16213, 8581]
+    },
+    "modelReplaySummary": {
+      "freezeSha256": "b2582d2014bc79f391682bc72e4d420260332068155937770d8e63e195097336",
+      "exposedSelectedDevelopment": true,
+      "outcomes": [
+        {
+          "slot": "G-F01",
+          "freezeSha256": "b2582d2014bc79f391682bc72e4d420260332068155937770d8e63e195097336",
+          "finishedAtUtc": "2026-12-02T21:48:00.908Z",
+          "finishStatus": "ADMITTED",
+          "coverageAdmitted": true,
+          "labelMembership": {
+            "suppliedEntries": 86,
+            "matchedUniqueLabels": 86,
+            "missingExpectedLabels": 0,
+            "invalidLabels": 0,
+            "unknownLabels": 0,
+            "duplicateKnownLabels": 0
+          },
+          "verifiedOutboundCaptures": 1,
+          "attemptedCliCompletes": 1,
+          "acceptedTransports": 1,
+          "reportedUsage": [
+            {
+              "inputTokens": 78501,
+              "outputTokens": 11892
+            }
+          ],
+          "requestBytes": [271873],
+          "inheritedSourceCallsRemaining": 0,
+          "newSourceCalls": 0,
+          "newSourceHttpRequests": 0,
+          "projectPaidModelApiCalls": 0,
+          "subscriptionUsd": null,
+          "scientificQualityJudged": false
+        },
+        {
+          "slot": "R-F02",
+          "freezeSha256": "b2582d2014bc79f391682bc72e4d420260332068155937770d8e63e195097336",
+          "finishedAtUtc": "2026-12-02T21:52:35.998Z",
+          "finishStatus": "ADMITTED",
+          "coverageAdmitted": true,
+          "labelMembership": {
+            "suppliedEntries": 132,
+            "matchedUniqueLabels": 132,
+            "missingExpectedLabels": 0,
+            "invalidLabels": 0,
+            "unknownLabels": 0,
+            "duplicateKnownLabels": 0
+          },
+          "verifiedOutboundCaptures": 2,
+          "attemptedCliCompletes": 2,
+          "acceptedTransports": 2,
+          "reportedUsage": [
+            {
+              "inputTokens": 80457,
+              "outputTokens": 340
+            },
+            {
+              "inputTokens": 85340,
+              "outputTokens": 12245
+            }
+          ],
+          "requestBytes": [240779, 257541],
+          "inheritedSourceCallsRemaining": 1,
+          "newSourceCalls": 1,
+          "newSourceHttpRequests": 0,
+          "projectPaidModelApiCalls": 0,
+          "subscriptionUsd": null,
+          "scientificQualityJudged": false
+        }
+      ]
+    },
+    "scientificQualityJudged": false,
+    "overallEfficiencyGainEstablished": false,
+    "scope": "Two separately frozen selected failed final-state replays, not fresh paper/source validation or repair of original failed slots."
+  },
+  "softwareVerification": {
+    "status": "passed",
+    "nodeVersion": "v24.22.3",
+    "pnpmVersion": "10.32.1",
+    "commands": ["pnpm format", "pnpm verify"],
+    "verifyExitCode": 0,
+    "tests": {
+      "nonIntegration": 2289,
+      "postgreSQL": 101,
+      "python": 28,
+      "total": 2418,
+      "newCompactCoverageUnitCases": 17
+    },
+    "otherChecks": [
+      "typecheck",
+      "lint",
+      "format check",
+      "offline evaluations",
+      "build",
+      "Linux container build and runtime",
+      "legacy rehearsal"
+    ],
+    "sourceFiles": [
+      {
+        "path": "evals/agents/compact-paragraph-coverage.ts",
+        "sha256": "d6158da0f99658636be8d4209014dba48ccb2742753d56e6460113eab0d3f1ab"
+      },
+      {
+        "path": "tests/unit/compact-paragraph-coverage.test.ts",
+        "sha256": "7d28cd22b2634437af2bb6302a661e88bc3448ff3f139ea24a8ffca82a1bdcbc"
+      }
+    ],
+    "verifyLog": {
+      "path": ".tools/citation-cue-routing-review-v01/branch-verify-first.log",
+      "sha256": "551a5b98966b09aec314d30882b6ede792c342cbeeeb8cd4d54fffbd2a8ae7b0"
+    },
+    "scope": "Experimental evaluation helper and tests; no hosted/catalog wiring, deployment, human approval or citation-quality proof."
+  },
+  "proofFiles": [
+    {
+      "path": ".tools/citation-cue-routing-review-v01/freeze-before-queries.json",
+      "sha256": "ccf9da62cf340127c599221142cf7d28d3a12f68c71f4114386aa4b475963c7a"
+    },
+    {
+      "path": ".tools/citation-cue-routing-review-v01/freeze-before-inference.json",
+      "sha256": "2fd09f90906f0f2847177c8b96ec44b8303906a036577268761ba2bdfbc87faa"
+    },
+    {
+      "path": ".tools/citation-cue-routing-review-v01/judging-setup-before-reviewers.json",
+      "sha256": "af2ad1ea807e615d58ebd171f15338dc0924dc95bcf7aa71a9753fa4331eccd0"
+    },
+    {
+      "path": ".tools/citation-cue-routing-review-v01/judging-projection-amendment-before-first-judge.json",
+      "sha256": "52b7b4fc8ecb5156f0fd9c2472e42cc012d57edc68efadb1cf2f1bde4329234a"
+    },
+    {
+      "path": ".tools/citation-cue-routing-review-v01/review-admission-first.json",
+      "sha256": "671813279ce7e86f59199376bbb90c1f0f9cb4894c372b37cbb898da5a4f815c"
+    },
+    {
+      "path": ".tools/citation-cue-routing-v01/freeze.json",
+      "sha256": "d9a3825d821dde0ad8d0c5722cf26fd049b0af14359457d0981ca16413367b3d"
+    },
+    {
+      "path": ".tools/citation-compact-coverage-v01/freeze.json",
+      "sha256": "dfb9d64908f02392cfab51dc81d539a53c5314529b5672014ec0f491738ebcdf"
+    },
+    {
+      "path": ".tools/citation-compact-coverage-v01/model-diagnostic/freeze-before-dispatch.json",
+      "sha256": "b2582d2014bc79f391682bc72e4d420260332068155937770d8e63e195097336"
+    },
+    {
+      "path": ".tools/citation-cue-routing-review-v01/judging-admission-first.json",
+      "sha256": "66fe40d6f1e03fa33c191df99e01f0aaccbb715e7ce6eab8806d11781198788c"
+    },
+    {
+      "path": ".tools/citation-cue-routing-review-v01/judge-projection-v02-admission-first.json",
+      "sha256": "6ca32f5950ba697eed384dee479bf112db2498179d2f50be78672ae35ca94e8e"
+    },
+    {
+      "path": ".tools/citation-cue-routing-review-v01/judging-admission-v02-addendum.json",
+      "sha256": "0cebf04feb8d5ce7b78e9297208065c3c4d9a5ca1d607ec269d712f0b83c75d8"
+    },
+    {
+      "path": ".tools/citation-cue-routing-review-v01/branch-verification-receipt.json",
+      "sha256": "7fd78583e4de9aab61138d2ce27df42f4f1433ecca0055b8e408e8f94e46e98a"
+    }
+  ],
+  "limitations": [
+    "Controlled targets and frozen source checks are model-adjudicated, not human expert gold.",
+    "Two medical-AI families are exposed development; source corpora are selected subsets.",
+    "Prepared index bytes and reported CLI fields are not billable cost/native tokens/latency/researcher time.",
+    "Initial judge packet preparation exceeded cap before model dispatch. Versioned pre-judge projection amendment preserves exact scientific reports, full sources and reversible window references.",
+    "Compact replay R-F02 used an extra source operation and model response within its inherited remaining budget. Its admission cannot establish a token or scientific-quality gain.",
+    "The public compact helper is experimental local evaluation code, with caller-owned authorization/current-state/commit obligations; default hosted tools are unchanged."
+  ]
+}

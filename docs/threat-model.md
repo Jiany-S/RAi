@@ -1,5 +1,17 @@
 # Lightweight threat model
 
+Project deletion removes supporting-paper originals and private projection/identity
+rows, including withdrawn versions, within the existing owner/project transaction.
+The deleted project record blocks late publication without retaining extracted page
+text or filenames as tombstones. This does not establish backup/media erasure.
+
+The opt-in supplied-source profile treats `rai-sources.txt` as untrusted data in the authorized
+owned ZIP. It grants no tool-defined permission or approval. The full archive raw hash and current
+snapshot fence source-only changes even when the TeX/BibTeX revision is identical. The five
+owned cited wrappers reauthenticate, then recheck current snapshot authority before output.
+The signed-in cited report applies the same serialization fence. Imported metadata retains
+explicit replay provenance. It cannot attest a fresh provider response.
+
 The experimental [paragraph profile](citation-review-paragraph-workflow.md) is local selected-corpus
 tooling, separate from hosted authorization. Reuse requires retained actual receipt/window IDs,
 exact quotes and current revision/generation/catalog. Scope drift fails before cache reuse or
@@ -16,9 +28,20 @@ the recorded actor comes from verified credentials. MCP can save existing decisi
 create one. Browser authentication is a channel, not proof of physical human presence. Model
 support labels and validated quote positions are still proposals, not scientific ground truth.
 
-Raw headers, authorization values, URLs and request bodies remain excluded from logs. MCP retains
-the standard JSON transport; browser/import parsing, origin and authentication checks remain in
-force. Evidence pages recheck owner/current revision and exact claim binding before delivery.
+Raw headers, authorization values, URLs and request bodies remain excluded from logs. The hosted
+MCP octet-stream exception validates a single bounded UTF-8 JSON discovery message against the
+SDK before normalizing its media type for the SDK. It cannot dispatch a tool call or batch.
+Supplied credentials still require read scope and revocation checks. The host, origin, query,
+session and Accept checks still apply. Logs retain the mapped original media class. Browser and
+upload routes use their own parsers. Evidence pages recheck owner, current revision and exact
+claim binding before delivery.
+
+Open source evidence lives in the current page only. A late response must match the active snapshot,
+review, revision, generation, claim and evidence hash before its text can render. The page clears
+source text when these bindings or its authorization change and redraws decision controls from the
+latest report. An expired browser can resume a validated project or review GET through the encrypted
+one-use login transaction. External URLs and extra destination parameters are rejected. The known
+ChatGPT tracking field is removed before admission. The callback cannot replay a decision request.
 
 An unlinked title-search record cannot veto an exact DOI or pinned arXiv record merely because
 another publication has different metadata. It remains an explicitly unverified alternative,
@@ -43,6 +66,16 @@ reports in the project deletion transaction. Active state is ephemeral. Failed w
 unsaved and retain recoverable guidance. Host text uses textContent; no private data enters static
 HTML/assets/logs. Public metadata is an explicit adapter; private source-grant revocation and cited
 verification remain separate #144 integration gates, not implied by this public adapter.
+The branch-only first-assessment checkpoint reuses those same journal locks and revision checks,
+with authority checks after the assessment, before saving, and before returning. It makes only
+one automatic attempt per run, with a five-second wait; late storage acknowledgment cannot mark
+newer guidance saved. Storage failure preserves accepted coverage as explicitly unsaved, while
+source changes, cancellation and authorization failures still block successful output. No
+researcher acceptance or source edit is created. Saved partial guidance requires a fresh engine
+after restart and remains inaccessible to another owner or after a draft change.
+An in-flight SQL transaction may outlive that wait and hold locks needed by reauthorization.
+If that authority check fails, output is blocked and the active run is dropped; no recovery
+guarantee overrides ownership checks. The patch does not add SQL transaction cancellation.
 Public discovery observations are unverified and ineligible for support or citation preview.
 Selection uses a server-held ID bound to the claim, active generation and review. The selected
 metadata goes through the existing exact identity and scope checks. Search and verification share
@@ -103,6 +136,12 @@ The cost ledger must never contain credentials/prompts/private manuscript text. 
 tool inputs, provider exceptions, temporary download links, or CSRF capabilities.
 
 ## Owned source-review bridge (#150)
+
+Source-ZIP v2 resolves the literal root within the already bounded archive, then admits only the
+complete reachable TeX/BibTeX projection (64 files / 1 MB including paths). Projection cannot change
+include resolution, citations or warnings, so excluded archived files cannot silently remove an
+ambiguity. Original archive bytes and excluded counts are retained; source content never executes.
+Legacy snapshots retain their versioned all-file projection to avoid rebinding saved approvals.
 
 Private source ZIP reads require owner/live/current-head SQL admission, not caller-supplied draft,
 filesystem or URL access. Raw/extraction hashes and document/project/snapshot IDs bind each run.
@@ -248,6 +287,11 @@ credentials, preserve sanitized evidence, notify privately, and add a regression
 
 ## Selected source-snapshot development boundary
 
+The local shared HTTP runtime reuses its cited-source manager across requests.
+The manager's existing review-ID, draft-generation and source-binding checks still
+isolate selections, discard obsolete workspaces and refuse changed source scope.
+It is created per runtime, with no process-global or cross-runtime session registry.
+
 The optional cited-review extension reads a trusted operator-selected host snapshot before
 startup. Model arguments cannot add a source, select a filesystem path, fetch a URL, populate
 the frozen metadata cache or create approval. Source text/reference mappings are inert data.
@@ -324,3 +368,77 @@ record/query receipt and retrieval time; metadata consistency cannot transfer te
 unconfirmed arXiv version. Journal reclamation is restricted to unreadable checkpoints of the
 same credential-derived owner and locked project; it grants no historical read or cross-project
 delete capability. Normal code-owner review remains separate from agent validation.
+
+## Experimental selected-source projections
+
+The literal inspection helper trusts the injected source port and caller's delivery history.
+It validates current corpus identities and exact source tuples, bounds complete output, and
+fences current revision/generation/scope around asynchronous searches. It cannot authenticate
+a fabricated caller-provided receipt or a forged current-binding callback. Hosted reuse must
+derive these from owned server state and preserve revocation/invalidation; new untrusted adapters
+also require an allowlisted serialized shape. The helper is not a hosted access-control boundary.
+
+The section-map projection reads already permitted snapshot strings and returns exact heuristic
+heading lines and offsets under a whole-entry cap. Source/manuscript text remains untrusted;
+headings confer no authority and cannot be cited as inspected supporting passages. Missing
+headings do not establish absence, and extracted text does not attest complete visual coverage.
+The trusted caller fences its source/draft binding before delivering a retained projection.
+Neither projection adds network/model calls, a default catalog entry or a new source grant.
+
+## Uncited-draft branch
+
+Claim-independent generated bibliography keys identify the same verified identifier set, not
+semantic correctness or author intent. Explicit version distinctions remain; the identifier-set
+hash does not assert that differently described aliases have been globally deduplicated. Existing
+key collisions and divergent entry text are rejected before a second acceptance is recorded.
+This change shares a bibliography entry across separately bound evidence artifacts; it grants
+no cross-claim evidence authority. Empty-bibliography fixtures use only declared offline records.
+They cannot become evidence of human approval, live identity validation or better citation quality.
+
+Generic clause previews extend only the punctuation boundary; they do not weaken support or
+operator requirements. New clause placements are refused inside literal math and optional
+arguments as well as braced groups. These are bounded syntactic checks, not TeX execution or a
+complete macro-language parser, and they cannot establish support for the adjacent clause.
+For a missing-credit finding, the generic formatter creates a preview only after the same claim,
+source, attribution and placement checks. Acceptance remains a separate authenticated decision.
+
+## Experimental compact coverage labels
+
+Short paragraph labels are request-local pointers, not authority. The local
+evaluation helper binds them to the current draft revision, full native
+preparation, captured request identity and exact transmitted index. It rejects
+cross-request/stale reuse, altered pointers and missing/duplicate/unknown labels;
+untrusted report text cannot create implicit coverage or modify source text.
+The controller remains responsible for genuine request capture, current owner and
+source grants, scope limitations and the existing coverage commit. Passing a stale
+snapshot as current is not prevented by a stateless helper. Structural admission
+does not validate semantic review or approve a patch. The helper is experimental
+and introduces no default catalog, network/model call or new source grant.
+
+The owned MCP POST route records a static rejection code and allowlisted media class for
+HTTP 400, 406, 413 and 415. The diagnostic uses the application logger without request bindings.
+Media parameters and unknown values, request body, credentials and URL are excluded.
+Parser and authentication behavior are unchanged.
+
+## Researcher section source download
+
+The selected line range is interpreted only against reachable owned TeX bytes with original
+offsets. Batch and approval handles remain tied to the review and revision and evaluated
+against the owner and current snapshot. Out-of-scope text used as nearby context cannot acquire
+assessment credit. The new ZIP is an authenticated browser POST with origin and CSRF guards.
+Binary responses explicitly reauthenticate the browser subject and recheck the current owned
+draft before sending. The archive includes only changed source copies from accepted edits, with
+bounded UTF-8 entries and validation of relative paths, file/directory collisions, case and
+Unicode aliases, and Windows device names. The saved-source route matches the stored owner,
+review, draft revision and snapshot, verifies accepted previews with the shared citation formatter
+and confirms the same checkpoint and snapshot after browser reauthorization. Active review JSON
+rechecks the bound run and current upload after final browser reauthorization. Saved report JSON
+rechecks the exact stored checkpoint and current upload at the same boundary. Replacing only the
+supplied paper text invalidates earlier responses even when the TeX revision is identical.
+Supplied metadata can establish consistency with the uploaded record. The evidence payload identifies
+that basis and the review page labels the match as lacking independent identity verification.
+Drafts, evidence and reports never grant model-side approval or write access to original files.
+
+## Supporting PDF intake
+
+Authenticated browser upload requires exact origin, CSRF and an explicit permission assertion. Server-held PDF identity and projection cannot be selected by a model-authored asset ID. Original bytes, extraction/config/version, physical-page and text hashes stay owner/project bound. Deterministic worker/page/text/time limits and per-owner/global worker bounds constrain extraction; no OCR, fetch, model or credentials are added. Monotonic source generations fence every active/saved review and output, including same-byte restoration. Final HTTP reauthentication precedes current-source checks; binary download guards remain explicit. Supplied identity is never publisher verification. See [source contract](citation-review-supporting-pdfs.md).

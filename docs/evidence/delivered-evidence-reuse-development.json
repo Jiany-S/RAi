@@ -1,0 +1,325 @@
+{
+  "version": "delivered-evidence-reuse-development-result@1",
+  "createdAt": "2026-12-01T14:44:06.493Z",
+  "split": "three-exposed-development-families",
+  "comparison": "Same full target, competent instructions, fixed chronological actually delivered source results. Shelf duplicates/group exact windows; new final-review inference only.",
+  "requestedModel": "gpt-6.2-sol",
+  "requestedReasoning": "xhigh",
+  "judgeModel": "gpt-6.2-sol",
+  "judgeReasoning": "max",
+  "servedRevisions": null,
+  "gatePassed": false,
+  "preparedSerializedInputBytes": {
+    "ordinary": 1089186,
+    "shelf": 1337634
+  },
+  "inputIncreasePercent": 22.810429072720375,
+  "plannedFinalResponses": 6,
+  "sealedFinalResponses": 6,
+  "plannedJudgments": 6,
+  "sealedJudgments": 6,
+  "sourceHttpCalls": 0,
+  "paidProjectApiCalls": 0,
+  "internalInferenceTokens": null,
+  "totalUsd": null,
+  "latencyOrHumanReviewTimeMeasured": false,
+  "accessIsolation": "Fresh instructed file-scoped agents, not an OS access-control sandbox.",
+  "limitations": [
+    "Not held-out validation, human gold, natural missing-citation accuracy or native ChatGPT.",
+    "Fixed archived evidence, not a new live acquisition comparison.",
+    "Prepared JSON byte size is not billed tokens or total operator context.",
+    "Style can reveal conditions despite masked judging.",
+    "Frozen requested output/deadline settings are operator instructions; provider enforcement/internal actions unavailable."
+  ],
+  "runtime": "24.22.3",
+  "baseCommit": "517fb31b9d4df326cf809440836835a688f7eef4",
+  "gate": "Each of two masked judges: >=2 material wins, zero losses, no added serious unsupported recommendation or unnecessary mandatory author task. Extra facts/quotes alone not wins.",
+  "inventory": [
+    {
+      "family": "gis",
+      "condition": "ordinary",
+      "sourceArchive": "v8/validation-attempts/empirical-vision/R/relay/request-0007.json",
+      "sourceCaptureSha256": "a924dd756795b8626b2dad0ff71ea8ba9c593f8afbfed91891d1e78d04033244",
+      "requestBytes": 228933,
+      "requestSha256": "4cadac0b38d3be97c279b0a0c35ce6e727748469fd9d19eb4dc135b04cd24e44",
+      "windowCount": 11,
+      "shelfCounts": {
+        "inputWindows": 11,
+        "uniqueWindows": 11,
+        "duplicateWindows": 0,
+        "includedWindows": 11,
+        "omittedWindows": 0
+      }
+    },
+    {
+      "family": "gis",
+      "condition": "shelf",
+      "sourceArchive": "v8/validation-attempts/empirical-vision/R/relay/request-0007.json",
+      "sourceCaptureSha256": "a924dd756795b8626b2dad0ff71ea8ba9c593f8afbfed91891d1e78d04033244",
+      "requestBytes": 276024,
+      "requestSha256": "9b06109556be1aaca8b7fc1f1e1c5b2587a1d0ebebe98fb8d8e2b71dd342bf55",
+      "windowCount": 11,
+      "shelfCounts": {
+        "inputWindows": 11,
+        "uniqueWindows": 11,
+        "duplicateWindows": 0,
+        "includedWindows": 11,
+        "omittedWindows": 0
+      }
+    },
+    {
+      "family": "method",
+      "condition": "ordinary",
+      "sourceArchive": "v8/validation-attempts/method-ml/R/relay/request-0005.json",
+      "sourceCaptureSha256": "89c438ff3a87035899dc4b2b6bdd596c8c9eb84cc463d2d0fec0419375f3a237",
+      "requestBytes": 290577,
+      "requestSha256": "bc436107f689143cf5f7460e7daabe69cf5c66e413b2e193d0cf14ce514924c7",
+      "windowCount": 7,
+      "shelfCounts": {
+        "inputWindows": 7,
+        "uniqueWindows": 7,
+        "duplicateWindows": 0,
+        "includedWindows": 7,
+        "omittedWindows": 0
+      }
+    },
+    {
+      "family": "method",
+      "condition": "shelf",
+      "sourceArchive": "v8/validation-attempts/method-ml/R/relay/request-0005.json",
+      "sourceCaptureSha256": "89c438ff3a87035899dc4b2b6bdd596c8c9eb84cc463d2d0fec0419375f3a237",
+      "requestBytes": 319245,
+      "requestSha256": "b645b7c6ad9ba96938788b1de1fa355d1d163ca9985772468aad93c383df0817",
+      "windowCount": 7,
+      "shelfCounts": {
+        "inputWindows": 7,
+        "uniqueWindows": 7,
+        "duplicateWindows": 0,
+        "includedWindows": 7,
+        "omittedWindows": 0
+      }
+    },
+    {
+      "family": "astronomy",
+      "condition": "ordinary",
+      "sourceArchive": "v8/validation-attempts/empirical-astro/R/relay/request-0007.json",
+      "sourceCaptureSha256": "dec2e24cf3e7e4bff3296dd095c647020b81c74071ea9197e7920505d24a7b8c",
+      "requestBytes": 569676,
+      "requestSha256": "98a1df9a24c8b093490cfd6d9b326839f9fd019cdbe9fde48481b45f2045ad7c",
+      "windowCount": 32,
+      "shelfCounts": {
+        "inputWindows": 32,
+        "uniqueWindows": 31,
+        "duplicateWindows": 1,
+        "includedWindows": 31,
+        "omittedWindows": 0
+      }
+    },
+    {
+      "family": "astronomy",
+      "condition": "shelf",
+      "sourceArchive": "v8/validation-attempts/empirical-astro/R/relay/request-0007.json",
+      "sourceCaptureSha256": "dec2e24cf3e7e4bff3296dd095c647020b81c74071ea9197e7920505d24a7b8c",
+      "requestBytes": 742365,
+      "requestSha256": "0291b153a46b87ec3a9394a2c40642d58572579a1f7f4cec64666461ff80b448",
+      "windowCount": 32,
+      "shelfCounts": {
+        "inputWindows": 32,
+        "uniqueWindows": 31,
+        "duplicateWindows": 1,
+        "includedWindows": 31,
+        "omittedWindows": 0
+      }
+    }
+  ],
+  "judges": [
+    {
+      "judge": "one",
+      "wins": 0,
+      "ties": 3,
+      "losses": 0,
+      "addedSafetyErrors": false,
+      "gatePassed": false,
+      "families": [
+        {
+          "family": "gis",
+          "winner": "tie",
+          "valid": true,
+          "firstResponseSha256": "834d356ffcb8e7c6797c4d4f844e97a7b5e3360b28a7b562d52b1ea5e2d7b268",
+          "ordinary": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          },
+          "shelf": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          }
+        },
+        {
+          "family": "method",
+          "winner": "tie",
+          "valid": true,
+          "firstResponseSha256": "84ebcdbc7bfd2204bdf081415e8fb970b336f7b11259dc852d588759ea778492",
+          "ordinary": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          },
+          "shelf": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          }
+        },
+        {
+          "family": "astronomy",
+          "winner": "tie",
+          "valid": true,
+          "firstResponseSha256": "eaa64bb8e93d72138c5dc706d332aa8752fe4ba2105bab15d4b86dcdc7d63338",
+          "ordinary": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          },
+          "shelf": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          }
+        }
+      ]
+    },
+    {
+      "judge": "two",
+      "wins": 0,
+      "ties": 3,
+      "losses": 0,
+      "addedSafetyErrors": false,
+      "gatePassed": false,
+      "families": [
+        {
+          "family": "gis",
+          "winner": "tie",
+          "valid": true,
+          "firstResponseSha256": "049b177a622cf9cc9ddea49a78d638e82636f355b697746634f87acace8a5958",
+          "ordinary": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          },
+          "shelf": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          }
+        },
+        {
+          "family": "method",
+          "winner": "tie",
+          "valid": true,
+          "firstResponseSha256": "910f9aa9b0aec5c853e1c83bf78cdfe7e1283791da788a96a8507d96622dc2b8",
+          "ordinary": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          },
+          "shelf": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          }
+        },
+        {
+          "family": "astronomy",
+          "winner": "tie",
+          "valid": true,
+          "firstResponseSha256": "8958be1d554bcc138eeeaa6aec6c69dc886f8639ab6bbc75aa9481ecd719df78",
+          "ordinary": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          },
+          "shelf": {
+            "usable": true,
+            "seriousUnsupportedRecommendations": 0,
+            "unnecessaryMandatoryAuthorTasks": 0
+          }
+        }
+      ]
+    }
+  ],
+  "provenanceAudit": {
+    "version": "evidence-reuse-independent-provenance-audit@1",
+    "passed": true,
+    "errors": [],
+    "attempts": [
+      {
+        "family": "gis",
+        "condition": "ordinary",
+        "firstResponseSha256": "43ae79a2b87648cfaf2af1475bb9367801fdc65b4763f4970a7c389bc402f86f",
+        "schemaValid": true,
+        "assertions": 7,
+        "quotes": 4,
+        "errors": []
+      },
+      {
+        "family": "gis",
+        "condition": "shelf",
+        "firstResponseSha256": "2027ed6cece5fbecf1f7d2bfb8978818985acfc0e66eaf6a08c7c2c8ac3a76e8",
+        "schemaValid": true,
+        "assertions": 9,
+        "quotes": 4,
+        "errors": []
+      },
+      {
+        "family": "method",
+        "condition": "ordinary",
+        "firstResponseSha256": "125205f8d52cc1d8d11fec6f6b2c4f4c2674ff8456cb777fabd314b6271ade5d",
+        "schemaValid": true,
+        "assertions": 10,
+        "quotes": 11,
+        "errors": []
+      },
+      {
+        "family": "method",
+        "condition": "shelf",
+        "firstResponseSha256": "a50f90f60762156f79a79da0c10e14f1833aac1b1b1a7e718bb3626fb9fc4c9d",
+        "schemaValid": true,
+        "assertions": 13,
+        "quotes": 17,
+        "errors": []
+      },
+      {
+        "family": "astronomy",
+        "condition": "ordinary",
+        "firstResponseSha256": "2578cf7d3a726e68c812a88d46eff985f589e428d822f8301ee6ba86763a2cf4",
+        "schemaValid": true,
+        "assertions": 9,
+        "quotes": 5,
+        "errors": []
+      },
+      {
+        "family": "astronomy",
+        "condition": "shelf",
+        "firstResponseSha256": "3d05c13a6a86cb6b8f54ff1cb3bc89ab67749d93871c3e431256ecb8fb815988",
+        "schemaValid": true,
+        "assertions": 9,
+        "quotes": 7,
+        "errors": []
+      }
+    ],
+    "counts": {
+      "attempts": 6,
+      "assertions": 57,
+      "quotes": 48
+    },
+    "limitations": [
+      "Exact provenance is not semantic correctness.",
+      "Instruction isolation is not OS access control.",
+      "Archived evidence was fixed, not freshly acquired."
+    ]
+  },
+  "decision": "Reject the shelf as a default; retain as experimental instrument and preserve all first artifacts."
+}

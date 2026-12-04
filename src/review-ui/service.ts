@@ -1,12 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import type { Draft, Gap } from '../references/audit/scan.js';
-import {
-  fingerprint,
-  openDraft,
-  untilStopped,
+import type {
+  Draft,
+  Gap,
+  ParagraphSelection,
 } from '../references/audit/scan.js';
-import { addEntry, parse as parseBibtex } from '../references/bibtex/index.js';
+import { fingerprint, untilStopped } from '../references/audit/scan.js';
 import type {
   SourceEvidence,
   EvidencePreparationDependencies,
@@ -17,6 +16,7 @@ import {
   sourceEvidenceArtifact,
 } from '../references/audit/evidence.js';
 import { formatCitation } from '../references/audit/format.js';
+import { composeProposedSources } from './proposed-sources.js';
 import { locate } from '../references/latex/index.js';
 import type {
   CitationEdit,
@@ -33,6 +33,7 @@ import {
   assessmentInput,
   decisionInput,
   draftInput,
+  hostedDraftInput,
   editInput,
   evidenceAssessmentInput,
   evidenceInput,
@@ -40,7 +41,7 @@ import {
   nextBatchInput,
   parseInput,
   previewInput,
-  revisionId,
+  selectedEvidenceInput,
   ReviewTransportError,
   reportInput,
   sessionInput,
@@ -145,7 +146,6 @@ function claimEvidence(session: Session, claimId: string) {
     (evidence) => evidence.claimId === claimId,
   );
 }
-const selectedEvidenceInput = z.strictObject({ candidateId: revisionId });
 const attributionAnswer = z.strictObject({
   attribution: z.strictObject({
     host: z.string().min(1).max(160),
@@ -176,57 +176,6 @@ function requireValue<T>(
   return result.value;
 }
 
-/** Compose entry appends only; never rewrite an approved entry or citation key. */
-function composeBibliographyAppends(
-  original: string,
-  edits: CitationEdit[],
-): CitationEdit {
-  const parsed = parseBibtex(original);
-  if (!parsed.ok || parsed.document.warnings.length)
-    throw new ReviewTransportError('EDIT_CONFLICT');
-  const occupied = new Set(parsed.document.entries.map((entry) => entry.key));
-  const entries = new Map<string, string>();
-  for (const edit of edits) {
-    const appended = parseBibtex(edit.after);
-    if (
-      !appended.ok ||
-      appended.document.warnings.length ||
-      appended.document.directives.length ||
-      appended.document.allEntries.length !== 1 ||
-      edit.before !== ''
-    )
-      throw new ReviewTransportError('EDIT_CONFLICT');
-    const entry = appended.document.entries[0]!;
-    if (
-      edit.after.slice(0, entry.span.start).trim() ||
-      edit.after.slice(entry.span.end).trim()
-    )
-      throw new ReviewTransportError('EDIT_CONFLICT');
-    const text = edit.after.slice(entry.span.start, entry.span.end);
-    if (
-      occupied.has(entry.key) ||
-      (entries.has(entry.key) && entries.get(entry.key) !== text)
-    )
-      throw new ReviewTransportError('EDIT_CONFLICT');
-    entries.set(entry.key, text);
-  }
-  let document = parsed.document;
-  // Canonical key order makes the group independent of acceptance order.
-  for (const key of [...entries.keys()].sort()) {
-    const added = addEntry(document, entries.get(key)!);
-    if (!added.ok || added.document.warnings.length)
-      throw new ReviewTransportError('EDIT_CONFLICT');
-    document = added.document;
-  }
-  return {
-    file: edits[0]!.file,
-    start: original.length,
-    end: original.length,
-    before: '',
-    after: document.source.slice(original.length),
-  };
-}
-
 /** Per-process, bounded, in-memory sessions. Not an authenticated multi-user store. */
 export class ReviewSessions {
   readonly #sessions = new Map<string, Session>();
@@ -242,6 +191,8 @@ export class ReviewSessions {
       maxParagraphs?: number;
       maxBatchParagraphs?: number;
       maxBatchBytes?: number;
+      /** Trusted owned-ZIP composition only; standalone profiles retain forty files. */
+      hostedSourceFiles?: boolean;
     } = {},
   ) {
     this.#now = options.now ?? Date.now;
@@ -289,8 +240,13 @@ export class ReviewSessions {
       throw new ReviewTransportError('EVIDENCE_NOT_FOUND');
     return evidence;
   }
-  open(raw: unknown) {
-    const draft = draftValue(parseInput(draftInput, raw));
+  open(raw: unknown, selection?: ParagraphSelection) {
+    const draft = draftValue(
+      parseInput(
+        this.options.hostedSourceFiles ? hostedDraftInput : draftInput,
+        raw,
+      ),
+    );
     this.#prune();
     if (this.#sessions.size >= 8)
       throw new ReviewTransportError('SESSION_LIMIT');
@@ -298,6 +254,7 @@ export class ReviewSessions {
     let human: HumanDecisionAccess | undefined;
     const review = createCitationReview(draft, {
       reviewId: id,
+      ...(selection ? { selection } : {}),
       limits: {
         ...(this.options.maxParagraphs === undefined
           ? {}
@@ -416,12 +373,22 @@ export class ReviewSessions {
   trustedSnapshot(raw: unknown) {
     const input = parseInput(sessionInput, raw);
     const session = this.#session(input);
+    const selected = session.review.summary().selectedCoverage;
     return {
       sessionId: session.id,
       revision: input.revision,
       generation: session.generationId,
       draft: copy(session.draft),
       signal: session.generation.signal,
+      ...(selected
+        ? {
+            selection: {
+              file: selected.file,
+              startLine: selected.startLine,
+              endLine: selected.endLine,
+            },
+          }
+        : {}),
     };
   }
   nextBatch(raw: unknown) {
@@ -705,7 +672,7 @@ export class ReviewSessions {
         )
       )
         throw new ReviewTransportError('CLAIM_ALREADY_ACCEPTED');
-      this.#proposedSources(session, [
+      composeProposedSources(session.draft, [
         ...this.#acceptedEdits(session),
         ...preview.edits,
       ]);
@@ -737,7 +704,12 @@ export class ReviewSessions {
   }
   /** Intentional user edit invalidates all evidence/previews and their decisions. */
   edit(raw: unknown) {
-    const input = parseInput(editInput, raw),
+    const input = parseInput(
+        this.options.hostedSourceFiles
+          ? editInput.extend({ draft: hostedDraftInput })
+          : editInput,
+        raw,
+      ),
       session = this.#session(input);
     if (input.generation !== session.generationId)
       throw new ReviewTransportError('STALE_PROPOSAL');
@@ -767,51 +739,13 @@ export class ReviewSessions {
       throw new ReviewTransportError('STALE_PROPOSAL');
     const edits = this.#acceptedEdits(session);
     if (!edits.length) throw new ReviewTransportError('NO_ACCEPTED_EDITS');
-    const sources = this.#proposedSources(session, edits);
+    const sources = composeProposedSources(session.draft, edits);
     return this.edit({ ...input, draft: { ...session.draft, sources } });
   }
   #acceptedEdits(session: Session): CitationEdit[] {
     return session.decisions
       .filter((d) => d.action === 'accept')
       .flatMap((d) => session.previews.get(d.previewId ?? '')?.edits ?? []);
-  }
-  #proposedSources(session: Session, edits: CitationEdit[]) {
-    const sources = { ...session.draft.sources };
-    const bibliographies = new Set(openDraft(session.draft)?.bibliographies);
-    for (const file of new Set(edits.map((edit) => edit.file))) {
-      const original = sources[file];
-      if (original === undefined)
-        throw new ReviewTransportError('EDIT_CONFLICT');
-      let changes = edits.filter((edit) => edit.file === file);
-      const appends = changes.filter(
-        (edit) =>
-          edit.start === original.length && edit.end === original.length,
-      );
-      if (bibliographies.has(file) && appends.length > 1) {
-        changes = [
-          ...changes.filter((edit) => !appends.includes(edit)),
-          composeBibliographyAppends(original, appends),
-        ];
-      }
-      const sorted = changes.sort((a, b) => b.start - a.start || b.end - a.end);
-      let next = original,
-        boundary = original.length + 1;
-      for (const edit of sorted) {
-        if (
-          edit.start < 0 ||
-          edit.end < edit.start ||
-          edit.end > original.length ||
-          edit.end > boundary ||
-          (edit.start === edit.end && edit.end === boundary) ||
-          original.slice(edit.start, edit.end) !== edit.before
-        )
-          throw new ReviewTransportError('EDIT_CONFLICT');
-        next = next.slice(0, edit.start) + edit.after + next.slice(edit.end);
-        boundary = edit.start;
-      }
-      sources[file] = next;
-    }
-    return sources;
   }
   export(raw: unknown) {
     const input = parseInput(sessionInput, raw),
@@ -823,8 +757,8 @@ export class ReviewSessions {
         : 'unreviewed-proposal',
       report: this.report(input),
       draft: session.draft,
-      proposedSources: this.#proposedSources(
-        session,
+      proposedSources: composeProposedSources(
+        session.draft,
         this.#acceptedEdits(session),
       ),
       limitations: [

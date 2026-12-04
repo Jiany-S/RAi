@@ -85,7 +85,19 @@ async function main() {
     });
     const repository = createPostgresCitationProjectRepository(database.db);
     const service = createCitationProjectService(repository);
+    const { createSupportingPaperService } =
+      await import('./supporting-papers.js');
+    const { createPostgresSupportingPapers } =
+      await import('./supporting-papers-postgres.js');
+    const papers =
+      config.RAI_REVIEW_SUPPLIED_SOURCES === 'true'
+        ? createSupportingPaperService({
+            projects: repository,
+            papers: createPostgresSupportingPapers(database.db),
+          })
+        : undefined;
     const reviews = createOwnedReviewBridge(repository, {
+      suppliedSources: config.RAI_REVIEW_SUPPLIED_SOURCES === 'true',
       journal: createPostgresReviewJournal(database.db),
       ...(config.RAI_REVIEW_PUBLIC_METADATA === 'true'
         ? {
@@ -131,10 +143,11 @@ async function main() {
       'citation_import_operations',
       'citation_import_keys',
       'citation_review_checkpoints',
+      'citation_supporting_papers',
     ] as const;
     const readiness = {
       async check() {
-        await database.checkSchema(requiredRuntimeTables, 13);
+        await database.checkSchema(requiredRuntimeTables, 14);
         if (config.NODE_ENV === 'production')
           await database.checkRuntimeRole(requiredRuntimeTables);
       },
@@ -145,6 +158,7 @@ async function main() {
       identity,
       service,
       reviews,
+      ...(papers ? { papers } : {}),
       origin: config.RAI_PUBLIC_ORIGIN,
       trustProxyHops: config.RAI_TRUST_PROXY_HOPS as 0 | 1,
       ...(authorization ? { authorization } : {}),

@@ -10,6 +10,7 @@ import {
   citationImportOperations as imports,
   citationProjects as projects,
   citationReviewCheckpoints,
+  citationSupportingPapers,
 } from '../db/schema/citation-projects.js';
 import {
   CitationProjectError,
@@ -29,6 +30,7 @@ import type {
   SnapshotMetadata,
 } from './contracts.js';
 import type { CitationProjectStore, PreparedImport } from './repository.js';
+import { paperMetadata, paperDto } from './supporting-papers-postgres.js';
 
 type Database = ReturnType<typeof createDatabase>['db'];
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -421,10 +423,18 @@ export function createPostgresCitationProjectRepository(
               inArray(imports.state, ['received', 'processing']),
             ),
           );
+        const [paperUsage] = await tx
+          .select({
+            bytes: sql<string>`coalesce(sum(octet_length(${citationSupportingPapers.data})),0)::text`,
+          })
+          .from(citationSupportingPapers)
+          .where(eq(citationSupportingPapers.ownerId, owner));
         if (
           (!target && catalog.length >= limits.maxProjects) ||
           (versions?.count ?? 0) >= limits.maxSnapshotsPerProject ||
-          Number(retained?.bytes ?? 0) + upload.byteLength >
+          Number(retained?.bytes ?? 0) +
+            Number(paperUsage?.bytes ?? 0) +
+            upload.byteLength >
             limits.maxRetainedBytes ||
           (pending?.count ?? 0) >= limits.maxPendingImports
         )
@@ -579,6 +589,16 @@ export function createPostgresCitationProjectRepository(
           .set({ data: null })
           .where(and(eq(assets.ownerId, owner), eq(assets.projectId, row.id)));
         await tx
+          // Projections and supplied identities also contain private source content.
+          // The deleted project itself is the tombstone blocking late publication.
+          .delete(citationSupportingPapers)
+          .where(
+            and(
+              eq(citationSupportingPapers.ownerId, owner),
+              eq(citationSupportingPapers.projectId, row.id),
+            ),
+          );
+        await tx
           .update(snapshots)
           .set({
             filename: '[deleted]',
@@ -694,6 +714,23 @@ export function createPostgresCitationProjectRepository(
           project: project(head),
           snapshot: value,
           archive: includeArchive ? Uint8Array.from(content!.data!) : null,
+          sourceGeneration: head.sourceGeneration,
+          ...(includeArchive
+            ? {
+                supportingPapers: (
+                  await tx
+                    .select(paperMetadata)
+                    .from(citationSupportingPapers)
+                    .where(
+                      and(
+                        eq(citationSupportingPapers.ownerId, owner),
+                        eq(citationSupportingPapers.projectId, projectId),
+                        isNull(citationSupportingPapers.removedAt),
+                      ),
+                    )
+                ).map(paperDto),
+              }
+            : {}),
         };
       });
     },

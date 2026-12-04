@@ -92,12 +92,14 @@ function fixture({
 it('adds a parenthetical citation before punctuation and a linked bibliography entry', () => {
   const conference = {
     ...journal,
+    doi: doi.toUpperCase(),
     type: 'proceedings-article',
     venue: 'Fixture Proceedings',
   };
   const { draft, gap, evidence } = fixture({ source: conference });
   const preview = formatCitation(draft, gap, evidence, fairmetaSmokeTemplate);
   if (preview.status !== 'proposed') throw new Error(preview.reason);
+  expect(preview.key).toBe('rai-' + evidence.id.slice(0, 12));
   const [citation, bibliography] = preview.edits;
   expect(citation).toMatchObject({
     file: 'paper.tex',
@@ -108,7 +110,7 @@ it('adds a parenthetical citation before punctuation and a linked bibliography e
   expect(bibliography).toMatchObject({ file: 'references.bib', before: '' });
   expect(bibliography!.after).toContain('@inproceedings{' + preview.key);
   expect(bibliography!.after).toContain('booktitle = {Fixture Proceedings}');
-  expect(bibliography!.after).toContain('doi = {' + doi + '}');
+  expect(bibliography!.after).toContain('doi = {' + conference.doi + '}');
 });
 
 it('preserves a correctly linked existing key without changing its entry or narrative citation', () => {
@@ -161,6 +163,18 @@ it('stores the observed preprint revision and renders an explicit versioned URL'
   });
 });
 
+it('keeps fully supported missing-credit findings in FairMeta guidance', () => {
+  const { draft, gap, evidence } = fixture();
+  expect(
+    formatCitation(
+      draft,
+      { ...gap, kind: 'missing-credit' },
+      evidence,
+      fairmetaSmokeTemplate,
+    ),
+  ).toEqual({ status: 'review-needed', reason: 'author-decision-required' });
+});
+
 it('leaves clause-only or narrative edits for review', () => {
   const { draft, gap, evidence } = fixture({
     prose: 'The authors report that ' + claim + '.',
@@ -169,6 +183,23 @@ it('leaves clause-only or narrative edits for review', () => {
     status: 'review-needed',
     reason: 'author-decision-required',
   });
+});
+
+it.each([',', ';', ':'])('keeps %s clause boundaries for review', (mark) => {
+  const { draft, gap, evidence } = fixture({
+    prose: claim + mark + ' our team measured another outcome.',
+  });
+  for (const selected of [
+    gap,
+    { ...gap, claim: gap.claim + mark, end: gap.end + 1 },
+  ]) {
+    expect(
+      formatCitation(draft, selected, evidence, fairmetaSmokeTemplate),
+    ).toEqual({
+      status: 'review-needed',
+      reason: 'ambiguous-insertion',
+    });
+  }
 });
 
 it('rejects an incompatible live style and a different configured command', () => {

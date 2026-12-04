@@ -6,7 +6,11 @@ import {
 } from '../documents/extract.js';
 import { readManualProjectZip } from '../connectors/overleaf-git/zip.js';
 import { OverleafFailure } from '../connectors/overleaf-git/policy.js';
-import { locate } from '../references/latex/index.js';
+import {
+  prepareSourceFiles,
+  SourcePreparationError,
+} from './source-preparation.js';
+import { HOSTED_MAX_SOURCE_FILES } from '../review-ui/contracts.js';
 import {
   hashExtraction,
   MAX_EXTRACTED_BYTES,
@@ -32,6 +36,15 @@ const configHash = sha(
     maxSourceFiles: 40,
     maxSourceBytes: 1000000,
     noOcr: true,
+    noTexExecution: true,
+  }),
+);
+const sourceConfigHash = sha(
+  JSON.stringify({
+    representation: 'reachable-source-zip@2',
+    maxSourceFiles: HOSTED_MAX_SOURCE_FILES,
+    maxSourceBytes: 1000000,
+    maxTextBytes: MAX_EXTRACTED_BYTES,
     noTexExecution: true,
   }),
 );
@@ -95,47 +108,19 @@ export async function extractCitationUpload(
       });
     }
     const archive = await readManualProjectZip(claim.bytes, { signal });
-    const selected = archive.files.filter((file) =>
-      /\.(tex|bib)$/i.test(file.path),
-    );
-    if (
-      !selected.length ||
-      selected.length > 40 ||
-      selected.reduce((total, file) => total + file.bytes.byteLength, 0) >
-        1000000
-    )
-      return blocked(
-        'UNSUPPORTED_INPUT',
-        'SOURCE_SELECTION_LIMIT:choose at most 40 TeX/BibTeX files totaling 1 MB',
-      );
-    const sources = Object.fromEntries(
-      selected.map((file) => [
-        file.path,
-        new TextDecoder('utf-8', { fatal: true }).decode(file.bytes),
-      ]),
-    );
-    const project = locate(sources);
-    if (!project.ok)
-      return project.error.code === 'ROOT_AMBIGUOUS' ||
-        project.error.code === 'ROOT_NOT_FOUND'
-        ? blocked(
-            'ROOT_SELECTION_REQUIRED',
-            'ZIP_ROOT_SELECTION_REQUIRED:provide an export with one literal document root',
-          )
-        : {
-            state: 'failed',
-            errorCode: 'ZIP_INVALID',
-            limitations: ['LATEX_SOURCE_INVALID'],
-          };
-    const paths = [...project.project.files, ...project.project.bibliographies];
+    const prepared = prepareSourceFiles(archive.files);
+    const { project } = prepared;
+    const sources = prepared.draft.sources;
+    const paths = [...project.files, ...project.bibliographies];
     let text = '',
       bytes = 0;
     const blocks: ExtractionData['blocks'] = [];
     const limitations = [
       'SOURCE_LITERAL_ONLY',
-      ...new Set(
-        project.project.warnings.map((warning) => 'LATEX_' + warning.code),
-      ),
+      ...(prepared.excludedFiles
+        ? ['SOURCE_UNLINKED_FILES:' + prepared.excludedFiles]
+        : []),
+      ...new Set(project.warnings.map((warning) => 'LATEX_' + warning.code)),
     ];
     for (const path of [...new Set(paths)]) {
       const content = sources[path];
@@ -173,13 +158,13 @@ export async function extractCitationUpload(
     if (signal.aborted) throw new DocumentExtractionError('ABORTED');
     return complete({
       rawHash: claim.snapshot.rawHash,
-      extractorVersion: 'citation-source-zip@1/yauzl3.4.0',
-      extractorConfigHash: configHash,
+      extractorVersion: 'citation-source-zip@2/yauzl3.4.0',
+      extractorConfigHash: sourceConfigHash,
       format: 'source_zip',
       text,
       blocks,
       limitations,
-      rootPath: project.project.root,
+      rootPath: project.root,
     });
   } catch (error) {
     if (signal.aborted)
@@ -188,6 +173,28 @@ export async function extractCitationUpload(
         errorCode: 'CANCELLED',
         limitations: ['EXTRACTION_CANCELLED'],
       };
+    if (error instanceof SourcePreparationError) {
+      if (error.code === 'ROOT_SELECTION_REQUIRED')
+        return blocked(
+          'ROOT_SELECTION_REQUIRED',
+          'ZIP_ROOT_SELECTION_REQUIRED:provide an export with one literal document root',
+        );
+      if (error.code === 'SOURCE_SELECTION_LIMIT')
+        return blocked(
+          'UNSUPPORTED_INPUT',
+          'SOURCE_SELECTION_LIMIT:the reachable manuscript must contain at most 64 TeX/BibTeX files totaling 1 MB including paths',
+        );
+      if (error.code === 'SOURCE_SCOPE_AMBIGUOUS')
+        return blocked(
+          'UNSUPPORTED_INPUT',
+          'SOURCE_SCOPE_AMBIGUOUS:ambiguous included paths require a source export with unambiguous literal includes',
+        );
+      return {
+        state: 'failed',
+        errorCode: 'ZIP_INVALID',
+        limitations: ['LATEX_SOURCE_INVALID'],
+      };
+    }
     if (error instanceof DocumentExtractionError) {
       if (error.code === 'PDF_ENCRYPTED' || error.code === 'SCANNED_OR_EMPTY')
         return {

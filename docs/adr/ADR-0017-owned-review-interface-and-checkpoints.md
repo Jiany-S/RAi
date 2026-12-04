@@ -13,7 +13,11 @@ decisions with their report; downloads remain proposals and source files remain 
 storage is explicit and leaves recoverable, unsaved guidance. Checkpoint reads and deletion retain
 the current owner/source lifecycle. Saved data does not rehydrate an engine or authorize an old edit.
 Checkpoint v2 retains the owned source descriptor and every parser/intake/review warning, so saved
-guidance remains interpretable after restart. Legacy v1 reports disclose missing extraction scope.
+guidance remains interpretable after restart. For a current v2 checkpoint, the signed-in owner can
+download the recorded accepted changes as a ZIP of proposed source copies after expiry or restart.
+The download validates the exact snapshot and accepted previews against the original TeX and
+rechecks browser authorization, the checkpoint and current snapshot before sending bytes. Legacy
+v1 reports disclose missing extraction scope and are available as guidance only.
 
 Tradeoffs: plain DOM assets avoid a frontend framework/build dependency; an authenticated review
 link works when inline MCP Apps UI is unavailable. Active sessions remain bounded and process-local.

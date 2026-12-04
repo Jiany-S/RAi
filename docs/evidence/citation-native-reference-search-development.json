@@ -1,0 +1,272 @@
+{
+  "version": "rai-native-reference-search-development@1",
+  "date": "2026-12-02",
+  "scope": "One ordinary native ChatGPT closed-library development episode; no RAi treatment or manuscript-support accuracy claim.",
+  "model": {
+    "visible": "GPT-6.2",
+    "reasoning": "High",
+    "powerLevel": "3 of 4",
+    "temporary": true,
+    "unpersonalized": true,
+    "servedRevision": null,
+    "equivalenceToCodexSolXhighEstablished": false
+  },
+  "data": {
+    "name": "LitSearch",
+    "datasetRevision": "9573fb284a1026c998df47024b888a163f0f0e25",
+    "paper": "https://aclanthology.org/2024.emnlp-main.840/",
+    "databaseTerms": "https://github.com/princeton-nlp/LitSearch/blob/main/DATA_LICENSE.md",
+    "corpusAttribution": "LitSearch and S2ORC; underlying article terms remain separate",
+    "candidateRecords": 64183,
+    "blankTitles": 6760,
+    "blankAbstracts": 7989,
+    "metadataCorpusBytes": 61358699,
+    "archiveBytes": 20910230,
+    "sourceScope": "Titles and abstracts only; complete metadata library available; normal native file/code tools permitted; closed-corpus policy excludes browsing and connected sources.",
+    "developmentQueries": 12,
+    "reservedQueriesClosed": 4,
+    "wholeManuscriptReviews": 0,
+    "possiblePretrainingExposure": "unknown",
+    "nativeEpisodes": 1,
+    "independentEpisodeReplications": 0
+  },
+  "outcome": {
+    "plannedUserRequests": 1,
+    "plannedQueries": 12,
+    "assessedQueries": 12,
+    "knownTargetsRetrievedAt5": 10,
+    "quoteGroundedKnownTargetsRetrievedAt5": 10,
+    "macroKnownTargetRecallAt5": 0.7916666666666666,
+    "macroQuoteGroundedKnownTargetRecallAt5": 0.7916666666666666,
+    "deliveryStatus": "recorded",
+    "deliveryIssues": [],
+    "diagnostics": {
+      "invalidQueryEntries": 0,
+      "unknownQueryEntries": 0,
+      "duplicateQueryEntries": 0,
+      "missingQueries": 0,
+      "unassessedQueries": 0,
+      "explicitlyUnresolvedQueries": 11,
+      "recommendationSlots": 37,
+      "overLimitRecommendationSlots": 0,
+      "duplicateRecommendationIds": 0,
+      "invalidRecommendationEntries": 0,
+      "unknownRecommendationIds": 0,
+      "missingSharedSourceEntries": 0,
+      "sourceEntries": 37,
+      "invalidSourceEntries": 0,
+      "duplicateSourceEntries": 0,
+      "unknownSourceIds": 0,
+      "titleFidelityIssues": 0,
+      "quoteFidelityIssues": 0,
+      "worksExceedingQuoteWordLimit": 0
+    },
+    "byQuerySet": {
+      "manual_acl": {
+        "plannedQueries": 5,
+        "assessedQueries": 5,
+        "knownTargetsRetrievedAt5": 5,
+        "quoteGroundedKnownTargetsRetrievedAt5": 5,
+        "macroKnownTargetRecallAt5": 1.0,
+        "macroQuoteGroundedKnownTargetRecallAt5": 1.0
+      },
+      "inline_acl": {
+        "plannedQueries": 3,
+        "assessedQueries": 3,
+        "knownTargetsRetrievedAt5": 3,
+        "quoteGroundedKnownTargetsRetrievedAt5": 3,
+        "macroKnownTargetRecallAt5": 0.8333333333333334,
+        "macroQuoteGroundedKnownTargetRecallAt5": 0.8333333333333334
+      },
+      "inline_nonacl": {
+        "plannedQueries": 4,
+        "assessedQueries": 4,
+        "knownTargetsRetrievedAt5": 2,
+        "quoteGroundedKnownTargetsRetrievedAt5": 2,
+        "macroKnownTargetRecallAt5": 0.5,
+        "macroQuoteGroundedKnownTargetRecallAt5": 0.5
+      }
+    }
+  },
+  "completeKnownTargetQueries": 9,
+  "annotatedTargetTotal": 13,
+  "queryRecovery": [
+    {
+      "caseId": "lq-43fb9646b9a63541149cd500",
+      "querySet": "manual_acl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    },
+    {
+      "caseId": "lq-9dd0504b94d1199bea27a53c",
+      "querySet": "inline_acl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    },
+    {
+      "caseId": "lq-3309ee8870b28d7f72f5f24c",
+      "querySet": "manual_acl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    },
+    {
+      "caseId": "lq-e6a316142dea0e2bac82777c",
+      "querySet": "manual_acl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    },
+    {
+      "caseId": "lq-a05b044dfb9002aaa3c4ce5a",
+      "querySet": "inline_nonacl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 0.0,
+      "quoteGroundedKnownTargetRecallAt5": 0.0
+    },
+    {
+      "caseId": "lq-7ac04c3950ffdb9d97aad93b",
+      "querySet": "inline_nonacl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 0.0,
+      "quoteGroundedKnownTargetRecallAt5": 0.0
+    },
+    {
+      "caseId": "lq-780ecf257e5975742745b9f0",
+      "querySet": "inline_acl",
+      "annotatedTargetCount": 2,
+      "status": "assessed",
+      "knownTargetRecallAt5": 0.5,
+      "quoteGroundedKnownTargetRecallAt5": 0.5
+    },
+    {
+      "caseId": "lq-3b9fbb605b780cf1eb8acb46",
+      "querySet": "inline_nonacl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    },
+    {
+      "caseId": "lq-43fe093c0ae18fd0f0df9602",
+      "querySet": "inline_acl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    },
+    {
+      "caseId": "lq-4ce62ba6a0a3e95ff72e467c",
+      "querySet": "inline_nonacl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    },
+    {
+      "caseId": "lq-ea26a90ba8a13d7b24ea5cdc",
+      "querySet": "manual_acl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    },
+    {
+      "caseId": "lq-a79e451c0e9b42621c7aac7d",
+      "querySet": "manual_acl",
+      "annotatedTargetCount": 1,
+      "status": "assessed",
+      "knownTargetRecallAt5": 1.0,
+      "quoteGroundedKnownTargetRecallAt5": 1.0
+    }
+  ],
+  "capture": {
+    "submittedAtUtc": "2026-12-02T15:42:30.297Z",
+    "firstObservedCompleteAtUtc": "2026-12-02T15:47:00.257Z",
+    "capturedAtUtc": "2026-12-02T15:47:19.600Z",
+    "elapsedUntilObservedCompleteSeconds": 269.96,
+    "captureScope": "First complete rendered code text plus whole DOM snapshot; server raw model bytes unavailable.",
+    "originalCodeCharacters": 27825,
+    "originalSnapshotCharacters": 32571,
+    "originalCodeUtf16FNV1a64": "874fa4a4f34da57a",
+    "originalSnapshotUtf16FNV1a64": "a16c46fb7eda073a",
+    "transfer": "Answer text transferred verbatim, exactly one transfer-added terminal LF removed. Snapshot exported losslessly as prefix, JSON-quoted whitespace-normalized code text, and suffix; equality checked in browser before export. Reconstructed lengths and independent browser-side FNV checks match before scoring.",
+    "followupRequests": 0,
+    "cutoffReached": false,
+    "visibleAnalyzedButtons": 21
+  },
+  "accounting": {
+    "nativeTokenFields": null,
+    "actualInternalToolCalls": null,
+    "actualNativeHttpRequests": null,
+    "servedRevision": null,
+    "actualUsd": null,
+    "projectPaidModelApiCalls": 0,
+    "sharedPriorSpend": "unknown, not reset",
+    "preparationHttpIncludingRedirects": 426,
+    "preparationResponseBodyBytes": 34243427,
+    "preparationCountScope": "Common dataset/metadata/query/terms preparation and probes, separately captured before native model run.",
+    "uploadTime": "Preparation, not included in observed Send-to-complete interval; no end-to-end time gain claimed."
+  },
+  "validation": {
+    "independentCrosscheckAgreed": true,
+    "scorerSyntheticCasesPassed": 8,
+    "all37SourceIdentityTitleQuoteChecksPassed": true,
+    "nativeFileUnicodePreflightPassed": true,
+    "firstOutputsPreserved": true,
+    "reservedQuestionsOrLabelsOpened": false,
+    "modelJudgesUsed": 0,
+    "expertScientificGoldAvailable": false
+  },
+  "interpretation": {
+    "knownTargetRecallIsScientificAccuracy": false,
+    "unannotatedAlternativesAreFalsePositives": false,
+    "firstTwoMisses": "Returned alternatives address the broad question; omitted official positives do not establish scientific failure.",
+    "thirdMiss": "Omitted NMT paper abstract does not establish the requested exposure-bias/hallucination relation; selected body evidence is an unvalidated next diagnostic.",
+    "raiQualityAdvantageEstablished": false,
+    "nativeTokenAdvantageEstablished": false,
+    "nativeMcpInvocationVerified": false,
+    "assistedArmRun": false
+  },
+  "componentGate": {
+    "bm25MacroRecallAt5": 0.5416666666666666,
+    "bm25MacroRecallAt20": 0.625,
+    "bm25MacroRecallAt100": 0.7083333333333333,
+    "targetOutside5Inside100Components": 2,
+    "requiredComponents": 3,
+    "passed": false,
+    "encoderInstalled": false,
+    "encoderWeightsDownloaded": false,
+    "realEncoderInferenceCalls": 0
+  },
+  "pins": {
+    "native-generic-dev-v01\\freeze-before-submit.json": "8f74792e50dacb3a27c9b737fd346d542bc07b30b6de8d9a6b7d64c7d10ce72d",
+    "native-generic-dev-v01\\scoring-before-submit.md": "8b8db736f720c6d4fd75765f3fc2ade00624d2f4afa7a4fcb0e317a9d00983ab",
+    "native-generic-dev-v01\\prompt.txt": "f79b8128dbb04addfc081c5629bf03fa5a6fd5aa8e3281ecab16a13c1f8dc192",
+    "native-generic-dev-v01\\literature-search-inputs.zip": "226b1348dcc734a30fff7bda50964c835d13e3028e456c0945b1a93e644b7ba9",
+    "native-generic-dev-v01\\first-rendered-code.txt": "883bb75a2577d8d6e01e9e0365859bcbf7ce4fca4435f3bf191d5674a6c6ef9f",
+    "native-generic-dev-v01\\first-complete-dom-snapshot.txt": "337e3b1c5d36c6e51341231423df69a929a6ea2b2027e5d1854e8ab3c82b267f",
+    "native-generic-dev-v01\\capture-receipt.json": "690847da32723ccf9635394afb092cd038fad307e392add48a1cf76dedf34e7e",
+    "native-generic-dev-v01\\score-native.py": "e8ea638618196ab29bfba42e330937eebf0e9c8aa1150f0a19fd807f1ee18896",
+    "native-generic-dev-v01\\first-response-score.json": "47262eb20e652e6d0c06fbc233bbf9b3970c9ce92af4f7aaacdeae1343d17999",
+    "native-generic-dev-v01\\independent-score-crosscheck.json": "914adcd0a40eff616bf624bceb675aa22b451aa4c196299bc54160acc648418e",
+    "enrollment\\curator-handoff.json": "31ab6dc1333bb9715cb3aee44241f2ecd81ee9d0b9c425687274a45a2b0d6a31",
+    "enrollment\\preparation-freeze.json": "39eacccec6edf401135509b6701e52fbaa7cc4a2a72348741d1002f38b66ec97",
+    "reranker-stop-before-inference.json": "aaa68cf3d5a9c2e096eac0804a82e777d04773b5479e600fafb23f91e79a1047",
+    "native-generic-dev-v01/miss-audit.md": "a09ae662df1001cb6f019f45623cf411d45b72a0d076b6e7b53bc673f656192f"
+  },
+  "promptHashPolicy": {
+    "frozenPromptSha256": "449db6187e305378716444f9e326091b59142931509f8a4ee6b8e499c5b847f4",
+    "frozenEncoding": "UTF-8 with LF line endings",
+    "rawFileSha256": "f79b8128dbb04addfc081c5629bf03fa5a6fd5aa8e3281ecab16a13c1f8dc192",
+    "exactSubmittedPromptMatchedRenderedSnapshot": true
+  }
+}

@@ -16,6 +16,7 @@ import {
   revisionId,
 } from './contracts.js';
 import type { ReviewSessions } from './service.js';
+import type { ResolvedRecord } from '../connectors/resolver.js';
 
 export const SOURCE_REVIEW_VERSION = 'rai-cited-source-review@1';
 export const SOURCE_CATALOG_LIMITATIONS = Object.freeze([
@@ -126,11 +127,14 @@ interface Workspace {
   records: Map<string, Pair>;
   decisions: Map<string, ScopeDecision>;
 }
-function warningDescriptor(values: readonly string[]) {
+function warningDescriptor(
+  values: readonly string[],
+  tool = 'rai_review_cited_report',
+) {
   return {
     count: values.length,
     sha256: fingerprint(values),
-    tool: 'rai_review_cited_report',
+    tool,
     section: 'warnings',
   };
 }
@@ -144,6 +148,37 @@ const withinPage = (value: unknown, maxBytes: number) =>
     'utf8',
   ) <= Math.min(maxBytes, 46_000);
 
+function hostedSourceIdentity(record: ResolvedRecord) {
+  const metadataOmissions: string[] = [];
+  const bounded = (field: string, value: string | null, bytes: number) => {
+    if (value !== null && Buffer.byteLength(value, 'utf8') > bytes) {
+      metadataOmissions.push(field);
+      return null;
+    }
+    return value;
+  };
+  const authors = record.authors
+    .slice(0, 5)
+    .filter((name) => Buffer.byteLength(name, 'utf8') <= 500);
+  if (authors.length !== record.authors.length)
+    metadataOmissions.push('authors');
+  return {
+    title: bounded('title', record.title, 4000),
+    url: bounded('sourceUrl', record.sourceUrl, 4000),
+    doi: bounded('doi', record.doi, 1200),
+    arxivId: record.arxivId,
+    year: record.year,
+    venue: bounded('venue', record.venue, 1000),
+    authors,
+    authorCount: record.authors.length,
+    source: record.source,
+    retrievedAt: record.retrievedAt,
+    metadataOmissions,
+    metadataSha256: fingerprint(record),
+    identityMode: 'supplied-snapshot-observations',
+  };
+}
+
 /**
  * Opt-in, local host composition. The host supplies the authorized corpus.
  * Model arguments cannot add a source, fetch a URL, authorize access or approve an edit.
@@ -155,6 +190,9 @@ export class ReviewSourceSessions {
     readonly options: {
       resolution: EvidencePreparationDependencies['resolution'];
       sources: (snapshot: Snapshot) => readonly AuthorizedSourceDocument[];
+      reportTool?: string;
+      includeInspectedText?: boolean;
+      provenanceLimitations?: readonly string[];
     },
   ) {}
 
@@ -187,6 +225,7 @@ export class ReviewSourceSessions {
         queue: createCitedVerification(snapshot.draft, {
           reviewId: snapshot.sessionId + ':' + snapshot.generation,
           resolution: this.options.resolution,
+          ...(snapshot.selection ? { selection: snapshot.selection } : {}),
         }),
         corpus,
         windows: new Map(),
@@ -260,6 +299,18 @@ export class ReviewSourceSessions {
       };
     });
   }
+  /** Trusted handoff of an already admitted full-text window, using the current review. */
+  selectedWindow(input: {
+    sessionId: string;
+    revision: string;
+    selectionId: string;
+  }) {
+    const { snapshot, state } = this.#state(input);
+    const window = state.windows.get(input.selectionId);
+    this.#stillCurrent(snapshot, state);
+    if (!window) throw new ReviewTransportError('INVALID_SOURCE_SELECTION');
+    return structuredClone(window);
+  }
   context(raw: unknown) {
     const input = parseInput(citedContextInput, raw);
     const { snapshot, state } = this.#state(input);
@@ -270,7 +321,7 @@ export class ReviewSourceSessions {
       generation: snapshot.generation,
       revision: snapshot.revision,
       coverage,
-      warnings: warningDescriptor(limitations),
+      warnings: warningDescriptor(limitations, this.options.reportTool),
     };
     const rows = [];
     for (const occurrence of listed.occurrences.slice(
@@ -395,6 +446,15 @@ export class ReviewSourceSessions {
       );
     }
     this.#stillCurrent(snapshot, state);
+    if (
+      result.ok &&
+      result.value.evidence &&
+      this.options.provenanceLimitations
+    ) {
+      result.value.evidence.limitations.push(
+        ...this.options.provenanceLimitations,
+      );
+    }
     if (result.ok)
       state.records.set(result.value.claim.id, structuredClone(result.value));
     return {
@@ -482,13 +542,14 @@ export class ReviewSourceSessions {
       revision: snapshot.revision,
       generation: snapshot.generation,
       coverage,
-      warnings: warningDescriptor(limitations),
+      warnings: warningDescriptor(limitations, this.options.reportTool),
       section: input.section,
       exportKind: 'semantic-proposals-only',
       humanAcceptance: 'not-recorded-by-model-tools',
       limitations: [
         'coverage-is-not-resolution',
         'source-wide-absence-is-not-established-by-search',
+        ...(this.options.provenanceLimitations ?? []),
       ],
     };
     if (input.section === 'warnings') {
@@ -570,15 +631,23 @@ export class ReviewSourceSessions {
               support: pair.evidence.support,
               inspectedWork: pair.evidence.inspectedWork,
               source: pair.evidence.record
-                ? {
-                    title: pair.evidence.record.title,
-                    url: pair.evidence.record.sourceUrl,
-                  }
+                ? this.options.includeInspectedText
+                  ? hostedSourceIdentity(pair.evidence.record)
+                  : {
+                      title: pair.evidence.record.title,
+                      url: pair.evidence.record.sourceUrl,
+                    }
                 : null,
               locator: pair.evidence.passage?.locator ?? null,
               evidenceQuotes: pair.evidence.evidenceQuotes ?? [],
               qualifications: pair.evidence.qualifications,
-              limitations: pair.evidence.limitations,
+              limitations: [
+                ...pair.evidence.limitations,
+                ...(this.options.provenanceLimitations ?? []),
+              ],
+              ...(this.options.includeInspectedText
+                ? { inspectedText: pair.evidence.inspectedText }
+                : {}),
             }
           : null,
         provenance: pair.provenance,
@@ -623,5 +692,43 @@ export class ReviewSourceSessions {
     if (!withinPage(result, input.maxBytes))
       throw new ReviewTransportError('CITED_REPORT_TOO_LARGE');
     return result;
+  }
+  /** Durable guidance projection only. It cannot restore queue authority or approvals. */
+  snapshot(raw: unknown) {
+    const input = parseInput(sessionInput, raw);
+    const first = this.report({ ...input, maxPairs: 10, maxBytes: 48000 });
+    const records = [...first.records];
+    let next = first.nextOffset;
+    while (next !== null) {
+      const page = this.report({
+        ...input,
+        offset: next,
+        maxPairs: 10,
+        maxBytes: 48000,
+      });
+      records.push(...page.records);
+      next = page.nextOffset;
+    }
+    const warnings: { index: number; text: string }[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page = this.report({
+        ...input,
+        section: 'warnings',
+        offset,
+        maxPairs: 10,
+        maxBytes: 48000,
+      });
+      warnings.push(...page.items);
+      offset = page.nextOffset;
+    }
+    return {
+      schemaVersion: SOURCE_REVIEW_VERSION,
+      revision: input.revision,
+      coverage: first.coverage,
+      records,
+      warnings,
+      limitations: first.limitations,
+    };
   }
 }

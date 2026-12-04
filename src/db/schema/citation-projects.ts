@@ -19,6 +19,10 @@ import type { PgTableExtraConfigValue } from 'drizzle-orm/pg-core';
 import { users } from './identity.js';
 import type { ExtractionPayload } from '../../citation-projects/contracts.js';
 import type { StoredReviewCheckpoint } from '../../citation-projects/review-journal.js';
+import type {
+  PaperIdentity,
+  PaperProjection,
+} from '../../citation-projects/supporting-papers.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => 'bytea',
@@ -39,6 +43,7 @@ export const citationProjects = pgTable(
     documentId: uuid('document_id').notNull(),
     title: varchar('title', { length: 200 }).notNull(),
     version: integer('version').notNull().default(1),
+    sourceGeneration: integer('source_generation').notNull().default(0),
     activeSnapshotId: uuid('active_snapshot_id'),
     createdAt: at('created_at'),
     updatedAt: at('updated_at'),
@@ -68,6 +73,35 @@ export const citationProjects = pgTable(
         citationDocumentSnapshots.id,
       ],
     }),
+  ],
+);
+
+/** Owned originals and immutable extraction receipts. Removal retires a source; it never reuses its authority. */
+export const citationSupportingPapers = pgTable(
+  'citation_supporting_papers',
+  {
+    id: uuid('id').primaryKey(),
+    ownerId: uuid('owner_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    filename: varchar('filename', { length: 255 }).notNull(),
+    rawHash: varchar('raw_hash', { length: 64 }).notNull(),
+    byteLength: integer('byte_length').notNull(),
+    data: bytea('data'),
+    identity: jsonb('identity').$type<PaperIdentity>().notNull(),
+    projection: jsonb('projection').$type<PaperProjection>().notNull(),
+    createdAt: at('created_at'),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.ownerId, t.projectId],
+      foreignColumns: [citationProjects.ownerId, citationProjects.id],
+    }),
+    index('citation_supporting_papers_project').on(t.ownerId, t.projectId),
+    check(
+      'citation_supporting_papers_bounds',
+      sql`${t.rawHash} ~ '^[a-f0-9]{64}$' and ${t.byteLength} between 1 and 10485760 and (${t.data} is null or octet_length(${t.data})=${t.byteLength}) and octet_length(${t.projection}::text)<=1048576 and octet_length(${t.identity}::text)<=32768`,
+    ),
   ],
 );
 

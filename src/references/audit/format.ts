@@ -1,7 +1,12 @@
 import { addEntry, parse, write } from '../bibtex/index.js';
 import { referenceFromBibtex, matchRecord } from '../match/index.js';
 import type { Draft, Gap } from './scan.js';
-import { draftRevision, openDraft, prepareCitationParagraphs } from './scan.js';
+import {
+  draftRevision,
+  fingerprint,
+  openDraft,
+  prepareCitationParagraphs,
+} from './scan.js';
 import type { SourceEvidence } from './evidence.js';
 import { workIdentifiers } from './evidence.js';
 
@@ -93,6 +98,34 @@ function fairmetaVenueField(type: string) {
   return undefined;
 }
 
+function insideMathOrOptionalArgument(prose: string) {
+  const mathEnvironment =
+    /^(?:math|displaymath|equation|eqnarray|align(?:ed|at|edat)?|flalign|gather(?:ed)?|multline|split|(?:[bBpPvV]|small)?matrix|cases|array)\*?$/u;
+  const tokens =
+    /\\(begin|end)\s*\{\s*([A-Za-z]+\*?)\s*\}|\\.|[$]{1,2}|\[|\]/gu;
+  const mathClosers: string[] = [];
+  let optionalDepth = 0;
+  for (const [token, command, environment] of prose.matchAll(tokens)) {
+    const closer = mathClosers.at(-1);
+    if (token === closer || (command === 'end' && environment === closer)) {
+      mathClosers.pop();
+    } else if (
+      command === 'begin' &&
+      environment &&
+      mathEnvironment.test(environment)
+    ) {
+      mathClosers.push(environment);
+    } else if (token === '\\(' || token === '\\[') {
+      mathClosers.push(token === '\\(' ? '\\)' : '\\]');
+    } else if (!closer) {
+      if (token === '$' || token === '$$') mathClosers.push(token);
+      if (token === '[') optionalDepth++;
+      if (token === ']') optionalDepth = Math.max(0, optionalDepth - 1);
+    }
+  }
+  return mathClosers.length > 0 || optionalDepth > 0;
+}
+
 export function formatCitation(
   draft: Draft,
   gap: Gap,
@@ -138,7 +171,7 @@ export function formatCitation(
   if (
     gap.kind === 'possible-omission' ||
     gap.kind === 'partial-claim' ||
-    gap.kind === 'missing-credit' ||
+    (fairmeta && gap.kind === 'missing-credit') ||
     evidence.role === 'secondary-report' ||
     (gap.kind === 'original-attribution' && evidence.role !== 'original-result')
   )
@@ -168,10 +201,13 @@ export function formatCitation(
     /[\\{}$]/.test(gap.claim)
   )
     return review('ambiguous-insertion');
-  // Only preview at plain sentence punctuation. Clause edits and macro arguments need a user decision.
-  const terminal = /[.!?]$/.test(gap.claim) ? gap.end - 1 : gap.end;
+  // Generic templates also allow a citation at a plain clause boundary.
+  const ending = fairmeta ? /[.!?]$/ : /[.!?,;:]$/;
+  const terminal = ending.test(gap.claim) ? gap.end - 1 : gap.end;
+  const punctuation = source[terminal] ?? '';
+  const clauseBoundary = !fairmeta && /[,;:]/.test(punctuation);
   if (
-    !/[.!?]/.test(source[terminal] ?? '') ||
+    (!clauseBoundary && !/[.!?]/.test(punctuation)) ||
     !/^(?:\s|$)/u.test(source.slice(terminal + 1)) ||
     project.citations.some(
       (c) =>
@@ -202,7 +238,11 @@ export function formatCitation(
       depth + (token[0] === '{' ? 1 : token[0] === '}' ? -1 : 0),
     0,
   );
-  if (groupDepth !== 0) return review('ambiguous-insertion');
+  if (
+    groupDepth !== 0 ||
+    (clauseBoundary && insideMathOrOptionalArgument(beforePoint))
+  )
+    return review('ambiguous-insertion');
 
   const record = evidence.record;
   const unresolvedFields = [
@@ -223,10 +263,15 @@ export function formatCitation(
     return review('template-required-metadata');
   const ids = workIdentifiers(record);
   if (!ids.length) return review('identifier-required-for-insertion');
-  const arxivId =
-    ids
-      .find((id) => id.startsWith('arxiv:') && /v[1-9]\d*$/.test(id))
-      ?.slice(6) ?? record.arxivId;
+  const doi = fairmeta
+    ? record.doi
+    : ids.find((id) => id.startsWith('doi:'))?.slice(4);
+  // The exact arXiv version follows its base identifier when a version is known.
+  const arxivId = fairmeta
+    ? (ids
+        .find((id) => id.startsWith('arxiv:') && /v[1-9]\d*$/.test(id))
+        ?.slice(6) ?? record.arxivId)
+    : ids.findLast((id) => id.startsWith('arxiv:'))?.slice(6);
   const existing: string[] = [];
   const occupied = new Set<string>();
   for (const file of project.bibliographies) {
@@ -299,10 +344,15 @@ export function formatCitation(
     }
     if (
       !record.title.trim() ||
-      [record.doi, arxivId].some((id) => id && /[\\{}%$&#^~\s]/.test(id))
+      (!fairmeta && doi === '') ||
+      [doi, arxivId].some((id) => id && /[\\{}%$&#^~\s]/.test(id))
     )
       return review('unrenderable-record');
-    key = 'rai-' + evidence.id.slice(0, 12);
+    // Share new keys across claims with the same verified identifier set.
+    const keyDigest = fairmeta
+      ? evidence.id
+      : fingerprint(['citation-work-key@1', ids]);
+    key = 'rai-' + keyDigest.slice(0, 12);
     if (occupied.has(key)) return review('key-collision');
     const old = project.sources[file]!;
     const bib = parse(old);
@@ -327,7 +377,7 @@ export function formatCitation(
       ...(venueField && record.venue
         ? [venueField + ' = {' + safeText(record.venue) + '}']
         : []),
-      ...(record.doi ? ['doi = {' + record.doi + '}'] : []),
+      ...(doi ? ['doi = {' + doi + '}'] : []),
       ...(arxivId
         ? ['eprint = {' + arxivId + '}', 'archivePrefix = {arXiv}']
         : []),

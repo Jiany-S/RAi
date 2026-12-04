@@ -92,6 +92,13 @@
       "when": 1795964105475,
       "tag": "0012_citation_review_checkpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796327415930,
+      "tag": "0013_supporting_papers",
+      "breakpoints": true
     }
   ]
 }

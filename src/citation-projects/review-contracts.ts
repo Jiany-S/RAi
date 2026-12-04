@@ -1,9 +1,23 @@
 import { z } from 'zod';
 import { projectIdSchema } from './contracts.js';
-import { paragraphAssessmentSchema } from '../references/audit/scan.js';
+import {
+  paragraphAssessmentSchema,
+  paragraphSelectionSchema,
+} from '../references/audit/scan.js';
 import { anchoredSupportAnswerSchema } from '../references/support/quote-anchors.js';
 import {
+  citedContextInput,
+  sourceAccessInput,
+  citedInspectInput,
+  citedAssessmentInput,
+  citedReportInput,
+} from '../review-ui/source-review.js';
+import {
   evidenceInput,
+  corpusSearchInput,
+  publicDiscoveryEvidenceInput,
+  selectedEvidenceInput,
+  selectedSourceWindowInput,
   evidenceAssessmentInput,
   previewInput,
   decisionInput,
@@ -13,11 +27,28 @@ import {
 export const ownedReviewOpenInput = z.strictObject({
   projectId: projectIdSchema,
   snapshotId: projectIdSchema,
+  sourceGeneration: z.int().nonnegative().optional(),
+  selection: paragraphSelectionSchema.optional(),
 });
 export const ownedReviewRefInput = z.strictObject({
   reviewId: z.string().regex(/^[a-f0-9]{32}$/),
   revision: z.string().regex(/^[a-f0-9]{64}$/),
 });
+export const ownedCitedContextInput = citedContextInput
+  .omit({ sessionId: true })
+  .extend(ownedReviewRefInput.shape);
+export const ownedSourceAccessInput = sourceAccessInput
+  .omit({ sessionId: true })
+  .extend(ownedReviewRefInput.shape);
+export const ownedCitedInspectInput = citedInspectInput
+  .omit({ sessionId: true })
+  .extend(ownedReviewRefInput.shape);
+export const ownedCitedAssessmentInput = citedAssessmentInput
+  .omit({ sessionId: true })
+  .extend(ownedReviewRefInput.shape);
+export const ownedCitedReportInput = citedReportInput
+  .omit({ sessionId: true })
+  .extend(ownedReviewRefInput.shape);
 export const ownedReviewBatchInput = ownedReviewRefInput.extend({
   maxParagraphs: z.int().min(1).max(10).default(4),
   maxBytes: z.int().min(1).max(24000).default(12000),
@@ -50,6 +81,16 @@ export const ownedReviewPageInput = ownedReviewRefInput.extend({
 export const ownedReviewEvidenceInput = evidenceInput
   .omit({ sessionId: true })
   .extend(ownedReviewRefInput.shape);
+export const ownedSuppliedReviewEvidenceInput = ownedReviewEvidenceInput.extend(
+  {
+    input: z.union([
+      selectedSourceWindowInput,
+      corpusSearchInput,
+      publicDiscoveryEvidenceInput,
+      selectedEvidenceInput,
+    ]),
+  },
+);
 export const ownedReviewEvidenceAssessmentInput = evidenceAssessmentInput
   .omit({ sessionId: true })
   .extend({
@@ -89,6 +130,10 @@ export const ownedReviewErrorCodes = [
   'REVIEW_FORMAT_UNSUPPORTED',
   'SOURCE_REVIEW_UNAVAILABLE',
   'SOURCE_ROOT_MISMATCH',
+  'REVIEW_SOURCE_BUNDLE_INVALID',
+  'REVIEW_SELECTION_INVALID',
+  'REVIEW_NO_ACCEPTED_EDITS',
+  'REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE',
   'REVIEW_PAGE_TOO_SMALL',
   'REVIEW_CAPABILITY_UNAVAILABLE',
   'REVIEW_EVIDENCE_TOO_LARGE',
@@ -103,6 +148,18 @@ export class OwnedReviewError extends Error {
   }
 }
 const coreCodes = new Set([
+  'SOURCE_SCOPE_CHANGED',
+  'CITED_CONTEXT_TOO_LARGE',
+  'CITED_REPORT_TOO_LARGE',
+  'SOURCE_SELECTION_LIMIT',
+  'SOURCE_SELECTION_CONFLICT',
+  'INVALID_SOURCE_SELECTION',
+  'TEXT_ANCHOR_NOT_UNIQUE',
+  'INVALID_SOURCE_QUERY',
+  'SOURCE_WORK_NOT_FOUND',
+  'SOURCE_NOT_FOUND',
+  'INVALID_SOURCE_READ',
+  'SOURCE_READ_TOO_SMALL',
   'invalid-limits',
   'batch-too-small',
   'invalid-assessment',

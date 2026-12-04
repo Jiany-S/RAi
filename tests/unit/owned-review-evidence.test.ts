@@ -175,6 +175,15 @@ it('keeps a finding and every long source navigable after repeated accepted evid
         expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThanOrEqual(
           24000,
         );
+        if (operator)
+          expect(page).toMatchObject({
+            reviewId: view.reviewId,
+            revision: view.revision,
+            generation: view.generation,
+            claimId: h.claimId,
+            evidenceHash: view.page.items[0]!.evidenceHash,
+            source: { snapshotId: view.source.snapshotId },
+          });
         if (page.page.section !== 'evidence')
           throw Error('EXPECTED_EVIDENCE_PAGE');
         for (const candidate of page.page.items) {

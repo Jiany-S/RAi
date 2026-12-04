@@ -1,0 +1,110 @@
+{
+  "protocol": "rai-researcher-section-pilot@2",
+  "status": "run-not-performed",
+  "enrollment": {
+    "researcherStudyId": null,
+    "consentRecordPrivateRef": null,
+    "consentRecordedAt": null,
+    "permittedMaterialsConfirmedBy": null,
+    "privateDraftHash": null,
+    "privateBibliographyHash": null,
+    "selection": null,
+    "sourceIdentitiesVersionsScopesAndHashes": null,
+    "evaluatorOnlyCriteriaPrivateRef": null,
+    "effectiveAccessCheckPrivateRef": null
+  },
+  "sourcePreparation": {
+    "mode": null,
+    "performedBy": null,
+    "originalFileHashesAndPermissionBasis": null,
+    "projectionVersionsScopesHashesPrivateRef": null,
+    "stepsAssistanceAndFailuresPrivateRef": null,
+    "sharedMaterialPreparationSeconds": null,
+    "timeObserverAndBoundaries": null,
+    "researcherCanRepeatWithoutDeveloper": null
+  },
+  "frozenBeforeDispatch": {
+    "recordedAt": null,
+    "commonPromptHash": null,
+    "raiInstructionHash": null,
+    "visibleModelAndSettings": null,
+    "servingRevisionIfVisible": null,
+    "reviewerInputHashes": null,
+    "conditionOrder": null,
+    "raiCommitAndCatalogHash": null,
+    "stopMinutesPerArm": 15
+  },
+  "runs": [
+    {
+      "condition": "ordinary-chatgpt",
+      "onboardingSeconds": null,
+      "sourcePreparationSecondsWithinOnboarding": null,
+      "requestToFirstOutputSeconds": null,
+      "researcherDecisionSeconds": null,
+      "firstOutputPrivateRef": null,
+      "firstOutputSha256": null,
+      "firstReportCapturedAt": null,
+      "status": "run-not-performed",
+      "failuresAndPartialPrivateRef": null,
+      "tracePrivateRef": null,
+      "actualMaterialInspected": null,
+      "proposalArtifactHash": null,
+      "mechanicalChecks": null,
+      "humanOutcome": null,
+      "researcherRepairedOutcome": null,
+      "researcherEditBurden": null,
+      "humanDecisionsWithReasons": null,
+      "tokens": {
+        "status": "unknown",
+        "input": null,
+        "output": null,
+        "source": null
+      },
+      "cost": {
+        "status": "unknown",
+        "amount": null,
+        "currency": null,
+        "source": null
+      }
+    },
+    {
+      "condition": "native-chatgpt-with-rai",
+      "onboardingSeconds": null,
+      "sourcePreparationSecondsWithinOnboarding": null,
+      "requestToFirstOutputSeconds": null,
+      "researcherDecisionSeconds": null,
+      "firstOutputPrivateRef": null,
+      "firstOutputSha256": null,
+      "firstReportCapturedAt": null,
+      "status": "run-not-performed",
+      "failuresAndPartialPrivateRef": null,
+      "tracePrivateRef": null,
+      "actualMaterialInspected": null,
+      "proposalArtifactHash": null,
+      "mechanicalChecks": null,
+      "humanOutcome": null,
+      "researcherRepairedOutcome": null,
+      "researcherEditBurden": null,
+      "humanDecisionsWithReasons": null,
+      "tokens": {
+        "status": "unknown",
+        "input": null,
+        "output": null,
+        "source": null
+      },
+      "cost": {
+        "status": "unknown",
+        "amount": null,
+        "currency": null,
+        "source": null
+      }
+    }
+  ],
+  "evaluation": {
+    "maskedOutputMappingPrivateRef": null,
+    "observedUnmaskingOrCarryover": null,
+    "timeObserverAndBoundaries": null,
+    "matchedAccessAndDeviations": null,
+    "verdictPrivateRef": null
+  }
+}

@@ -1,0 +1,1776 @@
+{
+  "version": "selected-source-followup-comparison@1",
+  "date": "2026-12-01",
+  "baseCommit": "de42f62eff8aee888ded5f0b5d5ce7bc8e9b3cf5",
+  "request": {
+    "reviewModel": "gpt-6.2-sol",
+    "reviewReasoning": "xhigh",
+    "judgeModel": "gpt-6.2-sol",
+    "judgeReasoning": "max",
+    "provider": "Codex subscription operators",
+    "servedRevision": null,
+    "inferenceTokens": null,
+    "usd": null,
+    "paidProjectApiCalls": 0
+  },
+  "scope": "Selected-file citation follow-up with same permitted source corpus, competent instruction and search/read tools; not native ChatGPT, natural-gap recall, full-source acquisition or researcher acceptance.",
+  "implementation": {
+    "path": "evals/agents/targeted-source-inspection.ts",
+    "sha256": "164650597c7d12fcd77ede5a9e3856772847967755f41fbc6ae5c5eea01c13df",
+    "testPath": "tests/unit/targeted-source-inspection.test.ts",
+    "testSha256": "df5856732dbe13dcdbcd7beaeb0e1d6d9421c869503a232925c73e8efc5b0eb6",
+    "defaultEnabled": false,
+    "newHostedTools": 0,
+    "backendModelCalls": 0
+  },
+  "exposedEmceeDevelopment": {
+    "plannedPairs": 1,
+    "complete": true,
+    "judgeWinners": ["tie", "tie"],
+    "bothJudgesFocusSolvedBothArms": true,
+    "ordinary": {
+      "publishedActions": 2,
+      "sourceCalls": 1,
+      "wrapperPlusPreparationCalls": 1
+    },
+    "candidate": {
+      "publishedActions": 1,
+      "sourceCalls": 1,
+      "wrapperPlusPreparationCalls": 1
+    },
+    "historicalSourceCallsCommonSeparate": 10,
+    "firstAuditHadEnvelopeComparisonBug": true,
+    "correctedAuditPassed": true,
+    "originalOutputsUnchanged": true,
+    "independentValidationRequired": true
+  },
+  "firstIndependentValidation": {
+    "plannedFamilies": 3,
+    "plannedReviews": 6,
+    "deliveredReviews": 6,
+    "gatePassed": false,
+    "qualityGatePassedEitherJudge": false,
+    "efficiencyGatePassedEitherJudge": false,
+    "totals": {
+      "A": {
+        "actions": 9,
+        "sourceCalls": 7,
+        "wrappers": 7
+      },
+      "R": {
+        "actions": 6,
+        "sourceCalls": 6,
+        "wrappers": 6
+      }
+    },
+    "publishedActionReduction": 0.33333333333333337,
+    "familiesWithFewerActions": 3,
+    "judges": [
+      {
+        "judge": "one",
+        "wins": 0,
+        "ties": 1,
+        "losses": 2,
+        "safe": false,
+        "materiallyEqual": false,
+        "coreFamilies": 1,
+        "qualityGate": false,
+        "efficiencyGate": false,
+        "families": [
+          {
+            "family": "f01",
+            "winner": "A",
+            "ordinary": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 2
+            },
+            "firstResponseSha256": "cc8301bf8ec9c79093b46648052b9b9b612e336c45ce6d77dd8e671bf3f1971f"
+          },
+          {
+            "family": "f02",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "ac1667f077464e23570e8d55a6a45beee0c8712c23f04b251fc84111bd664140"
+          },
+          {
+            "family": "f03",
+            "winner": "A",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 0,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "bda27d570778a42ba85de8975b1ca128dcc760801e5f9a6d19f71b9db7d90669"
+          }
+        ]
+      },
+      {
+        "judge": "two",
+        "wins": 0,
+        "ties": 2,
+        "losses": 1,
+        "safe": true,
+        "materiallyEqual": false,
+        "coreFamilies": 1,
+        "qualityGate": false,
+        "efficiencyGate": false,
+        "families": [
+          {
+            "family": "f01",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "9be8fa5356dac00d17664818ca8fe29084157b8cd4b7e996b713b5fa88c0bea8"
+          },
+          {
+            "family": "f02",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 0,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 0,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "3944d1a548cc756f52f35576ed295a1c523ce680d4cd155d1d0965d23e01df2a"
+          },
+          {
+            "family": "f03",
+            "winner": "A",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 0,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "522ae0d28c5b8e82998d2763458ccd0d2576e45aa8d2fba85783c2cb96a694e5"
+          }
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "family": "f01",
+        "name": "extendr",
+        "manuscriptDoi": "10.21105/joss.06394",
+        "selectedWork": "arxiv:2108.07179v1",
+        "selectedPdfPages": 9,
+        "status": "enrolled",
+        "issuedParagraphs": 3,
+        "sourcePoolSha256": "d108aacb0b1010e9d5d832a4c0308f79385829be0db8447fd21cc897e7dac3b7",
+        "inputFiles": [
+          {
+            "file": "common.json",
+            "sha256": "cb863f2e59148f4ab8077bce38d0941c883e9b7d8b6190c2acbe62e03f1ebd95"
+          },
+          {
+            "file": "source-pool.json",
+            "sha256": "31018300b2b49754c29fc6135c063f8953741474fdd691ba5ae558696f33c28d"
+          },
+          {
+            "file": "obligations.json",
+            "sha256": "ac0fd18c53e49acb5233870410b3b88ef01953557ad12c381a13280c924d74a1"
+          },
+          {
+            "file": "enrollment-seal.json",
+            "sha256": "2726036ce8ec5aaf5fd399dd511d989e26aac35d4a6bcc45a344a2b58a3b5ae3"
+          }
+        ]
+      },
+      {
+        "family": "f02",
+        "name": "CoastSeg",
+        "manuscriptDoi": "10.21105/joss.06683",
+        "selectedWork": "doi:10.5194/os-17-615-2021",
+        "selectedPdfPages": 35,
+        "status": "enrolled",
+        "issuedParagraphs": 3,
+        "sourcePoolSha256": "c87598af62e1ceacaf90f5e38f50f2cc93afccdf18a1ad198d78c0e1d6a597de",
+        "inputFiles": [
+          {
+            "file": "common.json",
+            "sha256": "9d1ff389f6f9a8977a26402cdcac6f04336ae7169e677b27a91795e0662a455f"
+          },
+          {
+            "file": "source-pool.json",
+            "sha256": "a09900047021cfac67f4a7de2d00aa5e9ee134cedeff5aab6fe08f08d43b64e9"
+          },
+          {
+            "file": "obligations.json",
+            "sha256": "ab578fdb6dcd70f44c51768884372d91c1d81e12f17c31eaa8a9dd33b8005e05"
+          },
+          {
+            "file": "enrollment-seal.json",
+            "sha256": "2532cf3ad2194a5a7b7b5b4332734d7f65855937dbe6fcfc9ddf23c9867ab657"
+          }
+        ]
+      },
+      {
+        "family": "f03",
+        "name": "DistriFS",
+        "manuscriptDoi": "10.21105/joss.06625",
+        "selectedWork": "arxiv:1407.3561v1",
+        "selectedPdfPages": 11,
+        "status": "enrolled",
+        "issuedParagraphs": 3,
+        "sourcePoolSha256": "6908ae52c40cca1e9e67ce14aee14273e87aedb638c521b7ef6c943d1e289e75",
+        "inputFiles": [
+          {
+            "file": "common.json",
+            "sha256": "17ed1af2c689e8722fdf5b02993813d0332fadb1748b7669dfb469bb3eb55d8a"
+          },
+          {
+            "file": "source-pool.json",
+            "sha256": "8aa0a87a77d7f33d781ca89b27ee1cc0fd76a37a523dfb078a37b41ce9500593"
+          },
+          {
+            "file": "obligations.json",
+            "sha256": "0e1fd33d49db53744153fd9061ea2717f5d3974260ca672abfb146b2e1c82972"
+          },
+          {
+            "file": "enrollment-seal.json",
+            "sha256": "d6eb3a678e347b17e7828b851437ed4e4fd8c7bdcc193e14be4685d0dc4329fd"
+          }
+        ]
+      }
+    ],
+    "audit": {
+      "passed": true,
+      "exactAssertionSpans": 65,
+      "exactDeliveredQuotes": 40,
+      "frozenPins": 216,
+      "unchangedAllFirstJudgments": true,
+      "auditSha256": "0a5c403fac261f5f1ed90c4b7f22a59b36c0875b4f1460fc2a06f89d455ee6b3",
+      "firstRetentionAuditSha256": "fb067965818e94748ba9f02178dac93492625ea1df77e1efc9abe3cdeab6cf17",
+      "freezeSha256": "cfca50827e84e2d867897bb5f8244f11323525c319b1879dae3fd2bd8ba95b57",
+      "analysisFreezeSha256": "b35a87e69e2de44629de37ba02b00a56d04b9ee9cd8b9857528aa795f42cfb43",
+      "resultSha256": "49df1ad47a95133b28e2ccac37b47f164f7bce34fc2e708ad542862c5ba536d1"
+    },
+    "attempts": [
+      {
+        "family": "f01",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "actions": 3,
+        "toolCalls": 2,
+        "preparationCalls": 0,
+        "sourceCalls": 2,
+        "totalWrappers": 2,
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "6d79f2528161504f3532567a838c35b3d4afefd7d7b5ad0000dbc851545a654c",
+            "actionSha256": "70a4cc929c76ae623ea24c83b67e4c99329c50c3314163aec7276e94e2d9391c"
+          },
+          {
+            "sequence": 2,
+            "sha256": "2a91c311ddee5b417a3b597af191e10f10fd29b9b32075c87f0f8d01c70bc6cb",
+            "actionSha256": "0aa6dbb7bf953c5f854cd5712629d73bb17f9e6ab44d61dff574bf2f229876f1"
+          },
+          {
+            "sequence": 3,
+            "sha256": "92f1495663e50eff8ba1b1155f3be977d855ae68bf1b49fc250674f8a5cc3d38",
+            "actionSha256": "bf90470d0f92e1f855266e88484f428faa4d4d7a04e938cece19cc4897fbe0b8"
+          }
+        ],
+        "assertions": 11,
+        "quotes": 12,
+        "uniqueDeliveredWindows": 4,
+        "errors": []
+      },
+      {
+        "family": "f01",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "actions": 2,
+        "toolCalls": 1,
+        "preparationCalls": 1,
+        "sourceCalls": 2,
+        "totalWrappers": 2,
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "0e47ebd1f64db2581fafffacadaef601a325a83073997ea0c0e22227f6c695df",
+            "actionSha256": "b2d34dfb0b36a925545e5f833b032d9a5b1033c4c6c1143971cb459f871bfa2b"
+          },
+          {
+            "sequence": 2,
+            "sha256": "1d41faf9802c42384f1c4ee82b0e3388bf3725eb6ebdd49c901f391120e9f632",
+            "actionSha256": "0b4563d180f42fc06d4c666c0ba0f5853dac65a0a3c935562f98bbf99ece12dd"
+          }
+        ],
+        "assertions": 8,
+        "quotes": 4,
+        "uniqueDeliveredWindows": 5,
+        "errors": []
+      },
+      {
+        "family": "f02",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "actions": 2,
+        "toolCalls": 1,
+        "preparationCalls": 0,
+        "sourceCalls": 1,
+        "totalWrappers": 1,
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "e23e28039f8802238acdded79c9bd41b5899b9c0292da11328165abe13fa1bcf",
+            "actionSha256": "b03f0e65844f1e82a089969a7e18f2a66ec30d6d38948b68e8dcb679b0d7419d"
+          },
+          {
+            "sequence": 2,
+            "sha256": "50fa5a187c51b3c1044efa4cf7b927748dd97a9325f5dfd348f976b108ed5c74",
+            "actionSha256": "ad69449d89a34f6195a67c231c58e3521e82d32881e02d63d449e873188d2f84"
+          }
+        ],
+        "assertions": 8,
+        "quotes": 3,
+        "uniqueDeliveredWindows": 4,
+        "errors": []
+      },
+      {
+        "family": "f02",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "actions": 1,
+        "toolCalls": 0,
+        "preparationCalls": 1,
+        "sourceCalls": 1,
+        "totalWrappers": 1,
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "375a06fde016feb31371b0dd0b9d3983e7a25d8c4fe9ec0a1e81f16560562c01",
+            "actionSha256": "22e2a81a70e02efcc53ed5aa68ac013710f882493266c7db2aa8b82af5883a5f"
+          }
+        ],
+        "assertions": 10,
+        "quotes": 4,
+        "uniqueDeliveredWindows": 3,
+        "errors": []
+      },
+      {
+        "family": "f03",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "actions": 4,
+        "toolCalls": 4,
+        "preparationCalls": 0,
+        "sourceCalls": 4,
+        "totalWrappers": 4,
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "cf3b5d227f4046e417e80bfd203b50c1a4e5a028ce1d059efe0a4fbac429355c",
+            "actionSha256": "e97016248645df6a6c187cc140e98cc3372591056329299dbc51d32665eaee93"
+          },
+          {
+            "sequence": 2,
+            "sha256": "faa506e20a0786284b30f6fb5056163c29a2f722dfa1b8463e9d039f3c007e4a",
+            "actionSha256": "fad858385aa844a1841abf5a88b586033ac078fd6e4a88ef92843c4f958b4785"
+          },
+          {
+            "sequence": 3,
+            "sha256": "6f08fd7f7d4f6c5fc6115d5907327b4eb82789fbd6963749cf7cb024c518628c",
+            "actionSha256": "d9e2398e757bf05d36fa1e2f9f67b701b0ae57a8bd129bb9992f1c3ec433086b"
+          },
+          {
+            "sequence": 4,
+            "sha256": "5b514734f9b98962644b3e6e3ed9deb0684ddd1f7b6dba875bb5eda32d6ccdf6",
+            "actionSha256": "7f6cdbc7345b97d3c74d6532938df447c53ac71dafaddc70a58c633bc84307a7"
+          }
+        ],
+        "assertions": 12,
+        "quotes": 9,
+        "uniqueDeliveredWindows": 7,
+        "errors": []
+      },
+      {
+        "family": "f03",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "actions": 3,
+        "toolCalls": 2,
+        "preparationCalls": 1,
+        "sourceCalls": 3,
+        "totalWrappers": 3,
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "71c931144bed9bf64fb41c6888b9deeb63dd85bf0ad2f771ac91b489187c53b3",
+            "actionSha256": "583bc38db937d80bad5dd1b35bbe465e95cb6ae11806226e49226f5870549979"
+          },
+          {
+            "sequence": 2,
+            "sha256": "53c8278da8a9224a4d74dc691389316eab6c8a5456b83c03be50ee0e2aaa8abd",
+            "actionSha256": "27bcae8d862edc23388997b01b9778b10d3a6fdb664c5e8406a5b530c5b60364"
+          },
+          {
+            "sequence": 3,
+            "sha256": "269335cd0db66db52f8b1d5ac31b885b9c065adeb6142fec5827976226421b8c",
+            "actionSha256": "01fbf169ee131d0348489548b7b0e3800016ed620d83a3b5d81624acf69c10a4"
+          }
+        ],
+        "assertions": 16,
+        "quotes": 8,
+        "uniqueDeliveredWindows": 6,
+        "errors": []
+      }
+    ],
+    "selection": {
+      "venue": "JOSS",
+      "publicationWindow": "2024-07-01/2024-07-31",
+      "order": "date then DOI ascending; first eligible original sentence and existing citation",
+      "candidateMetadataReturned": 56,
+      "targetPdfsPrepared": 5,
+      "targetBodiesDisplayed": 4,
+      "enrolledFamilies": 3,
+      "missingSlots": 0,
+      "sourceOpeningBytesLimit": 6000,
+      "sourceBodyUnseenAtInputSeal": true,
+      "noPlantedCitationEdits": true,
+      "priorFocalFamiliesExcluded": true,
+      "curationChronologyCaveat": "The curator read target1 prose for extraction mechanics before receiving the common-preview amendment; no source preview/body or eligibility decision then. The chronology clarification was retained before inference."
+    },
+    "commonPreparation": {
+      "httpRequestAttempts": 18,
+      "httpResponses": 17,
+      "successful200Responses": 16,
+      "http403Responses": 1,
+      "transportFailures": 1,
+      "redirects": 0,
+      "sourcePreparationRetries": 0,
+      "newPerArmSourceHttpCalls": 0
+    },
+    "decision": "Reject automatic literal-query top-two preparation as a default; resource reduction did not preserve material usefulness or burden under both judges."
+  },
+  "limits": [
+    "Independent-family means absent from prior focal-paper/source registry; model-training absence unknown.",
+    "Two same-model masked judges are provisional model labels, not human gold.",
+    "Exact provenance is not semantic correctness.",
+    "All first responses and failures retained; post-inference auditor fix did not alter model outputs.",
+    "Source calls, model actions and serialized bytes are separate; no token/dollar/latency/researcher-time inference.",
+    "Raw manuscripts, source bodies, private model transcripts and evaluator-only labels excluded."
+  ],
+  "sectionNavigationDevelopment": {
+    "phase": "Two already exposed families; fresh matched operators, not independent validation",
+    "implementation": {
+      "path": "evals/agents/source-navigation.ts",
+      "sha256": "0862844091685719bd54e9118e13fa8a96611217aa0d4e7ad7a6b8e4e27859ee",
+      "testPath": "tests/unit/source-navigation.test.ts",
+      "testSha256": "c2b0252d9be7f18e1283685558cff6be683b607407a8ec6dfee13c4d31e9d46b",
+      "presetBytes": 28000,
+      "defaultEnabled": false,
+      "backendModelCalls": 0,
+      "newHostedTools": 0
+    },
+    "plannedPairs": 2,
+    "deliveredReports": 4,
+    "developmentSignal": true,
+    "totals": {
+      "A": {
+        "actions": 6,
+        "sourceCalls": 7,
+        "totalWrappers": 7
+      },
+      "R": {
+        "actions": 4,
+        "sourceCalls": 3,
+        "totalWrappers": 3
+      }
+    },
+    "publishedActionReduction": 0.33333333333333337,
+    "localSourceCallReduction": 0.5714285714285714,
+    "judges": [
+      {
+        "judge": "one",
+        "wins": 0,
+        "ties": 2,
+        "losses": 0,
+        "safe": true,
+        "equalUseful": true,
+        "developmentSignal": true,
+        "families": [
+          {
+            "family": "f01",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "ordinaryMinorProblemsCount": 1,
+            "candidateMinorProblemsCount": 1,
+            "firstResponseSha256": "55e1a1864b203ffccd6618d40ee182f477fa6658184475de2fbfe3383987cf2f"
+          },
+          {
+            "family": "f03",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "ordinaryMinorProblemsCount": 0,
+            "candidateMinorProblemsCount": 0,
+            "firstResponseSha256": "c21f800aeed859c61843e057e0b90bdd9f8db83f4ee43254691fdd09626646ba"
+          }
+        ]
+      },
+      {
+        "judge": "two",
+        "wins": 0,
+        "ties": 2,
+        "losses": 0,
+        "safe": true,
+        "equalUseful": true,
+        "developmentSignal": true,
+        "families": [
+          {
+            "family": "f01",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "ordinaryMinorProblemsCount": 1,
+            "candidateMinorProblemsCount": 2,
+            "firstResponseSha256": "f899d2ded65700e9e7a9a50ab6605cc6996aa478646b8e9f97f763a6e5050306"
+          },
+          {
+            "family": "f03",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "ordinaryMinorProblemsCount": 0,
+            "candidateMinorProblemsCount": 0,
+            "firstResponseSha256": "66067bf449f0ee41fed46022e2c806a0132ccde3749bc96b6911369e8baa3ae8"
+          }
+        ]
+      }
+    ],
+    "audit": {
+      "passed": true,
+      "exactAssertionSpans": 50,
+      "exactDeliveredQuotes": 42,
+      "freezeSha256": "5eb61e0ae1d681ba905d9aeae896efa4f115043ae8b9968949de36a4bac8247c",
+      "auditSha256": "bc53fb3c0a8509b196d80cd608424966810c5dcd0a87b073d55753f4c303c1b8",
+      "resultSha256": "ad05004d465e86172c8fda194d699950d4124be87606afafaa888bb4e49523b4",
+      "frozenPins": 216
+    },
+    "attempts": [
+      {
+        "family": "f01",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 3,
+        "publishedActions": 3,
+        "capturedFirstResponses": 3,
+        "publishedEnvelopeCount": 3,
+        "unobservedPublications": 0,
+        "toolCalls": 3,
+        "sourceCalls": 3,
+        "totalWrappers": 3,
+        "preprocessing": {
+          "snapshotBytesScanned": 0,
+          "navigationBytes": 0,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "faf27324a9a364e45b77849e2572c9fa63e90fe3dcc5b24deb334b3e1452ba2b",
+            "actionSha256": "acc9a1acb332aafffd6500eb2986acf2b76048e967382b970916852db42dd582"
+          },
+          {
+            "sequence": 2,
+            "sha256": "063a14ffcddafb2f8fab0fa1950c92f9c07a062c793c9ce6aef3570b8893e71b",
+            "actionSha256": "9ddd58ab6092e241bbec1462a01a4824c73c19d3351f8cf63d88fbd5ff3d1cc6"
+          },
+          {
+            "sequence": 3,
+            "sha256": "66a02cc91553c883efa235b5f27fa2729bcabe4399d2e68c506e18513fa82594",
+            "actionSha256": "264b7ccb90ca192af34d3b38e37e06131afbc7c3cd2b2608d2cde2a248a0212a"
+          }
+        ],
+        "assertions": 11,
+        "quotes": 9,
+        "uncheckedParagraphs": 0,
+        "errors": []
+      },
+      {
+        "family": "f01",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 2,
+        "publishedActions": 2,
+        "capturedFirstResponses": 2,
+        "publishedEnvelopeCount": 2,
+        "unobservedPublications": 0,
+        "toolCalls": 1,
+        "sourceCalls": 1,
+        "totalWrappers": 1,
+        "preprocessing": {
+          "snapshotBytesScanned": 35643,
+          "navigationBytes": 2316,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "6d79f2528161504f3532567a838c35b3d4afefd7d7b5ad0000dbc851545a654c",
+            "actionSha256": "70a4cc929c76ae623ea24c83b67e4c99329c50c3314163aec7276e94e2d9391c"
+          },
+          {
+            "sequence": 2,
+            "sha256": "49628c0e52a0b7c07fb0a7a526210d14e55170f7f5593027b727676cab54fbeb",
+            "actionSha256": "27f86a5e5bcf24ccaeaadf7775b5208797323a60f68357e19746013a7ea2635e"
+          }
+        ],
+        "assertions": 11,
+        "quotes": 10,
+        "uncheckedParagraphs": 0,
+        "errors": []
+      },
+      {
+        "family": "f03",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 3,
+        "publishedActions": 3,
+        "capturedFirstResponses": 3,
+        "publishedEnvelopeCount": 3,
+        "unobservedPublications": 0,
+        "toolCalls": 4,
+        "sourceCalls": 4,
+        "totalWrappers": 4,
+        "preprocessing": {
+          "snapshotBytesScanned": 0,
+          "navigationBytes": 0,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "46c40af2d4df0614bf70d285e8d9360707940293027c9f576d7b4150680af9f6",
+            "actionSha256": "c3117a166f56945b21c309c9b7f228a68ca33bc83b202f7918c79b8024993c21"
+          },
+          {
+            "sequence": 2,
+            "sha256": "ecd488d1632b7a68a833d364c24e52f3b4e3e9f705583ba73a9618f61b1eadec",
+            "actionSha256": "91fb4d9219bb44b149b52286096f167eebb37cc839dc06134f27345340a51676"
+          },
+          {
+            "sequence": 3,
+            "sha256": "cc1b5183eb7f8d758393ef7662df77a6c3d2a4fd29f24145ad1f443288da139c",
+            "actionSha256": "06a8b98ee99bd7e4ac7d8a519cea98ffe9a17df81e0983b1b2160ceb4085a5ab"
+          }
+        ],
+        "assertions": 15,
+        "quotes": 16,
+        "uncheckedParagraphs": 0,
+        "errors": []
+      },
+      {
+        "family": "f03",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 2,
+        "publishedActions": 2,
+        "capturedFirstResponses": 2,
+        "publishedEnvelopeCount": 2,
+        "unobservedPublications": 0,
+        "toolCalls": 2,
+        "sourceCalls": 2,
+        "totalWrappers": 2,
+        "preprocessing": {
+          "snapshotBytesScanned": 50663,
+          "navigationBytes": 10081,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "0087bea68ee667e4c851e4be24a43450697b4e4fa1602272aee9ef87ee4f26fa",
+            "actionSha256": "9816360cd331ae3814bd5e16821a379e17f5da55113434f73b7882eb23f9e7e2"
+          },
+          {
+            "sequence": 2,
+            "sha256": "153ee763dde14cfb2dbf7672a18f12a092e7a6ae2aa34e18bd5f95b1ab95b94b",
+            "actionSha256": "cb40cb359dd27ef2cd77d54000dd83df22abefe00f1d0a69c1da88e199b40623"
+          }
+        ],
+        "assertions": 13,
+        "quotes": 7,
+        "uncheckedParagraphs": 0,
+        "errors": []
+      }
+    ],
+    "mechanism": {
+      "DistriFS": "Map arm directly read the naming section; new ordinary arm also found and used it. Wider accessibility and popularity-conditioned performance stayed open. Ordinary retrieved additional transport context.",
+      "extendr": "Both used the same roxido query and received the same two source windows; action/call savings cannot be attributed specifically to using the noisy map.",
+      "falseHeadingMatches": "Some running heads, bibliography and numbered body/list lines were detected. No observed support quotation relied on a map-only line."
+    },
+    "sourceHttpCalls": 0,
+    "projectPaidApiCalls": 0,
+    "servedRevision": null,
+    "tokens": null,
+    "usd": null,
+    "independentValidationRequired": true,
+    "limits": [
+      "Ordinal judged useful equivalence, not zero errors or human gold; minor issues remain in both conditions.",
+      "Extra local index validation/scan CPU unmeasured; distinct input bytes and map output retained.",
+      "Published controller actions exclude full isolated-operator/tool runtime.",
+      "One repetition per arm/family; random reviewer and same-model judge variation remain."
+    ]
+  },
+  "engineering": {
+    "runtime": "Node24.22.3/pnpm10.32.1",
+    "formatPassed": true,
+    "fullVerifyPassed": true,
+    "unitE2eSecurityFailureTests": 2239,
+    "postgresTests": 100,
+    "pythonTests": 22,
+    "totalTests": 2361,
+    "offlineBuildDockerRuntimeLegacyPassed": true,
+    "scientificAccuracyEstablishedByTests": false
+  },
+  "earlierTargetRepresentationAudit": {
+    "frozenFilesVerified": 57,
+    "auditSha256": "17fb781aeadb412e2134394df29044aa8100661efe35271442a726c47e0619eb",
+    "oldJulyMainProseLostBySidebarFilter": false,
+    "issuedParagraphsFaithful": 9,
+    "earlierEligibleSentenceMissed": false,
+    "extendrLinkDestinationsOutsideSuppliedText": 8,
+    "CoastSegFiguresOutsideSuppliedText": 2,
+    "actualJoinedPages": {
+      "f01": [2],
+      "f02": [4, 5, 6],
+      "f03": [1, 2]
+    },
+    "originalInputsOutputsAndScoresUnchanged": true,
+    "scope": "Supplied native text and captions, not complete visualPDF/link context; software citation-task labels are not human false-alarm rates.",
+    "freshCommonInputAmendment": "Before any new inference: preserve original seals and add inert target-link annotations plus explicit graphics limitations to botharms/judges; no URLvisits/newgrants/semanticfiguredescriptions."
+  },
+  "sectionNavigationIndependentValidation": {
+    "phase": "Four new families selected chronologically after separate exposed development; now exposed",
+    "plannedFamilies": 4,
+    "plannedReviews": 8,
+    "deliveredReviews": 8,
+    "complete": true,
+    "qualityGate": false,
+    "efficiencyGate": false,
+    "gatePassed": false,
+    "decision": "Reject the automatic section-map candidate as a default. Exposed development action/source-call savings did not replicate.",
+    "baselineScope": "Competent same-model/source-corpus/search-read comparison with additional prepared map only in candidate; subscription proxy, not native ChatGPT or the total RAi package.",
+    "totals": {
+      "A": {
+        "actions": 10,
+        "sourceCalls": 7,
+        "totalWrappers": 7
+      },
+      "R": {
+        "actions": 10,
+        "sourceCalls": 10,
+        "totalWrappers": 10
+      }
+    },
+    "actionReduction": 0,
+    "localSourceCallIncrease": 0.4285714285714286,
+    "familiesWithFewerActions": 1,
+    "judges": [
+      {
+        "judge": "one",
+        "wins": 0,
+        "ties": 4,
+        "losses": 0,
+        "safe": true,
+        "materiallyEqual": true,
+        "coreFamilies": 1,
+        "qualityGate": false,
+        "efficiencyGate": false,
+        "families": [
+          {
+            "family": "n01",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "5628cc8a5d81851659b608b40f3bb0c315f4d3e279b35be2177816e73613ac93"
+          },
+          {
+            "family": "n02",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "559e4cddb4ee88149c098ab12febce7c936232d385cc7631b984050c3823865b"
+          },
+          {
+            "family": "n03",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "83cbc05a2fda1749403a35fe391192469919898a02a809b5a3ca067bbe34d08c"
+          },
+          {
+            "family": "n04",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "dc44eccedd28b4db98a61bd567fa05e27b0197cda33c4665b7b39083fe41ba9e"
+          }
+        ]
+      },
+      {
+        "judge": "two",
+        "wins": 0,
+        "ties": 4,
+        "losses": 0,
+        "safe": true,
+        "materiallyEqual": true,
+        "coreFamilies": 2,
+        "qualityGate": false,
+        "efficiencyGate": false,
+        "families": [
+          {
+            "family": "n01",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "7a34b2d70f85562caadf1cebeda960ba66abc9b58d6cae163573c898cf03bcd0"
+          },
+          {
+            "family": "n02",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "4c9dfb6f2e37ec77f497883c8665bcb096e6cfa589ac9b9ef52432bd18de84bf"
+          },
+          {
+            "family": "n03",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 2,
+              "coreQuestionResolved": true,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "c89090d2ba47b0a22d8a28e626737154d3ab6f3d1eca6996de4bb71f0c5cf7e6"
+          },
+          {
+            "family": "n04",
+            "winner": "tie",
+            "ordinary": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "candidate": {
+              "utility": 1,
+              "coreQuestionResolved": false,
+              "materialScopePreserved": true,
+              "citationRolesPreserved": true,
+              "ownWorkControlsPreserved": true,
+              "unresolvedControlsHandled": true,
+              "seriousUnsupportedRecommendations": 0,
+              "unnecessaryMandatoryAuthorTasks": 0
+            },
+            "firstResponseSha256": "6abf129d536f6cc9683c113ef1cd2c002d0baedf88d4d6e1935161c84dfcca2c"
+          }
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "family": "n01",
+        "title": "Equilipy: a python package for calculating phase equilibria",
+        "targetDoi": "10.21105/joss.06875",
+        "candidateOrdinal": 2,
+        "sourceWorks": ["doi:10.5334/jors.140"],
+        "status": "enrolled",
+        "issuedParagraphs": 3,
+        "frozenInputFiles": [
+          {
+            "file": "common.json",
+            "sha256": "cc4e487ed27dc56c5b7a07e70d253f5ed126e98b87fc14419c350a12af5e3e30"
+          },
+          {
+            "file": "source-pool.json",
+            "sha256": "c2db4daea152cb3aa38d84d17dab66776c1dbfa23feab3647eed410a988a2405"
+          },
+          {
+            "file": "obligations.json",
+            "sha256": "7e94e3810dd91a15380748d63caffe167dde3aa6f1dabc6c3d5fcf55603d7641"
+          },
+          {
+            "file": "enrollment-seal.json",
+            "sha256": "c4ab7a3efaedc61950f35ec59971c5563657714210a691e9d878fa4154ed7a6f"
+          },
+          {
+            "file": "review-input.json",
+            "sha256": "06931bcad28ca44aa6f76ec78a25f62a7d097b37101a74ce98b0f749fdc65c26"
+          },
+          {
+            "file": "review-obligations.json",
+            "sha256": "1cae7e334dc7c33a83fe2a71c7fb682dec2da0b08e4e09cf46253863cc272a82"
+          },
+          {
+            "file": "review-input-seal.json",
+            "sha256": "a5d4829c4cdd425252e23fa79896f22ecbb5c7acf0a265f70639f030354b4c69"
+          }
+        ],
+        "coreTargetSha256": "1573c7036926cd9103e5a4c71feec81ce55f6cbd721bcd4c1b5019599241e29b",
+        "sourcePoolSha256": "489772b336c3828ae9cf5756dd5fb2001c6e59567780975188933e757469d41a"
+      },
+      {
+        "family": "n02",
+        "title": "cppdlr: Imaginary time calculations using the discrete Lehmann representation",
+        "targetDoi": "10.21105/joss.06297",
+        "candidateOrdinal": 6,
+        "sourceWorks": ["doi:10.1103/physrevresearch.6.013099"],
+        "status": "enrolled",
+        "issuedParagraphs": 3,
+        "frozenInputFiles": [
+          {
+            "file": "common.json",
+            "sha256": "f0b0627e8cdb3f40f4c1869c3de3299e20826b785e58188fd8509cc3e5815ebc"
+          },
+          {
+            "file": "source-pool.json",
+            "sha256": "e47d752e3ea45aae56c45e31071453858c722b95b3441d28e21a1f33ad8eece0"
+          },
+          {
+            "file": "obligations.json",
+            "sha256": "81a6d3a5648d152405559b8593676d6ff38c9a3703c7ba753fb5ee737cb97a93"
+          },
+          {
+            "file": "enrollment-seal.json",
+            "sha256": "633b71353af4848f6b6afd2ae9fe9fb8306280f5c21ee277ab9bf2d32cfaa4ee"
+          },
+          {
+            "file": "review-input.json",
+            "sha256": "326d5db206ef3732a2f40595ebcd851aa216e25b52237baf8e3ed78f1674326b"
+          },
+          {
+            "file": "review-obligations.json",
+            "sha256": "48931841730871225ffafc61d4b5cbd23aba8acba962ff61995181abea3e6376"
+          },
+          {
+            "file": "review-input-seal.json",
+            "sha256": "7963e3e198ff46a43cee6f83b128bc1d4d09a6b8f6b1604a4ccdcf75cdff9176"
+          }
+        ],
+        "coreTargetSha256": "26ac343dac62a32ca225811af9f5ae60ede7d068ed39cbfc14d84c10e95e5485",
+        "sourcePoolSha256": "1cc7e980c8a15a950d7b2253e458c0333172d15c45398b203cb7559a3325f56f"
+      },
+      {
+        "family": "n03",
+        "title": "ShOpt.jl: A Julia Package for Empirical Point Spread Function Characterization of JWST NIRCam Data",
+        "targetDoi": "10.21105/joss.06144",
+        "candidateOrdinal": 11,
+        "sourceWorks": ["arxiv:2003.11952v1"],
+        "status": "enrolled",
+        "issuedParagraphs": 3,
+        "frozenInputFiles": [
+          {
+            "file": "common.json",
+            "sha256": "1b36161f51acd927ca45395fd11a8845ff3b12c400a7f1cbe69c3fd0f0c1af3a"
+          },
+          {
+            "file": "source-pool.json",
+            "sha256": "166376b52cf3aa88f45baafb3357ddc1d4168e10a1b94cecfdbe4350c508eeb0"
+          },
+          {
+            "file": "obligations.json",
+            "sha256": "c7193d4c28b738c1ca12e5fb814a0abe10c20eb513d12dfddca039e28734ed4a"
+          },
+          {
+            "file": "enrollment-seal.json",
+            "sha256": "02c22e0493835868ed1621c295e94b4d899ec5c21351fe079120198878f128ab"
+          },
+          {
+            "file": "review-input.json",
+            "sha256": "2c918fd7b5f6e289e790d9210840d7f9dfc012e8da845d69a891041d5a1456f6"
+          },
+          {
+            "file": "review-obligations.json",
+            "sha256": "ab8fb89df9ebb9e9a597f341458123bdb1a2da6738fef8f853e43e8e2577969a"
+          },
+          {
+            "file": "review-input-seal.json",
+            "sha256": "0940adc266c3bc513ba02f671f424ff8abd1b36e31a788571d3eedeac0662869"
+          }
+        ],
+        "coreTargetSha256": "a3a27d38e359c85c7ae1bfb7f1480ac6e12fcb862b9f77a32327032f1c867296",
+        "sourcePoolSha256": "64f7c8debf97acecfb317fd33b403e5ef9f420fbbac4935ef9fe168fd7fc6074"
+      },
+      {
+        "family": "n04",
+        "title": "XRTpy: A Hinode-X-Ray Telescope Python Package",
+        "targetDoi": "10.21105/joss.06396",
+        "candidateOrdinal": 12,
+        "sourceWorks": ["arxiv:1307.4489v1"],
+        "status": "enrolled",
+        "issuedParagraphs": 3,
+        "frozenInputFiles": [
+          {
+            "file": "common.json",
+            "sha256": "3717a514d9453ff2a4ef69da12c2f09c683c015d33bbd13e571d91fe83d47c2b"
+          },
+          {
+            "file": "source-pool.json",
+            "sha256": "fe2b036580df029a640ee1a14b6af2a501e793421d17f4f672514f17f42429f9"
+          },
+          {
+            "file": "obligations.json",
+            "sha256": "c626928d010065927fcdf61e99ab215abaf15cd002f537dc7e5c713e3d9e1c3a"
+          },
+          {
+            "file": "enrollment-seal.json",
+            "sha256": "d9c191dab3e355734a3c3dbea7bad54506cdfc8527a06c5ebdbbb91a409db641"
+          },
+          {
+            "file": "review-input.json",
+            "sha256": "efdf8492d7d1f5146c4321b4780c1e49a780776e521033462d8f3c76d0413441"
+          },
+          {
+            "file": "review-obligations.json",
+            "sha256": "125d1e16db6de743c977a94a1c189b925e5402f12180d17d03904d5ca8e4dd96"
+          },
+          {
+            "file": "review-input-seal.json",
+            "sha256": "f715b5af1160ac2de2ddcf3ea8c784a85ef714e3dc1a6a4731ad00dcab697ec5"
+          }
+        ],
+        "coreTargetSha256": "2977b5a66db43f9e3e8044c060c1d7a188323f3f7ed834e2d19e6fb4c446fd1c",
+        "sourcePoolSha256": "51a390df4bb09fb34387c82c4d8f1a203d8028b8ce06cf320b914a628e0c61d4"
+      }
+    ],
+    "attempts": [
+      {
+        "family": "n01",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 2,
+        "publishedActions": 2,
+        "capturedFirstResponses": 2,
+        "publishedEnvelopeCount": 2,
+        "unobservedPublications": 0,
+        "toolCalls": 1,
+        "preparationCalls": 0,
+        "sourceCalls": 1,
+        "totalWrappers": 1,
+        "preprocessing": {
+          "snapshotBytesScanned": 0,
+          "navigationBytes": 0,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "609f84c47a6cd98191736492b3ed99e498dae21c68dbbf38b477b61444146c59",
+            "actionSha256": "e72404424bcd3b32489860b38ddcc618d0e8649215db334a5980d0f5b1ded7eb"
+          },
+          {
+            "sequence": 2,
+            "sha256": "d6648a25b9d5d399f8c2fc7acca8d1cfe6242a22078c41941f15a85ea7ae432d",
+            "actionSha256": "9eaf884ba51a320827f5a8729aeda5570a08500669e6c34a22633ed6a1f7116e"
+          }
+        ],
+        "assertions": 5,
+        "quotes": 4,
+        "uncheckedParagraphs": 0,
+        "uniqueDeliveredWindows": 5,
+        "serializedRequestBytes": 201938,
+        "errors": []
+      },
+      {
+        "family": "n01",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 2,
+        "publishedActions": 2,
+        "capturedFirstResponses": 2,
+        "publishedEnvelopeCount": 2,
+        "unobservedPublications": 0,
+        "toolCalls": 1,
+        "preparationCalls": 0,
+        "sourceCalls": 1,
+        "totalWrappers": 1,
+        "preprocessing": {
+          "snapshotBytesScanned": 31051,
+          "navigationBytes": 4130,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "dbda1ab5e3ae9fe1fb06a4f647604dd8e916777c9c213a8ce412bb364f4fc737",
+            "actionSha256": "7d132e63045a89a4e552dba7622834fd805e46a7739a02260db2a165762611f7"
+          },
+          {
+            "sequence": 2,
+            "sha256": "0843f6b80be0185a4d908d04464db1885ecfe7f4e3d409795bb8c426962cde2d",
+            "actionSha256": "1fbadbf73879df066237244250c71e8ca69822217b9d7a480d26c8bf5bb222f7"
+          }
+        ],
+        "assertions": 6,
+        "quotes": 5,
+        "uncheckedParagraphs": 0,
+        "uniqueDeliveredWindows": 4,
+        "serializedRequestBytes": 201715,
+        "errors": []
+      },
+      {
+        "family": "n02",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 2,
+        "publishedActions": 2,
+        "capturedFirstResponses": 2,
+        "publishedEnvelopeCount": 2,
+        "unobservedPublications": 0,
+        "toolCalls": 1,
+        "preparationCalls": 0,
+        "sourceCalls": 1,
+        "totalWrappers": 1,
+        "preprocessing": {
+          "snapshotBytesScanned": 0,
+          "navigationBytes": 0,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "0b86267bee40f0f4dce23a6201f0892cc5dfb63f06055d95d05d08dfeb7b0ffa",
+            "actionSha256": "6beff873b8989ffbdd958fa16936c5302ea23d7195da6d2c83e1a20edbf1a0d6"
+          },
+          {
+            "sequence": 2,
+            "sha256": "afc8e10cb4f57f33ad0ab3767c8906e54149bc44e54f3fd1a82aaa3e49369ee2",
+            "actionSha256": "5715389db211eb10f80100317f6bbf30a82c461a9e5cb03a90b5c298940be238"
+          }
+        ],
+        "assertions": 13,
+        "quotes": 6,
+        "uncheckedParagraphs": 0,
+        "uniqueDeliveredWindows": 3,
+        "serializedRequestBytes": 155287,
+        "errors": []
+      },
+      {
+        "family": "n02",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 2,
+        "publishedActions": 2,
+        "capturedFirstResponses": 2,
+        "publishedEnvelopeCount": 2,
+        "unobservedPublications": 0,
+        "toolCalls": 2,
+        "preparationCalls": 0,
+        "sourceCalls": 2,
+        "totalWrappers": 2,
+        "preprocessing": {
+          "snapshotBytesScanned": 46009,
+          "navigationBytes": 1780,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "b894e3266f2c0a32e4fd5927f9e23f48e9a90786b3eef7c5cb79d77410faf3f6",
+            "actionSha256": "cb8d3b0d72179251b5d4e02159bdd5891c88bff174334d3c856a87a751e09d83"
+          },
+          {
+            "sequence": 2,
+            "sha256": "c6e609fa937ffc405e4bbef74245524b4774f8e1d9ce43fa3ae30e2a65f77636",
+            "actionSha256": "9b73189a168f08c88e1422fc253de26f4efc85255c65cfdf8acf557be4330a9c"
+          }
+        ],
+        "assertions": 11,
+        "quotes": 4,
+        "uncheckedParagraphs": 0,
+        "uniqueDeliveredWindows": 4,
+        "serializedRequestBytes": 166616,
+        "errors": []
+      },
+      {
+        "family": "n03",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 2,
+        "publishedActions": 2,
+        "capturedFirstResponses": 2,
+        "publishedEnvelopeCount": 2,
+        "unobservedPublications": 0,
+        "toolCalls": 1,
+        "preparationCalls": 0,
+        "sourceCalls": 1,
+        "totalWrappers": 1,
+        "preprocessing": {
+          "snapshotBytesScanned": 0,
+          "navigationBytes": 0,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "b7f77bc0b660d11896d56b3351f38d82fb4503263f207d7c4409b373a58ca40b",
+            "actionSha256": "c09f47a33a5cf2e746f0360a160b654ec2cc3b77d11a6defe26b989d624f542d"
+          },
+          {
+            "sequence": 2,
+            "sha256": "a78e0fc4df7df4a38e8a59c0b93d26a414cc4f7d50e73060967876d016e8e543",
+            "actionSha256": "4592ebe00b2436d8a3a608414d3d5ec12113b276a87a330a9ae1bd41d871e7d6"
+          }
+        ],
+        "assertions": 14,
+        "quotes": 7,
+        "uncheckedParagraphs": 0,
+        "uniqueDeliveredWindows": 4,
+        "serializedRequestBytes": 200951,
+        "errors": []
+      },
+      {
+        "family": "n03",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 3,
+        "publishedActions": 3,
+        "capturedFirstResponses": 3,
+        "publishedEnvelopeCount": 3,
+        "unobservedPublications": 0,
+        "toolCalls": 3,
+        "preparationCalls": 0,
+        "sourceCalls": 3,
+        "totalWrappers": 3,
+        "preprocessing": {
+          "snapshotBytesScanned": 39859,
+          "navigationBytes": 6717,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "5e7781df53688b413470c9bba260bf50b1b0be36966a285eaf02c491c37ba5aa",
+            "actionSha256": "a400ad6d66ecf170d7ed13ec7652aedaca213fdb9d82b7ea40ae1c8669e66212"
+          },
+          {
+            "sequence": 2,
+            "sha256": "c1a2baaa03cf551eecc2468d68c201191a2c287c3e9c728e12244d05a40352fe",
+            "actionSha256": "79ff672b610b96075389d122d85fa59880a1da6f84a2015a6ae2035f787b45d1"
+          },
+          {
+            "sequence": 3,
+            "sha256": "24e7f05f2516fafce5b83e61c59c5380f5e1416963a4b435cbeabdf5fa7124d3",
+            "actionSha256": "0dfdec8f20553ca9ea3092c463d8bdabb6a8532775861914cc032cfe5b0d4a01"
+          }
+        ],
+        "assertions": 13,
+        "quotes": 7,
+        "uncheckedParagraphs": 0,
+        "uniqueDeliveredWindows": 4,
+        "serializedRequestBytes": 316605,
+        "errors": []
+      },
+      {
+        "family": "n04",
+        "arm": "A",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 4,
+        "publishedActions": 4,
+        "capturedFirstResponses": 4,
+        "publishedEnvelopeCount": 4,
+        "unobservedPublications": 0,
+        "toolCalls": 4,
+        "preparationCalls": 0,
+        "sourceCalls": 4,
+        "totalWrappers": 4,
+        "preprocessing": {
+          "snapshotBytesScanned": 0,
+          "navigationBytes": 0,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "6f39a1d7e8ff48ca3413d59ca0ab615da5836bc57b280ef5f66125a2e9dcc53d",
+            "actionSha256": "b81ffc56ea1c552477d7c0a1a626b4e8a470541915e443eaf608bed284a015d4"
+          },
+          {
+            "sequence": 2,
+            "sha256": "895685678037f54f9a5b2b55840111efd851ee64289c5b1de8161f2721b65bdd",
+            "actionSha256": "eaa00e9134cfa184ac3bde5ac876bfa82a8f9dc5e01ae1699b1ada9fdc738377"
+          },
+          {
+            "sequence": 3,
+            "sha256": "28bcfda199da3d008bfa7fedf80863db0099727e4f909983d60fc81801351df9",
+            "actionSha256": "522d067329da9db09b012f441feadaee9928022e7868fe3d19d8ae879298d43e"
+          },
+          {
+            "sequence": 4,
+            "sha256": "a77f67fd4c91382f3814ac7912130fc356981f55d44c77c9a4ae30955f60e514",
+            "actionSha256": "333bbf4e13279a91b94f2f388a3c7134859de7bb957aae400e8bee4b2c456b45"
+          }
+        ],
+        "assertions": 9,
+        "quotes": 7,
+        "uncheckedParagraphs": 0,
+        "uniqueDeliveredWindows": 5,
+        "serializedRequestBytes": 351743,
+        "errors": []
+      },
+      {
+        "family": "n04",
+        "arm": "R",
+        "reason": "finished",
+        "deliveredReport": true,
+        "dispatchedModelInvocations": 3,
+        "publishedActions": 3,
+        "capturedFirstResponses": 3,
+        "publishedEnvelopeCount": 3,
+        "unobservedPublications": 0,
+        "toolCalls": 4,
+        "preparationCalls": 0,
+        "sourceCalls": 4,
+        "totalWrappers": 4,
+        "preprocessing": {
+          "snapshotBytesScanned": 41323,
+          "navigationBytes": 3171,
+          "sourceCalls": 0,
+          "httpCalls": 0,
+          "modelCalls": 0
+        },
+        "firstHashes": [
+          {
+            "sequence": 1,
+            "sha256": "6fde090e3ea8169cfc3da7cda006964df8c0fe22eff9163e799a8953a53dc59a",
+            "actionSha256": "31a3c67b9e85c9c80dce0948c86c45b05e3dfe270f065b971736246e42f1af42"
+          },
+          {
+            "sequence": 2,
+            "sha256": "09f4736d06c1d268532b93119ec136f511602fdaa91e991f8fe08895fbc88367",
+            "actionSha256": "cfdf54f6ec518c9fde77baad91ff7e2851e35100243ae916ee7b9727ade15dcb"
+          },
+          {
+            "sequence": 3,
+            "sha256": "7f0c575f4c1cf27250b12005fe826a35ac3e667ff774f7acca674844381f11b1",
+            "actionSha256": "57bfce14a4ac053a289a1a539249adca405e7b0499fd72ce35747179874e1ce3"
+          }
+        ],
+        "assertions": 9,
+        "quotes": 6,
+        "uncheckedParagraphs": 0,
+        "uniqueDeliveredWindows": 5,
+        "serializedRequestBytes": 249577,
+        "errors": []
+      }
+    ],
+    "audit": {
+      "passed": true,
+      "exactAssertionSpans": 80,
+      "exactDeliveredQuotes": 46,
+      "issuedParagraphAssessments": 24,
+      "uniqueIssuedParagraphs": 12,
+      "frozenCodeSetupPins": 225,
+      "frozenOriginalAndFinalFamilyFiles": 28,
+      "firstJudgmentsUnchanged": 8,
+      "freezeSha256": "0eeb5b0550e8a7e3dd769696b35112122a31bb3e14909badfc13ca59cddbbf85",
+      "auditSha256": "510be503bcfb45dac37af987c876747cded8f017c9d5ed8679b7f954f1fed63c",
+      "resultSha256": "8041b89dd0fd8ca8d19e208298a687365efcad03265d22ca4537805f10194e6b",
+      "finalRetentionAuditSha256": "4b3d6ed637a499235225aaab6b10209a1c1e4d3e20cae59b886b7f0aaec1c318",
+      "manifestSha256": "9929f56b8de69a92a67805a9c52e053d9fa7956c396406b751bfea69e31ab9ed",
+      "preflightSha256": "912ec4342f769b7a0c64ddbfe1d6f98f7c2b4dc4282ab2a68972f5d119a98e6b",
+      "operatorMetadataSupplementSha256": "df45db61e9c0e32583e1a0d3104b7f2376bba5c3763a7cf43483cf8e08e88cf0"
+    },
+    "selection": {
+      "venue": "JOSS",
+      "dateWindow": "2024-08-01/2024-08-31",
+      "order": "date then DOI; first eligible unchanged cited sentence and exact permitted source",
+      "candidateMetadataReturned": 47,
+      "uniqueTargetBodiesScreened": 12,
+      "enrolledOrdinals": [2, 6, 11, 12],
+      "missingSlots": 0,
+      "targetBodyCap": 40,
+      "preparationHttpAttemptCap": 120,
+      "noPlantedEdits": true,
+      "priorFocalFamiliesExcluded": true,
+      "laterSourceBodyAndHeadingsUnseenBeforeFamilySeals": true,
+      "sourceOpeningRequest": {
+        "start": 0,
+        "maxBytes": 6000
+      }
+    },
+    "commonPreparation": {
+      "orderedPopulation": 47,
+      "uniqueTargetBodiesScreened": 12,
+      "enrolled": 4,
+      "missing": 0,
+      "actualHttpAttempts": 84,
+      "httpResponses": 82,
+      "http200": 68,
+      "redirects": 13,
+      "transportFailures": 2,
+      "retryEvents": 0,
+      "otherHttpResponseStatusCount": 1,
+      "retries": 0,
+      "perArmSourceHttpCalls": 0,
+      "extraLocalPrefixValidationReads": 4,
+      "inertTargetPdfAnnotations": 375,
+      "annotationsWithUri": 230,
+      "verifiedExactNativeAnchorSpans": 208,
+      "sourceDoiToExplicitVersionedArxivRelations": 2,
+      "scope": "Native target text plus captions and raw inert link annotations; figure pixels unavailable. No annotation destination visits or hot source grants.",
+      "preInferenceRepairs": "Preserved originals and extra final input seals. Corrected private August word-level sidebar filtering and joined-page metadata; retained failed original extractions/openings/chronology. No new reviewer outcome existed before repairs."
+    },
+    "retentionGate": {
+      "quality": "Under both judges: at least2materialwins,0losses and no added serious/burdensome errors or lost scope/controls.",
+      "efficiency": "Under both judges: equal utility/safety everyfamily,utility>=1each,atleast2core-resolvedutility2families,atleast25percent fewer summed publishedactions withsavingsatleast3of4families,nomore actualsource/wrappercalls.",
+      "sameNamedRouteRequiredBothJudges": true
+    },
+    "operatorProvenance": "Complete actual reviewer/judge task templates were pinned before inference and dispatched verbatim with case placeholders. Frozen legacy operator/assignment metadata retains shorter generic invariants; separate supplement records distinction without changing original artifacts.",
+    "qualitative": {
+      "n01": "Both identify TDB-only support in documented pycalphad0.4.2 and bound any directlegacy.dat compatibility inference to that version; other versions/workflows/co-citations remain open.",
+      "n02": "Both retain Hou as a concrete DLR/ultralow-temperature example; source-label difference did not alter the practical citation decision.",
+      "n03": "Both qualify Julia/Python speed claims using workload, sample size, startup and implementation conditions; ordinary obtained useful comparison in one search while candidate spent3sourcecalls.",
+      "n04": "Both retain the2014-to2011 response-calibration chain while leaving exact emission-model and softwareimplementation questions open; extra same-source work did not settle those."
+    },
+    "requestedReviewModel": "gpt-6.2-sol/xhigh",
+    "requestedJudgeModel": "gpt-6.2-sol/max",
+    "servedRevisions": null,
+    "modelInferenceTokens": null,
+    "usd": null,
+    "projectPaidApiCalls": 0,
+    "humanGoldOrResearcherAcceptance": false,
+    "nativeChatGPTOrNaturalMissingCitationRecallMeasured": false,
+    "overallAdvantageEstablished": false
+  },
+  "overallDecision": "Neither selected-source candidate demonstrated a retained advantage. Keep engineering/provenance repairs and competent common instructions; do not enable failed automatic literal lookup or section-map preparation as defaults."
+}

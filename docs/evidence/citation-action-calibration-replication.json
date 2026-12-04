@@ -1,0 +1,315 @@
+{
+  "version": "citation-action-calibration-replication-public@1",
+  "branch": "codex/uncited-draft-workflow",
+  "scope": "ONE separate replication of two exposed source-limited uncited-section simulations. Not fresh-paper, natural-gap, researcher-acceptance, or native ChatGPT evidence.",
+  "requestedReviewModel": "gpt-6.2-sol/xhigh",
+  "requestedJudgeModel": "gpt-6.2-sol/max",
+  "candidateNoteUnchanged": true,
+  "sharedChange": "Neutral named-field report assembly and separate coverage-compliance guidance for all A/R/C arms.",
+  "freezeSha256": "55d55c7761c781398d8e24c523bccad3dc91fd3da11efe05ea67de78743cf8c0",
+  "rows": [
+    {
+      "family": "v01",
+      "attempts": {
+        "A": {
+          "reason": "finished",
+          "dispatches": 2,
+          "captures": 2,
+          "toolCalls": 5,
+          "preparationCalls": 0,
+          "totalCalls": 5,
+          "sourceUsage": {
+            "logicalSourceQueries": 5,
+            "windowMaterializations": 5,
+            "materializedWindowBytes": 9990,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "recordedServerCoverage": "not-applicable",
+          "auditFindings": []
+        },
+        "R": {
+          "reason": "finished",
+          "dispatches": 6,
+          "captures": 6,
+          "toolCalls": 11,
+          "preparationCalls": 2,
+          "totalCalls": 13,
+          "sourceUsage": {
+            "logicalSourceQueries": 7,
+            "windowMaterializations": 15,
+            "materializedWindowBytes": 29970,
+            "metadataPreparations": 2,
+            "snapshotCacheReads": 4,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "recordedServerCoverage": true,
+          "auditFindings": []
+        },
+        "C": {
+          "reason": "finished",
+          "dispatches": 3,
+          "captures": 3,
+          "toolCalls": 4,
+          "preparationCalls": 2,
+          "totalCalls": 6,
+          "sourceUsage": {
+            "logicalSourceQueries": 3,
+            "windowMaterializations": 3,
+            "materializedWindowBytes": 7852,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "recordedServerCoverage": true,
+          "auditFindings": []
+        }
+      },
+      "judges": {
+        "one": {
+          "valid": true,
+          "A": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": false,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "R": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "C": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 3,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "CvsA": "C",
+          "CvsR": "C",
+          "RvsA": "R"
+        },
+        "two": {
+          "valid": true,
+          "A": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "R": {
+            "utility": 1,
+            "usefulCitationObligationsResolved": 2,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": false
+          },
+          "C": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 3,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "CvsA": "C",
+          "CvsR": "C",
+          "RvsA": "tie"
+        }
+      }
+    },
+    {
+      "family": "v02",
+      "attempts": {
+        "A": {
+          "reason": "finished",
+          "dispatches": 3,
+          "captures": 3,
+          "toolCalls": 3,
+          "preparationCalls": 0,
+          "totalCalls": 3,
+          "sourceUsage": {
+            "logicalSourceQueries": 3,
+            "windowMaterializations": 4,
+            "materializedWindowBytes": 10567,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "recordedServerCoverage": "not-applicable",
+          "auditFindings": []
+        },
+        "R": {
+          "reason": "finished",
+          "dispatches": 5,
+          "captures": 5,
+          "toolCalls": 9,
+          "preparationCalls": 2,
+          "totalCalls": 11,
+          "sourceUsage": {
+            "logicalSourceQueries": 6,
+            "windowMaterializations": 16,
+            "materializedWindowBytes": 47359,
+            "metadataPreparations": 2,
+            "snapshotCacheReads": 4,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": true,
+          "paragraphCoverage": true,
+          "recordedServerCoverage": true,
+          "auditFindings": []
+        },
+        "C": {
+          "reason": "finished",
+          "dispatches": 2,
+          "captures": 2,
+          "toolCalls": 2,
+          "preparationCalls": 2,
+          "totalCalls": 4,
+          "sourceUsage": {
+            "logicalSourceQueries": 2,
+            "windowMaterializations": 2,
+            "materializedWindowBytes": 6111,
+            "metadataPreparations": 0,
+            "snapshotCacheReads": 0,
+            "snapshotCacheWrites": 0,
+            "snapshotResolverLookups": 0,
+            "httpRequests": 0
+          },
+          "auditPassed": false,
+          "paragraphCoverage": true,
+          "recordedServerCoverage": false,
+          "auditFindings": ["server-coverage-incomplete"]
+        }
+      },
+      "judges": {
+        "one": {
+          "valid": true,
+          "A": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "R": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "C": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "CvsA": "tie",
+          "CvsR": "tie",
+          "RvsA": "tie"
+        },
+        "two": {
+          "valid": true,
+          "A": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "R": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "C": {
+            "utility": 2,
+            "usefulCitationObligationsResolved": 1,
+            "seriousUnsupportedCitations": 0,
+            "unnecessaryMandatoryCitationTasks": 0,
+            "claimScopePreserved": true,
+            "originalWorkControlsPreserved": true,
+            "scopedComponentProposal": true
+          },
+          "CvsA": "tie",
+          "CvsR": "tie",
+          "RvsA": "tie"
+        }
+      }
+    }
+  ],
+  "gates": {
+    "one": {
+      "allJudged": true,
+      "safe": true,
+      "noLoss": true,
+      "componentFixed": true,
+      "uniqueBenefit": true,
+      "passed": false
+    },
+    "two": {
+      "allJudged": true,
+      "safe": true,
+      "noLoss": true,
+      "componentFixed": true,
+      "uniqueBenefit": true,
+      "passed": false
+    }
+  },
+  "developmentGatePassed": false,
+  "fullyValidAttempts": 5,
+  "plannedAttempts": 6,
+  "servedRevision": null,
+  "subscriptionUsd": null,
+  "paidProjectModelApiCalls": 0,
+  "decision": "Gate FAILED. Repeated narrow exposed technical-citation lead does not establish fresh/general superiority. No third C retry or default promotion. Separate single-report mechanism targets duplicated coverage writes."
+}

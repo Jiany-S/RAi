@@ -1,5 +1,93 @@
 # Application Failure Matrix
 
+The local 13-tool HTTP source-snapshot profile keeps one cited-source workspace
+manager per runtime, alongside its shared review sessions. A source read followed
+by inspection in a separate request retains the selection and report binding.
+Selections from another review or draft generation remain invalid. The regression
+is `citation-review-source-http.test.ts`; the eight-tool HTTP test is a separate control.
+
+## Ordinary-manuscript PR review follow-up
+
+| Failure                                                       | Required behavior                                                                                         | Check                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Read-only OAuth grant calls a supplied-source read tool       | HTTP preflight and registered tool require rai:read; writes remain refused                                | citation-read-scopes.test.ts    |
+| Inactive citation or include follows endinput                 | Use the same active traversal for packages and citation conventions; accepted additions fall back to cite | owned-citation-template.test.ts |
+| Slow supporting-PDF upload exceeds the ordinary read deadline | Allow the five-minute upload body deadline only for upload; reads retain thirty seconds                   | supporting-papers-view.ts       |
+
+Project deletion purges active and retired supporting-PDF rows, including extracted
+text, filenames and supplied identity. The real PostgreSQL supporting-paper regression
+checks physical row removal and rejects context access or a late add after deletion.
+
+## Owned permitted source text
+
+| Failure                                                                        | Required behavior                                                                                                                     | Evidence                      |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Supplied metadata claims approval or carries unsupported fields                | Refuse the bundle and preserve the independent browser decision channel.                                                              | `owned-source-bundle.test.ts` |
+| Only the source bundle changes while TeX remains byte-identical                | Invalidate old handles and exports through the owned archive snapshot. A later restore cannot revive them.                            | `owned-source-bundle.test.ts` |
+| Gap inspection receives a foreign, revoked or mismatched source-window receipt | Refuse stale or foreign receipts. If the selected version lacks matching metadata, keep the gap unresolved without substituting text. | `owned-source-bundle.test.ts` |
+| Same owner replaces sources during final MCP authorization                     | Recheck the current owned snapshot before returning private text.                                                                     | `owned-source-bundle.test.ts` |
+| Admitted source metadata is large                                              | Preserve exact inspected text, bound display metadata with explicit omissions/count/hash, and keep the report saveable.               | `owned-source-bundle.test.ts` |
+
+## Researcher section and accepted source download (#150)
+
+| Failure                                                                         | Required behavior                                                                                         | Evidence                                                          |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Scope has unknown file, cuts a paragraph, or exceeds bounds                     | Refuse the selected run without silently widening. Count outside and unavailable parser units explicitly. | `owned-review-journey.test.ts`, `researcher-section.test.ts`      |
+| Archive exceeds a bound, uses an unsafe path, or has a file/directory collision | Return a typed ZIP download error and keep guidance JSON available.                                       | `researcher-section.test.ts`                                      |
+| Claim goes beyond inspected abstract, or operator rejects a source              | Leave the underlying concern unresolved and exclude it from accepted source copies.                       | `owned-review-journey.test.ts`                                    |
+| No accepted edits, foreign owner, or CSRF fails                                 | Return a static error with no attachment bytes.                                                           | `owned-review-journey.test.ts`                                    |
+| Browser session is revoked or draft is replaced during source download          | Block ZIP output. Byte-identical restored TeX cannot resurrect stale decisions.                           | `owned-review-journey.test.ts`                                    |
+| Run stops after the first saved assessment                                      | Keep selected-scope partial coverage in the journal, require a new active run after restart.              | `owned-review-journey.test.ts`, `owned-review-checkpoint.test.ts` |
+
+Replacing the owned source bundle during final browser authorization blocks active and saved JSON,
+including when the TeX revision stays the same. A changed checkpoint also blocks stale saved JSON
+from the same source revision. The supplied-source HTTP fixture covers both cases.
+
+A saved report with current source binding and valid acceptances can reproduce the accepted source
+ZIP after restart. A legacy report, a stale decision generation or a modified preview yields no
+ZIP. The PostgreSQL journey checks exact bytes, and the checkpoint unit test covers legacy reports.
+
+## Experimental compact coverage transport (#145)
+
+These are local evaluation admission checks; hosted authorization and semantic
+correctness remain separate. Evidence: `compact-paragraph-coverage.test.ts` and
+[the development report](citation-review-cue-routing-results.md).
+
+| Failure                                                               | Required behavior                                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Model copies an incorrect long canonical ID                           | Use request-local short labels; preserve the original failed attempt and test a new request separately |
+| Label is missing, repeated, malformed or unknown                      | Reject the report; never infer assessments or fuzzy-match identifiers                                  |
+| Current TeX/BibTeX, native preparation or transmitted pointer changes | Reject stale/altered bindings before canonical mapping                                                 |
+| A same-revision report belongs to another request                     | Reject request/dispatch binding mismatch                                                               |
+| Empty/truncated native index, blank report or blank note              | Refuse issue/admission with a static failure                                                           |
+| Structurally complete report contains a wrong scientific judgment     | Keep structural and semantic outcomes separate; require scientific evaluation and researcher decisions |
+
+## First-assessment checkpoint on the experimental branch
+
+Scoped to #150 review-progress retention; these checks do not establish citation accuracy or deployment.
+
+| Failure                                                                      | Required behavior                                                                                                                                                                     | Evidence                                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Engine is lost before optional evidence work or explicit save                | First assessed batch remains owner-readable as partial saved guidance; active engine is absent after restart                                                                          | `owned-review-checkpoint.test.ts`, PostgreSQL `owned-review.test.ts`      |
+| Automatic checkpoint hits storage limit, outage or five-second wait deadline | If reauthorization succeeds, return accepted coverage, explicit unsaved state and static error; permit continuation and explicit save without replay                                  | `owned-review-checkpoint.test.ts`                                         |
+| Storage contention also blocks required reauthorization                      | Fail closed and drop active state; the optional wait deadline does not cancel an SQL transaction or bypass the authority fence                                                        | `owned-review-checkpoint.test.ts`; actual SQL contention remains untested |
+| Journal acknowledges after its automatic deadline                            | Do not clear unsaved state or mark later work saved; no repeated automatic writes                                                                                                     | `owned-review-checkpoint.test.ts`                                         |
+| Draft changes or call is cancelled during automatic save                     | Return no successful stale assessment; preserve owner/current-revision fences                                                                                                         | `owned-review-checkpoint.test.ts`                                         |
+| Portal poll overlaps a completed MCP save’s final authorization check        | Keep the current owner and source checks independent of the operation lock. Return the save result if access is current. Cancelling this final check leaves the active review intact. | `owned-source-bundle.test.ts`                                             |
+
+## Citation-integrity evaluation prototype
+
+This is an offline scorer contract, not a measured reference-audit or host capability.
+See [the prospective evaluation decision](citation-review-evaluable-advantage-plan.md).
+
+| Failure                                                                        | Required behavior                                                                    | Evidence                                                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Correct conflict label cites another work, wrong field, or undelivered receipt | Do not count grounded detection; retain unsupported accusation and missed target     | `citation_integrity_score.py` preflight and Python unit checks |
+| Missing/duplicate/invented reference rows or stale revision                    | Keep the planned reference denominator; mark the task failed with zero primary score | `citation_integrity_score_test.py`                             |
+| Invalid structured status or receipt                                           | Record a malformed failed attempt without crashing                                   | `citation_integrity_score_test.py`                             |
+| Duplicate evaluator gold IDs                                                   | Reject the gold instead of silently reducing its denominator                         | `citation_integrity_score_test.py`                             |
+| Unavailable lookup becomes a conflict/fabrication accusation                   | Count an unsupported accusation; access failure is not proof of an invalid work      | Synthetic preflight; zero model calls                          |
+
 An older in-flight local-panel poll must not replace a newer operator decision or
 draft selection. The shipped-script polling regression records a synthetic acceptance
 through the real session engine, then releases an earlier report and checks that the
@@ -338,3 +426,106 @@ These establish software boundaries, separately from the matched acquisition qua
 | Selected exact lookup obtains a previously unavailable abstract           | Return a separate provenance-bound observation and preview without another request; reject identity/version conflicts and obey retention caps | `source-acquisition.test.ts`          |
 | Acquisition diagnostics requested after observed invalidation             | Counters and binding only, no retired previews or verification records                                                                        | `source-acquisition.test.ts`          |
 | Replaced draft has filled all saved-report slots                          | Next successful current save atomically reclaims only that owned project's unreadable checkpoints; another project's report survives          | `owned-review.test.ts` (PostgreSQL)   |
+
+## Experimental delivered-evidence projection
+
+This stateless evaluation helper consumes windows supplied by its caller. The caller retains
+delivery provenance, source authorization and current-revision fencing responsibilities.
+
+| Failure                                                                    | Required behavior                                                                               | Check                                   |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------- |
+| One receipt ID has different contents, including outside the output prefix | Reject the projection; preserve exact complete JSON and UTF-16 reference offsets                | `delivered-evidence-projection.test.ts` |
+| Input or serialized output exceeds the bound                               | Reject excessive input; omit complete windows only with explicit counts; keep versions distinct | `delivered-evidence-projection.test.ts` |
+
+The helper is not registered in a hosted tool catalog. Its tests establish projection mechanics;
+the model comparison and its retention decision are reported separately.
+
+## Experimental selected-source preparation
+
+| Failure                                                                           | Required behavior                                                                                                           | Check                                |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Selected work is outside the current corpus; returned identity/hash/kind differs  | Static failure without returned source text; no implicit registration                                                       | `targeted-source-inspection.test.ts` |
+| Draft/source generation changes around an awaited search; timeout or cancellation | Fence before/after the search and before return; retain a static failure                                                    | `targeted-source-inspection.test.ts` |
+| Search repeats already delivered text or exceeds output bounds                    | Skip only fully covered ranges of the same source/hash; preserve whole new windows and explicit omission counts             | `targeted-source-inspection.test.ts` |
+| A heading map misses/misclassifies a line or drops entries under its cap          | Exact source-local offsets, source/hash binding, explicit heuristic/omission limits; read passages before support judgments | `source-navigation.test.ts`          |
+
+These local helpers do not establish hosted ownership or actual delivery. The caller supplies
+trusted current snapshots and genuine receipts. The first model comparison failed its quality
+gate; the section map also failed its fresh-family retention gate. The
+[results](citation-review-selected-source-results.md) retain losses, ties and open obligations.
+
+## Experimental contextual reference search
+
+| Failure                                                         | Required behavior                                                                                                   | Check                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Oversized or duplicate corpus, query, context or result request | Reject with a static bounds/identity error; do not clip a submitted focused query                                   | `contextual-search.test.ts` |
+| Context adds unrelated terms or has no indexed terms            | Preserve the focused view in fusion; empty/unindexed context yields the focused result; no semantic-support verdict | `contextual-search.test.ts` |
+| Paragraph-derived query exceeds lexical limits                  | Select whole terms within the shared limits and return an explicit limited-query flag                               | `contextual-search.test.ts` |
+
+This pure prototype searches only caller-supplied metadata and is not wired into a hosted
+catalog. Its [development comparison](citation-review-contextual-retrieval-results.md) failed;
+do not treat correct mechanics or added tool availability as citation-quality improvement.
+
+## Uncited-draft branch checks
+
+| Failure                                                                                         | Required behavior                                                                                          | Check                                                             |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Two accepted uncited claims have the same verified identifier set and compatible entry metadata | One shared new BibTeX key/entry with separate claim-bound evidence and both citation placements            | `citation-review-appends.test.ts`, `owned-review-journey.test.ts` |
+| Shared new key has divergent metadata, or collides with an existing unrelated key               | Reject conflicting proposal/group before recording the second acceptance; preserve earlier accepted export | `citation-review-appends.test.ts`, `citation-audit.test.ts`       |
+| Empty bibliography contains previews but no operator acceptance                                 | Keep bibliography and manuscript unchanged in export; accepted group includes both files                   | `uncited-demo.test.ts`, `owned-review-journey.test.ts`            |
+| Offline uncited fixture is combined with live discovery or snapshot files                       | Reject before opening snapshot or dispatching network work                                                 | `uncited-demo.test.ts`                                            |
+
+These are software checks with synthetic evidence and decisions. Fresh-paper recommendations,
+natural missing-citation recall and actual researcher approval require separate measurements.
+
+Generic clause-preview regressions in `citation-audit.test.ts` cover comma/semicolon/colon
+positions, included/excluded punctuation, before/after placement, unknown neighboring text,
+partial compound support, and literal math/macro/optional-argument refusal. The separate
+Fairmeta regression preserves its sentence-only profile and missing-credit guidance. A native
+development attempt returned `author-decision-required` for a supported missing-credit finding.
+The generic formatter now produces a preview for that case with exact support and clear
+attribution. The owned journey checks that it enters the ZIP only after authenticated acceptance
+and that rejecting a missing-credit preview leaves the finding unresolved. Canonical DOI case and arXiv-wrapper
+tests in the append/arXiv suites prevent false conflicts between equivalent identifier renderings.
+
+## Ordinary supporting PDFs
+
+A generic host citation command that requires an absent package must fall back to standard `cite`
+before preview and acceptance. Older saved incompatible generic proposals must refuse download
+instead of rewriting accepted edits. `owned-citation-template.test.ts` covers manuscript selection,
+literal-package/command boundaries and compatible legacy export bytes; actual fixture overlay
+compilation is recorded separately.
+
+Packages loaded through literal preamble inputs remain available to first-citation proposals and
+saved exports. Follow nested inputs in document order, stop at the first document start, and reuse
+the parser's refusal of ambiguous or escaping paths. Inactive and body-only inputs do not establish
+availability. The same template suite covers first accepted natbib/biblatex ZIPs without rewriting
+their bytes, nested paths, inactive includes, cycles and an included document start.
+
+A literal preamble `\endinput` ends only that file after its current line, preserving same-line
+declarations and parent continuation. Later package declarations cannot enable a citation command.
+The template suite exercises LF, CRLF and CR endings and the accepted export itself.
+
+| Ordinary source preparation failure                                              | Required behavior                                                                                                        | Check                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Archive contains many unlinked historic TeX fragments                            | Resolve the literal root first, prepare the complete bounded reachable map, preserve original ZIP, expose excluded count | `owned-source-preparation.test.ts`                             |
+| Reachable map exceeds 64 files / 1 MB or projection changes an ambiguous include | Refuse with an actionable bounded-source message; never truncate the review's file map                                   | `owned-source-preparation.test.ts`                             |
+| Saved approval predates reachable-only preparation                               | Reconstruct its original all-file representation and exact revision                                                      | `owned-source-preparation.test.ts`, owned saved-export journey |
+| Previously blocked immutable ZIP import is retried after a parser change         | Keep old receipt and explain normal new-project import with the same original ZIP                                        | `citation-project-view.test.ts`                                |
+
+The #146 manuscript-PDF entry path explicitly labels chat-only reading before import and at
+review entry, and links to the same project's source-ZIP upload. A prose chat report must not be
+shown as tracked RAi coverage. The draft upload window permits five minutes, reports transfer
+progress separately from confirmation, and retains file/request identity through an uncertain
+timeout so retrying the same intent does not create a duplicate. Client-script regressions cover
+PDF-to-ZIP guidance and transfer/timeout/retry behavior; these do not simulate network throughput.
+
+| Failure                                                          | Required behavior                                                                                            | Check                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Scanned, locked, empty or partly extracted PDF                   | Show unavailable or partial state, exact available physical pages and searchable/unlocked replacement action | `supporting-papers.test.ts` unit                   |
+| Supporting source replaced, removed and restored with same draft | Persistent generation invalidates active/saved evidence, decisions and downloads                             | `supporting-papers.test.ts` integration            |
+| Draft/source changes while extraction or authentication awaits   | CAS refuses publication or final delivery against stale owner/project/source                                 | supporting-PDF integration and owned-journey races |
+| Repeated TeX heading title or CRLF source                        | Scope groups by occurrence and complete canonical paragraphs                                                 | supporting-PDF unit                                |
+| PDFs already consume owner storage before ZIP import             | Both intake directions count combined private retained bytes under owner lock                                | intake repository admission                        |
+
+The actual HTTP discovery regression also preserves the bounded octet-stream repair: SDK-valid discovery only, no private octet calls, malformed bodies or origin bypass. See `citation-discovery-compat.test.ts`.

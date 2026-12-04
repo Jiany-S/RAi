@@ -20,7 +20,11 @@ import {
   openDraft,
   prepareCitationParagraphs,
 } from '../audit/scan.js';
-import type { Draft, PreparedParagraph } from '../audit/scan.js';
+import type {
+  Draft,
+  ParagraphSelection,
+  PreparedParagraph,
+} from '../audit/scan.js';
 import { parse } from '../bibtex/index.js';
 import type { Citation } from '../latex/index.js';
 import { referenceFromBibtex } from '../match/index.js';
@@ -249,6 +253,7 @@ export function createCitedVerification(
     reviewId: string;
     resolution: EvidencePreparationDependencies['resolution'];
     selectedText?: readonly PermittedText[];
+    selection?: ParagraphSelection;
   },
 ) {
   if (!allowedId.safeParse(options.reviewId).success)
@@ -267,10 +272,18 @@ export function createCitedVerification(
     (total, unit) => total + Buffer.byteLength(unit.text, 'utf8'),
     0,
   );
-  const prepared = prepareCitationParagraphs(draft);
+  const prepared = prepareCitationParagraphs(draft, 500, options.selection);
   const project = openDraft(draft);
   const citations =
-    project?.citations.filter((c) => c.inText && !c.wildcard) ?? [];
+    project?.citations.filter(
+      (c) =>
+        c.inText &&
+        !c.wildcard &&
+        (!options.selection ||
+          (c.file === options.selection.file &&
+            c.keyLocation.line >= options.selection.startLine &&
+            c.keyLocation.line <= options.selection.endLine)),
+    ) ?? [];
   const limitations = [...prepared.limitations];
   if (citations.length > maxOccurrences)
     limitations.push('citation-occurrence-limit');

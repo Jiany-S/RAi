@@ -44,6 +44,15 @@ native API latency, researcher time or billed-token comparisons.
 
 ## Qualitative findings
 
+**December 1 delivered-evidence correction.** The historical judge could inspect the prepared
+source pool. A later audit of both final model dispatches found that neither reviewer was
+actually given the Goodman–Weare Table 2 comparison discussed below. Their returned windows
+ended at source offset 23,366; that comparison is at offsets 24,689–25,233. Initial packet source
+entries contain metadata and hashes, not that missing text. This identifies a missed targeted
+source read, rather than evidence that the models ignored an already delivered witness. The
+original outputs, scores and judge remain unchanged. See the
+[delivery audit](evidence/paragraph-v6-delivery-correction.json).
+
 A separate condition-masked model judge inspected both final reviews, retained source text and
 the earlier provisional labels. It judged the core results equivalent:
 
@@ -54,10 +63,12 @@ the earlier provisional labels. It judged the core results equivalent:
   the evidence does not establish wall-clock speed or a result across all models/settings.
 - Both preserved author-owned implementation descriptions and existing Goodman-Weare credit.
 - Both requested extra evidence for a generic statement that other ensemble proposals can perform
-  better in some applications. Goodman-Weare Table 2 already gives a relevant example: walk moves
+  better in some applications. The prepared Goodman-Weare source's Table 2 gives a relevant example: walk moves
   have lower autocorrelation time than stretch moves on that test. This supports the generic
   possibility, not superiority of every listed alternative. RAi also labeled its credit unclear
-  too readily. This is an additional calibration weakness outside the two predeclared controls.
+  too readily. The historical judge described an additional calibration weakness outside the
+  two predeclared controls; the later delivery audit locates the missing witness outside both
+  actual model contexts.
 
 That source comparison supports the literal generic reading. Intended differential-evolution or
 kombine-specific superiority remains unverified, so a carefully scoped author-intent question

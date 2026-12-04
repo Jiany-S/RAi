@@ -1,5 +1,6 @@
 import type { Actor } from '../domain/context.js';
 import type { ReviewSessions } from '../review-ui/service.js';
+import type { ReviewSourceSessions } from '../review-ui/source-review.js';
 
 type CoreReport = ReturnType<ReviewSessions['report']>;
 
@@ -20,6 +21,8 @@ interface ReviewCheckpointContents {
   savedAt: string;
 }
 export interface ReviewSourceScope {
+  representation?: 'original-source-zip@1' | 'reachable-source-zip@2';
+  sourceGeneration?: number;
   projectId: string;
   documentId: string;
   snapshotId: string;
@@ -35,6 +38,7 @@ export interface ReviewSourceScope {
   intakeLimitations: { count: number; sha256: string };
 }
 export interface ReviewCheckpoint extends ReviewCheckpointContents {
+  citedReview?: ReturnType<ReviewSourceSessions['snapshot']>;
   schemaVersion: 'rai-owned-review-checkpoint@2';
   saveSequence: number;
   source: ReviewSourceScope;
@@ -54,6 +58,7 @@ export interface ReviewCheckpointSummary {
   snapshotId: string;
   savedAt: string;
   current: boolean;
+  sourceDownloadAvailable?: boolean;
 }
 /** Atomically recheck owner, active snapshot and checkpoint order before saving. */
 export interface ReviewJournal {

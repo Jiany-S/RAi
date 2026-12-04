@@ -84,8 +84,11 @@ http_headers = { Authorization = "Bearer <contents of ~/.rai/review-mcp-token>" 
 ```
 
 The transport is stateless: each request gets a fresh MCP server over the shared
-sessions, with no server-initiated stream. Stop the server with Ctrl+C; drafts are
-not persisted.
+review sessions and optional cited-source sessions, with no server-initiated stream.
+Source selections and inspected bindings survive separate HTTP requests within the
+same runtime. They remain scoped to their review ID and draft generation; another
+review or a changed draft cannot reuse a selection. Stop the server with Ctrl+C;
+drafts are not persisted.
 
 With `--live`, the shared server allows 250 Crossref/arXiv requests per process
 (the stdio default is 100). The budget is shared by every client and reset only by a
@@ -97,6 +100,18 @@ paper, with seeded findings and citation previews. It makes no network or model
 calls. The panel-only entrypoint leaves stdout unused. Assets are embedded
 TypeScript strings, so compiled `dist` entrypoints need no separate static-asset
 copy.
+
+`pnpm review:ui --uncited-fixture` is available in this checkout and starts the same
+offline walkthrough with no in-text citation and an empty selected `refs.bib`. Inspect the
+proposed citation and new bibliography entry, accept it through the operator panel, and download
+the reviewed proposal. The exported `proposedSources` map contains the complete proposed `.tex`
+and `.bib` contents; unaccepted proposals stay out of that map. The source remains a synthetic
+fixture, with no inference, network access or researcher acceptance measurement. The flag cannot
+be combined with live discovery or a source snapshot. For a real uncited project, supply an
+explicitly referenced empty bibliography and a confirmed format with the selected source corpus;
+RAi does not invent a bibliography file or silently choose a venue style.
+The [uncited-draft branch report](citation-builder-branch.md) records its verified export
+mechanics and the failed fresh quality comparison; it is not a default-quality endorsement.
 
 Open the printed `http://127.0.0.1:<port>` URL. Select the fixture session to
 inspect claim context, source identity, inspected passage and proposed changes.

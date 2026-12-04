@@ -3,6 +3,7 @@ import type {} from '@fastify/cookie';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { IdentityService } from './service.js';
 import { ApplicationError } from '../domain/errors.js';
+import { projectLoginReturnPath } from './project-return.js';
 
 export const sessionCookie = '__Host-rai_session',
   csrfCookie = '__Host-rai_csrf',
@@ -51,12 +52,19 @@ export function registerIdentityRoutes(
     };
     scope.get('/auth/login', limited, async (request, reply) => {
       const query = request.query as Record<string, unknown>;
+      const target = projectLoginReturnPath
+        .optional()
+        .safeParse(query.returnTo);
       if (
-        Object.keys(query).some((key) => key !== 'signup') ||
-        (query.signup !== undefined && query.signup !== '1')
+        Object.keys(query).some(
+          (key) => key !== 'signup' && key !== 'returnTo',
+        ) ||
+        (query.signup !== undefined && query.signup !== '1') ||
+        !target.success ||
+        (target.data !== undefined && destination !== '/projects')
       )
         throw new ApplicationError('INVALID_INPUT');
-      const result = await identity.begin(query.signup === '1');
+      const result = await identity.begin(query.signup === '1', target.data);
       reply.setCookie(names.login, result.cookie, { ...cookies, maxAge: 300 });
       return reply.redirect(result.url);
     });
@@ -78,7 +86,11 @@ export function registerIdentityRoutes(
         sameSite: 'strict',
         maxAge: 8 * 3600,
       });
-      return reply.redirect(destination || '/auth/session');
+      return reply.redirect(
+        (destination === '/projects' && result.returnTo) ||
+          destination ||
+          '/auth/session',
+      );
     });
     scope.get('/auth/session', async (request) => {
       const actor = await identity.authenticate(

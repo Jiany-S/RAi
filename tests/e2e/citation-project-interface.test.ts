@@ -23,6 +23,9 @@ import {
   registerCitationProjectRoutes,
 } from '../../src/citation-projects/http.js';
 import { projectPageScript } from '../../src/citation-projects/view.js';
+import { createCitationProjectApp } from '../../src/citation-projects/app.js';
+import { createOwnedReviewBridge } from '../../src/citation-projects/review-composition.js';
+import { createLogger } from '../../src/observability/logger.js';
 import { McpAuthorizationError } from '../../src/mcp/authorization-error.js';
 import { registerIdentityRoutes } from '../../src/identity/http.js';
 import { identityHarness } from '../helpers/identity.js';
@@ -433,6 +436,122 @@ describe('owned project MCP SDK interface', () => {
   });
 });
 describe('authenticated project portal HTTP interface', () => {
+  it('returns an expired portal session to the original owned review through the normal login callback', async () => {
+    const identity = identityHarness(origin);
+    const active = await identity.login();
+    const data = fixture(active.actor.subject);
+    const app = createCitationProjectApp({
+      origin,
+      logger: createLogger('error'),
+      readiness: { check: async () => {} },
+      identity: identity.service,
+      service: data.service,
+      reviews: createOwnedReviewBridge({
+        getCurrentReviewSnapshot: async () => undefined,
+      }),
+    });
+    const expired = {
+      host: 'rai.example',
+      cookie: '__Host-rai_session=' + active.session,
+    };
+    const path =
+      '/projects/' +
+      projectId +
+      '/review?reviewId=' +
+      'a'.repeat(32) +
+      '&revision=' +
+      'b'.repeat(64);
+    const nativePath = path + '&utm_source=chatgpt.com';
+    try {
+      expect(
+        (await app.inject({ url: nativePath, headers: expired })).statusCode,
+      ).toBe(200);
+      identity.advance(31 * 60_000);
+      const expiredWrite = await app.inject({
+        method: 'POST',
+        url: '/api/citation-projects/' + projectId + '/reviews/decision',
+        headers: { ...expired, origin, 'x-csrf-token': active.csrf },
+        payload: { action: 'accept' },
+      });
+      expect(expiredWrite.statusCode).toBe(401);
+      expect(expiredWrite.headers.location).toBeUndefined();
+      const landing = await app.inject({ url: nativePath, headers: expired });
+      expect(landing.headers.location).toBe(
+        '/auth/login?returnTo=' + encodeURIComponent(path),
+      );
+      const signIn = await app.inject({
+        url: landing.headers.location!,
+        headers: expired,
+      });
+      const state = new URL(signIn.headers.location!).searchParams.get('state');
+      expect(signIn.headers.location).not.toContain('returnTo');
+      const loginCookie = signIn.cookies.find(
+        (c) => c.name === '__Host-rai_login',
+      )!;
+      const callbackHeaders = {
+        ...expired,
+        cookie:
+          expired.cookie + '; ' + loginCookie.name + '=' + loginCookie.value,
+      };
+      const callback = await app.inject({
+        url:
+          '/auth/callback?state=' +
+          state +
+          '&returnTo=https%3A%2F%2Fother.example',
+        headers: callbackHeaders,
+      });
+      expect(callback.statusCode, callback.body).toBe(302);
+      expect(callback.headers.location).toBe(path);
+      const session = callback.cookies.find(
+        (c) => c.name === '__Host-rai_session',
+      )!;
+      const returned = await app.inject({
+        url: callback.headers.location!,
+        headers: {
+          host: 'rai.example',
+          cookie: session.name + '=' + session.value,
+        },
+      });
+      expect(returned.statusCode).toBe(200);
+      expect(returned.body).toContain('Citation review');
+      expect(
+        (
+          await app.inject({
+            url: '/auth/callback?state=' + state,
+            headers: callbackHeaders,
+          })
+        ).statusCode,
+      ).toBe(401);
+      expect(
+        (
+          await app.inject({
+            url: path + '&returnTo=https%3A%2F%2Fother.example',
+            headers: expired,
+          })
+        ).headers.location,
+      ).toBe('/auth/login');
+      for (const target of [
+        'https://other.example' + path,
+        '//other.example' + path,
+        '/\\other.example/' + projectId,
+        '/%2f%2fother.example',
+        '/api/citation-projects/' + projectId + '/reviews/decision',
+        path + '#fragment',
+        path + '&revision=' + 'c'.repeat(64),
+        path + '\r\nLocation: https://other.example',
+      ]) {
+        const rejected = await app.inject({
+          url: '/auth/login?returnTo=' + encodeURIComponent(target),
+          headers: expired,
+        });
+        expect(rejected.statusCode, target).toBe(400);
+        expect(rejected.headers.location).toBeUndefined();
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it('requires the existing browser session, exposes the same account id and serves strict external assets', async () => {
     const h = await http();
     try {
