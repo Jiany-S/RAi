@@ -7,6 +7,12 @@ import type {
   ReviewPanel,
 } from './contracts.js';
 import { reviewPanelStyles } from './styles.js';
+import {
+  explanationSummary,
+  findingLabel,
+  publicSourceUrl,
+  sourceNotes,
+} from './presentation.js';
 
 export interface ReviewToolResult {
   isError?: boolean;
@@ -18,6 +24,7 @@ export interface ReviewToolResult {
 export interface ReviewEnvironment {
   theme?: 'light' | 'dark';
   displayMode?: 'inline' | 'fullscreen';
+  safeAreaInsets?: { top: number; right: number; bottom: number; left: number };
   styles?: { variables?: Readonly<Record<string, string>> };
 }
 /** Sanitized status only. No provider messages, URLs, tickets or capabilities. */
@@ -85,6 +92,8 @@ export interface ReviewBridge {
   importRepository?(url: string): Promise<ReviewToolResult | undefined>;
   requestDisplayMode?(mode: 'inline' | 'fullscreen'): Promise<unknown>;
   sendMessage?(text: string): Promise<unknown>;
+  openSourceLink?(url: string): Promise<unknown>;
+  supportsSourceLinks?(): boolean;
 }
 
 type Filter = 'all' | ReviewDecision;
@@ -168,6 +177,8 @@ const errorCopy: Record<string, string> = {
   CANCELLED: 'The operation was interrupted. You can try again.',
 };
 const staleCodes = new Set(['REVIEW_STALE', 'OWNED_REVIEW_STALE']);
+const sourceLinkFailureCopy =
+  'The source could not be opened. Try its link again; your saved review is unchanged.';
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -217,15 +228,6 @@ function locatorText(passage: ExactPassage): string {
   }
 }
 
-function safeWebUrl(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    return ['https:', 'http:'].includes(url.protocol) ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 let keySequence = 0;
 function requestKey(): string {
   return (
@@ -271,6 +273,8 @@ export class ReviewPanelClient {
   private disposed = false;
   private connected = false;
   private readonly focusable = new Map<string, HTMLElement>();
+  private sourceLinkSequence = 0;
+  private sourceNavigationAttempt = 0;
   private readonly attempts = new Map<string, string>();
   private readonly openDetails = new Set<string>();
   private pendingFocus: string | undefined;
@@ -385,6 +389,17 @@ export class ReviewPanelClient {
     if (environment.theme === 'light' || environment.theme === 'dark') {
       this.root.setAttribute('data-theme', environment.theme);
       this.root.style.colorScheme = environment.theme;
+    }
+    if (environment.safeAreaInsets) {
+      for (const [side, value] of Object.entries(environment.safeAreaInsets)) {
+        if (
+          ['top', 'right', 'bottom', 'left'].includes(side) &&
+          Number.isFinite(value) &&
+          value >= 0 &&
+          value <= 1000
+        )
+          this.root.style.setProperty(`--rai-safe-${side}`, `${value}px`);
+      }
     }
     const variables = environment.styles?.variables;
     const allowed = new Set([
@@ -889,6 +904,7 @@ export class ReviewPanelClient {
         ? focused.getAttribute('data-focus-key')
         : this.pendingFocus;
     this.focusable.clear();
+    this.sourceLinkSequence = 0;
     this.root.classList.toggle('rai-is-expanded', this.expanded);
     this.status.textContent = this.message;
     if (this.diagnostic) {
@@ -1385,7 +1401,7 @@ export class ReviewPanelClient {
       for (const [position, finding] of visible.entries()) {
         const option = this.make(
           'option',
-          `${position + 1}. ${finding.kind || 'Citation concern'}: ${finding.manuscript.text.slice(0, 90)}${finding.manuscript.text.length > 90 ? '…' : ''}`,
+          `${position + 1}. ${findingLabel(finding.kind)}: ${finding.manuscript.text.slice(0, 90)}${finding.manuscript.text.length > 90 ? '…' : ''}`,
         );
         option.value = finding.id;
         choice.append(option);
@@ -1471,16 +1487,63 @@ export class ReviewPanelClient {
   private passageLocator(passage: ExactPassage): HTMLElement {
     const locator = this.make('p', locatorText(passage), 'rai-locator');
     if (passage.locator.kind === 'web') {
-      const href = safeWebUrl(passage.locator.url);
+      const href = publicSourceUrl(passage.locator.url);
       if (href) {
-        const link = this.make('a', passage.locator.label);
-        link.href = href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
+        const link = this.sourceLink(href, passage.locator.label);
         locator.replaceChildren(link);
       }
     }
     return locator;
+  }
+
+  private sourceLink(href: string, label: string): HTMLAnchorElement {
+    const link = this.make('a', label, 'rai-source-link');
+    const focusKey = 'public-source-link-' + this.sourceLinkSequence++;
+    link.setAttribute('data-focus-key', focusKey);
+    this.focusable.set(focusKey, link);
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.referrerPolicy = 'no-referrer';
+    link.setAttribute('aria-label', label + ' (opens in a new tab)');
+    const arrow = this.make('span', '↗', 'rai-link-arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    link.append(arrow);
+    if (
+      this.bridge.openSourceLink &&
+      this.bridge.supportsSourceLinks?.() !== false
+    )
+      link.addEventListener('click', (event) => {
+        // Keep the real href for keyboard/context-menu navigation. The host owns
+        // ordinary link delivery when it provides that capability.
+        event.preventDefault();
+        const attempt = ++this.sourceNavigationAttempt;
+        const handle = this.panel?.ref.handle;
+        const finding = this.selectedId;
+        const current = () =>
+          !this.disposed &&
+          attempt === this.sourceNavigationAttempt &&
+          handle === this.panel?.ref.handle &&
+          finding === this.selectedId;
+        void (async () => {
+          try {
+            await this.bridge.openSourceLink!(href);
+            if (current() && this.error === sourceLinkFailureCopy) {
+              this.error = '';
+              this.render();
+            }
+          } catch {
+            if (
+              current() &&
+              (!this.error || this.error === sourceLinkFailureCopy)
+            ) {
+              this.error = sourceLinkFailureCopy;
+              this.render();
+            }
+          }
+        })();
+      });
+    return link;
   }
 
   private evidencePassage(source: ReviewFinding['evidence'][number]): {
@@ -1547,10 +1610,28 @@ export class ReviewPanelClient {
     article.setAttribute('aria-label', 'Selected citation finding');
     const heading = this.make('div', undefined, 'rai-finding-heading');
     heading.append(
-      this.make('h2', finding.kind || 'Citation concern'),
-      this.make('p', finding.reason),
+      this.make('h2', findingLabel(finding.kind)),
+      this.make('span', decisionLabels[finding.decision], 'rai-finding-badge'),
     );
     article.append(heading);
+    const reasoning = this.make('section', undefined, 'rai-reasoning');
+    reasoning.append(this.make('h3', 'Why this needs attention'));
+    reasoning.append(
+      this.make('p', 'ChatGPT’s explanation', 'rai-reasoning-origin'),
+    );
+    const explanation = explanationSummary(finding.reason);
+    reasoning.append(
+      this.make('p', explanation.summary, 'rai-finding-summary'),
+    );
+    if (explanation.expanded) {
+      const full = this.disclosure(
+        'explanation-' + finding.id,
+        'Read the full explanation',
+      );
+      full.append(this.make('p', finding.reason));
+      reasoning.append(full);
+    }
+    article.append(reasoning);
     const grid = this.make('div', undefined, 'rai-passage-grid');
     const manuscript = this.make('section', undefined, 'rai-card');
     manuscript.append(
@@ -1582,7 +1663,17 @@ export class ReviewPanelClient {
         metadata: 'Metadata only',
         unavailable: 'Source text unavailable',
       }[source.access];
-      block.append(this.make('p', `${identity} · ${access}`, 'rai-muted'));
+      const provenance = this.make('div', undefined, 'rai-source-provenance');
+      provenance.append(
+        this.make('p', identity, 'rai-muted'),
+        this.make('p', access, 'rai-access-label'),
+      );
+      block.append(provenance);
+      const sourceTarget = source.sourceLink
+        ? publicSourceUrl(source.sourceLink.url)
+        : undefined;
+      if (sourceTarget)
+        block.append(this.sourceLink(sourceTarget, source.sourceLink!.label));
       let promotedIndex = -1;
       if (source.passage) {
         const focused = this.evidencePassage(source);
@@ -1596,10 +1687,41 @@ export class ReviewPanelClient {
             'rai-muted',
           ),
         );
-      const qualifications = source.limitations.filter(
-        (_, index) => index !== promotedIndex,
-      );
-      if (qualifications.length) block.append(this.limitations(qualifications));
+      const notes = sourceNotes(source.limitations, promotedIndex);
+      if (notes.assessments.length) {
+        const assessment = this.make(
+          'section',
+          undefined,
+          'rai-model-assessment',
+        );
+        assessment.append(this.make('h4', 'ChatGPT’s assessment'));
+        for (const note of notes.assessments)
+          assessment.append(
+            this.make('p', note.verdict, 'rai-assessment-verdict'),
+            this.make('p', note.reason),
+          );
+        block.append(assessment);
+      }
+      if (notes.qualifications.length) {
+        const qualifications = this.make(
+          'section',
+          undefined,
+          'rai-source-qualifications',
+        );
+        qualifications.append(
+          this.make('h4', 'Evidence limits'),
+          this.limitations(notes.qualifications),
+        );
+        block.append(qualifications);
+      }
+      if (notes.technical.length) {
+        const technical = this.disclosure(
+          'source-details-' + source.id,
+          'Source and extraction details',
+        );
+        technical.append(this.limitations(notes.technical));
+        block.append(technical);
+      }
       evidence.append(block);
     }
     grid.append(manuscript, evidence);
@@ -1609,7 +1731,7 @@ export class ReviewPanelClient {
       undefined,
       'rai-card rai-correction',
     );
-    correction.append(this.make('h3', 'Suggested correction'));
+    correction.append(this.make('h3', 'Proposed edit'));
     const proposal = finding.proposal;
     if (proposal) {
       correction.append(this.diff(proposal.before, proposal.after));

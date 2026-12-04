@@ -117,6 +117,40 @@ async function proposal(service: ChatReviewService, panel: ReviewPanel) {
   );
 }
 describe('shared native PDF and LaTeX review workflow', () => {
+  it('does not project a public PDF link from a saved view or model metadata without a publication receipt', async () => {
+    const f = await fixture('pdf');
+    const recorded = await finding(f.service, f.panel);
+    const proposed = await proposal(f.service, recorded);
+    expect(proposed.findings[0]!.evidence[0]!.sourceLink).toBeUndefined();
+    const state = await f.store.load(
+      reviewOwner.subject,
+      proposed.ref.handle,
+      signal(),
+    );
+    if (!state) throw Error('NO_FIXTURE_STATE');
+    state.findings[0]!.view.evidence[0]!.sourceLink = {
+      url: 'https://proceedings.mlr.press/v70/guo17a/guo17a.pdf#page=6',
+      label: 'Not bound to this evidence',
+    };
+    await f.store.save(
+      { ...state, version: state.version + 1 },
+      state.version,
+      signal(),
+    );
+    const read = await f.service.panel(
+      reviewOwner,
+      { handle: proposed.ref.handle },
+      signal(),
+    );
+    expect(read.findings[0]!.evidence[0]!.sourceLink).toBeUndefined();
+    expect(read.findings[0]!.evidence[0]!.passage).toEqual(
+      proposed.findings[0]!.evidence[0]!.passage,
+    );
+    expect(read.findings[0]!.proposal?.canAccept).toBe(
+      proposed.findings[0]!.proposal?.canAccept,
+    );
+    expect(read.counts).toEqual(proposed.counts);
+  });
   it('issues raw TeX spans and contiguous context, then records an exact eligible claim without masked text', async () => {
     const raw =
       'Previous result % previous-note\r\ncontinues here.\r\n\r\nEarlier result % source-note\r\nrequires attribution.\r\n\r\nNext result % next-note\r\nalso needs attribution.\r\n';

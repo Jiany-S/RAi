@@ -5,12 +5,14 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 
-export const reviewUiResourceUri = 'ui://rai/citation-review-v3.html';
+export const reviewUiResourceUri = 'ui://rai/citation-review-v4.html';
 /** Saved cards keep static compatible resources; new renders use the new cache key. */
+export const priorReviewUiResourceUri = 'ui://rai/citation-review-v3.html';
 export const previousReviewUiResourceUri = 'ui://rai/citation-review-v2.html';
 export const legacyReviewUiResourceUri = 'ui://rai/citation-review-v1.html';
 const publicUiResources = [
   reviewUiResourceUri,
+  priorReviewUiResourceUri,
   previousReviewUiResourceUri,
   legacyReviewUiResourceUri,
 ];
@@ -48,9 +50,11 @@ export function registerReviewUiResource(
     server.registerResource(
       uri === reviewUiResourceUri
         ? 'rai-citation-review'
-        : uri === previousReviewUiResourceUri
-          ? 'rai-citation-review-v2'
-          : 'rai-citation-review-v1',
+        : uri === priorReviewUiResourceUri
+          ? 'rai-citation-review-v3'
+          : uri === previousReviewUiResourceUri
+            ? 'rai-citation-review-v2'
+            : 'rai-citation-review-v1',
       uri,
       { title: 'RAi citation review', mimeType: reviewUiMimeType },
       async () => ({

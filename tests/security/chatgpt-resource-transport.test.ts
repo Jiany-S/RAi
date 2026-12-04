@@ -7,6 +7,7 @@ import { registerCitationProjectMcp } from '../../src/citation-projects/remote-m
 import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
 import {
   reviewUiResourceUri,
+  priorReviewUiResourceUri,
   legacyReviewUiResourceUri,
   previousReviewUiResourceUri,
 } from '../../src/chatgpt-review/ui-resource.js';
@@ -88,6 +89,7 @@ it('serves exact static resource discovery on JSON/octet without opening private
       expect(listed.body.result).toMatchObject({
         resources: [
           { uri: reviewUiResourceUri },
+          { uri: priorReviewUiResourceUri },
           { uri: previousReviewUiResourceUri },
           { uri: legacyReviewUiResourceUri },
         ],
@@ -134,8 +136,23 @@ it('serves exact static resource discovery on JSON/octet without opening private
         ],
       });
       expect(JSON.stringify(previous.body)).not.toContain('uiCapability');
+      const prior = await rpc(
+        body('resources/read', { uri: priorReviewUiResourceUri }),
+        mediaType,
+      );
+      expect(prior.status).toBe(200);
+      expect(prior.body.result).toMatchObject({
+        contents: [
+          {
+            uri: priorReviewUiResourceUri,
+            text: '<main id="root">RAi intake</main>',
+          },
+        ],
+      });
+      expect(JSON.stringify(prior.body)).not.toContain('uiCapability');
       for (const uri of [
         reviewUiResourceUri,
+        priorReviewUiResourceUri,
         previousReviewUiResourceUri,
         legacyReviewUiResourceUri,
       ]) {
