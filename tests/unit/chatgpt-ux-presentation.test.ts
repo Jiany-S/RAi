@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { reviewPanelSchema } from '../../src/chatgpt-review/contracts.js';
 import {
-  nativeDownloadLabels,
+  nativeDownloadLabel,
   reviewIntakeSummary,
   reviewOutputCopy,
 } from '../../src/citation-projects/review-output-copy.js';
@@ -22,8 +22,9 @@ it('explains manuscript PDF output, PDF text limits, and the native save locatio
   for (const copy of [Object.values(pdf).join(' '), reviewIntakeSummary]) {
     expect(copy).not.toMatch(/sync|also (appear|show)|updated PDF/i);
   }
-  expect(reviewIntakeSummary).toContain(pdf.preserved);
-  expect(reviewIntakeSummary).toContain(pdf.saved);
+  expect(reviewIntakeSummary).toBe(
+    "A manuscript PDF gives you an HTML report with page-anchored recommendations. Your original PDF stays unchanged. A LaTeX/BibTeX source ZIP gives you an HTML review report, plus a project ZIP with accepted edits and a ZIP of only the changed TeX/Bib files. Your review and decisions are saved in ChatGPT's RAi app.",
+  );
 });
 
 it.each([
@@ -64,7 +65,7 @@ it.each([
   },
 );
 
-it('describes supporting PDF evidence, preservation, and the current manuscript’s save location', () => {
+it('describes supporting PDF evidence, preservation, and where portal users can find it', () => {
   const paper = reviewOutputCopy.supportingPdf;
   expect(paper.label).toBe('Supporting-paper PDF');
   expect(paper.preserved).toContain(
@@ -74,21 +75,29 @@ it('describes supporting PDF evidence, preservation, and the current manuscript�
   expect(paper.deliverables).toContain(
     'inspected page text and any access and identity limits',
   );
-  expect(paper.saved).toContain(
-    'Supporting papers on the manuscript’s citation review page in the portal',
+  expect(paper.saved).toBe(
+    'The portal’s Supporting papers section lists each paper and shows any available page text.',
   );
   expect(paper.limits).toContain(
     'Changing a supporting paper invalidates older decisions.',
   );
 });
 
-it('matches the HTML and ZIP download labels to the native export contract', () => {
-  expect(Object.keys(nativeDownloadLabels).sort()).toEqual(
-    [...reviewPanelSchema.shape.exports.element.shape.kind.options].sort(),
-  );
-  expect(nativeDownloadLabels).toEqual({
-    'review-report': 'Download page-anchored review report (HTML)',
-    'corrected-project-zip': 'Download project with accepted edits (ZIP)',
-    'accepted-source-zip': 'Download changed TeX/Bib files (ZIP)',
-  });
-});
+it.each([
+  ['pdf', 'Download page-anchored review report (HTML)'],
+  ['latex', 'Download review report (HTML)'],
+] as const)(
+  'matches the %s HTML and ZIP download labels to the native export contract',
+  (format, reportLabel) => {
+    const kinds = reviewPanelSchema.shape.exports.element.shape.kind.options;
+    expect(
+      Object.fromEntries(
+        kinds.map((kind) => [kind, nativeDownloadLabel(kind, format)]),
+      ),
+    ).toEqual({
+      'review-report': reportLabel,
+      'corrected-project-zip': 'Download project with accepted edits (ZIP)',
+      'accepted-source-zip': 'Download changed TeX/Bib files (ZIP)',
+    });
+  },
+);

@@ -314,9 +314,11 @@ it('leads with one primary upload control and describes outputs before the alter
   expect(summary.textContent).toContain(
     'HTML report with page-anchored recommendations',
   );
-  expect(summary.textContent).toContain('project ZIP with accepted edits');
   expect(summary.textContent).toContain(
-    "Reopen your saved review and decisions in ChatGPT's RAi app.",
+    'an HTML review report, plus a project ZIP with accepted edits and a ZIP of only the changed TeX/Bib files.',
+  );
+  expect(summary.textContent).toContain(
+    "Your review and decisions are saved in ChatGPT's RAi app.",
   );
   const alternatives = elements.find(
     (item) => item.getAttribute('aria-label') === 'More ways to start',
@@ -327,6 +329,16 @@ it('leads with one primary upload control and describes outputs before the alter
   expect(alternatives.contains(h.button('Choose saved files'))).toBe(true);
   expect(alternatives.contains(h.input('url'))).toBe(true);
   expect(alternatives.textContent).toContain('Or use a GitHub repository');
+  expect(
+    elements
+      .filter((item) => item.tag === 'dt')
+      .map((item) => item.textContent),
+  ).toEqual([
+    'Manuscript PDF',
+    'Complete LaTeX/BibTeX source ZIP',
+    'Selected TeX/Bib/asset files',
+  ]);
+  expect(h.root.textContent).not.toMatch(/supporting[- ]paper/i);
 });
 
 it.each([
@@ -360,6 +372,7 @@ it.each([
     expect(h.root.textContent).not.toContain('Choose saved files');
     expect(h.root.textContent).not.toContain('Or use a GitHub repository');
     expect(h.root.textContent).toContain('Scanned pages yield no text.');
+    expect(h.root.textContent).not.toMatch(/supporting[- ]paper/i);
 
     const preparing = panel();
     preparing.state = 'preparing';
@@ -714,32 +727,40 @@ it('describes a connected GitHub handoff without claiming the manuscript was imp
   expect(h.root.textContent).not.toContain('Manuscript added.');
 });
 
-it('delegates real downloads to the host adapter without constructing replacement output in the browser', async () => {
-  const h = harness({
-    callAction: vi.fn(async () => ({
-      _meta: {
-        download: {
-          filename: 'review.html',
-          url: 'https://example.com/private-download',
+it.each([
+  ['pdf', 'Download page-anchored review report (HTML)'],
+  ['latex', 'Download review report (HTML)'],
+] as const)(
+  'delegates the %s HTML report download to the host adapter',
+  async (format, label) => {
+    const h = harness({
+      callAction: vi.fn(async () => ({
+        _meta: {
+          download: {
+            filename: 'review.html',
+            url: 'https://example.com/private-download',
+          },
         },
-      },
-    })),
-  });
-  h.emit(result(panel()));
-  h.button('Download page-anchored review report (HTML)').click();
-  await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
-  );
-  expect(h.bridge.callAction).toHaveBeenCalledWith({
-    action: 'export',
-    handle: 'private-review-handle',
-    kind: 'review-report',
-  });
-  expect(h.root.descendants().some((element) => element.tag === 'a')).toBe(
-    false,
-  );
-  expect(h.root.textContent).not.toContain('private-download');
-});
+      })),
+    });
+    const value = panel();
+    value.manuscript.format = format;
+    h.emit(result(value));
+    h.button(label).click();
+    await vi.waitFor(() =>
+      expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+    );
+    expect(h.bridge.callAction).toHaveBeenCalledWith({
+      action: 'export',
+      handle: 'private-review-handle',
+      kind: 'review-report',
+    });
+    expect(h.root.descendants().some((element) => element.tag === 'a')).toBe(
+      false,
+    );
+    expect(h.root.textContent).not.toContain('private-download');
+  },
+);
 
 it.each([
   ['corrected-project-zip', 'Download project with accepted edits (ZIP)'],

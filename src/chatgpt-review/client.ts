@@ -1,5 +1,5 @@
 import {
-  nativeDownloadLabels,
+  nativeDownloadLabel,
   reviewIntakeSummary,
   reviewOutputCopy,
   type ReviewOutputDescription,
@@ -104,6 +104,11 @@ export interface ReviewBridge {
 
 type Filter = 'all' | ReviewDecision;
 type Busy = 'refresh' | 'decision' | 'export' | 'intake' | 'continue' | null;
+const manuscriptInputs = [
+  reviewOutputCopy.manuscriptPdf,
+  reviewOutputCopy.sourceZip,
+  reviewOutputCopy.selectedSources,
+] as const;
 const decisionLabels: Record<ReviewDecision, string> = {
   pending: 'Not reviewed',
   accepted: 'Accepted',
@@ -1134,7 +1139,7 @@ export class ReviewPanelClient {
     if (this.intakeReceiptState) {
       if (this.preparation?.messages.length)
         empty.append(this.limitations(this.preparation.messages));
-      empty.append(this.outputDetails(Object.values(reviewOutputCopy)));
+      empty.append(this.outputDetails(manuscriptInputs));
       return empty;
     }
 
@@ -1185,10 +1190,7 @@ export class ReviewPanelClient {
       const summary = this.make('p', reviewIntakeSummary, 'rai-intake-summary');
       summary.id = 'rai-intake-summary';
       this.fileInput?.setAttribute('aria-describedby', summary.id);
-      controls.append(
-        summary,
-        this.outputDetails(Object.values(reviewOutputCopy)),
-      );
+      controls.append(summary, this.outputDetails(manuscriptInputs));
     } else {
       this.fileInput?.removeAttribute('aria-describedby');
     }
@@ -1980,7 +1982,7 @@ export class ReviewPanelClient {
     const actions = this.make('div', undefined, 'rai-export-actions');
     for (const item of panel.exports) {
       const download = this.button(
-        nativeDownloadLabels[item.kind],
+        nativeDownloadLabel(item.kind, panel.manuscript.format),
         `export-${item.kind}`,
         () => this.download(item.kind),
       );

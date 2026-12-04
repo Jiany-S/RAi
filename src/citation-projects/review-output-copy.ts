@@ -1,4 +1,7 @@
-import type { ReviewExportKind } from '../chatgpt-review/contracts.js';
+import type {
+  ReviewExportKind,
+  ReviewPanel,
+} from '../chatgpt-review/contracts.js';
 
 const nativeReviewLocation =
   "Reopen your saved review and decisions in ChatGPT's RAi app.";
@@ -45,7 +48,7 @@ export const reviewOutputCopy = {
     deliverables:
       'The evidence includes inspected page text and any access and identity limits.',
     saved:
-      'Find the evidence under Supporting papers on the manuscript’s citation review page in the portal.',
+      'The portal’s Supporting papers section lists each paper and shows any available page text.',
     limits:
       'Changing a supporting paper invalidates older decisions. Only available PDF text can be inspected, and paper identity is supplied by you.',
   },
@@ -55,14 +58,23 @@ export type ReviewOutputDescription =
   (typeof reviewOutputCopy)[keyof typeof reviewOutputCopy];
 
 export const reviewIntakeSummary =
-  'A manuscript PDF gives you an HTML report with page-anchored recommendations. Your original PDF stays unchanged. A LaTeX/BibTeX source ZIP also offers a project ZIP with accepted edits and a ZIP of changed TeX/Bib files. ' +
-  nativeReviewLocation;
+  "A manuscript PDF gives you an HTML report with page-anchored recommendations. Your original PDF stays unchanged. A LaTeX/BibTeX source ZIP gives you an HTML review report, plus a project ZIP with accepted edits and a ZIP of only the changed TeX/Bib files. Your review and decisions are saved in ChatGPT's RAi app.";
 
-export const nativeDownloadLabels = {
-  'review-report': 'Download page-anchored review report (HTML)',
+const nativeSourceDownloadLabels = {
   'corrected-project-zip': 'Download project with accepted edits (ZIP)',
   'accepted-source-zip': 'Download changed TeX/Bib files (ZIP)',
-} as const satisfies Record<ReviewExportKind, string>;
+} as const satisfies Record<Exclude<ReviewExportKind, 'review-report'>, string>;
+
+export function nativeDownloadLabel(
+  kind: ReviewExportKind,
+  format: ReviewPanel['manuscript']['format'],
+): string {
+  if (kind === 'review-report')
+    return format === 'pdf'
+      ? 'Download page-anchored review report (HTML)'
+      : 'Download review report (HTML)';
+  return nativeSourceDownloadLabels[kind];
+}
 
 export const legacyReviewPath =
   "This portal's review page is the legacy LaTeX/BibTeX source-review path.";
