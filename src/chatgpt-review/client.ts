@@ -2244,25 +2244,36 @@ export class ReviewPanelClient {
     correction.append(editHeading);
     if (proposal && correctionAvailable) {
       const wordingChanged = proposal.before !== proposal.after;
+      const inline = wordingChanged
+        ? this.inlineDiff(proposal.before, proposal.after)
+        : undefined;
       if (wordingChanged)
-        correction.append(this.diff(proposal.before, proposal.after));
-      const sourceEdits = proposal.edits?.filter(
+        correction.append(inline ?? this.diff(proposal.before, proposal.after));
+      const sourceEdits = (proposal.edits ?? []).filter(
         (edit) => edit.before !== edit.after,
       );
-      if (sourceEdits?.length) {
-        // When only a source file changes, show that actual change directly.
-        // Repeating unchanged manuscript prose would imply a correction there.
+      if (inline || sourceEdits.length) {
         const edits = wordingChanged
           ? this.disclosure('edits-' + finding.id, 'View exact source changes')
           : this.make('div');
+        if (
+          inline &&
+          !sourceEdits.some(
+            (edit) =>
+              edit.before === proposal.before && edit.after === proposal.after,
+          )
+        ) {
+          edits.append(
+            this.make('p', 'Manuscript wording', 'rai-locator'),
+            this.diff(proposal.before, proposal.after),
+          );
+        }
         for (const edit of sourceEdits) {
           edits.append(
             this.make('p', edit.file, 'rai-locator'),
             this.diff(edit.before, edit.after),
           );
         }
-        // A source-only change is the edit itself, so it stays in the edit card;
-        // alongside changed wording it is detail and moves to the disclosures.
         if (wordingChanged) details.push(edits);
         else correction.append(edits);
       }
@@ -2307,19 +2318,7 @@ export class ReviewPanelClient {
     const key = `evidence-${findingId}-${source.id}`;
     const block = this.make('div', undefined, 'rai-source');
     const details: HTMLElement[] = [];
-    const title = this.make('p', undefined, 'rai-source-title');
-    const sourceTarget =
-      source.sourceLink && publicSourceUrl(source.sourceLink.url);
-    if (sourceTarget && source.sourceLink) {
-      title.append(
-        this.sourceLink(
-          sourceTarget,
-          `${source.title} · ${source.sourceLink.label}`,
-          key + '-target',
-        ),
-      );
-    } else title.textContent = source.title;
-    block.append(title);
+    block.append(this.make('p', source.title, 'rai-source-title'));
     const identity =
       source.identityOrigin === 'supplied'
         ? 'Identity supplied with the paper'
@@ -2332,12 +2331,6 @@ export class ReviewPanelClient {
       metadata: 'Metadata only',
       unavailable: 'Source text unavailable',
     }[source.access];
-    const provenance = this.make('div', undefined, 'rai-source-provenance');
-    provenance.append(
-      this.make('p', identity, 'rai-muted'),
-      this.make('p', access, 'rai-access-label'),
-    );
-    block.append(provenance);
     let promotedIndex = -1;
     if (source.passage) {
       const focused = this.evidencePassage(source, key, details);
@@ -2377,14 +2370,26 @@ export class ReviewPanelClient {
       );
       (supported ? details : warnings).push(view);
     }
-    if (notes.technical.length) {
-      const technical = this.disclosure(
-        'source-details-' + key,
-        'Source and extraction details',
+    const technical = this.disclosure(
+      'source-details-' + key,
+      'Source and extraction details',
+    );
+    technical.append(this.make('p', identity, 'rai-muted'));
+    if (source.access === 'fulltext-window')
+      technical.append(this.make('p', access, 'rai-muted'));
+    const sourceTarget =
+      source.sourceLink && publicSourceUrl(source.sourceLink.url);
+    if (sourceTarget && source.sourceLink)
+      technical.append(
+        this.sourceLink(
+          sourceTarget,
+          `${source.title} · ${source.sourceLink.label}`,
+          key + '-target',
+        ),
       );
+    if (notes.technical.length)
       technical.append(this.limitations(notes.technical));
-      details.push(technical);
-    }
+    details.push(technical);
     const limits = warnings.length
       ? this.make('section', undefined, 'rai-source-qualifications')
       : undefined;
@@ -2568,6 +2573,53 @@ export class ReviewPanelClient {
         ),
       );
     return decisions;
+  }
+
+  private inlineDiff(before: string, after: string): HTMLElement | undefined {
+    if (
+      before.length > 240 ||
+      after.length > 240 ||
+      /[\r\n]/u.test(before + after)
+    )
+      return undefined;
+
+    // Match whole graphemes so accent marks and joined emoji stay with their text.
+    const segmenter = new Intl.Segmenter();
+    const segments = (text: string) =>
+      Array.from(segmenter.segment(text), ({ segment }) => segment);
+    const original = segments(before);
+    const suggestion = segments(after);
+    const shortest = Math.min(original.length, suggestion.length);
+    let start = 0;
+    while (start < shortest && original[start] === suggestion[start]) start++;
+    let end = 0;
+    while (
+      end < shortest - start &&
+      original[original.length - 1 - end] ===
+        suggestion[suggestion.length - 1 - end]
+    )
+      end++;
+
+    const removed = original.slice(start, original.length - end).join('');
+    const added = suggestion.slice(start, suggestion.length - end).join('');
+    if (removed.length + added.length > 120) return undefined;
+
+    const comparison = this.make('p', undefined, 'rai-inline-diff');
+    comparison.append(this.make('span', original.slice(0, start).join('')));
+    if (removed) {
+      const deletion = this.make('del', removed);
+      deletion.setAttribute('aria-label', 'Removed: ' + removed);
+      comparison.append(deletion);
+    }
+    if (added) {
+      const insertion = this.make('ins', added);
+      insertion.setAttribute('aria-label', 'Added: ' + added);
+      comparison.append(insertion);
+    }
+    comparison.append(
+      this.make('span', original.slice(original.length - end).join('')),
+    );
+    return comparison;
   }
 
   private diff(before: string, after: string): HTMLElement {

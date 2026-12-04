@@ -1101,18 +1101,62 @@ it('keeps real nonempty LaTeX source edits and their exact before/after text vis
   ];
   h.emit(result(value));
   expect(h.root.textContent).toContain('Proposed edit');
-  const compared = h.root
+  const edits = h.root
+    .descendants()
+    .find(
+      (item) => item.children[0]?.textContent === 'View exact source changes',
+    )!;
+  expect(edits.open).toBe(false);
+  expect(edits.textContent).toContain('sections/results.tex');
+  const compared = edits
     .descendants()
     .filter((item) => item.className === 'rai-diff-text')
     .map((item) => item.textContent);
-  expect(compared).toEqual([
-    proposal.before,
-    proposal.after,
-    proposal.before,
-    proposal.after,
-  ]);
+  expect(compared).toEqual([proposal.before, proposal.after]);
   expect(h.button('Accept').disabled).toBe(false);
 });
+
+it.each([
+  ['Original  <claim>\t', 'Suggested & response  ', true],
+  ['The draft says cafe\u0301  today.', 'The draft says café  today.', false],
+])(
+  'reconstructs the exact originals from an inline diff %j → %j',
+  (before, after, fullReplacement) => {
+    const h = harness(),
+      value = panel();
+    const proposal = value.findings[0]!.proposal!;
+    proposal.before = before;
+    proposal.after = after;
+    h.emit(result(value));
+    const comparison = h.root
+      .descendants()
+      .find((node) => node.className === 'rai-inline-diff')!;
+    const del = comparison.children.find((node) => node.tag === 'del')!;
+    const ins = comparison.children.find((node) => node.tag === 'ins')!;
+    const reconstruct = (omitted: string) =>
+      comparison.children
+        .filter((node) => node.tag !== omitted)
+        .map((node) => node.textContent)
+        .join('');
+    expect(reconstruct('ins')).toBe(proposal.before);
+    expect(reconstruct('del')).toBe(proposal.after);
+    expect(del.textContent).toBe(fullReplacement ? before : 'e\u0301');
+    expect(ins.textContent).toBe(fullReplacement ? after : 'é');
+    expect(del.getAttribute('aria-label')).toBe('Removed: ' + del.textContent);
+    expect(ins.getAttribute('aria-label')).toBe('Added: ' + ins.textContent);
+    const exact = h.root
+      .descendants()
+      .find(
+        (node) => node.children[0]?.textContent === 'View exact source changes',
+      )!;
+    expect(
+      exact
+        .descendants()
+        .filter((node) => node.className === 'rai-diff-text')
+        .map((node) => node.textContent),
+    ).toEqual([before, after]);
+  },
+);
 
 it('shows the actual source-only edit directly when the manuscript wording is unchanged', () => {
   const h = harness(),
@@ -1807,16 +1851,9 @@ it('puts the claim, selected evidence and proposed edit before decisions in the 
         node.tag === 'h3' &&
         ['Proposed edit', 'Text recommendation'].includes(node.textContent),
     ),
-    readingPath.findIndex(
-      (node) =>
-        node.className === 'rai-diff-text' &&
-        node.textContent === finding.proposal!.before,
-    ),
-    readingPath.findIndex(
-      (node) =>
-        node.className === 'rai-diff-text' &&
-        node.textContent === finding.proposal!.after,
-    ),
+    readingPath.findIndex((node) => node.className === 'rai-inline-diff'),
+    readingPath.findIndex((node) => node.tag === 'del'),
+    readingPath.findIndex((node) => node.tag === 'ins'),
     readingPath.findIndex((node) => node.className === 'rai-decision-bar'),
     readingPath.findIndex((node) => node === h.button('Accept')),
     readingPath.findIndex((node) => node.tag === 'details'),
@@ -1884,8 +1921,16 @@ it('opens only the recorded public source/page target through the host and retai
   const url = 'https://proceedings.mlr.press/v70/guo17a/guo17a.pdf#page=6';
   source.sourceLink = { url, label: 'Open source PDF · page 6' };
   h.emit(result(value));
-  const link = h.root.descendants().find((item) => item.tag === 'a')!;
+  const details = h.root
+    .descendants()
+    .find(
+      (item) =>
+        item.children[0]?.textContent === 'Source and extraction details',
+    )!;
+  expect(details.open).toBe(false);
+  const link = details.descendants().find((item) => item.tag === 'a')!;
   expect(link.href).toBe(url);
+  details.open = true;
   expect(link.textContent).toContain(source.title);
   expect(link.getAttribute('aria-label')).toContain(source.title);
   expect(link.getAttribute('aria-label')).toContain('opens in a new tab');
