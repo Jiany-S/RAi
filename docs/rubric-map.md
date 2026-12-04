@@ -1,5 +1,11 @@
 # Rubric map
 
+The deterministic HTML report has controlled content-preservation, repeated-render, hostile-text,
+source-link, scope, source-only edit and 200-finding controls, plus actual service/MCP download
+authority regressions. Browser inspection checks the generated artifact at narrow and wide
+widths. This verifies engineering presentation and export boundaries, not semantic review quality
+or the uncoached professor handoff gate.
+
 Native review grouping/navigation checks exercise the actual DOM controller: real versus
 blocked/no-op proposals, notes without edits, save confirmation and recovery, manual navigation
 races, view boundaries, final-item behavior, Undo and keyboard focus. These are synthetic

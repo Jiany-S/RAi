@@ -21,6 +21,7 @@ import {
   unchangedCorrectionReason,
 } from './correction.js';
 import type { ReviewPanel, ReviewExport } from './contracts.js';
+import { renderReviewReport } from './report.js';
 import {
   exactSourceQuery,
   exactSourceMatches,
@@ -71,14 +72,6 @@ export interface ChatReviewDependencies {
   ) => Promise<ReviewPanel['manuscript']['origin']>;
   now?: () => Date;
 }
-const escape = (s: string) =>
-  s.replace(
-    /[&<>"']/gu,
-    (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        c
-      ]!,
-  );
 const uniqueQuote = (text: string, quote: string) => {
   const at = text.indexOf(quote);
   return at >= 0 && text.indexOf(quote, at + 1) === -1;
@@ -909,87 +902,10 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         s = await load(actor, { handle: input.handle }, signal);
       let result: ReviewExport;
       if (input.kind === 'review-report') {
-        const sections = s.findings
-          .map((f, index) => {
-            const locator = f.view.manuscript.locator;
-            const pageAnchor =
-              locator.kind === 'pdf'
-                ? 'page-' + locator.physicalPage + '-finding-' + (index + 1)
-                : undefined;
-            return (
-              (pageAnchor ? '<article id="' + pageAnchor + '">' : '<article>') +
-              '<h2>' +
-              escape(f.view.kind) +
-              ' — ' +
-              escape(f.view.decision) +
-              '</h2><p>' +
-              (locator.kind === 'pdf'
-                ? '<a href="#' +
-                  pageAnchor +
-                  '">PDF page ' +
-                  locator.physicalPage +
-                  '</a>'
-                : escape(JSON.stringify(locator))) +
-              '</p>' +
-              (locator.kind === 'pdf'
-                ? '<details><summary>Manuscript locator</summary><pre>' +
-                  escape(JSON.stringify(locator)) +
-                  '</pre></details>'
-                : '') +
-              '<blockquote>' +
-              escape(f.view.manuscript.text) +
-              '</blockquote><p>' +
-              escape(f.view.reason) +
-              '</p>' +
-              f.view.evidence
-                .map(
-                  (e) =>
-                    '<h3>' +
-                    escape(e.title) +
-                    '</h3><p>' +
-                    escape(JSON.stringify(e.passage?.locator ?? {})) +
-                    '</p><blockquote>' +
-                    escape(e.passage?.text ?? 'No text available') +
-                    '</blockquote><p>' +
-                    e.limitations.map(escape).join('<br>') +
-                    '</p>',
-                )
-                .join('') +
-              (f.view.proposal
-                ? '<h3>' +
-                  (f.view.decision === 'accepted'
-                    ? 'Accepted recommendation'
-                    : 'Proposed recommendation') +
-                  '</h3><pre>' +
-                  escape(f.view.proposal.after) +
-                  '</pre>'
-                : '') +
-              '</article>'
-            );
-          })
-          .join('');
-        const html =
-          '<!doctype html><html lang="en"><meta charset="utf-8"><title>RAi citation review</title><style>body{max-width:900px;margin:3rem auto;padding:0 1rem;font:16px/1.5 system-ui}article{break-inside:avoid;border-top:1px solid #bbb;padding:1rem 0}blockquote,pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f7;padding:1rem}h1,h2,h3{line-height:1.2}@media print{body{margin:0}}</style><h1>' +
-          escape(s.document.name) +
-          ' — citation review</h1><p>Saved ' +
-          escape(s.savedAt) +
-          '. Assessed ' +
-          s.assessed.length +
-          ' of ' +
-          s.document.totalUnits +
-          ' text units.</p><p>' +
-          (s.document.format === 'pdf'
-            ? 'PDF text recommendations; the original PDF has not been rewritten.'
-            : 'Accepted changes are available separately as project source copies.') +
-          '</p>' +
-          sections +
-          '<h2>Limitations</h2><p>' +
-          panelValue(s).limitations.map(escape).join('<br>') +
-          '</p></html>';
         result = {
           filename: 'rai-review.html',
           mimeType: 'text/html; charset=utf-8',
-          bytes: Buffer.from(html, 'utf8'),
+          bytes: Buffer.from(renderReviewReport(panelValue(s)), 'utf8'),
         };
       } else {
         if (

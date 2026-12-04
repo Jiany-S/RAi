@@ -72,6 +72,13 @@ scopes fail closed; `newif` declarations do not themselves open a conditional sc
 
 ## Embedded ChatGPT review
 
+Downloaded HTML uses a pure fixed template with escaped manuscript/source text and a restrictive
+document CSP. It loads no scripts, fonts, images or external assets; explicit source links use
+the existing public-source allowlist and suppress referrers. The renderer emits no owner IDs,
+capabilities or private receipts. Human-readable labels do not infer new evidence or decisions;
+exact text and qualification/locator details remain available. Export and ticket redemption keep
+their existing owner/current-source/version fences.
+
 Finding groups and automatic navigation are presentation only. A ready correction requires
 the existing validated acceptance flag and a real edit for the manuscript format; assistant
 prose and coverage cannot confer acceptance. Dismiss/follow-up reuse authenticated,

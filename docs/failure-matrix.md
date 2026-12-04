@@ -66,6 +66,11 @@ replace the complete `pnpm verify` gate or establish native/human acceptance.
 
 ## ChatGPT-native review prototype
 
+| Failure                                                                               | Required behavior                                                                                                                                            | Check                                                               |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Report content contains markup, unsafe source URLs, long passages or all 200 findings | Escape all supplied text, admit only existing public-source link targets, retain complete text and every decision; render a self-contained readable document | `chatgpt-review-report.test.ts` and report browser checks           |
+| Report is generated repeatedly, or downloaded after ownership/source changes          | Same saved panel gives identical HTML without mutation or inference; retain current-authority checks before/after export and at download                     | `chatgpt-review-report.test.ts`, `chatgpt-review-authority.test.ts` |
+
 | Failure                                                                       | Required behavior                                                                                                                                              | Check                           |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | A concern has no usable edit, a no-op edit, or a blocked proposal             | Keep it in Needs review with Dismiss/follow-up; only a validated real edit enters Ready corrections; coverage and concerns do not imply verified errors        | `chatgpt-review-client.test.ts` |

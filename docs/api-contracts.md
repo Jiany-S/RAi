@@ -83,6 +83,12 @@ Needs review. Dismiss and Needs follow-up retain the existing authenticated `rej
 saved state, including a successful recovery read; it sends no additional decision. Inspection
 coverage, concern counts, pending corrections and researcher decisions remain separate.
 
+The HTML report is a self-contained, deterministic presentation of that saved panel, with
+readable coverage/decision summaries, locations, evidence limits and exact before/after edits.
+Its filename and MIME type remain `rai-review.html` and `text/html; charset=utf-8`.
+All finding states and exact text remain in the artifact. Formatting does not perform a model
+call, write state or relax export ownership/current-source checks.
+
 New component renders use `ui://rai/citation-review-v4.html`; exact v3, v2 and v1 resource aliases
 remain static and document-free for saved cards. Direct artifact delivery prefers ChatGPT's
 `openExternal({href,redirectUrl:false})` extension even when standard MCP links are advertised.

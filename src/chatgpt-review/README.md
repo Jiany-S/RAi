@@ -1,5 +1,16 @@
 # Shared ChatGPT review backend
 
+`rai-review.html` is rendered by the pure `renderReviewReport` template. The same saved
+panel produces identical HTML, without inference, I/O, scripts, remote fonts or other assets.
+Its summary separates coverage, concerns, ready corrections and follow-up decisions. A local
+index, readable locations, evidence scope/identity labels and explicit original/recommendation
+blocks replace raw metadata in the main reading path. Exact locator/qualification details stay
+available separately. Long passages remain complete, scroll on screen and expand for print.
+All finding states and actual source-only edits are retained; no-op and blocked proposals are
+not described as ready corrections. Every manuscript/source string is escaped, and source
+links use the existing public-source URL fence. The service still checks current authority
+before preparing the report and again before returning its bytes.
+
 The panel separates **Ready corrections** (a proposal with `canAccept` and a real,
 format-appropriate edit) from **Needs review** (all other concerns). It does not infer
 verification or editability from the assistant's explanation or issue kind. The summary
