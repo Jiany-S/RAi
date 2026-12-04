@@ -3,6 +3,13 @@
   "issue": 200,
   "pr": 202,
   "testedExecutableCommit": "ffc656fcc23f4adac1e9b73508fe9154e280bf02",
+  "integratedExecutableCommit": "2d46910537a8f5a1a682d816efcbc1167ba8dcaf",
+  "integratedRegressionCommit": "126c22b2d6c5b64fd1149c00df24340515b86235",
+  "integratedFocusedChecks": {
+    "typecheck": "passed",
+    "applicationTests": 39,
+    "dockerIntegrationTests": 3
+  },
   "planCommit": "248d1e8af9fd2ad6237be196c6adf83367719d62",
   "environment": {
     "os": "Windows",
