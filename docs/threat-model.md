@@ -8,6 +8,10 @@ traversal, duplicate candidates and case/Unicode/file-directory collisions canno
 Original upload names and unchanged hashes stay in the explicit binding receipt. No source command,
 manuscript file, DOI or identity is fabricated; no filesystem/network/TeX execution is added.
 Only selected plain-source intake invokes this rule; original ZIP/PDF and GitHub paths are unchanged.
+Qualified upload directories are immutable; suffix normalization is permitted only in place.
+The native authority view withholds conditional/math declarations and conditional-only include
+reachability without evaluating conditions or changing legacy parser semantics. Nested/unbalanced
+scopes fail closed; `newif` declarations do not themselves open a conditional scope.
 
 ## Embedded ChatGPT review
 

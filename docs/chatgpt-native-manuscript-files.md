@@ -44,11 +44,22 @@ selected basename, and no competing target or case/Unicode/file-directory alias.
 One final numeric duplicate form (`references(1).bib` or `references (12).bib`)
 may match after removing only that suffix. Matching is case-sensitive. The pattern
 does not prove that ChatGPT renamed the file or authenticate its identity.
+An upload with an explicit directory stays in that directory: `assets/references.bib`
+cannot move to `refs/references.bib`. A numeric duplicate suffix can normalize within
+the same supplied directory; only an unqualified basename can gain a literal directory.
 The document root and already canonical files never move to another target.
 Every selected TeX fragment, including unlinked ones, is inspected with the existing
 masked parser so traversal order cannot consume a competing candidate. Comments,
 definitions, verbatim, dynamic arguments, traversal and unsupported paths grant no
 binding authority. An uninspectable selected TeX file disables recovery.
+
+The native authority view also withholds every literal `if`/`else` branch, including
+nested/custom `if` controls, and declarations in math. Conditions are not evaluated.
+Unbalanced conditional/math regions withhold their remaining tail; `\newif\ifdraft`
+alone does not open a scope. A child included solely through a guarded edge cannot
+authorize or compete for a recovery binding. Comments, definitions and verbatim
+retain the base parser's masks. Only native layout authority changes; legacy parsing
+and all archived source bytes remain unchanged.
 
 `sourceBindings[{uploadedFilename,manuscriptPath,reason,sha256,byteLength}]` exposes
 the original name, linked path, unchanged raw hash and `literal-basename` or
