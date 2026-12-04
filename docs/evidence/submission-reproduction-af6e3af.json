@@ -1,0 +1,205 @@
+{
+  "schema": "rai-submission-reproduction@1",
+  "checkedOn": "2026-12-04",
+  "sourceCommit": "af6e3afe25d24ac3ae1fbb625a27e8dddec4aa30",
+  "mainCi": "https://github.com/Jiany-S/RAi/actions/runs/47421430616",
+  "actor": "team member's workstation; scripted commands and an automated browser walkthrough; no researcher involved",
+  "environment": {
+    "os": "Windows 11 Pro",
+    "node": "24.22.2",
+    "pnpm": "10.32.1",
+    "docker": "29.2.0",
+    "checkout": "fresh git worktree at the source commit, LF working tree",
+    "texInstalled": false
+  },
+  "install": {
+    "command": "pnpm install --frozen-lockfile",
+    "exitCode": 0,
+    "wallSeconds": 41
+  },
+  "firstObservedDefect": {
+    "kind": "documentation",
+    "command": "pnpm demo:review",
+    "observed": "empty workspace: 'No drafts yet'",
+    "cause": "README omitted --fixture; the plugin guide documents it",
+    "productChange": "none; package script and default behavior unchanged"
+  },
+  "fixtureWalkthrough": {
+    "command": "pnpm demo:review --fixture",
+    "evidenceLevel": "software demonstration; public abstract; scripted assessments; no model or network",
+    "initial": { "assessed": 3, "total": 3, "findingsToReview": 2 },
+    "actions": [
+      "open finding 1: source 'Attention Is All You Need', abstract only, identity verified, support Supported",
+      "accept finding 1",
+      "reject finding 2"
+    ],
+    "final": { "accepted": 1, "rejected": 1, "unresolved": 1 },
+    "editedSourcesZip": {
+      "files": ["main.tex"],
+      "byteLength": 702,
+      "sha256": "b8d09deb7ddeac1fd3dc653bd26ce8c9bc66df479e32b63645d1778e64a78712",
+      "onlyChange": "' \\cite{vaswani2017attention}' inserted before the period of the accepted sentence",
+      "bibliographyKeyPresent": "refs.bib in the fixture already holds vaswani2017attention; refs.bib unchanged and omitted from the ZIP",
+      "compiled": false,
+      "compileNote": "no TeX installation on the check machine; the fixture has no \\bibliographystyle, so it is not a compile test"
+    },
+    "report": {
+      "schemaVersion": "rai-citation-review-export@1",
+      "status": "human-reviewed-proposal",
+      "resolution": { "accepted": 1, "rejected": 1, "unresolved": 1 },
+      "hashNote": "report contains per-run session IDs, so its hash is not stable"
+    }
+  },
+  "integration": {
+    "command": "pnpm exec vitest run --project integration tests/integration/owned-review-journey.test.ts",
+    "attempts": 1,
+    "exitCode": 0,
+    "testFiles": "1 passed",
+    "tests": "1 passed",
+    "wallSeconds": 41,
+    "testcontainersHostOverrideNeeded": false,
+    "failureCasesAsserted": [
+      "source download racing a draft replacement: 409 OWNED_REVIEW_STALE",
+      "old decision after the replacement: 404 OWNED_REVIEW_NOT_FOUND",
+      "old source download after the replacement: 404",
+      "another owner's download: 404",
+      "download during sign-out: 401"
+    ]
+  },
+  "offlinePair": {
+    "command": "pnpm eval:review:offline-pair",
+    "exitCode": 0,
+    "wallSeconds": 11,
+    "evidence": "synthetic-fixture-transport-no-inference",
+    "syntheticCalls": { "generic": 6, "rai": 6 },
+    "networkCalls": 0,
+    "credentialLookups": 0,
+    "paragraphCoverage": { "generic": "2/2", "rai": "2/2" },
+    "pairedCompatibility": { "compatibleFamilies": 1, "excludedFamilies": 0 }
+  },
+  "capacity": {
+    "command": "pnpm eval:review:capacity",
+    "exitCode": 0,
+    "wallSeconds": 7,
+    "evidenceLevel": "offline-scripted-no-inference",
+    "views": "citation-review-views@2",
+    "runs": [
+      {
+        "profile": "default",
+        "paper": "conference",
+        "mode": "generic",
+        "reason": "context-limit",
+        "coverage": "2/49",
+        "steps": 5,
+        "maxRequestBytes": 12905,
+        "totalWireBytes": 59869
+      },
+      {
+        "profile": "default",
+        "paper": "conference",
+        "mode": "rai",
+        "reason": "context-limit",
+        "coverage": "2/49",
+        "steps": 5,
+        "maxRequestBytes": 23550,
+        "totalWireBytes": 113094
+      },
+      {
+        "profile": "default",
+        "paper": "journal",
+        "mode": "generic",
+        "reason": "context-limit",
+        "coverage": "3/111",
+        "steps": 5,
+        "maxRequestBytes": 13064,
+        "totalWireBytes": 57419
+      },
+      {
+        "profile": "default",
+        "paper": "journal",
+        "mode": "rai",
+        "reason": "context-limit",
+        "coverage": "3/111",
+        "steps": 5,
+        "maxRequestBytes": 23709,
+        "totalWireBytes": 110644
+      },
+      {
+        "profile": "whole-paper-40k",
+        "paper": "conference",
+        "mode": "generic",
+        "reason": "finished",
+        "coverage": "49/49",
+        "steps": 48,
+        "maxRequestBytes": 28433,
+        "totalWireBytes": 1126339
+      },
+      {
+        "profile": "whole-paper-40k",
+        "paper": "conference",
+        "mode": "rai",
+        "reason": "finished",
+        "coverage": "49/49",
+        "steps": 48,
+        "maxRequestBytes": 39078,
+        "totalWireBytes": 1637299
+      },
+      {
+        "profile": "whole-paper-40k",
+        "paper": "journal",
+        "mode": "generic",
+        "reason": "finished",
+        "coverage": "111/111",
+        "steps": 83,
+        "maxRequestBytes": 28426,
+        "totalWireBytes": 1963902
+      },
+      {
+        "profile": "whole-paper-40k",
+        "paper": "journal",
+        "mode": "rai",
+        "reason": "finished",
+        "coverage": "111/111",
+        "steps": 83,
+        "maxRequestBytes": 39071,
+        "totalWireBytes": 2847437
+      }
+    ],
+    "paidCalls": 0,
+    "usd": 0
+  },
+  "publication": {
+    "prepare": {
+      "command": "pnpm publication:prepare",
+      "exitCode": 0,
+      "files": 8,
+      "packageSha256": "d5bac08af33413ebef760c883d36bdaf49ce91290ad6d170a4bb3a7a890306be",
+      "readiness": "prepared-awaiting-external-evidence"
+    },
+    "submissionGate": {
+      "command": "pnpm publication:prepare --for-submission",
+      "evidenceReceipt": "none available for this release",
+      "exitCode": 2,
+      "packageSha256": "d5bac08af33413ebef760c883d36bdaf49ce91290ad6d170a4bb3a7a890306be",
+      "blockedGates": [
+        "freshPlusReview",
+        "nativeReviewCases",
+        "mobileWorkflow",
+        "reviewerLogin",
+        "demoRecording",
+        "publisherVerification",
+        "domainVerification",
+        "publicPolicyUrls",
+        "retentionAndPolicyApproval",
+        "finalCodeReview",
+        "matchingCandidateAndDeploymentEvidence"
+      ]
+    },
+    "generatedPackageCommitted": false
+  },
+  "blocked": {
+    "liveReleaseAcceptance": "staging /health and /ready return 200 but expose no commit; no handoff with deployment ID, image digest and package hash for this commit; owner #150",
+    "freshComparisonAndPilot": "no consent, authorized section or evaluator reference judgments; pilot record run-not-performed; #112 and #145",
+    "billedCostPerSuccessfulTask": "no billed API run authorized or performed"
+  }
+}
