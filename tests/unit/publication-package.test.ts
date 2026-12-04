@@ -474,9 +474,19 @@ it.each([
   '--issuer=https://other.example',
   '--client-id=other-client',
 ])('invalidates a saved receipt when the actual package changes: %s', (arg) => {
-  const { readiness, result } = packageWith(matchedEvidence, [arg]);
+  const originChanged = arg.startsWith('--origin=');
+  const args = originChanged
+    ? [
+        arg,
+        '--issuer=' + matchedEvidence.candidate.issuer,
+        '--client-id=' + matchedEvidence.candidate.clientId,
+      ]
+    : [arg];
+  const { readiness, result } = packageWith(matchedEvidence, args);
   expect(result.status).toBe(2);
   expect(readiness.bindingProblems).toContain('candidate.packageSha256');
+  if (originChanged)
+    expect(readiness.bindingProblems).toContain('candidate.origin');
   expect(readiness.gates.freshPlusReview.status).toBe('pending');
 });
 
