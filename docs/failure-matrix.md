@@ -10,6 +10,12 @@
 
 ## ChatGPT-native review prototype
 
+Native layout recovery additionally preserves explicitly supplied directories, withholds all
+conditional/math declaration authority and conditional-only child reachability, and distinguishes
+`newif` declarations from branch openers. Balanced/nested/unbalanced, next-unconditional and
+byte-preservation regressions are in `chatgpt-source-layout-boundaries.test.ts`; original ZIP/PDF
+and pinned GitHub paths bypass this recovery view. The base parser remains unchanged.
+
 | Failure                                                                                  | Required behavior                                                                                                                                       | Evidence                                                                                                    |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Model supplies a forged app capability, foreign review or researcher approval            | Refuse private state/decisions; keep capabilities outside model-visible results                                                                         | `chatgpt-review-authority.test.ts`, `chatgpt-ui-capabilities.test.ts`                                       |
