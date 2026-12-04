@@ -32,6 +32,25 @@ isolated startup result cannot replace the complete aggregate gate.
 
 ## ChatGPT-native prototype
 
+The app registers the standard MCP tool-result listener before connecting. For ChatGPT's
+documented compatibility surface it also reads initial `toolOutput`/private
+`toolResponseMetadata`, checks again after connection, and accepts `openai:set_globals`
+updates. It understands flat private metadata and explicit full MCP result envelopes; it never
+searches model text or widget state for authority. Conflicting handle/version/intake bindings,
+ambiguous envelopes and missing capabilities are refused. Standard notifications take precedence
+over compatibility snapshots, including standard errors. A received snapshot remains read-only
+until the existing owner/handle/capability-bound server refresh succeeds. An explicit intake
+does not select or reopen a guessed review. See the [OpenAI bridge reference](https://developers.openai.com/plugins/reference#windowopenai-component-bridge)
+and [pinned MCP SDK migration reference](https://github.com/modelcontextprotocol/ext-apps/blob/v1.7.5/docs/migrate_from_openai_apps.md).
+
+Public binding checks use the server's `review.ref` and `result.review.ref` shapes;
+flattened public handle/version summaries are unsupported. Every simultaneous flat private,
+`_meta`, and wrapped metadata representation must agree on the parsed panel and capability;
+none overrides another.
+An explicit `status: "error"` or `isError: true` at a known public result or envelope location
+vetoes hydration despite stale private metadata. When public output is absent, consistent
+private metadata may still hydrate a snapshot for authoritative server revalidation.
+
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
 `rai-review-panel@1` for its private app view and a separate native PDF/LaTeX domain contract.
 Model tools prepare/import, open, issue/record work, inspect evidence and propose corrections.

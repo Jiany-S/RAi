@@ -14,6 +14,7 @@
     "src/chatgpt-review/host-spike.ts",
     "src/chatgpt-review/host-bridge.ts",
     "tests/unit/chatgpt-host-bridge.test.ts",
+    "tests/unit/chatgpt-host-bootstrap.test.ts",
     "tests/unit/chatgpt-review-client.test.ts"
   ],
   "exclude": []

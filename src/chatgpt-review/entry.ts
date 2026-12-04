@@ -5,7 +5,10 @@ import {
 } from '@modelcontextprotocol/ext-apps';
 import { mountReviewPanel } from './client.js';
 import type { ReviewEnvironment, ReviewToolResult } from './client.js';
-import { createHostReviewBridge } from './host-bridge.js';
+import {
+  createHostResultRelay,
+  createHostReviewBridge,
+} from './host-bridge.js';
 import type { ChatFileHelpers, ReviewHost } from './host-bridge.js';
 import { openReviewArtifactLink } from './artifact-links.js';
 
@@ -75,12 +78,25 @@ const openai = (
     };
   }
 ).openai;
+let resultRelay: ReturnType<typeof createHostResultRelay> | undefined;
+const initialGlobals = () => (window as Window & { openai?: unknown }).openai;
 const host: ReviewHost = {
   subscribe(listener) {
-    app.ontoolresult = (value) => listener(result(value));
+    const relay = createHostResultRelay(listener);
+    resultRelay = relay;
+    // Register both result channels before connecting; some hosts hydrate before mount.
+    app.ontoolresult = (value) => relay.standard(result(value));
+    window.addEventListener('openai:set_globals', (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail: unknown = event.detail;
+      if (detail && typeof detail === 'object' && 'globals' in detail)
+        relay.updateGlobals(detail.globals);
+    });
+    relay.hydrate(initialGlobals());
   },
   async connect() {
     await app.connect();
+    resultRelay?.hydrate(initialGlobals());
     applyEnvironment();
   },
   getEnvironment: environment,
