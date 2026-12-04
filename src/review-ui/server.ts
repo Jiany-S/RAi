@@ -1,9 +1,14 @@
 import { createServer } from 'node:http';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { ReviewSessions } from './service.js';
 import { ReviewTransportError } from './contracts.js';
 import { panelCss, panelHtml, panelScript } from './view.js';
+import { readingSources } from './reading.js';
+import { sourceProposalZip } from './source-proposal-zip.js';
 
 const MAX_BODY = 1_200_000;
 function equal(left: string | undefined, right: string): boolean {
@@ -43,10 +48,70 @@ async function jsonBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
-/** Local development/operator surface only. It intentionally has no remote bind option or MCP HTTP route. */
+/**
+ * Tools served to local MCP clients (for example Codex) by the same process as the panel,
+ * so every client and the panel share one session store.
+ */
+export interface PanelMcpOptions {
+  /** Bearer token every MCP request must present. */
+  token: string;
+  /** A fresh MCP server per request; review state lives in the shared ReviewSessions. */
+  create: () => McpServer;
+}
+
+async function serveMcp(
+  request: IncomingMessage,
+  response: ServerResponse,
+  mcp: PanelMcpOptions,
+) {
+  // MCP clients are not browsers. Any browser-originated request is refused before auth.
+  if (request.headers.origin || request.headers['sec-fetch-site']) {
+    send(response, 403, { status: 'error', code: 'ORIGIN_REJECTED' });
+    return;
+  }
+  const authorization = request.headers.authorization;
+  if (
+    !equal(
+      authorization?.startsWith('Bearer ') ? authorization.slice(7) : undefined,
+      mcp.token,
+    )
+  ) {
+    response.setHeader('WWW-Authenticate', 'Bearer');
+    send(response, 401, { status: 'error', code: 'MCP_TOKEN_REQUIRED' });
+    return;
+  }
+  if (request.method !== 'POST') {
+    // Stateless transport: no server-initiated stream and no session to delete.
+    response.setHeader('Allow', 'POST');
+    send(response, 405, { status: 'error', code: 'METHOD_NOT_ALLOWED' });
+    return;
+  }
+  const body = await jsonBody(request);
+  const server = mcp.create();
+  // No sessionIdGenerator: stateless mode, one transport per request.
+  const transport = new StreamableHTTPServerTransport({
+    enableJsonResponse: true,
+  });
+  response.on('close', () => {
+    void transport.close();
+    void server.close();
+  });
+  await server.connect(transport as Transport);
+  await transport.handleRequest(request, response, body);
+}
+
+/**
+ * Local operator surface only: it binds to 127.0.0.1 and has no remote bind option.
+ * With `mcp`, it also serves the review tools at /mcp to token-holding local clients.
+ */
 export async function startCitationReviewPanel(
   sessions: ReviewSessions,
-  options: { port?: number } = {},
+  options: {
+    port?: number;
+    mcpEnabled?: boolean;
+    mcpPublicIndex?: boolean;
+    mcp?: PanelMcpOptions;
+  } = {},
 ) {
   const port = options.port ?? 0;
   if (!Number.isInteger(port) || port < 0 || port > 65535)
@@ -83,6 +148,10 @@ export async function startCitationReviewPanel(
         return;
       }
       const path = request.url;
+      if (path === '/mcp' && options.mcp) {
+        await serveMcp(request, response, options.mcp);
+        return;
+      }
       if (request.method === 'GET' && path === '/') {
         response.setHeader(
           'Set-Cookie',
@@ -119,8 +188,10 @@ export async function startCitationReviewPanel(
       if (request.method === 'GET' && path === '/api/bootstrap') {
         send(response, 200, {
           csrf,
-          sessions: sessions.list(),
+          sessions: sessions.listForPanel(),
           localOnly: true,
+          mcpEnabled: options.mcpEnabled === true || options.mcp !== undefined,
+          mcpPublicIndex: options.mcpPublicIndex === true,
         });
         return;
       }
@@ -146,6 +217,12 @@ export async function startCitationReviewPanel(
       switch (path) {
         case '/api/open':
           result = sessions.open(body);
+          break;
+        case '/api/delete-draft':
+          result = sessions.deleteForPanel(body);
+          break;
+        case '/api/change-file':
+          result = sessions.changeFileForPanel(body);
           break;
         case '/api/report':
           result = sessions.report(body);
@@ -177,9 +254,28 @@ export async function startCitationReviewPanel(
         case '/api/draft':
           result = sessions.draft(body);
           break;
+        case '/api/reading':
+          result = readingSources(sessions.draft(body));
+          break;
         case '/api/export':
           result = sessions.export(body);
           break;
+        case '/api/source-download': {
+          const exported = sessions.export(body);
+          const changed = Object.fromEntries(
+            Object.entries(exported.proposedSources).filter(
+              ([path, text]) => exported.draft.sources[path] !== text,
+            ),
+          );
+          const archive = sourceProposalZip(changed);
+          response.writeHead(200, {
+            'Content-Type': 'application/zip',
+            'Content-Disposition':
+              'attachment; filename="rai-citation-edits.zip"',
+          });
+          response.end(archive);
+          return;
+        }
         default:
           send(response, 404, { status: 'error', code: 'NOT_FOUND' });
           return;
