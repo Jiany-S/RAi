@@ -9,9 +9,11 @@ Later commits may add handoff documentation or pending fixes; the evidence below
 to that checkpoint until a new revision is actually checked.
 
 The PR also includes these clean follow-up code checkpoints: source-layout recovery
-`258288b`, the reading hierarchy/source-link design `d145587`, and effective source-routing
+`258288b`, the reading hierarchy/source-link design `d145587` with exact-link follow-up `72e7400`, and effective source-routing
 guidance/typed provider recovery `da7b611`. Their focused checks passed before composition.
 They still require combined verification and fresh native tests; staging remains on `365177d`.
+The shared branch also preserves the separately reviewed save-acknowledgment fix `7f0dc6d`
+and citation-template `\\endinput` handling `b01f9cb` with boundary checks `4e22c2f`.
 
 ## Get the code and run the focused checks
 
@@ -19,7 +21,7 @@ Use Node 24+ and **pnpm 10.32.1**, as pinned in `package.json`.
 
 ```sh
 git fetch origin codex/chatgpt-native-prototype
-git switch -c your-ui-branch origin/codex/chatgpt-native-prototype
+git switch -c codex/your-ui-branch origin/codex/chatgpt-native-prototype
 pnpm install --frozen-lockfile
 pnpm build:chatgpt-ui
 pnpm typecheck
@@ -90,7 +92,7 @@ manufacture links from model prose or infer a DOI/arXiv equivalence.
   loading/empty/error states, save feedback and the corresponding component/bridge checks.
 
 Agree on a shared checkpoint before editing the same files. Use a small branch from this PR's
-head and keep a PR dependency explicit. The three clean follow-up checkpoints above are included;
+head and keep a PR dependency explicit. The clean follow-up checkpoints above are included;
 other unfinished work remains isolated and must not be copied or committed by another contributor.
 
 Keep these behavior guarantees while improving presentation:
@@ -126,7 +128,7 @@ are included so collaborators can inspect the exact source difference or compile
 | Native private-GitHub demonstration | Five selected original files imported; source evidence, Accept/Reject/Unresolved/Undo and saved-state recovery exercised. This does not attest to a complete remote repository inventory.     |
 | Actual accepted project download    | Downloaded ZIP retained all five files; only the accepted 26-byte citation addition changed. All four first compiler commands passed without repairs or package installation.                 |
 | Ordinary ZIP + supporting PDF       | Both original files imported, supporting physical-page evidence and findings saved. Attribution ambiguity correctly prevents unconditional acceptance in that case.                           |
-| Plain TeX + bibliography            | Open reliability task: ChatGPT renamed `references.bib` to `references(1).bib`, leaving the original literal dependency unlinked. Filename-layout recovery is being implemented.              |
+| Plain TeX + bibliography            | ChatGPT renamed `references.bib` to `references(1).bib`, leaving the original literal dependency unlinked. The included filename-layout recovery still needs a fresh native retry.              |
 | Native PDF review                   | Import, page-anchored text and saved findings work. The tested original-source lookup returned unavailable/no permitted receipts, so supported correction acceptance/export is still pending. |
 | Public distribution/fresh account   | Not verified. The observed native checks use an existing connected development account.                                                                                                       |
 
