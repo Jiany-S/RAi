@@ -99,7 +99,7 @@ html,body{margin:0;padding:0}
 .rai-footer>p:last-child{font-size:11px;line-height:1.6;margin-top:8px}.rai-empty{padding:12px 0 6px;margin:0}.rai-empty h2{font-size:20px;letter-spacing:-.02em}.rai-empty p{max-width:66ch;color:var(--rai-muted);font-size:14px;line-height:1.7}
 .rai-intake-controls{margin-top:14px}.rai-intake-summary{margin-top:10px!important}.rai-intake-alternatives{margin-top:18px;padding-top:12px;border-top:1px solid var(--rai-line)}.rai-intake-alternatives .rai-row{margin-top:6px}
 .rai-output-details dt{font-weight:600;margin-top:12px}.rai-output-details dd{margin:4px 0 0;color:var(--rai-muted)}
-.rai-file-label{position:relative;display:inline-flex;align-items:center;max-width:100%;cursor:pointer}
+.rai-file-label{position:relative;display:inline-flex;align-items:center;min-height:44px;max-width:100%;cursor:pointer}
 .rai-file-label:focus-within{outline:2px solid var(--rai-focus);outline-offset:3px}
 .rai-file-label:has(:disabled){opacity:.55;cursor:default}
 .rai-file-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:inherit}
