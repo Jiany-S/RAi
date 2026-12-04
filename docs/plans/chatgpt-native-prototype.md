@@ -101,3 +101,10 @@ quality results separate. A matched later comparison uses the same manuscript, p
 visible model/settings and budgets against competent vanilla GPT; a separate same-tools comparison
 isolates the proposed agent workflow. Report harmful edits, supported suggestions, completion,
 researcher effort, latency and failures. Do not infer a win from an attractive panel or unit tests.
+
+The actual ced1 native GitHub attempt imported five selected original files, retrieved the original
+PMLR paper, saved three paragraph assessments and real app decisions. Its native download was
+declined and explicit standard-link delivery appended a return query rejected by the exact-ticket
+route. Preserve that first failure. The v3 component uses ChatGPT's documented no-redirect extension
+for direct artifact links; actual downloaded bytes and unrepaired compilation remain acceptance
+gates, not conclusions from this compatibility fix.

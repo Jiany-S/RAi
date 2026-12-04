@@ -2,8 +2,8 @@
 
 ## Embedded ChatGPT review
 
-The static `ui://rai/citation-review-v2.html` resource and its compatible
-`ui://rai/citation-review-v1.html` saved-card alias contain no private manuscript data.
+The static `ui://rai/citation-review-v3.html` resource and its compatible v2 and v1
+saved-card aliases contain no private manuscript data.
 Anonymous discovery permits only the exact static resource. Private model operations require
 current OAuth ownership; app decisions also require a purpose-bound signed capability held in
 private tool metadata. Version CAS, final authorization and monotonic source-generation checks
@@ -21,6 +21,11 @@ the originating OAuth authorization and current saved review version. Native hos
 preferred; direct attachment fallback opens no project dashboard. Logs omit capability paths and
 provider URLs. Deletion purges stored review excerpts/decisions. See
 [ADR-0018](adr/ADR-0018-chatgpt-native-review.md) and the independent authority tests.
+
+Explicit direct attachment delivery uses ChatGPT's no-redirect link extension when present,
+preserving the server-issued URL without accepting arbitrary return URLs at the download route.
+Standard link support remains available on other MCP hosts. A host refusal never silently invokes
+another delivery method; only the user's explicit recovery action issues a fresh ticket.
 
 Project deletion removes supporting-paper originals and private projection/identity
 rows, including withdrawn versions, within the existing owner/project transaction.

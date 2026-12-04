@@ -7,6 +7,7 @@ import { mountReviewPanel } from './client.js';
 import type { ReviewEnvironment, ReviewToolResult } from './client.js';
 import { createHostReviewBridge } from './host-bridge.js';
 import type { ChatFileHelpers, ReviewHost } from './host-bridge.js';
+import { openReviewArtifactLink } from './artifact-links.js';
 
 const root = document.getElementById('root');
 if (!root) throw Error('REVIEW_UI_ROOT_MISSING');
@@ -106,24 +107,15 @@ const host: ReviewHost = {
         },
       ],
     }),
-  openLink: async (url) => {
-    if (app.getHostCapabilities()?.openLinks) return app.openLink({ url });
-    if (openai?.openExternal) {
-      const response = await openai.openExternal({
-        href: url,
-        redirectUrl: false,
-      });
-      if (
-        response &&
-        typeof response === 'object' &&
-        'isError' in response &&
-        response.isError === true
-      )
-        return { isError: true };
-      return {};
-    }
-    throw Error('DOWNLOAD_UNAVAILABLE');
-  },
+  openLink: (url) =>
+    openReviewArtifactLink(url, {
+      ...(openai?.openExternal
+        ? { openExternal: (input) => openai.openExternal!(input) }
+        : {}),
+      ...(app.getHostCapabilities()?.openLinks
+        ? { openStandardLink: (target) => app.openLink({ url: target }) }
+        : {}),
+    }),
   updateContext: async (value) => {
     if (app.getHostCapabilities()?.updateModelContext)
       return app.updateModelContext({ structuredContent: value });

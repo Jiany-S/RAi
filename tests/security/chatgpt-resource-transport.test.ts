@@ -8,6 +8,7 @@ import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
 import {
   reviewUiResourceUri,
   legacyReviewUiResourceUri,
+  previousReviewUiResourceUri,
 } from '../../src/chatgpt-review/ui-resource.js';
 import { mcpOAuthHarness } from '../helpers/mcp-oauth.js';
 
@@ -87,6 +88,7 @@ it('serves exact static resource discovery on JSON/octet without opening private
       expect(listed.body.result).toMatchObject({
         resources: [
           { uri: reviewUiResourceUri },
+          { uri: previousReviewUiResourceUri },
           { uri: legacyReviewUiResourceUri },
         ],
       });
@@ -118,7 +120,25 @@ it('serves exact static resource discovery on JSON/octet without opening private
         ],
       });
       expect(JSON.stringify(legacy.body)).not.toContain('uiCapability');
-      for (const uri of [reviewUiResourceUri, legacyReviewUiResourceUri]) {
+      const previous = await rpc(
+        body('resources/read', { uri: previousReviewUiResourceUri }),
+        mediaType,
+      );
+      expect(previous.status).toBe(200);
+      expect(previous.body.result).toMatchObject({
+        contents: [
+          {
+            uri: previousReviewUiResourceUri,
+            text: '<main id="root">RAi intake</main>',
+          },
+        ],
+      });
+      expect(JSON.stringify(previous.body)).not.toContain('uiCapability');
+      for (const uri of [
+        reviewUiResourceUri,
+        previousReviewUiResourceUri,
+        legacyReviewUiResourceUri,
+      ]) {
         const privateQuery = await rpc(
           body('resources/read', { uri: uri + '?owner=other' }),
           mediaType,

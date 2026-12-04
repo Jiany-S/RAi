@@ -8,6 +8,7 @@ import {
   reviewUiMimeType,
   reviewUiResourceUri,
   legacyReviewUiResourceUri,
+  previousReviewUiResourceUri,
 } from '../../src/chatgpt-review/ui-resource.js';
 import { McpAuthorizationError } from '../../src/mcp/authorization-error.js';
 
@@ -34,6 +35,10 @@ it('serves a document-free UI resource and a separately authenticated read-only 
     expect(resources.resources).toEqual([
       expect.objectContaining({
         uri: reviewUiResourceUri,
+        mimeType: reviewUiMimeType,
+      }),
+      expect.objectContaining({
+        uri: previousReviewUiResourceUri,
         mimeType: reviewUiMimeType,
       }),
       expect.objectContaining({
@@ -107,6 +112,16 @@ it('serves a document-free UI resource and a separately authenticated read-only 
     });
     expect(legacy.contents[0]).not.toHaveProperty('uiCapability');
     expect(legacy.contents[0]).not.toHaveProperty('panel');
+    const previous = await client.readResource({
+      uri: previousReviewUiResourceUri,
+    });
+    expect(previous.contents[0]).toMatchObject({
+      uri: previousReviewUiResourceUri,
+      mimeType: reviewUiMimeType,
+      text: '<!doctype html><main id="root">RAi intake</main>',
+    });
+    expect(previous.contents[0]).not.toHaveProperty('uiCapability');
+    expect(previous.contents[0]).not.toHaveProperty('panel');
   } finally {
     await client.close();
     await server.close();
@@ -128,12 +143,18 @@ it('allows only the exact static UI resource into anonymous discovery', () => {
   ).toBe(true);
   expect(
     isPublicReviewResourceRequest(
+      request('resources/read', { uri: previousReviewUiResourceUri }),
+    ),
+  ).toBe(true);
+  expect(
+    isPublicReviewResourceRequest(
       request('resources/read', { uri: legacyReviewUiResourceUri }),
     ),
   ).toBe(true);
   for (const uri of [
     'ui://rai/private-draft.html',
     reviewUiResourceUri + '?owner=other',
+    previousReviewUiResourceUri + '?owner=other',
     legacyReviewUiResourceUri + '?owner=other',
     'file:///draft.pdf',
   ])

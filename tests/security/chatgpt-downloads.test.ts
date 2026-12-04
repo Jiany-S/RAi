@@ -89,3 +89,43 @@ it('rejects unsafe output metadata and cannot deliver an artifact after store sh
     ),
   ).rejects.toThrow('REVIEW_DOWNLOAD_UNAVAILABLE');
 });
+
+it('rejects appended return URLs and other query fields without consuming the exact ticket', async () => {
+  const downloads = createReviewDownloads({ origin: 'https://rai.example' });
+  const validate = vi.fn(async () => {});
+  const receipt = downloads.issue(
+    {
+      filename: 'review.json',
+      mimeType: 'application/json',
+      bytes: Buffer.from('{"saved":true}'),
+    },
+    validate,
+  );
+  const path = new URL(receipt.url).pathname;
+  const app = Fastify({ logger: false });
+  registerReviewDownloadRoute(app, downloads);
+  try {
+    for (const query of [
+      '?redirectUrl=https%3A%2F%2Fchatgpt.com%2Fc%2Fexample',
+      '?redirectUrl=https%3A%2F%2Fevil.example',
+      '?owner=other',
+      '?redirectUrl=a&redirectUrl=b',
+    ]) {
+      const refused = await app.inject({ method: 'GET', url: path + query });
+      expect(refused.statusCode).toBe(404);
+      expect(refused.headers.location).toBeUndefined();
+      expect(refused.body).not.toContain('saved');
+    }
+    expect(validate).not.toHaveBeenCalled();
+    const exact = await app.inject({ method: 'GET', url: path });
+    expect(exact.statusCode).toBe(200);
+    expect(exact.body).toBe('{"saved":true}');
+    expect(validate).toHaveBeenCalledOnce();
+    expect((await app.inject({ method: 'GET', url: path })).statusCode).toBe(
+      404,
+    );
+  } finally {
+    downloads.close();
+    await app.close();
+  }
+});

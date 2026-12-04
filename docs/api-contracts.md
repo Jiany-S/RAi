@@ -15,6 +15,14 @@ are review reports; LaTeX corrected-project exports preserve imported files and 
 citation additions. See [the shared backend contract](../src/chatgpt-review/README.md) for bounds,
 unsupported replacement edits and recovery. Earlier profiles below are retained independently.
 
+New component renders use `ui://rai/citation-review-v3.html`; exact v2 and v1 resource aliases
+remain static and document-free for saved cards. Direct artifact delivery prefers ChatGPT's
+`openExternal({href,redirectUrl:false})` extension even when standard MCP links are advertised.
+This preserves the exact short-lived ticket URL: the attachment route continues to reject all
+query parameters, recheck current authority, and deliver at most once. A declined native download
+still requires an explicit direct-download action and a fresh ticket. Other MCP hosts retain
+standard link delivery. See the [official host reference](https://developers.openai.com/plugins/reference).
+
 The opt-in [owned supplied-source development profile](citation-review-supplied-sources.md)
 binds the existing `rai-source-snapshot@1` corpus to the owned uploaded archive and exposes
 the agreed five cited wrappers as `owned-source-review@4`. Reports retain exact inspected text,
