@@ -21,6 +21,7 @@ const nativeRegionalHostnamePattern =
 // This admits no sibling/prefix wildcard and remains behind the same trusted opt-in.
 const observedNativeRegionalHostnames: ReadonlySet<string> = new Set([
   'sdmntprdenmarkeast.oaiusercontent.com',
+  'sdmntprpolandcentral.oaiusercontent.com',
 ]);
 export class FileFetchError extends Error {
   readonly hostname?: string;

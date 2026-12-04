@@ -255,9 +255,10 @@ Actual ChatGPT connection and browser acceptance are not established by syntheti
 | Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                                                                        |
 
 The native-only `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true` policy admits the anchored
-`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family and the single observed Codex
-hostname `sdmntprdenmarkeast.oaiusercontent.com` in addition to configured exact hosts. The Codex
-addition is an exact endpoint observed through its authorized provided-file adapter; no other
+`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family and the observed Codex hostnames
+`sdmntprdenmarkeast.oaiusercontent.com` and `sdmntprpolandcentral.oaiusercontent.com` in addition
+to configured exact hosts. These are exact endpoints observed through authorized ZIP and PDF
+provided-file transfers; no other
 `sdmntpr` hostname, sibling subdomain or general `*.oaiusercontent.com` wildcard is admitted.
 Both Poland Central and Denmark East account names were observed in actual failed native transfers;
 this is not a published vendor host inventory. Azure account names are customer-chosen in a global
