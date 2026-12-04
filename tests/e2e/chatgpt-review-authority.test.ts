@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -96,15 +97,23 @@ it('keeps model proposals separate from app decisions and rechecks downloads aft
     signal(),
   );
   expect(panel.findings[0]!.proposal?.canAccept).toBe(true);
+  let capabilityClock = Date.UTC(2026, 11, 4);
   const capabilities = createUiCapabilities({
       activeKeyId: 'v1',
       keys: { v1: Buffer.alloc(32, 1).toString('base64') },
+      now: () => capabilityClock,
+      lifetimeMs: 1000,
     }),
     downloads = createReviewDownloads({ origin: 'https://rai.example' });
   let actor = reviewOwner,
-    revoked = false;
+    revoked = false,
+    callsUntilLostAcknowledgment = 0;
   const authorize = async () => {
-    if (revoked) throw new McpAuthorizationError(401, 'Bearer realm="RAi"');
+    if (
+      revoked ||
+      (callsUntilLostAcknowledgment > 0 && --callsUntilLostAcknowledgment === 0)
+    )
+      throw new McpAuthorizationError(401, 'Bearer realm="RAi"');
     return actor;
   };
   const server = new McpServer({ name: 'synthetic-authority', version: '1' });
@@ -164,11 +173,18 @@ it('keeps model proposals separate from app decisions and rechecks downloads aft
       ),
     ).toBe('UI_CAPABILITY_INVALID');
     actor = reviewOwner;
-    const accepted = await client.callTool({
+    callsUntilLostAcknowledgment = 2;
+    const unconfirmed = await client.callTool({
       name: 'rai_review_decide',
       arguments: { ...input, uiCapability: token },
     });
-    panel = accepted._meta?.panel as ReviewPanel;
+    expect(code(unconfirmed)).toBe('UNAUTHORIZED');
+    expect(unconfirmed._meta?.panel).toBeUndefined();
+    const reread = await client.callTool({
+      name: 'rai_review_panel_read',
+      arguments: { handle: panel.ref.handle, uiCapability: token },
+    });
+    panel = reread._meta?.panel as ReviewPanel;
     expect(panel.counts.accepted).toBe(1);
     expect(panel.saved.state).toBe('saved');
     const replay = await client.callTool({
@@ -178,10 +194,48 @@ it('keeps model proposals separate from app decisions and rechecks downloads aft
     expect((replay._meta?.panel as ReviewPanel).ref.version).toBe(
       panel.ref.version,
     );
+    capabilityClock += 1000;
+    expect(
+      code(
+        await client.callTool({
+          name: 'rai_review_panel_read',
+          arguments: { handle: panel.ref.handle, uiCapability: token },
+        }),
+      ),
+    ).toBe('UI_CAPABILITY_EXPIRED');
     const fresh = await client.callTool({
-      name: 'rai_review_panel_read',
-      arguments: { handle: panel.ref.handle, uiCapability: token },
+      name: 'rai_review_panel',
+      arguments: { handle: panel.ref.handle },
     });
+    expect(fresh._meta?.panel).toMatchObject({
+      ref: panel.ref,
+      counts: { accepted: 1 },
+    });
+    expect(fresh._meta?.uiCapability).not.toBe(token);
+    const received = await client.callTool({
+      name: 'rai_review_download',
+      arguments: {
+        handle: panel.ref.handle,
+        kind: 'review-report',
+        uiCapability: fresh._meta?.uiCapability,
+      },
+    });
+    const receipt = received._meta?.download as { url: string; sha256: string };
+    const delivered = await downloads.take(
+      new URL(receipt.url).pathname.split('/').at(-1)!,
+      signal(),
+    );
+    expect(delivered.filename).toBe('rai-review.html');
+    expect(createHash('sha256').update(delivered.bytes).digest('hex')).toBe(
+      receipt.sha256,
+    );
+    const html = Buffer.from(delivered.bytes).toString('utf8');
+    expect(html).toContain('id="page-1-finding-1"');
+    expect(html).toContain('href="#page-1-finding-1">PDF page 1</a>');
+    expect(html).toContain('Accepted recommendation');
+    expect(createHash('sha256').update(access.archive!).digest('hex')).toBe(
+      access.snapshot.rawHash,
+    );
     const download = await client.callTool({
       name: 'rai_review_download',
       arguments: {

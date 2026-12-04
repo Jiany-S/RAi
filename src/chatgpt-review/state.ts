@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { exactPassageSchema, reviewFindingSchema } from './contracts.js';
 import type { PreparedDocument } from './preparation.js';
+import { CHAT_PREPARATION_VERSION } from './preparation.js';
+import type {
+  ReviewListProject,
+  ReviewListSnapshot,
+} from './review-list-contracts.js';
 import {
   publicationReceiptSchema,
   existingBibliographyBindingSchema,
@@ -172,6 +177,11 @@ export function parseChatState(raw: unknown): ChatReviewState {
 }
 export interface ChatReviewStore {
   create(state: ChatReviewState, signal: AbortSignal): Promise<void>;
+  list(
+    ownerId: string,
+    projectId: string,
+    signal: AbortSignal,
+  ): Promise<ReviewListSnapshot | undefined>;
   load(
     ownerId: string,
     handle: string,
@@ -186,9 +196,47 @@ export interface ChatReviewStore {
 }
 
 /** Deterministic test/development store. Production composition must supply the PostgreSQL store. */
-export function createMemoryChatReviewStore(): ChatReviewStore {
+export function createMemoryChatReviewStore(
+  readProject?: (
+    ownerId: string,
+    projectId: string,
+    signal: AbortSignal,
+  ) => Promise<
+    | {
+        project: ReviewListProject;
+        source?: { rawHash: string; derivedHash: string };
+      }
+    | undefined
+  >,
+): ChatReviewStore {
   const rows = new Map<string, ChatReviewState>();
   return {
+    async list(owner, projectId, signal) {
+      signal.throwIfAborted();
+      const access = await readProject?.(owner, projectId, signal);
+      signal.throwIfAborted();
+      if (!access || access.project.id !== projectId) return undefined;
+      const { project, source } = access;
+      return {
+        project,
+        reviews: [...rows.values()]
+          .filter((s) => s.ownerId === owner && s.projectId === projectId)
+          .map((s) => ({
+            handle: s.handle,
+            version: s.version,
+            savedAt: s.savedAt,
+            manuscript: { name: s.document.name, format: s.document.format },
+            sourceStatus:
+              s.snapshotId === project.activeSnapshotId &&
+              s.sourceGeneration === project.sourceGeneration &&
+              s.rawHash === source?.rawHash &&
+              s.derivedHash === source.derivedHash &&
+              s.document.preparationVersion === CHAT_PREPARATION_VERSION
+                ? ('current' as const)
+                : ('stale' as const),
+          })),
+      };
+    },
     async create(state, signal) {
       signal.throwIfAborted();
       if (rows.has(state.handle)) throw Error('REVIEW_STORAGE_CONFLICT');

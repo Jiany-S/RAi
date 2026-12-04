@@ -95,6 +95,11 @@ const reads = new Set([
   'rai_review_panel_read',
   'rai_review_work',
   'rai_review_download',
+
+  'rai_project_review_cited_context',
+  'rai_project_review_source_text',
+  'rai_project_review_cited_report',
+  'rai_review_list',
 ]);
 const anonymous = (body: unknown, publicReviewUi = false) =>
   object(body) &&

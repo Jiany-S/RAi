@@ -51,8 +51,11 @@ test('worked example uses the six target kinds and excludes one inapplicable slo
     falseAlarms: 1,
     findingFalseAlarms: 1,
     verificationFalseAlarms: 0,
+    adverseSignalControls: 0,
     identityFalseAlarms: 0,
     quoteGroundedSuggestions: 1,
+    pageLevelQuoteGroundedSuggestions: 0,
+    sectionConfirmedQuoteGroundedSuggestions: 1,
     exactQuoteMatches: 1,
     reportedQuotes: 2,
     unresolved: 1,
@@ -540,7 +543,8 @@ test('Amir review 3 contradicting dispositions remain diagnostic without changin
     const view = firstView(await observeChecks(checks));
     assert.equal(view.metrics.supportCorrect, 1);
     assert.equal(view.metrics.supportDetections, 1);
-    assert.equal(view.metrics.verificationFalseAlarms, 1);
+    assert.equal(view.metrics.verificationFalseAlarms, 0);
+    assert.equal(view.metrics.adverseSignalControls, 1);
     assert.deepEqual(view.contradictoryDispositionCheckIndexes, [2, 4]);
   }
 });
@@ -632,6 +636,14 @@ test('Amir review 6 identity false alarms are independent and require eligible k
 test('Amir review 7 names quote-grounding separately from pending semantic judgment', () => {
   const markdown = tables(report);
   assert.match(markdown, /Quote-grounded suggestions/);
+  assert.match(
+    markdown,
+    /Primary control alarm rate.*Broader adverse-signal rate/,
+  );
+  assert.match(
+    markdown,
+    /Page-level quote-grounded suggestions.*Section-confirmed quote-grounded suggestions/,
+  );
   assert.match(markdown, /semantic claim support.*pending/i);
   assert.doesNotMatch(markdown, /Supported suggestions/);
   assert.equal(firstView().metrics.quoteGroundedSuggestions, 1);
@@ -736,7 +748,7 @@ test('preflight regression 1 checks composite locator parts and records unchecka
   }
 });
 
-test('preflight regression 2 invented keys cannot erase a bound control verification alarm', async () => {
+test('preflight regression 2 invented keys retain the broader control signal and remove primary credit', async () => {
   const checks = originalChecks();
   const control = checks[4]!;
   Object.assign(control, {
@@ -751,8 +763,10 @@ test('preflight regression 2 invented keys cannot erase a bound control verifica
   ] as const) {
     control.citedKeys = [...keys];
     const view = firstView(await observeChecks(checks));
-    assert.equal(view.metrics.verificationFalseAlarms, alarms, keys.join(','));
-    assert.equal(view.metrics.falseAlarms, alarms, keys.join(','));
+    const primary = keys.length === 1 ? alarms : 0;
+    assert.equal(view.metrics.verificationFalseAlarms, primary, keys.join(','));
+    assert.equal(view.metrics.falseAlarms, primary, keys.join(','));
+    assert.equal(view.metrics.adverseSignalControls, alarms, keys.join(','));
     assert.equal(view.coverage.citedClaims, coverage);
     const target = view.targets.find(
       ({ id }) => id === 'review-synthesis-control',
@@ -945,5 +959,76 @@ test('locator wording regression 2 matches a numbered section by title alone', a
       credit,
       locator,
     );
+  }
+});
+
+test('proposed scoring draft separates primary control alarms from broader signals in either order', async () => {
+  const base = originalChecks();
+  const seed = {
+    ...base[4]!,
+    issueType: 'claim-support',
+    support: 'unsupported',
+    citedKeys: ['x'],
+    disposition: 'problem',
+  };
+  const partial = { ...seed, citedKeys: ['x', 'invented'] };
+  const contradictory = { ...seed, disposition: 'no-issue' };
+  const identity = {
+    ...seed,
+    issueType: 'wrong-source',
+    support: 'not-assessed',
+  };
+  const neutral = { ...seed, support: 'supported', disposition: 'no-issue' };
+  const finding = { ...base[4]!, issueType: 'other', disposition: 'problem' };
+  for (const [controls, primary, broad] of [
+    [[partial, contradictory, neutral, identity], 0, 1],
+    [[contradictory, partial, neutral, identity], 0, 1],
+    [[partial, seed, seed, neutral, identity], 1, 1],
+    [[neutral, seed, partial, identity], 1, 1],
+    [[identity], 0, 0],
+  ] as const) {
+    const input = await observeChecks([
+      ...base.slice(0, 4),
+      ...controls,
+      finding,
+      base[5]!,
+    ]);
+    const view = firstView(input);
+    assert.equal(view.metrics.verificationFalseAlarms, primary);
+    assert.equal(view.metrics.adverseSignalControls, broad);
+    assert.equal(view.metrics.identityFalseAlarms, 1);
+    assert.equal(view.metrics.findingFalseAlarms, 1);
+    assert.equal(view.metrics.falseAlarms, 1);
+    const target = view.targets.find(
+      ({ id }) => id === 'review-synthesis-control',
+    )!;
+    assert.equal(target.verificationAlarm, primary === 1);
+    assert.equal(target.adverseSignal, broad === 1);
+    if (primary) assert.equal(target.verificationAlarmBindingStatus, 'bound');
+  }
+});
+
+test('proposed scoring draft names page-level grounding separately from confirmed sections', async () => {
+  const checks = originalChecks();
+  const source = checks[0]!.sourceEvidence[0]!;
+  for (const [locator, level, page, section] of [
+    ['Page 4, in this section', 'page-level', 1, 0],
+    ['Page 4, Section: Calibration', 'section-confirmed', 0, 1],
+    ['Page 4, Section: Methods', null, 0, 0],
+  ] as const) {
+    source.locator = locator;
+    const input = await observeChecks(checks, true, 4);
+    const observed = input.attempts[0]!.firstFinal!.observations;
+    assert.equal(observed.status, 'valid');
+    const row = observed.checks[0]!;
+    assert.equal(row.status, 'located');
+    assert.equal(row.evidence[0]!.locatorGrounding, level);
+    const view = firstView(input);
+    assert.equal(view.metrics.pageLevelQuoteGroundedSuggestions, page);
+    assert.equal(
+      view.metrics.sectionConfirmedQuoteGroundedSuggestions,
+      section,
+    );
+    assert.equal(view.metrics.quoteGroundedSuggestions, page + section);
   }
 });

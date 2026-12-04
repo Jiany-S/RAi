@@ -22,12 +22,13 @@ export function explanationSummary(reason: string): {
   summary: string;
   expanded: boolean;
 } {
-  if (reason.length <= 360) return { summary: reason, expanded: false };
-  const firstSentence = /^(.{40,320}?[.!?])(?:\s|$)/u.exec(reason)?.[1];
-  if (firstSentence) return { summary: firstSentence, expanded: true };
-  const boundary = reason.lastIndexOf(' ', 300);
+  if (reason.length <= 160) return { summary: reason, expanded: false };
+  const firstSentence = /^(.{40,200}?[.!?])(?:\s|$)/u.exec(reason)?.[1];
+  if (firstSentence)
+    return { summary: firstSentence, expanded: firstSentence !== reason };
+  const boundary = reason.lastIndexOf(' ', 200);
   return {
-    summary: reason.slice(0, boundary > 180 ? boundary : 300) + '…',
+    summary: reason.slice(0, boundary > 120 ? boundary : 200) + '…',
     expanded: true,
   };
 }
@@ -116,7 +117,10 @@ export function sourceNotes(
       notes.technical.push(item);
     } else if (
       item === 'snapshot-cache-read-through-not-persistent' ||
-      item.startsWith('Extracted physical pages: ')
+      item.startsWith('Extracted physical pages: ') ||
+      /^Publication https:\/\/\S+; PDF SHA-256 [a-f\d]{64}; physical page \d+ of \d+\.$/u.test(
+        item,
+      )
     ) {
       notes.technical.push(item);
     } else {

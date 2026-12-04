@@ -31,6 +31,10 @@ serialized. Success output and the existing readiness deadline remain unchanged.
 Native source selection parses exact DOI/arXiv identifiers into existing fixed resolver calls.
 Supplied identifier URLs are not fetched or followed. Direct lookup must match the requested
 identifier and any requested arXiv version; a self-consistent wrong result is insufficient.
+Every supplied arXiv version marker in the record ID, separate version field and observed URL
+must agree, even for a fresh unversioned request. Missing markers are not inferred; a pinned
+request still needs its version in the observed URL. The same guard applies before exact
+provider admission and after selecting a retained cache record.
 Cached unrelated text cannot satisfy a multiword query through a shared common word, and
 cached pinned revisions cannot impersonate an unversioned current lookup. Supplied source
 identity and abstract inspection remain qualified; no publisher full-text verification is implied.

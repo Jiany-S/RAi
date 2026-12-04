@@ -17,7 +17,8 @@ still pending. The qualitative interpretation below is unblinded and Codex-assis
 
 ## What was actually tested
 
-The study completed all **18 planned attempts and 27 ChatGPT model turns**, retaining the first answer
+The study recorded responses across all planned attempts, including failures. Across **18 planned
+attempts and 27 ChatGPT model turns**, it retained the first answer
 from every intermediate and final stage. There are 24 unique contexts, reviewed under six
 conditions: **144 planned final case judgments**, not 144 independent papers. Development and
 validation each contain twelve contexts from three source-paper families. The new families are

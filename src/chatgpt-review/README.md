@@ -28,6 +28,12 @@ Model operations are `open`, `work`, `record`, `source`, `propose` and `panel`. 
 alone is a trusted-host capability, not authentication or proof that a physical human clicked.
 User approval cannot be supplied through assessment/proposal data.
 
+Exact arXiv selection requires matching work identifiers and agreement among every supplied
+version marker in the record's arXiv ID, observed source URL and optional separate version.
+A pinned query still requires that version in the observed URL; missing record markers are not
+inferred or rewritten. Provider admission and exact cached-source selection share this check.
+Unversioned queries still require a fresh lookup, and accepted index text remains abstract-only.
+
 Every operation rechecks the owner, active snapshot, original/extraction hashes and monotonic
 supporting-source generation. PostgreSQL mutations atomically recheck these under owner/project
 locks and compare the stored review version. An accepted click is reported only after confirmed

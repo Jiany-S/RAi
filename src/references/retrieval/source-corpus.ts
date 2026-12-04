@@ -171,6 +171,10 @@ function documentMetadata(document: Document) {
     references: document.references,
   };
 }
+function unitLimitations(kind: Document['kind']) {
+  return [...limitations, ...(kind === 'abstract' ? ['abstract-only'] : [])];
+}
+
 function windowFor(
   document: Document,
   start: number,
@@ -193,10 +197,7 @@ function windowFor(
     text: document.text.slice(start, end),
     references: refs,
     availableScope: 'supplied-text-unit' as const,
-    limitations: [
-      ...limitations,
-      ...(document.kind === 'abstract' ? ['abstract-only'] : []),
-    ],
+    limitations: unitLimitations(document.kind),
   };
   return {
     id: sha(JSON.stringify(['authorized-source-window@1', result])),
@@ -305,6 +306,14 @@ export function createSourceCorpus(raw: readonly AuthorizedSourceDocument[]) {
   const globalIndex = createLexicalIndex(all);
   const byWork = new Map<string, ReturnType<typeof createLexicalIndex>>();
   return {
+    exportUnits() {
+      return documents.map((document) => ({
+        ...structuredClone(documentMetadata(document)),
+        text: document.text,
+        availableScope: 'supplied-text-unit' as const,
+        limitations: unitLimitations(document.kind),
+      }));
+    },
     metadata() {
       return {
         version: 'authorized-source-corpus@1' as const,

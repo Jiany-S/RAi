@@ -40,6 +40,7 @@ import {
 } from './ui-resource.js';
 import { reviewPanelSchema } from './contracts.js';
 import type { ReviewPanel } from './contracts.js';
+import { chatListInput } from './review-list-contracts.js';
 import {
   ChatReviewError,
   chatOpenInput,
@@ -336,7 +337,7 @@ export function registerChatReviewTools(
     {
       title: 'Open RAi citation review',
       description:
-        'Display manuscript intake or a saved RAi citation review in the host app. An optional saved review handle selects the review. Read-only: rendering neither assesses remaining text nor records researcher decisions. Returns current coverage and navigation metadata.',
+        'Display manuscript intake or a saved RAi citation review in the host app. Pass the handle from preparation or rai_review_list to resume the same review. Rendering is read-only and returns coverage and navigation metadata without assessing text or recording researcher decisions.',
       inputSchema: z.strictObject({
         handle: chatRefInput.shape.handle.optional(),
       }),
@@ -400,6 +401,15 @@ export function registerChatReviewTools(
     },
   );
   if (!options.reviews) return;
+  register(
+    'rai_review_list',
+    'List saved reviews in an owned project. Use the current title and saved dates for selection; pass the selected current handle to rai_review_panel to resume. If REVIEW_LIST_CHANGED is returned, restart the list. Stale summaries are history only.',
+    'rai:read',
+    chatListInput,
+    async (actor, input, signal) => ({
+      result: await reviews().list(actor, input, signal),
+    }),
+  );
   register(
     'rai_review_open',
     'Prepare citation review of a current owned manuscript PDF or source ZIP identified by its completed import receipt. Creates a durable review checkpoint and returns its handle and remaining prepared scope. Performs no semantic assessment and records no researcher decision.',
