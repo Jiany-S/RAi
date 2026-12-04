@@ -110,6 +110,7 @@ export function createPublicChatEvidence(
             if (
               !query ||
               query.kind !== (index === 1 ? 'arxiv' : 'doi') ||
+              (query.kind === 'arxiv' && query.version === null) ||
               !exactSourceMatches(query, candidate)
             )
               continue;
