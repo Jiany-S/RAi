@@ -8,6 +8,11 @@ The verified runtime checkpoint is `365177d50e10bb932cd4005b68fc80ee68661f1b` (D
 Later commits may add handoff documentation or pending fixes; the evidence below remains pinned
 to that checkpoint until a new revision is actually checked.
 
+The PR also includes these clean follow-up code checkpoints: source-layout recovery
+`258288b`, the reading hierarchy/source-link design `d145587`, and effective source-routing
+guidance/typed provider recovery `da7b611`. Their focused checks passed before composition.
+They still require combined verification and fresh native tests; staging remains on `365177d`.
+
 ## Get the code and run the focused checks
 
 Use Node 24+ and **pnpm 10.32.1**, as pinned in `package.json`.
@@ -18,7 +23,7 @@ git switch -c your-ui-branch origin/codex/chatgpt-native-prototype
 pnpm install --frozen-lockfile
 pnpm build:chatgpt-ui
 pnpm typecheck
-pnpm exec vitest run --project unit tests/unit/chatgpt-review-client.test.ts tests/unit/chatgpt-host-bridge.test.ts tests/unit/chatgpt-artifact-links.test.ts
+pnpm exec vitest run --project unit tests/unit/chatgpt-review-client.test.ts tests/unit/chatgpt-review-presentation.test.ts tests/unit/chatgpt-host-bridge.test.ts tests/unit/chatgpt-artifact-links.test.ts
 pnpm exec vitest run --project security --project e2e tests/security/chatgpt-resource-transport.test.ts tests/security/chatgpt-downloads.test.ts tests/e2e/chatgpt-review-ui.test.ts
 ```
 
@@ -27,10 +32,20 @@ secrets, research manuscripts or paid model API key. `pnpm build:chatgpt-ui` pro
 `dist/chatgpt-review/review-app.html`. Opening that file alone is not a complete visual preview:
 the production entry point expects an MCP Apps host.
 
-A portable, clearly synthetic visual preview is being prepared with the design checkpoint. Until
-its script is included in this PR, there is no additional preview command to run. Actual ChatGPT
-checks use a separately authorized development app/account; do not copy another person's OAuth
-tokens, cookies or private deployment configuration to make the component run.
+For a portable, clearly synthetic preview of the actual component:
+
+```sh
+node scripts/preview-chatgpt-review.mjs
+python -m http.server 8874 --bind 127.0.0.1 --directory .tools/native-review-design-preview
+```
+
+Open `http://127.0.0.1:8874/index.html`. The generated light/dark and narrow/wide examples use
+local simulated decisions; they make no backend or model calls and need no OAuth configuration.
+Serve only that generated directory, not the repository or unrelated local artifacts. Stop the
+server with Ctrl+C when finished. See [preview scope and design notes](chatgpt-native-review-design.md).
+
+Actual ChatGPT checks use a separately authorized development app/account; do not copy another
+person's OAuth tokens, cookies or private deployment configuration to make the component run.
 
 For complete validation, start Docker with Linux containers and have Python 3 available, then run:
 
@@ -57,6 +72,9 @@ from an authenticated ChatGPT journey.
 | [`build-chatgpt-ui.mjs`](../scripts/build-chatgpt-ui.mjs)                      | Self-contained browser bundle; no private data belongs in the static HTML.                                       |
 | [`chatgpt-review-client.test.ts`](../tests/unit/chatgpt-review-client.test.ts) | Actual component/controller behavior through a controlled DOM seam.                                              |
 
+The new [`presentation.ts`](../src/chatgpt-review/presentation.ts) module contains human finding
+labels, explanation summaries, qualification grouping and safe public source links.
+
 The design direction is a readable sequence: **what needs attention → why → exact manuscript and
 source evidence → proposed edit → decision**. Use ordinary labels rather than issue-enum slugs.
 Keep the model's assessment separate from quoted source text. Put long hashes, receipt/replay
@@ -72,9 +90,8 @@ manufacture links from model prose or infer a DOI/arXiv equivalence.
   loading/empty/error states, save feedback and the corresponding component/bridge checks.
 
 Agree on a shared checkpoint before editing the same files. Use a small branch from this PR's
-head and keep a PR dependency explicit. The dedicated design checkpoint and selected-source
-filename recovery are currently isolated work; their unfinished files must not be copied or
-committed by another contributor.
+head and keep a PR dependency explicit. The three clean follow-up checkpoints above are included;
+other unfinished work remains isolated and must not be copied or committed by another contributor.
 
 Keep these behavior guarantees while improving presentation:
 
