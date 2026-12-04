@@ -1,4 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import {
   mountReviewPanel,
   type ReviewAction,
@@ -14,6 +18,18 @@ import {
   createHostReviewBridge,
 } from '../../src/chatgpt-review/host-bridge.js';
 import type { ReviewHost } from '../../src/chatgpt-review/host-bridge.js';
+import { createUiCapabilities } from '../../src/chatgpt-review/capabilities.js';
+import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
+import { createChatReviewService } from '../../src/chatgpt-review/service.js';
+import { createMemoryChatReviewStore } from '../../src/chatgpt-review/state.js';
+import type { ChatReviewStore } from '../../src/chatgpt-review/state.js';
+import { ChatReviewError } from '../../src/chatgpt-review/workflow-contracts.js';
+import {
+  chatAccess,
+  chatClaim,
+  chatEvidence,
+} from '../helpers/chatgpt-review.js';
+import { otherReviewOwner, reviewOwner } from '../helpers/owned-review.js';
 
 /** Controlled DOM seam; the actual component/controller and event handlers run unchanged. */
 class TestElement {
@@ -839,10 +855,254 @@ it('offers the exact original request after a failed save and a same-version con
   expect(h.doc.activeElement).toBe(h.button('Undo'));
 });
 
-it('reports a definite storage error at the finding without an automatic re-read', async () => {
+it.each([
+  ['confirmation-read', 'saved'],
+  ['concurrent-version', 'saved'],
+  ['post-write-identity', 'saved'],
+  ['confirmation-read', 'unreadable'],
+] as const)(
+  'confirms the actual committed decision after a failed MCP %s check and %s confirmation without replaying it',
+  async (failure, confirmation) => {
+    // Real service/storage/MCP/bridge, controlled persistence and identity only.
+    const access = await chatAccess('latex');
+    const signal = new AbortController().signal;
+    const durable = createMemoryChatReviewStore();
+    let afterWrite: (() => Promise<void>) | undefined;
+    let failNextLoad = false;
+    let nextActor: typeof reviewOwner | undefined;
+    const store: ChatReviewStore = {
+      ...durable,
+      async save(...args) {
+        await durable.save(...args);
+        const check = afterWrite;
+        afterWrite = undefined;
+        await check?.();
+      },
+      async load(...args) {
+        if (failNextLoad) {
+          failNextLoad = false;
+          throw new ChatReviewError('REVIEW_STORAGE_UNAVAILABLE');
+        }
+        return durable.load(...args);
+      },
+    };
+    const reviews = createChatReviewService({
+      snapshots: {
+        async getCurrentReviewSnapshot(owner, project, snapshot) {
+          return owner === reviewOwner.subject &&
+            project === access.project.id &&
+            snapshot === access.snapshot.id
+            ? structuredClone(access)
+            : undefined;
+        },
+      },
+      store,
+      evidence: { search: async () => [chatEvidence] },
+    });
+    let prepared = await reviews.open(
+      reviewOwner,
+      { projectId: access.project.id, snapshotId: access.snapshot.id },
+      signal,
+    );
+    const work = await reviews.work(
+      reviewOwner,
+      { handle: prepared.ref.handle },
+      signal,
+    );
+    prepared = await reviews.record(
+      reviewOwner,
+      {
+        handle: prepared.ref.handle,
+        expectedVersion: prepared.ref.version,
+        batchId: work.batch!.id,
+        assessments: work.batch!.units.map((unit) => ({
+          unitId: unit.id,
+          findings: unit.passage.text.includes(chatClaim)
+            ? [
+                {
+                  claim: chatClaim,
+                  kind: 'uncited-claim',
+                  reason: 'Synthetic engineering control.',
+                  ambiguous: false,
+                },
+              ]
+            : [],
+        })),
+      },
+      signal,
+    );
+    const sources = await reviews.source(
+      reviewOwner,
+      { handle: prepared.ref.handle, searchTerms: 'synthetic benchmark' },
+      signal,
+    );
+    prepared = await reviews.propose(
+      reviewOwner,
+      {
+        handle: prepared.ref.handle,
+        expectedVersion: sources.panel.ref.version,
+        findingId: prepared.findings[0]!.id,
+        question: 'Does the synthetic source support the controlled claim?',
+        evidence: [
+          {
+            receiptId: sources.passages[0]!.id,
+            quote: chatEvidence.text,
+            support: 'supported',
+            grounds: 'Synthetic test evidence only.',
+          },
+        ],
+        stopReason: 'settled',
+      },
+      signal,
+    );
+    expect(prepared.findings[0]!.proposal?.canAccept).toBe(true);
+    const decide = vi.spyOn(reviews, 'decide');
+    const server = new McpServer({
+      name: 'save-confirmation-test',
+      version: '1',
+    });
+    registerChatReviewTools(server, {
+      reviews,
+      capabilities: createUiCapabilities({
+        activeKeyId: 'test',
+        keys: { test: Buffer.alloc(32, 1).toString('base64') },
+      }),
+      authorize: async () => {
+        const actor = nextActor ?? reviewOwner;
+        nextActor = undefined;
+        return actor;
+      },
+      html: '<main>Offline engineering control</main>',
+    });
+    const client = new Client({ name: 'save-confirmation-test', version: '1' });
+    const [left, right] = InMemoryTransport.createLinkedPair();
+    await server.connect(right);
+    await client.connect(left);
+    const confirmationGate = deferred<void>();
+    let component: ReviewPanelClient | undefined;
+    try {
+      let returnedCode: string | undefined;
+      let holdConfirmation = false;
+      let confirmationPending = false;
+      const invoke: ReviewHost['callTool'] = async (name, args) => {
+        if (name === 'rai_review_panel_read' && holdConfirmation) {
+          holdConfirmation = false;
+          confirmationPending = true;
+          await confirmationGate.promise;
+        }
+        const value = CallToolResultSchema.parse(
+          await client.callTool({ name, arguments: args }),
+        );
+        if (name === 'rai_review_decide') {
+          expect(value.isError).toBe(true);
+          const text = value.content.find((item) => item.type === 'text');
+          if (text?.type === 'text') returnedCode = JSON.parse(text.text).code;
+        }
+        return {
+          content: value.content,
+          isError: value.isError === true,
+          ...(value._meta !== undefined ? { _meta: value._meta } : {}),
+          ...(value.structuredContent !== undefined
+            ? { structuredContent: value.structuredContent }
+            : {}),
+        };
+      };
+      const initial = await invoke('rai_review_panel', {
+        handle: prepared.ref.handle,
+      });
+      const callTool = vi.fn<ReviewHost['callTool']>(invoke);
+      const bridge = createHostReviewBridge({
+        subscribe: (listener) => listener(initial),
+        connect: async () => {},
+        callTool,
+        supportsDownloads: () => false,
+      });
+      const h = harness(bridge, 0, true);
+      component = h.client;
+      await h.client.start();
+      callTool.mockClear();
+      holdConfirmation = true;
+      afterWrite = async () => {
+        if (failure === 'confirmation-read') failNextLoad = true;
+        else if (failure === 'post-write-identity')
+          nextActor = otherReviewOwner;
+        else
+          await reviews.source(
+            reviewOwner,
+            { handle: prepared.ref.handle, searchTerms: 'synthetic benchmark' },
+            signal,
+          );
+      };
+      h.button('Accept').click();
+      const expectedCode = {
+        'confirmation-read': 'REVIEW_STORAGE_UNAVAILABLE',
+        'concurrent-version': 'REVIEW_VERSION_CONFLICT',
+        'post-write-identity': 'REVIEW_NOT_FOUND',
+      }[failure];
+      await vi.waitFor(() => expect(returnedCode).toBe(expectedCode));
+      await vi.waitFor(() => expect(confirmationPending).toBe(true));
+      const committed = await durable.load(
+        reviewOwner.subject,
+        prepared.ref.handle,
+        signal,
+      );
+      expect(committed?.findings[0]!.view.decision).toBe('accepted');
+      expect(committed?.version).toBe(
+        prepared.ref.version + (failure === 'concurrent-version' ? 2 : 1),
+      );
+      expect(h.root.textContent).toContain(
+        'Not confirmed yet. Your decision may have been saved. Checking the current review…',
+      );
+      const expectUncertainCopy = () =>
+        expect(h.root.textContent).not.toMatch(
+          /Not saved\.|could not be saved|previous decision is unchanged/iu,
+        );
+      expectUncertainCopy();
+      expect(callTool.mock.calls.map(([name]) => name)).toEqual([
+        'rai_review_decide',
+        'rai_review_panel_read',
+      ]);
+      expect(decide).toHaveBeenCalledOnce();
+      if (confirmation === 'unreadable') failNextLoad = true;
+      confirmationGate.resolve(undefined);
+      if (confirmation === 'unreadable') {
+        await vi.waitFor(() =>
+          expect(h.root.textContent).toContain(
+            'Not confirmed yet. Your decision may have been saved. Refresh to check the current review.',
+          ),
+        );
+        expectUncertainCopy();
+        expect(decide).toHaveBeenCalledOnce();
+        expect(callTool).toHaveBeenCalledTimes(2);
+        h.button('Refresh').click();
+      }
+      await vi.waitFor(() =>
+        expect(h.root.textContent).toContain('Accepted · saved.'),
+      );
+      expect(h.root.textContent).not.toContain('Not saved.');
+      expect(callTool.mock.calls.map(([name]) => name)).toEqual([
+        'rai_review_decide',
+        'rai_review_panel_read',
+        ...(confirmation === 'unreadable' ? ['rai_review_panel_read'] : []),
+      ]);
+      expect(decide).toHaveBeenCalledOnce();
+      expect(committed?.decisions.at(-1)?.key).toBe(
+        callTool.mock.calls[0]![1].idempotencyKey,
+      );
+      expect(h.button('Accept').disabled).toBe(true);
+    } finally {
+      component?.dispose();
+      confirmationGate.resolve(undefined);
+      await client.close();
+      await server.close();
+    }
+  },
+);
+
+it('reports a definite pre-write refusal at the finding without an automatic re-read', async () => {
   const failure = {
     isError: true,
-    structuredContent: { code: 'REVIEW_STORAGE_UNAVAILABLE' },
+    structuredContent: { code: 'REVIEW_PROPOSAL_BLOCKED' },
   };
   const h = harness({
     callAction: vi.fn(async () => {
@@ -857,19 +1117,27 @@ it('reports a definite storage error at the finding without an automatic re-read
   const before = live.textWrites;
   h.button('Accept').focus();
   h.button('Accept').click();
-  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+  const refresh = () =>
+    h.root
+      .descendants()
+      .find(
+        (item) =>
+          item.getAttribute('data-focus-key') ===
+          'refresh-decision-private-finding-one',
+      )!;
+  await vi.waitFor(() => expect(refresh().disabled).toBe(false));
   const row = h.root
     .descendants()
     .find((item) => item.className === 'rai-decision-bar')!;
   expect(row.textContent).toContain(
-    'Not saved. RAi could not store your decision.',
+    'Not saved. This correction needs more evidence before you can accept it.',
   );
   expect(row.textContent).not.toContain('Saved.');
   expect(h.bridge.callAction).toHaveBeenCalledOnce();
-  expect(h.doc.activeElement).toBe(h.button('Try again'));
+  expect(h.doc.activeElement).toBe(refresh());
   expect(live.textWrites).toBe(before + 2);
   expect(live.textContent).toBe(
-    'Not saved. RAi could not store your decision.',
+    'Not saved. This correction needs more evidence before you can accept it.',
   );
 });
 
@@ -1427,40 +1695,59 @@ it('checks an unconfirmed decision once and reports Saved only after the authori
   expect(callAction).toHaveBeenCalledTimes(2);
 });
 
-it('keeps an unreadable decision uncertain and offers a manual refresh', async () => {
-  const callAction = vi
-    .fn<ReviewBridge['callAction']>()
-    .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
-    .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
-    .mockResolvedValueOnce(result(panel()));
-  const h = harness({ callAction });
-  h.emit(result(panel()));
-  h.button('Accept').focus();
-  h.button('Accept').click();
-  const row = () =>
-    h.root.descendants().find((item) => item.className === 'rai-decision-bar')!;
-  await vi.waitFor(() =>
-    expect(row().textContent).toContain(
-      'Not confirmed yet. Your decision may have been saved. Refresh to check the current review.',
-    ),
-  );
-  const refresh = row()
-    .descendants()
-    .find((item) => item.tag === 'button' && item.textContent === 'Refresh')!;
-  expect(h.doc.activeElement).toBe(refresh);
-  expect(row().textContent).not.toContain('Try again');
-  expect(callAction).toHaveBeenCalledTimes(2);
-  h.button('Reject').click();
-  expect(callAction).toHaveBeenCalledTimes(2);
-  refresh.click();
-  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
-  expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
-    'decision',
-    'refresh',
-    'refresh',
-  ]);
-  expect(h.doc.activeElement).toBe(h.button('Try again'));
-});
+it.each([
+  'unknown-transport',
+  'REVIEW_STORAGE_UNAVAILABLE',
+  'STORAGE_UNAVAILABLE',
+  'REVIEW_VERSION_CONFLICT',
+  'VERSION_CONFLICT',
+  'REVIEW_NOT_FOUND',
+  'OWNED_REVIEW_NOT_FOUND',
+])(
+  'keeps %s uncertain when confirmation is unreadable and offers a manual refresh',
+  async (code) => {
+    const callAction = vi.fn<ReviewBridge['callAction']>();
+    if (code === 'unknown-transport')
+      callAction.mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'));
+    else
+      callAction.mockResolvedValueOnce({
+        isError: true,
+        structuredContent: { code },
+      });
+    callAction
+      .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
+      .mockResolvedValueOnce(result(panel()));
+    const h = harness({ callAction });
+    h.emit(result(panel()));
+    h.button('Accept').focus();
+    h.button('Accept').click();
+    const row = () =>
+      h.root
+        .descendants()
+        .find((item) => item.className === 'rai-decision-bar')!;
+    await vi.waitFor(() =>
+      expect(row().textContent).toContain(
+        'Not confirmed yet. Your decision may have been saved. Refresh to check the current review.',
+      ),
+    );
+    const refresh = row()
+      .descendants()
+      .find((item) => item.tag === 'button' && item.textContent === 'Refresh')!;
+    expect(h.doc.activeElement).toBe(refresh);
+    expect(row().textContent).not.toContain('Try again');
+    expect(callAction).toHaveBeenCalledTimes(2);
+    h.button('Reject').click();
+    expect(callAction).toHaveBeenCalledTimes(2);
+    refresh.click();
+    await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+    expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+      'decision',
+      'refresh',
+      'refresh',
+    ]);
+    expect(h.doc.activeElement).toBe(h.button('Try again'));
+  },
+);
 
 it('does not replay an uncertain action against a newer review version', async () => {
   const later = panel();

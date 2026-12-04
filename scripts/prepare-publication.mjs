@@ -158,9 +158,13 @@ export function preparePublication(argv = process.argv.slice(2)) {
   const manifest = JSON.parse(read('plugins/rai-citation-review/plugin.json'));
   const mcp = JSON.parse(read('plugins/rai-citation-review/mcp.json'));
   const cases = JSON.parse(read('docs/publication/review-cases.json'));
-  const origin = httpsOrigin(
-    args.get('origin') ?? new URL(mcp.mcpServers.rai.url).origin,
-  );
+  const configuredOrigin = httpsOrigin(new URL(mcp.mcpServers.rai.url).origin);
+  const origin = httpsOrigin(args.get('origin') ?? configuredOrigin);
+  if (
+    origin !== configuredOrigin &&
+    (!args.has('issuer') || !args.has('client-id'))
+  )
+    throw new Error('PUBLICATION_ORIGIN_REQUIRES_EXPLICIT_OAUTH');
   const issuer = httpsOrigin(
     args.get('issuer') ??
       new URL(mcp.mcpServers.rai.extensions['com.openai'].auth.authorizationUrl)
@@ -489,7 +493,11 @@ export function preparePublication(argv = process.argv.slice(2)) {
       : 'ready-for-owner-submission',
     readyForSubmission: blockers.length === 0,
     postPublicationChecks: ['freshDirectoryInstallOnPlus'],
-    gates,
+    // Detailed receipts may contain private reviewer links or account details.
+    // Share evaluated statuses only; retain details in the supplied private file.
+    gates: Object.fromEntries(
+      Object.entries(gates).map(([name, { status }]) => [name, { status }]),
+    ),
     blockers,
     schemaNote:
       'The documented OpenAI MCP auth extension is checked separately from the portable Agent Plugins schema, which currently omits this extension.',

@@ -10,6 +10,13 @@ that exact callback on the existing ChatGPT client for Jad's existing configurat
 IDs remain allowed; OAuth scopes, per-owner mapping, revocation and PKCE fences are retained.
 No DCR or wildcard callback is enabled by the publication code. Missing acceptance remains pending.
 
+Native decision acknowledgments are not transaction outcomes: storage, version or not-found
+errors can follow an already stored action during final verification or reauthorization. The
+controller uses the existing owner/handle/capability-bound read to resolve that uncertainty;
+it neither invents an unsaved result nor automatically repeats the write. Authentication and
+source invalidation retain their existing blocking recovery, and explicit retries keep the
+original action/version/idempotency binding.
+
 Package reads are anchored to the invoked checkout's canonical root. Every input component
 below that root is checked for junctions/symlinks, and its resolved path must remain contained;
 this covers metadata and fixture files as well as collected skills/assets. Legitimate aliases
@@ -18,6 +25,9 @@ Git ignore status and filename case, as are case aliases of denied private direc
 All public input files must be regular files in the selected source HEAD, preventing ignored
 logs and other untracked local material from bypassing a clean Git-status check. Explicit
 private evidence receipts are read separately and never collected into the public ZIP.
+Free-form gate evidence is also excluded from readiness artifacts and stdout; only gate
+statuses are serialized. A changed package origin requires an explicit issuer and client ID,
+preventing a release endpoint from silently inheriting the staging OAuth registration.
 Existing output-path/link checks and explicit private-field refusals remain in force.
 These controls do not replace reviewing the actual file/hash manifest or the clean release.
 

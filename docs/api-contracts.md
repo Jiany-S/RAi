@@ -21,6 +21,11 @@ New public files require a commit before packaging; modified tracked previews re
 and ineligible for submission. Private evidence receipts remain separate explicit inputs
 and are not copied into the public ZIP or required to be tracked.
 
+Changing the canonical package origin requires explicit `--issuer` and `--client-id` settings;
+the default origin retains its reviewed OAuth configuration. Missing override settings are
+refused before artifact writes. Readiness gate entries contain only their status. Detailed
+receipt evidence stays in the private input and is omitted from readiness output and stdout.
+
 ## Legacy startup rehearsal
 
 `legacy:demo:rehearsal` retains its successful JSON contract and every validation stage.
@@ -50,6 +55,14 @@ none overrides another.
 An explicit `status: "error"` or `isError: true` at a known public result or envelope location
 vetoes hydration despite stale private metadata. When public output is absent, consistent
 private metadata may still hydrate a snapshot for authoritative server revalidation.
+
+A decision can be stored before a final read, version check or reauthorization fails. Storage,
+version-conflict and not-found error codes therefore do not prove an unsaved action. The native
+controller checks the current owned review once through its existing capability-bound read;
+only that saved state can confirm the requested decision or an unchanged-version refusal.
+An unavailable read stays unconfirmed. Retries retain the original idempotency key, and the
+controller never automatically replays a decision. Existing authentication and stale-source
+recovery remain blocking.
 
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
 `rai-review-panel@1` for its private app view and a separate native PDF/LaTeX domain contract.

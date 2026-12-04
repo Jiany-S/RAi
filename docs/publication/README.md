@@ -24,13 +24,17 @@ but keep the existing dirty-release submission blocker. Explicit private evidenc
 do not need to be tracked and are never included in the public ZIP. Review the generated
 file/hash manifest.
 
-Optional `--origin=https://... --issuer=https://... --client-id=...` select the registered release
-endpoint. Defaults describe the current staging registration. `--out=output/publication/label`
+To change the origin, provide `--origin=https://... --issuer=https://... --client-id=...`
+together for the reviewed release registration. A changed origin without either explicit OAuth
+setting is refused before writing artifacts. Defaults describe the current staging registration;
+the same canonical origin can keep those settings. `--out=output/publication/label`
 chooses a fresh child directory. Existing different artifacts are never overwritten.
 `--evidence=/private/path/evidence.json --for-submission` exits 2 until the prerequisites pass.
 Directory-install acceptance is listed as an after-publication check and does not circularly
 block submission. The readiness report is an evidence checklist, not an OpenAI approval or automatic verification
 of someone else's account. A copied/edited receipt cannot substitute for the actual test.
+Readiness exposes gate statuses and public package/binding metadata, without free-form gate
+evidence. Keep the detailed `--evidence` receipt outside the shareable output directory.
 
 Evidence schema `rai-publication-evidence@2` binds the candidate source commit, expected runtime
 commit, endpoint, issuer, public OAuth client and exact package SHA-256. The deployment record

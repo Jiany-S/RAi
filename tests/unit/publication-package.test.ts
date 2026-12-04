@@ -411,8 +411,12 @@ it('packages only public native workflow files and refuses to pass submission wi
   expect(again.status, again.stderr).toBe(0);
 });
 
-it('credits only evidence matching the generated package and its exact deployed runtime', () => {
-  const { readiness, result } = packageWith(matchedEvidence);
+it('credits matching deployed evidence without sharing private gate receipts', () => {
+  const privateMarker = 'SYNTHETIC_PRIVATE_GATE_RECEIPT_7d1a630e29f54cae';
+  const evidence = structuredClone(matchedEvidence);
+  for (const name of Object.keys(evidence.gates))
+    evidence.gates[name].evidence = privateMarker;
+  const { readiness, result, out } = packageWith(evidence);
   expect(readiness.bindingProblems).toEqual([]);
   expect(readiness.gates.freshPlusReview.status).toBe('passed');
   expect(readiness.gates.freshDirectoryInstallOnPlus.status).toBe('pending');
@@ -420,6 +424,30 @@ it('credits only evidence matching the generated package and its exact deployed 
   expect(readiness.deploymentId).toBe('synthetic-deployment-1');
   expect(readiness.readyForSubmission).toBe(!readiness.dirty);
   expect(result.status).toBe(readiness.dirty ? 2 : 0);
+  expect(
+    readFileSync(resolve(out, 'private-test-evidence.json'), 'utf8'),
+  ).toContain(privateMarker);
+  expect(result.stdout).not.toContain(privateMarker);
+  expect(result.stderr).not.toContain(privateMarker);
+  // The explicitly supplied private input is not a generated, shareable artifact.
+  for (const path of [
+    'rai-citation-review.zip',
+    'package-manifest.json',
+    'test-inputs/manuscript.zip',
+    'test-inputs/manifest.json',
+    'review-cases.json',
+    'readiness.json',
+  ])
+    expect
+      .soft(
+        readFileSync(resolve(out, path)).includes(Buffer.from(privateMarker)),
+        'private gate receipt copied into ' + path,
+      )
+      .toBe(false);
+  for (const name of Object.keys(readiness.gates))
+    expect.soft(readiness.gates[name]).toEqual({
+      status: readiness.gates[name].status,
+    });
 });
 
 it.each([
@@ -446,9 +474,19 @@ it.each([
   '--issuer=https://other.example',
   '--client-id=other-client',
 ])('invalidates a saved receipt when the actual package changes: %s', (arg) => {
-  const { readiness, result } = packageWith(matchedEvidence, [arg]);
+  const originChanged = arg.startsWith('--origin=');
+  const args = originChanged
+    ? [
+        arg,
+        '--issuer=' + matchedEvidence.candidate.issuer,
+        '--client-id=' + matchedEvidence.candidate.clientId,
+      ]
+    : [arg];
+  const { readiness, result } = packageWith(matchedEvidence, args);
   expect(result.status).toBe(2);
   expect(readiness.bindingProblems).toContain('candidate.packageSha256');
+  if (originChanged)
+    expect(readiness.bindingProblems).toContain('candidate.origin');
   expect(readiness.gates.freshPlusReview.status).toBe('pending');
 });
 
@@ -570,6 +608,89 @@ it.each(['output', 'output/publication/link'])(
     expect(existsSync(resolve(outside, 'publication'))).toBe(false);
   },
 );
+
+it.each([
+  { missing: 'issuer and client', oauthArgs: [] },
+  {
+    missing: 'client',
+    oauthArgs: ['--issuer=https://release-identity.example.invalid'],
+  },
+  { missing: 'issuer', oauthArgs: ['--client-id=reviewed-release-client'] },
+])(
+  'rejects a custom publication origin without explicit $missing settings',
+  ({ oauthArgs }) => {
+    const out = output();
+    const result = run(script, [
+      '--out=' + out,
+      '--origin=https://release.example.invalid',
+      ...oauthArgs,
+    ]);
+    expect(result.status, result.stderr).not.toBe(0);
+    expect(result.stderr).toContain(
+      'PUBLICATION_ORIGIN_REQUIRES_EXPLICIT_OAUTH',
+    );
+    expect(readdirSync(out)).toEqual([]);
+  },
+);
+
+it('packages a custom publication origin with its explicit issuer and client', async () => {
+  const out = output();
+  const result = run(script, [
+    '--out=' + out,
+    '--origin=https://release.example.invalid',
+    '--issuer=https://release-identity.example.invalid/',
+    '--client-id=reviewed-release-client',
+  ]);
+  expect(result.status, result.stderr).toBe(0);
+  const files = await readProjectArchive(
+    readFileSync(resolve(out, 'rai-citation-review.zip')),
+    new AbortController().signal,
+  );
+  const mcp = JSON.parse(
+    Buffer.from(
+      files.find((file) => file.path === 'mcp.json')!.bytes,
+    ).toString(),
+  );
+  expect(mcp.mcpServers.rai.url).toBe('https://release.example.invalid/mcp');
+  expect(mcp.mcpServers.rai.extensions['com.openai'].auth).toMatchObject({
+    authorizationUrl: 'https://release-identity.example.invalid/authorize',
+    tokenUrl: 'https://release-identity.example.invalid/oauth/token',
+    client: {
+      clientId: 'reviewed-release-client',
+      tokenEndpointAuthMethod: 'none',
+    },
+  });
+  const manifest = JSON.parse(
+    Buffer.from(
+      files.find((file) => file.path === 'plugin.json')!.bytes,
+    ).toString(),
+  );
+  expect(manifest.homepage).toBe('https://release.example.invalid/about');
+  expect(manifest.extensions['com.openai'].interface).toMatchObject({
+    websiteURL: 'https://release.example.invalid/about',
+    supportURL: 'https://release.example.invalid/support',
+    privacyPolicyURL: 'https://release.example.invalid/privacy',
+    termsOfServiceURL: 'https://release.example.invalid/terms',
+  });
+  expect(readReady(out)).toMatchObject({
+    origin: 'https://release.example.invalid',
+    issuer: 'https://release-identity.example.invalid/',
+    clientId: 'reviewed-release-client',
+  });
+});
+
+it('keeps the canonical staging origin compatible with its reviewed default OAuth settings', () => {
+  const out = output();
+  const result = run(script, [
+    '--out=' + out,
+    '--origin=https://web-production-95553.up.railway.app:443/',
+  ]);
+  expect(result.status, result.stderr).toBe(0);
+  expect(readReady(out)).toMatchObject({
+    origin: 'https://web-production-95553.up.railway.app',
+    clientId: 'tpc_apwajPFcdV16frGxPbGt36',
+  });
+});
 
 it('rejects insecure origins and output paths outside the publication artifact directory', () => {
   for (const arg of [
