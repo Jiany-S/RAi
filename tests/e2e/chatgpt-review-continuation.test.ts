@@ -133,11 +133,14 @@ describe('native manuscript continuation checkpoints', () => {
     const handle = opened.ref.handle;
     try {
       let result = await connection.call('rai_review_work', { handle });
+      expect(result.batch?.units).toHaveLength(5);
       let assessed = 0;
       let recordCalls = 0;
+      let largestBatch = 0;
       const seen = new Set<string>();
       while (result.batch && recordCalls < 25) {
         const batch = result.batch;
+        largestBatch = Math.max(largestBatch, batch.units.length);
         expect(result.review.progress.assessed).toBe(assessed);
         expect(batch.units.length).toBeLessThanOrEqual(20);
         const next = result.review.traversal.nextAction!;
@@ -167,8 +170,43 @@ describe('native manuscript continuation checkpoints', () => {
       expect(assessed).toBe(99);
       expect(seen.size).toBe(99);
       expect(recordCalls).toBeLessThan(10);
+      expect(largestBatch).toBeGreaterThan(5);
       expect(result.review.traversal.nextAction?.tool).toBe('rai_review_panel');
       expect(result.review.counts.accepted).toBe(0);
+    } finally {
+      await connection.close();
+    }
+  });
+
+  it('keeps all 99 units recordable by a cached five-assessment client omitting the new option', async () => {
+    const f = await fixture(false, 99);
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const connection = await connect(f.service);
+    const handle = opened.ref.handle;
+    try {
+      let assessed = 0;
+      for (let step = 0; step < 21; step++) {
+        const work = await connection.call('rai_review_work', { handle });
+        if (!work.batch) break;
+        expect(work.batch.units.length).toBeLessThanOrEqual(5);
+        const recorded = await connection.call('rai_review_record', {
+          handle,
+          expectedVersion: work.review.ref.version,
+          batchId: work.batch.id,
+          assessments: work.batch.units.map((unit) => ({
+            unitId: unit.id,
+            findings: [],
+          })),
+        });
+        assessed += work.batch.units.length;
+        expect(recorded.batch).toBeUndefined();
+        expect(recorded.review.progress.assessed).toBe(assessed);
+      }
+      expect(assessed).toBe(99);
     } finally {
       await connection.close();
     }

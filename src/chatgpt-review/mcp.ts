@@ -422,11 +422,11 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_work',
-    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. Adaptive batches contain at most 20 units within 24,000 passage bytes; the batch bound is not the whole manuscript scope. For a full manuscript request, start here, then use record with includeNextBatch:true to assess each returned batch until remainingPrepared is zero and batch:null; then verify the recorded citation concerns. This read neither assesses passages nor records researcher decisions.',
+    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. This entry point returns at most five units for compatibility with cached tool definitions. For a full manuscript request, start here, then use record with includeNextBatch:true to receive adaptive batches of at most 20 units within 24,000 passage bytes. Assess every returned batch until remainingPrepared is zero and batch:null, then verify the recorded citation concerns. This read neither assesses passages nor records researcher decisions.',
     'rai:read',
     chatWorkInput,
     async (actor, input, signal) => {
-      const { panel, ...work } = await reviews().work(actor, input, signal);
+      const { panel, ...work } = await reviews().work(actor, input, signal, 5);
       return {
         panel,
         result: {

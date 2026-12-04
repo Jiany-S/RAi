@@ -401,7 +401,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
     async panel(actor: Actor, raw: unknown, signal: AbortSignal) {
       return panelValue(await load(actor, raw, signal));
     },
-    async work(actor: Actor, raw: unknown, signal: AbortSignal) {
+    async work(actor: Actor, raw: unknown, signal: AbortSignal, unitLimit?: 5) {
       const s = await load(actor, raw, signal);
       return {
         stage:
@@ -410,7 +410,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
             : 'evidence-verification',
         remainingPrepared: s.document.units.length - s.assessed.length,
         panel: panelValue(s),
-        batch: nextBatch(s),
+        batch: nextBatch(s, unitLimit),
         sourceCatalog: s.document.sources.map(
           ({ id, title, access, locator, limitations, text }) => ({
             id,

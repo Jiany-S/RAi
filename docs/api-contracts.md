@@ -717,6 +717,6 @@ Native browser exports prepare the current reviewed file asynchronously, then sh
 explicit assessments, it returns the same bounded work payload as
 `rai_review_work`, including the next batch, exact remaining prepared count and
 current record arguments. The returned batch is not assessed automatically.
-Omitting the flag preserves the separate work/record flow. A repeated identical
+Omitting the flag preserves the separate work/record flow. The public work entry point retains at most five units for cached older tool schemas; larger returned batches require the new record option. A repeated identical
 saved packet does not duplicate coverage or findings. Existing owner, version,
 current-source and final authorization checks remain authoritative.
