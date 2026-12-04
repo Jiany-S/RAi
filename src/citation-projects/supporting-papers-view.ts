@@ -48,7 +48,7 @@ function syncIdentity(){
   doi.setCustomValidity(doi.required && !doi.value.trim()?'Enter a DOI or a versioned arXiv ID.':'');
 }
 const messages={VERSION_CONFLICT:'The manuscript or supporting papers changed. Reload and start a fresh review.',PROCESSING_CONFLICT:'Another PDF is being read. Wait a moment and retry.',QUOTA_EXCEEDED:'The paper, page or storage limit has been reached. Remove a paper or upload a shorter searchable PDF.',UNAUTHORIZED:'Your session expired. Reload to sign in again.',INVALID_INPUT:'Choose a bibliography entry with a DOI or versioned arXiv ID, or enter valid paper details.',NOT_FOUND:'This paper or project is no longer available.'};
-async function api(path,method='GET',body){const response=await fetch(path,{method,credentials:'same-origin',headers:{...(body?{'content-type':'application/json'}:{}),...(method!=='GET'?{'x-csrf-token':csrf}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(30000)});const value=await response.json();if(!response.ok)throw new Error(value.code||'REQUEST_FAILED');return value;}
+async function api(path,method='GET',body,timeoutMs=30000){const response=await fetch(path,{method,credentials:'same-origin',headers:{...(body?{'content-type':'application/json'}:{}),...(method!=='GET'?{'x-csrf-token':csrf}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(timeoutMs)});const value=await response.json();if(!response.ok)throw new Error(value.code||'REQUEST_FAILED');return value;}
 const fence=()=>({snapshotId:state.snapshotId,expectedVersion:state.expectedVersion,sourceGeneration:state.sourceGeneration});
 function failure(error){say(messages[error.message]||'This operation could not finish. Reload to check the saved papers before retrying.');}
 function render(){
@@ -138,7 +138,7 @@ el('paper-upload').addEventListener('submit',async event=>{
       reader.onerror=()=>reject(new Error('FILE_READ_FAILED'));
       reader.readAsDataURL(file);
     });
-    await api(base,'POST',{input,contentBase64});
+    await api(base,'POST',{input,contentBase64},300000);
     location.reload();
   } catch(error) { failure(error); }
   finally { button.disabled=false; }

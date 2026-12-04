@@ -314,6 +314,9 @@ export function createSnapshotSourceAccess(raw: unknown) {
       'not-found-is-snapshot-local-not-fabrication',
       'snapshot-cache-read-through-not-persistent',
     ]),
+    get metadataRecords() {
+      return structuredClone(records);
+    },
     get documents() {
       return structuredClone(documents);
     },
