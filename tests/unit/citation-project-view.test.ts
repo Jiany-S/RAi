@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Script } from 'node:vm';
 import { expect, it, vi } from 'vitest';
 import { projectPageScript } from '../../src/citation-projects/view.js';
+import { paperPageScript } from '../../src/citation-projects/supporting-papers-view.js';
 
 // Runs the actual static script with a minimal DOM/network double. This proves
 // client control flow, not browser rendering, file selection or host acceptance.
@@ -534,4 +535,14 @@ it('pauses polling for sign-in when the session expires instead of attempting la
   );
   await h.poll();
   expect(h.receiptReads).toEqual([id]);
+});
+
+it('gives supporting-PDF uploads the server receive window while other requests keep 30 seconds', () => {
+  expect(paperPageScript).toContain(
+    "async function api(path,method='GET',body,timeout=30000)",
+  );
+  expect(paperPageScript).toContain('signal:AbortSignal.timeout(timeout)');
+  expect(paperPageScript).toContain(
+    "await api(base,'POST',{input,contentBase64},300000);",
+  );
 });
