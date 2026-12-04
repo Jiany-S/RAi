@@ -136,7 +136,7 @@ const client = mountReviewPanel(
       !!openai?.openExternal || !!app.getHostCapabilities()?.openLinks,
     openSourceLink: async (url: string) => {
       const response = openai?.openExternal
-        ? await openai.openExternal({ href: url })
+        ? await openai.openExternal({ href: url, redirectUrl: false })
         : await app.openLink({ url });
       if (
         response &&

@@ -43,6 +43,11 @@ handles activation. Failure shows static recovery copy; raw provider errors and
 private ticket/file URLs are never passed to the link handler. Source-link failure
 does not change any decision or start a download.
 
+ChatGPT external navigation explicitly sets `redirectUrl: false` to preserve the
+validated source URL, including its `#page=N` fragment, without appending a
+conversation-return query. Other MCP hosts retain their standard `openLink` path.
+A refusal or failure does not trigger an automatic second navigation.
+
 New renders use `ui://rai/citation-review-v4.html`. Exact v3/v2/v1 resource aliases
 remain anonymously readable as static document-free UI. A host retaining an old
 strict client bundle may need a newly rendered/reopened card to understand the
