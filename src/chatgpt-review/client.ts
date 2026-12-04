@@ -1940,6 +1940,7 @@ export class ReviewPanelClient {
       );
     } else if (
       coverage.checked &&
+      !this.blocked &&
       (!this.verifyOnConnect || this.freshness === 'current') &&
       (panel.state === 'ready' || panel.state === 'partial')
     ) {

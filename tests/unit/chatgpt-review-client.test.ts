@@ -1141,15 +1141,28 @@ it('reports a definite pre-write refusal at the finding without an automatic re-
   );
 });
 
-it.each(['UNAUTHORIZED', 'UI_CAPABILITY_EXPIRED'])(
-  'waits for an explicit refresh after a decision receives %s',
-  async (code) => {
+it.each([
+  { state: 'ready', code: 'UNAUTHORIZED' },
+  { state: 'ready', code: 'UI_CAPABILITY_EXPIRED' },
+  { state: 'partial', code: 'UNAUTHORIZED' },
+  { state: 'partial', code: 'UI_CAPABILITY_EXPIRED' },
+] as const)(
+  'waits for an explicit refresh without certifying completed text after a $state decision receives $code',
+  async ({ state, code }) => {
+    const current = panel();
+    current.state = state;
+    current.progress = { assessed: 2, prepared: 2, total: 2, unit: 'pages' };
     const callAction = vi
       .fn<ReviewBridge['callAction']>()
+      .mockResolvedValueOnce(result(current))
       .mockResolvedValueOnce({ isError: true, structuredContent: { code } })
-      .mockResolvedValueOnce(result(panel()));
-    const h = harness({ callAction });
-    h.emit(result(panel()));
+      .mockResolvedValueOnce(result(current));
+    const h = harness({ callAction }, 0, true);
+    h.emit(result(current));
+    await h.client.start();
+    expect(h.root.textContent).toContain('Available text reviewed');
+    expect(h.root.textContent).toContain('All available text inspected');
+    expect(h.button('Accept').disabled).toBe(false);
     h.button('Accept').focus();
     h.button('Accept').click();
     const row = () =>
@@ -1166,14 +1179,27 @@ it.each(['UNAUTHORIZED', 'UI_CAPABILITY_EXPIRED'])(
       .find((item) => item.tag === 'button' && item.textContent === 'Refresh')!;
     expect(h.doc.activeElement).toBe(refresh);
     expect(row().textContent).not.toContain('Try again');
-    h.emit(result(panel()));
+    expect(h.root.textContent).not.toContain('Available text reviewed');
+    expect(h.root.textContent).not.toContain('All available text inspected');
+    for (const label of [
+      'Accept',
+      'Reject',
+      'Unresolved',
+      'Download page-anchored review report (HTML)',
+    ])
+      expect(h.button(label).disabled).toBe(true);
+    h.emit(result(current));
+    expect(h.root.textContent).not.toContain('Available text reviewed');
     expect(h.button('Accept').disabled).toBe(true);
     h.button('Accept').click();
     h.button('Reject').click();
-    expect(callAction).toHaveBeenCalledTimes(1);
+    expect(callAction).toHaveBeenCalledTimes(2);
     refresh.click();
     await vi.waitFor(() => expect(h.button('Accept').disabled).toBe(false));
+    expect(h.root.textContent).toContain('Available text reviewed');
+    expect(h.root.textContent).toContain('All available text inspected');
     expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+      'refresh',
       'decision',
       'refresh',
     ]);
