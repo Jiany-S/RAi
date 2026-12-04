@@ -81,13 +81,14 @@ correctness remain separate. Evidence: `compact-paragraph-coverage.test.ts` and
 
 Scoped to #150 review-progress retention; these checks do not establish citation accuracy or deployment.
 
-| Failure                                                                      | Required behavior                                                                                                                                    | Evidence                                                                  |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Engine is lost before optional evidence work or explicit save                | First assessed batch remains owner-readable as partial saved guidance; active engine is absent after restart                                         | `owned-review-checkpoint.test.ts`, PostgreSQL `owned-review.test.ts`      |
-| Automatic checkpoint hits storage limit, outage or five-second wait deadline | If reauthorization succeeds, return accepted coverage, explicit unsaved state and static error; permit continuation and explicit save without replay | `owned-review-checkpoint.test.ts`                                         |
-| Storage contention also blocks required reauthorization                      | Fail closed and drop active state; the optional wait deadline does not cancel an SQL transaction or bypass the authority fence                       | `owned-review-checkpoint.test.ts`; actual SQL contention remains untested |
-| Journal acknowledges after its automatic deadline                            | Do not clear unsaved state or mark later work saved; no repeated automatic writes                                                                    | `owned-review-checkpoint.test.ts`                                         |
-| Draft changes or call is cancelled during automatic save                     | Return no successful stale assessment; preserve owner/current-revision fences                                                                        | `owned-review-checkpoint.test.ts`                                         |
+| Failure                                                                      | Required behavior                                                                                                                                                                     | Evidence                                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Engine is lost before optional evidence work or explicit save                | First assessed batch remains owner-readable as partial saved guidance; active engine is absent after restart                                                                          | `owned-review-checkpoint.test.ts`, PostgreSQL `owned-review.test.ts`      |
+| Automatic checkpoint hits storage limit, outage or five-second wait deadline | If reauthorization succeeds, return accepted coverage, explicit unsaved state and static error; permit continuation and explicit save without replay                                  | `owned-review-checkpoint.test.ts`                                         |
+| Storage contention also blocks required reauthorization                      | Fail closed and drop active state; the optional wait deadline does not cancel an SQL transaction or bypass the authority fence                                                        | `owned-review-checkpoint.test.ts`; actual SQL contention remains untested |
+| Journal acknowledges after its automatic deadline                            | Do not clear unsaved state or mark later work saved; no repeated automatic writes                                                                                                     | `owned-review-checkpoint.test.ts`                                         |
+| Draft changes or call is cancelled during automatic save                     | Return no successful stale assessment; preserve owner/current-revision fences                                                                                                         | `owned-review-checkpoint.test.ts`                                         |
+| Portal poll overlaps a completed MCP save’s final authorization check        | Keep the current owner and source checks independent of the operation lock. Return the save result if access is current. Cancelling this final check leaves the active review intact. | `owned-source-bundle.test.ts`                                             |
 
 ## Citation-integrity evaluation prototype
 
@@ -498,6 +499,10 @@ saved exports. Follow nested inputs in document order, stop at the first documen
 the parser's refusal of ambiguous or escaping paths. Inactive and body-only inputs do not establish
 availability. The same template suite covers first accepted natbib/biblatex ZIPs without rewriting
 their bytes, nested paths, inactive includes, cycles and an included document start.
+
+A literal preamble `\endinput` ends only that file after its current line, preserving same-line
+declarations and parent continuation. Later package declarations cannot enable a citation command.
+The template suite exercises LF, CRLF and CR endings and the accepted export itself.
 
 | Ordinary source preparation failure                                              | Required behavior                                                                                                        | Check                                                          |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |

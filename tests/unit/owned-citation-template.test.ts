@@ -395,3 +395,40 @@ it('refuses ambiguous include paths and terminates preamble cycles', () => {
   };
   expect(savedCitationTemplateCompatible(cyclic, generic)).toBe(true);
 });
+it.each(['\n', '\r\n', '\r'])(
+  'does not emit a natbib command declared after an included file ends with %j',
+  async (lineEnding) => {
+    const original = draft('\\input{preamble}');
+    const input = {
+      ...original,
+      sources: {
+        ...original.sources,
+        'preamble.tex':
+          '\\endinput' + lineEnding + '\\usepackage{natbib}' + lineEnding,
+      },
+    };
+    const { artifact } = await accepted(
+      manuscriptCitationTemplate(input, generic)!,
+      input,
+    );
+    expect(artifact.proposedSources['main.tex']).toContain('\\cite{synthetic}');
+  },
+);
+
+it('honors declarations on the same line as endinput and resumes the parent', () => {
+  const original = draft('\\input{preamble}\n\\usepackage{biblatex}');
+  const input = {
+    ...original,
+    sources: {
+      ...original.sources,
+      'preamble.tex': '\\endinput\\usepackage{natbib}\n',
+    },
+  };
+  const biblatex: ConfirmedTemplate = {
+    ...generic,
+    id: 'operator-generic-parencite@1',
+    citationCommand: 'parencite',
+  };
+  expect(manuscriptCitationTemplate(input, generic)).toBe(generic);
+  expect(manuscriptCitationTemplate(input, biblatex)).toBe(biblatex);
+});
