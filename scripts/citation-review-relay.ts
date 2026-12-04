@@ -20,6 +20,7 @@ export const RELAY_LIMITS = {
   turns: 10,
   requestsPerTurn: 6,
   mcpCalls: 60,
+  maxBatchBytes: 40_000,
   draftBytes: 1_000_000,
   snapshotBytes: 4_000_000,
   responseBytes: 2_000_000,
@@ -34,6 +35,7 @@ export interface RelayOptions {
   condition: RelayCondition;
   signal?: AbortSignal;
   deadlineMs?: number;
+  operatorDeadlineAt?: number;
   template?: ConfirmedTemplate;
   /** Host-selected original file bytes; CLI computes these, never the model. */
   inputFileHashes?: { draft: string; sourceSnapshot: string };
@@ -51,6 +53,7 @@ type Code =
   | 'INVALID_RESPONSE_JSON'
   | 'INVALID_ACTION'
   | 'REQUEST_BATCH_LIMIT'
+  | 'PARAGRAPH_BATCH_BYTE_LIMIT'
   | 'TOOL_DENIED'
   | 'SESSION_SCOPE_DENIED'
   | 'MCP_CALL_LIMIT'
@@ -288,17 +291,24 @@ type Frame = Record<string, unknown>;
 /** Real MCP, no model client. Host paths never become model tool capabilities. */
 export async function createRelay(options: RelayOptions) {
   const deadlineMs = options.deadlineMs ?? RELAY_LIMITS.deadlineMs;
+  const startedAt = Date.now();
+  const operatorDeadlineAt = options.operatorDeadlineAt;
   if (
     !['mcp-generic', 'mcp-rai'].includes(options.condition) ||
     !Number.isInteger(deadlineMs) ||
     deadlineMs < 1 ||
     deadlineMs > 3_600_000 ||
+    (operatorDeadlineAt !== undefined &&
+      (!Number.isSafeInteger(operatorDeadlineAt) ||
+        operatorDeadlineAt > startedAt + deadlineMs)) ||
     (options.inputFileHashes &&
       Object.values(options.inputFileHashes).some(
         (s) => !/^[a-f0-9]{64}$/u.test(s),
       ))
   )
     return error('INVALID_RELAY_OPTIONS');
+  if (operatorDeadlineAt !== undefined && operatorDeadlineAt <= startedAt)
+    return error('DEADLINE');
   let template: ConfirmedTemplate | undefined;
   if (options.template !== undefined) {
     const checked = templateSchema.safeParse(options.template);
@@ -315,7 +325,10 @@ export async function createRelay(options: RelayOptions) {
     hostConfirmedTemplate: template !== undefined,
     venueCertification: false,
     researcherAcceptance: false,
-    reviewLimits: { maxBatchParagraphs: 20 },
+    reviewLimits: {
+      maxBatchParagraphs: 20,
+      maxBatchBytes: RELAY_LIMITS.maxBatchBytes,
+    },
     limits: { ...RELAY_LIMITS, deadlineMs },
   };
   const draft = draftInput.safeParse(options.draft);
@@ -381,6 +394,7 @@ export async function createRelay(options: RelayOptions) {
   const sessions = new ReviewSessions({
     evidence: createCorpusEvidencePort(access),
     maxBatchParagraphs: 20,
+    maxBatchBytes: RELAY_LIMITS.maxBatchBytes,
     ...(template === undefined ? {} : { template }),
   });
   const server = createCitationReviewServer(sessions);
@@ -416,6 +430,7 @@ export async function createRelay(options: RelayOptions) {
       'method' in message &&
       ['tools/list', 'tools/call'].includes(message.method)
     ) {
+      requireActive();
       if (counts.dispatched >= RELAY_LIMITS.mcpCalls)
         return error('MCP_CALL_LIMIT');
       counts.dispatched++;
@@ -437,15 +452,22 @@ export async function createRelay(options: RelayOptions) {
   const onAbort = () => interrupt('CANCELLED');
   options.signal?.addEventListener('abort', onAbort, { once: true });
   if (options.signal?.aborted) onAbort();
-  const timer = setTimeout(() => {
-    interrupt('DEADLINE');
-    if (!busy) void close(stopCode());
-  }, deadlineMs);
+  const deadlineAt = operatorDeadlineAt ?? Date.now() + deadlineMs;
+  const timer = setTimeout(
+    () => {
+      interrupt('DEADLINE');
+      if (!busy) void close(stopCode());
+    },
+    operatorDeadlineAt === undefined
+      ? deadlineMs
+      : Math.max(0, deadlineAt - Date.now()),
+  );
   timer.unref();
   function stopCode(): Code {
     return interruption ?? 'CANCELLED';
   }
   function requireActive() {
+    if (!interruption && Date.now() >= deadlineAt) interrupt('DEADLINE');
     if (interruption || control.signal.aborted) return error(stopCode());
   }
   async function close(reason: string = 'operator-closed'): Promise<Frame> {
@@ -498,7 +520,7 @@ export async function createRelay(options: RelayOptions) {
     args: Record<string, unknown>,
     origin: 'bootstrap' | 'model',
   ) {
-    control.signal.throwIfAborted();
+    requireActive();
     await record('mcp-request', {
       origin,
       name,
@@ -506,6 +528,7 @@ export async function createRelay(options: RelayOptions) {
       dispatchOrdinal: counts.dispatched + 1,
     });
     try {
+      requireActive();
       const result = await client.callTool(
         { name, arguments: args },
         undefined,
@@ -534,6 +557,7 @@ export async function createRelay(options: RelayOptions) {
       method: 'tools/list',
       dispatchOrdinal: counts.dispatched + 1,
     });
+    requireActive();
     const catalog = await client.listTools(
       {},
       { signal: control.signal, timeout: 65_000 },
@@ -625,6 +649,7 @@ export async function createRelay(options: RelayOptions) {
         configuration,
       }) + '\n',
     );
+    requireActive();
     bootstrap = {
       kind: 'relay-bootstrap',
       schemaVersion: 'rai-citation-review-relay@1',
@@ -694,16 +719,26 @@ export async function createRelay(options: RelayOptions) {
           return error('INVALID_CAPTURE');
         }
         const checked = z
-          .strictObject({ response: z.string().refine(scalar) })
+          .strictObject({
+            response: z.string().refine(scalar),
+            invalidOuterBlock: z.literal(true).optional(),
+          })
           .safeParse(envelope);
         if (!checked.success) return error('INVALID_CAPTURE');
         const response = checked.data.response;
         if (Buffer.byteLength(response) > RELAY_LIMITS.responseBytes)
           return error('RESPONSE_LIMIT');
         const literal = await save(prefix + '-response.txt', response);
-        await record('response-captured', { turn, capture, literal });
+        const { invalidOuterBlock } = checked.data;
+        await record('response-captured', {
+          turn,
+          capture,
+          literal,
+          ...(invalidOuterBlock ? { invalidOuterBlock } : {}),
+        });
         // An admitted capture is retained literally even if its write is
         // interrupted. Retention does not authorize accepting a late final.
+        if (invalidOuterBlock) return error('INVALID_RESPONSE_JSON');
         const payload = parseRelayResponse(response);
         if (
           payload &&
@@ -758,6 +793,12 @@ export async function createRelay(options: RelayOptions) {
             denial = 'TOOL_DENIED';
           else if (foreignSession(request.arguments, handle.sessionId))
             denial = 'SESSION_SCOPE_DENIED';
+          else if (
+            request.name === 'rai_review_next_batch' &&
+            typeof request.arguments.maxBytes === 'number' &&
+            request.arguments.maxBytes > RELAY_LIMITS.maxBatchBytes
+          )
+            denial = 'PARAGRAPH_BATCH_BYTE_LIMIT';
           else if (counts.dispatched >= RELAY_LIMITS.mcpCalls)
             denial = 'MCP_CALL_LIMIT';
           if (denial) {
@@ -863,7 +904,7 @@ export async function runRelay(
   const values = new Map<string, string>();
   for (const arg of args) {
     const match =
-      /^--(draft|source-snapshot|run-dir|condition|citation-command|deadline-ms)=(.+)$/u.exec(
+      /^--(draft|source-snapshot|run-dir|condition|citation-command|deadline-ms|operator-deadline-epoch-ms)=(.+)$/u.exec(
         arg,
       );
     if (!match || values.has(match[1]!)) return error('INVALID_RELAY_OPTIONS');
@@ -878,6 +919,9 @@ export async function runRelay(
   )
     return error('INVALID_RELAY_OPTIONS');
   const deadline = values.get('deadline-ms');
+  const operatorDeadline = values.get('operator-deadline-epoch-ms');
+  if (operatorDeadline !== undefined && !/^\d{13}$/u.test(operatorDeadline))
+    return error('INVALID_RELAY_OPTIONS');
   if (
     deadline !== undefined &&
     (!/^[1-9]\d{0,6}$/u.test(deadline) || Number(deadline) > 3_600_000)
@@ -906,6 +950,9 @@ export async function runRelay(
     runDir: values.get('run-dir')!,
     condition: values.get('condition')! as RelayCondition,
     deadlineMs,
+    ...(operatorDeadline === undefined
+      ? {}
+      : { operatorDeadlineAt: Number(operatorDeadline) }),
     inputFileHashes: { draft: draft.sha256, sourceSnapshot: source.sha256 },
     ...(signal === undefined ? {} : { signal }),
     ...(values.has('citation-command')

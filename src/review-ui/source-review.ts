@@ -18,6 +18,11 @@ import {
 import type { ReviewSessions } from './service.js';
 
 export const SOURCE_REVIEW_VERSION = 'rai-cited-source-review@1';
+export const SOURCE_CATALOG_LIMITATIONS = Object.freeze([
+  'retrieval-is-not-support',
+  'supplied-text-is-not-literature-completeness',
+]);
+export const ABSTRACT_ACCESS_LIMITATION = 'inspect-abstract-from-metadata';
 const claimSpan = z.strictObject({
   start: z.int().min(0).max(2_097_152),
   end: z.int().positive().max(2_097_152),
@@ -243,10 +248,7 @@ export class ReviewSourceSessions {
           selectionId: null,
           selection: null,
           limitations: [
-            ...new Set([
-              ...window.limitations,
-              'inspect-abstract-from-metadata',
-            ]),
+            ...new Set([...window.limitations, ABSTRACT_ACCESS_LIMITATION]),
           ],
         };
       const receipt = admitted.get(window.id)!;
@@ -321,10 +323,7 @@ export class ReviewSourceSessions {
         generation: snapshot.generation,
         revision: snapshot.revision,
         catalog: state.corpus.metadata(),
-        limitations: [
-          'retrieval-is-not-support',
-          'supplied-text-is-not-literature-completeness',
-        ],
+        limitations: [...SOURCE_CATALOG_LIMITATIONS],
       };
     }
     if (request.operation === 'search') {

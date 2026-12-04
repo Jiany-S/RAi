@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
+  digest,
   pinExact,
   pinMatches,
   pinSchema,
@@ -13,6 +14,7 @@ export const targetStatusPath =
   'evals/manifests/citation-review-retrieval-target-status-v1.json';
 const manifestSchema = z.object({
   schemaVersion: z.literal('citation-review-retrieval-target-status@1'),
+  selectionSha256: digest,
   families: z
     .array(
       z.object({
@@ -40,8 +42,15 @@ export function packetManifest(input: unknown) {
 }
 
 export async function checkPackets(input: unknown, root: string) {
+  return checkPacketPins(packetManifest(input).rows, root);
+}
+
+export async function checkPacketPins(
+  rows: ReturnType<typeof packetManifest>['rows'],
+  root: string,
+) {
   return Promise.all(
-    packetManifest(input).rows.map(async (expected) => {
+    rows.map(async (expected) => {
       try {
         const actual = await pinExact(root, expected.path);
         return { path: expected.path, pass: pinMatches(expected, actual) };

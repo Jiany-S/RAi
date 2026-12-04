@@ -221,6 +221,7 @@ export class ReviewSessions {
       /** Trusted-host preparation and batch caps, validated by the domain. */
       maxParagraphs?: number;
       maxBatchParagraphs?: number;
+      maxBatchBytes?: number;
     } = {},
   ) {
     this.#now = options.now ?? Date.now;
@@ -284,6 +285,9 @@ export class ReviewSessions {
         ...(this.options.maxBatchParagraphs === undefined
           ? {}
           : { maxBatchParagraphs: this.options.maxBatchParagraphs }),
+        ...(this.options.maxBatchBytes === undefined
+          ? {}
+          : { maxBatchBytes: this.options.maxBatchBytes }),
       },
       attachHumanDecisions: (access) => {
         human = access;
