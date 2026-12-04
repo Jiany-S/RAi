@@ -1951,9 +1951,10 @@ export class ReviewPanelClient {
     passage: ExactPassage,
     key: string,
     details?: HTMLElement[],
+    sourceTitle?: string,
   ): HTMLElement {
     const block = this.make('div');
-    block.append(this.passageLocator(passage, key));
+    block.append(this.passageLocator(passage, key, sourceTitle));
     const quote = this.make('blockquote', passage.text);
     quote.setAttribute('aria-label', 'Exact inspected passage');
     block.append(quote);
@@ -1970,12 +1971,19 @@ export class ReviewPanelClient {
     return block;
   }
 
-  private passageLocator(passage: ExactPassage, key: string): HTMLElement {
+  private passageLocator(
+    passage: ExactPassage,
+    key: string,
+    sourceTitle?: string,
+  ): HTMLElement {
     const locator = this.make('p', locatorText(passage), 'rai-locator');
     if (passage.locator.kind === 'web') {
       const href = publicSourceUrl(passage.locator.url);
       if (href) {
-        const link = this.sourceLink(href, passage.locator.label, key);
+        const label = sourceTitle
+          ? `${sourceTitle} · ${passage.locator.label}`
+          : passage.locator.label;
+        const link = this.sourceLink(href, label, key);
         locator.replaceChildren(link);
       }
     }
@@ -2067,9 +2075,12 @@ export class ReviewPanelClient {
       passage.text.length > 2400 ||
       /<\/?(?:jats:)?[A-Za-z][^>]*>/u.test(passage.text);
     if (promotedIndex < 0 && !longOrMarkup)
-      return { view: this.passage(passage, key, details), promotedIndex };
+      return {
+        view: this.passage(passage, key, details, source.title),
+        promotedIndex,
+      };
     const view = this.make('div', undefined, 'rai-focused-evidence');
-    view.append(this.passageLocator(passage, key));
+    view.append(this.passageLocator(passage, key, source.title));
     if (selected) {
       view.append(this.make('h4', 'Selected evidence quote'));
       const quote = this.make('blockquote', selected);
@@ -2093,7 +2104,7 @@ export class ReviewPanelClient {
         'Exact source text as received, including any markup.',
         'rai-muted',
       ),
-      this.passage(passage, key + '-full'),
+      this.passage(passage, key + '-full', undefined, source.title),
     );
     details.push(full);
     return { view, promotedIndex };
@@ -2296,7 +2307,19 @@ export class ReviewPanelClient {
     const key = `evidence-${findingId}-${source.id}`;
     const block = this.make('div', undefined, 'rai-source');
     const details: HTMLElement[] = [];
-    block.append(this.make('p', source.title, 'rai-source-title'));
+    const title = this.make('p', undefined, 'rai-source-title');
+    const sourceTarget =
+      source.sourceLink && publicSourceUrl(source.sourceLink.url);
+    if (sourceTarget && source.sourceLink) {
+      title.append(
+        this.sourceLink(
+          sourceTarget,
+          `${source.title} · ${source.sourceLink.label}`,
+          key + '-target',
+        ),
+      );
+    } else title.textContent = source.title;
+    block.append(title);
     const identity =
       source.identityOrigin === 'supplied'
         ? 'Identity supplied with the paper'
@@ -2315,17 +2338,6 @@ export class ReviewPanelClient {
       this.make('p', access, 'rai-access-label'),
     );
     block.append(provenance);
-    const sourceTarget = source.sourceLink
-      ? publicSourceUrl(source.sourceLink.url)
-      : undefined;
-    if (sourceTarget)
-      block.append(
-        this.sourceLink(
-          sourceTarget,
-          source.sourceLink!.label,
-          key + '-target',
-        ),
-      );
     let promotedIndex = -1;
     if (source.passage) {
       const focused = this.evidencePassage(source, key, details);

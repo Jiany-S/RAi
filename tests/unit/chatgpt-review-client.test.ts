@@ -1886,6 +1886,8 @@ it('opens only the recorded public source/page target through the host and retai
   h.emit(result(value));
   const link = h.root.descendants().find((item) => item.tag === 'a')!;
   expect(link.href).toBe(url);
+  expect(link.textContent).toContain(source.title);
+  expect(link.getAttribute('aria-label')).toContain(source.title);
   expect(link.getAttribute('aria-label')).toContain('opens in a new tab');
   const preventDefault = vi.fn();
   link.focus();
