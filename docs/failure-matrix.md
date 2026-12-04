@@ -1,5 +1,24 @@
 # Application Failure Matrix
 
+Native exact source lookup: DOI/arXiv queries previously entered title discovery and cached
+common words could intercept a different paper query. Exact IDs now bypass title discovery,
+check returned identity/version and retain abstract-only scope. Wrong/unknown versions,
+missing abstracts and unavailable existing providers yield no usable evidence. Regression
+controls cover direct dispatch, identity mismatch, cross-version cache isolation, durable
+record serialization and arbitrary-URL refusal. These are offline engineering checks; the
+original Plus source-retrieval failure and fresh deployed acceptance remain separate.
+
+## Retained legacy rehearsal startup
+
+| Failure                                              | Required behavior                                                                                                                                                                  | Check                       |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Compiled REST child exits or cannot spawn            | Fail with static child-exit/spawn classification and numeric exit/safe signal metadata; never wait for an exited child during cleanup                                              | `rehearsal-startup.test.ts` |
+| Live child never becomes ready                       | Retain the 15-second startup gate, one-second request deadline and 100 ms polling; distinguish refusal, timeout, HTTP unavailability and other transport failures                  | `rehearsal-startup.test.ts` |
+| Child output contains private data or excessive text | Drain streams, retain at most 16 KiB of stderr for allowlisted startup-code classification, and report only lengths/hashes/static metadata; preserve the successful rehearsal JSON | `rehearsal-startup.test.ts` |
+
+These diagnostics explain a failed engineering rehearsal; an isolated startup pass does not
+replace the complete `pnpm verify` gate or establish native/human acceptance.
+
 ## Correction availability
 
 | Failure                                                                           | Required behavior                                                                                                        | Check                                                                                           |

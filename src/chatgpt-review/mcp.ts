@@ -438,7 +438,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_source',
-    'Read exact permitted supporting text by sourceId/start, or search scholarly evidence using searchTerms. When the researcher or bibliography supplies an exact canonical PMLR .html publication URL, pass that URL alone in searchTerms before title search; this retrieves original PDF page receipts for both PDF and LaTeX manuscripts. Use relatedSources page IDs to inspect the relevant physical page. Preserve typed refusals and unavailable scope; outside web reading cannot substitute for RAi passage receipts. No match is not evidence of absence. RAi runs no model.',
+    'Read exact permitted supporting text by sourceId/start, or search scholarly evidence using searchTerms. Prefer a supplied exact DOI or versioned arXiv ID alone in searchTerms (doi:10.1234/example or arXiv:1706.03762v7); these use existing index ID lookups and return matching abstracts only. Never treat those abstracts as inspected full text. When the researcher or bibliography supplies an exact canonical PMLR .html publication URL, pass that URL alone in searchTerms before title search; this retrieves original PDF page receipts for both PDF and LaTeX manuscripts. Use relatedSources page IDs to inspect the relevant physical page. Preserve typed refusals and unavailable scope; outside web reading cannot substitute for RAi passage receipts. No match is not evidence of absence. RAi runs no model.',
     'rai:write',
     chatSourceInput,
     async (actor, input, signal) => {

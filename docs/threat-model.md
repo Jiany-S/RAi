@@ -1,5 +1,19 @@
 # Lightweight threat model
 
+The retained legacy rehearsal treats child stdout/stderr and transport errors as private.
+Its startup failure report includes only fixed failure categories, numeric child exit status,
+allowlisted signals/startup codes and observed output lengths/hashes with stream-completion
+markers. Only a bounded 16 KiB stderr
+prefix is inspected; no raw output, environment, URL, error message or configuration value is
+serialized. Success output and the existing readiness deadline remain unchanged.
+
+Native source selection parses exact DOI/arXiv identifiers into existing fixed resolver calls.
+Supplied identifier URLs are not fetched or followed. Direct lookup must match the requested
+identifier and any requested arXiv version; a self-consistent wrong result is insufficient.
+Cached unrelated text cannot satisfy a multiword query through a shared common word, and
+cached pinned revisions cannot impersonate an unversioned current lookup. Supplied source
+identity and abstract inspection remain qualified; no publisher full-text verification is implied.
+
 Citation-package availability is bounded literal preamble analysis, never TeX execution. Executable
 grouped `\endinput` limits only that file after its current line, including its closing braces;
 masked definitions/comments/verbatim and conditional/body-only declarations grant no availability.
