@@ -37,6 +37,8 @@ export interface ReviewHost {
   ): Promise<ReviewToolResult>;
   supportsDownloads(): boolean;
   supportsLinks?(): boolean;
+  /** Trusted adapter policy only; never inferred from tool data or delivery failure. */
+  preferredDownloadDelivery?(): 'native' | 'direct';
   download?(file: {
     url: string;
     filename: string;
@@ -496,8 +498,15 @@ export function createHostReviewBridge(
         filename: file.filename,
         mimeType: file.mimeType,
       };
+      const preferDirect =
+        canTryDirect && host.preferredDownloadDelivery?.() === 'direct';
       let delivery: 'native' | 'direct';
-      if (input.delivery !== 'direct' && nativeAdvertised && host.download) {
+      if (
+        input.delivery !== 'direct' &&
+        !preferDirect &&
+        nativeAdvertised &&
+        host.download
+      ) {
         diagnostic = {
           operation: 'export',
           stage: 'native-download',
