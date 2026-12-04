@@ -79,5 +79,6 @@
   "humanCodeOwnerApproval": false,
   "nativePdfReportEvidence": "chatgpt-native-pdf-365177d.json",
   "nativeSuppliedSourceZipEvidence": "chatgpt-native-zip-support-365177d.json",
-  "retainedInitialPdfFailure": "Initial source lookup returned unavailable/no permitted receipts; an ordinary exact canonical-URL retry succeeded in the same review. The first failure remains recorded."
+  "retainedInitialPdfFailure": "Initial source lookup returned unavailable/no permitted receipts; an ordinary exact canonical-URL retry succeeded in the same review. The first failure remains recorded.",
+  "nativePublicGithubEvidence": "chatgpt-native-public-github-365177d.json"
 }

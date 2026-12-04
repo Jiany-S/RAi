@@ -11,7 +11,8 @@ to that checkpoint until a new revision is actually checked.
 The PR also includes these follow-up code checkpoints: source-layout recovery
 `258288b` with boundary fixes `a97485d`, the reading hierarchy/source-link design `d145587`
 with exact-link follow-up `72e7400` and panel-width fixes `087fe70`, effective source-routing
-guidance/typed provider recovery `da7b611`, and accurate incomplete-download copy `ffa25d5`.
+guidance/typed provider recovery `da7b611`, accurate incomplete-download copy `ffa25d5`,
+and trusted ChatGPT delivery preference `8dfe14d`.
 Their focused checks passed before composition. They still require full combined verification
 and fresh native tests; staging remains on `365177d`.
 The shared branch also preserves the separately reviewed save-acknowledgment fix `7f0dc6d`
@@ -24,9 +25,22 @@ not itself an open conditional. Independent AI review passed 34/34 controlled ch
 approved this child for staging validation. The first failed review is retained. This is
 separate from composed verification, native acceptance and protected-main code-owner approval.
 
-Publication checks on the composed code passed 239 focused tests across 17 files, server/UI
+Publication checks on the composed code passed 282 focused tests across 17 files, server/UI
 typecheck, full lint/format checks, the static UI build and preview generation. Full aggregate
-verification and fresh native tests of these new changes remain pending.
+verification and fresh native tests of this final publication remain release gates.
+
+The later grouped/conditional `\endinput` blocker is resolved by `2ee7bef` and `4e24b0e`.
+Independent AI review passed 68 controls: 34 new endinput/template/layout/compiler cases and
+34 rerun layout/export controls. Its four first XeLaTeX invocations exited zero; first failures
+remain recorded. The other 275 runtime blobs match `555a569`; 46 earlier combined controls are
+explicitly reused, not presented as newly rerun. This child is approved for staging validation;
+the final publication still needs unchanged full verification and fresh native acceptance.
+
+Delivery child `8dfe14d` passed 23 independent bridge/link/privacy/refusal/stale/portability
+controls. When ChatGPT exposes its trusted direct-download helper, that path is the initial
+one-click choice; generic MCP hosts retain native-first delivery. There is still one attempt,
+with no automatic fallback after refusal. Earlier native host failures remain recorded.
+The new default has not yet been verified natively on a deployment of this candidate.
 
 ## Get the code and run the focused checks
 
@@ -136,6 +150,8 @@ The [PDF report evidence](evidence/chatgpt-native-pdf-365177d.json) and
 [supplied-source ZIP evidence](evidence/chatgpt-native-zip-support-365177d.json) summarize later
 independent checks at the same live pin. They contain hashes and scoped results, without
 private conversation links, user paths or full manuscript/source quotations.
+The [bare public GitHub trial](evidence/chatgpt-native-public-github-365177d.json) separately
+records 17/17 reviewed units and a saved static findings report; it claims no accepted edits.
 
 | Journey/check at `365177d`          | Observed state                                                                                                                                                                                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
