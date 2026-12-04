@@ -56,13 +56,16 @@ panel contents and capability; a wrapper cannot hide a conflicting flat or full 
 Explicit `status: "error"` / `isError: true` in known public result/envelope locations vetoes
 hydration. This does not infer errors from arbitrary fields or introduce another auth transport.
 
-The static `ui://rai/citation-review-v3.html` resource and its compatible v2 and v1
+The static `ui://rai/citation-review-v4.html` resource and its compatible v3, v2 and v1
 saved-card aliases contain no private manuscript data.
 Anonymous discovery permits only the exact static resource. Private model operations require
 current OAuth ownership; app decisions also require a purpose-bound signed capability held in
 private tool metadata. Version CAS, final authorization and monotonic source-generation checks
 prevent stale or foreign mutation, including same-byte restoration. No tool/model verdict is
-researcher approval. The capability channel is not proof of physical human presence.
+researcher approval. The app-only decision boundary assumes the host keeps private tool-result
+metadata and widget-held capabilities out of model-visible content. If the host exposes that
+channel to the model, possession of the capability no longer distinguishes an app action from
+a model action. The capability channel is not proof of physical human presence.
 
 The component renders untrusted text as text and permits only safe web links. The bundled UI
 loads no external scripts or arbitrary network resources. Native host file URLs are transient,
@@ -382,6 +385,11 @@ Review on each connector/transport/data/effect change. On disclosure, stop proce
 credentials, preserve sanitized evidence, notify privately, and add a regression/failure row.
 
 ## Selected source-snapshot development boundary
+
+The local shared HTTP runtime reuses its cited-source manager across requests.
+The manager's existing review-ID, draft-generation and source-binding checks still
+isolate selections, discard obsolete workspaces and refuse changed source scope.
+It is created per runtime, with no process-global or cross-runtime session registry.
 
 The optional cited-review extension reads a trusted operator-selected host snapshot before
 startup. Model arguments cannot add a source, select a filesystem path, fetch a URL, populate

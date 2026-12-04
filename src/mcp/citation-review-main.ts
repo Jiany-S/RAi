@@ -121,6 +121,14 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   if (uncitedFixture)
     await seedSyntheticDemo(sessions, { emptyBibliography: true });
   else if (fixture) await seedPublicDemo(sessions);
+  // HTTP transports are per request; cited selections belong to the runtime's
+  // existing review sessions and retain their review/generation fences.
+  const citedReviews = sourceSnapshot
+    ? new ReviewSourceSessions(sessions, {
+        resolution: sourceSnapshot.resolution,
+        sources: () => sourceSnapshot.documents,
+      })
+    : undefined;
   const createServer = () => {
     const server = createCitationReviewServer(sessions, {
       publicIndexDiscovery: live,
@@ -130,14 +138,7 @@ export async function runCitationReview(args = process.argv.slice(2)) {
         );
       },
     });
-    if (sourceSnapshot)
-      registerCitedReviewTools(
-        server,
-        new ReviewSourceSessions(sessions, {
-          resolution: sourceSnapshot.resolution,
-          sources: () => sourceSnapshot.documents,
-        }),
-      );
+    if (citedReviews) registerCitedReviewTools(server, citedReviews);
     return server;
   };
   const panel = await startCitationReviewPanel(sessions, {

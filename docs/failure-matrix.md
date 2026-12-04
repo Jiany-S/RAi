@@ -89,6 +89,12 @@ Private URL validation and saved decisions are unchanged; explicit retries reque
 These are engineering checks. Actual ChatGPT rendering/file handoff and comparative scientific
 quality must be recorded separately; local component behavior does not establish either.
 
+The local 13-tool HTTP source-snapshot profile keeps one cited-source workspace
+manager per runtime, alongside its shared review sessions. A source read followed
+by inspection in a separate request retains the selection and report binding.
+Selections from another review or draft generation remain invalid. The regression
+is `citation-review-source-http.test.ts`; the eight-tool HTTP test is a separate control.
+
 ## Ordinary-manuscript PR review follow-up
 
 | Failure                                                       | Required behavior                                                                                         | Check                           |

@@ -48,6 +48,12 @@ unrepaired ordinary-project compilation are engineering evidence. Native-host ac
 researcher satisfaction and a matched vanilla-GPT comparison must be reported separately; these
 changes do not establish a score increase or scientific accuracy improvement.
 
+The local source-snapshot HTTP regression exercises the complete 13-tool profile:
+read a source, inspect it in another request, and retain the inspected occurrence
+and claim/source binding in the report. Cross-review and draft-generation guards
+remain separate from transport lifetime. This is synthetic engineering evidence,
+with no remote ownership, durable storage or researcher semantic acceptance claim.
+
 The supporting-paper PostgreSQL regression checks deletion of both active and retired
 private PDF projections/identities and rejects a late upload after project deletion.
 
