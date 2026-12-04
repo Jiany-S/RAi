@@ -28,6 +28,61 @@ function resultValue(value: Awaited<ReturnType<Client['callTool']>>) {
   return (value.structuredContent as { result: Record<string, unknown> })
     .result;
 }
+
+it('links a ChatGPT-renamed bibliography through the actual native MCP intake and publishes the honest binding receipt', async () => {
+  const manuscript = Buffer.from(
+    '\\documentclass{article}\r\n\\title{Synthetic native manuscript}\r\n\\begin{document}\r\nTemperature scaling divides logits by a single positive temperature.\r\n\\bibliography{references}\r\n\\end{document}\r\n',
+  );
+  const bibliography = Buffer.from(
+    '@inproceedings{guo2017calibration,title={On Calibration of Modern Neural Networks},author={Guo, Chuan and Pleiss, Geoff and Sun, Yu and Weinberger, Kilian Q.},year={2017},url={https://proceedings.mlr.press/v70/guo17a.html}}\r\n',
+  );
+  const h = await harness(async (url) =>
+    new URL(url).pathname.endsWith('/0') ? manuscript : bibliography,
+  );
+  try {
+    const response = await h.client.callTool({
+      name: 'rai_review_import_files',
+      arguments: {
+        files: [fileRef('main.tex', 0), fileRef('references(1).bib', 1)],
+      },
+    });
+    expect(response.isError).not.toBe(true);
+    expect(resultValue(response)).toMatchObject({
+      preparation: {
+        state: 'ready',
+        issues: [],
+        sourceBindings: [
+          {
+            uploadedFilename: 'references(1).bib',
+            manuscriptPath: 'references.bib',
+            reason: 'numeric-duplicate-basename',
+          },
+        ],
+        sourceHashes: [
+          { filename: 'main.tex' },
+          { filename: 'references(1).bib' },
+        ],
+      },
+    });
+    const entries = await readProjectArchive(h.imports[0]!.bytes, signal());
+    expect(entries.map((e) => e.path)).toEqual(['main.tex', 'references.bib']);
+    expect(
+      Buffer.from(entries.find((e) => e.path === 'main.tex')!.bytes),
+    ).toEqual(manuscript);
+    expect(
+      Buffer.from(entries.find((e) => e.path === 'references.bib')!.bytes),
+    ).toEqual(bibliography);
+    expect(h.access()!.snapshot.limitations).not.toContain(
+      'LATEX_MISSING_BIBLIOGRAPHY',
+    );
+    const resultText = JSON.stringify(response.structuredContent);
+    expect(resultText).toContain('references(1).bib');
+    expect(resultText).not.toContain('PRIVATE_TOKEN');
+    expect(resultText).not.toContain('PRIVATE_FILE_');
+  } finally {
+    await h.close();
+  }
+});
 function errorCode(value: Awaited<ReturnType<Client['callTool']>>) {
   return JSON.parse((value.content as { text: string }[])[0]!.text)
     .code as string;

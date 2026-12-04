@@ -11,6 +11,8 @@ import {
 } from '../citation-projects/source-preparation.js';
 import type { Warning } from '../references/latex/index.js';
 import { readProjectArchive, writeProjectArchive } from './project-archive.js';
+import { recoverNativeSourceLayout } from './source-layout.js';
+import type { NativeSourceBinding } from './source-layout.js';
 
 export const manuscriptFilesLimits = Object.freeze({
   files: 32,
@@ -60,6 +62,8 @@ export interface PreparedManuscriptFiles {
   limitations: string[];
   fileCount: number;
   sourceHashes: { filename: string; sha256: string; byteLength: number }[];
+  /** Original upload identity and unchanged bytes, linked to a literal manuscript path. */
+  sourceBindings: NativeSourceBinding[];
 }
 
 export type SelectedManuscriptFilesPreparer = (
@@ -204,8 +208,8 @@ function warningIssue(
 
 /**
  * Prepare an ordinary selected upload for the existing owned importer. No network,
- * model, filesystem reads, TeX execution, normalization or generated source paths.
- * A single PDF/ZIP is retained byte-for-byte; selected files receive only a ZIP envelope.
+ * model, filesystem reads or TeX execution. A single PDF/ZIP is retained byte-for-byte;
+ * selected source paths may be linked by the explicit literal-dependency receipt.
  */
 export const prepareManuscriptFiles: SelectedManuscriptFilesPreparer = async (
   input,
@@ -220,7 +224,11 @@ export const prepareManuscriptFiles: SelectedManuscriptFilesPreparer = async (
     sha256: sha256(file.bytes),
     byteLength: file.bytes.byteLength,
   }));
-  const common = { fileCount: files.length, sourceHashes };
+  const common = {
+    fileCount: files.length,
+    sourceHashes,
+    sourceBindings: [] as NativeSourceBinding[],
+  };
   if (files.length === 1 && /\.pdf$/iu.test(first.filename)) {
     if (
       !first.bytes.byteLength ||
@@ -250,11 +258,18 @@ export const prepareManuscriptFiles: SelectedManuscriptFilesPreparer = async (
     throw new ManuscriptFilesError('MANUSCRIPT_FORMAT_UNSUPPORTED');
   let bytes: Uint8Array;
   try {
-    // Sort the envelope, never its original content or relative paths.
+    const layout = originalZip
+      ? { files, sourceBindings: [], issues: [] }
+      : recoverNativeSourceLayout(
+          files,
+          signal,
+          (path) => safe(path) && safePath(path),
+        );
+    // Sort the envelope after explicit path binding; original content stays exact.
     bytes = originalZip
       ? first.bytes
       : writeProjectArchive(
-          [...files]
+          [...layout.files]
             .sort((a, b) =>
               a.filename < b.filename ? -1 : a.filename > b.filename ? 1 : 0,
             )
@@ -270,19 +285,27 @@ export const prepareManuscriptFiles: SelectedManuscriptFilesPreparer = async (
     const observed = await readManualProjectZip(bytes, { signal });
     check(signal);
     const limitations = [...sourceLimitations];
+    if (layout.sourceBindings.length)
+      limitations.push(
+        'Selected source filenames were linked to unambiguous literal manuscript paths. See sourceBindings for the original upload names, deterministic reasons and unchanged original byte hashes. Source contents were not rewritten.',
+      );
     let issues: ManuscriptFileIssue[], state: PreparedManuscriptFiles['state'];
     try {
       const prepared = prepareSourceFiles(observed.files);
-      issues = prepared.project.warnings
-        .slice(0, 32)
-        .map((warning) => warningIssue(warning, prepared.project.sources));
-      if (prepared.project.warnings.length > issues.length)
+      const allIssues = [
+        ...prepared.project.warnings.map((warning) =>
+          warningIssue(warning, prepared.project.sources),
+        ),
+        ...layout.issues,
+      ];
+      issues = allIssues.slice(0, 32);
+      if (allIssues.length > issues.length)
         limitations.push(
           'Only the first ' +
             issues.length +
             ' of ' +
-            prepared.project.warnings.length +
-            ' parser warnings are shown in this preparation receipt. The owned snapshot retains the warning categories.',
+            allIssues.length +
+            ' preparation issues are shown in this receipt. The owned snapshot retains the parser warning categories.',
         );
       state = issues.length ? 'partial' : 'ready';
     } catch (error) {
@@ -293,6 +316,7 @@ export const prepareManuscriptFiles: SelectedManuscriptFilesPreparer = async (
     check(signal);
     return {
       ...common,
+      sourceBindings: layout.sourceBindings,
       filename: originalZip ? first.filename : 'selected-manuscript.zip',
       bytes,
       mediaType: 'application/zip',

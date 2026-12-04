@@ -1,5 +1,11 @@
 # Rubric map
 
+Selected-source layout checks reproduce `main.tex` + `references(1).bib`, literal flattened
+include/Bib paths, competing declarations, masked/dynamic source, case/Unicode/path collisions,
+cycles, missing counts and deterministic bytes. A controlled SDK intake exposes the honest binding
+receipt; owned review acceptance/export retains linked original Bib and asset bytes. This is
+engineering evidence, distinct from deployment, native retry, permanent panel display or human acceptance.
+
 Native regional-file boundary checks cover the default-denied and explicitly enabled observed
 Azure family, exact account/suffix/length limits, hostile raw URLs, private/mixed DNS, redirects,
 bytes and cancellation. Separate GitHub/PMLR fetchers retain exact-host policy. These are controlled
