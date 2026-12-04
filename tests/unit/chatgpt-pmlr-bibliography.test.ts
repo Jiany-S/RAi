@@ -368,6 +368,14 @@ it('offers all bounded publisher pages, survives restart, and exports only suppo
     stopReason: 'settled',
   };
   const blocked = await service.propose(reviewOwner, proposalInput, signal());
+  expect(blocked.findings[0]!.evidence[0]!.sourceLink).toEqual({
+    url: publication.pdfUrl + '#page=4',
+    label: 'Open source PDF · page 4',
+  });
+  expect(
+    (await service.panel(reviewOwner, { handle: opened.ref.handle }, signal()))
+      .findings[0]!.evidence[0]!.sourceLink,
+  ).toEqual(blocked.findings[0]!.evidence[0]!.sourceLink);
   expect(blocked.findings[0]!.proposal?.canAccept).toBe(false);
   await expect(
     service.decide(

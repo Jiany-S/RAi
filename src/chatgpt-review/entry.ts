@@ -23,6 +23,9 @@ function environment(): ReviewEnvironment | undefined {
     ...(context.displayMode === 'inline' || context.displayMode === 'fullscreen'
       ? { displayMode: context.displayMode }
       : {}),
+    ...(context.safeAreaInsets
+      ? { safeAreaInsets: context.safeAreaInsets }
+      : {}),
     ...(context.styles?.variables
       ? {
           styles: {
@@ -125,5 +128,25 @@ const host: ReviewHost = {
   requestDisplayMode: (mode) => app.requestDisplayMode({ mode }),
 };
 const bridge = createHostReviewBridge(host, openai);
-const client = mountReviewPanel(root, bridge, { verifyOnConnect: true });
+const client = mountReviewPanel(
+  root,
+  {
+    ...bridge,
+    supportsSourceLinks: () =>
+      !!openai?.openExternal || !!app.getHostCapabilities()?.openLinks,
+    openSourceLink: async (url: string) => {
+      const response = openai?.openExternal
+        ? await openai.openExternal({ href: url })
+        : await app.openLink({ url });
+      if (
+        response &&
+        typeof response === 'object' &&
+        'isError' in response &&
+        response.isError === true
+      )
+        throw Error('SOURCE_LINK_UNAVAILABLE');
+    },
+  },
+  { verifyOnConnect: true },
+);
 void client.start();

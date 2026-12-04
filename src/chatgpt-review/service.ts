@@ -127,7 +127,40 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     },
     saved: { state: 'saved', at: s.savedAt },
     counts,
-    findings: s.findings.map((f) => f.view),
+    findings: s.findings.map((f) => ({
+      ...f.view,
+      evidence: f.view.evidence.map((view) => {
+        // Derive a presentation link from the same saved receipt/source on every read,
+        // including reviews created before this optional display field existed.
+        const original = { ...view };
+        delete original.sourceLink;
+        const receipt = s.receipts.find(
+          (r) =>
+            r.id === view.id &&
+            r.passage.receipt === view.passage?.receipt &&
+            r.passage.text === view.passage?.text,
+        );
+        const source = receipt
+          ? s.document.sources.find((src) => src.id === receipt.sourceId)
+          : undefined;
+        const publication = source?.publication;
+        return {
+          ...original,
+          ...(publication &&
+          receipt?.passage.locator.kind === 'pdf' &&
+          view.passage?.locator.kind === 'pdf' &&
+          receipt.passage.locator.physicalPage === publication.physicalPage &&
+          view.passage.locator.physicalPage === publication.physicalPage
+            ? {
+                sourceLink: {
+                  url: publication.pdfUrl + '#page=' + publication.physicalPage,
+                  label: 'Open source PDF · page ' + publication.physicalPage,
+                },
+              }
+            : {}),
+        };
+      }),
+    })),
     nextCursor: null,
     limitations: [
       ...s.document.limitations,
