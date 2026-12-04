@@ -149,6 +149,11 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     counts,
     findings: s.findings.map((f) => ({
       ...f.view,
+      evidenceStatus: f.view.proposal
+        ? f.stopReason === 'access-unavailable'
+          ? 'unavailable'
+          : 'reviewed'
+        : 'unchecked',
       evidence: f.view.evidence.map((view) => {
         // Derive a presentation link from the same saved receipt/source on every read,
         // including reviews created before this optional display field existed.

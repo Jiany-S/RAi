@@ -112,6 +112,9 @@ They show capacity, not quality.
 
 ## Evidence still missing
 
+- **Unsupervised professor tryout.** The [professor handoff gate](professor-handoff-gate.md)
+  is **not passed**. An uncoached full-paper ChatGPT review, source verification and valid
+  export without manual Continue, Retry or output repair remain unverified.
 - **Current release on staging.** The Pro run above covers `af6e3af`. Still pending: the fresh
   Plus acceptance, second-account isolation, mobile, and binding the publication package hash to
   this deployment with `pnpm publication:prepare --for-submission --evidence=<private receipt>`.

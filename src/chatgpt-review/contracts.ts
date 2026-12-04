@@ -37,6 +37,8 @@ export const reviewFindingSchema = z.strictObject({
   id: z.string().min(1).max(256),
   kind: z.string().max(160),
   reason: z.string().max(16000),
+  /** A recorded evidence outcome is separate from support and researcher acceptance. */
+  evidenceStatus: z.enum(['unchecked', 'reviewed', 'unavailable']).optional(),
   manuscript: exactPassageSchema,
   evidence: z
     .array(
@@ -147,6 +149,12 @@ export const reviewPanelSchema = z.strictObject({
     .max(5),
 });
 export type ReviewPanel = z.infer<typeof reviewPanelSchema>;
+export function uncheckedEvidenceFindings(panel: ReviewPanel) {
+  return panel.findings.filter(
+    (finding) =>
+      finding.evidenceStatus === 'unchecked' && finding.decision === 'pending',
+  );
+}
 export type ReviewExportKind = ReviewPanel['exports'][number]['kind'];
 export interface ReviewExport {
   filename: string;

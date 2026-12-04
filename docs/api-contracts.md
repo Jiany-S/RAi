@@ -726,3 +726,19 @@ current record arguments. The returned batch is not assessed automatically.
 Omitting the flag preserves the separate work/record flow. The public work entry point retains at most five units for cached older tool schemas; larger returned batches require the new record option. A repeated identical
 saved packet does not duplicate coverage or findings. Existing owner, version,
 current-source and final authorization checks remain authoritative.
+
+### Native evidence handoff and saved-write receipt
+
+Manuscript coverage and evidence outcomes are separate. Current panels derive each
+finding's optional `evidenceStatus` as `unchecked`, `reviewed` or `unavailable` from
+the saved proposal/outcome. `reviewed` records an outcome, not scientific support.
+After complete coverage, pending unchecked concerns keep traversal in
+`verify-evidence`, pointing to a source read and then an evidence-outcome proposal.
+Rendering a panel does not clear that work or issue finish guidance. Researcher
+dismissals and deferrals are preserved; Accept still requires a validated edit.
+
+If optional next-batch retrieval reaches the passage-byte limit after a successful
+assessment save, the tool returns the authorized saved checkpoint plus nonretryable
+`nextBatchError:REVIEW_LIMIT` and exact remaining coverage. It does not return an
+end-of-text batch or imply that the remaining text was assessed. Identity, current
+source and version publication checks still run; other errors retain their refusals.

@@ -2875,6 +2875,42 @@ it('ends available-text continuation while retaining unresolved evidence and dec
   expect(value).toEqual(original);
 });
 
+it('offers source verification at zero remaining paragraphs and removes it after recorded evidence outcomes', async () => {
+  const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
+    async () => undefined,
+  );
+  const h = harness({ sendMessage });
+  const value = panel();
+  value.progress.prepared = 2;
+  value.findings[0]!.evidenceStatus = 'reviewed';
+  value.findings[1]!.evidenceStatus = 'unchecked';
+  h.emit(result(value));
+  expect(h.root.textContent).toContain(
+    '1 citation concern still needs source checks',
+  );
+  const previousCheck = h.button('Check remaining citations');
+  previousCheck.click();
+  await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+  expect(sendMessage.mock.calls[0]![0]).toContain(
+    'traversal.evidence.unchecked is zero',
+  );
+  expect(h.callAction).not.toHaveBeenCalled();
+  const updated = structuredClone(value);
+  updated.ref.version++;
+  updated.findings[1]!.evidenceStatus = 'unavailable';
+  h.emit(result(updated));
+  expect(hasButton(h, 'Check remaining citations')).toBe(false);
+  expect(h.root.textContent).not.toContain('still needs source checks');
+  previousCheck.click();
+  expect(sendMessage).toHaveBeenCalledTimes(1);
+  updated.ref.version++;
+  updated.findings[1]!.evidenceStatus = 'unchecked';
+  updated.findings[1]!.decision = 'unresolved';
+  updated.counts = { accepted: 0, rejected: 0, unresolved: 1, pending: 1 };
+  h.emit(result(updated));
+  expect(hasButton(h, 'Check remaining citations')).toBe(false);
+});
+
 it.each(['reviewing', 'partial'] as const)(
   'offers same-review continuation when exact prepared text remains in state %s',
   async (state) => {

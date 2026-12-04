@@ -15,7 +15,11 @@ import {
   chatClaim,
   chatEvidence,
 } from '../helpers/chatgpt-review.js';
-import { reviewOwner, sourceFiles } from '../helpers/owned-review.js';
+import {
+  otherReviewOwner,
+  reviewOwner,
+  sourceFiles,
+} from '../helpers/owned-review.js';
 
 const signal = () => new AbortController().signal;
 const summarySchema = reviewPanelSchema
@@ -28,6 +32,16 @@ const summarySchema = reviewPanelSchema
       unavailable: z.number(),
       state: z.string(),
       finishGuidance: z.string().optional(),
+      evidence: z
+        .object({
+          unchecked: z.number(),
+          reviewed: z.number(),
+          unavailable: z.number(),
+          deferred: z.number(),
+        })
+        .optional(),
+      nextQuestion: z.object({ findingId: z.string() }).optional(),
+      blockingError: z.string().optional(),
       nextAction: z
         .object({
           tool: z.string(),
@@ -61,13 +75,19 @@ const resultSchema = z.object({
       .nullable()
       .optional(),
     passages: z.array(z.object({ id: z.string() })).optional(),
+    nextBatchError: z
+      .object({ code: z.string(), retryable: z.boolean() })
+      .optional(),
   }),
 });
-async function connect(reviews: ChatReviewService) {
+async function connect(
+  reviews: ChatReviewService,
+  authorize = async () => reviewOwner,
+) {
   const server = new McpServer({ name: 'continuation-fixture', version: '1' });
   registerChatReviewTools(server, {
     reviews,
-    authorize: async () => reviewOwner,
+    authorize,
     capabilities: createUiCapabilities({
       activeKeyId: 'synthetic',
       keys: { synthetic: Buffer.alloc(32, 1).toString('base64') },
@@ -90,16 +110,22 @@ async function connect(reviews: ChatReviewService) {
     },
   };
 }
-async function fixture(emptySources = false, unitCount = 13) {
+async function fixture(
+  emptySources = false,
+  unitCount = 13,
+  methodText?: string,
+) {
   const access = await chatAccess('latex', {
     ...sourceFiles,
-    'sections/method.tex': [
-      chatClaim,
-      ...Array.from(
-        { length: unitCount - 1 },
-        (_, index) => `Our original trial ${index + 1} records runtime.`,
-      ),
-    ].join('\r\n\r\n'),
+    'sections/method.tex':
+      methodText ??
+      [
+        chatClaim,
+        ...Array.from(
+          { length: unitCount - 1 },
+          (_, index) => `Our original trial ${index + 1} records runtime.`,
+        ),
+      ].join('\r\n\r\n'),
   });
   const store = createMemoryChatReviewStore();
   const deps = {
@@ -122,6 +148,232 @@ async function fixture(emptySources = false, unitCount = 13) {
 
 /** Actual service+SDK with synthetic text/storage/evidence; not model compliance or native acceptance. */
 describe('native manuscript continuation checkpoints', () => {
+  it('does not disclose a saved checkpoint when identity changes during the failed optional next read', async () => {
+    const f = await fixture(
+      false,
+      2,
+      'First short synthetic observation.\n\nSecond synthetic observation. %' +
+        '漢'.repeat(8200) +
+        '\nContinued second observation.',
+    );
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    let switched = false;
+    const guarded = {
+      ...f.service,
+      async work(...args: Parameters<ChatReviewService['work']>) {
+        try {
+          return await f.service.work(...args);
+        } catch (error) {
+          switched = true;
+          throw error;
+        }
+      },
+    };
+    const connection = await connect(guarded, async () =>
+      switched ? otherReviewOwner : reviewOwner,
+    );
+    const handle = opened.ref.handle;
+    try {
+      const work = await connection.call('rai_review_work', { handle });
+      const raw = await connection.client.callTool({
+        name: 'rai_review_record',
+        arguments: {
+          ...work.review.traversal.nextAction!.arguments,
+          assessments: work.batch!.units.map((unit) => ({
+            unitId: unit.id,
+            findings: [],
+          })),
+        },
+      });
+      expect(raw.isError).toBe(true);
+      expect(raw._meta).toBeUndefined();
+      expect(JSON.stringify(raw)).toContain('REVIEW_NOT_FOUND');
+      expect(JSON.stringify(raw)).not.toContain(handle);
+      expect(
+        (await f.service.panel(reviewOwner, { handle }, signal())).progress
+          .assessed,
+      ).toBe(1);
+    } finally {
+      await connection.close();
+    }
+  });
+
+  it('continues unchecked evidence after complete text coverage and distinguishes unavailable and reviewed outcomes', async () => {
+    const f = await fixture();
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const connection = await connect(f.service);
+    const handle = opened.ref.handle;
+    try {
+      let work = await connection.call('rai_review_work', { handle });
+      let first = true;
+      while (work.batch) {
+        work = await connection.call('rai_review_record', {
+          ...work.review.traversal.nextAction!.arguments,
+          assessments: work.batch.units.map((unit, index) => ({
+            unitId: unit.id,
+            findings:
+              first && index < 2
+                ? [
+                    {
+                      claim: unit.passage.text,
+                      kind: 'possible-omission',
+                      reason:
+                        'Synthetic question for evidence handoff testing.',
+                      ambiguous: true,
+                    },
+                  ]
+                : [],
+          })),
+        });
+        first = false;
+      }
+      expect(work.review.traversal).toMatchObject({
+        remainingPrepared: 0,
+        state: 'verify-evidence',
+        evidence: { unchecked: 2, reviewed: 0, unavailable: 0 },
+        nextAction: { tool: 'rai_review_source' },
+      });
+      const openedPanel = await connection.client.callTool({
+        name: 'rai_review_panel',
+        arguments: { handle },
+      });
+      const rendered = z
+        .object({ review: summarySchema })
+        .parse(openedPanel.structuredContent).review;
+      expect(rendered.traversal.finishGuidance).toBeUndefined();
+      expect(rendered.traversal.nextAction?.tool).toBe('rai_review_source');
+      const source = await connection.call('rai_review_source', {
+        handle,
+        searchTerms: 'synthetic benchmark',
+      });
+      expect(source.review.traversal.nextAction?.tool).toBe(
+        'rai_review_propose',
+      );
+      const reviewed = await connection.call('rai_review_propose', {
+        ...source.review.traversal.nextAction!.arguments,
+        question: 'Does this inspected source settle the synthetic concern?',
+        evidence: [
+          {
+            receiptId: source.passages![0]!.id,
+            quote: chatEvidence.text,
+            support: 'insufficient',
+            grounds:
+              'The synthetic passage does not settle the entire concern.',
+          },
+        ],
+        stopReason: 'settled',
+      });
+      expect(reviewed.review.traversal).toMatchObject({
+        state: 'verify-evidence',
+        evidence: { unchecked: 1, reviewed: 1 },
+        nextAction: { tool: 'rai_review_source' },
+      });
+      const unavailable = await connection.call('rai_review_propose', {
+        handle,
+        expectedVersion: reviewed.review.ref.version,
+        findingId: reviewed.review.traversal.nextQuestion!.findingId,
+        question: 'Can the remaining evidence be accessed?',
+        evidence: [],
+        stopReason: 'access-unavailable',
+      });
+      expect(unavailable.review.traversal).toMatchObject({
+        state: 'prepared-scope-assessed',
+        evidence: { unchecked: 0, reviewed: 1, unavailable: 1 },
+        nextAction: { tool: 'rai_review_panel' },
+      });
+      const saved = await f.service.panel(reviewOwner, { handle }, signal());
+      expect(saved.findings.map((finding) => finding.evidenceStatus)).toEqual([
+        'reviewed',
+        'unavailable',
+      ]);
+      expect(
+        saved.findings.every(
+          (finding) => finding.proposal?.canAccept === false,
+        ),
+      ).toBe(true);
+      const final = await connection.client.callTool({
+        name: 'rai_review_panel',
+        arguments: { handle },
+      });
+      expect(
+        z.object({ review: summarySchema }).parse(final.structuredContent)
+          .review.traversal,
+      ).toMatchObject({
+        nextAction: null,
+        finishGuidance: expect.any(String),
+      });
+    } finally {
+      await connection.close();
+    }
+  });
+
+  it('acknowledges a saved assessment when the optional next passage exceeds the byte limit, including identical replay', async () => {
+    const f = await fixture(
+      false,
+      2,
+      'First short synthetic observation.\n\nSecond synthetic observation. %' +
+        '漢'.repeat(8200) +
+        '\nContinued second observation.',
+    );
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const connection = await connect(f.service);
+    const handle = opened.ref.handle;
+    try {
+      const work = await connection.call('rai_review_work', { handle });
+      expect(work.review.progress.prepared).toBe(2);
+      expect(work.batch!.units).toHaveLength(1);
+      const packet = {
+        ...work.review.traversal.nextAction!.arguments,
+        assessments: work.batch!.units.map((unit) => ({
+          unitId: unit.id,
+          findings: [],
+        })),
+      };
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const saved = await connection.call('rai_review_record', packet);
+        expect(saved.review.progress).toMatchObject({
+          assessed: 1,
+          prepared: 2,
+        });
+        expect(saved.nextBatchError).toEqual({
+          code: 'REVIEW_LIMIT',
+          retryable: false,
+        });
+        expect(saved.batch).toBeUndefined();
+        expect(saved.review.traversal).toMatchObject({
+          remainingPrepared: 1,
+          state: 'needs-recovery',
+          nextAction: null,
+          blockingError: 'REVIEW_LIMIT',
+        });
+        expect(saved.review.traversal.finishGuidance).toBeUndefined();
+      }
+      const acknowledged = await connection.call('rai_review_record', {
+        ...packet,
+        includeNextBatch: false,
+      });
+      expect(acknowledged.review.progress.assessed).toBe(1);
+      expect(
+        (await f.service.panel(reviewOwner, { handle }, signal())).progress
+          .assessed,
+      ).toBe(1);
+    } finally {
+      await connection.close();
+    }
+  });
+
   it('chains all 99 units through saved record responses without repeated work calls or duplicate assessment', async () => {
     const f = await fixture(false, 99);
     const opened = await f.service.open(

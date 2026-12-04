@@ -108,7 +108,11 @@ function summary(
   panel: ReviewPanel,
   findings = false,
   issuedBatch?: { id: string },
-  context: 'operation' | 'rendered' = 'operation',
+  context:
+    | 'operation'
+    | 'rendered'
+    | 'evidence-read'
+    | 'next-batch-blocked' = 'operation',
 ): Record<string, unknown> {
   return {
     ref: panel.ref,
@@ -126,6 +130,7 @@ function summary(
             kind: f.kind,
             claim: f.manuscript.text,
             reason: f.reason,
+            ...(f.evidenceStatus ? { evidenceStatus: f.evidenceStatus } : {}),
             decision: f.decision,
             proposalReady: f.proposal?.canAccept ?? false,
             ...(f.proposal?.blockedReason
@@ -446,18 +451,42 @@ export function registerChatReviewTools(
       const panel = await reviews().record(actor, request, signal);
       if (!request.includeNextBatch)
         return { panel, result: { review: summary(panel, true) } };
-      const { panel: current, ...work } = await reviews().work(
-        actor,
-        { handle: request.handle },
-        signal,
-      );
-      return {
-        panel: current,
-        result: {
-          ...work,
-          review: summary(current, true, work.batch ?? undefined),
-        },
-      };
+      try {
+        const { panel: current, ...work } = await reviews().work(
+          actor,
+          { handle: request.handle },
+          signal,
+        );
+        return {
+          panel: current,
+          result: {
+            ...work,
+            review: summary(current, true, work.batch ?? undefined),
+          },
+        };
+      } catch (error) {
+        if (
+          !(error instanceof ChatReviewError) ||
+          error.code !== 'REVIEW_LIMIT'
+        )
+          throw error;
+        return {
+          panel,
+          result: {
+            review: summary(panel, true, undefined, 'next-batch-blocked'),
+            remainingPrepared:
+              panel.progress.prepared === undefined
+                ? null
+                : panel.progress.prepared - panel.progress.assessed,
+            nextBatchError: {
+              code: 'REVIEW_LIMIT',
+              retryable: false,
+              message:
+                'The assessment was saved, but the next prepared passage exceeds the packet byte limit. Remaining text was not assessed.',
+            },
+          },
+        };
+      }
     },
   );
   register(
@@ -471,7 +500,13 @@ export function registerChatReviewTools(
         input,
         signal,
       );
-      return { panel, result: { ...sources, review: summary(panel, true) } };
+      return {
+        panel,
+        result: {
+          ...sources,
+          review: summary(panel, true, undefined, 'evidence-read'),
+        },
+      };
     },
   );
   register(

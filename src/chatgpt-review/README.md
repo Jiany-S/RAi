@@ -156,3 +156,15 @@ foreign access, persistence failure, concurrent CAS, full binary-preserving sour
 malicious archives. The PostgreSQL integration applies the real migrations and checks restart
 through an independent service instance, current-generation fences and deletion purge. Synthetic
 semantic judgments and these tests do not establish native ChatGPT or researcher acceptance.
+
+### Evidence completion and optional next-batch failure
+
+A complete manuscript sweep can still have unchecked pending citation concerns.
+Traversal remains `verify-evidence` until their evidence outcomes are saved, with
+source/proposal guidance and a source-check continuation control at zero remaining
+paragraphs. Unavailable and reviewed outcomes remain distinct from source support
+and human acceptance. Existing user dismissals and deferrals stay effective.
+
+A successful assessment save followed by an oversized next packet returns the saved
+checkpoint and `nextBatchError`, not an ambiguous failed write. The unchanged byte
+cap, idempotency and final authorization/source/version guards still apply.

@@ -616,3 +616,13 @@ batch from the same owned review. It runs no model, creates no researcher decisi
 and grants no additional source access. Current-source and final publication checks
 still apply. Returning text never adds assessed units; the next exact batch still
 requires explicit assessments. Host cancellation and user stops remain effective.
+
+### Evidence-stage and optional-read publication guards
+
+Evidence outcomes are derived from saved review state and never create researcher
+approval. Unchecked work excludes researcher-dismissed or deferred findings. An
+unavailable outcome is not contradiction, and a reviewed outcome is not support.
+Only the specific next-packet `REVIEW_LIMIT` can return a successful assessment
+receipt after optional retrieval fails. Final identity, source and version checks
+still gate that response; cancellation, stale state and storage failures are not
+converted into save receipts.

@@ -4,7 +4,7 @@ import {
   reviewOutputCopy,
   type ReviewOutputDescription,
 } from '../citation-projects/review-output-copy.js';
-import { reviewPanelSchema } from './contracts.js';
+import { reviewPanelSchema, uncheckedEvidenceFindings } from './contracts.js';
 import type {
   ExactPassage,
   ReviewDecision,
@@ -1307,13 +1307,13 @@ export class ReviewPanelClient {
   private canContinueReview(panel: ReviewPanel): boolean {
     if (this.disposed || (this.verifyOnConnect && this.freshness !== 'current'))
       return false;
-    if (!['reviewing', 'partial'].includes(panel.state)) return false;
+    if (!['reviewing', 'partial', 'ready'].includes(panel.state)) return false;
     const coverage = preparedCoverage(panel.progress);
     // A legacy reviewing state is an explicit server indication of remaining work.
     // A partial state alone only describes scope/evidence limits, not more text.
     return coverage.remaining === null
       ? panel.state === 'reviewing'
-      : coverage.remaining > 0;
+      : coverage.remaining > 0 || uncheckedEvidenceFindings(panel).length > 0;
   }
 
   private async requestResume(): Promise<void> {
@@ -1367,7 +1367,7 @@ export class ReviewPanelClient {
     try {
       if (!current()) return;
       await this.bridge.sendMessage(
-        'Complete all remaining prepared manuscript text in the saved RAi review already open in this panel. Preserve my saved decisions and the same review and findings. Start with rai_review_work, then save and assess each batch using rai_review_record with includeNextBatch:true when the tool schema exposes that option; otherwise alternate work and record. Continue until the server reports remainingPrepared:0 and batch:null. Then verify the recorded citation concerns and show the updated panel. Do not end after one or two batches, a saved checkpoint or an unresolved citation question. If an actual host/tool limit or error prevents completion, report its concrete reason and the remaining count.',
+        'Complete all remaining prepared manuscript text in the saved RAi review already open in this panel. Preserve my saved decisions and the same review and findings. Start with rai_review_work, then save and assess each batch using rai_review_record with includeNextBatch:true when the tool schema exposes that option; otherwise alternate work and record. Continue until the server reports remainingPrepared:0 and batch:null. Then finish every unchecked pending citation concern using rai_review_source and rai_review_propose until traversal.evidence.unchecked is zero. Record unavailable or insufficient evidence honestly without a supported edit, preserve researcher decisions, and show the updated panel. Zero remaining paragraphs does not finish outstanding evidence work. Do not end after one or two batches, a saved checkpoint or an unresolved citation question. If an actual host/tool limit or error prevents completion, report its concrete reason and the remaining count.',
       );
       if (current())
         this.message = 'Continuation requested. Your saved decisions are kept.';
@@ -3061,8 +3061,13 @@ export class ReviewPanelClient {
     }
     if (this.bridge.sendMessage && this.canContinueReview(panel)) {
       const reference = { ...panel.ref };
-      const more = this.button('Continue review', 'continue', () =>
-        this.continueReview(reference),
+      const evidenceOnly =
+        preparedCoverage(panel.progress).remaining === 0 &&
+        uncheckedEvidenceFindings(panel).length > 0;
+      const more = this.button(
+        evidenceOnly ? 'Check remaining citations' : 'Continue review',
+        'continue',
+        () => this.continueReview(reference),
       );
       more.disabled = !!this.busy || !!this.blocked;
       actions.append(more);
