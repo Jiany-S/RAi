@@ -1,0 +1,8 @@
+```
+{
+  "kind": "final-review",
+  "coverage": {"basis":"self-reported","reportedAssessed":1,"reportedTotal":1,"assessedParagraphIds":["demo_p01"],"deferredParagraphIds":[],"limitations":["Synthetic clipboard rehearsal."]},
+  "checks": [{"file":"chapters/demo_results.tex","paragraphId":"demo_p01","claim":{"text":"The \"hold-out\" group stayed below <0.25>."},"issueType":"claim-support","disposition":"unresolved","identity":"consistent","support":"not-enough-evidence","sourceEvidence":[{"work":"Demo_2024","sourceId":"source_demo_01","scope":"full-text-passage","quote":{"text":"The \"hold-out\" group in sample_A kept ratio <0.25> after normalization. The worksheet used C:\\demo\\trial_02\\counts.csv and the LaTeX example was \\cite{Demo_2024}; the ratio field was displayed as <baseline_A> and recorded without rounding."},"locator":"Appendix_A, <row_02>"}],"reason":"The example describes one group and leaves replication unverified.","proposedFix":null,"remainingDecision":"Verify the scope before proposing a change."}],
+  "limitations": ["Made-up data for an exact-byte round trip."]
+}
+```

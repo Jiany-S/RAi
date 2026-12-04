@@ -1,8 +1,21 @@
-import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import {
+  lstat,
+  mkdir,
+  readFile,
+  realpath,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { decode, receipt, writeJson } from './capture.js';
+import {
+  DUAL_COPY_ROUTE,
+  readDualCopyApproval,
+  verifyDualCopyCapture,
+  type DualCopyApproval,
+} from './dual-copy-capture.js';
 import { pairInput, prepareInputs } from './observations.js';
 import {
   collectRelay,
@@ -23,12 +36,47 @@ const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/u);
 const path = z.string().min(1);
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/u);
 const pin = z.strictObject({ path, sha256, bytes: z.int().nonnegative() });
-const slotBase = { id, draftId: id, reason: z.string().min(1).optional() };
-const ordinary = z.strictObject({
-  ...slotBase,
-  arm: z.literal('A'),
-  reply: path,
+const armATimingFile = 'arm-a-timing.json';
+const utc = z.iso.datetime({ precision: 3 });
+const armATimingSchema = z.strictObject({
+  kind: z.literal('citation-review-arm-a-timing@1'),
+  startedAt: utc,
+  deadlineAt: utc,
+  capturedAt: utc,
+  captureRecord: z.strictObject({ sha256, bytes: z.int().nonnegative() }),
 });
+type ArmATiming = z.infer<typeof armATimingSchema>;
+
+async function readArmATiming(
+  directory: string,
+  captureRecord: ReturnType<typeof receipt>,
+) {
+  const path = join(directory, armATimingFile);
+  const bytes = await optionalBytes(path);
+  if (!bytes) return null;
+  let parsed;
+  try {
+    parsed = armATimingSchema.safeParse(JSON.parse(decode(bytes)));
+  } catch {
+    throw new Error('ARM_A_TIMING_INVALID');
+  }
+  if (
+    !parsed.success ||
+    Date.parse(parsed.data.deadlineAt) - Date.parse(parsed.data.startedAt) !==
+      3_600_000 ||
+    parsed.data.capturedAt < parsed.data.startedAt ||
+    parsed.data.captureRecord.sha256 !== captureRecord.sha256 ||
+    parsed.data.captureRecord.bytes !== captureRecord.bytes
+  )
+    throw new Error('ARM_A_TIMING_INVALID');
+  return { path, bytes, timing: parsed.data };
+}
+
+const slotBase = { id, draftId: id, reason: z.string().min(1).optional() };
+const ordinary = z.union([
+  z.strictObject({ ...slotBase, arm: z.literal('A'), reply: path }),
+  z.strictObject({ ...slotBase, arm: z.literal('A'), captureDirectory: path }),
+]);
 const tool = z.strictObject({
   ...slotBase,
   arm: z.enum(['B', 'C']),
@@ -78,7 +126,17 @@ async function rejectReusedInputs(
   const owners = new Map<string, string>();
   for (const slot of slots) {
     const paths =
-      slot.arm === 'A' ? [slot.reply] : [slot.relayRun, slot.operatorSession];
+      slot.arm === 'A'
+        ? 'captureDirectory' in slot
+          ? [
+              slot.captureDirectory,
+              join(slot.captureDirectory, armATimingFile),
+              join(slot.captureDirectory, 'whole.reply'),
+              join(slot.captureDirectory, 'code.reply'),
+              join(slot.captureDirectory, 'second-whole.reply'),
+            ]
+          : [slot.reply]
+        : [slot.relayRun, slot.operatorSession];
     for (const path of paths) {
       const canonical = await capturePath(resolve(base, path));
       const pathKey =
@@ -169,6 +227,21 @@ async function deriveReport(
     requirePinnedBytes(planBytes, binding, 'OPERATOR_PLAN');
     requireAttemptInventory(frozen.manifest.recipe.attempts, plan.attempts);
   }
+  let expectedApproval: DualCopyApproval | false | undefined;
+  if (frozen?.manifest.mode === 'measured') {
+    const routes = frozen.manifest.recipe.routes;
+    expectedApproval = false;
+    if (routes.capture === DUAL_COPY_ROUTE) {
+      const path = routes.captureApproval!;
+      const approval = await readDualCopyApproval(
+        await safeFile(repository, path),
+      );
+      const pin = frozen.manifest.evidence.find((item) => item.path === path);
+      if (!approval || !pin) throw new Error('DUAL_COPY_RECORD_INVALID');
+      requirePinnedBytes(approval.bytes, pin, 'CAPTURE_APPROVAL');
+      expectedApproval = approval;
+    }
+  }
   const base = dirname(resolve(planPath));
   requireUnique(
     plan.drafts.map((draft) => draft.id),
@@ -219,13 +292,101 @@ async function deriveReport(
     };
     let present = false;
     let locked = false;
+    let armATiming: ArmATiming | undefined;
+    let lateCapture:
+      | {
+          timing: ArmATiming;
+          original: string | null;
+          path: string | null;
+          reply: ReturnType<typeof receipt> | null;
+        }
+      | undefined;
     let issues: string[] = [];
     let integrityReasons: string[] = [];
     if (slot.arm === 'A') {
-      const bytes = await optionalBytes(resolve(base, slot.reply));
-      if (bytes) {
-        present = true;
-        responses = [response('ordinary-file', null, slot.reply, bytes)];
+      if ('captureDirectory' in slot) {
+        if (expectedApproval === false)
+          throw new Error('DUAL_COPY_DISPOSITION_MISMATCH');
+        const path = resolve(base, slot.captureDirectory);
+        const exists = await lstat(path).catch(
+          (error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') return null;
+            throw error;
+          },
+        );
+        if (exists) {
+          if (!exists.isDirectory())
+            throw new Error('DUAL_COPY_RECORD_INVALID');
+          const { record, recordPin, selected } = await verifyDualCopyCapture(
+            path,
+            expectedApproval,
+          );
+          const timed = await readArmATiming(path, recordPin);
+          if (frozen?.manifest.mode === 'measured') {
+            if (!timed) throw new Error('ARM_A_TIMING_REQUIRED');
+            const relativePath = relative(repository, timed.path).replaceAll(
+              '\\',
+              '/',
+            );
+            const pin = frozen.manifest.replies.find(
+              (reply) => reply.path === relativePath,
+            );
+            if (!pin) throw new Error('ARM_A_TIMING_PIN_REQUIRED');
+            requirePinnedBytes(timed.bytes, pin, 'ARM_A_TIMING');
+          }
+          armATiming = timed?.timing;
+          if (armATiming && armATiming.capturedAt >= armATiming.deadlineAt) {
+            terminal.reason = 'arm-a-capture-late';
+            lateCapture = {
+              timing: armATiming,
+              original: selected
+                ? join(slot.captureDirectory, basename(selected.path))
+                : null,
+              path: selected?.bytes ? slot.id + '/late-response.reply' : null,
+              reply: selected?.pin ?? null,
+            };
+            if (directory && lateCapture.path && selected?.bytes)
+              await writeFile(
+                join(directory, lateCapture.path),
+                selected.bytes,
+                { flag: 'wx' },
+              );
+          } else {
+            locked = record.status === 'capture-failure';
+            present = true;
+            if (record.status === 'capture-failure') {
+              terminal.reason = 'capture-failure';
+              terminal.code = record.reason;
+            }
+            if (selected?.bytes) {
+              const captureError = locked
+                ? 'DUAL_COPY_FAILURE'
+                : record.status === 'format-failure'
+                  ? 'INVALID_OUTER_BLOCK'
+                  : undefined;
+              const file = join(slot.captureDirectory, basename(selected.path));
+              responses = [
+                response(
+                  'ordinary-file',
+                  null,
+                  file,
+                  selected.bytes,
+                  false,
+                  captureError,
+                ),
+              ];
+            }
+          }
+        }
+      } else {
+        if (expectedApproval) throw new Error('DUAL_COPY_DISPOSITION_MISMATCH');
+        const bytes = await optionalBytes(resolve(base, slot.reply));
+        if (bytes) {
+          if (frozen?.manifest.mode === 'measured')
+            throw new Error('ARM_A_TIMING_REQUIRED');
+          present = true;
+          responses = [response('ordinary-file', null, slot.reply, bytes)];
+        }
       }
     } else {
       const collected = await collectRelay(
@@ -239,6 +400,7 @@ async function deriveReport(
         },
         slot.observedFinalTurns ?? [],
         slot.observedLockedCaptureFinal ?? false,
+        expectedApproval,
       );
       ({
         responses,
@@ -353,6 +515,8 @@ async function deriveReport(
       },
       planned: bound.inputs.planned,
       raw,
+      ...(armATiming ? { armATiming } : {}),
+      ...(lateCapture ? { lateCapture } : {}),
       firstFinal,
       relayAcceptedFinal,
       finalComparison: {

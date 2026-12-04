@@ -358,6 +358,114 @@ it('issues twenty paragraphs through the source relay while ordinary sessions re
   );
 });
 
+it('enforces the study batch byte ceiling and never splits an oversized paragraph', async () => {
+  const paragraphs = Array.from(
+    { length: 7 },
+    (_, index) => 'Paragraph ' + index + ': ' + 'é'.repeat(3_500) + '.',
+  );
+  const parent = await directory();
+  const value = await createRelay({
+    draft: {
+      root: 'main.tex',
+      sources: { 'main.tex': paragraphs.join('\n\n') },
+    },
+    sourceSnapshot,
+    runDir: join(parent, 'run'),
+    condition: 'mcp-rai',
+  });
+  closers.push(value.close);
+  const handle = value.bootstrap.handle as {
+    sessionId: string;
+    revision: string;
+  };
+  const request = async (name: string, args: Record<string, unknown> = {}) => {
+    const frame = await value.submit({
+      response: JSON.stringify({
+        kind: 'tool-requests',
+        requests: [{ name, arguments: { ...handle, ...args } }],
+      }),
+    });
+    const [result] = frame.results as {
+      error?: string;
+      result?: {
+        isError?: boolean;
+        structuredContent: {
+          status: string;
+          code?: string;
+          result?: {
+            id: string;
+            paragraphs: { id: string; text: string }[];
+          };
+        };
+      };
+    }[];
+    return result!;
+  };
+  expect(value.bootstrap.configuration).toMatchObject({
+    reviewLimits: { maxBatchBytes: 40_000 },
+  });
+  expect(
+    await request('rai_review_next_batch', { maxBytes: 40_001 }),
+  ).toMatchObject({ error: 'PARAGRAPH_BATCH_BYTE_LIMIT' });
+  const { result } = (await request('rai_review_next_batch')).result!
+    .structuredContent;
+  expect(result).toMatchObject({ byteLimited: true });
+  expect(result!.paragraphs).toHaveLength(4);
+  expect(result!.paragraphs.map(({ text }) => text)).toEqual(
+    paragraphs.slice(0, 4),
+  );
+  expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThanOrEqual(40_000);
+  expect(
+    (await request('rai_review_next_batch', { maxBytes: 40_000 })).result
+      ?.structuredContent.result,
+  ).toEqual(result);
+  await request('rai_review_record_assessment', {
+    assessment: {
+      revision: handle.revision,
+      batchId: result!.id,
+      attribution: { host: 'fixture', model: 'fixture' },
+      paragraphs: result!.paragraphs.map(({ id }) => ({
+        paragraphId: id,
+        findings: [],
+      })),
+    },
+  });
+  expect(
+    await request('rai_review_next_batch', { maxBytes: 1000 }),
+  ).toMatchObject({
+    result: { isError: true, structuredContent: { code: 'batch-too-small' } },
+  });
+  expect(await request('rai_review_report')).toMatchObject({
+    result: {
+      structuredContent: {
+        result: {
+          coverage: { status: 'partial', assessed: 4, remaining: 3 },
+        },
+      },
+    },
+  });
+  expect(
+    (
+      await request('rai_review_next_batch')
+    ).result?.structuredContent.result?.paragraphs.map(({ text }) => text),
+  ).toEqual(paragraphs.slice(4));
+});
+
+it('blocks an already expired operator clock before the first dispatch', async () => {
+  const parent = await directory();
+  await expect(
+    createRelay({
+      draft,
+      sourceSnapshot,
+      runDir: join(parent, 'run'),
+      condition: 'mcp-generic',
+      deadlineMs: 3_600_000,
+      operatorDeadlineAt: Date.now() - 1,
+    }),
+  ).rejects.toThrow('DEADLINE');
+  expect(await readdir(parent)).toEqual([]);
+});
+
 it('retains malformed envelopes and denies oversized batches before dispatch or retries', async () => {
   const value = await relay();
   const malformed = '{"response":';

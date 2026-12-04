@@ -432,3 +432,47 @@ it('honors declarations on the same line as endinput and resumes the parent', ()
   expect(manuscriptCitationTemplate(input, generic)).toBe(generic);
   expect(manuscriptCitationTemplate(input, biblatex)).toBe(biblatex);
 });
+
+it.each(['\n', '\r\n', '\r'])(
+  'does not infer citep from inactive citations or includes after endinput with %j',
+  async (lineEnding) => {
+    for (const inactive of [
+      'Ignored \\citep{synthetic}.',
+      '\\input{ignored}',
+    ]) {
+      const original = draft('\\input{preamble}');
+      const input = {
+        ...original,
+        sources: {
+          ...original.sources,
+          'preamble.tex': '\\endinput' + lineEnding + inactive + lineEnding,
+          'ignored.tex': 'Inactive descendant \\citep{synthetic}.',
+        },
+      };
+      const template = manuscriptCitationTemplate(input, generic)!;
+      expect(template.citationCommand).toBe('cite');
+      expect(savedCitationTemplateCompatible(input, generic)).toBe(false);
+      const { artifact } = await accepted(template, input);
+      expect(artifact.proposedSources['main.tex']).toContain(
+        '\\cite{synthetic}',
+      );
+      expect(artifact.proposedSources['main.tex']).not.toContain(
+        '\\citep{synthetic}',
+      );
+    }
+  },
+);
+
+it('retains active same-line citations and resumes citation conventions in the parent', () => {
+  for (const [preamble, body] of [
+    ['\\endinput Active \\citep{synthetic}.\n', ''],
+    ['\\endinput\n', 'Active parent \\citep{synthetic}.'],
+  ]) {
+    const original = draft('\\input{preamble}', body);
+    const input = {
+      ...original,
+      sources: { ...original.sources, 'preamble.tex': preamble! },
+    };
+    expect(manuscriptCitationTemplate(input, generic)).toBe(generic);
+  }
+});

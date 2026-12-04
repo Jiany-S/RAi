@@ -1,5 +1,13 @@
 # Application Failure Matrix
 
+## Ordinary-manuscript PR review follow-up
+
+| Failure                                                       | Required behavior                                                                                         | Check                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Read-only OAuth grant calls a supplied-source read tool       | HTTP preflight and registered tool require rai:read; writes remain refused                                | citation-read-scopes.test.ts    |
+| Inactive citation or include follows endinput                 | Use the same active traversal for packages and citation conventions; accepted additions fall back to cite | owned-citation-template.test.ts |
+| Slow supporting-PDF upload exceeds the ordinary read deadline | Allow the five-minute upload body deadline only for upload; reads retain thirty seconds                   | supporting-papers-view.ts       |
+
 Project deletion purges active and retired supporting-PDF rows, including extracted
 text, filenames and supplied identity. The real PostgreSQL supporting-paper regression
 checks physical row removal and rejects context access or a late add after deletion.
@@ -215,6 +223,13 @@ malformed, oversized or abstained. Reviewer-only tool inputs reject label fields
 requests. Synthetic Python/Node regressions cover these controls; they are not semantic-quality
 or researcher-adjudication evidence. Actual first replies and the original negative pilot stay
 separate from fixtures, gold and later scoring artifacts.
+
+The retrieval-study measured freeze rejects capture routes without a supported
+Arm A timing contract before sealing a run. Only separately approved strict
+dual-copy capture has that contract; other routes remain rehearsal/diagnostic
+options. `retrieval-study-freeze.test.ts` covers all three rejected routes and
+the approved dual-copy conversion with a pinned timing receipt. No measured run
+or route agreement is established by those synthetic checks.
 
 ## Earlier platform matrix
 

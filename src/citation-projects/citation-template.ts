@@ -8,8 +8,15 @@ const genericId =
   /^(?:operator|manuscript)-generic-(cite|citep|parencite|autocite)@1$/u;
 
 /** Read masked, top-level preamble declarations in literal include order, without TeX execution. */
-function packages(project: Project): Set<string> {
+function packages(project: Project, available: Set<string>): Set<string> {
   const found = new Set<string>();
+  const citations = new Map<string, Map<number, string>>();
+  for (const citation of project.citations) {
+    if (!citation.inText) continue;
+    const file = citations.get(citation.file) ?? new Map<number, string>();
+    file.set(citation.commandSpan.start, citation.command.replace(/\*$/u, ''));
+    citations.set(citation.file, file);
+  }
   const visited = new Set<string>();
   let depth = 0;
   let conditionalDepth = 0;
@@ -25,10 +32,13 @@ function packages(project: Project): Set<string> {
       if (character === '{') depth++;
       if (character === '}') depth--;
       if (character !== '\\') continue;
+      const start = index;
       const command = /^\\([A-Za-z@]+|[^\r\n])/u.exec(preamble.slice(index));
       if (!command) continue;
       index += command[0].length - 1;
       const name = command[1]!;
+      const citation = citations.get(file)?.get(start);
+      if (citation && conditionalDepth === 0) available.add(citation);
       if (depth !== 0) continue;
       if (/^if/u.test(name)) conditionalDepth++;
       if (name === 'fi') conditionalDepth = Math.max(0, conditionalDepth - 1);
@@ -42,7 +52,7 @@ function packages(project: Project): Set<string> {
       const rest = preamble.slice(index + 1, end);
       if (name === 'begin' && /^\s*\{\s*document\s*\}/u.test(rest)) {
         body = true;
-        return;
+        continue;
       }
       if (name === 'input' || name === 'include' || name === 'subfile') {
         const argument =
@@ -51,10 +61,10 @@ function packages(project: Project): Set<string> {
         if (!argument) continue;
         const target = resolveTexInclude(project, file, argument[1]!);
         if (target) visit(target);
-        if (body) return;
         index += argument[0].length;
         continue;
       }
+      if (body) continue;
       if (name !== 'usepackage' && name !== 'RequirePackage') continue;
       // Dynamic names and nested options are deliberately not treated as declarations.
       const argument =
@@ -75,10 +85,7 @@ function commands(draft: Draft): Set<string> | undefined {
   const root = project.proseSources[project.root];
   if (root === undefined) return undefined;
   const available = new Set<string>(['cite']);
-  for (const citation of project.citations) {
-    if (citation.inText) available.add(citation.command.replace(/\*$/u, ''));
-  }
-  const loaded = packages(project);
+  const loaded = packages(project, available);
   if (loaded.has('natbib')) available.add('citep');
   if (loaded.has('biblatex')) {
     available.add('parencite');
