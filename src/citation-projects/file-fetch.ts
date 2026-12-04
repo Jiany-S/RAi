@@ -13,6 +13,10 @@ export type FileFetchCode =
   | 'FILE_CANCELLED';
 const hostnamePattern =
   /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+// Observation-derived egress admission only. An Azure account name is not proof
+// of OpenAI ownership, native file identity, or the authenticity of its content.
+const nativeRegionalHostnamePattern =
+  /^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$/;
 export class FileFetchError extends Error {
   readonly hostname?: string;
   constructor(
@@ -158,6 +162,8 @@ async function download(input: {
  */
 export function createSelectedFileFetcher(options: {
   allowedHosts: readonly string[];
+  /** Trusted native-intake composition only; other fetchers remain exact-host. */
+  allowNativeRegionalHosts?: boolean;
   maxBytes?: number;
   timeoutMs?: number;
   allowEmpty?: boolean;
@@ -173,6 +179,8 @@ export function createSelectedFileFetcher(options: {
     !Number.isInteger(timeoutMs) ||
     timeoutMs < 1 ||
     timeoutMs > 60_000 ||
+    (options.allowNativeRegionalHosts !== undefined &&
+      typeof options.allowNativeRegionalHosts !== 'boolean') ||
     options.allowedHosts.length > 20 ||
     options.allowedHosts.some(
       (host) =>
@@ -227,7 +235,13 @@ export function createSelectedFileFetcher(options: {
     } catch {
       throw new FileFetchError('FILE_URL_INVALID');
     }
-    if (!hosts.has(url.hostname))
+    if (
+      !hosts.has(url.hostname) &&
+      !(
+        options.allowNativeRegionalHosts === true &&
+        nativeRegionalHostnamePattern.test(url.hostname)
+      )
+    )
       throw new FileFetchError('FILE_HOST_DENIED', { hostname: url.hostname });
     const signal = AbortSignal.any([caller, AbortSignal.timeout(timeoutMs)]);
     let response: FileDownloadResponse | undefined;

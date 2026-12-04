@@ -230,10 +230,13 @@ async function main() {
       origin: config.RAI_PUBLIC_ORIGIN,
       trustProxyHops: config.RAI_TRUST_PROXY_HOPS as 0 | 1,
       ...(authorization ? { authorization } : {}),
-      ...(config.RAI_PROJECT_FILE_HOSTS.length
+      ...(config.RAI_PROJECT_FILE_HOSTS.length ||
+      config.RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS === 'true'
         ? {
             fileFetcher: createSelectedFileFetcher({
               allowedHosts: config.RAI_PROJECT_FILE_HOSTS,
+              allowNativeRegionalHosts:
+                config.RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS === 'true',
             }),
           }
         : {}),

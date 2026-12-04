@@ -1,5 +1,11 @@
 # Rubric map
 
+Native regional-file boundary checks cover the default-denied and explicitly enabled observed
+Azure family, exact account/suffix/length limits, hostile raw URLs, private/mixed DNS, redirects,
+bytes and cancellation. Separate GitHub/PMLR fetchers retain exact-host policy. These are controlled
+engineering checks; matching a storage-account prefix proves neither OpenAI ownership nor source
+authenticity, and does not establish successful native transfer or researcher acceptance.
+
 The [ChatGPT-native prototype](adr/ADR-0018-chatgpt-native-review.md) adds a focused review panel,
 durable PDF/LaTeX state, explicit coverage, receipt-bound evidence and app-only researcher
 decisions. Its course-grounded controller separates semantic proposals from deterministic

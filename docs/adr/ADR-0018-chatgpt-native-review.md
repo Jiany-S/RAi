@@ -41,3 +41,11 @@ and native-review tests. Controlled tests, compilation, local responsive renderi
 acceptance and human evaluation are separate evidence levels. Qualitative workflow advantages
 are inspectability, durable decisions and accepted-only output. Higher citation accuracy than
 competent vanilla GPT remains an unmeasured hypothesis.
+
+Native attachment egress retains exact-host configuration by default. A separate default-false
+`RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS` option admits only the anchored observed Azure family
+`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` inside provided-file intake. This handles
+observed regional variation while retaining URL, public-DNS/pinned-TLS, redirect, budget,
+cancellation and authorization boundaries. It is not OpenAI or source authentication: matching
+Azure account names live in a customer-chosen namespace. GitHub and evidence fetchers remain exact.
+See the [intake policy and primary references](../citation-project-intake.md).

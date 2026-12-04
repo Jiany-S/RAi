@@ -6,6 +6,14 @@ the selected native files and enforces its host, authorization, 24 KiB manifest
 and shared deadline rules. This domain port has no URL, provider credential,
 network, filesystem, model or TeX-execution capability.
 
+The transport's exact-host list remains the default. The trusted, default-false
+`RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS` option admits only the anchored observed
+`oaisdmntpr[a-z0-9]{1,14}.blob.core.windows.net` native family. It is bounded
+egress admission, not proof that OpenAI operates a matching account or that a file
+is authentic. All URL/DNS/TLS, byte/deadline, cancellation and final authorization
+controls still apply. GitHub and evidence download policies are independent. See
+[intake configuration and limitations](citation-project-intake.md).
+
 A standalone `.tex` file or selected TeX/BibTeX, styles and assets receives an
 internal deterministic ZIP envelope for the existing owned import service. The
 researcher supplies ordinary files. Original relative paths, filename spelling,
