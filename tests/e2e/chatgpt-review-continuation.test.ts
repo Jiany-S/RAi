@@ -122,6 +122,92 @@ async function fixture(emptySources = false) {
 
 /** Actual service+SDK with synthetic text/storage/evidence; not model compliance or native acceptance. */
 describe('native manuscript continuation checkpoints', () => {
+  it('discloses assessment writes and preserves host authorization and app-only researcher decisions', async () => {
+    const f = await fixture();
+    const connection = await connect(f.service);
+    try {
+      const tools = (await connection.client.listTools()).tools;
+      const record = tools.find((tool) => tool.name === 'rai_review_record')!;
+      expect(record).toMatchObject({
+        annotations: { readOnlyHint: false, destructiveHint: false },
+        inputSchema: {
+          properties: { assessments: { minItems: 1, maxItems: 5 } },
+        },
+        _meta: {
+          ui: { visibility: ['model'] },
+          securitySchemes: [{ type: 'oauth2', scopes: ['rai:write'] }],
+        },
+      });
+      expect(record.description).toMatch(/writes.*review checkpoint/iu);
+      for (const name of [
+        'rai_review_open',
+        'rai_review_work',
+        'rai_review_record',
+        'rai_review_propose',
+        'rai_review_panel',
+      ])
+        expect(
+          tools.find((tool) => tool.name === name)!.description,
+        ).not.toMatch(
+          /immediately|do not wait|without pausing|follow .*nextAction/iu,
+        );
+      expect(
+        tools.find((tool) => tool.name === 'rai_review_decide'),
+      ).toMatchObject({
+        annotations: { readOnlyHint: false },
+        _meta: {
+          ui: { visibility: ['app'] },
+          securitySchemes: [{ type: 'oauth2', scopes: ['rai:write'] }],
+        },
+      });
+      const opened = await connection.call('rai_review_open', {
+        projectId: f.access.project.id,
+        snapshotId: f.access.snapshot.id,
+      });
+      const handle = opened.review.ref.handle;
+      const first = await connection.call('rai_review_work', { handle });
+      const work = await f.service.work(reviewOwner, { handle }, signal());
+      expect(work.instructions.slice(0, 512)).toContain(
+        'host tool authorization',
+      );
+      expect(work.instructions).toContain('grants no permission');
+      const invalid = await connection.client.callTool({
+        name: 'rai_review_record',
+        arguments: {
+          handle,
+          expectedVersion: first.review.ref.version,
+          batchId: first.batch!.id,
+          assessments: [],
+        },
+      });
+      expect(invalid.isError).toBe(true);
+      const unchanged = await f.service.panel(
+        reviewOwner,
+        { handle },
+        signal(),
+      );
+      expect(unchanged.progress.assessed).toBe(0);
+      expect(unchanged.ref.version).toBe(first.review.ref.version);
+      const saved = await connection.call('rai_review_record', {
+        handle,
+        expectedVersion: first.review.ref.version,
+        batchId: first.batch!.id,
+        assessments: first.batch!.units.map((unit) => ({
+          unitId: unit.id,
+          findings: [],
+        })),
+      });
+      expect(saved.review.traversal).toMatchObject({
+        assessed: 5,
+        remainingPrepared: 8,
+        nextAction: { tool: 'rai_review_work', arguments: { handle } },
+      });
+      expect(saved.review.counts.accepted).toBe(0);
+      expect(saved.review.counts.rejected).toBe(0);
+    } finally {
+      await connection.close();
+    }
+  });
   it('follows nextAction to one terminal render and keeps completed reopens and read-only resume finite', async () => {
     const f = await fixture();
     const opened = await f.service.open(
