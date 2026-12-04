@@ -16,6 +16,9 @@ const config = {
 };
 it('accepts existing managed identity settings and disables unconfigured native file hosts', () => {
   expect(loadCitationProjectConfig(config).RAI_PROJECT_FILE_HOSTS).toEqual([]);
+  expect(
+    loadCitationProjectConfig(config).RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS,
+  ).toBe('false');
   const {
     RAI_OIDC_ISSUER: unusedIssuer,
     RAI_OIDC_CLIENT_ID: unusedId,
@@ -34,6 +37,18 @@ it('accepts existing managed identity settings and disables unconfigured native 
     }).RAI_OIDC_ISSUER,
   ).toBe('https://issuer.example/');
 });
+it.each(['true', 'false'])(
+  'accepts only the explicit native regional setting %s without changing the exact list',
+  (value) => {
+    const loaded = loadCitationProjectConfig({
+      ...config,
+      RAI_PROJECT_FILE_HOSTS: '["files.oaiusercontent.com"]',
+      RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS: value,
+    });
+    expect(loaded.RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS).toBe(value);
+    expect(loaded.RAI_PROJECT_FILE_HOSTS).toEqual(['files.oaiusercontent.com']);
+  },
+);
 it.each([
   { RAI_PUBLIC_ORIGIN: 'http://rai.example' },
   { RAI_PUBLIC_ORIGIN: 'https://rai.example/path' },
@@ -45,6 +60,12 @@ it.each([
   { RAI_ENCRYPTION_KEYS: '{invalid' },
   { RAI_ENCRYPTION_KEYS: '{"v1":"invalid"}' },
   { RAI_PROJECT_FILE_HOSTS: '["*.example.com"]' },
+  { RAI_PROJECT_FILE_HOSTS: '["*.blob.core.windows.net"]' },
+  { RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS: 'TRUE' },
+  { RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS: '1' },
+  {
+    RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS: 'oaisdmntpr*.blob.core.windows.net',
+  },
   { RAI_PROJECT_FILE_HOSTS: JSON.stringify(['a'.repeat(64) + '.example']) },
   { RAI_AUTH_TOKENS: 'private-test-marker' },
 ])('fails closed and reports only configuration field names: %j', (change) => {

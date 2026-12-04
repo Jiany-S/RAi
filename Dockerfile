@@ -9,6 +9,7 @@ COPY package.json pnpm-lock.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY tsconfig*.json ./
 COPY src ./src
+COPY scripts/build-chatgpt-ui.mjs ./scripts/build-chatgpt-ui.mjs
 RUN pnpm build
 
 FROM base AS production-deps

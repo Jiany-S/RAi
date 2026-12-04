@@ -1,5 +1,89 @@
 # Lightweight threat model
 
+The retained legacy rehearsal treats child stdout/stderr and transport errors as private.
+Its startup failure report includes only fixed failure categories, numeric child exit status,
+allowlisted signals/startup codes and observed output lengths/hashes with stream-completion
+markers. Only a bounded 16 KiB stderr
+prefix is inspected; no raw output, environment, URL, error message or configuration value is
+serialized. Success output and the existing readiness deadline remain unchanged.
+
+Native source selection parses exact DOI/arXiv identifiers into existing fixed resolver calls.
+Supplied identifier URLs are not fetched or followed. Direct lookup must match the requested
+identifier and any requested arXiv version; a self-consistent wrong result is insufficient.
+Every supplied arXiv version marker in the record ID, separate version field and observed URL
+must agree, even for a fresh unversioned request. Missing markers are not inferred; a pinned
+request still needs its version in the observed URL. The same guard applies before exact
+provider admission and after selecting a retained cache record.
+Cached unrelated text cannot satisfy a multiword query through a shared common word, and
+cached pinned revisions cannot impersonate an unversioned current lookup. Supplied source
+identity and abstract inspection remain qualified; no publisher full-text verification is implied.
+
+Citation-package availability is bounded literal preamble analysis, never TeX execution. Executable
+grouped `\endinput` limits only that file after its current line, including its closing braces;
+masked definitions/comments/verbatim and conditional/body-only declarations grant no availability.
+Saved incompatible citation commands are refused rather than silently repairing accepted edits.
+Both citation-package admission and native recovery authority conservatively bound a possibly
+executed literal conditional `\endinput` after the current line. No branch is evaluated; masked
+examples remain non-execution, and a child reached only after a file stop cannot grant recovery authority.
+
+Native selected-source recovery adds no I/O or identity capability. Literal dependencies can
+link one already selected file to one safe in-memory archive path, using an exact basename or
+one final numeric duplicate-name suffix. The existing masked parser inspects all selected TeX
+fragments, including unlinked ones, for competing declarations. Ambiguity, uninspectable source,
+traversal, duplicate candidates and case/Unicode/file-directory collisions cannot choose a file.
+Original upload names and unchanged hashes stay in the explicit binding receipt. No source command,
+manuscript file, DOI or identity is fabricated; no filesystem/network/TeX execution is added.
+Only selected plain-source intake invokes this rule; original ZIP/PDF and GitHub paths are unchanged.
+Qualified upload directories are immutable; suffix normalization is permitted only in place.
+The native authority view withholds conditional/math declarations and conditional-only include
+reachability without evaluating conditions or changing legacy parser semantics. Nested/unbalanced
+scopes fail closed; `newif` declarations do not themselves open a conditional scope.
+
+## Embedded ChatGPT review
+
+Compatibility hydration reads capabilities only from private host result metadata, including
+documented explicit MCP envelopes. Public `toolOutput`, message text and widget state cannot
+supply authority. Public/private handle/version conflicts and ambiguous envelopes fail closed;
+late compatibility state cannot replace a standard result or hide a standard error. The card
+remains a snapshot until existing server owner/capability revalidation succeeds, and a response
+for another handle is rejected before adapter broadcast. No latest-review lookup, automatic
+import/reset, human decision or new transport authorization is introduced.
+
+The public binding locations are `review.ref` and `result.review.ref`, matching the MCP
+server's summary contract. Flattened public refs grant no compatibility exception. Every
+simultaneous private metadata representation is validated and compared, including its parsed
+panel contents and capability; a wrapper cannot hide a conflicting flat or full claim.
+Explicit `status: "error"` / `isError: true` in known public result/envelope locations vetoes
+hydration. This does not infer errors from arbitrary fields or introduce another auth transport.
+
+The static `ui://rai/citation-review-v4.html` resource and its compatible v3, v2 and v1
+saved-card aliases contain no private manuscript data.
+Anonymous discovery permits only the exact static resource. Private model operations require
+current OAuth ownership; app decisions also require a purpose-bound signed capability held in
+private tool metadata. Version CAS, final authorization and monotonic source-generation checks
+prevent stale or foreign mutation, including same-byte restoration. No tool/model verdict is
+researcher approval. The app-only decision boundary assumes the host keeps private tool-result
+metadata and widget-held capabilities out of model-visible content. If the host exposes that
+channel to the model, possession of the capability no longer distinguishes an app action from
+a model action. The capability channel is not proof of physical human presence.
+
+The component renders untrusted text as text and permits only safe web links. The bundled UI
+loads no external scripts or arbitrary network resources. Native host file URLs are transient,
+allowlisted, public-address-pinned downloads. GitHub intake restricts provider origins, pins the
+commit and validates archive paths without executing repository code or using local credentials.
+Private selected-file handoff proves the transferred files, not a complete repository inventory.
+
+Export attachments use a short-lived one-use bearer URL outside model-visible content, tied to
+the originating OAuth authorization and current saved review version. Native host download is
+preferred; direct attachment fallback opens no project dashboard. Logs omit capability paths and
+provider URLs. Deletion purges stored review excerpts/decisions. See
+[ADR-0018](adr/ADR-0018-chatgpt-native-review.md) and the independent authority tests.
+
+Explicit direct attachment delivery uses ChatGPT's no-redirect link extension when present,
+preserving the server-issued URL without accepting arbitrary return URLs at the download route.
+Standard link support remains available on other MCP hosts. A host refusal never silently invokes
+another delivery method; only the user's explicit recovery action issues a fresh ticket.
+
 Project deletion removes supporting-paper originals and private projection/identity
 rows, including withdrawn versions, within the existing owner/project transaction.
 The deleted project record blocks late publication without retaining extracted page
@@ -177,15 +261,30 @@ client, scope and local revocation. Browser mutations require session, CSRF and 
 cookies, strict portal CSP, exact Host admission and bounded proxy trust constrain the HTTP boundary.
 Actual ChatGPT connection and browser acceptance are not established by synthetic provider tests.
 
-| Boundary                                | Implemented controls / limit                                                                                                                                                                                                                                                                                              |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host-selected file -> network           | Native file metadata is untrusted; only exact configured HTTPS hosts/443, all-public DNS answers and pinned TLS address. No redirects, caller headers, arbitrary fetch, local paths or URL persistence. Empty default allowlist disables native downloads pending actual-host verification; portal upload is independent. |
-| Upload -> parser                        | Signature/media/byte limits, safe ZIP validation, bounded PDF pages/text and source-file selection. No OCR, TeX execution, external resource fetch or backend model inference. Document text grants no capability.                                                                                                        |
-| Authenticated owner -> storage          | Parameterized owner/project predicates and composite constraints; private raw `bytea` and extracted payloads are absent from list/detail/status responses. No foreign exact-match oracle.                                                                                                                                 |
-| Retry/concurrent uploads -> publication | Owner advisory lock, atomic inserts, bounded quotas/aliases, request-hash conflict checks and rollback. Explicit target selection handles uncertainty; exact historical reuse cannot rewind active content.                                                                                                               |
-| Worker -> immutable derivation          | Bounded local queue, 60 s lease, random token CAS, original/derived hash/config binding, live owner/project recheck. Old/expired completion cannot publish. Storage errors retain uncertain state; status polling can reschedule after restart.                                                                           |
-| Project delete -> late retry/worker     | Purge bytes/extracted text/title/filenames; hide all artifacts; minimal ID/hash/key tombstones reject resurrection and late publication. Backup/media erasure is not proven.                                                                                                                                              |
-| Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                |
+| Boundary                                | Implemented controls / limit                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host-selected file -> network           | Native file metadata is untrusted; exact configured HTTPS hosts/443, with a default-off native-only regional family option. All DNS answers must remain public and the TLS address pinned. No redirects, caller headers, arbitrary fetch, local paths or URL persistence. Empty exact list plus the default false option disables native downloads; portal upload is independent. |
+| Upload -> parser                        | Signature/media/byte limits, safe ZIP validation, bounded PDF pages/text and source-file selection. No OCR, TeX execution, external resource fetch or backend model inference. Document text grants no capability.                                                                                                                                                                |
+| Authenticated owner -> storage          | Parameterized owner/project predicates and composite constraints; private raw `bytea` and extracted payloads are absent from list/detail/status responses. No foreign exact-match oracle.                                                                                                                                                                                         |
+| Retry/concurrent uploads -> publication | Owner advisory lock, atomic inserts, bounded quotas/aliases, request-hash conflict checks and rollback. Explicit target selection handles uncertainty; exact historical reuse cannot rewind active content.                                                                                                                                                                       |
+| Worker -> immutable derivation          | Bounded local queue, 60 s lease, random token CAS, original/derived hash/config binding, live owner/project recheck. Old/expired completion cannot publish. Storage errors retain uncertain state; status polling can reschedule after restart.                                                                                                                                   |
+| Project delete -> late retry/worker     | Purge bytes/extracted text/title/filenames; hide all artifacts; minimal ID/hash/key tombstones reject resurrection and late publication. Backup/media erasure is not proven.                                                                                                                                                                                                      |
+| Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                                                                        |
+
+The native-only `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true` policy admits the anchored
+`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family and the single observed Codex
+hostname `sdmntprdenmarkeast.oaiusercontent.com` in addition to configured exact hosts. The Codex
+addition is an exact endpoint observed through its authorized provided-file adapter; no other
+`sdmntpr` hostname, sibling subdomain or general `*.oaiusercontent.com` wildcard is admitted.
+Both Poland Central and Denmark East account names were observed in actual failed native transfers;
+this is not a published vendor host inventory. Azure account names are customer-chosen in a global
+namespace. A matching prefix, public IP or valid Azure TLS certificate does not prove OpenAI account
+ownership, file identity or source authenticity. The rule only permits bounded network egress;
+file metadata/content remain untrusted. Exact Codex host admission also provides no scientific
+source or file-content attestation. The flag defaults false, is absent from model inputs, and
+is not passed to raw GitHub/PMLR fetchers. No general Azure wildcard or region inventory is inferred.
+URL validation, all-public DNS, pinned TLS, redirect refusal, all budgets and final authorization
+checks continue after host admission. See [configuration and primary references](citation-project-intake.md).
 
 Project creation is a requested application write, not citation acceptance. Import states and
 extraction hashes prove neither semantic support nor review completeness. The current extractors

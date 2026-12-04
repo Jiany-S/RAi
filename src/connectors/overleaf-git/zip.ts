@@ -7,7 +7,7 @@ import {
   OverleafFailure,
   observedFile,
   permittedText,
-  safePath,
+  safeArchivePath,
 } from './policy.js';
 import type { ObservedFile, OverleafObservation } from './policy.js';
 
@@ -75,7 +75,7 @@ export async function readManualProjectZip(
           const type = (entry.externalFileAttributes >>> 16) & 0o170000;
           const key = path.toLowerCase();
           if (
-            !safePath(path) ||
+            !safeArchivePath(path) ||
             seen.has(key) ||
             ![0, directory ? 0o040000 : 0o100000].includes(type) ||
             (entry.generalPurposeBitFlag & 1) !== 0 ||

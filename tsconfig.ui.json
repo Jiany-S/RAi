@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": [
+    "src/chatgpt-review/client.ts",
+    "src/chatgpt-review/styles.ts",
+    "src/chatgpt-review/entry.ts",
+    "src/chatgpt-review/host-spike.ts",
+    "src/chatgpt-review/host-bridge.ts",
+    "tests/unit/chatgpt-host-bridge.test.ts",
+    "tests/unit/chatgpt-host-bootstrap.test.ts",
+    "tests/unit/chatgpt-review-client.test.ts"
+  ],
+  "exclude": []
+}

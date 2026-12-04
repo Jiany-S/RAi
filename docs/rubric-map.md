@@ -1,5 +1,53 @@
 # Rubric map
 
+Host-state bootstrap regressions reproduce a prehydrated ChatGPT card with no replayed MCP
+result, late/split globals and standard precedence. Entry-module checks compose with the real
+bridge/controller's successful, invalid-capability and mismatched-handle server-read paths.
+This establishes offline lifecycle behavior, not deployed repair, saved live findings, researcher
+approval or model-quality evidence.
+
+Review-driven bootstrap controls use the server's nested render/generic refs and conflicting
+simultaneous private metadata forms, replacing the earlier flattened public-summary fixture.
+Known explicit error-state controls also retain successful metadata-only hydration when public
+output is absent; stale metadata cannot override an explicit public/envelope failure.
+
+Retained legacy startup diagnostics have focused checks for early exit/spawn failure, the
+unchanged readiness deadline, successful readiness, transport classification and bounded secret
+suppression. This is engineering observability, not a replacement for complete validation or
+evidence of hosted researcher acceptance.
+
+Native exact-source retrieval has offline regressions for DOI/arXiv ID dispatch, strict
+identity/version matching, bounded abstract scope, durable source records, cache isolation
+and arbitrary-URL refusal. Controlled provider and service/cache regressions also cover conflicting
+record/identifier/URL version markers and consistent or absent-marker legacy compatibility.
+This repairs a reproduced Plus workflow blocker; it is not yet
+deployed/native acceptance, researcher semantic approval or measured citation-quality evidence.
+
+Grouped-endinput regressions retain the initial false `citep` availability and cover current-line
+LF/CRLF/CR handling, parent resumption, masked/inactive examples, safe fresh `cite` selection and
+refusal of incompatible saved acceptance. These are controlled engineering checks, not a native or
+human quality result; actual compilation of the original failing control is retained separately.
+
+Selected-source layout checks reproduce `main.tex` + `references(1).bib`, literal flattened
+include/Bib paths, competing declarations, masked/dynamic source, case/Unicode/path collisions,
+cycles, missing counts and deterministic bytes. A controlled SDK intake exposes the honest binding
+receipt; owned review acceptance/export retains linked original Bib and asset bytes. This is
+engineering evidence, distinct from deployment, native retry, permanent panel display or human acceptance.
+
+Native regional-file boundary checks cover the default-denied and explicitly enabled observed
+Azure family, exact account/suffix/length limits, hostile raw URLs, private/mixed DNS, redirects,
+bytes and cancellation. Separate GitHub/PMLR fetchers retain exact-host policy. These are controlled
+engineering checks; matching a storage-account prefix proves neither OpenAI ownership nor source
+authenticity, and does not establish successful native transfer or researcher acceptance.
+
+The [ChatGPT-native prototype](adr/ADR-0018-chatgpt-native-review.md) adds a focused review panel,
+durable PDF/LaTeX state, explicit coverage, receipt-bound evidence and app-only researcher
+decisions. Its course-grounded controller separates semantic proposals from deterministic
+validation, storage and accepted-only exports. Controlled PostgreSQL/HTTP/client checks and an
+unrepaired ordinary-project compilation are engineering evidence. Native-host acceptance, real
+researcher satisfaction and a matched vanilla-GPT comparison must be reported separately; these
+changes do not establish a score increase or scientific accuracy improvement.
+
 The local source-snapshot HTTP regression exercises the complete 13-tool profile:
 read a source, inspect it in another request, and retain the inspected occurrence
 and claim/source binding in the report. Cross-review and draft-generation guards

@@ -1,5 +1,11 @@
 # Owned citation-project intake
 
+Native selected plain-source preparation can restore one provable literal dependency path when
+a host flattens a file or adds a numeric duplicate-name suffix. The tool receipt exposes original
+upload names, linked paths and unchanged raw hashes. Ambiguity remains an explicit request for the
+original project ZIP or missing files. Original PDF/ZIP and GitHub intake are unchanged. This is
+layout recovery, not content repair or source authentication; see [the exact rule](chatgpt-native-manuscript-files.md).
+
 Current extension: [hosted review v3](citation-review-hosted-journey.md) adds gap evidence, strict
 support proposals, previews, authenticated browser decisions and saved reports. Earlier paragraph-
 only v2 descriptions below are retained component history. Actual-account and native-file
@@ -39,20 +45,51 @@ Production uses a separately provisioned database and the restricted runtime log
 server. Startup rejects `RAI_AUTH_TOKENS`, `RAI_MCP_TOKEN`, `RAI_REVIEW_TOKEN`, and operator review
 credentials. The browser and MCP use the existing managed identity system instead.
 
-| Setting                                                           | Intake behavior                                                                                                                                                            |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                    | Required PostgreSQL connection; raw assets use private `bytea`, with no object-storage service.                                                                            |
-| `RAI_PUBLIC_ORIGIN`                                               | Exact public HTTPS origin. Nonproduction loopback HTTP is allowed for portal development; hosted MCP is registered only for HTTPS.                                         |
-| `RAI_OIDC_ISSUER`, `RAI_OIDC_CLIENT_ID`, `RAI_OIDC_CLIENT_SECRET` | Browser OIDC login. Issuer is an HTTPS origin with trailing slash.                                                                                                         |
-| `RAI_MCP_CLIENT_IDS`                                              | JSON array of allowed MCP OAuth client IDs, distinct from the browser client.                                                                                              |
-| `RAI_ACTIVE_KEY_ID`, `RAI_ENCRYPTION_KEYS`                        | Active key and JSON key map for encrypted identity secrets; each key is canonical base64 for 32 bytes.                                                                     |
-| `RAI_PROJECT_FILE_HOSTS`                                          | JSON array of exact, lowercase download hostnames. Defaults to `[]`: native-file import fails closed until the actual host is verified. Portal upload works independently. |
-| `HOST`, `PORT`, `RAI_TRUST_PROXY_HOPS`                            | Default bind `127.0.0.1:3000`, no trusted proxy. Proxy hops are explicitly limited to 0 or 1.                                                                              |
-| `DB_TIMEOUT_MS`, `SHUTDOWN_TIMEOUT_MS`                            | Default database deadline 5 s and shutdown deadline 10 s.                                                                                                                  |
+| Setting                                                           | Intake behavior                                                                                                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                                    | Required PostgreSQL connection; raw assets use private `bytea`, with no object-storage service.                                                                          |
+| `RAI_PUBLIC_ORIGIN`                                               | Exact public HTTPS origin. Nonproduction loopback HTTP is allowed for portal development; hosted MCP is registered only for HTTPS.                                       |
+| `RAI_OIDC_ISSUER`, `RAI_OIDC_CLIENT_ID`, `RAI_OIDC_CLIENT_SECRET` | Browser OIDC login. Issuer is an HTTPS origin with trailing slash.                                                                                                       |
+| `RAI_MCP_CLIENT_IDS`                                              | JSON array of allowed MCP OAuth client IDs, distinct from the browser client.                                                                                            |
+| `RAI_ACTIVE_KEY_ID`, `RAI_ENCRYPTION_KEYS`                        | Active key and JSON key map for encrypted identity secrets; each key is canonical base64 for 32 bytes.                                                                   |
+| `RAI_PROJECT_FILE_HOSTS`                                          | JSON array of exact, lowercase download hostnames. Defaults to `[]`; with the regional option false, native-file import fails closed. Portal upload works independently. |
+| `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS`                          | Defaults to `false`. Exact `true` enables the bounded Azure family and single observed Codex host below; other download providers remain exact.                          |
+| `HOST`, `PORT`, `RAI_TRUST_PROXY_HOPS`                            | Default bind `127.0.0.1:3000`, no trusted proxy. Proxy hops are explicitly limited to 0 or 1.                                                                            |
+| `DB_TIMEOUT_MS`, `SHUTDOWN_TIMEOUT_MS`                            | Default database deadline 5 s and shutdown deadline 10 s.                                                                                                                |
 
 Existing managed-identity names are compatible: `APP_BASE_URL`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`,
 `AUTH0_CLIENT_SECRET`, and a 64-hex-character `AUTH0_SECRET` supply the corresponding settings when
 the `RAI_*` settings are absent. Keep secrets outside Git and logs.
+
+The optional regional policy admits an Azure storage-account label matching
+`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$`, after the existing raw HTTPS URL checks.
+It also admits the single exact hostname `sdmntprdenmarkeast.oaiusercontent.com`, observed in an
+authorized Codex `provided-file-https@1` handoff of an ordinary synthetic ZIP. That attempt was
+denied before DNS because the enabled regional policy recognized only Azure. The compatibility
+addition remains behind the same opt-in and admits no other `sdmntpr` names or general
+`*.oaiusercontent.com` wildcard. No configuration, host-list, credential or authorization change
+is required by this source change; the normal reviewed rollout remains separate.
+Actual native attachment attempts used both `oaisdmntprpolandcentral.blob.core.windows.net` and
+`oaisdmntprdenmarkeast.blob.core.windows.net`; the family is an observation-derived compatibility
+policy, not a published OpenAI host guarantee. The suffix is bounded by Azure's 24-character
+storage-account limit. Azure customers choose account names, so this admission rule cannot prove
+that an account belongs to OpenAI. File metadata, content and supplied source identity remain
+untrusted. No general Azure wildcard, guessed region inventory, arbitrary configurable pattern or
+OpenAI ownership attestation is introduced. The exact-host list remains independent.
+
+The policy changes only native provided-file egress. HTTPS/443, public-only DNS answers, pinned
+connection address with TLS hostname verification, no redirects/cookies/caller headers, byte and
+deadline limits, cancellation and same-actor pre-publication checks remain required. GitHub raw-file
+handoff and PMLR evidence downloads keep exact hostnames. Neither temporary URLs nor their path,
+query, file IDs or tokens are persisted or logged. See the [file contract](api-contracts.md) and
+[threat model](threat-model.md).
+
+OpenAI's [file-input reference](https://developers.openai.com/plugins/reference#define-file-inputs)
+defines the opaque file object and temporary download helper without promising a hostname family.
+Its [network guidance](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps)
+lists `*.oaiusercontent.com`, not this Azure family. Microsoft's
+[account-name rules](https://learn.microsoft.com/en-us/azure/azure-resource-manager/troubleshooting/error-storage-account-name)
+establish the lowercase-alphanumeric, globally unique namespace and 24-character ceiling.
 
 `GET /health` is liveness. Startup and `GET /ready` check the required identity/intake schema and
 migration version; production also checks the runtime database role. Historical applied migrations

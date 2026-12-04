@@ -17,5 +17,15 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "evals/**/*.ts", "*.config.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "evals/**/*.ts", "*.config.ts"],
+  "exclude": [
+    "src/chatgpt-review/client.ts",
+    "src/chatgpt-review/styles.ts",
+    "src/chatgpt-review/entry.ts",
+    "src/chatgpt-review/host-spike.ts",
+    "src/chatgpt-review/host-bridge.ts",
+    "tests/unit/chatgpt-host-bridge.test.ts",
+    "tests/unit/chatgpt-host-bootstrap.test.ts",
+    "tests/unit/chatgpt-review-client.test.ts"
+  ]
 }

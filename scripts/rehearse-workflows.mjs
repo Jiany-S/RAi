@@ -12,6 +12,10 @@ import { createPostgresDraftRepository } from '../dist/db/repositories/drafts.js
 import { createLogger } from '../dist/observability/logger.js';
 import { createDemoMcpTransport, runWorkflowDemo } from './demo-workflows.mjs';
 import { runScoutRehearsal } from './demo-scout.mjs';
+import {
+  formatRehearsalStartupFailure,
+  waitForRehearsalReady,
+} from './rehearsal-startup.mjs';
 
 async function main() {
   if (process.argv.slice(2).some((arg) => arg !== '--live'))
@@ -62,20 +66,10 @@ async function main() {
     await migrate(database.db, { migrationsFolder: 'src/db/migrations' });
     child = spawn(process.execPath, ['dist/main.js'], {
       env,
-      stdio: 'ignore',
+      stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
-    const deadline = Date.now() + 15000;
-    while (true) {
-      try {
-        const ready = await fetch(`http://127.0.0.1:${port}/ready`, {
-          signal: AbortSignal.timeout(1000),
-        });
-        if (ready.ok) break;
-      } catch {}
-      if (Date.now() > deadline) throw new Error('COMPILED_REST_START_FAILED');
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+    await waitForRehearsalReady(child, `http://127.0.0.1:${port}/ready`);
     const demo = await runWorkflowDemo(env, process.argv.includes('--live'));
     // Explicit synthetic fixture of the trusted human channel; never claim real human approval.
     const drafts = createPostgresDraftRepository(database.db);
@@ -289,7 +283,7 @@ async function main() {
     process.stdout.write(JSON.stringify(output, null, 2) + '\n');
   } finally {
     await client?.close();
-    if (child && child.exitCode === null) {
+    if (child?.pid && child.exitCode === null && child.signalCode === null) {
       const exit = once(child, 'exit');
       child.kill();
       await exit;
@@ -298,7 +292,9 @@ async function main() {
     await container.stop();
   }
 }
-main().catch(() => {
+main().catch((error) => {
+  const startupFailure = formatRehearsalStartupFailure(error);
+  if (startupFailure) process.stderr.write(startupFailure + '\n');
   process.stderr.write(
     'Rehearsal failed. Run pnpm build, ensure Docker is running, and check the integration tests. No user .env is loaded.\n',
   );

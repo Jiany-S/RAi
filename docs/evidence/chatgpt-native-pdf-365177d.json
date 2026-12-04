@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "rai-chatgpt-native-pdf-engineering@1",
+  "sourceCommit": "365177d50e10bb932cd4005b68fc80ee68661f1b",
+  "classification": "AI-operated synthetic engineering evidence; not a human study or semantic benchmark",
+  "scope": "Independent inspection of the actual native-downloaded PDF-mode recommendations report; browser clicks were reported by the primary operator, not independently repeated",
+  "independentChecksPassed": 26,
+  "independentChecksTotal": 26,
+  "independentReceiptSha256": "158017ca1fa4358a72ec326209f24e6c9426ffd76c3ec5ce18751cbfa30fee1e",
+  "report": {
+    "sha256": "90d099842635f0b84653d2068267e89e199906b002727b355154a66725289280",
+    "bytes": 20894
+  },
+  "originalPdf": {
+    "sha256": "ab09761c6ab73f2415c51352152da7bfd0ff1b2ab55cfbad5669e75b1fc1575d",
+    "bytes": 21515,
+    "priorHashUnchanged": true,
+    "rewritten": false
+  },
+  "sourcePdf": {
+    "sha256": "df7c93f97204f8a3c2b10f6d5bf5265baac25f00c1ae3b473a3e1dbc102dacb2",
+    "pages": 10
+  },
+  "decisions": {
+    "accepted": 1,
+    "rejected": 1,
+    "unresolved": 1
+  },
+  "manuscriptPhysicalPages": [1],
+  "sourcePhysicalPages": [1, 6],
+  "fullPassagesComparedWithExactPdfProjection": true,
+  "pageProjectionProofSha256": "9ed5b6e18bb2e7d1c707e0ed1ab0ad05c9be8eeafd8895f48dce1ca88fd8860a",
+  "acceptedOnlyQualification": "Full review report retains all three decisions; only the accepted finding is labelled an accepted recommendation. Rejected and unresolved suggestions remain proposed recommendations.",
+  "reportedNativeJourney": {
+    "initialSourceUnavailableRetained": true,
+    "ordinaryRetryOriginalUrlSucceededInSameReview": true,
+    "refreshPreservedDecisions": true,
+    "nativeDownloadReturnedIsError": true,
+    "explicitDirectDownloadProducedThisArtifact": true
+  },
+  "deliveryQualification": "isError does not establish cancellation or denial; explicit Direct download produced the independently checked artifact",
+  "firstAttemptSuccessClaimed": false,
+  "pdfLayoutEditingOrRewrittenPdfClaimed": false,
+  "privateConversationLinksUserPathsOrFullPaperExcerptsIncluded": false,
+  "humanAcceptance": null,
+  "qualityImprovementOverVanillaGpt": null
+}

@@ -32,6 +32,89 @@ afterAll(async () => {
   await database?.close();
   await container?.stop();
 });
+it('adds strongly identified source PDFs to an owned PDF manuscript without inventing TeX or weakening generation fences', async () => {
+  const actor = { subject: randomUUID() },
+    other = { subject: randomUUID() };
+  await database.db
+    .insert(users)
+    .values([{ id: actor.subject }, { id: other.subject }]);
+  const repository = createPostgresCitationProjectRepository(database.db),
+    projects = createCitationProjectService(repository),
+    processor = createCitationImportProcessor({ repository });
+  const papers = createSupportingPaperService({
+    projects: repository,
+    papers: createPostgresSupportingPapers(database.db),
+  });
+  try {
+    const draft = pdfFixture(['A borrowed method improves performance.']);
+    const imported = await projects.importFile(
+      actor,
+      {
+        newProject: true,
+        filename: 'ordinary-draft.pdf',
+        idempotencyKey: 'pdf-draft',
+      },
+      draft,
+      signal(),
+    );
+    if (imported.status === 'needs_target') throw Error('FIXTURE');
+    processor.schedule(actor, imported.receipt);
+    await processor.idle();
+    const context = await papers.context(actor, imported.project.id, signal());
+    expect(context.bibliography).toEqual([]);
+    expect(context.sections).toEqual([]);
+    const input = {
+      snapshotId: context.snapshotId,
+      expectedVersion: context.expectedVersion,
+      sourceGeneration: context.sourceGeneration,
+      filename: 'ordinary-source.pdf',
+      permitted: true,
+      metadata: {
+        title: 'Synthetic source paper',
+        authors: ['Tester, Alex'],
+        year: 2026,
+        doi: '10.5555/rai.synthetic.pdf-context',
+        arxivId: null,
+      },
+    };
+    const bytes = pdfFixture([
+      'The source reports a bounded benchmark improvement.',
+    ]);
+    const first = await papers.add(
+      actor,
+      imported.project.id,
+      input,
+      bytes,
+      signal(),
+    );
+    expect(first.sourceGeneration).toBe(1);
+    const current = await papers.context(actor, imported.project.id, signal());
+    expect(current.papers[0]?.identity.basis).toBe('researcher-supplied');
+    expect(current.papers[0]?.projection.pages[0]?.page).toBe(1);
+    await expect(
+      papers.add(actor, imported.project.id, input, bytes, signal()),
+    ).rejects.toThrow('VERSION_CONFLICT');
+    await expect(
+      papers.context(other, imported.project.id, signal()),
+    ).rejects.toThrow('NOT_FOUND');
+    await expect(
+      papers.add(
+        actor,
+        imported.project.id,
+        {
+          ...input,
+          expectedVersion: current.expectedVersion,
+          sourceGeneration: 1,
+          metadata: { ...input.metadata, doi: null },
+        },
+        bytes,
+        signal(),
+      ),
+    ).rejects.toThrow('INVALID_INPUT');
+  } finally {
+    await processor.close();
+  }
+});
 it('owns ordinary PDFs, preserves original ZIP bytes and retires active and saved reviews on replace/remove/restore', async () => {
   const actor = { subject: randomUUID() },
     other = { subject: randomUUID() };

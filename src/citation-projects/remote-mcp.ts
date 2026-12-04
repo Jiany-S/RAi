@@ -18,6 +18,7 @@ import type { Actor } from '../domain/context.js';
 import type { McpAuthorization, McpScope } from '../mcp/oauth.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
 import { sanitizeLogFields } from '../observability/logger.js';
+import { isPublicReviewResourceRequest } from '../chatgpt-review/ui-resource.js';
 
 const mcpRequestErrors = new Map([
   [400, 'MCP_BAD_REQUEST'],
@@ -52,13 +53,14 @@ const discoveryRequests = [
 ];
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-function decodeDiscoveryBody(bytes: unknown) {
+function decodeDiscoveryBody(bytes: unknown, publicReviewUi = false) {
   if (!Buffer.isBuffer(bytes)) return undefined;
   try {
     const body: unknown = JSON.parse(utf8.decode(bytes));
     if (
       (JSONRPCRequestSchema.safeParse(body).success &&
-        discoveryRequests.some((schema) => schema.safeParse(body).success)) ||
+        (discoveryRequests.some((schema) => schema.safeParse(body).success) ||
+          (publicReviewUi && isPublicReviewResourceRequest(body)))) ||
       (JSONRPCNotificationSchema.safeParse(body).success &&
         InitializedNotificationSchema.safeParse(body).success)
     )
@@ -89,17 +91,23 @@ const reads = new Set([
   'rai_project_import_status',
   'rai_project_review_report',
   'rai_project_review_export',
+  'rai_review_panel',
+  'rai_review_panel_read',
+  'rai_review_work',
+  'rai_review_download',
+
   'rai_project_review_cited_context',
   'rai_project_review_source_text',
   'rai_project_review_cited_report',
   'rai_review_list',
 ]);
-const anonymous = (body: unknown) =>
+const anonymous = (body: unknown, publicReviewUi = false) =>
   object(body) &&
   typeof body.method === 'string' &&
-  ['initialize', 'notifications/initialized', 'ping', 'tools/list'].includes(
+  (['initialize', 'notifications/initialized', 'ping', 'tools/list'].includes(
     body.method,
-  );
+  ) ||
+    (publicReviewUi && isPublicReviewResourceRequest(body)));
 const scopeFor = (body: unknown): McpScope =>
   object(body) &&
   body.method === 'tools/call' &&
@@ -114,6 +122,8 @@ export function registerCitationProjectMcp(
   options: {
     origin: string;
     authorization: McpAuthorization;
+    /** Only an explicitly composed document-free UI resource extends discovery. */
+    publicReviewUi?: boolean;
     createServer: (
       authorize: (scope: McpScope) => Promise<Actor>,
       signal: AbortSignal,
@@ -182,11 +192,16 @@ export function registerCitationProjectMcp(
     const contentTypeIndex = octet
       ? singleContentTypeIndex(rawHeaders)
       : undefined;
-    const body = octet ? decodeDiscoveryBody(request.body) : request.body;
+    const body = octet
+      ? decodeDiscoveryBody(request.body, options.publicReviewUi === true)
+      : request.body;
     if (octet && (contentTypeIndex === undefined || body === undefined))
       return reply.code(415).send({ code: 'MCP_UNSUPPORTED_MEDIA_TYPE' });
     try {
-      if (request.headers.authorization !== undefined || !anonymous(body)) {
+      if (
+        request.headers.authorization !== undefined ||
+        !anonymous(body, options.publicReviewUi === true)
+      ) {
         const actor = await authorization.authenticate(
           request.headers.authorization,
           scopeFor(body),

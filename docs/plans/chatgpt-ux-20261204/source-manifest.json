@@ -1,0 +1,19 @@
+{
+  "repository": "Jiany-S/RAi",
+  "sourceCommit": "9dbeb54b58e1f93dcc0076fd077114f8cd942b23",
+  "sourceBranch": "codex/chatgpt-native-prototype",
+  "publicationBranch": "codex/ux-parallel-plan-20261204",
+  "baselineCI": {
+    "id": 47333201282,
+    "conclusion": "success",
+    "url": "https://github.com/Jiany-S/RAi/actions/runs/47333201282"
+  },
+  "scope": "Documentation and synthetic contract fixtures only; no product behavior change",
+  "filesAndSymbols": "source-map.json",
+  "taskCounts": {
+    "packages": 11,
+    "implementationSteps": 46,
+    "acceptanceChecks": 39
+  },
+  "acceptanceStatus": "Implementation and final native acceptance remain pending"
+}

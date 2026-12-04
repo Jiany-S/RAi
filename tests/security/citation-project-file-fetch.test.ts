@@ -1,6 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import {
   createSelectedFileFetcher,
+  FileFetchError,
+  fileFetchDiagnostic,
   isPublicFileAddress,
 } from '../../src/citation-projects/file-fetch.js';
 import type { FileDownloadResponse } from '../../src/citation-projects/file-fetch.js';
@@ -18,6 +20,72 @@ const response = (
     yield* chunks;
   })(),
   close: vi.fn(),
+});
+
+it('reports only a validated denied hostname without retaining the signed URL or starting network work', async () => {
+  const resolve = vi.fn(async () => [publicAddress]),
+    transport = vi.fn(async () => response());
+  const fetchFile = createSelectedFileFetcher({
+    allowedHosts: [allowed],
+    resolve,
+    transport,
+  });
+  const denied =
+    'https://alternate.example.test/private-file-id/secret-name.pdf?token=PRIVATE_TOKEN';
+  const error = await fetchFile(denied, new AbortController().signal).catch(
+    (value: unknown) => value,
+  );
+  expect(error).toBeInstanceOf(FileFetchError);
+  expect(fileFetchDiagnostic(error)).toEqual({
+    hostname: 'alternate.example.test',
+  });
+  const exposed = JSON.stringify({
+    error,
+    diagnostic: fileFetchDiagnostic(error),
+    message: String(error),
+  });
+  for (const secret of [
+    denied,
+    'private-file-id',
+    'secret-name.pdf',
+    'PRIVATE_TOKEN',
+  ])
+    expect(exposed).not.toContain(secret);
+  expect(resolve).not.toHaveBeenCalled();
+  expect(transport).not.toHaveBeenCalled();
+});
+
+it('does not attach host diagnostics to malformed URLs or trust arbitrary diagnostic context', async () => {
+  for (const hostname of [
+    'https://alternate.example.test/private?token=SECRET',
+    'alternate.example.test/private',
+    'alternate.example.test?token=SECRET',
+    '127.0.0.1',
+    'a'.repeat(254) + '.example',
+  ]) {
+    const error = new FileFetchError('FILE_HOST_DENIED', { hostname });
+    expect(fileFetchDiagnostic(error)).toBeUndefined();
+    expect(JSON.stringify(error)).not.toContain(hostname);
+  }
+  expect(
+    fileFetchDiagnostic(
+      new FileFetchError('FILE_URL_INVALID', { hostname: allowed }),
+    ),
+  ).toBeUndefined();
+  const fetchFile = createSelectedFileFetcher({ allowedHosts: [] });
+  for (const url of [
+    'http://alternate.example.test/private?token=SECRET',
+    'https://user:SECRET@alternate.example.test/private',
+    'https://alternate%2eexample.test/private',
+    'https://127.0.0.1/private',
+  ]) {
+    const error = await fetchFile(url, new AbortController().signal).catch(
+      (value: unknown) => value,
+    );
+    expect(error).toMatchObject({ code: 'FILE_URL_INVALID' });
+    expect(fileFetchDiagnostic(error)).toBeUndefined();
+    expect(JSON.stringify(error)).not.toContain('SECRET');
+  }
 });
 
 it('pins an allowlisted HTTPS host to a verified public DNS answer without accepting request headers', async () => {
@@ -44,6 +112,27 @@ it('pins an allowlisted HTTPS host to a verified public DNS answer without accep
     'signal',
   ]);
   expect(result.close).toHaveBeenCalledOnce();
+});
+
+it('accepts zero-byte manifest files only through the trusted allowEmpty constructor option', async () => {
+  for (const allowEmpty of [false, true]) {
+    const result = { ...response([]), contentLength: '0' };
+    const fetchFile = createSelectedFileFetcher({
+      allowedHosts: [allowed],
+      allowEmpty,
+      resolve: async () => [publicAddress],
+      transport: async () => result,
+    });
+    if (allowEmpty)
+      expect(await fetchFile(selected, new AbortController().signal)).toEqual(
+        Buffer.alloc(0),
+      );
+    else
+      await expect(
+        fetchFile(selected, new AbortController().signal),
+      ).rejects.toMatchObject({ code: 'FILE_DOWNLOAD_FAILED' });
+    expect(result.close).toHaveBeenCalledOnce();
+  }
 });
 
 it.each([
@@ -144,6 +233,46 @@ it('bounds streamed bytes, declared length and truncated responses', async () =>
     ).rejects.toMatchObject({
       code: expect.stringMatching(/^FILE_(?:TOO_LARGE|DOWNLOAD_FAILED)$/),
     });
+    expect(result.close).toHaveBeenCalledOnce();
+  }
+});
+
+it('honors a smaller combined-handoff byte budget without allowing it to raise the configured limit', async () => {
+  const result = response([Buffer.alloc(4), Buffer.alloc(4)]),
+    resolve = vi.fn(async () => [publicAddress]);
+  const fetchFile = createSelectedFileFetcher({
+    allowedHosts: [allowed],
+    maxBytes: 10,
+    resolve,
+    transport: async () => result,
+  });
+  await expect(
+    fetchFile(selected, new AbortController().signal, { maxBytes: 6 }),
+  ).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+  expect(result.close).toHaveBeenCalledOnce();
+  const calls = resolve.mock.calls.length;
+  for (const maxBytes of [0, -1, 11, Number.POSITIVE_INFINITY])
+    await expect(
+      fetchFile(selected, new AbortController().signal, { maxBytes }),
+    ).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+  expect(resolve.mock.calls).toHaveLength(calls);
+});
+
+it('permits an empty source member at zero remaining bytes only through trusted per-call policy and still refuses any streamed byte', async () => {
+  for (const body of [[], [Buffer.from('x')]]) {
+    const result = response(body),
+      fetchFile = createSelectedFileFetcher({
+        allowedHosts: [allowed],
+        resolve: async () => [publicAddress],
+        transport: async () => result,
+      });
+    const pending = fetchFile(selected, new AbortController().signal, {
+      maxBytes: 0,
+      allowEmpty: true,
+    });
+    if (body.length)
+      await expect(pending).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    else expect(await pending).toEqual(Buffer.alloc(0));
     expect(result.close).toHaveBeenCalledOnce();
   }
 });

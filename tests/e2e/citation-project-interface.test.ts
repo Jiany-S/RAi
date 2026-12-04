@@ -340,6 +340,19 @@ describe('owned project MCP SDK interface', () => {
     const fetcher = vi.fn(async () => bytes),
       h = await mcp({ fileFetcher: fetcher });
     try {
+      for (const file of [
+        'file_PRIVATE_REFERENCE',
+        { ...native.file, download_url: 'file_PRIVATE_REFERENCE' },
+      ]) {
+        const rejected = await h.client.callTool({
+          name: 'rai_project_import_file',
+          arguments: { ...native, file },
+        });
+        expect(rejected.isError).toBe(true);
+        expect(JSON.stringify(rejected)).not.toContain(
+          'file_PRIVATE_REFERENCE',
+        );
+      }
       for (const extra of [
         { ownerId: foreign },
         { approved: true },
@@ -375,14 +388,22 @@ describe('owned project MCP SDK interface', () => {
   it('fails closed when file handoff is disabled, and joins outer request cancellation', async () => {
     const h = await mcp();
     try {
-      expect(
-        toolError(
-          await h.client.callTool({
-            name: 'rai_project_import_file',
-            arguments: native,
-          }),
-        ),
-      ).toEqual({ status: 'error', code: 'FILE_HOST_DENIED' });
+      const result = await h.client.callTool({
+        name: 'rai_project_import_file',
+        arguments: native,
+      });
+      const hostname = new URL(native.file.download_url).hostname;
+      expect(toolError(result)).toEqual({
+        status: 'error',
+        code: 'FILE_HOST_DENIED',
+        fileTransfer: { contract: 'provided-file-https@1', hostname },
+      });
+      expect(result._meta).toEqual({
+        'rai/fileTransfer': { contract: 'provided-file-https@1', hostname },
+      });
+      expect(JSON.stringify(result)).not.toContain(native.file.download_url);
+      expect(JSON.stringify(result)).not.toContain(native.file.file_id);
+      expect(h.repository.importFile).not.toHaveBeenCalled();
     } finally {
       await h.close();
     }

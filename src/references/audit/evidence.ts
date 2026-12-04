@@ -17,6 +17,7 @@ import {
 import type { SupportAnswer } from '../support/index.js';
 import type { Draft, Gap } from './scan.js';
 import { draftRevision, fingerprint, openDraft, untilStopped } from './scan.js';
+import type { ExistingBibliographyEvidence } from './bibliography-binding.js';
 
 export interface Candidate {
   reference: ReferenceEntry;
@@ -55,6 +56,8 @@ export interface SourceEvidence {
   identityBasis?: 'supplied-snapshot-metadata';
   relevance: 'candidate' | 'not-relevant';
   record?: ResolvedRecord;
+  /** Trusted current Bib-entry/PDF receipt binding; never accepted from model input. */
+  existingBibliography?: ExistingBibliographyEvidence;
   original: Candidate;
   scope: 'abstract-only' | 'full-text-passage' | 'none';
   support: SupportAnswer['label'] | 'not-assessed';

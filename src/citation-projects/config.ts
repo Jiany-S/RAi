@@ -49,7 +49,7 @@ const schema = z
           return bytes.length === 32 && bytes.toString('base64') === key;
         }),
     ),
-    // Explicit exact hosts only. An empty list disables native file downloads, not portal uploads.
+    // Exact hosts stay separate from the explicitly enabled native regional family.
     RAI_PROJECT_FILE_HOSTS: json(
       z
         .array(
@@ -61,7 +61,11 @@ const schema = z
         )
         .max(10),
     ).default([]),
+    RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS: z
+      .enum(['true', 'false'])
+      .default('false'),
     RAI_REVIEW_PUBLIC_METADATA: z.enum(['true', 'false']).default('false'),
+    RAI_CHATGPT_UI: z.enum(['true', 'false']).default('false'),
     RAI_REVIEW_SUPPLIED_SOURCES: z.enum(['true', 'false']).default('false'),
     RAI_REVIEW_PUBLIC_REQUESTS: z.coerce
       .number()

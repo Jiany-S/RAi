@@ -1,5 +1,62 @@
 # API and interface contracts
 
+`legacy:demo:rehearsal` retains its successful JSON contract and every validation stage.
+Compiled REST startup failures additionally emit one safe JSON record on stderr with
+`COMPILED_REST_START_FAILED`, a static spawn/exit/readiness category, child status and bounded
+output metadata before the existing generic failure message. Raw child/transport errors, URLs
+and environment values are never included. The 15-second startup gate is unchanged; an
+isolated startup result cannot replace the complete aggregate gate.
+
+## ChatGPT-native prototype
+
+The app registers the standard MCP tool-result listener before connecting. For ChatGPT's
+documented compatibility surface it also reads initial `toolOutput`/private
+`toolResponseMetadata`, checks again after connection, and accepts `openai:set_globals`
+updates. It understands flat private metadata and explicit full MCP result envelopes; it never
+searches model text or widget state for authority. Conflicting handle/version/intake bindings,
+ambiguous envelopes and missing capabilities are refused. Standard notifications take precedence
+over compatibility snapshots, including standard errors. A received snapshot remains read-only
+until the existing owner/handle/capability-bound server refresh succeeds. An explicit intake
+does not select or reopen a guessed review. See the [OpenAI bridge reference](https://developers.openai.com/plugins/reference#windowopenai-component-bridge)
+and [pinned MCP SDK migration reference](https://github.com/modelcontextprotocol/ext-apps/blob/v1.7.5/docs/migrate_from_openai_apps.md).
+
+Public binding checks use the server's `review.ref` and `result.review.ref` shapes;
+flattened public handle/version summaries are unsupported. Every simultaneous flat private,
+`_meta`, and wrapped metadata representation must agree on the parsed panel and capability;
+none overrides another.
+An explicit `status: "error"` or `isError: true` at a known public result or envelope location
+vetoes hydration despite stale private metadata. When public output is absent, consistent
+private metadata may still hydrate a snapshot for authoritative server revalidation.
+
+The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
+`rai-review-panel@1` for its private app view and a separate native PDF/LaTeX domain contract.
+Model tools prepare/import, open, issue/record work, inspect evidence and propose corrections.
+App-only `rai_review_panel_read`, `rai_review_decide` and `rai_review_download` require OAuth
+plus a server-issued owner/handle/version capability delivered only in `_meta`. They cannot be
+authorized by manuscript contents, a model verdict or a model-supplied human-approval field.
+
+Exact PDF physical pages and original TeX passages retain receipt-bound context. Durable state
+uses migration `0014`, version CAS and current snapshot/source-generation fences. PDF exports
+are review reports; LaTeX corrected-project exports preserve imported files and accepted validated
+citation additions. See [the shared backend contract](../src/chatgpt-review/README.md) for bounds,
+unsupported replacement edits and recovery. Earlier profiles below are retained independently.
+
+New component renders use `ui://rai/citation-review-v4.html`; exact v3, v2 and v1 resource aliases
+remain static and document-free for saved cards. Direct artifact delivery prefers ChatGPT's
+`openExternal({href,redirectUrl:false})` extension even when standard MCP links are advertised.
+This preserves the exact short-lived ticket URL: the attachment route continues to reject all
+query parameters, recheck current authority, and deliver at most once. A declined native download
+still requires an explicit direct-download action and a fresh ticket. Other MCP hosts retain
+standard link delivery. See the [official host reference](https://developers.openai.com/plugins/reference).
+
+For native `rai_review_source`, an exact canonical PMLR `.html` publication URL supplied by the
+researcher, linked bibliography or server lookup hint is sent alone in `searchTerms` before a
+title query. This original-source route applies to PDF and LaTeX drafts and returns physical-page
+receipts plus related page IDs. Provider failures retain their static `PMLR_*` code;
+`PMLR_URL_REFUSED` includes a fixed recovery hint without echoing input or provider errors. A direct
+PDF URL is not accepted as a publication-page selector. Provider origins, identity checks and
+network bounds remain unchanged. An outside web excerpt cannot replace a server-issued receipt.
+
 The opt-in [owned supplied-source development profile](citation-review-supplied-sources.md)
 binds the existing `rai-source-snapshot@1` corpus to the owned uploaded archive and exposes
 the agreed five cited wrappers as `owned-source-review@4`. Reports retain exact inspected text,
@@ -133,10 +190,55 @@ authorization checks for requests carrying credentials also apply to this discov
 | `rai_project_import_status` | `rai:read`  | `{importId}` -> receipt; pending work may be scheduled.                                      |
 
 `file` is `{download_url,file_id,mime_type?,file_name?}` and is declared through
-`openai/fileParams: ["file"]`. There are no owner/approval/header/path parameters. A trusted exact
-host allowlist defaults empty (`FILE_HOST_DENIED`); the fetcher validates public DNS, pins TLS to the
-selected address, rejects redirects, and caps bytes/time. It stores neither download URLs nor host IDs.
+`openai/fileParams: ["file"]`. There are no owner/approval/header/path parameters. The trusted exact
+host allowlist defaults empty (`FILE_HOST_DENIED`). A separate trusted setting,
+`RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true`, optionally admits the anchored native-download
+family `^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` and the exact observed Codex delivery
+hostname `sdmntprdenmarkeast.oaiusercontent.com`. No sibling/prefix or `*.oaiusercontent.com`
+wildcard is enabled. It defaults to `false` and is wired
+only into native provided-file intake, including its legacy and supporting-paper routes. Raw GitHub
+and public evidence fetchers retain their separate exact-host policies. A matching Azure account
+name grants bounded network egress; it does not authenticate OpenAI, a file's identity or its content.
+The fetcher still validates every DNS answer as public, pins the selected address and verifies the
+TLS hostname, rejects redirects, and caps bytes/time. It stores neither download URLs nor host IDs.
+`FILE_HOST_DENIED` may report the validated DNS hostname alone as `fileTransfer.hostname` in error
+content and `_meta['rai/fileTransfer']`. Malformed URLs have no host diagnostic. Temporary URL paths,
+queries, tokens, file IDs and upstream exception text never appear in this diagnostic.
+The server schema stays object-only with all four properties and only `download_url`/`file_id`
+required, following the [current file-parameter reference](https://developers.openai.com/plugins/reference#define-file-inputs).
+The host may show an attachment reference in the model-facing call; that is not proof of the
+server-received value. The server accepts only a materialized object with an HTTPS-looking
+`download_url`. Bare IDs, sandbox paths and ID-as-URL objects fail schema validation before fetching;
+RAi does not resolve IDs by guessing URLs. File-fetch errors originating in the handler include the
+static `fileTransfer.contract:"provided-file-https@1"` marker in content and `_meta['rai/fileTransfer']`.
+This distinguishes handler responses without logging attachment values. A marker/hostname absent
+from a model's summary does not establish a hostname or an upstream root cause. If host materialization
+fails, use the panel's native upload/file-library helper and obtain a fresh URL through the host.
 Portal upload does not require native-file hosts. Actual host handoff remains unverified.
+
+With ChatGPT UI enabled, `rai_review_import_files` takes `{files:[file,...],title?}` and declares
+`openai/fileParams:["files"]`. At most 32 references and 24 KiB serialized metadata cross one 30 second handoff;
+downloads share a 10 MiB aggregate budget. One original PDF/ZIP stays byte-identical. Plain `.tex` and
+selected dependencies/assets receive a deterministic ZIP envelope preserving original file bytes.
+Only selected plain-source intake may link an exact basename or final numeric duplicate-name form
+to one unambiguous literal include/Bib path. The four-field native file objects stay unchanged;
+no caller path override or network policy was added. Separate manuscript PDFs and mixed ZIP selections are refused. Success returns the
+ordinary owned receipt plus a bounded `preparation` summary with state, issues, limitations and original
+hashes; it contains no document bytes, temporary links or host file IDs. Preparation is not extraction
+or citation review. Missing source names/dependencies/root selection remain explicit recovery requests;
+selected files do not establish complete project inventory. The single-file compatibility tool remains.
+`preparation.sourceHashes` retains original upload names and raw hashes. Any linked path has
+`sourceBindings[{uploadedFilename,manuscriptPath,reason,sha256,byteLength}]`, using the same original
+hash and deterministic `literal-basename` or `numeric-duplicate-basename` reason. ChatGPT should
+explain these links instead of requesting manual rename. Competing candidates/targets, aliases,
+dynamic/unsafe paths remain partial/needs-input. Original ZIP/PDF bytes and GitHub paths are untouched.
+See [selected-file layout rules](chatgpt-native-manuscript-files.md).
+The trusted plural source path permits original empty source members, including an empty `.bib`,
+without relaxing the aggregate byte budget. Default and single PDF/ZIP downloads still reject empty
+files. Native single/plural, supporting-paper, legacy and GitHub intake revalidate the same connected
+actor after remote fetching/preparation and before publication. Supporting-paper extraction also
+retains its later authorization and source-generation checks. This admission check does not promise
+atomic rollback if authorization changes after a write commits.
 
 Domain import `input` has `{idempotencyKey,projectId?,expectedVersion?,newProject?,title?,filename?,mediaType?}`.
 `projectId` and `newProject: true` are mutually exclusive; `expectedVersion` requires a target.
@@ -344,6 +446,12 @@ as `manuscript-generic-cite@1` in the report. Model callers cannot choose the co
 templates remain unchanged. Saved generic previews are revalidated for command compatibility and
 retained exactly; incompatible old acceptances return `REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE` and
 require a new review. Neither old decisions nor downloaded source copies are silently repaired.
+Literal preamble `\endinput`, including inside balanced groups, stops only that file after its
+current line. Later package text cannot enable a command; same-line declarations and parent input
+continuation remain available. Masked or conditional/body-only text grants no package availability.
+An unmasked literal conditional `\endinput` also bounds that file after the current line: branch
+truth is not evaluated to certify later packages. Masked definition/comment/verbatim examples do
+not trigger the stop, and known unconditional declarations before it remain available.
 Every summary has `surfaceVersion:"owned-source-review@2"`. Repeated source `parserLimitations` and
 `intakeLimitations`, and representation `limitations`, are `{count,sha256}` descriptors instead of
 full arrays. Fixed product limitations remain visible in the top-level `limitations` array. The
@@ -540,5 +648,13 @@ This helper adds no hosted/default tool or implicit model call. See the
 [development result](citation-review-cue-routing-results.md).
 
 ## Ordinary supporting PDF contract
+
+Native `rai_review_source.searchTerms` recognizes exact DOI and arXiv identifiers (including
+an explicit arXiv version and exact identifier URL spellings). These route to existing
+Crossref/arXiv resolver ID operations, bypassing title discovery. Returned identities must
+match; a pinned arXiv version requires an observed matching version. Index evidence remains
+abstract-only. No new provider, arbitrary URL fetch, PDF permission or backend model is added.
+Cache reuse requires the full normalized search phrase or exact identifier identity; an
+unversioned arXiv request refreshes the index rather than reusing a cached pinned revision.
 
 See [supporting-PDF intake](citation-review-supporting-pdfs.md). Signed-in GET/POST `/api/citation-projects/:projectId/papers` returns visible page text/section choices or adds an owned permitted PDF. DELETE `.../papers/:paperId` withdraws it. Mutations compare current snapshot, project version and monotonic source generation; server extraction and source bundles preserve original manuscript bytes. Active/saved review and download authority includes this generation. `rai_project_review_open.sourceGeneration` is optional for compatibility and included by the portal. No upload or researcher-decision model tools are added.

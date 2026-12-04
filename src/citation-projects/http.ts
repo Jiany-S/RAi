@@ -21,6 +21,8 @@ import type { ImportReceipt } from './contracts.js';
 import type { CitationProjectService } from './service.js';
 import type { OwnedReviewSessions } from './owned-review.js';
 import { registerOwnedReviewRoutes } from './review-http.js';
+import { registerChatReviewListRoute } from '../chatgpt-review/http.js';
+import type { ChatReviewService } from '../chatgpt-review/service.js';
 import type { SupportingPaperService } from './supporting-papers.js';
 import { paperUploadInput } from './supporting-papers.js';
 import { paperPageScript } from './supporting-papers-view.js';
@@ -33,6 +35,7 @@ import {
 export interface CitationProjectHttpDependencies {
   papers?: SupportingPaperService;
   reviews?: OwnedReviewSessions;
+  chatReviews?: ChatReviewService;
   service: CitationProjectService;
   identity: IdentityService;
   origin: string;
@@ -206,6 +209,15 @@ export function registerCitationProjectRoutes<Log extends FastifyBaseLogger>(
       registerOwnedReviewRoutes(scope, {
         service: options.service,
         reviews: options.reviews,
+        context,
+        reauthorize: (request) =>
+          options.identity.authenticate(
+            browserCredentials(request, options.identity.sessionCookieName),
+          ),
+      });
+    if (options.chatReviews)
+      registerChatReviewListRoute(scope, {
+        reviews: options.chatReviews,
         context,
         reauthorize: (request) =>
           options.identity.authenticate(

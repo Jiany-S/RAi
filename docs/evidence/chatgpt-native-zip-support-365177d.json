@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "rai-chatgpt-native-zip-support-engineering@1",
+  "sourceCommit": "365177d50e10bb932cd4005b68fc80ee68661f1b",
+  "classification": "AI-operated native synthetic ZIP and supplied-source engineering evidence; not a human study or semantic benchmark",
+  "independentChecksPassed": 45,
+  "independentChecksTotal": 45,
+  "independentReceiptSha256": "9ba7bee208c2192ad9923e6e35070d17a2eb286a31c2e1551e296297b44e4835",
+  "originalArchiveSha256": "5e6f9dfc1fa536ca0ba36c475974062597e7b49feb2cd29f3d1d4815aae64d39",
+  "downloadSha256": "759e3041638d92efdbbd32661a1bbd8188fd2144d88ad5b25b57063b0ce16c75",
+  "downloadBytes": 1596,
+  "files": [
+    {
+      "path": "main.tex",
+      "beforeBytes": 501,
+      "afterBytes": 501,
+      "beforeSha256": "f2f0710a081d68d4e8087181c274e61012a5ada4b3bd796d3c63332cc01d440b",
+      "afterSha256": "f2f0710a081d68d4e8087181c274e61012a5ada4b3bd796d3c63332cc01d440b",
+      "changed": false
+    },
+    {
+      "path": "refs/library.bib",
+      "beforeBytes": 234,
+      "afterBytes": 439,
+      "beforeSha256": "7f16127634e60863e404e657e740e2604d0475472b5956b542cc4e8bdfc0a548",
+      "afterSha256": "512275b82184f42f9b76105c22158d2f09fccb655479a512e7192fdd7c6ad7a4",
+      "changed": true
+    },
+    {
+      "path": "sections/results.tex",
+      "beforeBytes": 294,
+      "afterBytes": 318,
+      "beforeSha256": "06e31f5fa37f2accaaf0e153ff0c872fff07dc6eb644ea91888d475220334f52",
+      "afterSha256": "77c5582b72041b8967bc972f67161ba566e584aeb156a5f27f0abdce7cb40da5",
+      "changed": true
+    }
+  ],
+  "acceptedChange": "Only one 24-byte accepted citation addition and one supplied synthetic Beta bibliography entry; main.tex, rejected claim, limitation and original CRLF retained",
+  "bibliographyAppend": {
+    "bytes": 205,
+    "sha256": "eb82880a6d74ee87b54042a2da1ea191c2b8fa96b146463f4e73f82e3fefe3f3",
+    "originalPrefixPreserved": true,
+    "newEntryLineEndings": "LF; original prefix CRLF unchanged"
+  },
+  "reviewHistory": "A fresh clarified review was required after attribution ambiguity; the earlier ambiguous review was retained. No in-place recovery claim.",
+  "compilerSequence": ["XeLaTeX", "BibTeX", "XeLaTeX", "XeLaTeX"],
+  "firstCompileExitCodes": [0, 0, 0, 0],
+  "repairs": 0,
+  "retries": 0,
+  "shellEscape": false,
+  "packageInstallation": false,
+  "compiledUnrepaired": true,
+  "compiledPdf": {
+    "bytes": 20480,
+    "sha256": "98890bd4c755b91df2e567de1868db8fc085791bc11d13d7877963136bb207bd"
+  },
+  "retainedNonfatalWarnings": [
+    "Empty journal field in the supplied synthetic bibliography entry",
+    "inputenc package ignored by a UTF-8 engine"
+  ],
+  "privateConversationLinksUserPathsOrFullPaperExcerptsIncluded": false,
+  "humanAcceptance": null,
+  "qualityImprovementOverVanillaGpt": null
+}

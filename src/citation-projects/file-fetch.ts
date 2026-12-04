@@ -11,10 +11,42 @@ export type FileFetchCode =
   | 'FILE_TOO_LARGE'
   | 'FILE_TIMEOUT'
   | 'FILE_CANCELLED';
+const hostnamePattern =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+// Observation-derived egress admission only. An Azure account name is not proof
+// of OpenAI ownership, native file identity, or the authenticity of its content.
+const nativeRegionalHostnamePattern =
+  /^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$/;
+// Exact additional delivery observed through the authorized Codex file adapter.
+// This admits no sibling/prefix wildcard and remains behind the same trusted opt-in.
+const observedNativeRegionalHostnames: ReadonlySet<string> = new Set([
+  'sdmntprdenmarkeast.oaiusercontent.com',
+]);
 export class FileFetchError extends Error {
-  constructor(readonly code: FileFetchCode) {
+  readonly hostname?: string;
+  constructor(
+    readonly code: FileFetchCode,
+    context?: { hostname?: string },
+  ) {
     super(code);
+    if (
+      code === 'FILE_HOST_DENIED' &&
+      typeof context?.hostname === 'string' &&
+      hostnamePattern.test(context.hostname) &&
+      !isIP(context.hostname)
+    )
+      this.hostname = context.hostname;
   }
+}
+/** A denied DNS name is diagnostic data only; never retain a URL, path, query or file ID. */
+export function fileFetchDiagnostic(
+  error: unknown,
+): { hostname: string } | undefined {
+  return error instanceof FileFetchError &&
+    error.code === 'FILE_HOST_DENIED' &&
+    error.hostname
+    ? { hostname: error.hostname }
+    : undefined;
 }
 export type PublicAddress = { address: string; family: 4 | 6 };
 export interface FileDownloadResponse {
@@ -26,9 +58,9 @@ export interface FileDownloadResponse {
 export type SelectedFileFetcher = (
   downloadUrl: string,
   signal: AbortSignal,
+  /** Trusted intake policy only; never accepted from tool input. */
+  budget?: { maxBytes: number; allowEmpty?: boolean },
 ) => Promise<Buffer>;
-const hostnamePattern =
-  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 /** Fail closed on local, reserved, documentation and transition addresses. */
 export function isPublicFileAddress(address: string): boolean {
@@ -135,8 +167,11 @@ async function download(input: {
  */
 export function createSelectedFileFetcher(options: {
   allowedHosts: readonly string[];
+  /** Trusted native-intake composition only; other fetchers remain exact-host. */
+  allowNativeRegionalHosts?: boolean;
   maxBytes?: number;
   timeoutMs?: number;
+  allowEmpty?: boolean;
   resolve?: (hostname: string) => Promise<readonly PublicAddress[]>;
   transport?: typeof download;
 }): SelectedFileFetcher {
@@ -149,6 +184,8 @@ export function createSelectedFileFetcher(options: {
     !Number.isInteger(timeoutMs) ||
     timeoutMs < 1 ||
     timeoutMs > 60_000 ||
+    (options.allowNativeRegionalHosts !== undefined &&
+      typeof options.allowNativeRegionalHosts !== 'boolean') ||
     options.allowedHosts.length > 20 ||
     options.allowedHosts.some(
       (host) =>
@@ -167,8 +204,17 @@ export function createSelectedFileFetcher(options: {
         family: value.family as 4 | 6,
       })));
   const transport = options.transport ?? download;
-  return async (raw, caller) => {
+  return async (raw, caller, budget) => {
     if (caller.aborted) throw new FileFetchError('FILE_CANCELLED');
+    const byteLimit = budget?.maxBytes ?? maxBytes;
+    const allowEmpty =
+      options.allowEmpty === true || budget?.allowEmpty === true;
+    if (
+      !Number.isSafeInteger(byteLimit) ||
+      byteLimit < (allowEmpty ? 0 : 1) ||
+      byteLimit > maxBytes
+    )
+      throw new FileFetchError('FILE_TOO_LARGE');
     let url: URL;
     try {
       if (
@@ -194,7 +240,15 @@ export function createSelectedFileFetcher(options: {
     } catch {
       throw new FileFetchError('FILE_URL_INVALID');
     }
-    if (!hosts.has(url.hostname)) throw new FileFetchError('FILE_HOST_DENIED');
+    if (
+      !hosts.has(url.hostname) &&
+      !(
+        options.allowNativeRegionalHosts === true &&
+        (nativeRegionalHostnamePattern.test(url.hostname) ||
+          observedNativeRegionalHostnames.has(url.hostname))
+      )
+    )
+      throw new FileFetchError('FILE_HOST_DENIED', { hostname: url.hostname });
     const signal = AbortSignal.any([caller, AbortSignal.timeout(timeoutMs)]);
     let response: FileDownloadResponse | undefined;
     try {
@@ -231,7 +285,7 @@ export function createSelectedFileFetcher(options: {
       if (
         response.contentLength !== undefined &&
         (!/^\d+$/.test(response.contentLength) ||
-          Number(response.contentLength) > maxBytes)
+          Number(response.contentLength) > byteLimit)
       )
         throw new FileFetchError('FILE_TOO_LARGE');
       const chunks: Buffer[] = [];
@@ -243,11 +297,11 @@ export function createSelectedFileFetcher(options: {
         if (!(part.value instanceof Uint8Array))
           throw new FileFetchError('FILE_DOWNLOAD_FAILED');
         size += part.value.byteLength;
-        if (size > maxBytes) throw new FileFetchError('FILE_TOO_LARGE');
+        if (size > byteLimit) throw new FileFetchError('FILE_TOO_LARGE');
         chunks.push(Buffer.from(part.value));
       }
       if (
-        !size ||
+        (!size && !allowEmpty) ||
         (response.contentLength !== undefined &&
           size !== Number(response.contentLength))
       )

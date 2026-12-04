@@ -23,6 +23,12 @@ import { createCitationProjectServer } from './mcp.js';
 import { registerCitationProjectMcp } from './remote-mcp.js';
 import type { OwnedReviewSessions } from './owned-review.js';
 import type { SupportingPaperService } from './supporting-papers.js';
+import type { ChatReviewService } from '../chatgpt-review/service.js';
+import type { UiCapabilities } from '../chatgpt-review/capabilities.js';
+import type { ReviewDownloads } from '../chatgpt-review/downloads.js';
+import { registerReviewDownloadRoute } from '../chatgpt-review/downloads.js';
+import type { GitHubIntake } from '../chatgpt-review/github-intake.js';
+import type { createGitHubFilesFetcher } from '../chatgpt-review/github-files.js';
 
 /** Authenticated project hub only. Historical Scout/Inbox/Radar and the local approval panel are absent. */
 export function createCitationProjectApp(options: {
@@ -37,6 +43,12 @@ export function createCitationProjectApp(options: {
   onImport?: (actor: Actor, receipt: ImportReceipt) => void | Promise<void>;
   reviews?: OwnedReviewSessions;
   papers?: SupportingPaperService;
+  chatgptUi?: boolean;
+  chatReviews?: ChatReviewService;
+  uiCapabilities?: UiCapabilities;
+  reviewDownloads?: ReviewDownloads;
+  githubIntake?: GitHubIntake;
+  githubFiles?: ReturnType<typeof createGitHubFilesFetcher>;
 }) {
   const { origin, identity, service, authorization, logger } = options;
   const app = Fastify<Server, IncomingMessage, ServerResponse>({
@@ -58,6 +70,12 @@ export function createCitationProjectApp(options: {
     app.addHook('onClose', async () => {
       options.reviews!.close();
     });
+  if (options.reviewDownloads) {
+    registerReviewDownloadRoute(app, options.reviewDownloads);
+    app.addHook('onClose', async () => {
+      options.reviewDownloads!.close();
+    });
+  }
   app.register(cookie);
   app.register(rateLimit, {
     max: 300,
@@ -97,6 +115,21 @@ export function createCitationProjectApp(options: {
     reply.code(404).send({ status: 'error', code: 'NOT_FOUND' }),
   );
   app.get('/health', async () => getHealth());
+  if (options.chatgptUi)
+    app.get(
+      '/chatgpt/download-check',
+      { exposeHeadRoute: false },
+      async (_request, reply) =>
+        reply
+          .type('text/plain; charset=utf-8')
+          .header(
+            'content-disposition',
+            'attachment; filename="rai-chatgpt-connection.txt"',
+          )
+          .send(
+            'RAi ChatGPT connection check. No manuscript review was run.\n',
+          ),
+    );
   app.get('/ready', async (_request, reply) => {
     try {
       await options.readiness.check();
@@ -114,6 +147,7 @@ export function createCitationProjectApp(options: {
     origin,
     ...(options.onImport ? { onImport: options.onImport } : {}),
     ...(options.reviews ? { reviews: options.reviews } : {}),
+    ...(options.chatReviews ? { chatReviews: options.chatReviews } : {}),
     ...(options.papers ? { papers: options.papers } : {}),
   });
   if (authorization) {
@@ -152,6 +186,7 @@ export function createCitationProjectApp(options: {
     registerCitationProjectMcp(app, {
       origin,
       authorization,
+      publicReviewUi: options.chatgptUi === true,
       createServer: (authorize, signal) =>
         createCitationProjectServer({
           service,
@@ -161,6 +196,19 @@ export function createCitationProjectApp(options: {
           ...(options.fileFetcher ? { fileFetcher: options.fileFetcher } : {}),
           ...(options.onImport ? { onImport: options.onImport } : {}),
           ...(options.reviews ? { reviews: options.reviews } : {}),
+          ...(options.chatgptUi ? { chatgptUi: true } : {}),
+          ...(options.chatReviews ? { chatReviews: options.chatReviews } : {}),
+          ...(options.uiCapabilities
+            ? { uiCapabilities: options.uiCapabilities }
+            : {}),
+          ...(options.reviewDownloads
+            ? { reviewDownloads: options.reviewDownloads }
+            : {}),
+          ...(options.githubIntake
+            ? { githubIntake: options.githubIntake }
+            : {}),
+          ...(options.papers ? { papers: options.papers } : {}),
+          ...(options.githubFiles ? { githubFiles: options.githubFiles } : {}),
         }),
     });
   }
