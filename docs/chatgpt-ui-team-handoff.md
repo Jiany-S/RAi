@@ -8,12 +8,23 @@ The verified runtime checkpoint is `365177d50e10bb932cd4005b68fc80ee68661f1b` (D
 Later commits may add handoff documentation or pending fixes; the evidence below remains pinned
 to that checkpoint until a new revision is actually checked.
 
+Staging subsequently advanced to the narrow save/export hotfix
+`4e22c2f9b823b1fda9b379d2e1740846bde0fe80`. Its full local verification,
+[required CI](https://github.com/Jiany-S/RAi/actions/runs/47320349002) and 126 live
+HTTP/catalog/static-resource checks passed. That deployment preserves the original
+v3 UI; it does not deploy the newer layout and intake changes below. Fresh native
+save verification remains pending. The earlier native artifacts stay pinned to
+`365177d`.
+
 The PR also includes these follow-up code checkpoints: source-layout recovery
 `258288b` with boundary fixes `a97485d`, the reading hierarchy/source-link design `d145587`
 with exact-link follow-up `72e7400` and panel-width fixes `087fe70`, effective source-routing
 guidance/typed provider recovery `da7b611`, and accurate incomplete-download copy `ffa25d5`.
-Their focused checks passed before composition. They still require full combined verification
-and fresh native tests; staging remains on `365177d`.
+Their focused checks passed before composition. Full combined
+[CI47322623193](https://github.com/Jiany-S/RAi/actions/runs/47322623193) passed at
+`555a569`. The ancestry alignment with consolidated #187 at `2ad8116` has the
+same exact tree as `555a569`. Fresh native tests of these changes remain pending;
+the newer UI/intake code is not the currently deployed runtime.
 The shared branch also preserves the separately reviewed save-acknowledgment fix `7f0dc6d`
 and citation-template `\endinput` handling `b01f9cb` with boundary checks `4e22c2f`.
 
@@ -25,8 +36,9 @@ approved this child for staging validation. The first failed review is retained.
 separate from composed verification, native acceptance and protected-main code-owner approval.
 
 Publication checks on the composed code passed 239 focused tests across 17 files, server/UI
-typecheck, full lint/format checks, the static UI build and preview generation. Full aggregate
-verification and fresh native tests of these new changes remain pending.
+typecheck, full lint/format checks, the static UI build and preview generation.
+Full aggregate CI subsequently passed as linked above; independent code-owner
+review and fresh native tests of these changes remain pending.
 
 ## Get the code and run the focused checks
 
