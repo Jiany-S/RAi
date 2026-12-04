@@ -80,6 +80,8 @@ export interface ReviewBatch {
   revision: string;
   instructions: string;
   paragraphs: ReviewParagraph[];
+  /** An explicitly byte-capped host omitted the next whole paragraph. */
+  byteLimited?: boolean;
 }
 export interface AttributedFinding {
   gap: Gap;
@@ -210,14 +212,14 @@ export function createCitationReview(
   }
 
   function nextBatch(
-    options: { maxParagraphs?: number; maxBytes?: number } = {},
+    request: { maxParagraphs?: number; maxBytes?: number } = {},
   ): ReviewResult<ReviewBatch | null> {
     const checked = z
       .strictObject({
         maxParagraphs: z.int().min(1).max(limits.maxBatchParagraphs).optional(),
         maxBytes: z.int().min(1).max(limits.maxBatchBytes).optional(),
       })
-      .safeParse(options);
+      .safeParse(request);
     if (!checked.success) return fail('invalid-limits');
     const maxParagraphs =
       checked.data.maxParagraphs ?? limits.maxBatchParagraphs;
@@ -236,6 +238,9 @@ export function createCitationReview(
       revision: prepared.revision,
       instructions: citationGapInstructions,
       paragraphs: [],
+      ...(options.limits?.maxBatchBytes === undefined
+        ? {}
+        : { byteLimited: false }),
     };
     for (const paragraph of prepared.paragraphs) {
       if (assessed.has(paragraph.id)) continue;
@@ -251,6 +256,7 @@ export function createCitationReview(
       if (bytes(batch)! > maxBytes) {
         batch.paragraphs.pop();
         if (batch.paragraphs.length === 0) return fail('batch-too-small');
+        if (batch.byteLimited !== undefined) batch.byteLimited = true;
         break;
       }
       if (batch.paragraphs.length >= maxParagraphs) break;
