@@ -493,7 +493,11 @@ export function preparePublication(argv = process.argv.slice(2)) {
       : 'ready-for-owner-submission',
     readyForSubmission: blockers.length === 0,
     postPublicationChecks: ['freshDirectoryInstallOnPlus'],
-    gates,
+    // Detailed receipts may contain private reviewer links or account details.
+    // Share evaluated statuses only; retain details in the supplied private file.
+    gates: Object.fromEntries(
+      Object.entries(gates).map(([name, { status }]) => [name, { status }]),
+    ),
     blockers,
     schemaNote:
       'The documented OpenAI MCP auth extension is checked separately from the portable Agent Plugins schema, which currently omits this extension.',

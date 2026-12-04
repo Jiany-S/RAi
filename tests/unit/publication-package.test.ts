@@ -411,8 +411,12 @@ it('packages only public native workflow files and refuses to pass submission wi
   expect(again.status, again.stderr).toBe(0);
 });
 
-it('credits only evidence matching the generated package and its exact deployed runtime', () => {
-  const { readiness, result } = packageWith(matchedEvidence);
+it('credits matching deployed evidence without sharing private gate receipts', () => {
+  const privateMarker = 'SYNTHETIC_PRIVATE_GATE_RECEIPT_7d1a630e29f54cae';
+  const evidence = structuredClone(matchedEvidence);
+  for (const name of Object.keys(evidence.gates))
+    evidence.gates[name].evidence = privateMarker;
+  const { readiness, result, out } = packageWith(evidence);
   expect(readiness.bindingProblems).toEqual([]);
   expect(readiness.gates.freshPlusReview.status).toBe('passed');
   expect(readiness.gates.freshDirectoryInstallOnPlus.status).toBe('pending');
@@ -420,6 +424,30 @@ it('credits only evidence matching the generated package and its exact deployed 
   expect(readiness.deploymentId).toBe('synthetic-deployment-1');
   expect(readiness.readyForSubmission).toBe(!readiness.dirty);
   expect(result.status).toBe(readiness.dirty ? 2 : 0);
+  expect(
+    readFileSync(resolve(out, 'private-test-evidence.json'), 'utf8'),
+  ).toContain(privateMarker);
+  expect(result.stdout).not.toContain(privateMarker);
+  expect(result.stderr).not.toContain(privateMarker);
+  // The explicitly supplied private input is not a generated, shareable artifact.
+  for (const path of [
+    'rai-citation-review.zip',
+    'package-manifest.json',
+    'test-inputs/manuscript.zip',
+    'test-inputs/manifest.json',
+    'review-cases.json',
+    'readiness.json',
+  ])
+    expect
+      .soft(
+        readFileSync(resolve(out, path)).includes(Buffer.from(privateMarker)),
+        'private gate receipt copied into ' + path,
+      )
+      .toBe(false);
+  for (const name of Object.keys(readiness.gates))
+    expect.soft(readiness.gates[name]).toEqual({
+      status: readiness.gates[name].status,
+    });
 });
 
 it.each([
