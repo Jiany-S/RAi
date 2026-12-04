@@ -11,8 +11,13 @@ import type { ReviewPanel } from '../../src/chatgpt-review/contracts.js';
 import type { SelectedFileFetcher } from '../../src/citation-projects/file-fetch.js';
 import { createSelectedFileFetcher } from '../../src/citation-projects/file-fetch.js';
 import { importInputSchema } from '../../src/citation-projects/contracts.js';
+import { McpAuthorizationError } from '../../src/mcp/authorization-error.js';
 import { chatAccessBytes } from '../helpers/chatgpt-review.js';
-import { reviewOwner } from '../helpers/owned-review.js';
+import {
+  otherReviewOwner,
+  reviewOwner,
+  sourceZip,
+} from '../helpers/owned-review.js';
 
 const signal = () => new AbortController().signal;
 const root =
@@ -87,7 +92,10 @@ function errorCode(value: Awaited<ReturnType<Client['callTool']>>) {
   return JSON.parse((value.content as { text: string }[])[0]!.text)
     .code as string;
 }
-async function harness(download: SelectedFileFetcher) {
+async function harness(
+  download: SelectedFileFetcher,
+  authorize = async () => reviewOwner,
+) {
   let access: CurrentReviewSnapshot | undefined;
   const imports: { input: unknown; bytes: Uint8Array }[] = [];
   const reviews = createChatReviewService({
@@ -109,7 +117,7 @@ async function harness(download: SelectedFileFetcher) {
   });
   registerChatReviewTools(server, {
     reviews,
-    authorize: async () => reviewOwner,
+    authorize,
     html: '<main>static</main>',
     fileFetcher: download,
     projects: {
@@ -158,6 +166,161 @@ async function harness(download: SelectedFileFetcher) {
     },
   };
 }
+
+const observedCodexHost = 'sdmntprdenmarkeast.oaiusercontent.com';
+const regionalFiles = {
+  'main.tex':
+    '\\documentclass{article}\r\n\\begin{document}\r\nOur synthetic result records runtime.\r\n\\bibliography{references}\r\n\\end{document}\r\n',
+  'references.bib':
+    '@article{known,title={Synthetic reference},author={Example, A},year={2026}}\r\n',
+  '.gitignore': '*.aux\n',
+  'README.md': 'Synthetic ordinary manuscript fixture.\n',
+  'retained-asset.svg': '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n',
+};
+function observedCodexDownload(
+  bytes: Uint8Array,
+  afterRead: () => void = () => undefined,
+) {
+  const close = vi.fn();
+  const resolve = vi.fn(async () => [
+    { address: '8.8.8.8', family: 4 as const },
+  ]);
+  const transport = vi.fn<
+    NonNullable<Parameters<typeof createSelectedFileFetcher>[0]['transport']>
+  >(async () => ({
+    status: 200,
+    contentLength: String(bytes.byteLength),
+    body: (async function* () {
+      yield Uint8Array.from(bytes);
+      afterRead();
+    })(),
+    close,
+  }));
+  return {
+    resolve,
+    transport,
+    close,
+    fetcher: createSelectedFileFetcher({
+      allowedHosts: ['files.oaiusercontent.com'],
+      allowNativeRegionalHosts: true,
+      resolve,
+      transport,
+    }),
+  };
+}
+const observedCodexFile = () => ({
+  ...fileRef('ordinary.zip'),
+  download_url:
+    'https://' + observedCodexHost + '/private-selection?token=PRIVATE_TOKEN',
+  mime_type: 'application/zip',
+});
+
+/** Actual SDK/fetch policy/preparation with synthetic ports; no real host delivery claim. */
+it.each(['rai_review_import_file', 'rai_review_import_files'])(
+  'imports unchanged ordinary ZIP bytes from the opted-in observed Codex host through %s',
+  async (name) => {
+    const bytes = sourceZip(regionalFiles);
+    const download = observedCodexDownload(bytes);
+    const h = await harness(download.fetcher);
+    try {
+      const file = observedCodexFile();
+      const result = await h.client.callTool({
+        name,
+        arguments:
+          name === 'rai_review_import_file' ? { file } : { files: [file] },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(h.imports).toHaveLength(1);
+      expect(Buffer.from(h.imports[0]!.bytes)).toEqual(bytes);
+      const entries = await readProjectArchive(h.imports[0]!.bytes, signal());
+      expect(entries).toHaveLength(5);
+      for (const [path, original] of Object.entries(regionalFiles))
+        expect(
+          Buffer.from(entries.find((entry) => entry.path === path)!.bytes),
+        ).toEqual(Buffer.from(original));
+      expect(h.access()!.project.ownerId).toBe(reviewOwner.subject);
+      const access = h.access()!;
+      const opened = await h.client.callTool({
+        name: 'rai_review_open',
+        arguments: {
+          projectId: access.project.id,
+          snapshotId: access.snapshot.id,
+        },
+      });
+      expect(opened.isError).not.toBe(true);
+      expect((opened._meta?.panel as ReviewPanel).progress.assessed).toBe(0);
+      expect(download.resolve).toHaveBeenCalledWith(observedCodexHost);
+      expect(download.transport).toHaveBeenCalledOnce();
+      expect(download.transport.mock.calls[0]![0].address).toEqual({
+        address: '8.8.8.8',
+        family: 4,
+      });
+      expect(download.close).toHaveBeenCalledOnce();
+      expect(JSON.stringify(result)).not.toMatch(
+        /PRIVATE_TOKEN|PRIVATE_FILE_/u,
+      );
+    } finally {
+      await h.close();
+    }
+  },
+);
+
+it.each(['.git/config', '../outside.tex'])(
+  'retains archive refusal after observed-host admission for %s',
+  async (path) => {
+    const download = observedCodexDownload(
+      sourceZip({ 'main.tex': root, [path]: 'untrusted archive entry' }),
+    );
+    const h = await harness(download.fetcher);
+    try {
+      const result = await h.client.callTool({
+        name: 'rai_review_import_files',
+        arguments: { files: [observedCodexFile()] },
+      });
+      expect(errorCode(result)).toBe('MANUSCRIPT_ARCHIVE_INVALID');
+      expect(h.imports).toHaveLength(0);
+      expect(download.transport).toHaveBeenCalledOnce();
+      expect(download.close).toHaveBeenCalledOnce();
+      expect(JSON.stringify(result)).not.toMatch(
+        /PRIVATE_TOKEN|PRIVATE_FILE_/u,
+      );
+    } finally {
+      await h.close();
+    }
+  },
+);
+
+it.each(['changed-actor', 'revoked'])(
+  'refuses publication when %s after an admitted Codex download',
+  async (event) => {
+    let fetched = false;
+    const download = observedCodexDownload(sourceZip(regionalFiles), () => {
+      fetched = true;
+    });
+    const h = await harness(download.fetcher, async () => {
+      if (fetched && event === 'revoked')
+        throw new McpAuthorizationError(401, 'Bearer realm="RAi"');
+      return fetched ? otherReviewOwner : reviewOwner;
+    });
+    try {
+      const result = await h.client.callTool({
+        name: 'rai_review_import_file',
+        arguments: { file: observedCodexFile() },
+      });
+      expect(errorCode(result)).toBe(
+        event === 'revoked' ? 'UNAUTHORIZED' : 'REVIEW_NOT_FOUND',
+      );
+      expect(h.imports).toHaveLength(0);
+      expect(download.transport).toHaveBeenCalledOnce();
+      expect(download.close).toHaveBeenCalledOnce();
+      expect(JSON.stringify(result)).not.toMatch(
+        /PRIVATE_TOKEN|PRIVATE_FILE_/u,
+      );
+    } finally {
+      await h.close();
+    }
+  },
+);
 
 it('imports a plain TeX attachment through actual preparation/extraction and opens an owned review without changing source bytes', async () => {
   const bytes = Buffer.from(root),

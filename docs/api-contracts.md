@@ -1,6 +1,32 @@
 # API and interface contracts
 
+`legacy:demo:rehearsal` retains its successful JSON contract and every validation stage.
+Compiled REST startup failures additionally emit one safe JSON record on stderr with
+`COMPILED_REST_START_FAILED`, a static spawn/exit/readiness category, child status and bounded
+output metadata before the existing generic failure message. Raw child/transport errors, URLs
+and environment values are never included. The 15-second startup gate is unchanged; an
+isolated startup result cannot replace the complete aggregate gate.
+
 ## ChatGPT-native prototype
+
+The app registers the standard MCP tool-result listener before connecting. For ChatGPT's
+documented compatibility surface it also reads initial `toolOutput`/private
+`toolResponseMetadata`, checks again after connection, and accepts `openai:set_globals`
+updates. It understands flat private metadata and explicit full MCP result envelopes; it never
+searches model text or widget state for authority. Conflicting handle/version/intake bindings,
+ambiguous envelopes and missing capabilities are refused. Standard notifications take precedence
+over compatibility snapshots, including standard errors. A received snapshot remains read-only
+until the existing owner/handle/capability-bound server refresh succeeds. An explicit intake
+does not select or reopen a guessed review. See the [OpenAI bridge reference](https://developers.openai.com/plugins/reference#windowopenai-component-bridge)
+and [pinned MCP SDK migration reference](https://github.com/modelcontextprotocol/ext-apps/blob/v1.7.5/docs/migrate_from_openai_apps.md).
+
+Public binding checks use the server's `review.ref` and `result.review.ref` shapes;
+flattened public handle/version summaries are unsupported. Every simultaneous flat private,
+`_meta`, and wrapped metadata representation must agree on the parsed panel and capability;
+none overrides another.
+An explicit `status: "error"` or `isError: true` at a known public result or envelope location
+vetoes hydration despite stale private metadata. When public output is absent, consistent
+private metadata may still hydrate a snapshot for authoritative server revalidation.
 
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
 `rai-review-panel@1` for its private app view and a separate native PDF/LaTeX domain contract.
@@ -166,8 +192,10 @@ authorization checks for requests carrying credentials also apply to this discov
 `file` is `{download_url,file_id,mime_type?,file_name?}` and is declared through
 `openai/fileParams: ["file"]`. There are no owner/approval/header/path parameters. The trusted exact
 host allowlist defaults empty (`FILE_HOST_DENIED`). A separate trusted setting,
-`RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true`, optionally admits only the anchored native-download
-family `^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$`. It defaults to `false` and is wired
+`RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true`, optionally admits the anchored native-download
+family `^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` and the exact observed Codex delivery
+hostname `sdmntprdenmarkeast.oaiusercontent.com`. No sibling/prefix or `*.oaiusercontent.com`
+wildcard is enabled. It defaults to `false` and is wired
 only into native provided-file intake, including its legacy and supporting-paper routes. Raw GitHub
 and public evidence fetchers retain their separate exact-host policies. A matching Azure account
 name grants bounded network egress; it does not authenticate OpenAI, a file's identity or its content.
@@ -615,5 +643,13 @@ This helper adds no hosted/default tool or implicit model call. See the
 [development result](citation-review-cue-routing-results.md).
 
 ## Ordinary supporting PDF contract
+
+Native `rai_review_source.searchTerms` recognizes exact DOI and arXiv identifiers (including
+an explicit arXiv version and exact identifier URL spellings). These route to existing
+Crossref/arXiv resolver ID operations, bypassing title discovery. Returned identities must
+match; a pinned arXiv version requires an observed matching version. Index evidence remains
+abstract-only. No new provider, arbitrary URL fetch, PDF permission or backend model is added.
+Cache reuse requires the full normalized search phrase or exact identifier identity; an
+unversioned arXiv request refreshes the index rather than reusing a cached pinned revision.
 
 See [supporting-PDF intake](citation-review-supporting-pdfs.md). Signed-in GET/POST `/api/citation-projects/:projectId/papers` returns visible page text/section choices or adds an owned permitted PDF. DELETE `.../papers/:paperId` withdraws it. Mutations compare current snapshot, project version and monotonic source generation; server extraction and source bundles preserve original manuscript bytes. Active/saved review and download authority includes this generation. `rai_project_review_open.sourceGeneration` is optional for compatibility and included by the portal. No upload or researcher-decision model tools are added.

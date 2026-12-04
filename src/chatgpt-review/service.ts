@@ -22,6 +22,11 @@ import {
 } from './correction.js';
 import type { ReviewPanel, ReviewExport } from './contracts.js';
 import {
+  exactSourceQuery,
+  exactSourceMatches,
+  cachedSourceMatches,
+} from './source-query.js';
+import {
   prepareChatDocument,
   digest,
   CHAT_PREPARATION_VERSION,
@@ -512,7 +517,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         selected = [found];
       } else {
         const publicationUrl = canonicalPmlrUrl(input.searchTerms!);
-        const words = input.searchTerms!.toLowerCase().split(/\s+/u);
+        const exact = exactSourceQuery(input.searchTerms!);
         selected = publicationUrl
           ? s.document.sources
               .filter(
@@ -521,11 +526,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
               )
               .slice(0, 3)
           : s.document.sources
-              .filter((v) =>
-                words.some((w) =>
-                  (v.title + ' ' + v.text).toLowerCase().includes(w),
-                ),
-              )
+              .filter((v) => cachedSourceMatches(input.searchTerms!, v))
               .slice(0, 3);
         if (!selected.length && deps.evidence) {
           const discovered = await deps.evidence.search(
@@ -533,6 +534,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
             signal,
           );
           for (const d of discovered.slice(0, publicationUrl ? 20 : 3)) {
+            if (exact && !exactSourceMatches(exact, d.record)) continue;
             if (publicationUrl) {
               if (
                 !d.publication ||
@@ -559,8 +561,9 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
               if (s.document.sources.length >= 40) break;
               s.document.sources.push(d);
             }
-            if (selected.length < 3)
-              selected.push(s.document.sources.find((v) => v.id === d.id)!);
+            const retained = s.document.sources.find((v) => v.id === d.id)!;
+            if (exact && !exactSourceMatches(exact, retained.record)) continue;
+            if (selected.length < 3) selected.push(retained);
           }
         }
       }

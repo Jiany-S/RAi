@@ -1,5 +1,26 @@
 # Rubric map
 
+Host-state bootstrap regressions reproduce a prehydrated ChatGPT card with no replayed MCP
+result, late/split globals and standard precedence. Entry-module checks compose with the real
+bridge/controller's successful, invalid-capability and mismatched-handle server-read paths.
+This establishes offline lifecycle behavior, not deployed repair, saved live findings, researcher
+approval or model-quality evidence.
+
+Review-driven bootstrap controls use the server's nested render/generic refs and conflicting
+simultaneous private metadata forms, replacing the earlier flattened public-summary fixture.
+Known explicit error-state controls also retain successful metadata-only hydration when public
+output is absent; stale metadata cannot override an explicit public/envelope failure.
+
+Retained legacy startup diagnostics have focused checks for early exit/spawn failure, the
+unchanged readiness deadline, successful readiness, transport classification and bounded secret
+suppression. This is engineering observability, not a replacement for complete validation or
+evidence of hosted researcher acceptance.
+
+Native exact-source retrieval has offline regressions for DOI/arXiv ID dispatch, strict
+identity/version matching, bounded abstract scope, durable source records, cache isolation
+and arbitrary-URL refusal. This repairs a reproduced Plus workflow blocker; it is not yet
+deployed/native acceptance, researcher semantic approval or measured citation-quality evidence.
+
 Grouped-endinput regressions retain the initial false `citep` availability and cover current-line
 LF/CRLF/CR handling, parent resumption, masked/inactive examples, safe fresh `cite` selection and
 refusal of incompatible saved acceptance. These are controlled engineering checks, not a native or
