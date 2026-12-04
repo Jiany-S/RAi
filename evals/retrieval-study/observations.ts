@@ -299,7 +299,17 @@ function checkLocator(
     : parts.some((part) => part.status === 'match')
       ? 'match'
       : 'uncheckable';
-  return { status, parts };
+  const matched = (kind: LocatorKind) =>
+    parts.some((part) => part.kind === kind && part.status === 'match');
+  const grounding =
+    status !== 'match'
+      ? null
+      : matched('section')
+        ? ('section-confirmed' as const)
+        : matched('page')
+          ? ('page-level' as const)
+          : ('source-window' as const);
+  return { status, parts, grounding };
 }
 
 export function prepareInputs(
@@ -514,6 +524,7 @@ export function prepareInputs(
           grounded: span !== null,
           span,
           locatorParts: locator.parts,
+          locatorGrounding: locator.grounding,
           reported: {
             work: evidence.work,
             version: evidence.version ?? reportedWork.version,

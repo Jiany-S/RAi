@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { DUAL_COPY_ROUTE } from './dual-copy-capture.js';
 import { digest, name, safePath } from './study-pins.js';
 
 export const limits = {
@@ -17,6 +18,13 @@ export const limits = {
   batchParagraphs: 20,
   batchBytes: 40000,
 } as const;
+export const developmentPlan = {
+  familyId: 'paper-01',
+  slots: [1, 2, 3],
+  gatesDueUtc: '2026-12-03T13:00:00Z',
+  validation: 'NOT RUN',
+} as const;
+
 export const armOrder = [
   ['A', 'B', 'C'],
   ['B', 'C', 'A'],
@@ -53,15 +61,31 @@ export const protocolPaths = {
 };
 export const rulePaths = [
   'docs/retrieval-study/RUNBOOK.md',
+  'docs/retrieval-study/DUAL-COPY-CAPTURE-PROTOTYPE.md',
+  'docs/retrieval-study/REHEARSAL-AND-FREEZE.md',
   'docs/retrieval-study/REAL-SESSION-CHECK.md',
   'docs/retrieval-study/PROPOSED-CLIPBOARD-AMENDMENT.md',
   'docs/retrieval-study/OBSERVATIONS.md',
   'docs/retrieval-study/SCORING.md',
+  'docs/retrieval-study/run-pack/README.md',
+  'docs/retrieval-study/run-pack/RECORD-TEMPLATES.md',
+  ...[
+    '01-paper-01-a',
+    '02-paper-01-b',
+    '03-paper-01-c',
+    '04-paper-02-b',
+    '05-paper-02-c',
+    '06-paper-02-a',
+    '07-paper-03-c',
+    '08-paper-03-a',
+    '09-paper-03-b',
+  ].map((sheet) => 'docs/retrieval-study/run-pack/' + sheet + '.md'),
   'evals/benchmarks/citation-review/score.ts',
   'evals/benchmarks/citation-review/schema.ts',
 ];
 export const recipeSchema = z.strictObject({
   mode: z.enum(['rehearsal', 'measured']),
+  scope: z.literal('development-only').optional(),
   settings: z.strictObject({
     model: z.string().min(1),
     visibleMode: z.string().min(1),
@@ -77,10 +101,13 @@ export const recipeSchema = z.strictObject({
       'native-exact',
       'clipboard-exact',
       'clipboard-crlf-approved',
+      DUAL_COPY_ROUTE,
     ]),
     delivery: z.enum(['undecided', 'paste', 'attach']),
     captureEvidence: safePath.optional(),
+    captureApproval: safePath.optional(),
     deliveryEvidence: safePath.optional(),
+    uploadAuthorization: safePath.optional(),
   }),
   scoring: z.strictObject({
     status: z.enum(['unagreed', 'agreed']),
@@ -93,9 +120,11 @@ export const recipeSchema = z.strictObject({
         draft: safePath,
         inventory: safePath,
         snapshot: safePath,
+        armAManifest: safePath.optional(),
       }),
     )
-    .length(3),
+    .min(1)
+    .max(3),
   attempts: z
     .array(
       z.strictObject({
@@ -104,7 +133,8 @@ export const recipeSchema = z.strictObject({
         arm: z.enum(['A', 'B', 'C']),
       }),
     )
-    .length(9),
+    .min(1)
+    .max(9),
   toolFrames: z
     .array(
       z.strictObject({
@@ -113,12 +143,14 @@ export const recipeSchema = z.strictObject({
         path: safePath,
       }),
     )
-    .length(6),
+    .min(1)
+    .max(6),
   replies: z.array(safePath).default([]),
   scoringInputs: z.strictObject({
     targets: safePath,
     citedPairs: safePath,
     operatorPlan: safePath,
+    adjudication: safePath.optional(),
   }),
   toolApproval: z
     .strictObject({ catalog: digest, actionSchema: digest, record: safePath })

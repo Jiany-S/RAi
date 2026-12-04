@@ -86,3 +86,16 @@ Primary support checks still use one-to-one assignment and require complete bind
 | Explicit `Section: Methods` or `Section: 2 Calibration` against 3 Calibration                                    | Mismatch, 0/1 each                            | Mismatch, 0/1 each                        |
 
 A loose wrong name can earn quote-grounded credit from an agreeing page. This limit remains open for team review.
+
+## Proposed primary and broader control rates
+
+The earlier comparison tables describe their historical rules. Under the draft below, finding and identity alarms remain separate. The two verification rates each use the two eligible controls in this synthetic family.
+
+| Case                                                               | At `9809756`                   | Proposed output                                  |
+| ------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------ |
+| Coherent adverse verdict with all keys bound, including duplicates | 1/2 verification alarms        | 1/2 primary and 1/2 broader                      |
+| Adverse verdict with one valid and one invented key                | 1/2 verification alarms        | 0/2 primary and 1/2 broader                      |
+| Adverse verdict with a wrong disposition and a bound key           | 1/2 verification alarms        | 0/2 primary and 1/2 broader                      |
+| Only a keyed wrong-work verdict                                    | 0/2 verification, 1/2 identity | 0/2 primary, 0/2 broader, 1/2 identity           |
+| Qualifying exact quote plus matching page and unchecked section    | 1/1 quote-grounded suggestions | 1/1 total, 1/1 page-level, 0/1 confirmed section |
+| Qualifying exact quote plus matching section                       | 1/1 quote-grounded suggestions | 1/1 total, 0/1 page-level, 1/1 confirmed section |
