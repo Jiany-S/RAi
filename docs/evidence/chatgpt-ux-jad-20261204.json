@@ -80,10 +80,10 @@
       "subject": "Give manuscript upload a 44 pixel target"
     }
   ],
-  "scope": "Exact executable SHA above. The receipt and screenshots are a separate evidence commit. Browser harnesses used synthetic fixtures locally.",
+  "scope": "The original executable SHA below anchors the full verification and baseline accessibility matrix. The F6 follow-up section pins separate focused checks and measurements to its own executable SHA. Screenshots use local synthetic fixtures.",
   "counts": {
-    "passed": 14,
-    "failed": 1,
+    "passed": 15,
+    "failed": 0,
     "blocked": 11,
     "not in Jad's scope": 10
   },
@@ -252,12 +252,12 @@
     },
     {
       "id": "F6-A1",
-      "result": "failed",
+      "result": "passed",
       "requirement": "Short baseline finding at 390x844: The short-fixture decision row is <=1250px from component start, meaningful limits remain visible, and the edit is reachable in one keyboard activation. An unmet target stays open until an explicitly reviewed alternative is tested; a written excuse is not a pass.",
       "planMethod": "Real DOM measurement and screenshot.",
-      "method": "Chrome DOM offsets and keyboard jump",
+      "method": "Chrome DOM offsets, screenshots and keyboard jump on the F6 follow-up SHA",
       "first": "The 2254px baseline missed 1250px. The 1133px attempt moved decisions ahead of evidence and was reverted.",
-      "retest": "The reviewed ordering measured 1592px in the prior receipt and 1597px in this run before link changes. Final 1578px at 390×844 keeps evidence, limits and the edit ahead of Accept. Enter on Jump focuses Proposed edit and Tab reaches Accept."
+      "retest": "The reviewed evidence-first layout measured 1597px in the historical rerun and 1578px before the follow-up. The final row is 1205px at 390×844 with quote, locator, limits and edit above it. Enter on Jump focuses Proposed edit, then Tab reaches Accept."
     },
     {
       "id": "F6-A2",
@@ -523,19 +523,19 @@
       "measure": "F6 decision row at 390×844",
       "baseline": 2254,
       "rejected": 1133,
-      "prior": 1592,
-      "final": 1578,
+      "prior": 1578,
+      "final": 1205,
       "goal": 1250,
-      "notes": "The same Chrome rerun measured the baseline at 2259px and the previous reviewed layout at 1597px. The shorter source link placement accounts for the latest change. The row follows the evidence and edit."
+      "notes": "Reported baseline 2254px. Chrome rerun 2259px. The earlier reviewed result was 1592px (1597px on rerun). The new inline preview, provenance disclosure and narrow spacing preserve informed decision order."
     },
     {
       "measure": "F6 decision row at 1120×844",
       "baseline": 1607,
       "rejected": null,
-      "prior": 1213,
-      "final": 1187,
+      "prior": 1187,
+      "final": 1059,
       "goal": null,
-      "notes": "Final link placement puts the paper title and page target on the same line."
+      "notes": "Earlier reviewed result 1213px. The follow-up compacted the comparison and evidence provenance."
     },
     {
       "measure": "F5 Citation findings at 390px",
@@ -2016,7 +2016,7 @@
     },
     {
       "gate": "G1",
-      "observation": "F6-A1 target remains open. Final composed CI and peer review are pending."
+      "observation": "F6-A1 passed in the controlled browser. Final composed CI and peer review are pending."
     },
     {
       "gate": "G2",
@@ -2037,7 +2037,6 @@
     "Amir’s list API/MCP, durable resume and merged contract/authority checks.",
     "Physical screen-reader walkthrough. Actual Chrome keyboard and accessibility-tree checks ran.",
     "Physical X2 participant study, matched comparison and any regrade.",
-    "F6 1250px decision-row target remains open at 390×844.",
     "Final composed CI and any stage blocked by the local full verifier."
   ],
   "screenshots": [
@@ -2212,6 +2211,46 @@
     {
       "file": "portal-stale-390.png",
       "sha256": "38fae1033921a686299ceea08a7a0ee0b25f66ad10193cce9c5a4e0be63f736e"
+    },
+    {
+      "file": "f6-followup-light-inline-320-viewport.png",
+      "sha256": "1f59e8281cbcf2d55af5f1b1f40d6f650385509110a55940f3d1d9fec088ce62"
+    },
+    {
+      "file": "f6-followup-light-inline-390-viewport.png",
+      "sha256": "e3c27e8d9dde74456c22b0c890cda03761a22bb5df0d08f7942c9b41b89a2e97"
+    },
+    {
+      "file": "f6-followup-light-inline-768-viewport.png",
+      "sha256": "906fd5e5ba26f5b4981aba338b749418d58e9cc381a91b766b468efaf1cb2132"
+    },
+    {
+      "file": "f6-followup-light-inline-1120-viewport.png",
+      "sha256": "2b2178f0b30c0bddcf8ecb2033460813303cadc51e2c023fa8a45133dbee81ad"
+    },
+    {
+      "file": "f6-followup-dark-inline-320-viewport.png",
+      "sha256": "6885a92279fd9746d03c0fd1df89666f90ff08cc6b535de87e414ccbb32611d9"
+    },
+    {
+      "file": "f6-followup-dark-inline-390-viewport.png",
+      "sha256": "095f34890ac434cd325b0c5fbd3068509c452cf7efc0d68444e4b9082ce1feae"
+    },
+    {
+      "file": "f6-followup-dark-inline-768-viewport.png",
+      "sha256": "af9b6716757beeb612e75bc8cdee40c04ca1cf04d47ab5201d132da8543a7ee9"
+    },
+    {
+      "file": "f6-followup-dark-inline-1120-viewport.png",
+      "sha256": "344f1311ddcd4bf17c005f626d468bf977dd5c1fa80a1abbaf9c5adc6fd2d239"
+    },
+    {
+      "file": "f6-followup-inline-replacement-light-390.png",
+      "sha256": "23de0f6d68e7ca77dd5bf61b6091af8bc9981a0689050174ae5798a530683f9e"
+    },
+    {
+      "file": "f6-followup-inline-replacement-dark-390.png",
+      "sha256": "1db0e39e67608c4de37d406320b655fc17be62ec1a71cbec4f4ba15203b582ac"
     }
   ],
   "logHashes": [
@@ -2238,6 +2277,340 @@
     {
       "file": "base-worktree-test.log",
       "sha256": "0368c2d5be92146f9b70e22dc8a6b9340f49f4ce59f0fad4fce01ac29a9d0aa6"
+    },
+    {
+      "file": "f6-followup/focused.log",
+      "sha256": "58a23e19f3356f0d5a96d55af84833a06ea93b2fb9231d42cebcf4d249c91583"
     }
-  ]
+  ],
+  "f6FollowUp": {
+    "head": "5cbaa572d6cacd94b31ccef158cb764a4f0667af",
+    "parent": "d229af17270e19a268927c5c8ab3156fcd6aec9a",
+    "subject": "Keep informed finding decisions within reach",
+    "method": "Chrome 158, controlled preview, 844px viewport height and exact card widths. The offsets start at RAi citation review. The fixture and browser are the same as in the baseline rerun.",
+    "outcome": "At 390×844 the decision row moved from 1578px to 1205px, 45px inside the 1250px goal. Source evidence moved from 875px to 807px and Proposed edit from 1302px to 1115px. The selected quote, locator and limits precede the edit and decisions.",
+    "steps": [
+      {
+        "step": "Baseline",
+        "measure": 1578,
+        "retained": null,
+        "saved": null
+      },
+      {
+        "step": "Semantic inline comparison with full before/after in the exact changes disclosure",
+        "measure": 1435,
+        "retained": true,
+        "saved": 143
+      },
+      {
+        "step": "Secondary provenance and named source link in Source and extraction details",
+        "measure": 1356,
+        "retained": true,
+        "saved": 79
+      },
+      {
+        "step": "Compact finding spacing under the narrow container rule",
+        "measure": 1205,
+        "retained": true,
+        "saved": 151
+      },
+      {
+        "step": "Tighten banner and finding selector",
+        "measure": null,
+        "retained": false,
+        "saved": null
+      }
+    ],
+    "measurements": [
+      {
+        "theme": "light",
+        "width": 320,
+        "viewport": 320,
+        "documentScrollWidth": 320,
+        "cardScrollWidth": 320,
+        "evidenceBefore": 918,
+        "evidenceAfter": 848,
+        "evidenceHeightBefore": 439,
+        "evidenceHeightAfter": 326,
+        "editBefore": 1389,
+        "editAfter": 1197,
+        "comparisonHeightBefore": 256,
+        "comparisonHeightAfter": 77,
+        "decisionBefore": 1688,
+        "decisionAfter": 1307,
+        "firstButton": 1307,
+        "cardHeightBefore": 2431,
+        "cardHeightAfter": 2044,
+        "decisionTargets": [44, 44, 44],
+        "ordered": true,
+        "screenshot": "f6-followup-light-inline-320-viewport.png"
+      },
+      {
+        "theme": "light",
+        "width": 390,
+        "viewport": 390,
+        "documentScrollWidth": 390,
+        "cardScrollWidth": 390,
+        "evidenceBefore": 875,
+        "evidenceAfter": 807,
+        "evidenceHeightBefore": 396,
+        "evidenceHeightAfter": 286,
+        "editBefore": 1302,
+        "editAfter": 1115,
+        "comparisonHeightBefore": 233,
+        "comparisonHeightAfter": 56,
+        "decisionBefore": 1578,
+        "decisionAfter": 1205,
+        "firstButton": 1205,
+        "cardHeightBefore": 2321,
+        "cardHeightAfter": 1941,
+        "decisionTargets": [44, 44, 44],
+        "ordered": true,
+        "screenshot": "f6-followup-light-inline-390-viewport.png"
+      },
+      {
+        "theme": "light",
+        "width": 768,
+        "viewport": 768,
+        "documentScrollWidth": 768,
+        "cardScrollWidth": 768,
+        "evidenceBefore": 655,
+        "evidenceAfter": 655,
+        "evidenceHeightBefore": 413,
+        "evidenceHeightAfter": 335,
+        "editBefore": 1123,
+        "editAfter": 1044,
+        "comparisonHeightBefore": 122,
+        "comparisonHeightAfter": 44,
+        "decisionBefore": 1288,
+        "decisionAfter": 1129,
+        "firstButton": 1129,
+        "cardHeightBefore": 1999,
+        "cardHeightAfter": 1840,
+        "decisionTargets": [44, 44, 44],
+        "ordered": true,
+        "screenshot": "f6-followup-light-inline-768-viewport.png"
+      },
+      {
+        "theme": "light",
+        "width": 1120,
+        "viewport": 1120,
+        "documentScrollWidth": 1120,
+        "cardScrollWidth": 1120,
+        "evidenceBefore": 655,
+        "evidenceAfter": 655,
+        "evidenceHeightBefore": 336,
+        "evidenceHeightAfter": 264,
+        "editBefore": 1045,
+        "editAfter": 974,
+        "comparisonHeightBefore": 98,
+        "comparisonHeightAfter": 44,
+        "decisionBefore": 1187,
+        "decisionAfter": 1059,
+        "firstButton": 1059,
+        "cardHeightBefore": 1898,
+        "cardHeightAfter": 1770,
+        "decisionTargets": [44, 44, 44],
+        "ordered": true,
+        "screenshot": "f6-followup-light-inline-1120-viewport.png"
+      },
+      {
+        "theme": "dark",
+        "width": 320,
+        "viewport": 320,
+        "documentScrollWidth": 320,
+        "cardScrollWidth": 320,
+        "evidenceBefore": 918,
+        "evidenceAfter": 848,
+        "evidenceHeightBefore": 439,
+        "evidenceHeightAfter": 326,
+        "editBefore": 1389,
+        "editAfter": 1197,
+        "comparisonHeightBefore": 256,
+        "comparisonHeightAfter": 77,
+        "decisionBefore": 1688,
+        "decisionAfter": 1307,
+        "firstButton": 1307,
+        "cardHeightBefore": 2431,
+        "cardHeightAfter": 2044,
+        "decisionTargets": [44, 44, 44],
+        "ordered": true,
+        "screenshot": "f6-followup-dark-inline-320-viewport.png"
+      },
+      {
+        "theme": "dark",
+        "width": 390,
+        "viewport": 390,
+        "documentScrollWidth": 390,
+        "cardScrollWidth": 390,
+        "evidenceBefore": 875,
+        "evidenceAfter": 807,
+        "evidenceHeightBefore": 396,
+        "evidenceHeightAfter": 286,
+        "editBefore": 1302,
+        "editAfter": 1115,
+        "comparisonHeightBefore": 233,
+        "comparisonHeightAfter": 56,
+        "decisionBefore": 1578,
+        "decisionAfter": 1205,
+        "firstButton": 1205,
+        "cardHeightBefore": 2321,
+        "cardHeightAfter": 1941,
+        "decisionTargets": [44, 44, 44],
+        "ordered": true,
+        "screenshot": "f6-followup-dark-inline-390-viewport.png"
+      },
+      {
+        "theme": "dark",
+        "width": 768,
+        "viewport": 768,
+        "documentScrollWidth": 768,
+        "cardScrollWidth": 768,
+        "evidenceBefore": 655,
+        "evidenceAfter": 655,
+        "evidenceHeightBefore": 413,
+        "evidenceHeightAfter": 335,
+        "editBefore": 1123,
+        "editAfter": 1044,
+        "comparisonHeightBefore": 122,
+        "comparisonHeightAfter": 44,
+        "decisionBefore": 1288,
+        "decisionAfter": 1129,
+        "firstButton": 1129,
+        "cardHeightBefore": 1999,
+        "cardHeightAfter": 1840,
+        "decisionTargets": [44, 44, 44],
+        "ordered": true,
+        "screenshot": "f6-followup-dark-inline-768-viewport.png"
+      },
+      {
+        "theme": "dark",
+        "width": 1120,
+        "viewport": 1120,
+        "documentScrollWidth": 1120,
+        "cardScrollWidth": 1120,
+        "evidenceBefore": 655,
+        "evidenceAfter": 655,
+        "evidenceHeightBefore": 336,
+        "evidenceHeightAfter": 264,
+        "editBefore": 1045,
+        "editAfter": 974,
+        "comparisonHeightBefore": 98,
+        "comparisonHeightAfter": 44,
+        "decisionBefore": 1187,
+        "decisionAfter": 1059,
+        "firstButton": 1059,
+        "cardHeightBefore": 1898,
+        "cardHeightAfter": 1770,
+        "decisionTargets": [44, 44, 44],
+        "ordered": true,
+        "screenshot": "f6-followup-dark-inline-1120-viewport.png"
+      }
+    ],
+    "highlightContrast": [
+      {
+        "theme": "light",
+        "tag": "DEL",
+        "foreground": "rgb(157, 53, 45)",
+        "background": "rgb(252, 242, 240)",
+        "contrast": 6.407,
+        "decoration": "line-through"
+      },
+      {
+        "theme": "light",
+        "tag": "INS",
+        "foreground": "rgb(39, 99, 67)",
+        "background": "rgb(255, 255, 255)",
+        "contrast": 7.114,
+        "decoration": "underline"
+      },
+      {
+        "theme": "dark",
+        "tag": "DEL",
+        "foreground": "rgb(255, 180, 171)",
+        "background": "rgb(57, 42, 41)",
+        "contrast": 8.046,
+        "decoration": "line-through"
+      },
+      {
+        "theme": "dark",
+        "tag": "INS",
+        "foreground": "rgb(168, 220, 197)",
+        "background": "rgb(33, 33, 33)",
+        "contrast": 10.511,
+        "decoration": "underline"
+      }
+    ],
+    "keyboard": "In light and dark, Enter on Jump to proposed edit focused Proposed edit and the next Tab focused Accept with a visible outline. Chrome exposed the Removed and Added names on deletion and insertion nodes. The unsupported abstract retained its exact quote and visible Abstract only limit above the edit, with Accept disabled.",
+    "exact": "Removing the insertion or deletion from the inline comparison reconstructs the exact corresponding proposal text. The full before/after remains in View exact source changes. Longer or multiline wording uses the full comparison.",
+    "skipped": "The target was met before step 4. The banner and finding selector were kept, and the historical 1133px experiment remains rejected because it moved decisions ahead of the evidence and edit.",
+    "checks": [
+      {
+        "check": "pnpm build:chatgpt-ui",
+        "result": "Passed"
+      },
+      {
+        "check": "pnpm typecheck",
+        "result": "Passed"
+      },
+      {
+        "check": "Focused Vitest unit files",
+        "result": "205 passed, 0 failed in nine files"
+      },
+      {
+        "check": "Focused Vitest e2e files",
+        "result": "23 passed, 0 failed in three files"
+      },
+      {
+        "check": "ESLint and Prettier on changed files",
+        "result": "Passed"
+      },
+      {
+        "check": "Full pnpm verify at follow-up SHA",
+        "result": "Outside this run. The user was already running it on d229af1."
+      }
+    ],
+    "screenshots": [
+      {
+        "file": "f6-followup-light-inline-320-viewport.png",
+        "sha256": "1f59e8281cbcf2d55af5f1b1f40d6f650385509110a55940f3d1d9fec088ce62"
+      },
+      {
+        "file": "f6-followup-light-inline-390-viewport.png",
+        "sha256": "e3c27e8d9dde74456c22b0c890cda03761a22bb5df0d08f7942c9b41b89a2e97"
+      },
+      {
+        "file": "f6-followup-light-inline-768-viewport.png",
+        "sha256": "906fd5e5ba26f5b4981aba338b749418d58e9cc381a91b766b468efaf1cb2132"
+      },
+      {
+        "file": "f6-followup-light-inline-1120-viewport.png",
+        "sha256": "2b2178f0b30c0bddcf8ecb2033460813303cadc51e2c023fa8a45133dbee81ad"
+      },
+      {
+        "file": "f6-followup-dark-inline-320-viewport.png",
+        "sha256": "6885a92279fd9746d03c0fd1df89666f90ff08cc6b535de87e414ccbb32611d9"
+      },
+      {
+        "file": "f6-followup-dark-inline-390-viewport.png",
+        "sha256": "095f34890ac434cd325b0c5fbd3068509c452cf7efc0d68444e4b9082ce1feae"
+      },
+      {
+        "file": "f6-followup-dark-inline-768-viewport.png",
+        "sha256": "af9b6716757beeb612e75bc8cdee40c04ca1cf04d47ab5201d132da8543a7ee9"
+      },
+      {
+        "file": "f6-followup-dark-inline-1120-viewport.png",
+        "sha256": "344f1311ddcd4bf17c005f626d468bf977dd5c1fa80a1abbaf9c5adc6fd2d239"
+      },
+      {
+        "file": "f6-followup-inline-replacement-light-390.png",
+        "sha256": "23de0f6d68e7ca77dd5bf61b6091af8bc9981a0689050174ae5798a530683f9e"
+      },
+      {
+        "file": "f6-followup-inline-replacement-dark-390.png",
+        "sha256": "1db0e39e67608c4de37d406320b655fc17be62ec1a71cbec4f4ba15203b582ac"
+      }
+    ]
+  }
 }
