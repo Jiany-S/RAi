@@ -18,7 +18,10 @@ import {
 } from '../../src/citation-projects/text-view.js';
 import { McpAuthorizationError } from '../../src/mcp/authorization-error.js';
 import { createMcpAuthorization } from '../../src/mcp/oauth.js';
-import { registerCitationProjectMcp } from '../../src/citation-projects/remote-mcp.js';
+import {
+  mcpToolCallScope,
+  registerCitationProjectMcp,
+} from '../../src/citation-projects/remote-mcp.js';
 
 const actor = { subject: '10000000-0000-4000-8000-000000000001' };
 const projectId = '20000000-0000-4000-8000-000000000001';
@@ -290,6 +293,71 @@ it('admits a read-only HTTP MCP call and sanitizes unavailable text using the re
     });
     expect(unavailable.body).not.toContain('First');
     expect(unavailable.body).not.toContain('private-not-for-tools');
+  } finally {
+    await app.close();
+  }
+});
+
+it('lets a read-only grant reach the three read-scoped review tools through the HTTP preflight', async () => {
+  const h = harness(),
+    origin = 'https://rai.example';
+  const authorization = createMcpAuthorization({
+    issuer: 'https://issuer.example/',
+    resource: origin + '/mcp',
+    clientIds: ['test-reader'],
+    store: {
+      authorize: async () => actor,
+      list: async () => [],
+      setEnabled: async () => {},
+    },
+  });
+  const authenticate = vi
+    .spyOn(authorization, 'authenticate')
+    .mockImplementation(async (_header, scope) => {
+      if (scope !== 'rai:read')
+        throw new McpAuthorizationError(403, 'Bearer read-only');
+      return actor;
+    });
+  const app = Fastify();
+  registerCitationProjectMcp(app, {
+    origin,
+    authorization,
+    createServer: (authorize, requestSignal) =>
+      createCitationProjectServer({
+        service: h.service,
+        authorize,
+        signal: requestSignal,
+      }),
+  });
+  try {
+    for (const name of [
+      'rai_project_review_cited_context',
+      'rai_project_review_source_text',
+      'rai_project_review_cited_report',
+    ]) {
+      authenticate.mockClear();
+      const response = await app.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers: {
+          host: 'rai.example',
+          origin: 'https://chatgpt.com',
+          authorization: 'Bearer read-only',
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json',
+        },
+        payload: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: {} },
+        },
+      });
+      expect(response.statusCode, name).not.toBe(403);
+      expect(authenticate.mock.calls[0]?.[1], name).toBe('rai:read');
+    }
+    expect(mcpToolCallScope('rai_project_review_save')).toBe('rai:write');
+    expect(mcpToolCallScope('unknown_tool')).toBe('rai:write');
   } finally {
     await app.close();
   }

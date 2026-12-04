@@ -81,15 +81,23 @@ function singleContentTypeIndex(headers: string[]) {
 
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+// Must match every tool registered with 'rai:read'; a regression compares this
+// list with the scopes the registered tools declare.
 const reads = new Set([
   'rai_profile',
   'rai_project_list',
   'rai_project_get',
   'rai_project_read_text',
   'rai_project_import_status',
+  'rai_project_review_cited_context',
+  'rai_project_review_source_text',
+  'rai_project_review_cited_report',
   'rai_project_review_report',
   'rai_project_review_export',
 ]);
+/** HTTP preflight scope for a tool call; unknown tools require write. */
+export const mcpToolCallScope = (name: string): McpScope =>
+  reads.has(name) ? 'rai:read' : 'rai:write';
 const anonymous = (body: unknown) =>
   object(body) &&
   typeof body.method === 'string' &&
@@ -97,11 +105,8 @@ const anonymous = (body: unknown) =>
     body.method,
   );
 const scopeFor = (body: unknown): McpScope =>
-  object(body) &&
-  body.method === 'tools/call' &&
-  object(body.params) &&
-  !reads.has(String(body.params.name))
-    ? 'rai:write'
+  object(body) && body.method === 'tools/call' && object(body.params)
+    ? mcpToolCallScope(String(body.params.name))
     : 'rai:read';
 
 /** A new stateless transport/server for each request; no shared actor or model inference. */

@@ -7,6 +7,7 @@ import { snapshotMetadataSchema } from '../../src/citation-projects/contracts.js
 import { createOwnedReviewBridge } from '../../src/citation-projects/review-composition.js';
 import { createCitationProjectServer } from '../../src/citation-projects/mcp.js';
 import { registerOwnedReviewTools } from '../../src/citation-projects/review-mcp.js';
+import { mcpToolCallScope } from '../../src/citation-projects/remote-mcp.js';
 import { createCitationProjectService } from '../../src/citation-projects/service.js';
 import type { CitationProjectRepository } from '../../src/citation-projects/repository.js';
 import type { ReviewCheckpoint } from '../../src/citation-projects/review-journal.js';
@@ -185,6 +186,14 @@ it('binds the 20-tool catalog to owned supplied source versions, scoped citation
     expect(
       tools.filter((tool) => /cited|source_text/.test(tool.name)),
     ).toHaveLength(5);
+    // The HTTP gateway preflight must ask for the same scope each tool declares.
+    for (const tool of tools) {
+      const declared = (
+        tool._meta as { securitySchemes?: { scopes?: string[] }[] } | undefined
+      )?.securitySchemes?.[0]?.scopes?.[0];
+      expect(declared, tool.name).toMatch(/^rai:(read|write)$/u);
+      expect(mcpToolCallScope(tool.name), tool.name).toBe(declared);
+    }
     const evidenceTool = tools.find(
       (tool) => tool.name === 'rai_project_review_inspect_evidence',
     )!;
