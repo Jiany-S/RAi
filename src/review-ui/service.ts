@@ -17,6 +17,7 @@ import {
 } from '../references/audit/evidence.js';
 import { formatCitation } from '../references/audit/format.js';
 import { composeProposedSources } from './proposed-sources.js';
+import { locate } from '../references/latex/index.js';
 import type {
   CitationEdit,
   CitationPreview,
@@ -36,6 +37,7 @@ import {
   editInput,
   evidenceAssessmentInput,
   evidenceInput,
+  fileActionInput,
   nextBatchInput,
   parseInput,
   previewInput,
@@ -122,9 +124,27 @@ interface Session {
   previews: Map<string, ProposedPreview>;
   decisions: Decision[];
   staleDecisions: Decision[];
+  createdAt: number;
   touchedAt: number;
   generation: AbortController;
   busy: boolean;
+}
+/** Stored source evidence per session and per claim. */
+export const MAX_SESSION_EVIDENCE = 400;
+export const MAX_CLAIM_EVIDENCE = 16;
+/** Unverified discovery leads kept per claim; the rest of its room stays for verified sources. */
+export const MAX_CLAIM_DISCOVERY_LEADS = 10;
+export const MAX_SESSION_PREVIEWS = 200;
+function isDiscoveryLead(evidence: SourceEvidence) {
+  return (
+    evidence.identity === 'unverified' &&
+    evidence.limitations.includes('discovery-observation')
+  );
+}
+function claimEvidence(session: Session, claimId: string) {
+  return [...session.evidence.values()].filter(
+    (evidence) => evidence.claimId === claimId,
+  );
 }
 const attributionAnswer = z.strictObject({
   attribution: z.strictObject({
@@ -247,6 +267,7 @@ export class ReviewSessions {
       },
     });
     if (!human) throw new ReviewTransportError('HUMAN_BOUNDARY_UNAVAILABLE');
+    const createdAt = this.#now();
     this.#sessions.set(id, {
       id,
       generationId: randomBytes(16).toString('hex'),
@@ -258,7 +279,8 @@ export class ReviewSessions {
       previews: new Map(),
       decisions: [],
       staleDecisions: [],
-      touchedAt: this.#now(),
+      createdAt,
+      touchedAt: createdAt,
       generation: new AbortController(),
       busy: false,
     });
@@ -272,6 +294,76 @@ export class ReviewSessions {
       revision: session.review.summary().revision,
       coverage: session.review.summary().coverage,
     }));
+  }
+  listForPanel() {
+    return this.list().map((summary) => {
+      const session = this.#sessions.get(summary.sessionId)!;
+      return {
+        ...summary,
+        root: session.draft.root,
+        files: Object.keys(session.draft.sources),
+        createdAt: session.createdAt,
+      };
+    });
+  }
+  changeFileForPanel(raw: unknown) {
+    const input = parseInput(fileActionInput, raw);
+    const session = this.#session(input);
+    if (session.generationId !== input.generation)
+      throw new ReviewTransportError('STALE_PROPOSAL');
+    const { file, name } = input;
+    const { sources, root } = session.draft;
+    if (!Object.hasOwn(sources, file))
+      throw new ReviewTransportError('FILE_NOT_FOUND');
+    if (name === file) return this.report(sessionRef(input));
+    if (
+      name &&
+      (Object.keys(sources).some(
+        (path) => path.toLowerCase() === name.toLowerCase() && path !== file,
+      ) ||
+        name.slice(0, name.lastIndexOf('/') + 1) !==
+          file.slice(0, file.lastIndexOf('/') + 1) ||
+        name.slice(-4).toLowerCase() !== file.slice(-4).toLowerCase())
+    )
+      throw new ReviewTransportError('INVALID_FILE_NAME');
+    const parsed = locate(sources, root ? { root } : {});
+    if (!parsed.ok) throw new ReviewTransportError('FILE_DEPENDENCIES_UNKNOWN');
+    const actualRoot = parsed.project.root;
+    if (file === actualRoot && !name)
+      throw new ReviewTransportError('ROOT_FILE_REQUIRED');
+    if (
+      file !== actualRoot &&
+      (parsed.project.files.includes(file) ||
+        parsed.project.bibliographies.includes(file) ||
+        parsed.project.warnings.some(
+          (warning) => warning.code === 'UNSUPPORTED_ARGUMENT',
+        ))
+    )
+      throw new ReviewTransportError('FILE_REFERENCED');
+    const revised = { ...sources };
+    delete revised[file];
+    if (name)
+      Object.defineProperty(revised, name, {
+        value: sources[file],
+        enumerable: true,
+      });
+    return this.edit({
+      ...sessionRef(input),
+      generation: input.generation,
+      draft: {
+        sources: revised,
+        root: actualRoot === file ? name : actualRoot,
+      },
+    });
+  }
+  deleteForPanel(raw: unknown) {
+    const input = parseInput(applyInput, raw);
+    const session = this.#session(input);
+    if (session.generationId !== input.generation)
+      throw new ReviewTransportError('STALE_PROPOSAL');
+    session.generation.abort();
+    this.#sessions.delete(session.id);
+    return { deleted: true };
   }
   /** Trusted composition port. Never registered as a model tool or ownership proof. */
   trustedSnapshot(raw: unknown) {
@@ -377,7 +469,10 @@ export class ReviewSessions {
     if (!this.options.evidence)
       throw new ReviewTransportError('EVIDENCE_NOT_CONFIGURED');
     if (session.busy) throw new ReviewTransportError('SESSION_BUSY');
-    if (session.evidence.size >= 50)
+    if (
+      session.evidence.size >= MAX_SESSION_EVIDENCE ||
+      claimEvidence(session, gap.id).length >= MAX_CLAIM_EVIDENCE
+    )
       throw new ReviewTransportError('EVIDENCE_LIMIT');
     session.busy = true;
     const generation = session.generation;
@@ -415,8 +510,6 @@ export class ReviewSessions {
       this.#session(input);
       if (generation !== session.generation)
         throw new ReviewTransportError('STALE_REVISION');
-      if (result.candidates.length > 50 - session.evidence.size)
-        throw new ReviewTransportError('EVIDENCE_LIMIT');
       for (const evidence of result.candidates) {
         if (
           evidence.claimId !== gap.id ||
@@ -428,17 +521,49 @@ export class ReviewSessions {
         if (stored && artifact(stored) !== artifact(evidence))
           throw new ReviewTransportError('EVIDENCE_ID_CONFLICT');
       }
-      for (const evidence of result.candidates) {
-        // Preparing again must not downgrade or replace evidence already assessed
-        // or inspected by the operator under this stable ID.
-        if (!session.evidence.has(evidence.id))
-          session.evidence.set(evidence.id, copy(evidence));
-      }
+      // Unverified discovery leads are bounded per claim and trimmed, so one broad
+      // search cannot use up the session; other evidence is stored whole or not at all.
+      const fresh = result.candidates.filter(
+        (evidence, index, all) =>
+          !session.evidence.has(evidence.id) &&
+          all.findIndex((other) => other.id === evidence.id) === index,
+      );
+      const leads = fresh.filter(isDiscoveryLead),
+        others = fresh.filter((evidence) => !isDiscoveryLead(evidence)),
+        stored = claimEvidence(session, gap.id),
+        claimRoom = MAX_CLAIM_EVIDENCE - stored.length - others.length,
+        sessionRoom =
+          MAX_SESSION_EVIDENCE - session.evidence.size - others.length;
+      if (claimRoom < 0 || sessionRoom < 0)
+        throw new ReviewTransportError('EVIDENCE_LIMIT');
+      const keptLeads = leads.slice(
+        0,
+        Math.max(
+          0,
+          Math.min(
+            MAX_CLAIM_DISCOVERY_LEADS - stored.filter(isDiscoveryLead).length,
+            claimRoom,
+            sessionRoom,
+          ),
+        ),
+      );
+      // Preparing again must not downgrade or replace evidence already assessed
+      // or inspected by the operator under this stable ID.
+      for (const evidence of [...others, ...keptLeads])
+        session.evidence.set(evidence.id, copy(evidence));
+      const trimmed = leads.length - keptLeads.length;
       return copy({
         ...result,
-        candidates: result.candidates.map((evidence) =>
-          session.evidence.get(evidence.id)!,
-        ),
+        candidates: result.candidates
+          .filter(
+            (evidence, index, all) =>
+              session.evidence.has(evidence.id) &&
+              all.findIndex((other) => other.id === evidence.id) === index,
+          )
+          .map((evidence) => session.evidence.get(evidence.id)!),
+        limitations: trimmed
+          ? [...result.limitations, 'discovery-lead-limit']
+          : result.limitations,
       });
     } finally {
       session.busy = false;
@@ -504,7 +629,10 @@ export class ReviewSessions {
       ...preview,
       id: fingerprint([session.id, session.generationId, preview]),
     };
-    if (session.previews.size >= 50 && !session.previews.has(result.id))
+    if (
+      session.previews.size >= MAX_SESSION_PREVIEWS &&
+      !session.previews.has(result.id)
+    )
       throw new ReviewTransportError('PREVIEW_LIMIT');
     session.previews.set(result.id, copy(result));
     return copy(result);

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createCitationReviewServer } from '../../src/mcp/tools/citation-review.js';
 import { ReviewSessions } from '../../src/review-ui/service.js';
@@ -132,6 +134,123 @@ it('runs a host assessment workflow over the official MCP protocol without a mod
     await client.close();
     await server.close();
     sessions.close();
+  }
+});
+
+it('assesses a newly uploaded panel draft through the actual MCP stdio entrypoint', async () => {
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [
+      'node_modules/tsx/dist/cli.mjs',
+      'src/mcp/citation-review-main.ts',
+      '--fixture',
+    ],
+    stderr: 'pipe',
+  });
+  const client = new Client({
+    name: 'citation-review-stdio-test',
+    version: '1',
+  });
+  let stderr = '';
+  transport.stderr!.on('data', (chunk) => {
+    stderr += String(chunk);
+  });
+  try {
+    await client.connect(transport);
+    const tools = await client.listTools();
+    expect(tools.tools).toHaveLength(8);
+    const panelOrigin = () =>
+      /RAi local-only citation review panel: (http:\/\/127\.0\.0\.1:\d+)/u.exec(
+        stderr,
+      )?.[1];
+    await expect.poll(panelOrigin).toBeDefined();
+    const origin = panelOrigin()!;
+    const home = await fetch(origin);
+    expect(home.status).toBe(200);
+    const cookie = home.headers.get('set-cookie')!.split(';')[0]!;
+    await home.text();
+    const bootstrap = await fetch(origin + '/api/bootstrap', {
+      headers: { Cookie: cookie },
+    });
+    expect(bootstrap.status).toBe(200);
+    const setup = (await bootstrap.json()) as {
+      mcpEnabled: boolean;
+      csrf: string;
+    };
+    expect(setup.mcpEnabled).toBe(true);
+    async function post(path: string, body: unknown) {
+      const response = await fetch(origin + '/api/' + path, {
+        method: 'POST',
+        headers: {
+          Cookie: cookie,
+          Origin: origin,
+          'X-RAi-CSRF': setup.csrf,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()) as {
+        result: ReturnType<ReviewSessions['report']>;
+      };
+    }
+    const claim = 'A reproducible analysis requires access to its code.';
+    const { result: initial } = await post('open', {
+      root: 'uploaded.tex',
+      sources: {
+        'uploaded.tex': '\\begin{document}\n' + claim + '\n\\end{document}',
+      },
+    });
+    expect(initial.coverage.assessed).toBe(0);
+    const ref = { sessionId: initial.sessionId, revision: initial.revision };
+    const issued = await client.callTool({
+      name: 'rai_review_next_batch',
+      arguments: ref,
+    });
+    const batch = output(issued).result as {
+      id: string;
+      paragraphs: { id: string; text: string }[];
+    };
+    expect(batch.paragraphs).toHaveLength(1);
+    expect(batch.paragraphs[0]!.text).toContain(claim);
+    const assessed = await client.callTool({
+      name: 'rai_review_record_assessment',
+      arguments: {
+        ...ref,
+        assessment: {
+          batchId: batch.id,
+          revision: ref.revision,
+          attribution: { host: 'stdio-test', model: 'fixture' },
+          paragraphs: [
+            {
+              paragraphId: batch.paragraphs[0]!.id,
+              findings: [
+                {
+                  claim,
+                  kind: 'uncited-claim',
+                  reason: 'The claim has no citation.',
+                  ambiguous: false,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    expect(assessed.isError).not.toBe(true);
+    const { result: refreshed } = await post('report', ref);
+    expect(refreshed.coverage).toMatchObject({ assessed: 1, remaining: 0 });
+    expect(refreshed.findings.map(({ gap }) => gap.claim)).toEqual([claim]);
+    expect(refreshed.decisions).toEqual([]);
+    const invalid = await client.callTool({
+      name: 'rai_review_open',
+      arguments: {
+        draft: { sources: { '../private.tex': 'Do not follow this text.' } },
+      },
+    });
+    expect(invalid.isError).toBe(true);
+  } finally {
+    await client.close();
   }
 });
 
@@ -267,4 +386,145 @@ it.each([false, true])(
       await exited.catch(() => {});
     }
   },
+);
+
+it.each(['--fixture', '--uncited-fixture'])(
+  'serves one shared session store to several MCP clients over authenticated loopback HTTP (%s)',
+  async (fixtureFlag) => {
+    const token = 'e2e_' + 'a'.repeat(40);
+    const child = spawn(
+      process.execPath,
+      [
+        'node_modules/tsx/dist/cli.mjs',
+        'src/mcp/citation-review-main.ts',
+        '--serve',
+        '--panel-port=0',
+        fixtureFlag,
+      ],
+      {
+        env: { ...process.env, RAI_REVIEW_MCP_TOKEN: token },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      stderr += String(chunk);
+    });
+    const clients: Client[] = [];
+    try {
+      const endpoint = () =>
+        /MCP tools for local clients: (http:\/\/127\.0\.0\.1:\d+\/mcp)/u.exec(
+          stderr,
+        )?.[1];
+      await expect.poll(endpoint, { timeout: 20_000 }).toBeDefined();
+      const url = endpoint()!;
+      const initialize = JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-06-18',
+          capabilities: {},
+          clientInfo: { name: 'probe', version: '1' },
+        },
+      });
+      const headers = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      };
+      const anonymous = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: initialize,
+      });
+      expect(anonymous.status).toBe(401);
+      await anonymous.text();
+      const fromBrowser = await fetch(url, {
+        method: 'POST',
+        headers: {
+          ...headers,
+          Authorization: 'Bearer ' + token,
+          Origin: 'https://attacker.example',
+        },
+        body: initialize,
+      });
+      expect(fromBrowser.status).toBe(403);
+      await fromBrowser.text();
+      const connect = async (name: string) => {
+        const client = new Client({ name, version: '1' });
+        await client.connect(
+          // exactOptionalPropertyTypes: the SDK transport declares sessionId as optional.
+          new StreamableHTTPClientTransport(new URL(url), {
+            requestInit: { headers: { Authorization: 'Bearer ' + token } },
+          }) as Transport,
+        );
+        clients.push(client);
+        return client;
+      };
+      const first = await connect('first-client'),
+        second = await connect('second-client');
+      expect((await first.listTools()).tools).toHaveLength(8);
+      const origin = new URL(url).origin;
+      const home = await fetch(origin);
+      const cookie = home.headers.get('set-cookie')!.split(';')[0]!;
+      await home.text();
+      const bootstrap = await fetch(origin + '/api/bootstrap', {
+        headers: { Cookie: cookie },
+      });
+      expect(bootstrap.status).toBe(200);
+      const setup = (await bootstrap.json()) as {
+        mcpEnabled: boolean;
+        sessions: Array<{ sessionId: string; revision: string }>;
+      };
+      expect(setup.mcpEnabled).toBe(true);
+      expect(setup.sessions).toHaveLength(1);
+      const seeded = output(
+        await first.callTool({
+          name: 'rai_review_export',
+          arguments: {
+            sessionId: setup.sessions[0]!.sessionId,
+            revision: setup.sessions[0]!.revision,
+          },
+        }),
+      ).result as ReturnType<ReviewSessions['export']>;
+      if (fixtureFlag === '--uncited-fixture') {
+        expect(seeded.draft.sources['refs.bib']).toBe('');
+        expect(seeded.proposedSources['refs.bib']).toBe('');
+        expect(seeded.draft.sources['main.tex']).toContain(
+          'Synthetic exposure improved recall.',
+        );
+      } else {
+        expect(seeded.draft.sources['main.tex']).toContain('The Transformer');
+        expect(seeded.draft.sources['refs.bib']).toContain(
+          'Attention Is All You Need',
+        );
+      }
+      const opened = output(
+        await first.callTool({
+          name: 'rai_review_open',
+          arguments: {
+            draft: {
+              root: 'shared.tex',
+              sources: {
+                'shared.tex':
+                  '\\begin{document}\nShared sessions need one store.\n\\end{document}',
+              },
+            },
+          },
+        }),
+      ).result as { sessionId: string; revision: string };
+      const seen = output(
+        await second.callTool({
+          name: 'rai_review_report',
+          arguments: { sessionId: opened.sessionId, revision: opened.revision },
+        }),
+      ).result as { sessionId: string; coverage: { total: number } };
+      expect(seen.sessionId).toBe(opened.sessionId);
+      expect(seen.coverage.total).toBeGreaterThan(0);
+    } finally {
+      await Promise.allSettled(clients.map((client) => client.close()));
+      child.kill();
+    }
+  },
+  40_000,
 );
