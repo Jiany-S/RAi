@@ -1,0 +1,2243 @@
+{
+  "title": "Issue #201 UI verification receipt",
+  "head": "afb44a4fb0a8c4d70c14e066160bf1ce52f48757",
+  "branch": "ux/jad-native-interface",
+  "environment": {
+    "os": "Windows NT 10.0.26300",
+    "node": "24.22.2",
+    "pnpm": "10.32.1",
+    "browser": "Chrome 158.0.8127.107 headless, DevTools Protocol",
+    "docker": "Docker Desktop, client and server 29.2.0",
+    "viewport": "844px height, device scale 1, hidden preview scrollbars; reflow at 640px and 320px represents 200% and 400% of a 1280px reference",
+    "spacing": "line-height 1.5, letter-spacing 0.12em, word-spacing 0.16em",
+    "date": "2026-12-04"
+  },
+  "base": "248d1e8af9fd2ad6237be196c6adf83367719d62",
+  "prototypeBase": "015325da55232452f050a795ef81b1d81f591a2e",
+  "commits": [
+    {
+      "sha": "ce2c9e8eb7684c4f5a191c59c7b2f013207117f5",
+      "subject": "Show unavailable corrections clearly and refuse no-op acceptance"
+    },
+    {
+      "sha": "0cc6542c2745790d8df213df0239bfb6a2f4d41b",
+      "subject": "Keep native manuscript review moving beyond saved batches"
+    },
+    {
+      "sha": "1f29c7eff0a03539b8bd83f8ffb04811240ee5b1",
+      "subject": "End completed native review navigation after rendering"
+    },
+    {
+      "sha": "015325da55232452f050a795ef81b1d81f591a2e",
+      "subject": "Fix native exact-source lookup and version-aware cache reuse"
+    },
+    {
+      "sha": "e655026be987c85ebf1a27e40c6c1b6969ef5194",
+      "subject": "Clarify manuscript intake and review outputs"
+    },
+    {
+      "sha": "fa3f47aa2436894c4aa9e7bd338c53324a4b68b8",
+      "subject": "Refine review report labels and intake copy"
+    },
+    {
+      "sha": "28930351203d4aa5ad7d7de4b5f87fdee8f3f1fc",
+      "subject": "Separate review inspection, decisions, and output status"
+    },
+    {
+      "sha": "e094be53edc07b983e6fefaeb85f150fcc62431a",
+      "subject": "Bring finding decisions and edits within easier reach"
+    },
+    {
+      "sha": "0b85b2bd2cc0640b47da53042f267ca270afcb49",
+      "subject": "Put finding decisions after the evidence and edit"
+    },
+    {
+      "sha": "4f7baeb9953edec3cdf5b8f7b44b3eb740eb83ab",
+      "subject": "Merge the native prototype base and keep unavailable-correction handling"
+    },
+    {
+      "sha": "dd7fbd55b50c90b750f324fef46a5532862aca73",
+      "subject": "Put portal findings before supporting-paper preparation"
+    },
+    {
+      "sha": "9653ce0a16422b50ee8d8c584e22aa730276305a",
+      "subject": "Show and reconcile decision save status in the review panel"
+    },
+    {
+      "sha": "c239730a798cac35993260c34398b7d3f656b5ff",
+      "subject": "Surface saved ChatGPT reviews and explicit resume handoffs"
+    },
+    {
+      "sha": "2680ad92afcd68f3d790705e6a2a788a700ba0db",
+      "subject": "Improve review control and progress contrast"
+    },
+    {
+      "sha": "f73a6988e2cb9541ebcc6101b8afd336b2b65d58",
+      "subject": "Identify sources in evidence link text"
+    },
+    {
+      "sha": "afb44a4fb0a8c4d70c14e066160bf1ce52f48757",
+      "subject": "Give manuscript upload a 44 pixel target"
+    }
+  ],
+  "scope": "Exact executable SHA above. The receipt and screenshots are a separate evidence commit. Browser harnesses used synthetic fixtures locally.",
+  "counts": {
+    "passed": 14,
+    "failed": 1,
+    "blocked": 11,
+    "not in Jad's scope": 10
+  },
+  "acceptance": [
+    {
+      "id": "F1-A1",
+      "result": "blocked",
+      "requirement": "Fresh researcher with an ordinary source ZIP: Can reach the review panel without CLI commands, developer bundles or manually supplied internal IDs; any assistance is recorded.",
+      "planMethod": "Native fresh-account walkthrough.",
+      "method": "Fresh-account native flow",
+      "first": "No fresh researcher account walkthrough was run.",
+      "retest": "Chrome intake showed a primary upload and separate resume, saved-file and GitHub actions."
+    },
+    {
+      "id": "F1-A2",
+      "result": "blocked",
+      "requirement": "Portal signed in but connector expired: The UI distinguishes the sessions, gives the correct reconnect action, and resumes the same saved review after reconnect without replaying Accept.",
+      "planMethod": "Native reconnect exercise.",
+      "method": "Chrome HTTP/bridge fixtures and client authority tests",
+      "first": "Native expiry sent focus to Refresh, kept the same review reference and disabled decisions. Portal HTTP 401 asked the user to sign in to the website.",
+      "retest": "Explicit refresh and no replay/import are covered locally. Live reconnect and old conversation refresh still require the native host."
+    },
+    {
+      "id": "F1-A3",
+      "result": "blocked",
+      "requirement": "Host has no native file picker helper: An ordinary attachment/reselection route is shown; no nonexistent picker, import or successful save is claimed.",
+      "planMethod": "Existing bridge/client behavior tests and host walkthrough.",
+      "method": "Chrome no-helper fixture and client tests",
+      "first": "No-picker configuration showed “Attach a manuscript PDF or LaTeX/BibTeX source ZIP to your message.” No picker, import or save action was available.",
+      "retest": "Browser presentation passed. Native attachment/reselection requires a host walkthrough."
+    },
+    {
+      "id": "F1-A4",
+      "result": "not in Jad's scope",
+      "requirement": "Two different account identities: No foreign review/source is displayed and no account is silently relinked.",
+      "planMethod": "Authorization negative test.",
+      "method": "Authorization regression ownership",
+      "first": "Cross-account linking and private-resource isolation are service and integration checks.",
+      "retest": "Portal foreign-project negative checks ran in the focused e2e suite."
+    },
+    {
+      "id": "F2-A1",
+      "result": "passed",
+      "requirement": "Researcher sees the intake before choosing a PDF: Before upload the screen correctly names HTML recommendations, original-PDF preservation and native save/resume location. Actual researcher prediction/comprehension is a separate X2 follow-up.",
+      "planMethod": "Rendered copy/format inspection now; participant comprehension under X2.",
+      "method": "Rendered Chrome intake and presentation tests",
+      "first": "Pre-upload copy named HTML page-anchored recommendations, original PDF preservation and the location of the native review and decisions.",
+      "retest": "None."
+    },
+    {
+      "id": "F2-A2",
+      "result": "not in Jad's scope",
+      "requirement": "One accepted, one rejected and one unresolved source proposal: Full ZIP preserves original assets and changes only accepted edits; changed-files ZIP contains only changed source copies; report labels all three decisions correctly.",
+      "planMethod": "Artifact byte/diff and compiler/report checks.",
+      "method": "Artifact packaging and compiler verification",
+      "first": "Accepted-only source packaging, artifact bytes and compiler verification belong to the export workstream.",
+      "retest": "None."
+    },
+    {
+      "id": "F2-A3",
+      "result": "passed",
+      "requirement": "Portal and native surfaces for the same PDF project: Descriptions accurately identify which saved store each screen can read, with no promise of a synchronized decision editor.",
+      "planMethod": "Cross-surface manual review.",
+      "method": "Rendered Chrome copy and cross-surface unit tests",
+      "first": "Legacy source reviews and native PDF decisions were described as separate paths. The portal listed summary metadata through the fixture and offered a ChatGPT handoff.",
+      "retest": "None."
+    },
+    {
+      "id": "F3-A1",
+      "result": "passed",
+      "requirement": "390px card within a desktop viewport wider than 1000px: Manuscript/evidence and before/after comparisons stack into a readable single column. The deployed two ~138px column defect is absent.",
+      "planMethod": "Actual browser DOM measurements and screenshot.",
+      "method": "Chrome DOM and screenshots",
+      "first": "The 390px card in a 1400px viewport stacked manuscript/evidence and before/after. The document remained 1400px wide and the card remained 390px.",
+      "retest": "None."
+    },
+    {
+      "id": "F3-A2",
+      "result": "passed",
+      "requirement": "320px reflow and 200%/400% zoom cases: No horizontal scrolling or clipped prose/actions, except content with a legitimate two-dimensional requirement; all functions remain reachable.",
+      "planMethod": "Browser and accessibility walkthrough.",
+      "method": "Chrome actual viewport and equivalent zoom reflow",
+      "first": "All width/theme/mode cases matched viewport scroll width. At 640px and 320px zoom-equivalent reflow, with and without text spacing, the controls and text stayed inside the component.",
+      "retest": "The long-title, URL and citation-command fixture wrapped at 320px. The first version of the fixture exceeded the schema’s 200-character source-link label bound and was shortened to a valid synthetic value."
+    },
+    {
+      "id": "F3-A3",
+      "result": "blocked",
+      "requirement": "Native expanded view with composer and keyboard focus: Focused controls and exact text remain visible, no interactive action is covered, and theme/safe-area changes do not reset a decision.",
+      "planMethod": "Native host walkthrough.",
+      "method": "Chrome simulated composer and client host-environment test",
+      "first": "In the simulated expanded card the sampled keyboard path cleared the composer in light and dark. No live expanded host, keyboard or old-card/cache verification was run.",
+      "retest": "None."
+    },
+    {
+      "id": "F4-A1",
+      "result": "blocked",
+      "requirement": "One Accept, one Reject and one Unresolved; close/reopen and server restart: The same saved review has the exact three decisions and current version; an unconfirmed save is never reported as successful.",
+      "planMethod": "Real PostgreSQL integration plus native actual-account exercise.",
+      "method": "Chrome and client tests",
+      "first": "Unconfirmed writes kept the previous decision, read once and reported Saved only after confirmation. The definite failure in Chrome offered a same-key Try again.",
+      "retest": "Database restart and the native account round trip are separate."
+    },
+    {
+      "id": "F4-A2",
+      "result": "blocked",
+      "requirement": "Expired capability, reconnect and an old conversation card: Refresh/reopen obtains current state and fresh authority; neither a duplicate acceptance nor a new review is created.",
+      "planMethod": "Bridge/authority tests and native walkthrough.",
+      "method": "Chrome native expiry simulation and client tests",
+      "first": "Expiry kept the original handle, disabled decisions and focused Refresh. A live ChatGPT reconnection and refresh of an old card were unavailable.",
+      "retest": "None."
+    },
+    {
+      "id": "F4-A3",
+      "result": "not in Jad's scope",
+      "requirement": "Supporting PDF replaced/removed/restored byte-identically: Old decisions and both active/saved downloads remain stale; history is retained and no old accepted patch is resurrected.",
+      "planMethod": "Store/authorization integration tests.",
+      "method": "Supporting-papers PostgreSQL integration; authority ownership",
+      "first": "The existing replace/remove/restore regression runs read-only. Owner/source-generation fencing and stale artifact bytes belong to the authority workstream.",
+      "retest": "None."
+    },
+    {
+      "id": "F4-A4",
+      "result": "blocked",
+      "requirement": "Native delivery fails; user explicitly selects Direct download: Actual file bytes arrive and match the receipt; cancellation is respected and fallback use is recorded.",
+      "planMethod": "Native download plus on-disk artifact verification.",
+      "method": "Download UI tests and Chrome tab order",
+      "first": "The browser reached the available HTML download. Actual native delivery failure, direct download bytes and cancellation require the live host.",
+      "retest": "None."
+    },
+    {
+      "id": "F4-A5",
+      "result": "not in Jad's scope",
+      "requirement": "Accepted TeX ZIP and PDF-mode report: Four first compiler commands pass unchanged for declared TeX fixtures; PDF HTML report has page anchors and decisions while original PDF hash is unchanged.",
+      "planMethod": "Actual artifact compile and HTML report check.",
+      "method": "Compiler and report verification",
+      "first": "TeX compiler and artifact output checks belong to the artifact/export workstream.",
+      "retest": "None."
+    },
+    {
+      "id": "F5-A1",
+      "result": "passed",
+      "requirement": "Project already has usable evidence and findings: The user reaches current status and the first finding before the source-management form; can open source management in one labelled action.",
+      "planMethod": "Actual portal screen/keyboard walkthrough.",
+      "method": "Chrome portal fixtures at 390px and 1120px",
+      "first": "Status and Citation findings preceded the supporting-paper form. Enter on Manage supporting papers opened the disclosure and focused its heading.",
+      "retest": "None."
+    },
+    {
+      "id": "F5-A2",
+      "result": "passed",
+      "requirement": "Existing bibliography match versus a new paper: Existing match avoids redundant typing; new metadata remains explicit and validated; identity is labelled supplied rather than verified.",
+      "planMethod": "Supporting-paper API test plus UI walkthrough.",
+      "method": "Chrome form and unit/integration tests",
+      "first": "The sole bibliography option remained unselected, with required identity selection and explicit Enter paper details. Supply and extraction status were labelled separately.",
+      "retest": "None."
+    },
+    {
+      "id": "F5-A3",
+      "result": "passed",
+      "requirement": "Scanned, encrypted or over-limit PDF and Replace/Remove: The user sees the exact available text/limits and a workable recovery; old decisions/exports become stale whenever source generation changes.",
+      "planMethod": "Supporting-paper and ownership integration tests.",
+      "method": "Portal behavior tests and supporting-papers PostgreSQL integration",
+      "first": "The portal displayed searchability and size limits, required deliberate identity selection and kept failed form inputs. Integration covered invalidation across replace/remove/restore.",
+      "retest": "None."
+    },
+    {
+      "id": "F6-A1",
+      "result": "failed",
+      "requirement": "Short baseline finding at 390x844: The short-fixture decision row is <=1250px from component start, meaningful limits remain visible, and the edit is reachable in one keyboard activation. An unmet target stays open until an explicitly reviewed alternative is tested; a written excuse is not a pass.",
+      "planMethod": "Real DOM measurement and screenshot.",
+      "method": "Chrome DOM offsets and keyboard jump",
+      "first": "The 2254px baseline missed 1250px. The 1133px attempt moved decisions ahead of evidence and was reverted.",
+      "retest": "The reviewed ordering measured 1592px in the prior receipt and 1597px in this run before link changes. Final 1578px at 390×844 keeps evidence, limits and the edit ahead of Accept. Enter on Jump focuses Proposed edit and Tab reaches Accept."
+    },
+    {
+      "id": "F6-A2",
+      "result": "passed",
+      "requirement": "Long explanation, JATS/XML source or abstract-only evidence: Full exact text remains unchanged and accessible; critical support limits are visible before accepting; unsafe acceptance is still disabled.",
+      "planMethod": "Client behavior test plus manual evidence comparison.",
+      "method": "Client behavior tests and Chrome exact-evidence inspection",
+      "first": "Exact quoted and JATS/XML text remained available as text, with source limitations before any decision and unavailable acceptance disabled.",
+      "retest": "None."
+    },
+    {
+      "id": "F6-A3",
+      "result": "passed",
+      "requirement": "Polling update and decision failure while reading: Selected finding and disclosures stay stable; focus does not jump away; failure leaves the previous decision unchanged and offers an explicit retry.",
+      "planMethod": "Existing client failure/focus tests.",
+      "method": "Chrome polling and failure simulation and client tests",
+      "first": "One decision moved focus to Undo. A snapshot refresh retained the open disclosure, focus and scroll. The failed write kept the decision and focused Try again, which reused the attempt key.",
+      "retest": "None."
+    },
+    {
+      "id": "F6-A4",
+      "result": "not in Jad's scope",
+      "requirement": "Target researchers inspect supported and unsupported examples: No increase in unsupported acceptance or source/decision misunderstanding; time and effort are recorded rather than inferred from shorter cards.",
+      "planMethod": "Formative user task.",
+      "method": "Physical participant study",
+      "first": "No target researchers performed decision or evidence comprehension tasks.",
+      "retest": "None."
+    },
+    {
+      "id": "F7-A1",
+      "result": "passed",
+      "requirement": "Many projects or repeated titles: Selecting a project brings its detail/next action into view and focus; duplicate titles remain distinguishable by current draft and saved time without exposing technical IDs as the user's task.",
+      "planMethod": "Portal browser/keyboard test.",
+      "method": "Chrome portal fixtures, unit duplicate-title test",
+      "first": "The project heading received focus above import and the list. Current draft filenames and Last changed timestamps distinguished matching names.",
+      "retest": "None."
+    },
+    {
+      "id": "F7-A2",
+      "result": "blocked",
+      "requirement": "Fresh chat with a saved native review: A bounded list can find the owned review; choosing Resume returns the same handle/version/decisions and creates no new review row.",
+      "planMethod": "MCP/HTTP and real PostgreSQL integration.",
+      "method": "Portal fixture unit/Chrome and native resume unit",
+      "first": "Current and stale summaries, pagination, 401, 404, 409 and 503 rendered. Resume requested internal listing and reopening; the fixture carries no authority to resume a real saved review.",
+      "retest": "The API, MCP discovery, and same-handle PostgreSQL exercise require Amir’s integration."
+    },
+    {
+      "id": "F7-A3",
+      "result": "not in Jad's scope",
+      "requirement": "Multiple pages of saved summaries and another user's cursor/project: Stable-page traversal has no duplicates/omissions; interleaved writes yield an explicit list-changed refresh rather than an apparent complete list. No private text/capability/ticket or foreign-owner data is exposed.",
+      "planMethod": "Unit and authorization integration tests.",
+      "method": "Fixture pagination and backend ownership",
+      "first": "The portal forwarded the cursor, restarted after 409 and suppressed duplicates from fixtures. Isolation and concurrent listing semantics belong to the list API.",
+      "retest": "None."
+    },
+    {
+      "id": "F7-A4",
+      "result": "not in Jad's scope",
+      "requirement": "Saved review after process restart, source change or project deletion: Current records resume intact; changed/deleted sources cannot yield current editable/exportable suggestions; legacy records stay readable through their original path.",
+      "planMethod": "Store/restart/source-fence integration.",
+      "method": "Store/restart/source-fence ownership",
+      "first": "The stale UI treated records as history. Process restart, deletion and stale export depend on store and API verification.",
+      "retest": "None."
+    },
+    {
+      "id": "F7-A5",
+      "result": "blocked",
+      "requirement": "Old resource/client and existing project APIs: Existing panel schema, model-independent approval boundary and legacy endpoints keep their contracts. New summary namespace and discovery entries are versioned/documented.",
+      "planMethod": "Contract/resource/authority regression.",
+      "method": "Focused bridge, workflow, e2e and fixture tests",
+      "first": "Existing panel actions and legacy portal endpoints passed focused tests. New MCP discovery, composed server and final resource/cache pin remain unverified.",
+      "retest": "None."
+    },
+    {
+      "id": "F8-A1",
+      "result": "passed",
+      "requirement": "100% assessed with 3 pending findings: Primary status plainly shows that three decisions remain; no final completion/verification claim appears.",
+      "planMethod": "State-based presenter behavior test now; participant comprehension under X2.",
+      "method": "Progress presenter test and Chrome status",
+      "first": "At 100% inspected, the pending decision count remained prominent, with an available-text scope note in the partial fixture.",
+      "retest": "None."
+    },
+    {
+      "id": "F8-A2",
+      "result": "passed",
+      "requirement": "All decisions resolved but unsaved/stale/partial input: Status still exposes unsaved or source limits; stale export remains blocked by the service; unresolved decisions are not relabelled as accepted.",
+      "planMethod": "Presenter + authority regression.",
+      "method": "Presenter matrix and client stale authority regression",
+      "first": "Unresolved counts stayed distinct from accepted. Unsaved, stale and partial conditions remained visible and stale decision/export actions were disabled.",
+      "retest": "None."
+    },
+    {
+      "id": "F8-A3",
+      "result": "passed",
+      "requirement": "Incomplete sweep, zero findings or an accepted report-only PDF recommendation: Counts and output labels remain accurate for each case and cannot imply an edited PDF or complete literature coverage.",
+      "planMethod": "Behavior matrix and rendered UI review.",
+      "method": "Progress presenter and native client behavior tests",
+      "first": "Zero findings, a running sweep, partial scope and report-only PDFs used distinct wording. Source ZIP readiness still followed the server export fields.",
+      "retest": "None."
+    },
+    {
+      "id": "X1-A1",
+      "result": "blocked",
+      "requirement": "Keyboard/screen-reader walkthrough of all critical tasks: Each critical action has a usable name, role, visible focus and understandable status; no critical accessibility blocker remains in the declared environment.",
+      "planMethod": "Manual assistive-technology walkthrough.",
+      "method": "Actual Chrome keyboard and accessibility-tree walkthrough",
+      "first": "Tab order, names, pressed/expanded state, visible focus, single polite announcements, retry and download reachability were checked in Chrome.",
+      "retest": "No real screen reader or actual live host was used."
+    },
+    {
+      "id": "X1-A2",
+      "result": "passed",
+      "requirement": "Theme, zoom, reflow and contrast matrix: All scoped criteria pass or remaining failures are named and block the applicable release claim; sampled contrast alone is not called full WCAG conformance.",
+      "planMethod": "Manual/measurement matrix.",
+      "method": "Chrome responsive, computed contrast and forced-colors measurements",
+      "first": "The first pass found 1.07:1 selected filter, 1.09:1 progress track and 1.28:1 enabled outline contrast in light, 1.09:1 progress track and 1.60:1 enabled outline contrast in dark, a generic source link and a 41px upload target.",
+      "retest": "Retest after fixes used fallback and simulated host tokens, forced colors and reduced motion. Scoped local browser results pass. Live host colors and full WCAG conformance remain unverified."
+    },
+    {
+      "id": "X1-A3",
+      "result": "blocked",
+      "requirement": "Final integrated SHA: Focused meaningful checks and full required verification/CI pass with no hidden skipped category.",
+      "planMethod": "Exact-SHA validation.",
+      "method": "Full pnpm verify on the executable SHA; PR-base comparison",
+      "first": "The first full check stopped in pnpm test at the spend-ledger concurrency test; the PR-base focused reproduction also failed.",
+      "retest": "Local pnpm verify passed at the exact implementation SHA. The composed release SHA and required CI are still pending."
+    },
+    {
+      "id": "X2-A1",
+      "result": "not in Jad's scope",
+      "requirement": "Completed physical-human pilot: Raw first-attempt task outcomes, assistance, satisfaction responses and actual delivered artifacts exist, with consented source privacy and explicit limits.",
+      "planMethod": "Researcher observation and records.",
+      "method": "Physical participant study",
+      "first": "No participant task or survey evidence was collected.",
+      "retest": "None."
+    },
+    {
+      "id": "X2-A2",
+      "result": "not in Jad's scope",
+      "requirement": "Matched ordinary ChatGPT comparison: Original outputs and effort accounting exist for both arms, quality is assessed against predeclared criteria, and limitations/order effects are reported.",
+      "planMethod": "Independent semantic evaluation.",
+      "method": "Matched comparison study",
+      "first": "No physical-human matched comparison or semantic study was run.",
+      "retest": "None."
+    },
+    {
+      "id": "X2-A3",
+      "result": "not in Jad's scope",
+      "requirement": "Updated grade and release claim: Every changed grade cites new evidence; failed gates stay open and no subjective survey score is fabricated.",
+      "planMethod": "Evidence review and regrade.",
+      "method": "Research evidence review",
+      "first": "No comparative regrade or researcher outcomes were inferred from engineering measurements.",
+      "retest": "None."
+    }
+  ],
+  "focused": [
+    {
+      "check": "pnpm format",
+      "result": "Passed; no owned or unowned formatting churn."
+    },
+    {
+      "check": "pnpm build:chatgpt-ui",
+      "result": "Passed; built static RAi ChatGPT UI."
+    },
+    {
+      "check": "node scripts/preview-chatgpt-review.mjs",
+      "result": "Passed; four controlled previews regenerated."
+    },
+    {
+      "check": "Focused Vitest unit",
+      "result": "203 passed, 0 failed across nine files."
+    },
+    {
+      "check": "Focused Vitest e2e",
+      "result": "23 passed, 0 failed across three files."
+    },
+    {
+      "check": "Focused Vitest integration (supporting papers, HTTP and DB)",
+      "result": "3 passed, 0 failed across two files."
+    }
+  ],
+  "verify": {
+    "verify": "Passed (exit 0).",
+    "firstFailure": "None.",
+    "firstAttempt": "2680ad9 — 1 failed | 199 passed (200) files; 1 failed | 2871 passed (2872); FAIL  |unit| tests/unit/reference-check/openrouter.test.ts > persistent project spend ledger > coordinates competing instances without exceeding the shared cap.",
+    "intermediateAttempt": "f73a698 — 200 passed (200) files; 2872 passed (2872). ",
+    "tests": "200 passed (200) files; 2872 passed (2872)",
+    "baseFocused": "1 failed (1) files; 1 failed | 22 passed (23)",
+    "baseFirstFailure": "FAIL  |unit| tests/unit/reference-check/openrouter.test.ts > persistent project spend ledger > coordinates competing instances without exceeding the shared cap",
+    "baseFull": "199 passed (199) files; 2810 passed (2810)",
+    "baseFullFirstFailure": "None.",
+    "baseComparison": "The focused PR-base test reproduced SPEND_LEDGER_UNAVAILABLE at src/models/project-spend.ts:199 and ENOTEMPTY during temporary-directory cleanup. The first branch full test also failed at those errors. The full archived attempt lacked Git metadata and was replaced with the detached worktree comparison."
+  },
+  "verifyStages": [
+    {
+      "name": "typecheck",
+      "result": "Passed",
+      "details": "Server and UI TypeScript programs."
+    },
+    {
+      "name": "lint",
+      "result": "Passed",
+      "details": "Repository ESLint."
+    },
+    {
+      "name": "format:check",
+      "result": "Passed",
+      "details": "Prettier checked repository source and docs."
+    },
+    {
+      "name": "test",
+      "result": "Passed",
+      "details": "200 passed (200) files; 2872 passed (2872)"
+    },
+    {
+      "name": "test:integration",
+      "result": "Passed",
+      "details": "14 passed (14) files; 109 passed (109)"
+    },
+    {
+      "name": "test:study",
+      "result": "Passed",
+      "details": "Ran 28 tests"
+    },
+    {
+      "name": "eval:smoke",
+      "result": "Passed",
+      "details": "10 synthetic citation-workflow checks. Three scripted completions, zero network requests."
+    },
+    {
+      "name": "eval:review:offline-pair",
+      "result": "Passed",
+      "details": "Six synthetic calls in each condition. Zero network calls and credential lookups."
+    },
+    {
+      "name": "legacy:eval:smoke",
+      "result": "Passed",
+      "details": "Synthetic parity fixture, accuracy 1.0 on four samples."
+    },
+    {
+      "name": "build",
+      "result": "Passed",
+      "details": "TypeScript production build and static ChatGPT UI bundle."
+    },
+    {
+      "name": "container:build",
+      "result": "Passed",
+      "details": "Runtime image tagged rai-citation-review:local."
+    },
+    {
+      "name": "container:smoke",
+      "result": "Passed",
+      "details": "Docker citation runtime synthetic rehearsal. Eight tools, report opened, no published ports or forwarded private environment, two containers cleaned."
+    },
+    {
+      "name": "legacy:demo:rehearsal",
+      "result": "Passed",
+      "details": "Legacy isolated workflow rehearsal."
+    }
+  ],
+  "history": [
+    {
+      "measure": "F6 decision row at 390×844",
+      "baseline": 2254,
+      "rejected": 1133,
+      "prior": 1592,
+      "final": 1578,
+      "goal": 1250,
+      "notes": "The same Chrome rerun measured the baseline at 2259px and the previous reviewed layout at 1597px. The shorter source link placement accounts for the latest change. The row follows the evidence and edit."
+    },
+    {
+      "measure": "F6 decision row at 1120×844",
+      "baseline": 1607,
+      "rejected": null,
+      "prior": 1213,
+      "final": 1187,
+      "goal": null,
+      "notes": "Final link placement puts the paper title and page target on the same line."
+    },
+    {
+      "measure": "F5 Citation findings at 390px",
+      "baseline": 3004,
+      "rejected": null,
+      "prior": 1060,
+      "final": 1060,
+      "goal": null,
+      "notes": "From main. Before/after controlled portal fixtures remeasured."
+    },
+    {
+      "measure": "F5 Citation findings at 1120px",
+      "baseline": 1996,
+      "rejected": null,
+      "prior": 706,
+      "final": 706,
+      "goal": null,
+      "notes": "From main. Before/after controlled portal fixtures remeasured."
+    },
+    {
+      "measure": "F8 Review status height at 390px",
+      "baseline": 291,
+      "rejected": null,
+      "prior": 162,
+      "final": 162,
+      "goal": null,
+      "notes": "Decisions, text inspected, progress bar and save status visible. Output details and decision counts in a disclosure."
+    }
+  ],
+  "layout": [
+    {
+      "theme": "light",
+      "mode": "inline",
+      "width": 320,
+      "viewport": 320,
+      "scrollWidth": 320,
+      "componentScrollWidth": 320,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1688,
+      "firstButton": 1688,
+      "proposedEdit": 1389,
+      "sourceEvidence": 918,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2431,
+      "columns": ["268px", "258px"],
+      "screenshot": "light-inline-320-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "inline",
+      "width": 360,
+      "viewport": 360,
+      "scrollWidth": 360,
+      "componentScrollWidth": 360,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1621,
+      "firstButton": 1621,
+      "proposedEdit": 1345,
+      "sourceEvidence": 894,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2364,
+      "columns": ["308px", "298px"],
+      "screenshot": "light-inline-360-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "inline",
+      "width": 390,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "componentScrollWidth": 390,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1578,
+      "firstButton": 1578,
+      "proposedEdit": 1302,
+      "sourceEvidence": 875,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2321,
+      "columns": ["338px", "328px"],
+      "screenshot": "light-inline-390-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "inline",
+      "width": 768,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "componentScrollWidth": 768,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1288,
+      "firstButton": 1288,
+      "proposedEdit": 1123,
+      "sourceEvidence": 655,
+      "reviewStatusHeight": 128,
+      "cardHeight": 1999,
+      "columns": ["327px 327px", "333px 333px"],
+      "screenshot": "light-inline-768-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "inline",
+      "width": 1120,
+      "viewport": 1120,
+      "scrollWidth": 1120,
+      "componentScrollWidth": 1120,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1187,
+      "firstButton": 1187,
+      "proposedEdit": 1045,
+      "sourceEvidence": 655,
+      "reviewStatusHeight": 128,
+      "cardHeight": 1898,
+      "columns": ["503px 503px", "509px 509px"],
+      "screenshot": "light-inline-1120-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "inline",
+      "width": 390,
+      "viewport": 1400,
+      "scrollWidth": 1400,
+      "componentScrollWidth": 390,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1578,
+      "firstButton": 1578,
+      "proposedEdit": 1302,
+      "sourceEvidence": 875,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2321,
+      "columns": ["338px", "328px"],
+      "screenshot": "light-inline-390-embedded.png"
+    },
+    {
+      "theme": "light",
+      "mode": "expanded",
+      "width": 320,
+      "viewport": 320,
+      "scrollWidth": 320,
+      "componentScrollWidth": 320,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1688,
+      "firstButton": 1688,
+      "proposedEdit": 1389,
+      "sourceEvidence": 918,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2629,
+      "columns": ["268px", "258px"],
+      "screenshot": "light-expanded-320-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "expanded",
+      "width": 360,
+      "viewport": 360,
+      "scrollWidth": 360,
+      "componentScrollWidth": 360,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1621,
+      "firstButton": 1621,
+      "proposedEdit": 1345,
+      "sourceEvidence": 894,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2562,
+      "columns": ["308px", "298px"],
+      "screenshot": "light-expanded-360-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "expanded",
+      "width": 390,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "componentScrollWidth": 390,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1578,
+      "firstButton": 1578,
+      "proposedEdit": 1302,
+      "sourceEvidence": 875,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2519,
+      "columns": ["338px", "328px"],
+      "screenshot": "light-expanded-390-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "expanded",
+      "width": 768,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "componentScrollWidth": 768,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1288,
+      "firstButton": 1288,
+      "proposedEdit": 1123,
+      "sourceEvidence": 655,
+      "reviewStatusHeight": 128,
+      "cardHeight": 2193,
+      "columns": ["327px 327px", "333px 333px"],
+      "screenshot": "light-expanded-768-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "expanded",
+      "width": 1120,
+      "viewport": 1120,
+      "scrollWidth": 1120,
+      "componentScrollWidth": 1120,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1187,
+      "firstButton": 1187,
+      "proposedEdit": 1045,
+      "sourceEvidence": 655,
+      "reviewStatusHeight": 128,
+      "cardHeight": 2092,
+      "columns": ["503px 503px", "509px 509px"],
+      "screenshot": "light-expanded-1120-viewport.png"
+    },
+    {
+      "theme": "light",
+      "mode": "expanded",
+      "width": 390,
+      "viewport": 1400,
+      "scrollWidth": 1400,
+      "componentScrollWidth": 390,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1578,
+      "firstButton": 1578,
+      "proposedEdit": 1302,
+      "sourceEvidence": 875,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2519,
+      "columns": ["338px", "328px"],
+      "screenshot": "light-expanded-390-embedded.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "inline",
+      "width": 320,
+      "viewport": 320,
+      "scrollWidth": 320,
+      "componentScrollWidth": 320,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1688,
+      "firstButton": 1688,
+      "proposedEdit": 1389,
+      "sourceEvidence": 918,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2431,
+      "columns": ["268px", "258px"],
+      "screenshot": "dark-inline-320-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "inline",
+      "width": 360,
+      "viewport": 360,
+      "scrollWidth": 360,
+      "componentScrollWidth": 360,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1621,
+      "firstButton": 1621,
+      "proposedEdit": 1345,
+      "sourceEvidence": 894,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2364,
+      "columns": ["308px", "298px"],
+      "screenshot": "dark-inline-360-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "inline",
+      "width": 390,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "componentScrollWidth": 390,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1578,
+      "firstButton": 1578,
+      "proposedEdit": 1302,
+      "sourceEvidence": 875,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2321,
+      "columns": ["338px", "328px"],
+      "screenshot": "dark-inline-390-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "inline",
+      "width": 768,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "componentScrollWidth": 768,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1288,
+      "firstButton": 1288,
+      "proposedEdit": 1123,
+      "sourceEvidence": 655,
+      "reviewStatusHeight": 128,
+      "cardHeight": 1999,
+      "columns": ["327px 327px", "333px 333px"],
+      "screenshot": "dark-inline-768-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "inline",
+      "width": 1120,
+      "viewport": 1120,
+      "scrollWidth": 1120,
+      "componentScrollWidth": 1120,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1187,
+      "firstButton": 1187,
+      "proposedEdit": 1045,
+      "sourceEvidence": 655,
+      "reviewStatusHeight": 128,
+      "cardHeight": 1898,
+      "columns": ["503px 503px", "509px 509px"],
+      "screenshot": "dark-inline-1120-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "inline",
+      "width": 390,
+      "viewport": 1400,
+      "scrollWidth": 1400,
+      "componentScrollWidth": 390,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1578,
+      "firstButton": 1578,
+      "proposedEdit": 1302,
+      "sourceEvidence": 875,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2321,
+      "columns": ["338px", "328px"],
+      "screenshot": "dark-inline-390-embedded.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "expanded",
+      "width": 320,
+      "viewport": 320,
+      "scrollWidth": 320,
+      "componentScrollWidth": 320,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1688,
+      "firstButton": 1688,
+      "proposedEdit": 1389,
+      "sourceEvidence": 918,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2629,
+      "columns": ["268px", "258px"],
+      "screenshot": "dark-expanded-320-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "expanded",
+      "width": 360,
+      "viewport": 360,
+      "scrollWidth": 360,
+      "componentScrollWidth": 360,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1621,
+      "firstButton": 1621,
+      "proposedEdit": 1345,
+      "sourceEvidence": 894,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2562,
+      "columns": ["308px", "298px"],
+      "screenshot": "dark-expanded-360-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "expanded",
+      "width": 390,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "componentScrollWidth": 390,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1578,
+      "firstButton": 1578,
+      "proposedEdit": 1302,
+      "sourceEvidence": 875,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2519,
+      "columns": ["338px", "328px"],
+      "screenshot": "dark-expanded-390-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "expanded",
+      "width": 768,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "componentScrollWidth": 768,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1288,
+      "firstButton": 1288,
+      "proposedEdit": 1123,
+      "sourceEvidence": 655,
+      "reviewStatusHeight": 128,
+      "cardHeight": 2193,
+      "columns": ["327px 327px", "333px 333px"],
+      "screenshot": "dark-expanded-768-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "expanded",
+      "width": 1120,
+      "viewport": 1120,
+      "scrollWidth": 1120,
+      "componentScrollWidth": 1120,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1187,
+      "firstButton": 1187,
+      "proposedEdit": 1045,
+      "sourceEvidence": 655,
+      "reviewStatusHeight": 128,
+      "cardHeight": 2092,
+      "columns": ["503px 503px", "509px 509px"],
+      "screenshot": "dark-expanded-1120-viewport.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "expanded",
+      "width": 390,
+      "viewport": 1400,
+      "scrollWidth": 1400,
+      "componentScrollWidth": 390,
+      "reachable": true,
+      "tabStops": 22,
+      "decision": 1578,
+      "firstButton": 1578,
+      "proposedEdit": 1302,
+      "sourceEvidence": 875,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2519,
+      "columns": ["338px", "328px"],
+      "screenshot": "dark-expanded-390-embedded.png"
+    },
+    {
+      "theme": "light",
+      "mode": "200% reflow",
+      "width": 640,
+      "viewport": 640,
+      "scrollWidth": 640,
+      "componentScrollWidth": 640,
+      "reachable": true,
+      "tabStops": null,
+      "decision": 1391,
+      "firstButton": 1391,
+      "proposedEdit": 1163,
+      "sourceEvidence": 804,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2097,
+      "columns": ["582px", "572px"],
+      "screenshot": "light-200-default.png"
+    },
+    {
+      "theme": "light",
+      "mode": "200% reflow with text spacing",
+      "width": 640,
+      "viewport": 640,
+      "scrollWidth": 640,
+      "componentScrollWidth": 640,
+      "reachable": true,
+      "tabStops": null,
+      "decision": 1442,
+      "firstButton": 1442,
+      "proposedEdit": 1205,
+      "sourceEvidence": 839,
+      "reviewStatusHeight": 163,
+      "cardHeight": 2144,
+      "columns": ["582px", "572px"],
+      "screenshot": "light-200-spaced.png"
+    },
+    {
+      "theme": "light",
+      "mode": "400% reflow",
+      "width": 320,
+      "viewport": 320,
+      "scrollWidth": 320,
+      "componentScrollWidth": 320,
+      "reachable": true,
+      "tabStops": null,
+      "decision": 1688,
+      "firstButton": 1688,
+      "proposedEdit": 1389,
+      "sourceEvidence": 918,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2431,
+      "columns": ["268px", "258px"],
+      "screenshot": "light-400-default.png"
+    },
+    {
+      "theme": "light",
+      "mode": "400% reflow with text spacing",
+      "width": 320,
+      "viewport": 320,
+      "scrollWidth": 320,
+      "componentScrollWidth": 320,
+      "reachable": true,
+      "tabStops": null,
+      "decision": 1755,
+      "firstButton": 1755,
+      "proposedEdit": 1455,
+      "sourceEvidence": 969,
+      "reviewStatusHeight": 210,
+      "cardHeight": 2576,
+      "columns": ["268px", "258px"],
+      "screenshot": "light-400-spaced.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "200% reflow",
+      "width": 640,
+      "viewport": 640,
+      "scrollWidth": 640,
+      "componentScrollWidth": 640,
+      "reachable": true,
+      "tabStops": null,
+      "decision": 1391,
+      "firstButton": 1391,
+      "proposedEdit": 1163,
+      "sourceEvidence": 804,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2097,
+      "columns": ["582px", "572px"],
+      "screenshot": "dark-200-default.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "200% reflow with text spacing",
+      "width": 640,
+      "viewport": 640,
+      "scrollWidth": 640,
+      "componentScrollWidth": 640,
+      "reachable": true,
+      "tabStops": null,
+      "decision": 1442,
+      "firstButton": 1442,
+      "proposedEdit": 1205,
+      "sourceEvidence": 839,
+      "reviewStatusHeight": 163,
+      "cardHeight": 2144,
+      "columns": ["582px", "572px"],
+      "screenshot": "dark-200-spaced.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "400% reflow",
+      "width": 320,
+      "viewport": 320,
+      "scrollWidth": 320,
+      "componentScrollWidth": 320,
+      "reachable": true,
+      "tabStops": null,
+      "decision": 1688,
+      "firstButton": 1688,
+      "proposedEdit": 1389,
+      "sourceEvidence": 918,
+      "reviewStatusHeight": 162,
+      "cardHeight": 2431,
+      "columns": ["268px", "258px"],
+      "screenshot": "dark-400-default.png"
+    },
+    {
+      "theme": "dark",
+      "mode": "400% reflow with text spacing",
+      "width": 320,
+      "viewport": 320,
+      "scrollWidth": 320,
+      "componentScrollWidth": 320,
+      "reachable": true,
+      "tabStops": null,
+      "decision": 1755,
+      "firstButton": 1755,
+      "proposedEdit": 1455,
+      "sourceEvidence": 969,
+      "reviewStatusHeight": 210,
+      "cardHeight": 2576,
+      "columns": ["268px", "258px"],
+      "screenshot": "dark-400-spaced.png"
+    }
+  ],
+  "contrast": [
+    {
+      "theme": "light",
+      "state": "review",
+      "hostTokens": "Theme defaults",
+      "points": 90,
+      "minimumText": 5.36,
+      "minimumFocus": 4.695,
+      "minimumNonText": 5.36
+    },
+    {
+      "theme": "light",
+      "state": "review",
+      "hostTokens": "#fffdfa, #f4efe9, #eee7e0, #201f1e, #615c58, #aca6a0",
+      "points": 90,
+      "minimumText": 5.777,
+      "minimumFocus": 4.624,
+      "minimumNonText": 5.777
+    },
+    {
+      "theme": "light",
+      "state": "intake",
+      "hostTokens": "Theme defaults",
+      "points": 23,
+      "minimumText": 5.36,
+      "minimumFocus": 4.695,
+      "minimumNonText": 5.742
+    },
+    {
+      "theme": "light",
+      "state": "long",
+      "hostTokens": "Theme defaults",
+      "points": 90,
+      "minimumText": 5.36,
+      "minimumFocus": 4.695,
+      "minimumNonText": 5.36
+    },
+    {
+      "theme": "light",
+      "state": "running",
+      "hostTokens": "Theme defaults",
+      "points": 89,
+      "minimumText": 5.36,
+      "minimumFocus": 4.695,
+      "minimumNonText": 5.36
+    },
+    {
+      "theme": "light",
+      "state": "retry",
+      "hostTokens": "Theme defaults",
+      "points": 90,
+      "minimumText": 5.36,
+      "minimumFocus": 4.695,
+      "minimumNonText": 5.36
+    },
+    {
+      "theme": "light",
+      "state": "expiry",
+      "hostTokens": "Theme defaults",
+      "points": 83,
+      "minimumText": 5.36,
+      "minimumFocus": 4.695,
+      "minimumNonText": 5.36
+    },
+    {
+      "theme": "dark",
+      "state": "review",
+      "hostTokens": "Theme defaults",
+      "points": 90,
+      "minimumText": 6.457,
+      "minimumFocus": 8.62,
+      "minimumNonText": 6.457
+    },
+    {
+      "theme": "dark",
+      "state": "review",
+      "hostTokens": "#1b2027, #282f38, #323b46, #f2f4f7, #c5ccd6, #697483",
+      "points": 90,
+      "minimumText": 8.354,
+      "minimumFocus": 8.765,
+      "minimumNonText": 8.354
+    },
+    {
+      "theme": "dark",
+      "state": "intake",
+      "hostTokens": "Theme defaults",
+      "points": 23,
+      "minimumText": 6.457,
+      "minimumFocus": 8.62,
+      "minimumNonText": 7.766
+    },
+    {
+      "theme": "dark",
+      "state": "long",
+      "hostTokens": "Theme defaults",
+      "points": 90,
+      "minimumText": 6.457,
+      "minimumFocus": 8.62,
+      "minimumNonText": 6.457
+    },
+    {
+      "theme": "dark",
+      "state": "running",
+      "hostTokens": "Theme defaults",
+      "points": 89,
+      "minimumText": 6.457,
+      "minimumFocus": 8.62,
+      "minimumNonText": 6.457
+    },
+    {
+      "theme": "dark",
+      "state": "retry",
+      "hostTokens": "Theme defaults",
+      "points": 90,
+      "minimumText": 6.457,
+      "minimumFocus": 8.62,
+      "minimumNonText": 6.457
+    },
+    {
+      "theme": "dark",
+      "state": "expiry",
+      "hostTokens": "Theme defaults",
+      "points": 83,
+      "minimumText": 6.457,
+      "minimumFocus": 8.62,
+      "minimumNonText": 6.457
+    }
+  ],
+  "accessibility": [
+    {
+      "check": "Keyboard order",
+      "result": "Upload, output disclosure, resume and other intake actions; then review Refresh/Expand, status disclosure, filters, selector, Jump, source, decisions, reading disclosures and downloads in the review fixture. Visible focused elements were inside the available viewport across the matrix."
+    },
+    {
+      "check": "Enter, Space, Escape",
+      "result": "Enter activated Jump, links and decision recovery. Space activated Accept and toggled a disclosure. Escape left the inline disclosure and its focus intact. Jump focused Proposed edit and the next Tab reached Accept."
+    },
+    {
+      "check": "Focus, state and poll",
+      "result": "After Accept focus moved to Undo, after a definite failure to Try again, and after expired authority to Refresh. The open explanation disclosure and scroll position survived polling."
+    },
+    {
+      "check": "Announcements",
+      "result": "Saving… → Accepted · saved. 4 findings need your decision.; 6 reads and 1 decision write(s) during observation. Chrome AX exposed one polite status region in the native review."
+    },
+    {
+      "check": "Names, roles and states",
+      "result": "Chrome AX exposed Text inspected: 3 of 6 paragraphs, named links, buttons and native disclosures with expanded state. Accepted decision state and filters exposed aria-pressed. Intake label associated with the native file control."
+    },
+    {
+      "check": "Source link",
+      "result": "On Calibration of Modern Neural Networks · Open source PDF · page 6, with new-tab information in its accessible name. Enter used the recorded URL. A file: target rendered no link. Public URL and safety logic are unchanged."
+    },
+    {
+      "check": "44px primary target",
+      "result": "Upload 146×44px after a 41px first observation. At 320px, Accept 78×44px and the HTML export 294×44px. Other tested review buttons and disclosure summaries were at least 44px tall. Portal Continue in ChatGPT measured 44px. Portal navigation link text measured 21px for Open citation review and 24px for Open ChatGPT."
+    },
+    {
+      "check": "Composer simulation",
+      "result": "Expanded cases cleared the simulated composer for the tested enabled keyboard controls. Decision badge stayed Accepted across inline/expanded transitions."
+    },
+    {
+      "check": "Reduced motion and forced colors",
+      "result": "Chrome forced colors showed a 2px focus ring, 2px selected-filter outline and outlined progress track and visible pressed decision border in both system palettes. Computed control transition duration was 0s."
+    },
+    {
+      "check": "Scope of contrast measurements",
+      "result": "Computed sRGB contrast used visible text against its effective opaque background and applicable enabled control boundaries, progress and focus. Disabled controls and decorative dividers are excluded. Light and dark defaults and declared simulated host palettes were inspected. The accessibility tree does not substitute for screen-reader speech."
+    },
+    {
+      "check": "F1.3 / F1.4",
+      "result": "Native expiry required reconnecting the RAi app then Refresh, held the same reference and suppressed new decisions. Portal 401 showed website sign-in and kept the page. No picker showed attachment guidance, and no picker/import/save action."
+    }
+  ],
+  "historicalNative": [
+    {
+      "commit": "2893035",
+      "border": true,
+      "viewport": 390,
+      "card": 390,
+      "decision": 2260,
+      "edit": 1978,
+      "evidence": 1214,
+      "status": 291,
+      "ordered": true
+    },
+    {
+      "commit": "2893035",
+      "border": false,
+      "viewport": 390,
+      "card": 390,
+      "decision": 2259,
+      "edit": 1977,
+      "evidence": 1213,
+      "status": 291,
+      "ordered": true
+    },
+    {
+      "commit": "2893035",
+      "border": true,
+      "viewport": 1120,
+      "card": 1120,
+      "decision": 1608,
+      "edit": 1459,
+      "evidence": 814,
+      "status": 228,
+      "ordered": true
+    },
+    {
+      "commit": "2893035",
+      "border": false,
+      "viewport": 1120,
+      "card": 1120,
+      "decision": 1607,
+      "edit": 1458,
+      "evidence": 813,
+      "status": 228,
+      "ordered": true
+    },
+    {
+      "commit": "e094be5",
+      "border": true,
+      "viewport": 390,
+      "card": 390,
+      "decision": 1134,
+      "edit": 1724,
+      "evidence": 1399,
+      "status": 291,
+      "ordered": false
+    },
+    {
+      "commit": "e094be5",
+      "border": false,
+      "viewport": 390,
+      "card": 390,
+      "decision": 1133,
+      "edit": 1723,
+      "evidence": 1398,
+      "status": 291,
+      "ordered": false
+    },
+    {
+      "commit": "e094be5",
+      "border": true,
+      "viewport": 1120,
+      "card": 1120,
+      "decision": 897,
+      "edit": 1153,
+      "evidence": 762,
+      "status": 228,
+      "ordered": false
+    },
+    {
+      "commit": "e094be5",
+      "border": false,
+      "viewport": 1120,
+      "card": 1120,
+      "decision": 896,
+      "edit": 1152,
+      "evidence": 761,
+      "status": 228,
+      "ordered": false
+    },
+    {
+      "commit": "0b85b2b",
+      "border": true,
+      "viewport": 390,
+      "card": 390,
+      "decision": 1598,
+      "edit": 1322,
+      "evidence": 876,
+      "status": 162,
+      "ordered": true
+    },
+    {
+      "commit": "0b85b2b",
+      "border": false,
+      "viewport": 390,
+      "card": 390,
+      "decision": 1597,
+      "edit": 1321,
+      "evidence": 875,
+      "status": 162,
+      "ordered": true
+    },
+    {
+      "commit": "0b85b2b",
+      "border": true,
+      "viewport": 1120,
+      "card": 1120,
+      "decision": 1214,
+      "edit": 1072,
+      "evidence": 656,
+      "status": 128,
+      "ordered": true
+    },
+    {
+      "commit": "0b85b2b",
+      "border": false,
+      "viewport": 1120,
+      "card": 1120,
+      "decision": 1213,
+      "edit": 1071,
+      "evidence": 655,
+      "status": 128,
+      "ordered": true
+    }
+  ],
+  "exactEvidence": [
+    {
+      "width": 390,
+      "chosen": true,
+      "rawExact": true,
+      "rawIncludesMarkup": true,
+      "rawMarkupInert": true,
+      "selected": "This abstract does not report the manuscript experiment.",
+      "limits": true,
+      "order": true,
+      "acceptDisabled": true,
+      "overflow": 0
+    },
+    {
+      "width": 1120,
+      "chosen": true,
+      "rawExact": true,
+      "rawIncludesMarkup": true,
+      "rawMarkupInert": true,
+      "selected": "This abstract does not report the manuscript experiment.",
+      "limits": true,
+      "order": true,
+      "acceptDisabled": true,
+      "overflow": 0
+    }
+  ],
+  "portalReflow": [
+    {
+      "width": 320,
+      "scroll": 320,
+      "focus": "detail-heading"
+    },
+    {
+      "width": 360,
+      "scroll": 360,
+      "focus": "detail-heading"
+    },
+    {
+      "width": 390,
+      "scroll": 390,
+      "focus": "detail-heading"
+    },
+    {
+      "width": 768,
+      "scroll": 768,
+      "focus": "detail-heading"
+    },
+    {
+      "width": 1120,
+      "scroll": 1120,
+      "focus": "detail-heading"
+    }
+  ],
+  "portal": [
+    {
+      "width": 390,
+      "state": "current",
+      "scroll": 390,
+      "focus": "detail-heading",
+      "status": "Rows rendered",
+      "action": null
+    },
+    {
+      "width": 390,
+      "state": "stale",
+      "scroll": 390,
+      "focus": "detail-heading",
+      "status": "Rows rendered",
+      "action": null
+    },
+    {
+      "width": 390,
+      "state": "empty",
+      "scroll": 390,
+      "focus": "detail-heading",
+      "status": "No saved ChatGPT reviews for this project yet.",
+      "action": null
+    },
+    {
+      "width": 390,
+      "state": "changed",
+      "scroll": 390,
+      "focus": "detail-heading",
+      "status": "The saved reviews changed. Refresh the list.",
+      "action": "Refresh"
+    },
+    {
+      "width": 390,
+      "state": "unavailable",
+      "scroll": 390,
+      "focus": "detail-heading",
+      "status": "Saved reviews couldn't be loaded. Try again.",
+      "action": "Retry"
+    },
+    {
+      "width": 390,
+      "state": "auth",
+      "scroll": 390,
+      "focus": "detail-heading",
+      "status": "Your session expired. Sign in again to see saved ChatGPT reviews. Sign in again",
+      "action": null
+    },
+    {
+      "width": 390,
+      "state": "missing",
+      "scroll": 390,
+      "focus": "detail-heading",
+      "status": "Saved ChatGPT reviews aren't available on this server yet.",
+      "action": null
+    },
+    {
+      "width": 1120,
+      "state": "current",
+      "scroll": 1120,
+      "focus": "detail-heading",
+      "status": "Rows rendered",
+      "action": null
+    },
+    {
+      "width": 1120,
+      "state": "stale",
+      "scroll": 1120,
+      "focus": "detail-heading",
+      "status": "Rows rendered",
+      "action": null
+    },
+    {
+      "width": 1120,
+      "state": "empty",
+      "scroll": 1120,
+      "focus": "detail-heading",
+      "status": "No saved ChatGPT reviews for this project yet.",
+      "action": null
+    },
+    {
+      "width": 1120,
+      "state": "changed",
+      "scroll": 1120,
+      "focus": "detail-heading",
+      "status": "The saved reviews changed. Refresh the list.",
+      "action": "Refresh"
+    },
+    {
+      "width": 1120,
+      "state": "unavailable",
+      "scroll": 1120,
+      "focus": "detail-heading",
+      "status": "Saved reviews couldn't be loaded. Try again.",
+      "action": "Retry"
+    },
+    {
+      "width": 1120,
+      "state": "auth",
+      "scroll": 1120,
+      "focus": "detail-heading",
+      "status": "Your session expired. Sign in again to see saved ChatGPT reviews. Sign in again",
+      "action": null
+    },
+    {
+      "width": 1120,
+      "state": "missing",
+      "scroll": 1120,
+      "focus": "detail-heading",
+      "status": "Saved ChatGPT reviews aren't available on this server yet.",
+      "action": null
+    }
+  ],
+  "longText": [
+    {
+      "theme": "light",
+      "width": 320,
+      "document": 320,
+      "card": 320,
+      "subtitle": "244 / 251 / 251 / 144",
+      "link": "410 / 268 / 268 / 248",
+      "edit": "545 / 230 / 230 / 420"
+    },
+    {
+      "theme": "dark",
+      "width": 320,
+      "document": 320,
+      "card": 320,
+      "subtitle": "244 / 251 / 251 / 144",
+      "link": "410 / 268 / 268 / 248",
+      "edit": "545 / 230 / 230 / 420"
+    }
+  ],
+  "copy": [
+    {
+      "label": "Native intake controls",
+      "copy": [
+        "Start with your manuscript",
+        "Upload manuscript",
+        "Attach a manuscript PDF or LaTeX/BibTeX source ZIP to your message.",
+        "What each input produces",
+        "Resume a saved review",
+        "Ask ChatGPT: 'Reopen my saved RAi review'",
+        "Choose saved files",
+        "GitHub manuscript repository URL",
+        "Open repository"
+      ]
+    },
+    {
+      "label": "Native pre-upload summary",
+      "copy": [
+        "A manuscript PDF gives you an HTML report with page-anchored recommendations. Your original PDF stays unchanged. A LaTeX/BibTeX source ZIP gives you an HTML review report, plus a project ZIP with accepted edits and a ZIP of only the changed TeX/Bib files. Your review and decisions are saved in ChatGPT's RAi app."
+      ]
+    },
+    {
+      "label": "Native intake status",
+      "copy": [
+        "Waiting for manuscript text to be extracted",
+        "Keep this card open while RAi reads the available text.",
+        "More source files are needed",
+        "Choose the missing files with their original names or upload the original project ZIP.",
+        "Review in progress",
+        "Findings appear here as ChatGPT records them.",
+        "Review the available text",
+        "Review the scope and evidence limits shown with the findings."
+      ]
+    },
+    {
+      "label": "Manuscript PDF",
+      "copy": [
+        "Your original PDF stays unchanged.",
+        "rai-review.html contains page-anchored recommendations and all decisions.",
+        "Reopen your saved review and decisions in ChatGPT's RAi app.",
+        "RAi reads available PDF text only. Scanned pages yield no text. There is no OCR or edited PDF."
+      ]
+    },
+    {
+      "label": "Complete LaTeX/BibTeX source ZIP",
+      "copy": [
+        "Your original ZIP and its files and assets are preserved.",
+        "rai-review.html records the findings and decisions. rai-corrected-project.zip keeps the project files and assets with only accepted edits applied. rai-accepted-sources.zip contains only changed TeX/Bib files.",
+        "RAi stores an owned source snapshot and a native review. Reopen your saved review and decisions in ChatGPT's RAi app.",
+        "RAi reviews available source text. It does not inspect compiled layout. Source ZIP downloads require accepted edits."
+      ]
+    },
+    {
+      "label": "Selected TeX/Bib/asset files",
+      "copy": [
+        "Your original files are preserved.",
+        "rai-review.html records the findings and decisions. rai-corrected-project.zip keeps the project files and assets with only accepted edits applied. rai-accepted-sources.zip contains only changed TeX/Bib files.",
+        "RAi stores the prepared set of supplied files and a native review. Reopen your saved review and decisions in ChatGPT's RAi app.",
+        "These outputs cover only the files you supplied. RAi reviews available source text. It does not inspect compiled layout. Source ZIP downloads require accepted edits."
+      ]
+    },
+    {
+      "label": "Supporting-paper PDF",
+      "copy": [
+        "Your manuscript and the supporting PDF stay unchanged. The paper is attached as evidence for the current manuscript.",
+        "The evidence includes inspected page text and any access and identity limits.",
+        "The portal’s Supporting papers section lists each paper and shows any available page text.",
+        "Changing a supporting paper invalidates older decisions. Only available PDF text can be inspected, and paper identity is supplied by you."
+      ]
+    },
+    {
+      "label": "Review status labels",
+      "copy": [
+        "Review status",
+        "Outputs and counts",
+        "Text inspected: 12 of 12 paragraphs"
+      ]
+    },
+    {
+      "label": "100% inspected with three pending",
+      "copy": [
+        "3 findings need your decision",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "Finished, save failed",
+      "copy": [
+        "No decisions left",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Text inspected: 12 of 12 paragraphs",
+        "Not saved",
+        "0 accepted · 2 rejected · 1 marked unresolved",
+        "Outputs",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "Finished, stale source",
+      "copy": [
+        "No decisions left",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved · Source is stale. The manuscript or supporting papers changed.",
+        "0 accepted · 2 rejected · 1 marked unresolved",
+        "Outputs in this snapshot",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "All available partial text",
+      "copy": [
+        "3 findings need your decision",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Scope: Available text only.",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "Finished partial sweep",
+      "copy": [
+        "3 findings need your decision",
+        "8 of 12 paragraphs inspected",
+        "Scope: Available text only.",
+        "Text inspected: 8 of 12 paragraphs",
+        "Saved",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "Supplied files only",
+      "copy": [
+        "3 findings need your decision",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Scope: Available text from only the files you supplied.",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "Running review",
+      "copy": [
+        "3 findings need your decision",
+        "8 of 12 paragraphs inspected so far. Inspection is still running.",
+        "Text inspected: 8 of 12 paragraphs",
+        "Saving…",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "No findings",
+      "copy": [
+        "No concerns were recorded in the text inspected",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "PDF recommendation accepted",
+      "copy": [
+        "No decisions left",
+        "All available text inspected (12 of 12 pages)",
+        "Text inspected: 12 of 12 pages",
+        "Saved",
+        "1 accepted · 2 rejected · 1 marked unresolved",
+        "Outputs",
+        "Ready: page-anchored review report (HTML)",
+        "Unavailable: project with accepted edits (ZIP) — PDF mode exports accepted text recommendations, not a rewritten original PDF."
+      ]
+    },
+    {
+      "label": "LaTeX with no accepted edits",
+      "copy": [
+        "3 findings need your decision",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs",
+        "Ready: review report (HTML)",
+        "Unavailable: project with accepted edits (ZIP) — Accept a supported source edit first.",
+        "Unavailable: changed TeX/Bib files (ZIP) — Accept a supported source edit first."
+      ]
+    },
+    {
+      "label": "Saved snapshot checking",
+      "copy": [
+        "3 findings need your decision",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved snapshot – checking latest",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs in this snapshot",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "Snapshot unavailable",
+      "copy": [
+        "3 findings need your decision",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved snapshot – latest status unavailable",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs in this snapshot",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "Connection expired",
+      "copy": [
+        "3 findings need your decision",
+        "All available text inspected (12 of 12 paragraphs)",
+        "Text inspected: 12 of 12 paragraphs",
+        "Saved · Access blocked. Check your RAi connection in ChatGPT.",
+        "0 accepted · 0 rejected · 0 marked unresolved",
+        "Outputs in this snapshot",
+        "No outputs listed."
+      ]
+    },
+    {
+      "label": "Finding controls",
+      "copy": [
+        "Jump to proposed edit",
+        "Why this needs attention",
+        "Your manuscript",
+        "Source evidence",
+        "Evidence limits",
+        "Proposed edit",
+        "Accept",
+        "Reject",
+        "Unresolved",
+        "Undo",
+        "Read the full explanation",
+        "View complete inspected passage",
+        "Source and extraction details",
+        "View exact source changes"
+      ]
+    },
+    {
+      "label": "Decision status and actions",
+      "copy": [
+        "Saving…",
+        "Not confirmed yet. Your decision may have been saved. Checking the current review…",
+        "Saved.",
+        "Not confirmed yet. Your decision may have been saved. Refresh to check the current review.",
+        "Not confirmed yet. The saved review changed. Check the current decision before choosing again.",
+        "Connection expired. Reconnect the RAi app in ChatGPT, then refresh this review.",
+        "Source changed. The manuscript or supporting papers changed. Start a fresh review in ChatGPT.",
+        "Not saved.",
+        "Not saved. RAi could not store your decision.",
+        "Try again",
+        "Refresh",
+        "Accepted · saved. 4 findings need your decision."
+      ]
+    },
+    {
+      "label": "Output download labels and recovery",
+      "copy": [
+        "Download page-anchored review report (HTML)",
+        "Download review report (HTML)",
+        "Download project with accepted edits (ZIP)",
+        "Download changed TeX/Bib files (ZIP)",
+        "Retry download",
+        "Direct download",
+        "ChatGPT did not deliver this download. Try again, or choose a direct download.",
+        "The operation was interrupted. You can try again."
+      ]
+    },
+    {
+      "label": "Portal review path and PDF expectation",
+      "copy": [
+        "This portal's review page is the legacy LaTeX/BibTeX source-review path.",
+        "Native PDF reviews and decisions are saved in ChatGPT's RAi app and are not shown here yet. rai-review.html contains page-anchored recommendations and all decisions. Your original PDF stays unchanged."
+      ]
+    },
+    {
+      "label": "Portal supporting papers",
+      "copy": [
+        "Manage supporting papers",
+        "Add a supporting paper",
+        "Paper identity (supplied by you)",
+        "Choose a bibliography entry or enter details",
+        "Enter paper details",
+        "Upload permitted, searchable PDFs up to 10 MB each. RAi extracts up to 20 pages of text across 10 supporting papers and up to 40,000 text characters per PDF. Larger or incomplete extractions are marked partial. No OCR.",
+        "This PDF is locked. Upload an unlocked copy.",
+        "This PDF has no searchable text. Upload a text-based PDF; OCR is not available.",
+        "Extraction is incomplete. Only the text displayed below is available for review. Replace with a searchable or shorter PDF to recover missing text.",
+        "Technical details"
+      ]
+    },
+    {
+      "label": "Portal project and saved list",
+      "copy": [
+        "Your citation projects",
+        "Import a draft",
+        "Owned projects",
+        "Last changed <date>",
+        "Saved reviews in ChatGPT",
+        "Loading saved ChatGPT reviews…",
+        "<format> · Saved <date> · Current",
+        "<format> · Saved <date> · Source changed – history only",
+        "Decisions are kept as history. Start a fresh review of the current draft instead.",
+        "No saved ChatGPT reviews for this project yet.",
+        "Saved ChatGPT reviews aren't available on this server yet.",
+        "Your session expired. Sign in again to see saved ChatGPT reviews.",
+        "Sign in again",
+        "The saved reviews changed. Refresh the list.",
+        "Saved reviews couldn't be loaded. Try again.",
+        "Refresh",
+        "Retry",
+        "Show more",
+        "Continue in ChatGPT",
+        "Start a fresh review",
+        "Open ChatGPT"
+      ]
+    },
+    {
+      "label": "Portal handoff",
+      "copy": [
+        "Copy a request, then open ChatGPT and paste it with the RAi app connected.",
+        "Request copied. Open ChatGPT and paste it with the RAi app connected.",
+        "Copy this request into ChatGPT with the RAi app connected: <request>",
+        "Use RAi to reopen my saved review of \"<manuscript name>\" from <date> in project \"<project title>\". Find it in my saved reviews and reopen that existing review. Ask me to choose by title and saved time if the match is ambiguous.",
+        "Use RAi to start a fresh review of the current draft in project \"<project title>\". Keep the older review and its decisions as history."
+      ]
+    },
+    {
+      "label": "Native handoff",
+      "copy": [
+        "Use RAi to find my saved reviews. Use rai_project_list if you need to identify the project, then use rai_review_list to list its saved reviews. If there is more than one match, ask me to choose by title and saved time. Reopen the chosen current review with rai_review_panel using its saved handle internally. Keep its version and decisions. Do not start a new review or import. If the source changed, tell me its decisions are kept as history.",
+        "Asking ChatGPT to find your saved reviews…",
+        "Continue in ChatGPT to choose or reopen your saved review.",
+        "Couldn't send the request. Try again or ask ChatGPT to reopen your saved review."
+      ]
+    }
+  ],
+  "related": [
+    {
+      "topic": "Failure matrix",
+      "proposal": "Document authoritative confirmation, one read on an uncertain decision, same-attempt explicit retry, and abort on source or authority change. Distinguish portal HTTP 401 from native reconnect and list 404/409/503 from empty results."
+    },
+    {
+      "topic": "Threat model",
+      "proposal": "Keep source link text and exact evidence inert, preserve publicSourceUrl validation, keep resume prompts free of opaque handles and cursors, and keep source-generation fences and approved edits authoritative on the service."
+    },
+    {
+      "topic": "Contract notes",
+      "proposal": "Preserve rai-review-panel@1 and ReviewBridge. Describe the portal list as read-only and fixture-backed in this branch, native resume as the existing saved panel, and current/stale history as separate from legacy review records. Include the required composed resource/cache checks."
+    }
+  ],
+  "gates": [
+    {
+      "gate": "G0",
+      "observation": "Local implementation SHA, dependencies and environment recorded. A composed release SHA remains open."
+    },
+    {
+      "gate": "G1",
+      "observation": "F6-A1 target remains open. Final composed CI and peer review are pending."
+    },
+    {
+      "gate": "G2",
+      "observation": "Native account journey, old cards, restart/reconnect and actual downloads require the live host."
+    },
+    {
+      "gate": "G3",
+      "observation": "Physical researcher pilot remains outside this UI pass."
+    },
+    {
+      "gate": "G4",
+      "observation": "Matched comparative value study remains outside this UI pass."
+    }
+  ],
+  "gaps": [
+    "Live ChatGPT native host, old conversation resource/cache behavior and composer/keyboard acceptance.",
+    "Fresh account with ordinary ZIP intake, native upload attachment and reconnect on the same review.",
+    "Amir’s list API/MCP, durable resume and merged contract/authority checks.",
+    "Physical screen-reader walkthrough. Actual Chrome keyboard and accessibility-tree checks ran.",
+    "Physical X2 participant study, matched comparison and any regrade.",
+    "F6 1250px decision-row target remains open at 390×844.",
+    "Final composed CI and any stage blocked by the local full verifier."
+  ],
+  "screenshots": [
+    {
+      "file": "dark-200-default.png",
+      "sha256": "9527874dcc351891939f0b81ba90f3bd63bd2664961f59ad95550370aca7caa4"
+    },
+    {
+      "file": "dark-200-spaced.png",
+      "sha256": "cc134d86f47832e382e4f52f3af450907e452acddcc888f559e43295f3112965"
+    },
+    {
+      "file": "dark-400-default.png",
+      "sha256": "b9e34f5310554abf3249fc945da28299aee3f297645aa19764c93cf258dd75e1"
+    },
+    {
+      "file": "dark-400-spaced.png",
+      "sha256": "5e25e63579c06b6fd96d43db22d7884b4f22788da21524d63ccf1b220e58394a"
+    },
+    {
+      "file": "dark-expanded-1120-viewport.png",
+      "sha256": "6ddff3e206c5d676b2b1d26558a4a75d31b96bf6a658d780003da1d9ab35dcc6"
+    },
+    {
+      "file": "dark-expanded-320-viewport.png",
+      "sha256": "7b008af78971808212d87aca7d437ca0f4aca49c351eaf81e507f06f9ad6348c"
+    },
+    {
+      "file": "dark-expanded-360-viewport.png",
+      "sha256": "5b2e68197f2a85728a84708b8e120cb5b987df87ad50961e0168edc164cff17f"
+    },
+    {
+      "file": "dark-expanded-390-embedded.png",
+      "sha256": "7bb36a02cf6ba84979b5f4f281fd635054beb8481e5bcd8907817fcc5dd453b5"
+    },
+    {
+      "file": "dark-expanded-390-viewport.png",
+      "sha256": "956381b990fc3f02aad0bebff09c2102ec8c782b12929950ae484f6fcb8e0fbe"
+    },
+    {
+      "file": "dark-expanded-768-viewport.png",
+      "sha256": "ecdf7a4feb02d0143e24b6044c17c9109914faef3500ee41350965e2af37d38a"
+    },
+    {
+      "file": "dark-forced-colors.png",
+      "sha256": "bfeb2012fad06f0df1f405c19e21ed1bdc2f1333a7208366077f4255a7c0a8a9"
+    },
+    {
+      "file": "dark-inline-1120-viewport.png",
+      "sha256": "311a259056590ff93720774af40cecaea6e209519eb20e416e7e04cf3c0a84a9"
+    },
+    {
+      "file": "dark-inline-320-viewport.png",
+      "sha256": "b9e34f5310554abf3249fc945da28299aee3f297645aa19764c93cf258dd75e1"
+    },
+    {
+      "file": "dark-inline-360-viewport.png",
+      "sha256": "3bfee54724495637c57cded17340259c54f28d62327c63d1b26c69855cfca34b"
+    },
+    {
+      "file": "dark-inline-390-embedded.png",
+      "sha256": "b73145ee1a3b0bc2e27560086283595624e40d371e8b2b972e8dc6ad56408db4"
+    },
+    {
+      "file": "dark-inline-390-viewport.png",
+      "sha256": "1c546ca1459a502ee3a8ef62791f20dad9e0d3e7577bbb7987d3ea3b3f67b871"
+    },
+    {
+      "file": "dark-inline-768-viewport.png",
+      "sha256": "4231a389f891a6f01756d9ec847a3306a6446cb06147a1e245ddd3de981acddd"
+    },
+    {
+      "file": "dark-long-text-spacing.png",
+      "sha256": "2bb764e7f9cf598d6c8c6a20f5e80f00a9eeefaa73c5ac1913a84a37a46843c8"
+    },
+    {
+      "file": "exact-evidence-1120.png",
+      "sha256": "8e472b0e8db441c60988d404a1a11d7599ea7ce9161344642cb786de2d8eb9c8"
+    },
+    {
+      "file": "exact-evidence-390.png",
+      "sha256": "359e1b3cb859238825a75e1bceae91acdae4021c6f22d426ad987da523930995"
+    },
+    {
+      "file": "light-200-default.png",
+      "sha256": "194a2d11ac7f20ffd777fc5678ec37090809d3702be97fc2029f727084ac9839"
+    },
+    {
+      "file": "light-200-spaced.png",
+      "sha256": "35411e790f6e7d8b8aa78b990aded3147d6086a2b4698eab4249fb2950fcf325"
+    },
+    {
+      "file": "light-400-default.png",
+      "sha256": "62b9ce95cb39c993d5cf4183d181d254b0b4a22898731a5d6ed9e61d72c22376"
+    },
+    {
+      "file": "light-400-spaced.png",
+      "sha256": "38505c9333db32eab3948749f1b05126d8c77fc0d2b537ffefe8da091c9f1732"
+    },
+    {
+      "file": "light-expanded-1120-viewport.png",
+      "sha256": "304275c5dbade3f936ebd59bd3baed6c682e5c4da99c16357c815a3d52cdc36e"
+    },
+    {
+      "file": "light-expanded-320-viewport.png",
+      "sha256": "1fbe30589fa79a6add2872efc4bd4b82b4cbc14d1f1df2fdcab8ba40bacf6f2a"
+    },
+    {
+      "file": "light-expanded-360-viewport.png",
+      "sha256": "12314316eedecf66a6b67c13a427d17cbccde85b17f96ae69177fa58df000230"
+    },
+    {
+      "file": "light-expanded-390-embedded.png",
+      "sha256": "897ff80010cb72a252f30f87d9d29cb96eeda5d0aab2a33114cb59a53d1bf2be"
+    },
+    {
+      "file": "light-expanded-390-viewport.png",
+      "sha256": "271ca68debca2298e628d57c44ea9bbc766054a752439ed16a06f7da47bbc515"
+    },
+    {
+      "file": "light-expanded-768-viewport.png",
+      "sha256": "5933882d6857ce5e7a9f67b6b6bfd5544eaa74221ddd051a42be3d8173c7dbfb"
+    },
+    {
+      "file": "light-forced-colors.png",
+      "sha256": "3f4c2da1ae9f0a8e2116014a9f10f80d6e5a790ae578e8a415428cb17bdbe0e6"
+    },
+    {
+      "file": "light-inline-1120-viewport.png",
+      "sha256": "d57ff034c8f5a9461ff8037a8ee4061241f6b56e90229689852d04edda12aff1"
+    },
+    {
+      "file": "light-inline-320-viewport.png",
+      "sha256": "62b9ce95cb39c993d5cf4183d181d254b0b4a22898731a5d6ed9e61d72c22376"
+    },
+    {
+      "file": "light-inline-360-viewport.png",
+      "sha256": "6a56ca0369cd2efe5ad75c1e0556f4070f896ca52c64e429aed3252e58a39da7"
+    },
+    {
+      "file": "light-inline-390-embedded.png",
+      "sha256": "13b609cd8925bc8cb9f8ed8f18bd413860799921d1240b849e136062f3c11651"
+    },
+    {
+      "file": "light-inline-390-viewport.png",
+      "sha256": "2e76ae93e37d27da894e3aaab0bfef2d01fbf4815d41149c32c1c11d74a8158c"
+    },
+    {
+      "file": "light-inline-768-viewport.png",
+      "sha256": "a618543db6fe66ee5b24baf213478bf966122c2e6c03601543d7f12d8019cd57"
+    },
+    {
+      "file": "light-long-text-spacing.png",
+      "sha256": "0195b767179587fe7432bc56ea77cce28f3249692694eef5889ca18164adb929"
+    },
+    {
+      "file": "native-intake-390.png",
+      "sha256": "e80e8bcff7b1370f49f31afa5a178efc77c3fdbcbb9781e00a157cf19d6e973e"
+    },
+    {
+      "file": "portal-current-1120.png",
+      "sha256": "471409404b283d7fcafaca58b59577da87356380d9b3f7a7631ceea22f299355"
+    },
+    {
+      "file": "portal-current-390.png",
+      "sha256": "079cd08b56c8b525251f903c83be2b9dc993b18522349d4cb16aca8edf5d8e66"
+    },
+    {
+      "file": "portal-stale-1120.png",
+      "sha256": "2464ece99ff3cb19cb274fb04e64efeccba235d0ceeca67d1501ef5a143a9a68"
+    },
+    {
+      "file": "portal-stale-390.png",
+      "sha256": "38fae1033921a686299ceea08a7a0ee0b25f66ad10193cce9c5a4e0be63f736e"
+    }
+  ],
+  "logHashes": [
+    {
+      "file": "format-candidate.log",
+      "sha256": "4a5b695c650786cb4d4ee7cc4741b66e30d8b49e20225c4c50fb028c20b69aaf"
+    },
+    {
+      "file": "verify.log",
+      "sha256": "f84ac3adb02f67f2aaddcd751173c46801fee866cea4ca701231d7305331de57"
+    },
+    {
+      "file": "verify-final.log",
+      "sha256": "55f07c19828f085b2dc7b0069c8307a615d5f44bacab670059fa0cd5ccfe0619"
+    },
+    {
+      "file": "verify-candidate.log",
+      "sha256": "50e9512504593ac201ccb084d24f8283156fc97c968c753ea3556d4e4ea45dcd"
+    },
+    {
+      "file": "base-openrouter.log",
+      "sha256": "25fae9f450b982b86765bbfbd14cd2788f9c895d9b28faa867892c35c3aa03d7"
+    },
+    {
+      "file": "base-worktree-test.log",
+      "sha256": "0368c2d5be92146f9b70e22dc8a6b9340f49f4ce59f0fad4fce01ac29a9d0aa6"
+    }
+  ]
+}
