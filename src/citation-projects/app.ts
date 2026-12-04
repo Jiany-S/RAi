@@ -147,6 +147,7 @@ export function createCitationProjectApp(options: {
     origin,
     ...(options.onImport ? { onImport: options.onImport } : {}),
     ...(options.reviews ? { reviews: options.reviews } : {}),
+    ...(options.chatReviews ? { chatReviews: options.chatReviews } : {}),
     ...(options.papers ? { papers: options.papers } : {}),
   });
   if (authorization) {

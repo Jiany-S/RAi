@@ -41,6 +41,8 @@ import {
   publicationRecordMatches,
 } from '../references/audit/bibliography-binding.js';
 import { readProjectArchive, writeProjectArchive } from './project-archive.js';
+import { chatListInput, reviewListSnapshot } from './review-list-contracts.js';
+import type { ReviewListPayload } from './review-list-contracts.js';
 import {
   ChatReviewError,
   checked,
@@ -284,6 +286,46 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       throw new ChatReviewError('REVIEW_VERSION_CONFLICT');
   }
   return {
+    async list(
+      actor: Actor,
+      raw: unknown,
+      signal: AbortSignal,
+    ): Promise<ReviewListPayload> {
+      checked(actorSchema, actor);
+      const { projectId, limit = 10, after } = checked(chatListInput, raw);
+      bound(signal);
+      const owned = await deps.store.list(actor.subject, projectId, signal);
+      bound(signal);
+      if (!owned) throw new ChatReviewError('REVIEW_NOT_FOUND');
+      const data = reviewListSnapshot.safeParse(owned);
+      if (!data.success || data.data.project.id !== projectId)
+        throw new ChatReviewError('REVIEW_STORAGE_UNAVAILABLE');
+      const { project, reviews } = data.data;
+      reviews.sort(
+        (a, b) =>
+          b.savedAt.localeCompare(a.savedAt) ||
+          b.handle.localeCompare(a.handle),
+      );
+      const fingerprint = digest(
+        JSON.stringify([actor.subject, project, reviews]),
+      );
+      const cursorFor = (index: number) =>
+        digest(JSON.stringify([fingerprint, reviews[index]!.handle]));
+      let start = 0;
+      if (after !== undefined) {
+        const index = reviews.findIndex((_, i) => cursorFor(i) === after);
+        if (index < 0 || index === reviews.length - 1)
+          throw new ChatReviewError('REVIEW_LIST_CHANGED');
+        start = index + 1;
+      }
+      const end = start + limit;
+      return {
+        schemaVersion: 'rai-review-list@1',
+        project,
+        reviews: reviews.slice(start, end),
+        nextCursor: end < reviews.length ? cursorFor(end - 1) : null,
+      };
+    },
     async open(actor: Actor, raw: unknown, signal: AbortSignal) {
       checked(actorSchema, actor);
       const input = checked(chatOpenInput, raw);
@@ -844,15 +886,33 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       let result: ReviewExport;
       if (input.kind === 'review-report') {
         const sections = s.findings
-          .map(
-            (f) =>
-              '<article><h2>' +
+          .map((f, index) => {
+            const locator = f.view.manuscript.locator;
+            const pageAnchor =
+              locator.kind === 'pdf'
+                ? 'page-' + locator.physicalPage + '-finding-' + (index + 1)
+                : undefined;
+            return (
+              (pageAnchor ? '<article id="' + pageAnchor + '">' : '<article>') +
+              '<h2>' +
               escape(f.view.kind) +
               ' — ' +
               escape(f.view.decision) +
               '</h2><p>' +
-              escape(JSON.stringify(f.view.manuscript.locator)) +
-              '</p><blockquote>' +
+              (locator.kind === 'pdf'
+                ? '<a href="#' +
+                  pageAnchor +
+                  '">PDF page ' +
+                  locator.physicalPage +
+                  '</a>'
+                : escape(JSON.stringify(locator))) +
+              '</p>' +
+              (locator.kind === 'pdf'
+                ? '<details><summary>Manuscript locator</summary><pre>' +
+                  escape(JSON.stringify(locator)) +
+                  '</pre></details>'
+                : '') +
+              '<blockquote>' +
               escape(f.view.manuscript.text) +
               '</blockquote><p>' +
               escape(f.view.reason) +
@@ -880,8 +940,9 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
                   escape(f.view.proposal.after) +
                   '</pre>'
                 : '') +
-              '</article>',
-          )
+              '</article>'
+            );
+          })
           .join('');
         const html =
           '<!doctype html><html lang="en"><meta charset="utf-8"><title>RAi citation review</title><style>body{max-width:900px;margin:3rem auto;padding:0 1rem;font:16px/1.5 system-ui}article{break-inside:avoid;border-top:1px solid #bbb;padding:1rem 0}blockquote,pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f7;padding:1rem}h1,h2,h3{line-height:1.2}@media print{body{margin:0}}</style><h1>' +

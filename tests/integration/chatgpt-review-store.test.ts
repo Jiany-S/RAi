@@ -10,6 +10,7 @@ import { createCitationImportProcessor } from '../../src/citation-projects/proce
 import { createPostgresChatReviewStore } from '../../src/chatgpt-review/store.js';
 import { createChatReviewService } from '../../src/chatgpt-review/service.js';
 import { sourceFiles, sourceZip } from '../helpers/owned-review.js';
+import { chatEvidence } from '../helpers/chatgpt-review.js';
 const signal = () => new AbortController().signal;
 
 it('persists decisions through independent service instances, rejects CAS/source races and purges private excerpts on project deletion', async () => {
@@ -49,6 +50,11 @@ it('persists decisions through independent service instances, rejects CAS/source
       { projectId: imported.project.id, snapshotId: imported.snapshot.id },
       signal(),
     );
+    const otherReview = await service.open(
+      actor,
+      { projectId: imported.project.id, snapshotId: imported.snapshot.id },
+      signal(),
+    );
     const work = await service.work(
       actor,
       { handle: panel.ref.handle },
@@ -66,6 +72,18 @@ it('persists decisions through independent service instances, rejects CAS/source
           findings: i
             ? []
             : [
+                {
+                  claim: 'A borrowed method improves benchmark performance.',
+                  kind: 'partial-claim',
+                  reason: 'Synthetic partial-support control.',
+                  ambiguous: false,
+                },
+                {
+                  claim: 'A borrowed method improves benchmark performance.',
+                  kind: 'missing-credit',
+                  reason: 'Synthetic decision control.',
+                  ambiguous: false,
+                },
                 {
                   claim: 'A borrowed method improves benchmark performance.',
                   kind: 'uncited-claim',
@@ -104,12 +122,136 @@ it('persists decisions through independent service instances, rejects CAS/source
     ]);
     expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
     expect(outcomes.filter((o) => o.status === 'rejected')).toHaveLength(1);
-    const reopened = await service2.panel(
+    const afterRace = await service2.panel(
       actor,
       { handle: panel.ref.handle },
       signal(),
     );
-    expect(reopened.counts.rejected + reopened.counts.unresolved).toBe(1);
+    expect(afterRace.counts.rejected + afterRace.counts.unresolved).toBe(1);
+    await service2.decide(
+      actor,
+      {
+        handle: panel.ref.handle,
+        expectedVersion: afterRace.ref.version,
+        findingId: assessed.findings.find((f) => f.kind === 'missing-credit')!
+          .id,
+        action: afterRace.counts.rejected ? 'unresolved' : 'reject',
+        idempotencyKey: 'pg-other-disposition',
+      },
+      signal(),
+    );
+    const withEvidence = createChatReviewService({
+      snapshots: repository,
+      store: createPostgresChatReviewStore(database.pool),
+      evidence: {
+        async search() {
+          return [chatEvidence];
+        },
+      },
+    });
+    const found = await withEvidence.source(
+      actor,
+      {
+        handle: panel.ref.handle,
+        searchTerms: 'synthetic benchmark',
+      },
+      signal(),
+    );
+    const wantedFinding = assessed.findings.find(
+      (f) => f.kind === 'uncited-claim',
+    )!.id;
+    const proposed = await withEvidence.propose(
+      actor,
+      {
+        handle: panel.ref.handle,
+        expectedVersion: found.panel.ref.version,
+        findingId: wantedFinding,
+        question: 'Does the synthetic benchmark support this claim?',
+        stopReason: 'settled',
+        evidence: [
+          {
+            receiptId: found.passages[0]!.id,
+            quote: chatEvidence.text,
+            support: 'supported',
+            grounds: 'Synthetic evidence for this test.',
+          },
+        ],
+      },
+      signal(),
+    );
+    const accepted = await withEvidence.decide(
+      actor,
+      {
+        handle: panel.ref.handle,
+        expectedVersion: proposed.ref.version,
+        findingId: wantedFinding,
+        action: 'accept',
+        idempotencyKey: 'pg-accept-disposition',
+      },
+      signal(),
+    );
+    const restarted = createChatReviewService({
+      snapshots: repository,
+      store: createPostgresChatReviewStore(database.pool),
+    });
+    const reopened = await restarted.panel(
+      actor,
+      { handle: panel.ref.handle },
+      signal(),
+    );
+    expect(reopened.ref).toEqual(accepted.ref);
+    expect(reopened.progress).toEqual(accepted.progress);
+    expect(reopened.counts).toMatchObject({
+      accepted: 1,
+      rejected: 1,
+      unresolved: 1,
+    });
+    const projectId = imported.project.id;
+    const page = await service2.list(actor, { projectId, limit: 1 }, signal());
+    expect(page).toEqual({
+      schemaVersion: 'rai-review-list@1',
+      project: {
+        id: projectId,
+        title: imported.project.title,
+        activeSnapshotId: imported.snapshot.id,
+        sourceGeneration: 0,
+      },
+      reviews: [
+        {
+          handle: panel.ref.handle,
+          version: reopened.ref.version,
+          savedAt: reopened.saved.at,
+          manuscript: { name: reopened.manuscript.name, format: 'latex' },
+          sourceStatus: 'current',
+        },
+      ],
+      nextCursor: expect.any(String),
+    });
+    expect(
+      await service2.list(
+        actor,
+        { projectId, after: page.nextCursor },
+        signal(),
+      ),
+    ).toMatchObject({
+      reviews: [{ handle: otherReview.ref.handle }],
+      nextCursor: null,
+    });
+    await expect(
+      service2.list(
+        { subject: randomUUID() },
+        { projectId, after: page.nextCursor },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_NOT_FOUND' });
+    expect(
+      (
+        await database.pool.query(
+          'select count(*)::int as count from citation_chat_reviews where owner_id=$1',
+          [actor.subject],
+        )
+      ).rows[0]?.count,
+    ).toBe(2);
     const state = await store.load(actor.subject, panel.ref.handle, signal());
     if (!state) throw Error('FIXTURE_STATE');
     await database.pool.query(
@@ -119,6 +261,24 @@ it('persists decisions through independent service instances, rejects CAS/source
     await expect(
       service2.panel(actor, { handle: panel.ref.handle }, signal()),
     ).rejects.toMatchObject({ code: 'REVIEW_STALE' });
+    await expect(
+      restarted.export(
+        actor,
+        {
+          handle: panel.ref.handle,
+          kind: 'corrected-project-zip',
+        },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_STALE' });
+    await expect(
+      service2.list(actor, { projectId, after: page.nextCursor }, signal()),
+    ).rejects.toMatchObject({ code: 'REVIEW_LIST_CHANGED' });
+    expect(
+      (await service2.list(actor, { projectId }, signal())).reviews.map(
+        (r) => r.sourceStatus,
+      ),
+    ).toEqual(['stale', 'stale']);
     await expect(
       store.save(
         { ...state, version: state.version + 1 },
