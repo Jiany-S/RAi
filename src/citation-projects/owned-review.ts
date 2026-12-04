@@ -230,7 +230,12 @@ export class OwnedReviewSessions {
       snapshot.derivedHash === snapshot.extraction.derivedHash
     );
   }
-  async #authority(entry: Entry, actor: Actor, signal: AbortSignal) {
+  async #authority(
+    entry: Entry,
+    actor: Actor,
+    signal: AbortSignal,
+    keepOnCancellation = false,
+  ) {
     try {
       const access = await untilStopped(signal, () =>
         this.options.snapshots.read(actor, entry.binding, false, signal),
@@ -244,7 +249,12 @@ export class OwnedReviewSessions {
       )
         throw new OwnedReviewError('OWNED_REVIEW_STALE');
     } catch (error) {
-      this.#drop(entry);
+      if (
+        !keepOnCancellation ||
+        !signal.aborted ||
+        error instanceof OwnedReviewError
+      )
+        this.#drop(entry);
       throw error instanceof OwnedReviewError
         ? error
         : new OwnedReviewError(
@@ -518,12 +528,7 @@ export class OwnedReviewSessions {
       this.#release(this.#checking, actor.subject);
     }
   }
-  async #run<T>(
-    actor: Actor,
-    ref: { reviewId: string; revision: string },
-    caller: AbortSignal,
-    action: (entry: Entry, signal: AbortSignal) => Awaitable<T>,
-  ): Promise<T> {
+  #currentEntry(actor: Actor, ref: { reviewId: string; revision: string }) {
     this.#actor(actor);
     this.#prune();
     const entry = this.#entries.get(ref.reviewId);
@@ -531,14 +536,26 @@ export class OwnedReviewSessions {
       throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
     if (entry.revision !== ref.revision)
       throw new OwnedReviewError('OWNED_REVIEW_STALE');
-    if (entry.busy) throw new OwnedReviewError('OWNED_REVIEW_BUSY');
-    entry.busy = true;
-    const signal = AbortSignal.any([
+    return entry;
+  }
+  #operationSignal(entry: Entry, caller: AbortSignal) {
+    return AbortSignal.any([
       caller,
       this.#stop.signal,
       entry.stop.signal,
       AbortSignal.timeout(limits.operationMs),
     ]);
+  }
+  async #run<T>(
+    actor: Actor,
+    ref: { reviewId: string; revision: string },
+    caller: AbortSignal,
+    action: (entry: Entry, signal: AbortSignal) => Awaitable<T>,
+  ): Promise<T> {
+    const entry = this.#currentEntry(actor, ref);
+    if (entry.busy) throw new OwnedReviewError('OWNED_REVIEW_BUSY');
+    entry.busy = true;
+    const signal = this.#operationSignal(entry, caller);
     try {
       await this.#authority(entry, actor, signal);
       const result = await untilStopped(signal, async () =>
@@ -697,7 +714,15 @@ export class OwnedReviewSessions {
   }
   async assertCurrent(actor: Actor, raw: unknown, signal: AbortSignal) {
     const input = parseOwnedReview(ownedReviewRefInput, raw);
-    return this.#run(actor, input, signal, () => undefined);
+    const entry = this.#currentEntry(actor, input);
+    const bounded = this.#operationSignal(entry, signal);
+    // This final authority check reads no engine state. A concurrent portal
+    // read must not turn a previously committed mutation into a busy response.
+    await this.#authority(entry, actor, bounded, true);
+    if (this.#entries.get(entry.id) !== entry)
+      throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
+    if (bounded.aborted) throw new OwnedReviewError('CANCELLED');
+    entry.expires = this.#now() + limits.ttlMs;
   }
   /** Prepared evidence and semantic proposals remain distinct from researcher decisions. */
   async inspectEvidence(actor: Actor, raw: unknown, signal: AbortSignal) {
