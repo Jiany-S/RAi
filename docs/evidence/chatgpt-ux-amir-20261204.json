@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "rai-amir-ux-evidence@1",
+  "issue": 200,
+  "pr": 202,
+  "testedExecutableCommit": "ffc656fcc23f4adac1e9b73508fe9154e280bf02",
+  "planCommit": "248d1e8af9fd2ad6237be196c6adf83367719d62",
+  "environment": {
+    "os": "Windows",
+    "node": "24.15.0",
+    "pnpm": "10.32.1",
+    "database": "PostgreSQL 17 Linux container"
+  },
+  "cases": [
+    {
+      "ids": ["F7-A2", "F7-A3", "F7-A4", "F7-A5"],
+      "status": "passed-local",
+      "method": "Fastify HTTP, MCP SDK, independent PostgreSQL-backed service instances"
+    },
+    {
+      "ids": ["F4-A1", "F4-A2", "F1-A4", "X1-backend", "F4-A3"],
+      "status": "passed-local",
+      "method": "MCP authorization fence, expired capability, exact-key replay, PostgreSQL and source-generation regressions"
+    },
+    {
+      "ids": ["F4-A4", "F2-A2", "F4-A5"],
+      "status": "passed-local",
+      "method": "One-use direct-download receipts, physical PDF page anchor, ZIP inspection and compile",
+      "compilerExitCodes": {
+        "original": [0, 0, 0, 0],
+        "corrected": [0, 0, 0, 0],
+        "acceptedOverlay": [0, 0, 0, 0]
+      },
+      "artifacts": {
+        "originalSha256": "4da3b1531db67adb5bd5f3ee5b8b797a8d3721292b06a0ab56e81db40e0d2f16",
+        "correctedSha256": "69ab5a5ea4433c8e95ec68634144807e3d497ab73a9bfcad43b3e795a2250d12",
+        "acceptedOverlaySha256": "66e667d82d00d7efc1361866b68f6601bdc1a66f81366b05ce2cc409de9782c6",
+        "changedPaths": ["references.bib", "sections/method.tex"]
+      }
+    },
+    {
+      "ids": ["native-combined-release"],
+      "status": "pending-deployment",
+      "method": "Actual ChatGPT and signed-in portal after release composition"
+    }
+  ],
+  "retainedFailures": [
+    {
+      "stage": "original-fixture-bibtex",
+      "exitCode": 2,
+      "observation": "The first fixture contained no citation commands. Used a separate compiling fixture with an existing bibliography entry via nocite."
+    },
+    {
+      "stage": "pdf-report-compatibility",
+      "observation": "The initial page-anchor version omitted the original physical-page locator field. Restored the exact locator as a disclosure and reran the regression."
+    }
+  ]
+}
