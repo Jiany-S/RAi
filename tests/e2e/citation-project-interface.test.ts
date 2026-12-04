@@ -375,14 +375,20 @@ describe('owned project MCP SDK interface', () => {
   it('fails closed when file handoff is disabled, and joins outer request cancellation', async () => {
     const h = await mcp();
     try {
-      expect(
-        toolError(
-          await h.client.callTool({
-            name: 'rai_project_import_file',
-            arguments: native,
-          }),
-        ),
-      ).toEqual({ status: 'error', code: 'FILE_HOST_DENIED' });
+      const result = await h.client.callTool({
+        name: 'rai_project_import_file',
+        arguments: native,
+      });
+      const hostname = new URL(native.file.download_url).hostname;
+      expect(toolError(result)).toEqual({
+        status: 'error',
+        code: 'FILE_HOST_DENIED',
+        fileTransfer: { hostname },
+      });
+      expect(result._meta).toEqual({ 'rai/fileTransfer': { hostname } });
+      expect(JSON.stringify(result)).not.toContain(native.file.download_url);
+      expect(JSON.stringify(result)).not.toContain(native.file.file_id);
+      expect(h.repository.importFile).not.toHaveBeenCalled();
     } finally {
       await h.close();
     }

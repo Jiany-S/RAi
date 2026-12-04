@@ -151,6 +151,9 @@ authorization checks for requests carrying credentials also apply to this discov
 `openai/fileParams: ["file"]`. There are no owner/approval/header/path parameters. A trusted exact
 host allowlist defaults empty (`FILE_HOST_DENIED`); the fetcher validates public DNS, pins TLS to the
 selected address, rejects redirects, and caps bytes/time. It stores neither download URLs nor host IDs.
+`FILE_HOST_DENIED` may report the validated DNS hostname alone as `fileTransfer.hostname` in error
+content and `_meta['rai/fileTransfer']`. Malformed URLs have no host diagnostic. Temporary URL paths,
+queries, tokens, file IDs and upstream exception text never appear in this diagnostic.
 Portal upload does not require native-file hosts. Actual host handoff remains unverified.
 
 Domain import `input` has `{idempotencyKey,projectId?,expectedVersion?,newProject?,title?,filename?,mediaType?}`.

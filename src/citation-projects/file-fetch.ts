@@ -11,10 +11,33 @@ export type FileFetchCode =
   | 'FILE_TOO_LARGE'
   | 'FILE_TIMEOUT'
   | 'FILE_CANCELLED';
+const hostnamePattern =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 export class FileFetchError extends Error {
-  constructor(readonly code: FileFetchCode) {
+  readonly hostname?: string;
+  constructor(
+    readonly code: FileFetchCode,
+    context?: { hostname?: string },
+  ) {
     super(code);
+    if (
+      code === 'FILE_HOST_DENIED' &&
+      typeof context?.hostname === 'string' &&
+      hostnamePattern.test(context.hostname) &&
+      !isIP(context.hostname)
+    )
+      this.hostname = context.hostname;
   }
+}
+/** A denied DNS name is diagnostic data only; never retain a URL, path, query or file ID. */
+export function fileFetchDiagnostic(
+  error: unknown,
+): { hostname: string } | undefined {
+  return error instanceof FileFetchError &&
+    error.code === 'FILE_HOST_DENIED' &&
+    error.hostname
+    ? { hostname: error.hostname }
+    : undefined;
 }
 export type PublicAddress = { address: string; family: 4 | 6 };
 export interface FileDownloadResponse {
@@ -27,8 +50,6 @@ export type SelectedFileFetcher = (
   downloadUrl: string,
   signal: AbortSignal,
 ) => Promise<Buffer>;
-const hostnamePattern =
-  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 /** Fail closed on local, reserved, documentation and transition addresses. */
 export function isPublicFileAddress(address: string): boolean {
@@ -195,7 +216,8 @@ export function createSelectedFileFetcher(options: {
     } catch {
       throw new FileFetchError('FILE_URL_INVALID');
     }
-    if (!hosts.has(url.hostname)) throw new FileFetchError('FILE_HOST_DENIED');
+    if (!hosts.has(url.hostname))
+      throw new FileFetchError('FILE_HOST_DENIED', { hostname: url.hostname });
     const signal = AbortSignal.any([caller, AbortSignal.timeout(timeoutMs)]);
     let response: FileDownloadResponse | undefined;
     try {

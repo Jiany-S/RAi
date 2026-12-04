@@ -20,7 +20,11 @@ import {
 } from './contracts.js';
 import type { ImportReceipt } from './contracts.js';
 import type { SelectedFileFetcher } from './file-fetch.js';
-import { FileFetchError } from './file-fetch.js';
+import {
+  FileFetchError,
+  fileFetchDiagnostic,
+  createSelectedFileFetcher,
+} from './file-fetch.js';
 import type { OwnedReviewSessions } from './owned-review.js';
 import { registerOwnedReviewTools } from './review-mcp.js';
 import { registerChatReviewTools } from '../chatgpt-review/mcp.js';
@@ -184,9 +188,17 @@ export function registerCitationProjectTools(
               : error instanceof FileFetchError
                 ? error.code
                 : 'PROJECT_OPERATION_FAILED';
-          const structuredContent = { status: 'error', code };
+          const diagnostic = fileFetchDiagnostic(error);
+          const structuredContent = {
+            status: 'error',
+            code,
+            ...(diagnostic ? { fileTransfer: diagnostic } : {}),
+          };
           return {
             isError: true,
+            ...(diagnostic
+              ? { _meta: { 'rai/fileTransfer': diagnostic } }
+              : {}),
             content: [
               {
                 type: 'text' as const,
@@ -249,8 +261,9 @@ export function registerCitationProjectTools(
       if (!metadata.success) throw new CitationProjectError('INVALID_INPUT');
       if (metadata.data.projectId)
         await options.service.get(actor, metadata.data.projectId, signal);
-      if (!options.fileFetcher) throw new FileFetchError('FILE_HOST_DENIED');
-      const bytes = await options.fileFetcher(file.download_url, signal);
+      const fetchFile =
+        options.fileFetcher ?? createSelectedFileFetcher({ allowedHosts: [] });
+      const bytes = await fetchFile(file.download_url, signal);
       const result = await options.service.importFile(
         actor,
         metadata.data,

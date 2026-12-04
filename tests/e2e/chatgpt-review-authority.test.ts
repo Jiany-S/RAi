@@ -16,6 +16,7 @@ import {
 } from '../helpers/chatgpt-review.js';
 import { reviewOwner, otherReviewOwner } from '../helpers/owned-review.js';
 import type { IntakeResult } from '../../src/citation-projects/contracts.js';
+import { createSelectedFileFetcher } from '../../src/citation-projects/file-fetch.js';
 
 /** Actual service+SDK, controlled storage/evidence/identity; not native-host or human acceptance. */
 it('keeps model proposals separate from app decisions and rechecks downloads after revocation/source changes', async () => {
@@ -359,3 +360,95 @@ it('accepts ordinary native-file references with automatic retry intent and no r
     await server.close();
   }
 }, 30000);
+
+it.each([false, true])(
+  'returns safe host-only native handoff diagnostics with configured fetcher=%s',
+  async (configured) => {
+    let imports = 0,
+      networkCalls = 0;
+    const server = new McpServer({
+      name: 'synthetic-denied-native-file',
+      version: '1',
+    });
+    const reviews = createChatReviewService({
+      snapshots: {
+        async getCurrentReviewSnapshot() {
+          throw Error('UNEXPECTED_SNAPSHOT');
+        },
+      },
+      store: createMemoryChatReviewStore(),
+    });
+    registerChatReviewTools(server, {
+      reviews,
+      authorize: async () => reviewOwner,
+      html: '<main>static</main>',
+      projects: {
+        async importFile() {
+          imports++;
+          throw Error('UNEXPECTED_IMPORT');
+        },
+      },
+      ...(configured
+        ? {
+            fileFetcher: createSelectedFileFetcher({
+              allowedHosts: ['files.example.test'],
+              resolve: async () => {
+                networkCalls++;
+                return [{ address: '8.8.8.8', family: 4 }];
+              },
+            }),
+          }
+        : {}),
+    });
+    const client = new Client({
+        name: 'synthetic-denied-handoff-client',
+        version: '1',
+      }),
+      [left, right] = InMemoryTransport.createLinkedPair();
+    await server.connect(right);
+    await client.connect(left);
+    try {
+      const downloadUrl =
+        'https://alternate.example.test/private-file-id/secret-name.pdf?token=PRIVATE_TOKEN';
+      const result = await client.callTool({
+        name: 'rai_review_import_file',
+        arguments: {
+          file: {
+            download_url: downloadUrl,
+            file_id: 'PRIVATE_FILE_ID',
+            file_name: 'secret-name.pdf',
+            mime_type: 'application/pdf',
+          },
+        },
+      });
+      expect(result.isError).toBe(true);
+      const content = JSON.parse(
+        (result.content as { text: string }[])[0]!.text,
+      );
+      expect(content).toMatchObject({
+        status: 'error',
+        code: 'FILE_HOST_DENIED',
+        fileTransfer: { hostname: 'alternate.example.test' },
+      });
+      expect(content.message).toContain('not imported into RAi');
+      expect(result._meta).toEqual({
+        'rai/fileTransfer': { hostname: 'alternate.example.test' },
+      });
+      const exposed = JSON.stringify(result);
+      for (const secret of [
+        downloadUrl,
+        'private-file-id',
+        'secret-name.pdf',
+        'PRIVATE_TOKEN',
+        'PRIVATE_FILE_ID',
+      ])
+        expect(exposed).not.toContain(secret);
+      expect(imports).toBe(0);
+      expect(networkCalls).toBe(0);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  },
+  30000,
+);

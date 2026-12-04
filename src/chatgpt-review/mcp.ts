@@ -7,7 +7,11 @@ import { McpAuthorizationError } from '../mcp/authorization-error.js';
 import type { CitationProjectService } from '../citation-projects/service.js';
 import { CitationProjectError } from '../citation-projects/contracts.js';
 import type { ImportReceipt } from '../citation-projects/contracts.js';
-import { FileFetchError } from '../citation-projects/file-fetch.js';
+import {
+  FileFetchError,
+  fileFetchDiagnostic,
+  createSelectedFileFetcher,
+} from '../citation-projects/file-fetch.js';
 import type { SelectedFileFetcher } from '../citation-projects/file-fetch.js';
 import { paperUploadInput } from '../citation-projects/supporting-papers.js';
 import type { SupportingPaperService } from '../citation-projects/supporting-papers.js';
@@ -124,6 +128,9 @@ function summary(
   };
 }
 function errorResult(error: unknown) {
+  const diagnostic = fileFetchDiagnostic(error);
+  const deniedFile =
+    error instanceof FileFetchError && error.code === 'FILE_HOST_DENIED';
   const code =
     error instanceof ChatReviewError ||
     error instanceof UiCapabilityError ||
@@ -142,11 +149,28 @@ function errorResult(error: unknown) {
     content: [
       {
         type: 'text' as const,
-        text: JSON.stringify({ status: 'error', code }),
+        text: JSON.stringify({
+          status: 'error',
+          code,
+          ...(deniedFile
+            ? {
+                message:
+                  'The selected file was not imported into RAi. Keep the import pending; a chat-only review is not saved RAi work.',
+              }
+            : {}),
+          ...(diagnostic ? { fileTransfer: diagnostic } : {}),
+        }),
       },
     ],
-    ...(error instanceof McpAuthorizationError
-      ? { _meta: { 'mcp/www_authenticate': [error.challenge] } }
+    ...(error instanceof McpAuthorizationError || diagnostic
+      ? {
+          _meta: {
+            ...(error instanceof McpAuthorizationError
+              ? { 'mcp/www_authenticate': [error.challenge] }
+              : {}),
+            ...(diagnostic ? { 'rai/fileTransfer': diagnostic } : {}),
+          },
+        }
       : {}),
   };
 }
@@ -481,8 +505,10 @@ export function registerChatReviewTools(
       nativeImportInput,
       async (actor, input, signal) => {
         const p = nativeImportInput.parse(input);
-        if (!options.fileFetcher) throw new FileFetchError('FILE_HOST_DENIED');
-        const bytes = await options.fileFetcher(p.file.download_url, signal);
+        const fetchFile =
+          options.fileFetcher ??
+          createSelectedFileFetcher({ allowedHosts: [] });
+        const bytes = await fetchFile(p.file.download_url, signal);
         const idempotencyKey =
           'chat-' +
           createHash('sha256')

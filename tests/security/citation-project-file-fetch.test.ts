@@ -1,6 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import {
   createSelectedFileFetcher,
+  FileFetchError,
+  fileFetchDiagnostic,
   isPublicFileAddress,
 } from '../../src/citation-projects/file-fetch.js';
 import type { FileDownloadResponse } from '../../src/citation-projects/file-fetch.js';
@@ -18,6 +20,72 @@ const response = (
     yield* chunks;
   })(),
   close: vi.fn(),
+});
+
+it('reports only a validated denied hostname without retaining the signed URL or starting network work', async () => {
+  const resolve = vi.fn(async () => [publicAddress]),
+    transport = vi.fn(async () => response());
+  const fetchFile = createSelectedFileFetcher({
+    allowedHosts: [allowed],
+    resolve,
+    transport,
+  });
+  const denied =
+    'https://alternate.example.test/private-file-id/secret-name.pdf?token=PRIVATE_TOKEN';
+  const error = await fetchFile(denied, new AbortController().signal).catch(
+    (value: unknown) => value,
+  );
+  expect(error).toBeInstanceOf(FileFetchError);
+  expect(fileFetchDiagnostic(error)).toEqual({
+    hostname: 'alternate.example.test',
+  });
+  const exposed = JSON.stringify({
+    error,
+    diagnostic: fileFetchDiagnostic(error),
+    message: String(error),
+  });
+  for (const secret of [
+    denied,
+    'private-file-id',
+    'secret-name.pdf',
+    'PRIVATE_TOKEN',
+  ])
+    expect(exposed).not.toContain(secret);
+  expect(resolve).not.toHaveBeenCalled();
+  expect(transport).not.toHaveBeenCalled();
+});
+
+it('does not attach host diagnostics to malformed URLs or trust arbitrary diagnostic context', async () => {
+  for (const hostname of [
+    'https://alternate.example.test/private?token=SECRET',
+    'alternate.example.test/private',
+    'alternate.example.test?token=SECRET',
+    '127.0.0.1',
+    'a'.repeat(254) + '.example',
+  ]) {
+    const error = new FileFetchError('FILE_HOST_DENIED', { hostname });
+    expect(fileFetchDiagnostic(error)).toBeUndefined();
+    expect(JSON.stringify(error)).not.toContain(hostname);
+  }
+  expect(
+    fileFetchDiagnostic(
+      new FileFetchError('FILE_URL_INVALID', { hostname: allowed }),
+    ),
+  ).toBeUndefined();
+  const fetchFile = createSelectedFileFetcher({ allowedHosts: [] });
+  for (const url of [
+    'http://alternate.example.test/private?token=SECRET',
+    'https://user:SECRET@alternate.example.test/private',
+    'https://alternate%2eexample.test/private',
+    'https://127.0.0.1/private',
+  ]) {
+    const error = await fetchFile(url, new AbortController().signal).catch(
+      (value: unknown) => value,
+    );
+    expect(error).toMatchObject({ code: 'FILE_URL_INVALID' });
+    expect(fileFetchDiagnostic(error)).toBeUndefined();
+    expect(JSON.stringify(error)).not.toContain('SECRET');
+  }
 });
 
 it('pins an allowlisted HTTPS host to a verified public DNS answer without accepting request headers', async () => {
