@@ -1,10 +1,12 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import Fastify from 'fastify';
 import { expect, it } from 'vitest';
 import { snapshotMetadataSchema } from '../../src/citation-projects/contracts.js';
 import { createOwnedReviewBridge } from '../../src/citation-projects/review-composition.js';
 import { createCitationProjectServer } from '../../src/citation-projects/mcp.js';
+import { registerOwnedReviewTools } from '../../src/citation-projects/review-mcp.js';
 import { createCitationProjectService } from '../../src/citation-projects/service.js';
 import type { CitationProjectRepository } from '../../src/citation-projects/repository.js';
 import type { ReviewCheckpoint } from '../../src/citation-projects/review-journal.js';
@@ -592,6 +594,111 @@ it('requires opt-in and rejects forged source snapshot fields', async () => {
       suppliedSources: true,
     }),
   ).rejects.toThrow('REVIEW_SOURCE_BUNDLE_INVALID');
+});
+
+it('acknowledges an already saved review while a portal poll is checking the same grant', async () => {
+  const access = await sourceReviewAccess(files());
+  let startPoll!: () => void;
+  let finishPoll!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    startPoll = resolve;
+  });
+  const release = new Promise<void>((resolve) => {
+    finishPoll = resolve;
+  });
+  let blockNextRead = false;
+  let saved = 0;
+  const reviews = createOwnedReviewBridge(
+    {
+      async getCurrentReviewSnapshot(
+        owner,
+        project,
+        snapshotId,
+        includeArchive,
+      ) {
+        if (
+          owner !== access.project.ownerId ||
+          project !== access.project.id ||
+          snapshotId !== access.snapshot.id
+        )
+          return;
+        if (blockNextRead) {
+          blockNextRead = false;
+          startPoll();
+          await release;
+        }
+        return { ...access, archive: includeArchive ? access.archive : null };
+      },
+    },
+    {
+      suppliedSources: true,
+      journal: {
+        async save() {
+          saved++;
+        },
+        async list() {
+          return [];
+        },
+        async read() {
+          return undefined;
+        },
+      },
+    },
+  );
+  const signal = AbortSignal.timeout(10000);
+  const { reviewId, revision } = await reviews.open(
+    reviewOwner,
+    {
+      projectId: access.project.id,
+      snapshotId: access.snapshot.id,
+    },
+    signal,
+  );
+  const ref = { reviewId, revision };
+  let authCalls = 0;
+  let poll: ReturnType<typeof reviews.operatorView> | undefined;
+  const server = new McpServer({ name: 'review-save-poll-test', version: '1' });
+  registerOwnedReviewTools(server, {
+    reviews,
+    async authorize() {
+      if (++authCalls === 2) {
+        expect(saved).toBe(1);
+        blockNextRead = true;
+        poll = reviews.operatorView(reviewOwner, ref, signal);
+        await entered;
+      }
+      return reviewOwner;
+    },
+  });
+  const client = new Client({ name: 'review-save-poll-test', version: '1' });
+  const [left, right] = InMemoryTransport.createLinkedPair();
+  await server.connect(right);
+  await client.connect(left);
+  try {
+    const response = await client.callTool({
+      name: 'rai_project_review_save',
+      arguments: ref,
+    });
+    expect(response.structuredContent).toMatchObject({
+      status: 'ok',
+      result: ref,
+    });
+    expect(saved).toBe(1);
+    finishPoll();
+    await poll;
+    await expect(
+      reviews.assertCurrent(reviewOwner, ref, AbortSignal.abort()),
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+    await expect(
+      reviews.assertCurrent(reviewOwner, ref, signal),
+    ).resolves.toBeUndefined();
+  } finally {
+    finishPoll();
+    await poll;
+    await client.close();
+    await server.close();
+    reviews.close();
+  }
 });
 
 it('withholds old supplied text when the owned snapshot changes during final MCP authorization', async () => {
