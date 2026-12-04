@@ -34,6 +34,13 @@ completion. Actual host/tool
 limits or an explicit user stop require an honest partial checkpoint and same-review continuation.
 
 A source query returns inspected passages and receipt IDs, access scope and limitations.
+Prefer an exact DOI or arXiv identifier supplied by the researcher/bibliography over title
+discovery: pass `doi:10.1234/example` or `arXiv:1706.03762v7` alone in `searchTerms`.
+Bare identifiers and exact doi.org/arxiv.org identifier URLs are also parsed; the server calls
+its existing fixed index endpoints, never the supplied URL. A requested arXiv version must
+match the observed index response. These index routes return abstracts only, not original
+paper PDF pages; preserve that limitation. Missing abstracts, unsupported DOI registration
+agencies and unavailable indexes remain unresolved; do not substitute a different paper or version.
 Proposals quote exact text from those receipts and use the schema's support values:
 `supported`, `contradicted`, or `insufficient`. Judge the complete replacement, when supplied.
 No inspected text means no affirmative semantic support. For source projects the server formats

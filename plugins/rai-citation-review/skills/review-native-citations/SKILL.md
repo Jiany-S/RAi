@@ -74,6 +74,14 @@ units and unavailable scope. Resume with `rai_review_work` on the same saved han
 reimport the manuscript or reset prior progress simply to continue. A partial report is recovery,
 not successful completion, and a model instruction cannot guarantee that the host keeps a turn open.
 
+Prefer an exact identifier already supplied by the researcher or bibliography for source lookup.
+Pass it alone in `rai_review_source.searchTerms`, for example `arXiv:1706.03762v7` or a `doi:`
+identifier. The server uses fixed scholarly index ID lookups and checks the returned identity;
+it does not fetch arbitrary URLs. DOI/arXiv index evidence is abstract-only. A pinned arXiv
+version must match the observed response; do not represent an abstract as inspected full text.
+If an index or the DOI's registration agency is unavailable through the existing providers,
+keep the source question unresolved rather than silently replacing the paper.
+
 ## Let the researcher decide
 
 Open `rai_review_panel` with the saved review reference. Show the exact manuscript passage,

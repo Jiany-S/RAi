@@ -1,5 +1,13 @@
 # Application Failure Matrix
 
+Native exact source lookup: DOI/arXiv queries previously entered title discovery and cached
+common words could intercept a different paper query. Exact IDs now bypass title discovery,
+check returned identity/version and retain abstract-only scope. Wrong/unknown versions,
+missing abstracts and unavailable existing providers yield no usable evidence. Regression
+controls cover direct dispatch, identity mismatch, cross-version cache isolation, durable
+record serialization and arbitrary-URL refusal. These are offline engineering checks; the
+original Plus source-retrieval failure and fresh deployed acceptance remain separate.
+
 ## Correction availability
 
 | Failure                                                                           | Required behavior                                                                                                        | Check                                                                                           |
