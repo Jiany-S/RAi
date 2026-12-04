@@ -218,7 +218,8 @@ export class ReviewSessions {
       /** Trusted composition only; model tools cannot invoke decide or choose this actor. */
       decisionActor?: string;
       now?: () => number;
-      /** Trusted-host batch cap; the domain validates it against its hard maximum. */
+      /** Trusted-host preparation and batch caps, validated by the domain. */
+      maxParagraphs?: number;
       maxBatchParagraphs?: number;
       maxBatchBytes?: number;
     } = {},
@@ -278,6 +279,9 @@ export class ReviewSessions {
     const review = createCitationReview(draft, {
       reviewId: id,
       limits: {
+        ...(this.options.maxParagraphs === undefined
+          ? {}
+          : { maxParagraphs: this.options.maxParagraphs }),
         ...(this.options.maxBatchParagraphs === undefined
           ? {}
           : { maxBatchParagraphs: this.options.maxBatchParagraphs }),

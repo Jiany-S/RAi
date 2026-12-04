@@ -1,6 +1,8 @@
 import type { Actor } from '../domain/context.js';
 import type { ReviewSessions } from '../review-ui/service.js';
 
+type CoreReport = ReturnType<ReviewSessions['report']>;
+
 /** Saved guidance is not a rehydratable engine or permission to apply source changes. */
 interface ReviewCheckpointContents {
   reviewId: string;
@@ -9,7 +11,11 @@ interface ReviewCheckpointContents {
   snapshotId: string;
   rawHash: string;
   derivedHash: string;
-  report: ReturnType<ReviewSessions['report']>;
+  /** Checkpoints made before traversal metadata was added still have exact coverage. */
+  report: Omit<CoreReport, 'paragraphTraversal'> &
+    Partial<Pick<CoreReport, 'paragraphTraversal'>>;
+  /** Earlier artifacts did not record a durable write order. */
+  saveSequence?: number;
   savedBy: string;
   savedAt: string;
 }
@@ -30,13 +36,15 @@ export interface ReviewSourceScope {
 }
 export interface ReviewCheckpoint extends ReviewCheckpointContents {
   schemaVersion: 'rai-owned-review-checkpoint@2';
+  saveSequence: number;
   source: ReviewSourceScope;
   warnings: { origin: 'parser' | 'intake' | 'review'; message: string }[];
   limitations: string[];
 }
 /** Earlier checkpoints remain readable with an explicit missing-source-scope caveat. */
 export type StoredReviewCheckpoint =
-  | ReviewCheckpoint
+  | (Omit<ReviewCheckpoint, 'saveSequence'> &
+      Pick<ReviewCheckpointContents, 'saveSequence'>)
   | (ReviewCheckpointContents & {
       schemaVersion: 'rai-owned-review-checkpoint@1';
     });
@@ -47,7 +55,7 @@ export interface ReviewCheckpointSummary {
   savedAt: string;
   current: boolean;
 }
-/** Implementations must atomically recheck owner, live project and exact active snapshot on save. */
+/** Atomically recheck owner, active snapshot and checkpoint order before saving. */
 export interface ReviewJournal {
   save(
     actor: Actor,

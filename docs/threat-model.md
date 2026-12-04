@@ -33,7 +33,12 @@ backend still checks scope, owner, expiry and durable revocation per operation. 
 create researcher decisions or extend an old source revision's authority.
 
 Private checkpoints are bounded, owner-filtered and tied to immutable raw/derived hashes. Writes
-serialize owner/project admission; reads require the active source; deletion removes private
+serialize owner/project admission, recheck active owner status, and enforce monotonic save
+sequence and assessed coverage.
+Per-statement, lock and cumulative query budgets prevent a delayed automatic checkpoint from
+silently holding the authorization locks beyond its intended work budget. Budget failures retain
+the earlier durable checkpoint and leave current progress explicitly unsaved.
+Reads require the active source; deletion removes private
 reports in the project deletion transaction. Active state is ephemeral. Failed writes are visibly
 unsaved and retain recoverable guidance. Host text uses textContent; no private data enters static
 HTML/assets/logs. Public metadata is an explicit adapter; private source-grant revocation and cited
