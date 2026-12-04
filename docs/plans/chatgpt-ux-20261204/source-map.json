@@ -1,0 +1,601 @@
+[
+  {
+    "id": "N1",
+    "path": "src/chatgpt-review/client.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "private empty(",
+        "line": 1104
+      },
+      {
+        "symbol": "private review(",
+        "line": 1251
+      },
+      {
+        "symbol": "private finding(",
+        "line": 1608
+      },
+      {
+        "symbol": "private footer(",
+        "line": 1885
+      },
+      {
+        "symbol": "private recovery(",
+        "line": 1011
+      },
+      {
+        "symbol": "private header(",
+        "line": 954
+      },
+      {
+        "symbol": "private async decide",
+        "line": 576
+      },
+      {
+        "symbol": "private async reopenReview",
+        "line": 692
+      }
+    ],
+    "lines": 1934
+  },
+  {
+    "id": "N2",
+    "path": "src/chatgpt-review/styles.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "@container rai-review",
+        "line": 102
+      },
+      {
+        "symbol": "rai-decision-bar",
+        "line": 89
+      },
+      {
+        "symbol": "rai-passage-grid",
+        "line": 5
+      },
+      {
+        "symbol": ".rai-is-expanded",
+        "line": 37
+      }
+    ],
+    "lines": 110
+  },
+  {
+    "id": "N3",
+    "path": "src/chatgpt-review/presentation.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export function findingLabel",
+        "line": 11
+      },
+      {
+        "symbol": "export function sourceNotes",
+        "line": 83
+      },
+      {
+        "symbol": "export function explanationSummary",
+        "line": 21
+      }
+    ],
+    "lines": 133
+  },
+  {
+    "id": "N4",
+    "path": "src/chatgpt-review/host-bridge.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export function createHostReviewBridge",
+        "line": 112
+      },
+      {
+        "symbol": "reopenReview:",
+        "line": 388
+      },
+      {
+        "symbol": "async callAction(",
+        "line": 415
+      }
+    ],
+    "lines": 660
+  },
+  {
+    "id": "N5",
+    "path": "src/chatgpt-review/entry.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "verifyOnConnect",
+        "line": 151
+      },
+      {
+        "symbol": "connect()",
+        "line": 82
+      },
+      {
+        "symbol": "openLink:",
+        "line": 114
+      }
+    ],
+    "lines": 153
+  },
+  {
+    "id": "N6",
+    "path": "src/chatgpt-review/service.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "function panelValue",
+        "line": 104
+      },
+      {
+        "symbol": "async open(",
+        "line": 275
+      },
+      {
+        "symbol": "async panel(",
+        "line": 334
+      },
+      {
+        "symbol": "async export(",
+        "line": 814
+      }
+    ],
+    "lines": 930
+  },
+  {
+    "id": "N7",
+    "path": "src/chatgpt-review/contracts.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "reviewPanelSchema",
+        "line": 87
+      },
+      {
+        "symbol": "reviewFindingSchema",
+        "line": 36
+      }
+    ],
+    "lines": 153
+  },
+  {
+    "id": "N8",
+    "path": "src/chatgpt-review/ui-resource.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "reviewUiResourceUri",
+        "line": 8
+      },
+      {
+        "symbol": "legacyReviewUiResourceUri",
+        "line": 12
+      }
+    ],
+    "lines": 90
+  },
+  {
+    "id": "N9",
+    "path": "src/chatgpt-review/mcp.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "registerChat",
+        "line": 201
+      },
+      {
+        "symbol": "rai_review_panel",
+        "line": 331
+      },
+      {
+        "symbol": "rai_review_panel_read",
+        "line": 450
+      },
+      {
+        "symbol": "rai_review_decide",
+        "line": 274
+      }
+    ],
+    "lines": 779
+  },
+  {
+    "id": "N10",
+    "path": "src/chatgpt-review/workflow-contracts.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "chatRefInput",
+        "line": 12
+      },
+      {
+        "symbol": "chatOpenInput",
+        "line": 13
+      }
+    ],
+    "lines": 129
+  },
+  {
+    "id": "N11",
+    "path": "src/chatgpt-review/state.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export interface ChatReviewStore",
+        "line": 173
+      },
+      {
+        "symbol": "export function createMemoryChatReviewStore",
+        "line": 189
+      }
+    ],
+    "lines": 212
+  },
+  {
+    "id": "N12",
+    "path": "src/chatgpt-review/store.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export function createPostgresChatReviewStore",
+        "line": 7
+      },
+      {
+        "symbol": "async load(",
+        "line": 118
+      }
+    ],
+    "lines": 133
+  },
+  {
+    "id": "N13",
+    "path": "src/chatgpt-review/downloads.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export function registerReviewDownloadRoute",
+        "line": 117
+      },
+      {
+        "symbol": "export function create",
+        "line": 32
+      }
+    ],
+    "lines": 158
+  },
+  {
+    "id": "P1",
+    "path": "src/citation-projects/view.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "projectPageHtml",
+        "line": 2
+      },
+      {
+        "symbol": "function renderProjects",
+        "line": 35
+      },
+      {
+        "symbol": "async function loadDetail",
+        "line": 53
+      },
+      {
+        "symbol": "async function start",
+        "line": 155
+      }
+    ],
+    "lines": 157
+  },
+  {
+    "id": "P2",
+    "path": "src/citation-projects/review-view.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "reviewPageHtml",
+        "line": 6
+      },
+      {
+        "symbol": "function renderSaved",
+        "line": 93
+      },
+      {
+        "symbol": "async function refresh",
+        "line": 288
+      },
+      {
+        "symbol": "function renderFinding",
+        "line": 138
+      }
+    ],
+    "lines": 325
+  },
+  {
+    "id": "P3",
+    "path": "src/citation-projects/supporting-papers-view.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "paperSectionHtml",
+        "line": 1
+      },
+      {
+        "symbol": "function render",
+        "line": 13
+      }
+    ],
+    "lines": 34
+  },
+  {
+    "id": "P4",
+    "path": "src/citation-projects/http.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export function registerCitationProjectRoutes",
+        "line": 89
+      }
+    ],
+    "lines": 388
+  },
+  {
+    "id": "P5",
+    "path": "src/citation-projects/app.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export function create",
+        "line": 34
+      },
+      {
+        "symbol": "registerIdentityRoutes",
+        "line": 11
+      },
+      {
+        "symbol": "registerCitationProjectRoutes",
+        "line": 21
+      }
+    ],
+    "lines": 215
+  },
+  {
+    "id": "P6",
+    "path": "src/citation-projects/review-http.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export function register",
+        "line": 30
+      },
+      {
+        "symbol": "/saved/",
+        "line": 109
+      },
+      {
+        "symbol": "scope.get(base",
+        "line": 90
+      }
+    ],
+    "lines": 233
+  },
+  {
+    "id": "P7",
+    "path": "src/citation-projects/contracts.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "citationProjectSchema",
+        "line": 109
+      },
+      {
+        "symbol": "projectPageSchema",
+        "line": 319
+      }
+    ],
+    "lines": 337
+  },
+  {
+    "id": "P8",
+    "path": "src/citation-projects/owned-review.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "save(",
+        "line": 620
+      },
+      {
+        "symbol": "checkpoint",
+        "line": 104
+      }
+    ],
+    "lines": 1391
+  },
+  {
+    "id": "P9",
+    "path": "src/citation-projects/citation-template.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "endinput",
+        "line": 42
+      },
+      {
+        "symbol": "manuscriptCitationTemplate",
+        "line": 102
+      }
+    ],
+    "lines": 131
+  },
+  {
+    "id": "P10",
+    "path": "src/citation-projects/supporting-papers.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "export function create",
+        "line": 346
+      },
+      {
+        "symbol": "paperUploadInput",
+        "line": 109
+      }
+    ],
+    "lines": 554
+  },
+  {
+    "id": "D1",
+    "path": "src/db/schema/chatgpt-review.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "citationChatReviews",
+        "line": 19
+      }
+    ],
+    "lines": 48
+  },
+  {
+    "id": "T1",
+    "path": "tests/unit/chatgpt-review-client.test.ts",
+    "exists": true,
+    "anchors": [
+      {
+        "symbol": "honest empty intake",
+        "line": 271
+      },
+      {
+        "symbol": "waits for authoritative persistence",
+        "line": 328
+      },
+      {
+        "symbol": "restores keyboard focus",
+        "line": 328
+      }
+    ],
+    "lines": 1204
+  },
+  {
+    "id": "T2",
+    "path": "tests/unit/chatgpt-review-presentation.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 93
+  },
+  {
+    "id": "T3",
+    "path": "tests/unit/chatgpt-host-bridge.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 875
+  },
+  {
+    "id": "T4",
+    "path": "tests/e2e/chatgpt-review-ui.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 188
+  },
+  {
+    "id": "T5",
+    "path": "tests/integration/chatgpt-review-store.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 154
+  },
+  {
+    "id": "T6",
+    "path": "tests/e2e/chatgpt-review-authority.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 527
+  },
+  {
+    "id": "T7",
+    "path": "tests/security/chatgpt-ui-capabilities.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 74
+  },
+  {
+    "id": "T8",
+    "path": "tests/security/chatgpt-downloads.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 131
+  },
+  {
+    "id": "T9",
+    "path": "tests/security/chatgpt-resource-transport.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 328
+  },
+  {
+    "id": "T10",
+    "path": "tests/unit/citation-project-view.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 537
+  },
+  {
+    "id": "T11",
+    "path": "tests/e2e/citation-project-interface.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 820
+  },
+  {
+    "id": "T12",
+    "path": "tests/integration/supporting-papers-http.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 231
+  },
+  {
+    "id": "T13",
+    "path": "tests/integration/owned-review-journey.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 1273
+  },
+  {
+    "id": "T14",
+    "path": "tests/unit/chatgpt-source-layout-boundaries.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 355
+  },
+  {
+    "id": "T15",
+    "path": "tests/unit/owned-citation-template.test.ts",
+    "exists": true,
+    "anchors": [],
+    "lines": 638
+  },
+  {
+    "id": "S1",
+    "path": "scripts/preview-chatgpt-review.mjs",
+    "exists": true,
+    "anchors": [],
+    "lines": 238
+  },
+  {
+    "id": "S2",
+    "path": "scripts/validate.mjs",
+    "exists": true,
+    "anchors": [],
+    "lines": 27
+  },
+  {
+    "id": "S3",
+    "path": "scripts/build-chatgpt-ui.mjs",
+    "exists": true,
+    "anchors": [],
+    "lines": 22
+  }
+]

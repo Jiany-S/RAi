@@ -1,0 +1,1265 @@
+{
+  "title": "RAi UX implementation plan",
+  "date": "2026-12-04",
+  "timezone": "Asia/Beirut",
+  "status": "Published execution plan for two independent implementation issues; implementation and acceptance remain pending.",
+  "source": {
+    "candidate": "9dbeb54b58e1f93dcc0076fd077114f8cd942b23",
+    "remoteMain": "532bb4ff0a3bb5100d624a77a8e3081bfc8f907f",
+    "priorReviewedLive": "4e22c2f9b823b1fda9b379d2e1740846bde0fe80",
+    "priorArtifactCheckpoint": "365177d50e10bb932cd4005b68fc80ee68661f1b",
+    "candidateCI": {
+      "id": 47333201282,
+      "conclusion": "success",
+      "url": "https://github.com/Jiany-S/RAi/actions/runs/47333201282"
+    },
+    "pullRequests": [
+      {
+        "number": 187,
+        "title": "Import ordinary manuscripts and supporting PDFs with saved review decisions",
+        "url": "https://github.com/Jiany-S/RAi/pull/187",
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "head": "abedb90b987174689b953ac46717a17859350ab4",
+        "base": "main",
+        "baseSha": "532bb4ff0a3bb5100d624a77a8e3081bfc8f907f"
+      },
+      {
+        "number": 191,
+        "title": "Support ordinary Overleaf ZIPs and manuscript-compatible citation exports",
+        "url": "https://github.com/Jiany-S/RAi/pull/191",
+        "state": "closed",
+        "draft": false,
+        "merged": true,
+        "head": "875b2a1d7ba59d91f0439900557e370436150de6",
+        "base": "codex/researcher-pdf-self-service",
+        "baseSha": "b828eea20d32cc6f4fe13196227b2f9bc48150be"
+      },
+      {
+        "number": 194,
+        "title": "Review manuscript citations inside ChatGPT",
+        "url": "https://github.com/Jiany-S/RAi/pull/194",
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "head": "9dbeb54b58e1f93dcc0076fd077114f8cd942b23",
+        "base": "codex/researcher-pdf-self-service",
+        "baseSha": "abedb90b987174689b953ac46717a17859350ab4"
+      },
+      {
+        "number": 197,
+        "title": "Validate staging save acknowledgment and ended-preamble exports",
+        "url": "https://github.com/Jiany-S/RAi/pull/197",
+        "state": "closed",
+        "draft": true,
+        "merged": false,
+        "head": "4e22c2f9b823b1fda9b379d2e1740846bde0fe80",
+        "base": "codex/staging-native-365177d",
+        "baseSha": "365177d50e10bb932cd4005b68fc80ee68661f1b"
+      }
+    ],
+    "liveQualification": "The runtime/code base is pinned to 9dbeb54b58e1f93dcc0076fd077114f8cd942b23. CI success is recorded for that commit; native acceptance and deployment remain separate gates. Older artifacts retain their original source pins."
+  },
+  "objective": "Finish the ordinary researcher journey from manuscript intake through evidence inspection, explicit decisions, saved-state recovery and a usable output, closing every F1-F8 finding while preserving existing trust boundaries.",
+  "productDecisions": [
+    "ChatGPT is the primary review experience; the portal supports project/source management and a truthful fallback handoff.",
+    "The original PDF stays unchanged; PDF-mode recommendations are exported as the existing rai-review.html. LaTeX supports rai-corrected-project.zip and rai-accepted-sources.zip with accepted edits only.",
+    "Existing responsive layout, readable labels, source links and recovery mechanisms are integration/verification work first, not greenfield implementations.",
+    "Native saved reviews use citation_chat_reviews. The portal's existing saved-report API uses the legacy owned-review journal. Resume uses native panel/read; the plan does not silently synchronize or merge decision stores.",
+    "Use existing review metadata and index for a bounded read-only listing first. No new migration, OCR, full PDF editor, provider expansion, backend model inference or automatic approval is assumed.",
+    "Jad owns presentation and interface files; Amir owns native service/store/transport behavior. Jiany composes the PRs and verifies the final native release. File ownership and the frozen wire contract are defined in parallel-contract.md."
+  ],
+  "phases": [
+    {
+      "id": 0,
+      "name": "Freeze the release base",
+      "packages": ["R0"],
+      "exit": "One compatible executable SHA and an honest release manifest."
+    },
+    {
+      "id": 1,
+      "name": "Finish the first-time and successful-output path",
+      "packages": ["F2", "F3", "F4", "F1", "F8"],
+      "exit": "Truthful output/connection flow, readable native layout, save/reopen and actual artifacts verified."
+    },
+    {
+      "id": 2,
+      "name": "Reduce effort and finish returning use",
+      "packages": ["F7", "F5", "F6"],
+      "exit": "Saved native work can be found/resumed, preparation is secondary and findings are compact."
+    },
+    {
+      "id": 3,
+      "name": "Verify the integrated experience",
+      "packages": ["X1"],
+      "exit": "Meaningful regression, accessibility and exact-release native gates pass."
+    },
+    {
+      "id": 4,
+      "name": "Measure usefulness and regrade",
+      "packages": ["X2"],
+      "exit": "Physical-human task outcomes and complete-effort baseline comparison support the final claims."
+    }
+  ],
+  "estimates": {
+    "unit": "focused person-hours",
+    "coreMinimumHours": 7.5,
+    "coreMaximumHours": 15.5,
+    "coreWorkingDays": "Approximately 1-2 focused working days for core changes and targeted verification. Existing native fixes are reused. This is a planning range, not a calendar guarantee.",
+    "studyMinimumHours": 6,
+    "studyMaximumHours": 12,
+    "studyScheduling": "The optional five-person researcher/comparison study is a separate workstream; participant and peer-review availability can add elapsed waiting. It is needed for stronger satisfaction/value claims, not for writing the core fixes.",
+    "definition": "Ranges reflect the inspected code: responsive layout, labels, saved decisions, source links and recovery are already built. The main new backend work is bounded saved-review listing/resume. Core totals include R0, F1-F8 and X1; X2 is excluded. With two independent contributors, this is a same-day target where access/integration cooperate; it is not a guaranteed elapsed-time promise.",
+    "firstTranche": "About 3-6 focused hours for the first tranche: reconcile the usable base, align output/status copy, ship or verify the existing responsive layout, and exercise initial save/reopen/download recovery. Remaining resume/navigation and reading-effort work follows.",
+    "deadline": "Target today, 4 December 2026, end of day Asia/Beirut. Both owners can work concurrently without awaiting the other issue. Submit useful checkpoints early; final native release claims still require integrated evidence.",
+    "uncertainty": "An unresolved integration defect, incompatible saved state or unavailable native connection can add rework/waiting. Do not inflate every small copy/layout task into a full working day."
+  },
+  "invariants": [
+    "Model proposals never create human approval; private app capabilities and download tickets stay out of model-visible payloads.",
+    "Owner, snapshot, source-generation and expected-version checks remain authoritative on reads, decisions and downloads.",
+    "Original source bytes/assets and valid references are preserved except for explicit accepted edits; stale work cannot be resurrected by identical source restoration.",
+    "Exact manuscript and evidence quotes stay exact; absence of retrieved text is not contradiction, and quote matching does not prove semantic support.",
+    "Polling, retry, resume or navigation never silently starts a new review or replays an acceptance.",
+    "Existing extraction/size budgets and approved source/network scopes remain unchanged; new model/API spending is not part of this plan."
+  ],
+  "workPackages": [
+    {
+      "id": "R0",
+      "title": "Freeze and reconcile the release baseline",
+      "issueIds": ["F1", "F2", "F3", "F4", "F7"],
+      "phase": 0,
+      "priority": "Release prerequisite",
+      "status": "Candidate built and CI passed; integration and native acceptance pending",
+      "owner": "Jiany / final integrator; the common base is supplied, so work can start now",
+      "dependsOn": [],
+      "files": ["N8", "P5", "S2"],
+      "documents": [
+        "docs/chatgpt-ui-team-handoff.md",
+        "docs/delivery-plan.md",
+        "docs/failure-matrix.md",
+        "docs/api-contracts.md"
+      ],
+      "decision": "Use the supplied native base and preserve the #187 -> #194 ancestry; #191 is already incorporated in the parent. Both owners start from the published plan commit without waiting for main. The historical desktop and loopback workspaces are not the native release base.",
+      "steps": [
+        {
+          "id": "R0.1",
+          "change": "Use the supplied native source pin 9dbeb54b58e1f93dcc0076fd077114f8cd942b23 and the published plan commit as the common base. Current main is 532bb4f; #191 is already incorporated into #187, and #194 includes that parent foundation. Record the release SHA, actual native/deployment status and source/resource hashes before final rollout."
+        },
+        {
+          "id": "R0.2",
+          "change": "The integration path is #187 -> #194; #191 is already merged into the parent branch. Preserve that ancestry and current review gates. Both implementation PRs target codex/chatgpt-native-prototype and may be developed/tested independently; no parent-main merge is a coding prerequisite."
+        },
+        {
+          "id": "R0.3",
+          "change": "Reuse the newer grouped/conditional endinput recovery and trusted direct-download preference already in the common base. Do not rebuild or revert those fixes. Resolve any genuinely remaining independent review finding and recheck the final composed executable SHA."
+        },
+        {
+          "id": "R0.4",
+          "change": "Jiany owns the single final resource/cache-version bump and compatibility check. Amir and Jad keep ui-resource.ts, the existing panel contract and shared policy/docs frozen while implementing their disjoint files; provide separate evidence receipts for final consolidation."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "R0-A1",
+          "scenario": "Release handoff inspection",
+          "pass": "One named candidate has an explicit base, parent PR order, ownership, actual deployment receipt, migration inventory and unresolved-gate list.",
+          "method": "Document and Git inspection",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "R0-A2",
+          "scenario": "Selected implementation base",
+          "pass": "The chosen base has a verified CI/engineering status and any blocker is named. Full verification of the final composed release is required later at G1, not misrepresented as completed by baseline selection.",
+          "method": "CI plus local aggregate verification",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "R0-A3",
+          "scenario": "Resource and saved-state compatibility plan",
+          "pass": "The old/new resource and reader compatibility matrix is documented against real baseline fixtures. Actual old-card/new-card native execution is repeated after composition at G2.",
+          "method": "Native cache/reopen exercise plus resource security suite",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": ["T9", "T14", "T15", "S2"],
+      "rollback": "Keep the current verified 4e22c2f deployment receipt as the fallback reference. A rollback must remain compatible with any saved artifacts written by the new release; do not restore an incompatible reader or remove saved reviews.",
+      "evidence": "Exact-SHA release manifest, required CI URL, local aggregate log hash, migration list, static-resource hashes and compatibility result.",
+      "estimateHours": [0.5, 1.5],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "F1",
+      "title": "Make one ordinary start and a recoverable connection path",
+      "issueIds": ["F1"],
+      "phase": 1,
+      "priority": "First release tranche",
+      "status": "Native intake exists; entry guidance and fresh-account journey need completion",
+      "owner": "Jad: entry/recovery UI; Amir: connection behavior",
+      "dependsOn": ["R0", "F2", "F4"],
+      "files": ["N1", "N4", "N5", "P1", "P2"],
+      "documents": [
+        "docs/citation-review-hosted-journey.md",
+        "docs/chatgpt-native-manuscript-files.md"
+      ],
+      "decision": "The main experience starts inside ChatGPT with ordinary manuscript files. The portal remains a project/source-management fallback. A portal session must never be displayed as proof of a working ChatGPT connection.",
+      "steps": [
+        {
+          "id": "F1.1",
+          "change": "In ReviewPanelClient.empty(), lead with Upload manuscript and the truthful output explanation from F2. Keep saved-file and GitHub choices secondary. After import, surface only the next required action: waiting for extraction, missing original files, ready to review, or review in progress."
+        },
+        {
+          "id": "F1.2",
+          "change": "In portal view.ts/review-view.ts, explain Open ChatGPT plus a generated natural-language request as the fallback handoff. Use only an actually supported host sendMessage path or ordinary ChatGPT URL; do not invent an app-opening deep link or require the researcher to type project IDs, source offsets or handles."
+        },
+        {
+          "id": "F1.3",
+          "change": "Handle connector UNAUTHORIZED/FORBIDDEN separately from portal session expiry. Keep selected inputs and the current review reference where supported. Tell users to reconnect the RAi app in ChatGPT, then refresh/reopen the same review; do not create a replacement review or silently retry a consequential action."
+        },
+        {
+          "id": "F1.4",
+          "change": "Detect absent host helpers and present the documented attachment/file-picker alternative. For account mismatch or unavailable access, stop with a clear next step using the stable RAi profile identity; do not merge identities by email, broaden permissions or copy developer credentials."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "F1-A1",
+          "scenario": "Fresh researcher with an ordinary source ZIP",
+          "pass": "Can reach the review panel without CLI commands, developer bundles or manually supplied internal IDs; any assistance is recorded.",
+          "method": "Native fresh-account walkthrough",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F1-A2",
+          "scenario": "Portal signed in but connector expired",
+          "pass": "The UI distinguishes the sessions, gives the correct reconnect action, and resumes the same saved review after reconnect without replaying Accept.",
+          "method": "Native reconnect exercise",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F1-A3",
+          "scenario": "Host has no native file picker helper",
+          "pass": "An ordinary attachment/reselection route is shown; no nonexistent picker, import or successful save is claimed.",
+          "method": "Existing bridge/client behavior tests and host walkthrough",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F1-A4",
+          "scenario": "Two different account identities",
+          "pass": "No foreign review/source is displayed and no account is silently relinked.",
+          "method": "Authorization negative test",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": ["T1", "T3", "T4", "T6"],
+      "rollback": "Restore the previous entry copy/control arrangement while retaining the truthful connection distinction and existing ownership/authentication guards. Do not delete imported projects.",
+      "evidence": "Fresh-account steps, assistance count, time to first useful finding, sanitized auth-state transitions and screenshots.",
+      "estimateHours": [0.5, 1],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "F2",
+      "title": "State exactly what each input produces and where work is saved",
+      "issueIds": ["F2"],
+      "phase": 1,
+      "priority": "First release tranche",
+      "status": "Outputs are implemented; entry and portal descriptions disagree",
+      "owner": "Jad",
+      "dependsOn": ["R0"],
+      "files": ["N1", "N6", "P1", "P2", "N9"],
+      "proposedFiles": ["src/citation-projects/review-output-copy.ts"],
+      "documents": [
+        "docs/chatgpt-ui-team-handoff.md",
+        "docs/citation-review-hosted-journey.md",
+        "docs/chatgpt-native-manuscript-files.md"
+      ],
+      "decision": "Keep output capability descriptions in one small pure presentation helper. PDF-mode output is the existing page-anchored HTML recommendations report, not an edited PDF. Full project and changed-file ZIPs remain distinct.",
+      "steps": [
+        {
+          "id": "F2.1",
+          "change": "Define shared, escaped display copy for manuscript PDF; source ZIP; selected TeX/Bib/assets; and supporting-paper PDF. Input type, original preservation, expected deliverable, save location and extraction limits must be stated before selection and again after preparation."
+        },
+        {
+          "id": "F2.2",
+          "change": "Use the helper in native intake and portal copy. Clearly state that the current portal review screen is the legacy source-review path; native PDF findings are saved separately until F7 exposes native saved-review summaries. Avoid a blanket claim that every PDF review is chat-only or automatically synchronized to the portal."
+        },
+        {
+          "id": "F2.3",
+          "change": "Keep the native labels Download page-anchored review report, Download project with accepted edits, and Download changed TeX/Bib files tied to the actual service export kind. Identify the report as HTML and the ZIP scope explicitly; retain all review decisions in the report and apply only accepted eligible edits to source exports."
+        },
+        {
+          "id": "F2.4",
+          "change": "Distinguish preparation-ready, extraction-ready and review-complete. Scanned or partial PDFs must show available text and limitations; do not imply OCR, complete literature review or original-PDF layout editing."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "F2-A1",
+          "scenario": "Researcher sees the intake before choosing a PDF",
+          "pass": "Before upload the screen correctly names HTML recommendations, original-PDF preservation and native save/resume location. Actual researcher prediction/comprehension is a separate X2 follow-up.",
+          "method": "Rendered copy/format inspection now; participant comprehension under X2",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F2-A2",
+          "scenario": "One accepted, one rejected and one unresolved source proposal",
+          "pass": "Full ZIP preserves original assets and changes only accepted edits; changed-files ZIP contains only changed source copies; report labels all three decisions correctly.",
+          "method": "Artifact byte/diff and compiler/report checks",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F2-A3",
+          "scenario": "Portal and native surfaces for the same PDF project",
+          "pass": "Descriptions accurately identify which saved store each screen can read, with no promise of a synchronized decision editor.",
+          "method": "Cross-surface manual review",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": ["T1", "T4", "T10", "T11"],
+      "rollback": "Restore prior visual placement if needed, while retaining correct format and persistence wording. Avoid changing export bytes merely to change labels.",
+      "evidence": "Input/output capability table, reviewed screenshots and hashes of representative actual outputs.",
+      "estimateHours": [0.25, 0.5],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "F3",
+      "title": "Ship and verify the responsive embedded-card fix",
+      "issueIds": ["F3"],
+      "phase": 1,
+      "priority": "First release tranche",
+      "status": "Responsive fix is present in the 9dbeb54 base and was checked locally earlier; final composed native verification remains",
+      "owner": "Jad",
+      "dependsOn": ["R0"],
+      "files": ["N2", "N5", "N8", "S1", "S3"],
+      "documents": ["docs/chatgpt-native-review-design.md"],
+      "decision": "Reuse the existing named-container layout. A narrow card must stack even inside a wide browser. Keep the current safe-area strategy until actual host tests justify changing it.",
+      "steps": [
+        {
+          "id": "F3.1",
+          "change": "Preserve the existing container: rai-review / inline-size and 720px/420px container rules, including viewport fallbacks. Confirm passage, before/after, header and navigation controls respond to component width rather than only the browser viewport."
+        },
+        {
+          "id": "F3.2",
+          "change": "Measure the actual component at 320, 360, 390, 768 and 1120 CSS-pixel widths, including a 390px card in a wide desktop host. Inspect long titles, URLs, quoted text, bibliography commands and both themes. No replacement of exact source text is permitted to make it fit."
+        },
+        {
+          "id": "F3.3",
+          "change": "Render a fresh card using the new resource version and repeat inline, expanded and composer-overlay cases in ChatGPT. Test old cached cards through refresh/reopen; static alias availability alone does not prove that the host loaded the new bundle."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "F3-A1",
+          "scenario": "390px card within a desktop viewport wider than 1000px",
+          "pass": "Manuscript/evidence and before/after comparisons stack into a readable single column. The deployed two ~138px column defect is absent.",
+          "method": "Actual browser DOM measurements and screenshot",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F3-A2",
+          "scenario": "320px reflow and 200%/400% zoom cases",
+          "pass": "No horizontal scrolling or clipped prose/actions, except content with a legitimate two-dimensional requirement; all functions remain reachable.",
+          "method": "Browser and accessibility walkthrough",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F3-A3",
+          "scenario": "Native expanded view with composer and keyboard focus",
+          "pass": "Focused controls and exact text remain visible, no interactive action is covered, and theme/safe-area changes do not reset a decision.",
+          "method": "Native host walkthrough",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": ["T1", "T9", "S1"],
+      "rollback": "Retain the corrected container layout if another release component must be rolled back; if an older bundle is restored, mark the narrow-card limitation and use expanded view as a temporary recovery, without claiming the fix remains shipped.",
+      "evidence": "Per-width panel dimensions, screenshots, host/display mode, served resource version/hash and observed cache behavior.",
+      "estimateHours": [0.25, 0.5],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "F4",
+      "title": "Make saving, resuming and receiving the deliverable dependable",
+      "issueIds": ["F4"],
+      "phase": 1,
+      "priority": "First release tranche; hard release gate",
+      "status": "Save/export hotfix and recovery mechanisms exist; exact-release native acceptance pending",
+      "owner": "Amir: save/resume/delivery behavior; Jad: presentation",
+      "dependsOn": ["R0"],
+      "files": ["N1", "N4", "N6", "N12", "N13", "P8", "P9"],
+      "documents": [
+        "docs/failure-matrix.md",
+        "docs/evidence/chatgpt-native-engineering-365177d.json"
+      ],
+      "decision": "Show Saved only after authoritative confirmation. Reopen the same saved native review. Keep explicit direct-download recovery after an incomplete host response, with original inputs and human decisions intact.",
+      "steps": [
+        {
+          "id": "F4.1",
+          "change": "Preserve the reviewed save acknowledgment and version fences in owned-review.ts and the native service/store. Exercise delayed acknowledgment, duplicate clicks, out-of-order responses, storage failure and reconnect. A timeout remains uncertain until the saved version is re-read; retain the idempotency key for the exact original action only."
+        },
+        {
+          "id": "F4.2",
+          "change": "Reuse host-bridge reopenReview and the existing panel/read path to obtain current state and fresh private UI capability. Do not call service.open to recover an existing review. After draft or supporting-paper changes, keep old decisions/history and block old suggestions and exports."
+        },
+        {
+          "id": "F4.3",
+          "change": "Preserve the current trusted ChatGPT direct-download helper as the initial choice where available; generic MCP hosts remain native-first. Keep one attempt, respect refusal/cancellation, and offer only explicit retry/recovery. Verify expired/one-use tickets and current-source checks; never interpret generic isError as a specific cancellation reason."
+        },
+        {
+          "id": "F4.4",
+          "change": "Retest actual original export failures and fresh cases using the existing manuscript-aware citation formatter. Include included preambles and LF/CRLF/CR endinput boundaries; retain any additional independently reproduced source-layout/template failure until fixed. Compile the downloaded ZIP as received, with no repair or package installation. First confirm the original fixture compiles in the declared toolchain, then compile the downloaded export under that same environment; distinguish an existing environment/package problem from an export regression."
+        },
+        {
+          "id": "F4.5",
+          "change": "Verify native PDF HTML recommendations and plain TeX/Bib intake, including ChatGPT numeric duplicate names and missing dependencies. Keep recovery bindings explainable and byte-preserving, with ambiguous paths remaining needs-input. Retain first failures separately from retries."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "F4-A1",
+          "scenario": "One Accept, one Reject and one Unresolved; close/reopen and server restart",
+          "pass": "The same saved review has the exact three decisions and current version; an unconfirmed save is never reported as successful.",
+          "method": "Real PostgreSQL integration plus native actual-account exercise",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F4-A2",
+          "scenario": "Expired capability, reconnect and an old conversation card",
+          "pass": "Refresh/reopen obtains current state and fresh authority; neither a duplicate acceptance nor a new review is created.",
+          "method": "Bridge/authority tests and native walkthrough",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F4-A3",
+          "scenario": "Supporting PDF replaced/removed/restored byte-identically",
+          "pass": "Old decisions and both active/saved downloads remain stale; history is retained and no old accepted patch is resurrected.",
+          "method": "Store/authorization integration tests",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F4-A4",
+          "scenario": "Native delivery fails; user explicitly selects Direct download",
+          "pass": "Actual file bytes arrive and match the receipt; cancellation is respected and fallback use is recorded.",
+          "method": "Native download plus on-disk artifact verification",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F4-A5",
+          "scenario": "Accepted TeX ZIP and PDF-mode report",
+          "pass": "Four first compiler commands pass unchanged for declared TeX fixtures; PDF HTML report has page anchors and decisions while original PDF hash is unchanged.",
+          "method": "Actual artifact compile and HTML report check",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": ["T1", "T3", "T4", "T5", "T6", "T8", "T13", "T14", "T15"],
+      "rollback": "Revert only to a reader compatible with saved artifacts. Retain the 4e22c2f save/template corrections if reverting unrelated UI. Never roll back source-generation fences, restore old decisions as current, or delete saved reviews to make a run pass.",
+      "evidence": "Actual downloaded files and hashes, first compiler logs, decision/version before and after reopen, restart result, source invalidation cases and delivery fallback history.",
+      "estimateHours": [1, 2],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "F5",
+      "title": "Move evidence preparation behind the current review task",
+      "issueIds": ["F5"],
+      "phase": 2,
+      "priority": "Second tranche",
+      "status": "Supporting-paper intake exists; portal hierarchy still leads with preparation",
+      "owner": "Jad: source-management interface; preserve the existing backend",
+      "dependsOn": ["F2"],
+      "files": ["N1", "P2", "P3", "P10"],
+      "documents": [
+        "docs/citation-review-hosted-journey.md",
+        "docs/failure-matrix.md"
+      ],
+      "decision": "Show the finding or next required step first. Keep meaningful source limitations visible, while putting optional metadata and technical extraction details into labelled disclosures.",
+      "steps": [
+        {
+          "id": "F5.1",
+          "change": "Reorder review-view.ts so a manuscript title, current status/next action and findings precede the supporting-paper management section. If evidence is actually required to proceed, show one explicit Add a supporting paper action instead of the entire form."
+        },
+        {
+          "id": "F5.2",
+          "change": "Use supporting-papers-view.ts to offer a searchable PDF and an existing bibliography identity first. If exactly one existing bibliography entry is suggested, still require explicit selection; do not independently attest its identity. Show author/year/DOI or versioned arXiv fields only for Enter paper details, preserving required validation."
+        },
+        {
+          "id": "F5.3",
+          "change": "Before upload, disclose current size/page/text/OCR bounds and show actual extracted physical-page coverage afterward. Keep partial/unavailable, supplied identity and abstract-only warnings near the relevant evidence. Raw checksums and parser inventory can remain in technical details."
+        },
+        {
+          "id": "F5.4",
+          "change": "Keep Add, Replace and Remove behind the existing snapshot/version/sourceGeneration fence. A presentation change cannot reuse an invalidated source or silently bind a PDF to a guessed bibliography entry. Preserve form values and provide actionable recovery after a failed request."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "F5-A1",
+          "scenario": "Project already has usable evidence and findings",
+          "pass": "The user reaches current status and the first finding before the source-management form; can open source management in one labelled action.",
+          "method": "Actual portal screen/keyboard walkthrough",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F5-A2",
+          "scenario": "Existing bibliography match versus a new paper",
+          "pass": "Existing match avoids redundant typing; new metadata remains explicit and validated; identity is labelled supplied rather than verified.",
+          "method": "Supporting-paper API test plus UI walkthrough",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F5-A3",
+          "scenario": "Scanned, encrypted or over-limit PDF and Replace/Remove",
+          "pass": "The user sees the exact available text/limits and a workable recovery; old decisions/exports become stale whenever source generation changes.",
+          "method": "Supporting-paper and ownership integration tests",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": ["T10", "T11", "T12", "T13"],
+      "rollback": "Restore the form placement if necessary without reverting source lifecycle or identity validation. The current parser bounds remain unchanged.",
+      "evidence": "Before/after task order, field-entry and assistance counts, extraction-limit screenshots and invalidation receipts.",
+      "estimateHours": [0.75, 1.5],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "F6",
+      "title": "Reduce the effort of inspecting a finding",
+      "issueIds": ["F6"],
+      "phase": 2,
+      "priority": "Second tranche",
+      "status": "New reading hierarchy exists; approximately 2000px narrow-card path remains",
+      "owner": "Jad",
+      "dependsOn": ["F3", "F8"],
+      "files": ["N1", "N2", "N3", "S1"],
+      "documents": ["docs/chatgpt-native-review-design.md"],
+      "decision": "Keep a concise explanation, exact manuscript claim, selected evidence quote and proposed edit in the primary reading path. Full inspected passages and technical provenance stay accessible. Keep one authoritative decision handler.",
+      "steps": [
+        {
+          "id": "F6.1",
+          "change": "Refine finding() so the human issue title, decision state and a concise ChatGPT explanation lead into the exact claim, unique selected evidence quote and proposed edit. Preserve the full explanation/source text in accessible disclosures; never paraphrase a quote or hide a limitation that changes whether the evidence supports the claim."
+        },
+        {
+          "id": "F6.2",
+          "change": "Add a clearly labelled Jump to proposed edit link beside the finding heading. Prefer a compact decision row in normal document flow. Only use a sticky row if actual inline/expanded host tests establish composer clearance; do not introduce duplicate independent Accept handlers."
+        },
+        {
+          "id": "F6.3",
+          "change": "Route all decision controls through the existing exact finding/version/idempotency path. Preserve selected finding, expanded source context and scroll/focus through polling; keep explicit Undo and do not add automatic accept or automatic advance that could hide an unconfirmed save."
+        },
+        {
+          "id": "F6.4",
+          "change": "Use the same short/long/unsupported/abstract fixtures as the review baseline. At 390x844, target the first short-fixture decision row within 1250 CSS pixels of component start and provide a one-activation jump to the edit. This is a proposed product target, not a WCAG threshold; reject the layout if comprehension or safe decisions worsen."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "F6-A1",
+          "scenario": "Short baseline finding at 390x844",
+          "pass": "The short-fixture decision row is <=1250px from component start, meaningful limits remain visible, and the edit is reachable in one keyboard activation. An unmet target stays open until an explicitly reviewed alternative is tested; a written excuse is not a pass.",
+          "method": "Real DOM measurement and screenshot",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F6-A2",
+          "scenario": "Long explanation, JATS/XML source or abstract-only evidence",
+          "pass": "Full exact text remains unchanged and accessible; critical support limits are visible before accepting; unsafe acceptance is still disabled.",
+          "method": "Client behavior test plus manual evidence comparison",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F6-A3",
+          "scenario": "Polling update and decision failure while reading",
+          "pass": "Selected finding and disclosures stay stable; focus does not jump away; failure leaves the previous decision unchanged and offers an explicit retry.",
+          "method": "Existing client failure/focus tests",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F6-A4",
+          "scenario": "Target researchers inspect supported and unsupported examples",
+          "pass": "No increase in unsupported acceptance or source/decision misunderstanding; time and effort are recorded rather than inferred from shorter cards.",
+          "method": "Formative user task",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "research evidence"
+        }
+      ],
+      "tests": ["T1", "T2", "S1"],
+      "rollback": "Restore the previous finding hierarchy if users lose context or make unsafe decisions. Preserve raw evidence, server eligibility, the new responsive layout and valid saved decisions.",
+      "evidence": "Measured component offsets, keyboard walkthrough, exact text comparison and participant comprehension/error notes.",
+      "estimateHours": [1, 2],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "F7",
+      "title": "Make projects and saved native reviews easy to find and resume",
+      "issueIds": ["F7"],
+      "phase": 2,
+      "priority": "Second tranche; required for independent returning use",
+      "status": "Readable labels built; project navigation and native listing/resume still need implementation",
+      "owner": "Amir: read-only listing and durable resume; Jad: project/resume interface",
+      "dependsOn": ["R0", "F2", "F4"],
+      "files": [
+        "N1",
+        "N3",
+        "N6",
+        "N9",
+        "N10",
+        "N11",
+        "N12",
+        "P1",
+        "P4",
+        "P5",
+        "D1"
+      ],
+      "proposedFiles": [
+        "src/chatgpt-review/http.ts",
+        "tests/unit/chatgpt-review-resume.test.ts",
+        "tests/integration/chatgpt-review-resume.test.ts",
+        "src/chatgpt-review/review-list-contracts.ts"
+      ],
+      "documents": [
+        "docs/api-contracts.md",
+        "docs/chatgpt-ui-team-handoff.md",
+        "docs/failure-matrix.md"
+      ],
+      "decision": "Reuse native persisted review records and their existing panel read. Add a bounded read-only summary/list path, not a second decision store or a replacement review engine. Keep native and legacy review namespaces separate.",
+      "steps": [
+        {
+          "id": "F7.1",
+          "change": "Keep findingLabel() as the shared readable-label source. In portal renderProjects/loadDetail, show the selected project detail before the upload/list content and move focus to its heading after navigation. Surface updatedAt as Last changed and the current draft filename/format on detail; do not call it Last reviewed without review evidence."
+        },
+        {
+          "id": "F7.2",
+          "change": "Extend ChatReviewStore with an owner-scoped list and add service.list plus strict chatListInput. Start with per-project, limit 10/max 20, stable saved_at/handle cursor, and matching memory/PostgreSQL implementations. Return only summary fields needed for selection, with source-current/stale qualification; avoid deserializing or sending complete review artifacts for every row. Bind the cursor to owner/project and a fingerprint of the bounded list of handles, versions, saved times and current project snapshot/source generation; if the list changes between pages, return a typed REVIEW_LIST_CHANGED and restart selection rather than silently omitting updated work. Use the exact rai-review-list@1 success/error schema and synthetic fixtures published beside this plan."
+        },
+        {
+          "id": "F7.3",
+          "change": "Register a proposed read-only rai_review_list tool and a browser-authenticated GET /api/citation-projects/:projectId/chat-reviews through a new native http.ts module wired in app.ts. Return native handles as internal references, no UI capabilities or download tickets. Use existing owner/project lookup and cancellation bounds; stale or foreign records must not become current. Keep the existing rai-review-panel@1 and ReviewBridge contracts unchanged. The browser route returns the frozen success payload; MCP wraps the same payload as {status:\"ok\",result:payload}."
+        },
+        {
+          "id": "F7.4",
+          "change": "Add Resume a saved review to the native intake only when a real host sendMessage route is available; ask ChatGPT to list owned saved reviews, let the researcher choose a labelled title/time when ambiguous, then call the existing rai_review_panel with the returned handle. Portal summaries use a truthful ChatGPT handoff and keep the legacy Saved reviews section explicitly distinct. Jad implements and tests this UI against the supplied fixtures immediately. A missing route on the old server must show honest unavailable/retry guidance, not a fake successful resume. No frontend import from a new Amir-owned module is required."
+        },
+        {
+          "id": "F7.5",
+          "change": "Resume must call panel/read on the saved handle, never service.open/import. Preserve review version, decisions and assessed units across process restart. If sources changed, show history as stale and offer an explicit fresh review; do not silently clone or migrate decisions."
+        },
+        {
+          "id": "F7.6",
+          "change": "Reuse the existing citation_chat_reviews owner/project index and stored metadata first. No data migration is assumed. If a measured query or missing metadata genuinely requires one, specify and review an additive migration separately; do not edit migration 0014."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "F7-A1",
+          "scenario": "Many projects or repeated titles",
+          "pass": "Selecting a project brings its detail/next action into view and focus; duplicate titles remain distinguishable by current draft and saved time without exposing technical IDs as the user's task.",
+          "method": "Portal browser/keyboard test",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F7-A2",
+          "scenario": "Fresh chat with a saved native review",
+          "pass": "A bounded list can find the owned review; choosing Resume returns the same handle/version/decisions and creates no new review row.",
+          "method": "MCP/HTTP and real PostgreSQL integration",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F7-A3",
+          "scenario": "Multiple pages of saved summaries and another user's cursor/project",
+          "pass": "Stable-page traversal has no duplicates/omissions; interleaved writes yield an explicit list-changed refresh rather than an apparent complete list. No private text/capability/ticket or foreign-owner data is exposed.",
+          "method": "Unit and authorization integration tests",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F7-A4",
+          "scenario": "Saved review after process restart, source change or project deletion",
+          "pass": "Current records resume intact; changed/deleted sources cannot yield current editable/exportable suggestions; legacy records stay readable through their original path.",
+          "method": "Store/restart/source-fence integration",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F7-A5",
+          "scenario": "Old resource/client and existing project APIs",
+          "pass": "Existing panel schema, model-independent approval boundary and legacy endpoints keep their contracts. New summary namespace and discovery entries are versioned/documented.",
+          "method": "Contract/resource/authority regression",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": ["T1", "T4", "T5", "T6", "T7", "T9", "T10", "T11"],
+      "rollback": "Hide the new resume UI and disable new read-only routes/tool registration while preserving saved native records. Keep the existing panel(handle) path available. No destructive migration or decision-store conversion is part of this plan.",
+      "evidence": "Summary schema and redacted payload examples, pagination/owner test results, database row count before/after Resume and preserved decisions after restart.",
+      "estimateHours": [2, 4],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "F8",
+      "title": "Separate reviewed text, researcher decisions and export readiness",
+      "issueIds": ["F8"],
+      "phase": 1,
+      "priority": "First or second tranche; small shared status change",
+      "status": "Required data exists; primary status wording needs improvement",
+      "owner": "Jad",
+      "dependsOn": ["F2"],
+      "files": ["N1", "N6", "N7", "P2"],
+      "proposedFiles": ["src/chatgpt-review/progress-presentation.ts"],
+      "documents": [
+        "docs/api-contracts.md",
+        "docs/chatgpt-native-review-design.md"
+      ],
+      "decision": "Derive status from existing authoritative progress, decision counts, saved state and export eligibility. A full text-inspection bar must never be labelled all citations verified.",
+      "steps": [
+        {
+          "id": "F8.1",
+          "change": "Add a small pure presenter that computes three separate display groups: text inspected (assessed/total and scope), decisions (pending/accepted/rejected/unresolved), and available outputs (existing exports[].available/reason). Do not change approval or export eligibility in presentation code."
+        },
+        {
+          "id": "F8.2",
+          "change": "Use explicit copy such as All available text inspected; 3 findings need your decision; 0 accepted edits. A partial source or selected-file import must retain its scope/coverage qualification even when all available units were assessed. Zero findings is not proof that citations are correct."
+        },
+        {
+          "id": "F8.3",
+          "change": "Place save state and current-source qualification beside these summaries. Announce meaningful state changes politely, preserve focus, and suppress repetitive polling announcements. Reuse the same terms in portal review progress without conflating its legacy store with native saved reviews."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "F8-A1",
+          "scenario": "100% assessed with 3 pending findings",
+          "pass": "Primary status plainly shows that three decisions remain; no final completion/verification claim appears.",
+          "method": "State-based presenter behavior test now; participant comprehension under X2",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F8-A2",
+          "scenario": "All decisions resolved but unsaved/stale/partial input",
+          "pass": "Status still exposes unsaved or source limits; stale export remains blocked by the service; unresolved decisions are not relabelled as accepted.",
+          "method": "Presenter + authority regression",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "F8-A3",
+          "scenario": "Incomplete sweep, zero findings or an accepted report-only PDF recommendation",
+          "pass": "Counts and output labels remain accurate for each case and cannot imply an edited PDF or complete literature coverage.",
+          "method": "Behavior matrix and rendered UI review",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": ["T1", "T4", "T6"],
+      "rollback": "Restore prior status layout while retaining explicit pending/saved/stale wording. Keep all authoritative counters and decision/export rules unchanged.",
+      "evidence": "Rendered state matrix for reviewing/ready/partial/stale/save-failed plus five-participant completion comprehension results.",
+      "estimateHours": [0.25, 0.5],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "X1",
+      "title": "Finish accessibility and cross-surface regression checks",
+      "issueIds": ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"],
+      "phase": 3,
+      "priority": "Release gate",
+      "status": "Some spot checks passed; full scoped manual checks still required",
+      "owner": "Jad: UI/accessibility; Amir: authority/persistence; Jiany: final native integration",
+      "dependsOn": ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"],
+      "files": ["N1", "N2", "N4", "N5", "P1", "P2", "P3"],
+      "documents": [
+        "docs/failure-matrix.md",
+        "docs/chatgpt-native-review-design.md"
+      ],
+      "decision": "Use the existing semantic controls and actual browser/native-host walkthroughs. The pinned candidate has no Playwright dependency or test:browser script; do not present a nonexistent browser suite as evidence.",
+      "steps": [
+        {
+          "id": "X1.1",
+          "change": "Walk the whole task with keyboard only and a screen reader, including upload labels, status, disclosures, finding navigation, unsupported Accept, saved/retry states, source links and Resume. Focus must remain visible and logical, with no traps or unexpected movement on polling."
+        },
+        {
+          "id": "X1.2",
+          "change": "Check both themes, default and host-injected colors, 200%/400% zoom, text spacing, reduced motion and forced colors. Check normal text at 4.5:1, qualifying large text at 3:1 and applicable non-text contrast at 3:1. Keep 44px primary actions as the product target; WCAG 2.2 AA target size is 24px with documented exceptions, not universally 44px."
+        },
+        {
+          "id": "X1.3",
+          "change": "Repeat the declared component/viewport and composer cases from F3/F6. Verify actual source-page link identity, keyboard activation and safe external-navigation failure. Keep exact quotes inert and reject unsafe/private URLs."
+        },
+        {
+          "id": "X1.4",
+          "change": "Run focused behavior/security/integration suites affected by these changes, then the required complete verifier on the final pin. Retain manual screenshots/measurements and assistive-technology observations as separate evidence from automated checks."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "X1-A1",
+          "scenario": "Keyboard/screen-reader walkthrough of all critical tasks",
+          "pass": "Each critical action has a usable name, role, visible focus and understandable status; no critical accessibility blocker remains in the declared environment.",
+          "method": "Manual assistive-technology walkthrough",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "X1-A2",
+          "scenario": "Theme, zoom, reflow and contrast matrix",
+          "pass": "All scoped criteria pass or remaining failures are named and block the applicable release claim; sampled contrast alone is not called full WCAG conformance.",
+          "method": "Manual/measurement matrix",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        },
+        {
+          "id": "X1-A3",
+          "scenario": "Final integrated SHA",
+          "pass": "Focused meaningful checks and full required verification/CI pass with no hidden skipped category.",
+          "method": "Exact-SHA validation",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "engineering verification"
+        }
+      ],
+      "tests": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "T7",
+        "T8",
+        "T9",
+        "T10",
+        "T11",
+        "T12",
+        "T13",
+        "S2"
+      ],
+      "rollback": "Revert the specific rendering change causing an accessibility regression and repeat its targeted checks. Retain version, source, ownership and persistence fences.",
+      "evidence": "Environment-labelled a11y checklist, real screenshots/measurements, meaningful regression results and exact-SHA aggregate evidence.",
+      "estimateHours": [1, 2],
+      "estimateScope": "core implementation and targeted verification",
+      "startDependsOn": []
+    },
+    {
+      "id": "X2",
+      "title": "Validate real researcher usefulness and regrade",
+      "issueIds": ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"],
+      "phase": 4,
+      "priority": "Evidence gate for usefulness/satisfaction claims",
+      "status": "Proposed; no participant or comparative results collected by this plan",
+      "owner": "Separate researcher study after the engineering changes; outside today's two implementation issues",
+      "dependsOn": ["X1"],
+      "files": [],
+      "documents": [
+        "docs/citation-review-evaluation.md",
+        "docs/citation-review-research.md",
+        "docs/delivery-plan.md"
+      ],
+      "decision": "Collect human task outcomes and a complete-effort comparison separately from engineering evidence. Preserve the original 61/100 review; a higher score or ChatGPT advantage is not guaranteed by implementation.",
+      "steps": [
+        {
+          "id": "X2.1",
+          "change": "Use about five target researchers, including new users, with one ordinary fresh account and representative permitted documents. Record help from the first instruction onward. Before upload ask each person what output they expect and where work will be saved; then run supported, unsupported and unresolved decisions, close/reopen and actual delivery."
+        },
+        {
+          "id": "X2.2",
+          "change": "Record first-attempt completion, preparation time, time to first useful finding, total task time, assistance, manual repairs, valid accepted changes, unsafe suggestions, fallback delivery and remaining work. Collect task-ease/usefulness responses and an actual user-completed usability questionnaire. Keep AI-operated and physical-human decisions separately labelled. Separate ordinary author clarification from developer/experimenter coaching; count both in interaction time, but only the latter as external assistance."
+        },
+        {
+          "id": "X2.3",
+          "change": "Compare RAi with competent ordinary ChatGPT using matched models/settings, permitted materials, output criteria and time budgets. Counterbalance task/order using comparable sections, retain first outputs/failures and count evidence preparation for both. If source access differs, report that limitation; do not tune on held-out evaluation material."
+        },
+        {
+          "id": "X2.4",
+          "change": "Use an independent semantic assessor and predeclare what counts as a valid correction and usable deliverable. Proposed pilot decision gates: all participants understand input/output and save status from the product onboarding before upload, without experimenter coaching; at least 4/5 complete the declared core task unaided on their first attempt; no unsafe accepted patch or damaged final file. These are small-pilot decision targets, not population success estimates."
+        },
+        {
+          "id": "X2.5",
+          "change": "Regrade the same ten dimensions only after the fixes and observed checks. For a comparative value claim, predeclare a useful benefit such as at least 20% lower median complete-task time with non-worse valid output, or clear documented user preference. Report raw counts and uncertainty; otherwise retain the conclusion that net value is unproven."
+        }
+      ],
+      "acceptance": [
+        {
+          "id": "X2-A1",
+          "scenario": "Completed physical-human pilot",
+          "pass": "Raw first-attempt task outcomes, assistance, satisfaction responses and actual delivered artifacts exist, with consented source privacy and explicit limits.",
+          "method": "Researcher observation and records",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "research evidence"
+        },
+        {
+          "id": "X2-A2",
+          "scenario": "Matched ordinary ChatGPT comparison",
+          "pass": "Original outputs and effort accounting exist for both arms, quality is assessed against predeclared criteria, and limitations/order effects are reported.",
+          "method": "Independent semantic evaluation",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "research evidence"
+        },
+        {
+          "id": "X2-A3",
+          "scenario": "Updated grade and release claim",
+          "pass": "Every changed grade cites new evidence; failed gates stay open and no subjective survey score is fabricated.",
+          "method": "Evidence review and regrade",
+          "evidenceStatus": "not run; acceptance specification",
+          "stage": "research evidence"
+        }
+      ],
+      "tests": [],
+      "rollback": "If the UI is clearer but user outcomes do not improve, keep the engineering improvements and revise the usefulness claim. Use observed failures to select the next bounded change; do not expand into unrelated functionality.",
+      "evidence": "Sanitized participant/task records, survey responses, actual artifact checks, baseline comparison, raw first failures and a versioned regrade.",
+      "estimateHours": [6, 12],
+      "estimateScope": "separate researcher study",
+      "startDependsOn": []
+    }
+  ],
+  "outputMatrix": [
+    {
+      "input": "Manuscript PDF",
+      "saved": "Native review and decisions",
+      "report": "rai-review.html with physical-page recommendations and all decisions",
+      "editable": "Original PDF stays unchanged; no rewritten PDF is promised"
+    },
+    {
+      "input": "Complete LaTeX/BibTeX source ZIP",
+      "saved": "Owned source snapshot and native review",
+      "report": "rai-review.html",
+      "editable": "rai-corrected-project.zip preserves all originals/assets with accepted edits; rai-accepted-sources.zip contains only changed source copies"
+    },
+    {
+      "input": "Selected TeX/Bib/assets",
+      "saved": "Prepared source envelope and native review",
+      "report": "rai-review.html plus selected-file scope qualification",
+      "editable": "Same ZIP outputs, only for the supplied logical project; no complete repository inventory is claimed"
+    },
+    {
+      "input": "Supporting-paper PDF",
+      "saved": "Evidence attached to the current manuscript/source generation",
+      "report": "Inspected text/page evidence and explicit access/identity limits",
+      "editable": "This is evidence, not a new manuscript; source changes invalidate older decisions"
+    }
+  ],
+  "releaseGates": [
+    {
+      "id": "G0",
+      "name": "Baseline ready",
+      "requires": ["R0"],
+      "pass": "Canonical dependency stack and saved-state/resource compatibility documented; exact final SHA selected."
+    },
+    {
+      "id": "G1",
+      "name": "Engineering ready",
+      "requires": ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"],
+      "pass": "All engineering acceptance parts of F1-F8 pass; final pnpm verify and required CI pass on one SHA; unresolved independent findings are addressed. Participant comprehension/outcome checks remain the separate X2 workstream."
+    },
+    {
+      "id": "G2",
+      "name": "Native journey ready",
+      "requires": ["F1", "F3", "F4", "F7", "X1"],
+      "pass": "Ordinary ZIP, PDF and selected-source intake; evidence; saved decisions; restart/reconnect; actual downloads and old-card refresh are exercised on that exact native release."
+    },
+    {
+      "id": "G3",
+      "name": "Assisted or independent pilot decision",
+      "requires": ["X1", "X2"],
+      "pass": "After core delivery, collect the separate physical-human pilot evidence before claiming independent researcher acceptance. Retain raw first attempts; the five-person study is not a prerequisite to implementing the fixes."
+    },
+    {
+      "id": "G4",
+      "name": "Value claim supported",
+      "requires": ["X2"],
+      "pass": "Predeclared matched comparison supports the claimed benefit with quality and complete effort accounted for. Otherwise keep comparative value unproven."
+    }
+  ],
+  "cutover": [
+    "Implement on separate codex/ branches from the common published plan commit. Jad owns all client/styles/portal presentation files; Amir owns service/store/transport files. Compose the two disjoint PRs before final native validation.",
+    "Preserve #187 -> #194 ancestry; #191 is already incorporated into #187. Submit both implementation PRs independently against codex/chatgpt-native-prototype. Required checks, resolved conversations and independent code-owner approval still govern final main integration.",
+    "Submit useful checkpoints early within each owned workstream. The frozen wire contract and synthetic fixtures replace cross-owner coding dependencies; the remaining dependency links describe final integration checks.",
+    "Freeze the final SHA, dependency lock, migration inventory and resource version. Run the mandatory full verifier after substantive composition, not after every copy tweak.",
+    "Use the existing documented staging release process. Capture before/after deployment identity, resource hashes and relevant settings; do not add configuration, grants or schema changes unless the implementation actually requires and documents them.",
+    "Perform read-only health/static checks and then the native acceptance matrix. Keep previously checked artifacts under their original SHA and retain first failures.",
+    "Publish only the level of readiness demonstrated by the gates. A later product implementation task must carry out deployment under its actual authorization; this planning task performs no release."
+  ],
+  "rollback": [
+    "Before cutover, retain the previous deployment receipt, source archive, UI resource hashes and a read-only compatibility check for artifacts produced by the new candidate.",
+    "If save acknowledgment, ownership, source fences, export bytes or current-state recovery regress, halt the release and restore a compatible runtime. Do not discard saved artifacts or reinterpret old decisions.",
+    "For UI-only regressions, revert the scoped presentation change or hide the new resume entry while keeping valid saved records and authority checks.",
+    "New migrations are not planned. If one becomes necessary, use an additive migration and retain readers compatible with existing/new records; no destructive down migration is assumed.",
+    "Re-run the targeted failed case and the final required gates after a real fix; retain the first failure and do not present a retry as first-attempt success."
+  ],
+  "commands": [
+    {
+      "purpose": "Prepare an isolated implementation branch from the verified current release base",
+      "command": "git fetch origin\ngit switch -c codex/ux-<owner-scope> origin/codex/ux-parallel-plan-20261204",
+      "qualification": "The two assigned issues supply exact owner branch names and the immutable publication commit SHA. Use that SHA to freeze your start point; neither owner waits for the other issue or a main merge."
+    },
+    {
+      "purpose": "Install and build",
+      "command": "pnpm install --frozen-lockfile\npnpm build:chatgpt-ui\npnpm typecheck",
+      "qualification": "Node 24+ and pnpm 10.32.1. No paid inference."
+    },
+    {
+      "purpose": "Native interaction/presentation failures",
+      "command": "$uxUnitFiles = @(\n  'tests/unit/chatgpt-review-client.test.ts'\n  'tests/unit/chatgpt-review-presentation.test.ts'\n  'tests/unit/chatgpt-host-bridge.test.ts'\n)\npnpm exec vitest run --project unit @uxUnitFiles",
+      "qualification": "Extend for changed behaviors; do not add tests that merely mirror copy strings."
+    },
+    {
+      "purpose": "Authority, resources and delivery",
+      "command": "$uxBoundaryFiles = @(\n  'tests/e2e/chatgpt-review-authority.test.ts'\n  'tests/e2e/chatgpt-review-ui.test.ts'\n  'tests/security/chatgpt-ui-capabilities.test.ts'\n  'tests/security/chatgpt-resource-transport.test.ts'\n  'tests/security/chatgpt-downloads.test.ts'\n)\npnpm exec vitest run --project e2e --project security @uxBoundaryFiles",
+      "qualification": "Use actual changed contract expectations and new resource/catalog version; fixed old tool counts must be updated deliberately."
+    },
+    {
+      "purpose": "Persistence, evidence and source fences",
+      "command": "$uxPersistenceFiles = @(\n  'tests/integration/chatgpt-review-store.test.ts'\n  'tests/integration/owned-review-journey.test.ts'\n  'tests/integration/supporting-papers-http.test.ts'\n)\npnpm exec vitest run --project integration @uxPersistenceFiles",
+      "qualification": "Requires Docker with Linux containers and real PostgreSQL. Add the proposed resume integration suite after implementation."
+    },
+    {
+      "purpose": "Final required validation",
+      "command": "$env:PYTHONUTF8 = '1'\npnpm format\npnpm verify",
+      "qualification": "One frozen executable SHA, Docker/Linux containers and Python. Record failed/skipped stages exactly."
+    },
+    {
+      "purpose": "Controlled visual preview",
+      "command": "node scripts/preview-chatgpt-review.mjs\npython -m http.server 8874 --bind 127.0.0.1 `\n  --directory .tools/native-review-design-preview",
+      "qualification": "Serve only the generated synthetic directory. Use browser/manual inspection; no pnpm test:browser or Playwright suite exists at the pinned candidate."
+    }
+  ],
+  "sources": [
+    {
+      "title": "Original UX grading findings and observations",
+      "path": "ux-review-baseline.json"
+    },
+    {
+      "title": "Parallel file ownership and wire contract",
+      "path": "parallel-contract.md"
+    },
+    {
+      "title": "Verified source map",
+      "path": "source-map.json"
+    },
+    {
+      "title": "Current shared native handoff",
+      "url": "https://github.com/Jiany-S/RAi/blob/9dbeb54b58e1f93dcc0076fd077114f8cd942b23/docs/chatgpt-ui-team-handoff.md"
+    },
+    {
+      "title": "Native PR",
+      "url": "https://github.com/Jiany-S/RAi/pull/194"
+    },
+    {
+      "title": "Candidate CI",
+      "url": "https://github.com/Jiany-S/RAi/actions/runs/47333201282"
+    },
+    {
+      "title": "Repository contribution/review requirements",
+      "url": "https://github.com/Jiany-S/RAi/blob/9dbeb54b58e1f93dcc0076fd077114f8cd942b23/CONTRIBUTING.md"
+    },
+    {
+      "title": "WCAG reflow",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+    },
+    {
+      "title": "WCAG target size",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html"
+    }
+  ],
+  "parallelExecution": {
+    "sourcePin": "9dbeb54b58e1f93dcc0076fd077114f8cd942b23",
+    "publicationBranch": "codex/ux-parallel-plan-20261204",
+    "targetBranch": "codex/chatgpt-native-prototype",
+    "deadline": "Today, 4 December 2026, end of day Asia/Beirut. Deliver reviewable checkpoints early; no claim of completion without the stated checks.",
+    "owners": {
+      "Amir": {
+        "github": "AmzBG",
+        "branch": "codex/ux-amir-review-continuity",
+        "scope": "Saved-review listing/resume, persistence, connection and download behavior; existing source/export regression checks.",
+        "files": [
+          "src/chatgpt-review/service.ts",
+          "src/chatgpt-review/state.ts",
+          "src/chatgpt-review/store.ts",
+          "src/chatgpt-review/workflow-contracts.ts",
+          "src/chatgpt-review/mcp.ts",
+          "src/chatgpt-review/downloads.ts",
+          "src/chatgpt-review/host-bridge.ts",
+          "src/chatgpt-review/entry.ts",
+          "src/chatgpt-review/source-layout.ts",
+          "src/citation-projects/app.ts",
+          "src/citation-projects/citation-template.ts",
+          "src/chatgpt-review/http.ts",
+          "src/chatgpt-review/review-list-contracts.ts",
+          "tests/unit/chatgpt-host-bridge.test.ts",
+          "tests/unit/chatgpt-source-layout-boundaries.test.ts",
+          "tests/unit/owned-citation-template.test.ts",
+          "tests/e2e/chatgpt-review-authority.test.ts",
+          "tests/integration/chatgpt-review-store.test.ts",
+          "tests/security/chatgpt-ui-capabilities.test.ts",
+          "tests/security/chatgpt-downloads.test.ts",
+          "tests/security/chatgpt-resource-transport.test.ts",
+          "tests/unit/chatgpt-review-resume.test.ts",
+          "tests/e2e/chatgpt-review-resume.test.ts",
+          "tests/integration/chatgpt-review-resume.test.ts",
+          "docs/evidence/chatgpt-ux-amir-20261204.md",
+          "docs/evidence/chatgpt-ux-amir-20261204.json",
+          "src/citation-projects/http.ts",
+          "src/citation-projects/review-http.ts",
+          "src/citation-projects/owned-review.ts",
+          "src/citation-projects/supporting-papers.ts",
+          "tests/integration/supporting-papers-http.test.ts",
+          "tests/integration/owned-review-journey.test.ts"
+        ]
+      },
+      "Jad": {
+        "github": "Jadjnm",
+        "branch": "codex/ux-jad-native-interface",
+        "scope": "All researcher-facing layout, copy, onboarding, source preparation, compact findings, status, navigation/resume affordances, and accessibility.",
+        "files": [
+          "src/chatgpt-review/client.ts",
+          "src/chatgpt-review/styles.ts",
+          "src/chatgpt-review/presentation.ts",
+          "src/citation-projects/view.ts",
+          "src/citation-projects/review-view.ts",
+          "src/citation-projects/supporting-papers-view.ts",
+          "src/chatgpt-review/progress-presentation.ts",
+          "src/citation-projects/review-output-copy.ts",
+          "scripts/preview-chatgpt-review.mjs",
+          "tests/unit/chatgpt-review-client.test.ts",
+          "tests/unit/chatgpt-review-presentation.test.ts",
+          "tests/unit/citation-project-view.test.ts",
+          "tests/e2e/chatgpt-review-ui.test.ts",
+          "tests/e2e/citation-project-interface.test.ts",
+          "tests/unit/chatgpt-ux-presentation.test.ts",
+          "tests/helpers/chatgpt-ux-ui-fixtures.ts",
+          "docs/evidence/chatgpt-ux-jad-20261204.md",
+          "docs/evidence/chatgpt-ux-jad-20261204.json"
+        ]
+      }
+    },
+    "integrationOwner": {
+      "name": "Jiany",
+      "scope": "Compose the two independent PRs; perform one final UI resource/cache-version bump if needed; consolidate shared docs; verify the real native journey and manage required review/release gates.",
+      "files": [
+        "src/chatgpt-review/ui-resource.ts",
+        "docs/api-contracts.md",
+        "docs/failure-matrix.md",
+        "docs/threat-model.md",
+        "docs/delivery-plan.md",
+        "docs/chatgpt-ui-team-handoff.md",
+        "scripts/validate.mjs",
+        "scripts/build-chatgpt-ui.mjs"
+      ]
+    },
+    "frozen": [
+      "src/chatgpt-review/contracts.ts",
+      "package.json",
+      "pnpm-lock.yaml",
+      "src/db/migrations/**",
+      "docs/plans/chatgpt-ux-20261204/**",
+      "src/citation-projects/contracts.ts",
+      "src/db/schema/chatgpt-review.ts"
+    ],
+    "coverage": [
+      {
+        "finding": "F1",
+        "ui": "Jad: canonical intake, next action, truthful reconnect instructions.",
+        "behavior": "Amir: preserve existing bridge/auth recovery and saved-review continuity."
+      },
+      {
+        "finding": "F2",
+        "ui": "Jad: consistent PDF/HTML/ZIP and persistence expectations.",
+        "behavior": "Amir: preserve actual format and accepted-only export guarantees."
+      },
+      {
+        "finding": "F3",
+        "ui": "Jad: responsive card, themes, composer clearance and keyboard checks.",
+        "behavior": "Jiany: final resource/cache verification after composition."
+      },
+      {
+        "finding": "F4",
+        "ui": "Jad: clear saved/error/retry states using existing bridge contracts.",
+        "behavior": "Amir: authoritative save/reopen/download and original export regressions."
+      },
+      {
+        "finding": "F5",
+        "ui": "Jad: findings before source forms, minimal metadata, visible evidence limits.",
+        "behavior": "Amir: retain existing owner/source-generation constraints and invalidation."
+      },
+      {
+        "finding": "F6",
+        "ui": "Jad: concise reading path, exact passages, jump to edit and stable focus.",
+        "behavior": "Amir: retain acceptance eligibility and exact-version action handling."
+      },
+      {
+        "finding": "F7",
+        "ui": "Jad: project navigation, Resume button and portal summary against fixtures.",
+        "behavior": "Amir: read-only native list API/MCP, durable same-handle resume."
+      },
+      {
+        "finding": "F8",
+        "ui": "Jad: separate inspection, decisions, save status and output readiness.",
+        "behavior": "Amir: keep existing authoritative panel fields and export eligibility unchanged."
+      }
+    ],
+    "independence": [
+      "Both implementation branches start from the same published plan commit containing the native source and synthetic fixtures. Neither issue is a start dependency of the other.",
+      "Jad uses the checked-in JSON fixtures and existing ReviewBridge.sendMessage; no import from an Amir-owned new TypeScript module is needed to compile or test UI work.",
+      "Amir implements the frozen read-only wire contract and tests it through service/MCP/HTTP using existing owner authorization. No frontend change is needed to compile or test his work.",
+      "The existing rai-review-panel@1 and ReviewBridge interfaces remain unchanged. New list schemas belong to Amir; UI copy/progress helpers belong to Jad.",
+      "Production and test files each have one owner. Use separate evidence receipts; do not both edit shared docs or resource-version files.",
+      "Combined native release verification happens after composition under Jiany. It is an integration gate, not a reason to wait before implementing or submitting either PR."
+    ],
+    "api": {
+      "http": "GET /api/citation-projects/:projectId/chat-reviews?limit=10&after=<opaque-cursor>",
+      "mcp": "rai_review_list({projectId,limit?,after?})",
+      "limit": {
+        "default": 10,
+        "max": 20
+      },
+      "successSchema": "rai-review-list@1",
+      "summaryFields": [
+        "handle",
+        "version",
+        "savedAt",
+        "manuscript.name",
+        "manuscript.format",
+        "sourceStatus"
+      ],
+      "mcpWrapper": "{status:'ok', result:<HTTP success payload>}",
+      "errors": {
+        "401": "UNAUTHORIZED",
+        "404": "REVIEW_NOT_FOUND",
+        "409": "REVIEW_LIST_CHANGED",
+        "503": "REVIEW_STORAGE_UNAVAILABLE"
+      },
+      "resume": "Call existing rai_review_panel with the returned internal handle. Never call open/import to resume. Private app capabilities are returned only through the existing authorized panel path.",
+      "cursor": "Bind owner/project/current snapshot/source generation and the saved handles/versions/times. Interleaved changes return REVIEW_LIST_CHANGED; refresh the list. No foreign-owner metadata or full artifacts are returned."
+    }
+  },
+  "dependencyMeaning": "dependsOn lists final integration/acceptance relationships, not start blockers. Both owners start immediately from the published common commit and test independently against the frozen contract/fixtures."
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:rai:review-list-error@1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code"],
+  "properties": {
+    "code": {
+      "enum": [
+        "UNAUTHORIZED",
+        "REVIEW_NOT_FOUND",
+        "REVIEW_LIST_CHANGED",
+        "REVIEW_STORAGE_UNAVAILABLE"
+      ]
+    }
+  }
+}

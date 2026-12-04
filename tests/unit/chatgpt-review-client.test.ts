@@ -18,6 +18,8 @@ import type { ReviewHost } from '../../src/chatgpt-review/host-bridge.js';
 /** Controlled DOM seam; the actual component/controller and event handlers run unchanged. */
 class TestElement {
   private ownText = '';
+  textWrites = 0;
+  id = '';
   className = '';
   children: TestElement[] = [];
   attributes = new Map<string, string>();
@@ -34,6 +36,7 @@ class TestElement {
   href = '';
   tabIndex = -1;
   title = '';
+  readonly scrollIntoView = vi.fn();
   readonly style = {
     colorScheme: '',
     values: new Map<string, string>(),
@@ -59,6 +62,7 @@ class TestElement {
     readonly ownerDocument: TestDocument,
   ) {}
   set textContent(value: string) {
+    this.textWrites++;
     this.ownText = value;
     this.children = [];
   }
@@ -79,12 +83,17 @@ class TestElement {
   replaceChildren(...children: TestElement[]) {
     this.ownText = '';
     this.children = children;
+    if (this.ownerDocument.resetScrollOnReplace)
+      this.ownerDocument.scrollingElement.scrollTop = 0;
   }
   setAttribute(key: string, value: string) {
     this.attributes.set(key, value);
   }
   getAttribute(key: string) {
     return this.attributes.get(key) ?? null;
+  }
+  removeAttribute(key: string) {
+    this.attributes.delete(key);
   }
   addEventListener(
     type: string,
@@ -113,6 +122,8 @@ class TestElement {
 class TestDocument {
   activeElement: TestElement | null = null;
   visibilityState = 'visible';
+  scrollingElement = { scrollTop: 0 };
+  resetScrollOnReplace = false;
   createElement(tag: string) {
     return new TestElement(tag, this);
   }
@@ -343,6 +354,174 @@ it('opens an honest empty intake, feature-detects file helpers, and exposes no f
   expect(h.root.textContent).not.toContain('Connecting to RAi');
 });
 
+it('offers text guidance instead of a resume button without host messaging', () => {
+  const h = harness();
+  expect(h.root.textContent).toContain(
+    "Ask ChatGPT: 'Reopen my saved RAi review'",
+  );
+  expect(h.root.textContent).not.toContain('Resume a saved review');
+});
+
+it('asks ChatGPT once to list saved reviews and reopen the chosen existing panel without importing', async () => {
+  const requested = deferred<void>();
+  const sendMessage = vi.fn(() => requested.promise);
+  const uploadManuscript = vi.fn();
+  const selectManuscript = vi.fn();
+  const reopenReview = vi.fn();
+  const h = harness({
+    sendMessage,
+    uploadManuscript,
+    selectManuscript,
+    reopenReview,
+  });
+  const resume = h.button('Resume a saved review');
+  expect(h.root.textContent).not.toContain(
+    "Ask ChatGPT: 'Reopen my saved RAi review'",
+  );
+  resume.focus();
+  resume.click();
+  resume.click();
+  expect(h.button('Resume a saved review').disabled).toBe(true);
+  expect(sendMessage).toHaveBeenCalledOnce();
+  const [prompt] = vi.mocked(h.bridge.sendMessage!).mock.calls[0]!;
+  expect(prompt).toContain('rai_review_list to list its saved reviews');
+  expect(prompt).toContain('choose by title and saved time');
+  expect(prompt).toContain(
+    'Reopen the chosen current review with rai_review_panel',
+  );
+  expect(prompt).toContain('Do not start a new review or import.');
+  expect(h.root.textContent).toContain(
+    'Asking ChatGPT to find your saved reviews…',
+  );
+  requested.resolve();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'Continue in ChatGPT to choose or reopen your saved review.',
+    ),
+  );
+  expect(h.doc.activeElement).toBe(h.button('Resume a saved review'));
+  expect(h.callAction).not.toHaveBeenCalled();
+  expect(uploadManuscript).not.toHaveBeenCalled();
+  expect(selectManuscript).not.toHaveBeenCalled();
+  expect(reopenReview).not.toHaveBeenCalled();
+});
+
+it('shows an actionable message when the ChatGPT resume request fails', async () => {
+  const sendMessage = vi.fn(async () => {
+    throw Error('private provider message');
+  });
+  const h = harness({ sendMessage });
+  h.button('Resume a saved review').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      "Couldn't send the request. Try again or ask ChatGPT to reopen your saved review.",
+    ),
+  );
+  expect(h.root.textContent).not.toContain('private provider message');
+  expect(sendMessage).toHaveBeenCalledOnce();
+  expect(h.button('Resume a saved review').disabled).toBe(false);
+  expect(h.callAction).not.toHaveBeenCalled();
+});
+
+it('leads with one primary upload control and describes outputs before the alternate intake paths', () => {
+  const h = harness({
+    uploadManuscriptFiles: vi.fn(),
+    selectManuscript: vi.fn(),
+    importRepository: vi.fn(),
+  });
+  const elements = h.root.descendants();
+  const upload = h.input('file');
+  const primary = elements.filter((item) =>
+    item.className.split(' ').includes('rai-button-primary'),
+  );
+  expect(primary).toHaveLength(1);
+  expect(primary[0]!.children).toEqual([upload]);
+  expect(primary[0]!.textContent).toBe('Upload manuscript');
+  const summary = elements.find(
+    (item) => item.id === upload.getAttribute('aria-describedby'),
+  )!;
+  expect(elements.indexOf(summary)).toBe(elements.indexOf(upload) + 1);
+  expect(summary.textContent).toContain(
+    'HTML report with page-anchored recommendations',
+  );
+  expect(summary.textContent).toContain(
+    'an HTML review report, plus a project ZIP with accepted edits and a ZIP of only the changed TeX/Bib files.',
+  );
+  expect(summary.textContent).toContain(
+    "Your review and decisions are saved in ChatGPT's RAi app.",
+  );
+  const alternatives = elements.find(
+    (item) => item.getAttribute('aria-label') === 'More ways to start',
+  )!;
+  expect(elements.indexOf(alternatives)).toBeGreaterThan(
+    elements.indexOf(summary),
+  );
+  expect(alternatives.contains(h.button('Choose saved files'))).toBe(true);
+  expect(alternatives.contains(h.input('url'))).toBe(true);
+  expect(alternatives.textContent).toContain('Or use a GitHub repository');
+  expect(
+    elements
+      .filter((item) => item.tag === 'dt')
+      .map((item) => item.textContent),
+  ).toEqual([
+    'Manuscript PDF',
+    'Complete LaTeX/BibTeX source ZIP',
+    'Selected TeX/Bib/asset files',
+  ]);
+  expect(h.root.textContent).not.toMatch(/supporting[- ]paper/i);
+});
+
+it.each([
+  ['received', 'Waiting for manuscript text to be extracted.'],
+  ['processing', 'Waiting for manuscript text to be extracted.'],
+  ['ready', 'Ready to review. Ask ChatGPT to review the manuscript.'],
+  [
+    'partial',
+    'Ready to review the available text. Ask ChatGPT to review the manuscript.',
+  ],
+])(
+  'shows the current next step for a %s import and then the active review',
+  async (state, copy) => {
+    const h = harness({
+      uploadManuscript: vi.fn(),
+      selectManuscript: vi.fn(async () => ({
+        structuredContent: {
+          status: 'ok',
+          result: { status: 'created', receipt: { state } },
+        },
+      })),
+      importRepository: vi.fn(),
+    });
+    h.button('Choose saved files').click();
+    const status = () =>
+      h.root
+        .descendants()
+        .find((item) => item.getAttribute('role') === 'status')!;
+    await vi.waitFor(() => expect(status().textContent).toBe(copy));
+    expect(h.root.textContent).not.toContain('Start with your manuscript');
+    expect(h.root.textContent).not.toContain('Choose saved files');
+    expect(h.root.textContent).not.toContain('Or use a GitHub repository');
+    expect(h.root.textContent).toContain('Scanned pages yield no text.');
+    expect(h.root.textContent).not.toMatch(/supporting[- ]paper/i);
+
+    const preparing = panel();
+    preparing.state = 'preparing';
+    h.emit(result(preparing));
+    expect(h.root.textContent).toContain(
+      'Waiting for manuscript text to be extracted',
+    );
+    expect(h.root.descendants().some((item) => item.tag === 'progress')).toBe(
+      false,
+    );
+
+    const reviewing = panel();
+    reviewing.state = 'reviewing';
+    h.emit(result(reviewing));
+    expect(h.root.textContent).toContain('Review in progress');
+    expect(h.root.textContent).not.toContain(copy);
+  },
+);
+
 it('renders hostile manuscript/evidence text inertly, keeps provenance and physical pages visible, and hides receipts', () => {
   const h = harness();
   const value = panel();
@@ -383,11 +562,20 @@ it('waits for authoritative persistence, binds the exact version/finding, suppre
   const pending = deferred<ReviewToolResult>();
   const h = harness({ callAction: vi.fn(() => pending.promise) });
   h.emit(result(panel()));
+  const decisionRows = h.root
+    .descendants()
+    .filter((node) => node.className === 'rai-decision-bar');
+  expect(decisionRows).toHaveLength(1);
+  expect(decisionRows[0]!.contains(h.button('Accept'))).toBe(true);
   h.button('Accept').focus();
   h.button('Accept').click();
   h.button('Accept').click();
   expect(h.bridge.callAction).toHaveBeenCalledTimes(1);
   expect(h.root.textContent).toContain('Saving decision…');
+  expect(
+    h.root.descendants().find((item) => item.className === 'rai-decision-bar')!
+      .textContent,
+  ).toContain('Saving…');
   expect(h.root.textContent).not.toContain('Accepted · saved');
   const request = vi.mocked(h.bridge.callAction).mock.calls[0]![0];
   expect(request).toMatchObject({
@@ -411,38 +599,317 @@ it('waits for authoritative persistence, binds the exact version/finding, suppre
   expect(h.doc.activeElement).toBe(h.button('Undo'));
 });
 
-it('retains the original decision on a failed save, never prints provider errors, and replays the idempotency key on retry', async () => {
-  const callAction = vi.fn<ReviewBridge['callAction']>();
-  callAction.mockRejectedValueOnce(
-    new Error('credential=private-token provider stacktrace'),
+it('renders decision and scope status and announces a saved decision once without changing focus', async () => {
+  const pending = deferred<ReviewToolResult>();
+  const h = harness({ callAction: vi.fn(() => pending.promise) });
+  const initial = panel();
+  initial.state = 'partial';
+  h.emit(result(initial));
+  const status = h.root
+    .descendants()
+    .find((item) => item.getAttribute('aria-label') === 'Review status')!;
+  expect(status.children[0]!.textContent).toContain(
+    '2 findings need your decision',
   );
-  callAction.mockImplementationOnce(async (request) => {
-    expect(request.action).toBe('decision');
-    const saved = panel();
-    saved.ref.version = 2;
-    saved.findings[0]!.decision = 'accepted';
-    saved.counts.accepted = 1;
-    saved.counts.pending = 1;
-    return result(saved);
+  expect(status.textContent).toContain('Scope: Available text only.');
+  const bar = status.descendants().find((item) => item.tag === 'progress')!;
+  expect(bar.getAttribute('aria-label')).toBe('Text inspected: 2 of 2 pages');
+  const outputs = () =>
+    h.root
+      .descendants()
+      .find(
+        (item) =>
+          item.tag === 'details' &&
+          item.children[0]?.textContent === 'Outputs and counts',
+      )!;
+  expect(outputs().open).toBe(false);
+  expect(outputs().textContent).toContain(
+    '0 accepted · 0 rejected · 0 marked unresolved',
+  );
+  expect(outputs().textContent).toContain(
+    'Ready: page-anchored review report (HTML)',
+  );
+  outputs().open = true;
+
+  const liveRegions = h.root
+    .descendants()
+    .filter((item) => item.getAttribute('aria-live') === 'polite');
+  expect(liveRegions).toHaveLength(1);
+  const live = liveRegions[0]!;
+  const before = live.textWrites;
+  h.button('All 2').focus();
+  h.button('Accept').click();
+  expect(live.textContent).toBe('Saving…');
+  expect(live.textWrites).toBe(before + 1);
+  const saved = structuredClone(initial);
+  saved.ref.version++;
+  saved.findings[0]!.decision = 'accepted';
+  saved.counts.accepted = 1;
+  saved.counts.pending = 1;
+  h.emit(result(saved));
+  expect(live.textWrites).toBe(before + 1);
+  pending.resolve(result(saved));
+
+  await vi.waitFor(() =>
+    expect(live.textContent).toBe(
+      'Accepted · saved. 1 finding needs your decision.',
+    ),
+  );
+  expect(live.textWrites).toBe(before + 2);
+  expect(h.doc.activeElement).toBe(h.button('All 2'));
+  expect(outputs().open).toBe(true);
+
+  h.emit(result(saved));
+  expect(
+    h.root.descendants().find((item) => item.getAttribute('role') === 'status'),
+  ).toBe(live);
+  expect(live.textWrites).toBe(before + 2);
+  expect(h.doc.activeElement).toBe(h.button('All 2'));
+});
+
+it('announces save failure and stale source once each across repeated snapshots', () => {
+  const h = harness();
+  h.emit(result(panel()));
+  const live = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'status')!;
+  const before = live.textWrites;
+  const failed = panel();
+  failed.saved.state = 'failed';
+  h.emit(result(failed));
+  expect(live.textContent).toBe('The latest review could not be saved.');
+  h.emit(result(failed));
+  expect(live.textWrites).toBe(before + 1);
+
+  const stale = { ...failed, state: 'stale' as const };
+  h.emit(result(stale));
+  expect(live.textContent).toBe('The manuscript or supporting papers changed.');
+  h.emit(result(stale));
+  expect(live.textWrites).toBe(before + 2);
+});
+
+it('jumps to the proposed edit heading and keeps focus and scroll through an update', () => {
+  const h = harness();
+  h.emit(result(panel()));
+  const edit = () =>
+    h.root
+      .descendants()
+      .find(
+        (node) =>
+          node.tag === 'h3' &&
+          ['Proposed edit', 'Text recommendation'].includes(node.textContent),
+      )!;
+  expect(edit().tabIndex).toBe(-1);
+  h.button('Jump to proposed edit').click();
+  expect(h.doc.activeElement).toBe(edit());
+  expect(edit().scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+    block: 'start',
+    inline: 'nearest',
   });
+
+  h.doc.scrollingElement.scrollTop = 1100;
+  h.doc.resetScrollOnReplace = true;
+  const updated = panel();
+  updated.ref.version++;
+  h.emit(result(updated));
+  expect(h.doc.activeElement).toBe(edit());
+  expect(edit().scrollIntoView).not.toHaveBeenCalled();
+  expect(h.doc.scrollingElement.scrollTop).toBe(1100);
+});
+
+it.each([
+  ['Accept', 'accept', 'accepted'],
+  ['Reject', 'reject', 'rejected'],
+  ['Unresolved', 'unresolved', 'unresolved'],
+] as const)(
+  'sends %s from the single compact row through the existing decision path',
+  async (label, action, outcome) => {
+    const saved = panel();
+    saved.ref.version++;
+    saved.findings[0]!.decision = outcome;
+    saved.counts.pending--;
+    saved.counts[outcome]++;
+    const h = harness({ callAction: vi.fn(async () => result(saved)) });
+    h.emit(result(panel()));
+    h.button(label).focus();
+    h.button(label).click();
+    await vi.waitFor(() => expect(h.button('Undo').disabled).toBe(false));
+    expect(h.bridge.callAction).toHaveBeenCalledExactlyOnceWith({
+      action: 'decision',
+      handle: saved.ref.handle,
+      expectedVersion: 1,
+      findingId: saved.findings[0]!.id,
+      decision: action,
+      idempotencyKey: expect.any(String),
+    });
+    expect(h.button(label).getAttribute('aria-pressed')).toBe('true');
+    expect(h.doc.activeElement).toBe(h.button('Undo'));
+  },
+);
+
+it('keeps the selected finding and an open disclosure focused through updates and a failed decision', async () => {
+  const view = panel();
+  const update = structuredClone(view);
+  update.ref.version++;
+  const h = harness({
+    callAction: vi.fn(async (request: ReviewAction) => {
+      if (request.action === 'refresh') return result(update);
+      throw Error('save failed');
+    }),
+  });
+  view.findings[1]!.manuscript.before = 'Earlier paragraph.';
+  update.findings[1]!.manuscript.before = 'Earlier paragraph.';
+  h.emit(result(view));
+  h.button('Next').click();
+  const nearby = () =>
+    h.root
+      .descendants()
+      .find(
+        (node) =>
+          node.tag === 'details' &&
+          node.children[0]?.textContent === 'Read nearby text',
+      )!;
+  const selected = () =>
+    h.root.descendants().find((node) => node.tag === 'select')!.value;
+  nearby().open = true;
+  nearby().children[0]!.focus();
+  h.doc.scrollingElement.scrollTop = 900;
+  h.doc.resetScrollOnReplace = true;
+
+  h.emit(result(update));
+  expect(selected()).toBe(view.findings[1]!.id);
+  expect(nearby().open).toBe(true);
+  expect(h.doc.activeElement).toBe(nearby().children[0]);
+
+  h.button('Reject').click();
+  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+  expect(selected()).toBe(view.findings[1]!.id);
+  expect(nearby().open).toBe(true);
+  expect(h.doc.activeElement).toBe(nearby().children[0]);
+  expect(h.doc.scrollingElement.scrollTop).toBe(900);
+  expect(h.button('Reject').disabled).toBe(true);
+});
+
+it('offers the exact original request after a failed save and a same-version confirmation read', async () => {
+  const saved = panel();
+  saved.ref.version = 2;
+  saved.findings[0]!.decision = 'accepted';
+  saved.counts.accepted = 1;
+  saved.counts.pending = 1;
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockRejectedValueOnce(
+      Error('credential=private-token provider stacktrace'),
+    )
+    .mockResolvedValueOnce(result(panel()))
+    .mockResolvedValueOnce(result(saved));
   const h = harness({ callAction });
   h.emit(result(panel()));
+  const live = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'status')!;
+  const before = live.textWrites;
+  h.button('Accept').focus();
   h.button('Accept').click();
-  await vi.waitFor(() => expect(h.button('Accept').disabled).toBe(false));
-  expect(h.root.textContent).toContain('Your decision was not confirmed');
+  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+
+  const first = callAction.mock.calls[0]![0];
+  expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+    'decision',
+    'refresh',
+  ]);
+  expect(h.root.textContent).toContain('Not saved.');
   expect(h.root.textContent).not.toContain('credential=');
   expect(h.root.textContent).not.toContain('Accepted · saved');
+  expect(h.doc.activeElement).toBe(h.button('Try again'));
+  expect(live.textContent).toBe('Not saved.');
+  expect(live.textWrites).toBe(before + 3);
+  h.emit(result(panel()));
+  expect(live.textWrites).toBe(before + 3);
+
   h.button('Accept').click();
+  expect(callAction).toHaveBeenCalledTimes(2);
+  h.button('Try again').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain('Accepted · saved'),
   );
-  const first = callAction.mock.calls[0]![0],
-    second = callAction.mock.calls[1]![0];
-  expect(first.action).toBe('decision');
-  expect(second.action).toBe('decision');
-  if (first.action === 'decision' && second.action === 'decision')
-    expect(second.idempotencyKey).toBe(first.idempotencyKey);
+  expect(callAction.mock.calls[2]![0]).toEqual(first);
+  expect(callAction).toHaveBeenCalledTimes(3);
+  expect(h.doc.activeElement).toBe(h.button('Undo'));
 });
+
+it('reports a definite storage error at the finding without an automatic re-read', async () => {
+  const failure = {
+    isError: true,
+    structuredContent: { code: 'REVIEW_STORAGE_UNAVAILABLE' },
+  };
+  const h = harness({
+    callAction: vi.fn(async () => {
+      h.emit(failure);
+      return failure;
+    }),
+  });
+  h.emit(result(panel()));
+  const live = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'status')!;
+  const before = live.textWrites;
+  h.button('Accept').focus();
+  h.button('Accept').click();
+  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+  const row = h.root
+    .descendants()
+    .find((item) => item.className === 'rai-decision-bar')!;
+  expect(row.textContent).toContain(
+    'Not saved. RAi could not store your decision.',
+  );
+  expect(row.textContent).not.toContain('Saved.');
+  expect(h.bridge.callAction).toHaveBeenCalledOnce();
+  expect(h.doc.activeElement).toBe(h.button('Try again'));
+  expect(live.textWrites).toBe(before + 2);
+  expect(live.textContent).toBe(
+    'Not saved. RAi could not store your decision.',
+  );
+});
+
+it.each(['UNAUTHORIZED', 'UI_CAPABILITY_EXPIRED'])(
+  'waits for an explicit refresh after a decision receives %s',
+  async (code) => {
+    const callAction = vi
+      .fn<ReviewBridge['callAction']>()
+      .mockResolvedValueOnce({ isError: true, structuredContent: { code } })
+      .mockResolvedValueOnce(result(panel()));
+    const h = harness({ callAction });
+    h.emit(result(panel()));
+    h.button('Accept').focus();
+    h.button('Accept').click();
+    const row = () =>
+      h.root
+        .descendants()
+        .find((item) => item.className === 'rai-decision-bar')!;
+    await vi.waitFor(() =>
+      expect(row().textContent).toContain(
+        'Connection expired. Reconnect the RAi app in ChatGPT, then refresh this review.',
+      ),
+    );
+    const refresh = row()
+      .descendants()
+      .find((item) => item.tag === 'button' && item.textContent === 'Refresh')!;
+    expect(h.doc.activeElement).toBe(refresh);
+    expect(row().textContent).not.toContain('Try again');
+    h.emit(result(panel()));
+    expect(h.button('Accept').disabled).toBe(true);
+    h.button('Accept').click();
+    h.button('Reject').click();
+    expect(callAction).toHaveBeenCalledTimes(1);
+    refresh.click();
+    await vi.waitFor(() => expect(h.button('Accept').disabled).toBe(false));
+    expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+      'decision',
+      'refresh',
+    ]);
+  },
+);
 
 it('persists Reject, Unresolved and Undo through the same authoritative action path and survives component reopening', async () => {
   let stored = panel();
@@ -547,7 +1014,9 @@ it('disables stale decisions and exports and retains readable exact passages aft
   expect(h.root.textContent).toContain('The method works in every setting.');
   expect(h.button('Accept').disabled).toBe(true);
   expect(h.button('Reject').disabled).toBe(true);
-  expect(h.button('Download review report').disabled).toBe(true);
+  expect(h.button('Download page-anchored review report (HTML)').disabled).toBe(
+    true,
+  );
   h.emit(result(panel()));
   expect(h.button('Accept').disabled).toBe(true);
   expect(h.root.textContent).toContain(
@@ -564,14 +1033,47 @@ it('keeps unsupported suggestions and missing app authority read-only', () => {
   h.emit(result(value));
   expect(h.button('Accept').disabled).toBe(true);
   expect(h.button('Reject').disabled).toBe(false);
-  expect(h.root.textContent).toContain(
+  const decisions = h.root
+    .descendants()
+    .find((node) => node.className === 'rai-decision-bar')!;
+  expect(decisions.contains(h.button('Accept'))).toBe(true);
+  expect(decisions.textContent).toContain(
     'The source does not establish this scope.',
+  );
+  const warning = decisions.children.find(
+    (node) => node.textContent === 'The source does not establish this scope.',
+  )!;
+  const actions = decisions.children.find((node) =>
+    node.contains(h.button('Accept')),
+  )!;
+  expect(decisions.children.indexOf(warning)).toBeLessThan(
+    decisions.children.indexOf(actions),
   );
   h.emit(result(value, null));
   expect(h.button('Reject').disabled).toBe(true);
   h.button('Reject').click();
   expect(h.callAction).not.toHaveBeenCalled();
   expect(h.root.textContent).toContain('Open the latest review card');
+});
+
+it('asks for a searchable manuscript when an import reports no PDF text', async () => {
+  const h = harness({
+    selectManuscript: vi.fn(async () => ({
+      structuredContent: {
+        result: {
+          receipt: { state: 'blocked', errorCode: 'SCANNED_OR_EMPTY' },
+        },
+      },
+    })),
+  });
+  h.button('Choose saved files').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'This PDF has no searchable text. Upload a PDF with selectable text.',
+    ),
+  );
+  expect(h.root.textContent).not.toContain('Ready to review');
+  expect(h.root.textContent).not.toContain('Review in progress');
 });
 
 it('shows a saved ambiguous finding with no correction and its precise reason without a duplicate comparison or decision write', () => {
@@ -653,18 +1155,62 @@ it('keeps real nonempty LaTeX source edits and their exact before/after text vis
   ];
   h.emit(result(value));
   expect(h.root.textContent).toContain('Proposed edit');
-  const compared = h.root
+  const edits = h.root
+    .descendants()
+    .find(
+      (item) => item.children[0]?.textContent === 'View exact source changes',
+    )!;
+  expect(edits.open).toBe(false);
+  expect(edits.textContent).toContain('sections/results.tex');
+  const compared = edits
     .descendants()
     .filter((item) => item.className === 'rai-diff-text')
     .map((item) => item.textContent);
-  expect(compared).toEqual([
-    proposal.before,
-    proposal.after,
-    proposal.before,
-    proposal.after,
-  ]);
+  expect(compared).toEqual([proposal.before, proposal.after]);
   expect(h.button('Accept').disabled).toBe(false);
 });
+
+it.each([
+  ['Original  <claim>\t', 'Suggested & response  ', true],
+  ['The draft says cafe\u0301  today.', 'The draft says café  today.', false],
+])(
+  'reconstructs the exact originals from an inline diff %j → %j',
+  (before, after, fullReplacement) => {
+    const h = harness(),
+      value = panel();
+    const proposal = value.findings[0]!.proposal!;
+    proposal.before = before;
+    proposal.after = after;
+    h.emit(result(value));
+    const comparison = h.root
+      .descendants()
+      .find((node) => node.className === 'rai-inline-diff')!;
+    const del = comparison.children.find((node) => node.tag === 'del')!;
+    const ins = comparison.children.find((node) => node.tag === 'ins')!;
+    const reconstruct = (omitted: string) =>
+      comparison.children
+        .filter((node) => node.tag !== omitted)
+        .map((node) => node.textContent)
+        .join('');
+    expect(reconstruct('ins')).toBe(proposal.before);
+    expect(reconstruct('del')).toBe(proposal.after);
+    expect(del.textContent).toBe(fullReplacement ? before : 'e\u0301');
+    expect(ins.textContent).toBe(fullReplacement ? after : 'é');
+    expect(del.getAttribute('aria-label')).toBe('Removed: ' + del.textContent);
+    expect(ins.getAttribute('aria-label')).toBe('Added: ' + ins.textContent);
+    const exact = h.root
+      .descendants()
+      .find(
+        (node) => node.children[0]?.textContent === 'View exact source changes',
+      )!;
+    expect(
+      exact
+        .descendants()
+        .filter((node) => node.className === 'rai-diff-text')
+        .map((node) => node.textContent),
+    ).toEqual([before, after]);
+  },
+);
 
 it('shows the actual source-only edit directly when the manuscript wording is unchanged', () => {
   const h = harness(),
@@ -709,7 +1255,9 @@ it('retains the selected original file after upload failure and retries the same
   expect(control.hidden).toBe(false);
   h.button('Retry upload').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('2 of 2 pages reviewed'),
+    expect(h.root.textContent).toContain(
+      'All available text inspected (2 of 2 pages)',
+    ),
   );
   expect(upload).toHaveBeenNthCalledWith(1, file);
   expect(upload).toHaveBeenNthCalledWith(2, file);
@@ -724,7 +1272,15 @@ it('validates repository links, handles keyboard submission, and retains the URL
   h.input('url').dispatch('input');
   h.button('Open repository').click();
   expect(importRepository).not.toHaveBeenCalled();
-  expect(h.root.textContent).toContain('Enter a GitHub repository link');
+  const alert = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'alert')!;
+  expect(alert.hidden).toBe(false);
+  expect(alert.textContent).toBe(
+    'Enter a GitHub repository link, such as https://github.com/author/manuscript.',
+  );
+  expect(h.doc.activeElement).toBe(h.input('url'));
+  expect(h.input('url').getAttribute('aria-invalid')).toBe('true');
   h.input('url').value = 'https://github.com/decoy/paper/../../target/paper';
   h.input('url').dispatch('input');
   h.button('Open repository').click();
@@ -764,42 +1320,170 @@ it('describes a connected GitHub handoff without claiming the manuscript was imp
   expect(h.root.textContent).not.toContain('Manuscript added.');
 });
 
-it('delegates real downloads to the host adapter without constructing replacement output in the browser', async () => {
-  const h = harness({
-    callAction: vi.fn(async () => ({
-      _meta: {
-        download: {
-          filename: 'review.html',
-          url: 'https://example.com/private-download',
+it.each([
+  ['pdf', 'Download page-anchored review report (HTML)'],
+  ['latex', 'Download review report (HTML)'],
+] as const)(
+  'delegates the %s HTML report download to the host adapter',
+  async (format, label) => {
+    const h = harness({
+      callAction: vi.fn(async () => ({
+        _meta: {
+          download: {
+            filename: 'review.html',
+            url: 'https://example.com/private-download',
+          },
         },
-      },
-    })),
-  });
+      })),
+    });
+    const value = panel();
+    value.manuscript.format = format;
+    h.emit(result(value));
+    h.button(label).click();
+    await vi.waitFor(() =>
+      expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+    );
+    expect(h.bridge.callAction).toHaveBeenCalledWith({
+      action: 'export',
+      handle: 'private-review-handle',
+      kind: 'review-report',
+    });
+    expect(h.root.descendants().some((element) => element.tag === 'a')).toBe(
+      false,
+    );
+    expect(h.root.textContent).not.toContain('private-download');
+  },
+);
+
+it.each([
+  ['corrected-project-zip', 'Download project with accepted edits (ZIP)'],
+  ['accepted-source-zip', 'Download changed TeX/Bib files (ZIP)'],
+] as const)(
+  'sends the existing %s action when the source download is clicked',
+  async (kind, label) => {
+    const h = harness({ callAction: vi.fn(async () => ({})) });
+    const value = panel();
+    value.manuscript.format = 'latex';
+    value.exports = [
+      { kind, label: 'Older label from the service', available: true },
+    ];
+    h.emit(result(value));
+    h.button(label).click();
+    expect(h.bridge.callAction).toHaveBeenCalledWith({
+      action: 'export',
+      handle: value.ref.handle,
+      kind,
+    });
+    await vi.waitFor(() =>
+      expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+    );
+  },
+);
+
+it('checks an unconfirmed decision once and reports Saved only after the authoritative read', async () => {
+  const recheck = deferred<ReviewToolResult>();
+  const unconfirmed = panel();
+  unconfirmed.ref.version++;
+  unconfirmed.findings[0]!.decision = 'accepted';
+  unconfirmed.counts.accepted = 1;
+  unconfirmed.counts.pending = 1;
+  unconfirmed.saved.state = 'saving';
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockResolvedValueOnce(result(unconfirmed))
+    .mockImplementationOnce(() => recheck.promise);
+  const h = harness({ callAction });
   h.emit(result(panel()));
-  h.button('Download review report').click();
+  const row = () =>
+    h.root.descendants().find((item) => item.className === 'rai-decision-bar')!;
+  const live = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'status')!;
+  const before = live.textWrites;
+  h.button('Accept').focus();
+  h.button('Accept').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+    expect(row().textContent).toContain(
+      'Not confirmed yet. Your decision may have been saved. Checking the current review…',
+    ),
   );
-  expect(h.bridge.callAction).toHaveBeenCalledWith({
-    action: 'export',
-    handle: 'private-review-handle',
-    kind: 'review-report',
-  });
-  expect(h.root.descendants().some((element) => element.tag === 'a')).toBe(
-    false,
-  );
-  expect(h.root.textContent).not.toContain('private-download');
+  expect(row().textContent).not.toContain('Saved.');
+  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.button('Reject').disabled).toBe(true);
+  expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+    'decision',
+    'refresh',
+  ]);
+  expect(live.textWrites).toBe(before + 2);
+
+  const saved = structuredClone(unconfirmed);
+  saved.saved.state = 'saved';
+  h.emit(result(saved));
+  expect(row().textContent).not.toContain('Saved.');
+  expect(live.textWrites).toBe(before + 2);
+  recheck.resolve(result(saved));
+  await vi.waitFor(() => expect(row().textContent).toContain('Saved.'));
+  expect(live.textWrites).toBe(before + 3);
+  expect(h.doc.activeElement).toBe(h.button('Undo'));
+  expect(callAction).toHaveBeenCalledTimes(2);
 });
 
-it('does not turn an unconfirmed mutation response into a successful saved decision', async () => {
-  const h = harness({ callAction: vi.fn(async () => result(panel())) });
+it('keeps an unreadable decision uncertain and offers a manual refresh', async () => {
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
+    .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
+    .mockResolvedValueOnce(result(panel()));
+  const h = harness({ callAction });
+  h.emit(result(panel()));
+  h.button('Accept').focus();
+  h.button('Accept').click();
+  const row = () =>
+    h.root.descendants().find((item) => item.className === 'rai-decision-bar')!;
+  await vi.waitFor(() =>
+    expect(row().textContent).toContain(
+      'Not confirmed yet. Your decision may have been saved. Refresh to check the current review.',
+    ),
+  );
+  const refresh = row()
+    .descendants()
+    .find((item) => item.tag === 'button' && item.textContent === 'Refresh')!;
+  expect(h.doc.activeElement).toBe(refresh);
+  expect(row().textContent).not.toContain('Try again');
+  expect(callAction).toHaveBeenCalledTimes(2);
+  h.button('Reject').click();
+  expect(callAction).toHaveBeenCalledTimes(2);
+  refresh.click();
+  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+  expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+    'decision',
+    'refresh',
+    'refresh',
+  ]);
+  expect(h.doc.activeElement).toBe(h.button('Try again'));
+});
+
+it('does not replay an uncertain action against a newer review version', async () => {
+  const later = panel();
+  later.ref.version++;
+  later.findings[0]!.decision = 'rejected';
+  later.counts.pending--;
+  later.counts.rejected++;
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
+    .mockResolvedValueOnce(result(later));
+  const h = harness({ callAction });
   h.emit(result(panel()));
   h.button('Accept').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('Your decision was not confirmed'),
+    expect(h.root.textContent).toContain(
+      'Not confirmed yet. The saved review changed. Check the current decision before choosing again.',
+    ),
   );
-  expect(h.root.textContent).not.toContain('Accepted · saved');
-  expect(h.button('Accept').disabled).toBe(false);
+  expect(h.root.textContent).not.toContain('Try again');
+  expect(h.button('Reject').getAttribute('aria-pressed')).toBe('true');
+  expect(callAction).toHaveBeenCalledTimes(2);
 });
 
 it('refreshes active work only while visible and stops polling and subscriptions on disposal', async () => {
@@ -969,7 +1653,9 @@ it('offers a saved-file retry after FILE_HOST_DENIED and preserves it if the lib
   await vi.waitFor(() => expect(h.button('Retry import').disabled).toBe(false));
   h.button('Retry import').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('2 of 2 pages reviewed'),
+    expect(h.root.textContent).toContain(
+      'All available text inspected (2 of 2 pages)',
+    ),
   );
   expect(h.bridge.retryIntake).toHaveBeenCalledOnce();
 });
@@ -1041,10 +1727,10 @@ it('offers explicit direct recovery after native delivery failure and displays o
   });
   const h = harness({ callAction, getDiagnostic: () => diagnostic });
   h.emit(result(panel()));
-  h.button('Download review report').click();
+  h.button('Download page-anchored review report (HTML)').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain(
-      'ChatGPT did not complete this download',
+      'ChatGPT did not deliver this download',
     ),
   );
   expect(h.root.textContent).toContain('Stage: ChatGPT file delivery.');
@@ -1089,7 +1775,13 @@ it('promotes an exact unique evidence quote and keeps the original JATS passage 
     focused.descendants().find((item) => item.tag === 'blockquote')!
       .textContent,
   ).toBe(selected);
-  const full = focused.descendants().find((item) => item.tag === 'details')!;
+  const full = h.root
+    .descendants()
+    .find(
+      (item) =>
+        item.tag === 'details' &&
+        item.children[0]?.textContent === 'View complete inspected passage',
+    )!;
   expect(full.open).toBe(false);
   expect(
     full
@@ -1136,7 +1828,7 @@ it('does not promote a missing or ambiguous quote from source qualifications', (
   );
 });
 
-it('gives a finding a human title and separates its explanation, exact source quote, model assessment and technical details', () => {
+it('puts the claim, selected evidence and proposed edit before decisions in the shared narrow and wide DOM order', () => {
   const value = panel();
   const finding = value.findings[0]!,
     source = finding.evidence[0]!;
@@ -1178,6 +1870,68 @@ it('gives a finding a human title and separates its explanation, exact source qu
     )!;
   expect(explanation.open).toBe(false);
   expect(explanation.textContent).toContain(finding.reason);
+  const article = h.root.descendants().find((node) => node.tag === 'article')!;
+  const readingPath = article.descendants();
+  const order = [
+    readingPath.findIndex(
+      (node) =>
+        node.tag === 'h2' &&
+        node.textContent === 'Check whether the source supports this claim',
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.className === 'rai-finding-badge' &&
+        node.textContent === 'Not reviewed',
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.className === 'rai-finding-summary' &&
+        node.textContent === 'The cited experiment covers only one setting.',
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.tag === 'blockquote' &&
+        node.textContent === finding.manuscript.text,
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.tag === 'blockquote' && node.textContent === 'a single setting',
+    ),
+    readingPath.findIndex(
+      (node) => node.className === 'rai-source-qualifications',
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.tag === 'h3' &&
+        ['Proposed edit', 'Text recommendation'].includes(node.textContent),
+    ),
+    readingPath.findIndex((node) => node.className === 'rai-inline-diff'),
+    readingPath.findIndex((node) => node.tag === 'del'),
+    readingPath.findIndex((node) => node.tag === 'ins'),
+    readingPath.findIndex((node) => node.className === 'rai-decision-bar'),
+    readingPath.findIndex((node) => node === h.button('Accept')),
+    readingPath.findIndex((node) => node.tag === 'details'),
+  ];
+  expect(order[0]).toBeGreaterThan(0);
+  for (let index = 1; index < order.length; index++)
+    expect(order[index]).toBeGreaterThan(order[index - 1]!);
+  const fullPassage = readingPath.find(
+    (node) =>
+      node.tag === 'details' &&
+      node.children[0]?.textContent === 'View complete inspected passage',
+  )!;
+  expect(readingPath.indexOf(fullPassage)).toBeGreaterThan(
+    readingPath.indexOf(h.button('Accept')),
+  );
+  expect(
+    fullPassage
+      .descendants()
+      .some(
+        (node) =>
+          node.tag === 'blockquote' &&
+          node.textContent === source.passage!.text,
+      ),
+  ).toBe(true);
   const assessment = h.root
     .descendants()
     .find((item) => item.className === 'rai-model-assessment')!;
@@ -1221,8 +1975,18 @@ it('opens only the recorded public source/page target through the host and retai
   const url = 'https://proceedings.mlr.press/v70/guo17a/guo17a.pdf#page=6';
   source.sourceLink = { url, label: 'Open source PDF · page 6' };
   h.emit(result(value));
-  const link = h.root.descendants().find((item) => item.tag === 'a')!;
+  const details = h.root
+    .descendants()
+    .find(
+      (item) =>
+        item.children[0]?.textContent === 'Source and extraction details',
+    )!;
+  expect(details.open).toBe(false);
+  const link = details.descendants().find((item) => item.tag === 'a')!;
   expect(link.href).toBe(url);
+  details.open = true;
+  expect(link.textContent).toContain(source.title);
+  expect(link.getAttribute('aria-label')).toContain(source.title);
   expect(link.getAttribute('aria-label')).toContain('opens in a new tab');
   const preventDefault = vi.fn();
   link.focus();
@@ -1356,14 +2120,14 @@ it('shows the native delivery wait after preparation instead of leaving an ambig
     },
   });
   h.emit(result(panel()));
-  h.button('Download review report').click();
+  h.button('Download page-anchored review report (HTML)').click();
   expect(h.root.textContent).toContain(
     'Waiting for ChatGPT’s download response…',
   );
   expect(
     h.root
       .descendants()
-      .find((item) => item.getAttribute('role') === 'status')!
+      .find((item) => item.className === 'rai-status')!
       .getAttribute('data-review-stage'),
   ).toBe('native-download');
   expect(h.root.textContent).not.toContain('Download requested in ChatGPT.');
