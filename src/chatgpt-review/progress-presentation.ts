@@ -52,9 +52,13 @@ export function presentReviewProgress(
       ? '1 finding needs your decision'
       : pending > 1
         ? `${pending} findings need your decision`
-        : accepted + rejected + unresolved > 0
-          ? 'No decisions left'
-          : 'No concerns were recorded in the text inspected';
+        : unresolved === 1
+          ? '1 finding needs follow-up'
+          : unresolved > 1
+            ? `${unresolved} findings need follow-up`
+            : accepted + rejected > 0
+              ? 'No decisions left'
+              : 'No concerns were recorded in the text inspected';
 
   const sourceStale = context.blocked === 'stale' || panel.state === 'stale';
   const snapshotStatus = context.snapshotCheckFailed

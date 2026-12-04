@@ -98,8 +98,15 @@ class TestElement {
     this.children.unshift(...children);
   }
   replaceChildren(...children: TestElement[]) {
+    const hadFocus = this.contains(this.ownerDocument.activeElement);
     this.ownText = '';
     this.children = children;
+    if (
+      this.ownerDocument.resetFocusOnReplace &&
+      hadFocus &&
+      !this.contains(this.ownerDocument.activeElement)
+    )
+      this.ownerDocument.activeElement = this.ownerDocument.body;
     if (this.ownerDocument.resetScrollOnReplace)
       this.ownerDocument.scrollingElement.scrollTop = 0;
   }
@@ -137,7 +144,9 @@ class TestElement {
   }
 }
 class TestDocument {
+  body = new TestElement('body', this);
   activeElement: TestElement | null = null;
+  resetFocusOnReplace = false;
   visibilityState = 'visible';
   scrollingElement = { scrollTop: 0 };
   resetScrollOnReplace = false;
@@ -301,6 +310,339 @@ function harness(
   };
 }
 
+function selectedFinding(h: ReturnType<typeof harness>): string | undefined {
+  return h.root.descendants().find((node) => node.tag === 'select')?.value;
+}
+
+function hasButton(h: ReturnType<typeof harness>, text: string): boolean {
+  return h.root
+    .descendants()
+    .some((node) => node.tag === 'button' && node.textContent === text);
+}
+
+it.each([1, 2])(
+  'keeps %i follow-up concerns visible after all pending decisions are made',
+  (count) => {
+    const view = panel();
+    view.findings = view.findings.slice(0, count);
+    for (const finding of view.findings) finding.decision = 'unresolved';
+    view.counts = { accepted: 0, rejected: 0, pending: 0, unresolved: count };
+    const h = harness();
+    h.emit(result(view));
+    expect(h.root.textContent).toContain(
+      count === 1 ? '1 finding needs follow-up' : '2 findings need follow-up',
+    );
+    expect(h.root.textContent).not.toContain('No decisions left');
+    expect(h.root.textContent).toContain('Unresolved · saved');
+  },
+);
+
+function savedDecision(
+  initial: ReviewPanel,
+  id: string,
+  decision: ReviewPanel['findings'][number]['decision'],
+): ReviewPanel {
+  const saved = structuredClone(initial);
+  saved.ref.version++;
+  const finding = saved.findings.find((item) => item.id === id)!;
+  saved.counts[finding.decision]--;
+  saved.counts[decision]++;
+  finding.decision = decision;
+  return saved;
+}
+
+it('separates usable corrections from notes, blocked proposals and no-op changes without altering the review', () => {
+  const view = panel();
+  const blocked = structuredClone(view.findings[0]!);
+  blocked.id = 'blocked';
+  blocked.proposal!.canAccept = false;
+  blocked.proposal!.blockedReason = 'The source needs checking.';
+  const noop = structuredClone(view.findings[0]!);
+  noop.id = 'noop';
+  noop.proposal!.after = noop.proposal!.before;
+  view.findings.push(blocked, noop);
+  view.counts.pending = 4;
+  const original = structuredClone(view);
+  const h = harness();
+  h.emit(result(view));
+  expect(h.root.textContent).toContain('4 concerns · 1 correction ready');
+  h.button('Ready corrections 1').click();
+  expect(selectedFinding(h)).toBe(view.findings[0]!.id);
+  expect(h.button('Accept change').disabled).toBe(false);
+  expect(h.button('All 1').getAttribute('aria-pressed')).toBe('true');
+  h.button('Needs review 3').click();
+  expect(selectedFinding(h)).toBe(view.findings[1]!.id);
+  expect(h.button('Dismiss').disabled).toBe(false);
+  expect(h.button('Needs follow-up').disabled).toBe(false);
+  expect(
+    h.root.descendants().some((node) => node.textContent === 'Accept change'),
+  ).toBe(false);
+  h.button('Next').click();
+  expect(h.root.textContent).toContain('The source needs checking.');
+  expect(view).toEqual(original);
+  expect(h.callAction).not.toHaveBeenCalled();
+});
+
+it('groups LaTeX corrections using real source edits, including a bibliography-only edit', () => {
+  const view = panel();
+  view.manuscript.format = 'latex';
+  view.findings[0]!.proposal!.edits = [];
+  const h = harness();
+  h.emit(result(view));
+  expect(h.root.textContent).toContain('Ready corrections 0');
+  expect(h.root.textContent).toContain('Needs review 2');
+  view.ref.version++;
+  view.findings[0]!.proposal!.before = view.findings[0]!.proposal!.after;
+  view.findings[0]!.proposal!.edits = [
+    { file: 'references.bib', before: 'year={2020}', after: 'year={2021}' },
+  ];
+  h.emit(result(view));
+  expect(h.root.textContent).toContain('Ready corrections 1');
+  expect(h.button('Accept change').disabled).toBe(false);
+});
+
+it('shows a fully inspected notes-only review without implying that any correction is ready', () => {
+  const view = panel();
+  view.progress = { assessed: 99, total: 99, prepared: 99, unit: 'paragraphs' };
+  view.findings = Array.from({ length: 22 }, (_, i) => ({
+    ...structuredClone(view.findings[1]!),
+    id: `note-${i}`,
+  }));
+  view.counts.pending = 22;
+  const h = harness();
+  h.emit(result(view));
+  expect(h.root.textContent).toContain(
+    'All available text inspected (99 of 99 paragraphs)',
+  );
+  expect(h.root.textContent).toContain('22 concerns · 0 corrections ready');
+  expect(h.root.textContent).toContain('Needs review 22');
+  expect(hasButton(h, 'Accept change')).toBe(false);
+  expect(h.button('Dismiss').disabled).toBe(false);
+  expect(h.button('Needs follow-up').disabled).toBe(false);
+  expect(h.bridge.callAction).not.toHaveBeenCalled();
+});
+
+it.each(['REVIEW_STALE', 'UNAUTHORIZED', 'unknown'] as const)(
+  'keeps the current finding open after an unconfirmed %s decision',
+  async (code) => {
+    const view = panel();
+    const h = harness({
+      callAction: vi.fn(async () => ({
+        isError: true,
+        structuredContent: { code },
+      })),
+    });
+    h.emit(result(view));
+    h.button('Accept change').click();
+    await vi.waitFor(() =>
+      expect(h.bridge.callAction).toHaveBeenCalledTimes(
+        code === 'unknown' ? 2 : 1,
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(h.root.textContent).not.toContain('Saving decision…'),
+    );
+    expect(selectedFinding(h)).toBe(view.findings[0]!.id);
+    expect(h.root.textContent).not.toContain('Accepted · saved.');
+  },
+);
+
+it('ignores a late decision reply after a different review is opened', async () => {
+  const view = panel();
+  const pending = deferred<ReviewToolResult>();
+  const h = harness({ callAction: vi.fn(() => pending.promise) });
+  h.emit(result(view));
+  h.button('Accept change').click();
+  const other = panel();
+  other.ref.handle = 'other-owned-review';
+  other.manuscript.name = 'other-manuscript.pdf';
+  h.emit(result(other));
+  pending.resolve(
+    result(savedDecision(view, view.findings[0]!.id, 'accepted')),
+  );
+  await vi.waitFor(() => expect(h.button('Refresh').disabled).toBe(false));
+  expect(h.root.textContent).toContain('other-manuscript.pdf');
+  expect(selectedFinding(h)).toBe(other.findings[0]!.id);
+  expect(h.root.textContent).not.toContain('Accepted · saved.');
+  expect(h.bridge.callAction).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['Accept change', 'accepted'],
+  ['Reject change', 'rejected'],
+  ['Needs follow-up', 'unresolved'],
+] as const)(
+  'advances after a confirmed %s, skips decided findings, and focuses the next heading',
+  async (label, decision) => {
+    const view = panel();
+    const decided = structuredClone(view.findings[0]!);
+    decided.id = 'already-reviewed';
+    decided.decision = 'rejected';
+    view.findings.splice(1, 0, decided);
+    view.counts.rejected++;
+    const pending = deferred<ReviewToolResult>();
+    const h = harness({ callAction: vi.fn(() => pending.promise) });
+    h.doc.resetFocusOnReplace = true;
+    h.emit(result(view));
+    h.button(label).focus();
+    h.button(label).click();
+    expect(selectedFinding(h)).toBe(view.findings[0]!.id);
+    pending.resolve(
+      result(savedDecision(view, view.findings[0]!.id, decision)),
+    );
+    await vi.waitFor(() =>
+      expect(selectedFinding(h)).toBe(view.findings[2]!.id),
+    );
+    expect(h.doc.activeElement?.getAttribute('data-focus-key')).toBe(
+      `finding-heading-${view.findings[2]!.id}`,
+    );
+    expect(h.doc.activeElement?.scrollIntoView).toHaveBeenCalledOnce();
+    expect(h.bridge.callAction).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('holds a pending-filter selection through an intermediate snapshot and advances once after recovery confirms the save', async () => {
+  const view = panel();
+  const saved = savedDecision(view, view.findings[0]!.id, 'accepted');
+  const unconfirmed = structuredClone(saved);
+  unconfirmed.saved.state = 'saving';
+  const check = deferred<ReviewToolResult>();
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockResolvedValueOnce(result(unconfirmed))
+    .mockImplementationOnce(() => check.promise);
+  const h = harness({ callAction });
+  h.emit(result(view));
+  h.button('Awaiting decision 2').click();
+  h.button('Accept change').click();
+  await vi.waitFor(() => expect(callAction).toHaveBeenCalledTimes(2));
+  expect(selectedFinding(h)).toBe(view.findings[0]!.id);
+  h.emit(result(saved));
+  expect(selectedFinding(h)).toBe(view.findings[0]!.id);
+  check.resolve(result(saved));
+  await vi.waitFor(() => expect(selectedFinding(h)).toBe(view.findings[1]!.id));
+  h.emit(result(saved));
+  expect(selectedFinding(h)).toBe(view.findings[1]!.id);
+  expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+    'decision',
+    'refresh',
+  ]);
+});
+
+it.each(['Next', 'Needs review 1', 'Awaiting decision 2'] as const)(
+  'preserves manual %s navigation made while a decision is saving',
+  async (control) => {
+    const view = panel();
+    const pending = deferred<ReviewToolResult>();
+    const h = harness({ callAction: vi.fn(() => pending.promise) });
+    h.emit(result(view));
+    h.button('Accept change').click();
+    h.button(control).click();
+    const selection = selectedFinding(h);
+    pending.resolve(
+      result(savedDecision(view, view.findings[0]!.id, 'accepted')),
+    );
+    await vi.waitFor(() =>
+      expect(h.root.textContent).toContain('Accepted · saved.'),
+    );
+    // Pending filtering naturally removes the saved item when confirmation arrives.
+    expect(selectedFinding(h)).toBe(
+      control === 'Awaiting decision 2' ? view.findings[1]!.id : selection,
+    );
+  },
+);
+
+it('respects the current group and wraps to an earlier pending note, then keeps the last saved note readable', async () => {
+  let stored = panel();
+  stored.findings[0]!.proposal = null;
+  const h = harness({
+    callAction: vi.fn(async (request) => {
+      if (request.action !== 'decision') return result(stored);
+      stored = savedDecision(
+        stored,
+        request.findingId,
+        request.decision === 'undo' ? 'pending' : 'rejected',
+      );
+      return result(stored);
+    }),
+  });
+  h.emit(result(stored));
+  h.button('Needs review 2').click();
+  h.button('Next').click();
+  h.button('Dismiss').click();
+  await vi.waitFor(() =>
+    expect(selectedFinding(h)).toBe(stored.findings[0]!.id),
+  );
+  h.button('Dismiss').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'No more pending findings in this view.',
+    ),
+  );
+  expect(selectedFinding(h)).toBe(stored.findings[0]!.id);
+  h.button('Undo').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Decision undone · saved.'),
+  );
+  expect(selectedFinding(h)).toBe(stored.findings[0]!.id);
+  expect(h.bridge.callAction).toHaveBeenCalledTimes(3);
+});
+
+it('does not jump out of an exhausted correction group into a pending note', async () => {
+  const view = panel();
+  const h = harness({
+    callAction: vi.fn(async () =>
+      result(savedDecision(view, view.findings[0]!.id, 'accepted')),
+    ),
+  });
+  h.emit(result(view));
+  h.button('Ready corrections 1').click();
+  h.button('Accept change').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'No more pending findings in this view.',
+    ),
+  );
+  expect(selectedFinding(h)).toBe(view.findings[0]!.id);
+  expect(h.root.textContent).toContain('0 corrections ready');
+  h.button('Needs review 1').click();
+  expect(selectedFinding(h)).toBe(view.findings[1]!.id);
+});
+
+it('advances within a saved-state filter when the current decision changes', async () => {
+  const view = panel();
+  for (const finding of view.findings) finding.decision = 'accepted';
+  view.counts = { accepted: 2, rejected: 0, unresolved: 0, pending: 0 };
+  const h = harness({
+    callAction: vi.fn(async () =>
+      result(savedDecision(view, view.findings[0]!.id, 'unresolved')),
+    ),
+  });
+  h.emit(result(view));
+  h.button('Accepted 2').click();
+  h.button('Needs follow-up').click();
+  await vi.waitFor(() => expect(selectedFinding(h)).toBe(view.findings[1]!.id));
+  expect(h.button('Accepted 1').getAttribute('aria-pressed')).toBe('true');
+  expect(h.bridge.callAction).toHaveBeenCalledTimes(1);
+});
+
+it('keeps focus on an external control used while saving', async () => {
+  const view = panel();
+  const pending = deferred<ReviewToolResult>();
+  const h = harness({ callAction: vi.fn(() => pending.promise) });
+  h.doc.resetFocusOnReplace = true;
+  h.emit(result(view));
+  h.button('Accept change').focus();
+  h.button('Accept change').click();
+  const external = h.doc.createElement('input');
+  external.focus();
+  pending.resolve(
+    result(savedDecision(view, view.findings[0]!.id, 'accepted')),
+  );
+  await vi.waitFor(() => expect(selectedFinding(h)).toBe(view.findings[1]!.id));
+  expect(h.doc.activeElement).toBe(external);
+});
+
 it.each(['current', 'invalid-capability', 'mismatched-handle'] as const)(
   'revalidates a hydrated host card through the actual bridge/controller: %s',
   async (outcome) => {
@@ -329,7 +671,7 @@ it.each(['current', 'invalid-capability', 'mismatched-handle'] as const)(
     });
     const h = harness(bridge, 0, true);
     expect(h.root.textContent).toContain('Saved snapshot');
-    expect(h.button('Accept').disabled).toBe(true);
+    expect(h.button('Accept change').disabled).toBe(true);
     await h.client.start();
     expect(callTool).toHaveBeenCalledTimes(1);
     expect(callTool).toHaveBeenCalledWith('rai_review_panel_read', {
@@ -340,9 +682,9 @@ it.each(['current', 'invalid-capability', 'mismatched-handle'] as const)(
     expect(h.root.textContent).not.toContain('renewed-private-capability');
     if (outcome === 'current') {
       expect(h.root.textContent).not.toContain('Saved snapshot');
-      expect(h.button('Accept').disabled).toBe(false);
+      expect(h.button('Accept change').disabled).toBe(false);
     } else {
-      expect(h.button('Accept').disabled).toBe(true);
+      expect(h.button('Accept change').disabled).toBe(true);
       expect(h.root.textContent).toContain('earlier snapshot');
       if (outcome === 'mismatched-handle')
         expect(h.root.textContent).not.toContain('foreign-review-handle');
@@ -583,10 +925,10 @@ it('waits for authoritative persistence, binds the exact version/finding, suppre
     .descendants()
     .filter((node) => node.className === 'rai-decision-bar');
   expect(decisionRows).toHaveLength(1);
-  expect(decisionRows[0]!.contains(h.button('Accept'))).toBe(true);
-  h.button('Accept').focus();
-  h.button('Accept').click();
-  h.button('Accept').click();
+  expect(decisionRows[0]!.contains(h.button('Accept change'))).toBe(true);
+  h.button('Accept change').focus();
+  h.button('Accept change').click();
+  h.button('Accept change').click();
   expect(h.bridge.callAction).toHaveBeenCalledTimes(1);
   expect(h.root.textContent).toContain('Saving decision…');
   expect(
@@ -611,9 +953,13 @@ it('waits for authoritative persistence, binds the exact version/finding, suppre
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain('Accepted · saved'),
   );
-  expect(h.button('Accept').disabled).toBe(true);
+  expect(selectedFinding(h)).toBe(saved.findings[1]!.id);
+  expect(h.doc.activeElement?.getAttribute('data-focus-key')).toBe(
+    `finding-heading-${saved.findings[1]!.id}`,
+  );
+  h.button('Previous').click();
+  expect(h.button('Accept change').disabled).toBe(true);
   expect(h.button('Undo').disabled).toBe(false);
-  expect(h.doc.activeElement).toBe(h.button('Undo'));
 });
 
 it('renders decision and scope status and announces a saved decision once without changing focus', async () => {
@@ -655,7 +1001,7 @@ it('renders decision and scope status and announces a saved decision once withou
   const live = liveRegions[0]!;
   const before = live.textWrites;
   h.button('All 2').focus();
-  h.button('Accept').click();
+  h.button('Accept change').click();
   expect(live.textContent).toBe('Saving…');
   expect(live.textWrites).toBe(before + 1);
   const saved = structuredClone(initial);
@@ -735,9 +1081,9 @@ it('jumps to the proposed edit heading and keeps focus and scroll through an upd
 });
 
 it.each([
-  ['Accept', 'accept', 'accepted'],
-  ['Reject', 'reject', 'rejected'],
-  ['Unresolved', 'unresolved', 'unresolved'],
+  ['Accept change', 'accept', 'accepted'],
+  ['Reject change', 'reject', 'rejected'],
+  ['Needs follow-up', 'unresolved', 'unresolved'],
 ] as const)(
   'sends %s from the single compact row through the existing decision path',
   async (label, action, outcome) => {
@@ -750,7 +1096,9 @@ it.each([
     h.emit(result(panel()));
     h.button(label).focus();
     h.button(label).click();
-    await vi.waitFor(() => expect(h.button('Undo').disabled).toBe(false));
+    await vi.waitFor(() =>
+      expect(selectedFinding(h)).toBe(saved.findings[1]!.id),
+    );
     expect(h.bridge.callAction).toHaveBeenCalledExactlyOnceWith({
       action: 'decision',
       handle: saved.ref.handle,
@@ -759,8 +1107,12 @@ it.each([
       decision: action,
       idempotencyKey: expect.any(String),
     });
+    expect(h.doc.activeElement?.getAttribute('data-focus-key')).toBe(
+      `finding-heading-${saved.findings[1]!.id}`,
+    );
+    h.button('Previous').click();
     expect(h.button(label).getAttribute('aria-pressed')).toBe('true');
-    expect(h.doc.activeElement).toBe(h.button('Undo'));
+    expect(h.button('Undo').disabled).toBe(false);
   },
 );
 
@@ -798,13 +1150,13 @@ it('keeps the selected finding and an open disclosure focused through updates an
   expect(nearby().open).toBe(true);
   expect(h.doc.activeElement).toBe(nearby().children[0]);
 
-  h.button('Reject').click();
+  h.button('Dismiss').click();
   await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
   expect(selected()).toBe(view.findings[1]!.id);
   expect(nearby().open).toBe(true);
   expect(h.doc.activeElement).toBe(nearby().children[0]);
   expect(h.doc.scrollingElement.scrollTop).toBe(900);
-  expect(h.button('Reject').disabled).toBe(true);
+  expect(h.button('Dismiss').disabled).toBe(true);
 });
 
 it('offers the exact original request after a failed save and a same-version confirmation read', async () => {
@@ -826,8 +1178,8 @@ it('offers the exact original request after a failed save and a same-version con
     .descendants()
     .find((item) => item.getAttribute('role') === 'status')!;
   const before = live.textWrites;
-  h.button('Accept').focus();
-  h.button('Accept').click();
+  h.button('Accept change').focus();
+  h.button('Accept change').click();
   await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
 
   const first = callAction.mock.calls[0]![0];
@@ -844,7 +1196,7 @@ it('offers the exact original request after a failed save and a same-version con
   h.emit(result(panel()));
   expect(live.textWrites).toBe(before + 3);
 
-  h.button('Accept').click();
+  h.button('Accept change').click();
   expect(callAction).toHaveBeenCalledTimes(2);
   h.button('Try again').click();
   await vi.waitFor(() =>
@@ -852,7 +1204,10 @@ it('offers the exact original request after a failed save and a same-version con
   );
   expect(callAction.mock.calls[2]![0]).toEqual(first);
   expect(callAction).toHaveBeenCalledTimes(3);
-  expect(h.doc.activeElement).toBe(h.button('Undo'));
+  expect(selectedFinding(h)).toBe(saved.findings[1]!.id);
+  expect(h.doc.activeElement?.getAttribute('data-focus-key')).toBe(
+    `finding-heading-${saved.findings[1]!.id}`,
+  );
 });
 
 it.each([
@@ -1033,7 +1388,7 @@ it.each([
             signal,
           );
       };
-      h.button('Accept').click();
+      h.button('Accept change').click();
       const expectedCode = {
         'confirmation-read': 'REVIEW_STORAGE_UNAVAILABLE',
         'concurrent-version': 'REVIEW_VERSION_CONFLICT',
@@ -1089,7 +1444,7 @@ it.each([
       expect(committed?.decisions.at(-1)?.key).toBe(
         callTool.mock.calls[0]![1].idempotencyKey,
       );
-      expect(h.button('Accept').disabled).toBe(true);
+      expect(h.button('Accept change').disabled).toBe(true);
     } finally {
       component?.dispose();
       confirmationGate.resolve(undefined);
@@ -1115,8 +1470,8 @@ it('reports a definite pre-write refusal at the finding without an automatic re-
     .descendants()
     .find((item) => item.getAttribute('role') === 'status')!;
   const before = live.textWrites;
-  h.button('Accept').focus();
-  h.button('Accept').click();
+  h.button('Accept change').focus();
+  h.button('Accept change').click();
   const refresh = () =>
     h.root
       .descendants()
@@ -1162,9 +1517,9 @@ it.each([
     await h.client.start();
     expect(h.root.textContent).toContain('Available text reviewed');
     expect(h.root.textContent).toContain('All available text inspected');
-    expect(h.button('Accept').disabled).toBe(false);
-    h.button('Accept').focus();
-    h.button('Accept').click();
+    expect(h.button('Accept change').disabled).toBe(false);
+    h.button('Accept change').focus();
+    h.button('Accept change').click();
     const row = () =>
       h.root
         .descendants()
@@ -1182,20 +1537,22 @@ it.each([
     expect(h.root.textContent).not.toContain('Available text reviewed');
     expect(h.root.textContent).not.toContain('All available text inspected');
     for (const label of [
-      'Accept',
-      'Reject',
-      'Unresolved',
+      'Accept change',
+      'Reject change',
+      'Needs follow-up',
       'Download page-anchored review report (HTML)',
     ])
       expect(h.button(label).disabled).toBe(true);
     h.emit(result(current));
     expect(h.root.textContent).not.toContain('Available text reviewed');
-    expect(h.button('Accept').disabled).toBe(true);
-    h.button('Accept').click();
-    h.button('Reject').click();
+    expect(h.button('Accept change').disabled).toBe(true);
+    h.button('Accept change').click();
+    h.button('Reject change').click();
     expect(callAction).toHaveBeenCalledTimes(2);
     refresh.click();
-    await vi.waitFor(() => expect(h.button('Accept').disabled).toBe(false));
+    await vi.waitFor(() =>
+      expect(h.button('Accept change').disabled).toBe(false),
+    );
     expect(h.root.textContent).toContain('Available text reviewed');
     expect(h.root.textContent).toContain('All available text inspected');
     expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
@@ -1227,12 +1584,20 @@ it('persists Reject, Unresolved and Undo through the same authoritative action p
   });
   const h = harness({ callAction });
   h.emit(result(stored));
-  for (const label of ['Reject', 'Unresolved', 'Undo']) {
+  for (const label of ['Reject change', 'Needs follow-up', 'Undo']) {
     h.button(label).click();
-    await vi.waitFor(() => expect(h.button('Accept').disabled).toBe(false));
+    if (label !== 'Undo') {
+      await vi.waitFor(() =>
+        expect(selectedFinding(h)).toBe(stored.findings[1]!.id),
+      );
+      h.button('Previous').click();
+    }
+    await vi.waitFor(() =>
+      expect(h.button('Accept change').disabled).toBe(false),
+    );
   }
   expect(stored.findings[0]!.decision).toBe('pending');
-  h.button('Reject').click();
+  h.button('Reject change').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain('Rejected · saved'),
   );
@@ -1240,7 +1605,7 @@ it('persists Reject, Unresolved and Undo through the same authoritative action p
   const reopened = harness({ callAction });
   reopened.emit(result(stored));
   expect(reopened.root.textContent).toContain('Rejected · saved');
-  expect(reopened.button('Reject').disabled).toBe(true);
+  expect(reopened.button('Reject change').disabled).toBe(true);
   expect(reopened.button('Undo').disabled).toBe(false);
 });
 
@@ -1275,7 +1640,7 @@ it('keeps a selected finding and expanded context across updates, rejects older 
   expect(h.root.textContent).not.toContain('stale-old-name.pdf');
   h.button('Next').click();
   expect(h.root.textContent).toContain('No supported correction is ready yet');
-  expect(h.button('Accept').disabled).toBe(true);
+  expect(hasButton(h, 'Accept change')).toBe(false);
   h.button('Refresh').click();
   const other = panel();
   other.ref.handle = 'another-private-review';
@@ -1300,20 +1665,20 @@ it('disables stale decisions and exports and retains readable exact passages aft
     })),
   });
   h.emit(result(panel()));
-  h.button('Accept').click();
+  h.button('Accept change').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain(
       'This review needs a fresh manuscript check',
     ),
   );
   expect(h.root.textContent).toContain('The method works in every setting.');
-  expect(h.button('Accept').disabled).toBe(true);
-  expect(h.button('Reject').disabled).toBe(true);
+  expect(h.button('Accept change').disabled).toBe(true);
+  expect(h.button('Reject change').disabled).toBe(true);
   expect(h.button('Download page-anchored review report (HTML)').disabled).toBe(
     true,
   );
   h.emit(result(panel()));
-  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.button('Accept change').disabled).toBe(true);
   expect(h.root.textContent).toContain(
     'This review needs a fresh manuscript check',
   );
@@ -1326,12 +1691,12 @@ it('keeps unsupported suggestions and missing app authority read-only', () => {
   value.findings[0]!.proposal!.blockedReason =
     'The source does not establish this scope.';
   h.emit(result(value));
-  expect(h.button('Accept').disabled).toBe(true);
-  expect(h.button('Reject').disabled).toBe(false);
+  expect(hasButton(h, 'Accept change')).toBe(false);
+  expect(h.button('Dismiss').disabled).toBe(false);
   const decisions = h.root
     .descendants()
     .find((node) => node.className === 'rai-decision-bar')!;
-  expect(decisions.contains(h.button('Accept'))).toBe(true);
+  expect(decisions.contains(h.button('Dismiss'))).toBe(true);
   expect(decisions.textContent).toContain(
     'The source does not establish this scope.',
   );
@@ -1339,14 +1704,14 @@ it('keeps unsupported suggestions and missing app authority read-only', () => {
     (node) => node.textContent === 'The source does not establish this scope.',
   )!;
   const actions = decisions.children.find((node) =>
-    node.contains(h.button('Accept')),
+    node.contains(h.button('Dismiss')),
   )!;
   expect(decisions.children.indexOf(warning)).toBeLessThan(
     decisions.children.indexOf(actions),
   );
   h.emit(result(value, null));
-  expect(h.button('Reject').disabled).toBe(true);
-  h.button('Reject').click();
+  expect(h.button('Dismiss').disabled).toBe(true);
+  h.button('Dismiss').click();
   expect(h.callAction).not.toHaveBeenCalled();
   expect(h.root.textContent).toContain('Open the latest review card');
 });
@@ -1394,8 +1759,8 @@ it('shows a saved ambiguous finding with no correction and its precise reason wi
   expect(
     h.root.descendants().filter((item) => item.className === 'rai-diff'),
   ).toHaveLength(0);
-  expect(h.button('Accept').disabled).toBe(true);
-  expect(h.button('Unresolved').disabled).toBe(true);
+  expect(hasButton(h, 'Accept change')).toBe(false);
+  expect(h.button('Needs follow-up').disabled).toBe(true);
   expect(h.button('Undo').disabled).toBe(false);
   expect(h.bridge.callAction).not.toHaveBeenCalled();
   expect(value).toEqual(original);
@@ -1413,8 +1778,7 @@ it('does not offer acceptance or a comparison for a legacy identical PDF recomme
   expect(
     h.root.descendants().filter((item) => item.className === 'rai-diff'),
   ).toHaveLength(0);
-  expect(h.button('Accept').disabled).toBe(true);
-  h.button('Accept').click();
+  expect(hasButton(h, 'Accept change')).toBe(false);
   expect(h.bridge.callAction).not.toHaveBeenCalled();
 });
 
@@ -1462,7 +1826,7 @@ it('keeps real nonempty LaTeX source edits and their exact before/after text vis
     .filter((item) => item.className === 'rai-diff-text')
     .map((item) => item.textContent);
   expect(compared).toEqual([proposal.before, proposal.after]);
-  expect(h.button('Accept').disabled).toBe(false);
+  expect(h.button('Accept change').disabled).toBe(false);
 });
 
 it.each([
@@ -1528,7 +1892,7 @@ it('shows the actual source-only edit directly when the manuscript wording is un
     .filter((item) => item.className === 'rai-diff-text')
     .map((item) => item.textContent);
   expect(compared).toEqual(['', bibliography]);
-  expect(h.button('Accept').disabled).toBe(false);
+  expect(h.button('Accept change').disabled).toBe(false);
 });
 
 it('retains the selected original file after upload failure and retries the same bytes through the host helper', async () => {
@@ -1693,16 +2057,16 @@ it('checks an unconfirmed decision once and reports Saved only after the authori
     .descendants()
     .find((item) => item.getAttribute('role') === 'status')!;
   const before = live.textWrites;
-  h.button('Accept').focus();
-  h.button('Accept').click();
+  h.button('Accept change').focus();
+  h.button('Accept change').click();
   await vi.waitFor(() =>
     expect(row().textContent).toContain(
       'Not confirmed yet. Your decision may have been saved. Checking the current review…',
     ),
   );
   expect(row().textContent).not.toContain('Saved.');
-  expect(h.button('Accept').disabled).toBe(true);
-  expect(h.button('Reject').disabled).toBe(true);
+  expect(h.button('Accept change').disabled).toBe(true);
+  expect(h.button('Reject change').disabled).toBe(true);
   expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
     'decision',
     'refresh',
@@ -1715,9 +2079,14 @@ it('checks an unconfirmed decision once and reports Saved only after the authori
   expect(row().textContent).not.toContain('Saved.');
   expect(live.textWrites).toBe(before + 2);
   recheck.resolve(result(saved));
-  await vi.waitFor(() => expect(row().textContent).toContain('Saved.'));
+  await vi.waitFor(() =>
+    expect(selectedFinding(h)).toBe(saved.findings[1]!.id),
+  );
+  expect(h.root.textContent).toContain('Accepted · saved.');
   expect(live.textWrites).toBe(before + 3);
-  expect(h.doc.activeElement).toBe(h.button('Undo'));
+  expect(h.doc.activeElement?.getAttribute('data-focus-key')).toBe(
+    `finding-heading-${saved.findings[1]!.id}`,
+  );
   expect(callAction).toHaveBeenCalledTimes(2);
 });
 
@@ -1745,8 +2114,8 @@ it.each([
       .mockResolvedValueOnce(result(panel()));
     const h = harness({ callAction });
     h.emit(result(panel()));
-    h.button('Accept').focus();
-    h.button('Accept').click();
+    h.button('Accept change').focus();
+    h.button('Accept change').click();
     const row = () =>
       h.root
         .descendants()
@@ -1762,7 +2131,7 @@ it.each([
     expect(h.doc.activeElement).toBe(refresh);
     expect(row().textContent).not.toContain('Try again');
     expect(callAction).toHaveBeenCalledTimes(2);
-    h.button('Reject').click();
+    h.button('Reject change').click();
     expect(callAction).toHaveBeenCalledTimes(2);
     refresh.click();
     await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
@@ -1787,14 +2156,14 @@ it('does not replay an uncertain action against a newer review version', async (
     .mockResolvedValueOnce(result(later));
   const h = harness({ callAction });
   h.emit(result(panel()));
-  h.button('Accept').click();
+  h.button('Accept change').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain(
       'Not confirmed yet. The saved review changed. Check the current decision before choosing again.',
     ),
   );
   expect(h.root.textContent).not.toContain('Try again');
-  expect(h.button('Reject').getAttribute('aria-pressed')).toBe('true');
+  expect(h.button('Reject change').getAttribute('aria-pressed')).toBe('true');
   expect(callAction).toHaveBeenCalledTimes(2);
 });
 
@@ -1845,8 +2214,8 @@ it('follows initial and live host themes and safe typography tokens without repl
   h.emit(result(panel()));
   expect(h.root.getAttribute('data-theme')).toBe('light');
   expect(h.root.style.colorScheme).toBe('light');
-  h.button('Accept').click();
-  const control = h.button('Accept');
+  h.button('Accept change').click();
+  const control = h.button('Accept change');
   notify?.({
     theme: 'dark',
     styles: {
@@ -1860,7 +2229,7 @@ it('follows initial and live host themes and safe typography tokens without repl
   expect(h.root.style.colorScheme).toBe('dark');
   expect(h.root.style.values.get('--color-background-primary')).toBe('#212121');
   expect(h.root.style.values.has('--private-key')).toBe(false);
-  expect(h.button('Accept')).toBe(control);
+  expect(h.button('Accept change')).toBe(control);
   expect(h.root.textContent).toContain('Saving decision…');
   notify?.({ theme: 'light' });
   expect(h.root.getAttribute('data-theme')).toBe('light');
@@ -1906,7 +2275,7 @@ it('uses a labelled native finding selector and bounded Previous/Next navigation
   expect(h.button('Next').disabled).toBe(true);
   h.button('Previous').click();
   expect(h.button('Previous').disabled).toBe(true);
-  expect(h.button('Accept').disabled).toBe(false);
+  expect(h.button('Accept change').disabled).toBe(false);
 });
 
 it('enables TeX file sets only with the wired plural helper and keeps missing-source preparation honest', async () => {
@@ -1995,7 +2364,7 @@ it('labels a conversation snapshot until current state is checked and explicitly
   );
   h.emit(result(panel()));
   expect(h.root.textContent).toContain('Saved snapshot');
-  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.button('Accept change').disabled).toBe(true);
   await h.client.start();
   expect(h.bridge.callAction).toHaveBeenCalledWith({
     action: 'refresh',
@@ -2012,7 +2381,7 @@ it('labels a conversation snapshot until current state is checked and explicitly
   expect(h.root.textContent).toContain('Rejected 1');
   expect(h.root.textContent).toContain('Unresolved 1');
   expect(h.root.textContent).not.toContain('Saved snapshot');
-  expect(h.button('Reject').disabled).toBe(true);
+  expect(h.button('Reject change').disabled).toBe(true);
   expect(h.bridge.reopenReview).toHaveBeenCalledWith('private-review-handle');
 });
 
@@ -2219,7 +2588,7 @@ it('puts the claim, selected evidence and proposed edit before decisions in the 
     readingPath.findIndex((node) => node.tag === 'del'),
     readingPath.findIndex((node) => node.tag === 'ins'),
     readingPath.findIndex((node) => node.className === 'rai-decision-bar'),
-    readingPath.findIndex((node) => node === h.button('Accept')),
+    readingPath.findIndex((node) => node === h.button('Accept change')),
     readingPath.findIndex((node) => node.tag === 'details'),
   ];
   expect(order[0]).toBeGreaterThan(0);
@@ -2231,7 +2600,7 @@ it('puts the claim, selected evidence and proposed edit before decisions in the 
       node.children[0]?.textContent === 'View complete inspected passage',
   )!;
   expect(readingPath.indexOf(fullPassage)).toBeGreaterThan(
-    readingPath.indexOf(h.button('Accept')),
+    readingPath.indexOf(h.button('Accept change')),
   );
   expect(
     fullPassage
@@ -2270,7 +2639,7 @@ it('puts the claim, selected evidence and proposed edit before decisions in the 
     'Metadata has not been independently verified.',
   );
   expect(limits.textContent).not.toContain('a'.repeat(64));
-  expect(h.button('Accept').disabled).toBe(false); // Presentation cannot change backend canAccept.
+  expect(h.button('Accept change').disabled).toBe(false); // Presentation cannot change backend canAccept.
   expect(value).toEqual(original);
 });
 
@@ -2307,7 +2676,7 @@ it('opens only the recorded public source/page target through the host and retai
   expect(preventDefault).toHaveBeenCalledOnce();
   expect(openSourceLink).toHaveBeenCalledExactlyOnceWith(url);
   expect(h.bridge.callAction).not.toHaveBeenCalled();
-  expect(h.button('Accept').disabled).toBe(false);
+  expect(h.button('Accept change').disabled).toBe(false);
   expect(h.root.textContent).not.toContain(
     'private-provider-message-and-ticket',
   );
@@ -2499,7 +2868,7 @@ it('ends available-text continuation while retaining unresolved evidence and dec
   expect(
     h.root.descendants().find((item) => item.tag === 'progress')!.max,
   ).toBe(2);
-  expect(h.button('Accept').disabled).toBe(true);
+  expect(hasButton(h, 'Accept change')).toBe(false);
   expect(h.button('Undo').disabled).toBe(false);
   expect(sendMessage).not.toHaveBeenCalled();
   expect(h.callAction).not.toHaveBeenCalled();
@@ -2621,7 +2990,7 @@ it.each([
     expect(h.root.textContent).not.toContain('Requesting more text review');
     expect(h.root.textContent).not.toContain('Reconnect the RAi connection');
     expect(h.button('Continue review').disabled).toBe(false);
-    expect(h.button('Accept').disabled).toBe(false);
+    expect(h.button('Accept change').disabled).toBe(false);
     expect(h.callAction).not.toHaveBeenCalled();
   },
 );
@@ -2664,7 +3033,7 @@ it.each(['success', 'error'] as const)(
     latest.resolve(undefined);
     await latest.promise;
     expect(h.button('Continue review').disabled).toBe(false);
-    expect(h.button('Accept').disabled).toBe(false);
+    expect(h.button('Accept change').disabled).toBe(false);
     expect(h.root.textContent).toContain('Continuation requested.');
     expect(h.callAction).not.toHaveBeenCalled();
   },
@@ -2839,11 +3208,11 @@ it('keeps reconnect recovery host-neutral while retaining disabled decision cont
     'Reconnect the RAi connection in this app',
   );
   expect(recovery.textContent).not.toContain('ChatGPT');
-  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.button('Accept change').disabled).toBe(true);
   expect(h.callAction).not.toHaveBeenCalled();
 });
 
-it.each(['Accept', 'Reject', 'Unresolved', 'Undo'] as const)(
+it.each(['Accept change', 'Reject change', 'Needs follow-up', 'Undo'] as const)(
   'binds a rendered %s control to its original preview version',
   async (action) => {
     const h = harness();

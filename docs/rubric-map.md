@@ -1,5 +1,11 @@
 # Rubric map
 
+Native review grouping/navigation checks exercise the actual DOM controller: real versus
+blocked/no-op proposals, notes without edits, save confirmation and recovery, manual navigation
+races, view boundaries, final-item behavior, Undo and keyboard focus. These are synthetic
+engineering regressions; they do not establish live ChatGPT acceptance, semantic correctness
+of concerns, or researcher approval.
+
 Native save-outcome regressions compose the actual service, in-memory checkpoint store, MCP SDK,
 host bridge and controller. They store an accepted decision, fail its final read/version/identity
 confirmation, and require an authoritative refresh without replaying the write. Existing exact-key

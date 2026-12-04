@@ -1,5 +1,28 @@
 # Shared ChatGPT review backend
 
+The panel separates **Ready corrections** (a proposal with `canAccept` and a real,
+format-appropriate edit) from **Needs review** (all other concerns). It does not infer
+verification or editability from the assistant's explanation or issue kind. The summary
+counts pending corrections separately from concerns and text-inspection coverage. Group
+counts describe the loaded findings; when another page exists, the correction count is
+explicitly limited to this page. Decision filters apply within the selected group.
+When no pending decisions remain, unresolved concerns still appear as needing follow-up.
+
+Editable findings offer **Accept change**, **Reject change**, and **Needs follow-up**.
+Other concerns offer **Dismiss** and **Needs follow-up**, retaining any blocked-edit reason
+and evidence limits. These use the existing `accept`, `reject`, and `unresolved` actions;
+no new persisted state or model approval path is introduced.
+
+After a decision is confirmed saved, the panel selects the next pending finding in the
+current view, wrapping once to earlier pending findings. Saved-state filters navigate their
+remaining matching findings instead. An explicit end-of-view message appears when none
+remain; the final saved item stays readable in the All decision filter. This is not review
+completion or resolution of follow-up concerns.
+Undo stays on its finding. Failed/uncertain saves do not advance; an authoritative recovery
+read may confirm the save and then advance once. A manual selection or filter change while
+saving cancels automatic navigation. Keyboard focus moves to the next finding's heading
+only when it was on the submitted decision or its recovery control.
+
 `createChatReviewService` prepares native PDF page-text units or existing reachable LaTeX
 paragraphs, then uses the same assessment, evidence-receipt, proposal, decision and export state.
 It invokes no model. ChatGPT supplies semantic proposals; exact quote validation is not an

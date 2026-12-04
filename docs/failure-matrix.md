@@ -66,6 +66,12 @@ replace the complete `pnpm verify` gate or establish native/human acceptance.
 
 ## ChatGPT-native review prototype
 
+| Failure                                                                       | Required behavior                                                                                                                                              | Check                           |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| A concern has no usable edit, a no-op edit, or a blocked proposal             | Keep it in Needs review with Dismiss/follow-up; only a validated real edit enters Ready corrections; coverage and concerns do not imply verified errors        | `chatgpt-review-client.test.ts` |
+| A decision is clicked but not confirmed saved                                 | Retain the selected finding through intermediate snapshots, failures and uncertain confirmation; advance once only after the existing authority check succeeds | `chatgpt-review-client.test.ts` |
+| The user navigates during a save, undoes a decision, or reaches the last item | Preserve manual navigation and Undo selection, respect both filters, skip decided findings and show an honest end-of-view message                              | `chatgpt-review-client.test.ts` |
+
 Native decision outcome: a successful store write can be followed by a failed confirmation read,
 a concurrent saved-version change or a post-action identity mismatch. Storage/version/not-found
 codes retain an uncertain outcome until the existing owned read confirms it; no automatic write

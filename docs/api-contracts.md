@@ -77,6 +77,12 @@ are review reports; LaTeX corrected-project exports preserve imported files and 
 citation additions. See [the shared backend contract](../src/chatgpt-review/README.md) for bounds,
 unsupported replacement edits and recovery. Earlier profiles below are retained independently.
 
+The native panel groups usable validated edits as Ready corrections and other concerns as
+Needs review. Dismiss and Needs follow-up retain the existing authenticated `reject` and
+`unresolved` decision contract. Automatic next selection is local presentation after confirmed
+saved state, including a successful recovery read; it sends no additional decision. Inspection
+coverage, concern counts, pending corrections and researcher decisions remain separate.
+
 New component renders use `ui://rai/citation-review-v4.html`; exact v3, v2 and v1 resource aliases
 remain static and document-free for saved cards. Direct artifact delivery prefers ChatGPT's
 `openExternal({href,redirectUrl:false})` extension even when standard MCP links are advertised.

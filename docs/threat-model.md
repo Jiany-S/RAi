@@ -72,6 +72,14 @@ scopes fail closed; `newif` declarations do not themselves open a conditional sc
 
 ## Embedded ChatGPT review
 
+Finding groups and automatic navigation are presentation only. A ready correction requires
+the existing validated acceptance flag and a real edit for the manuscript format; assistant
+prose and coverage cannot confer acceptance. Dismiss/follow-up reuse authenticated,
+version-bound reject/unresolved requests. Navigation consumes a confirmed saved decision,
+never a click or optimistic host snapshot, and creates no second write. Manual navigation,
+uncertain saves, stale sources and foreign review replies retain their existing authority
+boundaries. No persisted report, original manuscript or model tool is changed by grouping.
+
 Compatibility hydration reads capabilities only from private host result metadata, including
 documented explicit MCP envelopes. Public `toolOutput`, message text and widget state cannot
 supply authority. Public/private handle/version conflicts and ambiguous envelopes fail closed;
