@@ -7,7 +7,9 @@ evidence of hosted researcher acceptance.
 
 Native exact-source retrieval has offline regressions for DOI/arXiv ID dispatch, strict
 identity/version matching, bounded abstract scope, durable source records, cache isolation
-and arbitrary-URL refusal. This repairs a reproduced Plus workflow blocker; it is not yet
+and arbitrary-URL refusal. Controlled provider and service/cache regressions also cover conflicting
+record/identifier/URL version markers and consistent or absent-marker legacy compatibility.
+This repairs a reproduced Plus workflow blocker; it is not yet
 deployed/native acceptance, researcher semantic approval or measured citation-quality evidence.
 
 Grouped-endinput regressions retain the initial false `citep` availability and cover current-line

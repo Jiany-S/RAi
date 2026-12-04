@@ -8,6 +8,12 @@ controls cover direct dispatch, identity mismatch, cross-version cache isolation
 record serialization and arbitrary-URL refusal. These are offline engineering checks; the
 original Plus source-retrieval failure and fresh deployed acceptance remain separate.
 
+Exact arXiv selection refuses conflicting record versions across the separate version field, versioned
+identifier and observed URL, including retained cache entries. Consistent and absent-marker
+records retain their existing behavior without invented versions. Direct matcher and actual
+service/cache controls preserve the first conflicting-provider failures; the default arXiv
+adapter was already consistent, so these controls establish no live wrong-paper result.
+
 ## Retained legacy rehearsal startup
 
 | Failure                                              | Required behavior                                                                                                                                                                  | Check                       |

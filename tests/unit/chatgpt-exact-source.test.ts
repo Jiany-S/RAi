@@ -4,6 +4,8 @@ import { createChatReviewService } from '../../src/chatgpt-review/service.js';
 import { createMemoryChatReviewStore } from '../../src/chatgpt-review/state.js';
 import { chatAccess, chatEvidence } from '../helpers/chatgpt-review.js';
 import { reviewOwner } from '../helpers/owned-review.js';
+import type { ResolvedRecord } from '../../src/connectors/resolver.js';
+import type { PreparedSource } from '../../src/chatgpt-review/preparation.js';
 
 const signal = () => AbortSignal.timeout(15_000);
 // Original synthetic provider responses: routing/identity controls, not paper evidence.
@@ -105,8 +107,9 @@ async function fixture(
   >,
 ) {
   const access = await chatAccess('latex');
+  const store = createMemoryChatReviewStore();
   const service = createChatReviewService({
-    store: createMemoryChatReviewStore(),
+    store,
     snapshots: {
       async getCurrentReviewSnapshot() {
         return structuredClone(access);
@@ -119,8 +122,136 @@ async function fixture(
     { projectId: access.project.id, snapshotId: access.snapshot.id },
     signal(),
   );
-  return { service, handle: opened.ref.handle };
+  return { service, store, handle: opened.ref.handle };
 }
+
+const versionedSource = (
+  supplied: Partial<ResolvedRecord> & { version?: number } = {},
+): PreparedSource => ({
+  ...chatEvidence,
+  id: 'synthetic-versioned-source',
+  work: 'arxiv:1706.03762v7',
+  record: {
+    ...chatEvidence.record!,
+    doi: null,
+    arxivId: '1706.03762',
+    source: 'arxiv',
+    sourceUrl: 'https://arxiv.org/abs/1706.03762v7',
+    ...supplied,
+  },
+});
+const versionConflicts = [
+  { name: 'separate version', supplied: { version: 1 } },
+  { name: 'identifier version', supplied: { arxivId: '1706.03762v1' } },
+  {
+    name: 'both record version markers',
+    supplied: { arxivId: '1706.03762v1', version: 1 },
+  },
+];
+
+it.each(versionConflicts)(
+  'refuses conflicting $name at the provider/service boundary before caching text',
+  async ({ supplied }) => {
+    const conflict = versionedSource(supplied);
+    const search = vi.fn(async () => [conflict]);
+    const { service, store, handle } = await fixture({ search });
+    const result = await service.source(
+      reviewOwner,
+      { handle, searchTerms: '1706.03762v7' },
+      signal(),
+    );
+    expect(result.passages).toEqual([]);
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenLastCalledWith(
+      '1706.03762v7',
+      expect.any(AbortSignal),
+    );
+    const state = await store.load(reviewOwner.subject, handle, signal());
+    expect(
+      state!.document.sources.some((source) => source.id === conflict.id),
+    ).toBe(false);
+    expect(state!.sourceReads).toBe(1);
+  },
+);
+
+it.each(versionConflicts)(
+  'does not select cached conflicting $name for a pinned request',
+  async ({ supplied }) => {
+    const conflict = versionedSource(supplied);
+    const search = vi.fn(async () => [conflict]);
+    const { service, store, handle } = await fixture({ search });
+    await service.source(
+      reviewOwner,
+      { handle, searchTerms: 'seed source' },
+      signal(),
+    );
+    search.mockResolvedValue([]);
+    const result = await service.source(
+      reviewOwner,
+      { handle, searchTerms: '1706.03762v7' },
+      signal(),
+    );
+    expect(result.passages).toEqual([]);
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search).toHaveBeenLastCalledWith(
+      '1706.03762v7',
+      expect.any(AbortSignal),
+    );
+    const state = await store.load(reviewOwner.subject, handle, signal());
+    expect(state!.sourceReads).toBe(2);
+  },
+);
+
+it('does not let a consistent discovery authorize a conflicting retained record with the same source ID', async () => {
+  const search = vi.fn(async () => [versionedSource({ version: 1 })]);
+  const { service, store, handle } = await fixture({ search });
+  await service.source(
+    reviewOwner,
+    { handle, searchTerms: 'seed source' },
+    signal(),
+  );
+  search.mockResolvedValue([versionedSource({ version: 7 })]);
+  const result = await service.source(
+    reviewOwner,
+    { handle, searchTerms: '1706.03762v7' },
+    signal(),
+  );
+  expect(result.passages).toEqual([]);
+  expect(search).toHaveBeenCalledTimes(2);
+  const state = await store.load(reviewOwner.subject, handle, signal());
+  expect(
+    state!.document.sources.find(
+      (source) => source.id === 'synthetic-versioned-source',
+    )!.record,
+  ).toMatchObject({ version: 1 });
+});
+
+it.each([
+  {},
+  { version: 7 },
+  { arxivId: '1706.03762v7' },
+  { arxivId: '1706.03762v7', version: 7 },
+])(
+  'retains consistent and legacy absent version markers %j in the actual service cache',
+  async (supplied) => {
+    const search = vi.fn(async () => [versionedSource(supplied)]);
+    const { service, handle } = await fixture({ search });
+    const first = await service.source(
+      reviewOwner,
+      { handle, searchTerms: '1706.03762v7' },
+      signal(),
+    );
+    const cached = await service.source(
+      reviewOwner,
+      { handle, searchTerms: 'https://arxiv.org/abs/1706.03762v7' },
+      signal(),
+    );
+    expect(first.passages).toHaveLength(1);
+    expect(first.passages[0]!.access).toBe('abstract');
+    expect(cached.passages).toHaveLength(1);
+    expect(search).toHaveBeenCalledTimes(1);
+  },
+);
 
 it('does not let one cached common word intercept a request for a different paper', async () => {
   const unrelated = {
