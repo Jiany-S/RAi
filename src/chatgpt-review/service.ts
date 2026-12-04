@@ -30,6 +30,8 @@ import {
   publicationRecordMatches,
 } from '../references/audit/bibliography-binding.js';
 import { readProjectArchive, writeProjectArchive } from './project-archive.js';
+import { chatListInput, reviewListSnapshot } from './review-list-contracts.js';
+import type { ReviewListPayload } from './review-list-contracts.js';
 import {
   ChatReviewError,
   checked,
@@ -272,6 +274,46 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       throw new ChatReviewError('REVIEW_VERSION_CONFLICT');
   }
   return {
+    async list(
+      actor: Actor,
+      raw: unknown,
+      signal: AbortSignal,
+    ): Promise<ReviewListPayload> {
+      checked(actorSchema, actor);
+      const { projectId, limit = 10, after } = checked(chatListInput, raw);
+      bound(signal);
+      const owned = await deps.store.list(actor.subject, projectId, signal);
+      bound(signal);
+      if (!owned) throw new ChatReviewError('REVIEW_NOT_FOUND');
+      const data = reviewListSnapshot.safeParse(owned);
+      if (!data.success || data.data.project.id !== projectId)
+        throw new ChatReviewError('REVIEW_STORAGE_UNAVAILABLE');
+      const { project, reviews } = data.data;
+      reviews.sort(
+        (a, b) =>
+          b.savedAt.localeCompare(a.savedAt) ||
+          b.handle.localeCompare(a.handle),
+      );
+      const fingerprint = digest(
+        JSON.stringify([actor.subject, project, reviews]),
+      );
+      const cursorFor = (index: number) =>
+        digest(JSON.stringify([fingerprint, reviews[index]!.handle]));
+      let start = 0;
+      if (after !== undefined) {
+        const index = reviews.findIndex((_, i) => cursorFor(i) === after);
+        if (index < 0 || index === reviews.length - 1)
+          throw new ChatReviewError('REVIEW_LIST_CHANGED');
+        start = index + 1;
+      }
+      const end = start + limit;
+      return {
+        schemaVersion: 'rai-review-list@1',
+        project,
+        reviews: reviews.slice(start, end),
+        nextCursor: end < reviews.length ? cursorFor(end - 1) : null,
+      };
+    },
     async open(actor: Actor, raw: unknown, signal: AbortSignal) {
       checked(actorSchema, actor);
       const input = checked(chatOpenInput, raw);

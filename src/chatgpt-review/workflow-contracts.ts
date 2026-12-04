@@ -106,6 +106,7 @@ export class ChatReviewError extends Error {
   constructor(
     readonly code:
       | 'REVIEW_NOT_FOUND'
+      | 'REVIEW_LIST_CHANGED'
       | 'REVIEW_STALE'
       | 'REVIEW_VERSION_CONFLICT'
       | 'REVIEW_INVALID_INPUT'

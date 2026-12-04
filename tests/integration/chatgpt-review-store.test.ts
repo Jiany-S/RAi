@@ -49,6 +49,11 @@ it('persists decisions through independent service instances, rejects CAS/source
       { projectId: imported.project.id, snapshotId: imported.snapshot.id },
       signal(),
     );
+    const otherReview = await service.open(
+      actor,
+      { projectId: imported.project.id, snapshotId: imported.snapshot.id },
+      signal(),
+    );
     const work = await service.work(
       actor,
       { handle: panel.ref.handle },
@@ -110,6 +115,52 @@ it('persists decisions through independent service instances, rejects CAS/source
       signal(),
     );
     expect(reopened.counts.rejected + reopened.counts.unresolved).toBe(1);
+    const projectId = imported.project.id;
+    const page = await service2.list(actor, { projectId, limit: 1 }, signal());
+    expect(page).toEqual({
+      schemaVersion: 'rai-review-list@1',
+      project: {
+        id: projectId,
+        title: imported.project.title,
+        activeSnapshotId: imported.snapshot.id,
+        sourceGeneration: 0,
+      },
+      reviews: [
+        {
+          handle: panel.ref.handle,
+          version: reopened.ref.version,
+          savedAt: reopened.saved.at,
+          manuscript: { name: reopened.manuscript.name, format: 'latex' },
+          sourceStatus: 'current',
+        },
+      ],
+      nextCursor: expect.any(String),
+    });
+    expect(
+      await service2.list(
+        actor,
+        { projectId, after: page.nextCursor },
+        signal(),
+      ),
+    ).toMatchObject({
+      reviews: [{ handle: otherReview.ref.handle }],
+      nextCursor: null,
+    });
+    await expect(
+      service2.list(
+        { subject: randomUUID() },
+        { projectId, after: page.nextCursor },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_NOT_FOUND' });
+    expect(
+      (
+        await database.pool.query(
+          'select count(*)::int as count from citation_chat_reviews where owner_id=$1',
+          [actor.subject],
+        )
+      ).rows[0]?.count,
+    ).toBe(2);
     const state = await store.load(actor.subject, panel.ref.handle, signal());
     if (!state) throw Error('FIXTURE_STATE');
     await database.pool.query(
@@ -119,6 +170,14 @@ it('persists decisions through independent service instances, rejects CAS/source
     await expect(
       service2.panel(actor, { handle: panel.ref.handle }, signal()),
     ).rejects.toMatchObject({ code: 'REVIEW_STALE' });
+    await expect(
+      service2.list(actor, { projectId, after: page.nextCursor }, signal()),
+    ).rejects.toMatchObject({ code: 'REVIEW_LIST_CHANGED' });
+    expect(
+      (await service2.list(actor, { projectId }, signal())).reviews.map(
+        (r) => r.sourceStatus,
+      ),
+    ).toEqual(['stale', 'stale']);
     await expect(
       store.save(
         { ...state, version: state.version + 1 },

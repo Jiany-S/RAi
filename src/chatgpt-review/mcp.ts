@@ -40,6 +40,7 @@ import {
 } from './ui-resource.js';
 import { reviewPanelSchema } from './contracts.js';
 import type { ReviewPanel } from './contracts.js';
+import { chatListInput } from './review-list-contracts.js';
 import {
   ChatReviewError,
   chatOpenInput,
@@ -332,7 +333,7 @@ export function registerChatReviewTools(
     {
       title: 'Open RAi citation review',
       description:
-        'Show the RAi review panel inside ChatGPT. After preparing a review pass its returned handle. Omit handle for manuscript intake. Rendering does not review text or approve changes.',
+        'Show the RAi review panel inside ChatGPT. Pass an existing handle from preparation or rai_review_list to resume that saved review. Omit handle for manuscript intake. Rendering does not review text or approve changes.',
       inputSchema: z.strictObject({
         handle: chatRefInput.shape.handle.optional(),
       }),
@@ -392,6 +393,15 @@ export function registerChatReviewTools(
     },
   );
   if (!options.reviews) return;
+  register(
+    'rai_review_list',
+    'List saved reviews in an owned project. Use the current title and saved dates for selection; pass the selected current handle to rai_review_panel to resume. If REVIEW_LIST_CHANGED is returned, restart the list. Stale summaries are history only.',
+    'rai:read',
+    chatListInput,
+    async (actor, input, signal) => ({
+      result: await reviews().list(actor, input, signal),
+    }),
+  );
   register(
     'rai_review_open',
     'Prepare a current owned manuscript PDF or source ZIP for citation review. Use internal IDs from its completed import receipt; never ask the researcher to calculate IDs. Returns a durable handle, no semantic judgment or approval.',
