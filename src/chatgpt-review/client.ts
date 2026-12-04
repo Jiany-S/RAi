@@ -448,6 +448,8 @@ export class ReviewPanelClient {
     root.classList.add('rai-app');
     root.replaceChildren(style, this.shell);
     this.shell.append(this.announcement, this.body);
+    // Listening on the panel keeps shortcuts inside RAi; ChatGPT's own composer never sees them.
+    this.shell.addEventListener('keydown', (event) => this.shortcut(event));
     this.updateEnvironment(bridge.getEnvironment?.());
     this.unsubscribeEnvironment =
       bridge.subscribeEnvironment?.((environment) =>
@@ -472,6 +474,53 @@ export class ReviewPanelClient {
         }
       }) ?? undefined;
     this.render();
+  }
+
+  /**
+   * ← / → move between findings, A accepts and R rejects the selected finding.
+   * Each key only presses the matching visible button, so every existing rule
+   * (disabled Accept, saving, stale, expired connection, idempotent retry) applies.
+   */
+  private shortcut(event: KeyboardEvent): void {
+    if (
+      this.disposed ||
+      event.defaultPrevented ||
+      event.repeat ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return;
+    const target = event.target as {
+      tagName?: string;
+      isContentEditable?: boolean;
+    } | null;
+    const tag = (target?.tagName ?? '').toLowerCase();
+    if (
+      target?.isContentEditable ||
+      tag === 'input' ||
+      tag === 'textarea' ||
+      tag === 'select'
+    )
+      return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const focusKey =
+      key === 'ArrowRight'
+        ? 'next-finding'
+        : key === 'ArrowLeft'
+          ? 'previous-finding'
+          : key === 'a' && this.selectedId
+            ? 'accept-' + this.selectedId
+            : key === 'r' && this.selectedId
+              ? 'reject-' + this.selectedId
+              : undefined;
+    const control = focusKey ? this.focusable.get(focusKey) : undefined;
+    if (!control || (control as HTMLButtonElement).disabled) return;
+    event.preventDefault();
+    control.click();
+    // Moving re-renders the finding; focus its title so the next key still reaches the panel.
+    if (focusKey === 'next-finding' || focusKey === 'previous-finding')
+      this.focusable.get('finding-title')?.focus({ preventScroll: true });
   }
 
   async start(): Promise<void> {
@@ -1918,6 +1967,8 @@ export class ReviewPanelClient {
       );
       previous.setAttribute('aria-label', 'Previous citation finding');
       next.setAttribute('aria-label', 'Next citation finding');
+      previous.setAttribute('aria-keyshortcuts', 'ArrowLeft');
+      next.setAttribute('aria-keyshortcuts', 'ArrowRight');
       previous.disabled = index === 0;
       next.disabled = index === visible.length - 1;
       directions.append(previous, next);
@@ -2116,8 +2167,12 @@ export class ReviewPanelClient {
     const details: HTMLElement[] = [];
     const editKey = `proposed-edit-${finding.id}`;
     const heading = this.make('div', undefined, 'rai-finding-heading');
+    const title = this.make('h2', findingLabel(finding.kind));
+    title.tabIndex = -1;
+    title.setAttribute('data-focus-key', 'finding-title');
+    this.focusable.set('finding-title', title);
     heading.append(
-      this.make('h2', findingLabel(finding.kind)),
+      title,
       this.make('span', decisionLabels[finding.decision], 'rai-finding-badge'),
       this.button(
         'Jump to proposed edit',
@@ -2462,6 +2517,8 @@ export class ReviewPanelClient {
       retryAction === 'unresolved' ||
       !this.canDecide() ||
       finding.decision === 'unresolved';
+    accept.setAttribute('aria-keyshortcuts', 'A');
+    reject.setAttribute('aria-keyshortcuts', 'R');
     accept.setAttribute(
       'aria-pressed',
       String(finding.decision === 'accepted'),
@@ -2572,6 +2629,13 @@ export class ReviewPanelClient {
           'rai-decision-note',
         ),
       );
+    decisions.append(
+      this.make(
+        'p',
+        'Keyboard: ← and → move between findings, A accepts, R rejects.',
+        'rai-shortcut-hint',
+      ),
+    );
     return decisions;
   }
 

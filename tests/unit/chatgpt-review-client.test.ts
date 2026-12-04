@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   mountReviewPanel,
   type ReviewAction,
@@ -56,6 +56,9 @@ class TestElement {
     readonly tag: string,
     readonly ownerDocument: TestDocument,
   ) {}
+  get tagName(): string {
+    return this.tag.toUpperCase();
+  }
   set textContent(value: string) {
     this.textWrites++;
     this.ownText = value;
@@ -2081,4 +2084,104 @@ it('shows the native delivery wait after preparation instead of leaving an ambig
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
   );
+});
+
+describe('keyboard shortcuts inside the review panel', () => {
+  const press = (
+    h: ReturnType<typeof harness>,
+    key: string,
+    extra: Record<string, unknown> = {},
+  ) => {
+    const shell = h.root.children.find((child) => child.tag === 'main')!;
+    const event = {
+      key,
+      target: h.doc.activeElement ?? shell,
+      repeat: false,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      defaultPrevented: false,
+      preventDefault: vi.fn(),
+      ...extra,
+    };
+    shell.dispatch('keydown', event);
+    return event;
+  };
+  const title = (h: ReturnType<typeof harness>) =>
+    h.root
+      .descendants()
+      .find((node) => node.getAttribute('data-focus-key') === 'finding-title');
+
+  it('moves between findings with the arrow keys and keeps focus in the panel', () => {
+    const h = harness();
+    h.emit(result(panel()));
+    expect(h.root.textContent).toContain('Finding 1 of 2');
+    const right = press(h, 'ArrowRight');
+    expect(right.preventDefault).toHaveBeenCalledOnce();
+    expect(h.root.textContent).toContain('Finding 2 of 2');
+    expect(h.doc.activeElement).toBe(title(h));
+    // At the last finding ArrowRight does nothing and is left to the host.
+    const blocked = press(h, 'ArrowRight');
+    expect(blocked.preventDefault).not.toHaveBeenCalled();
+    expect(h.root.textContent).toContain('Finding 2 of 2');
+    press(h, 'ArrowLeft');
+    expect(h.root.textContent).toContain('Finding 1 of 2');
+    expect(h.doc.activeElement).toBe(title(h));
+    expect(h.button('Next').getAttribute('aria-keyshortcuts')).toBe(
+      'ArrowRight',
+    );
+    expect(h.button('Previous').getAttribute('aria-keyshortcuts')).toBe(
+      'ArrowLeft',
+    );
+  });
+
+  it.each([
+    ['a', 'accept', 'accepted'],
+    ['R', 'reject', 'rejected'],
+  ] as const)(
+    'presses the visible decision button for %s through the existing decision path',
+    async (key, action, outcome) => {
+      const saved = panel();
+      saved.ref.version++;
+      saved.findings[0]!.decision = outcome;
+      saved.counts.pending--;
+      saved.counts[outcome]++;
+      const h = harness({ callAction: vi.fn(async () => result(saved)) });
+      h.emit(result(panel()));
+      press(h, key);
+      await vi.waitFor(() => expect(h.button('Undo').disabled).toBe(false));
+      expect(h.bridge.callAction).toHaveBeenCalledExactlyOnceWith({
+        action: 'decision',
+        handle: saved.ref.handle,
+        expectedVersion: 1,
+        findingId: saved.findings[0]!.id,
+        decision: action,
+        idempotencyKey: expect.any(String),
+      });
+      expect(h.root.textContent).toContain(
+        'Keyboard: ← and → move between findings, A accepts, R rejects.',
+      );
+    },
+  );
+
+  it('does nothing for A when Accept is disabled, and ignores typing, held keys and modifiers', () => {
+    const h = harness();
+    h.emit(result(panel()));
+    press(h, 'ArrowRight');
+    // The second finding has no proposed correction, so Accept is disabled.
+    expect(h.button('Accept').disabled).toBe(true);
+    expect(press(h, 'a').preventDefault).not.toHaveBeenCalled();
+    const select = h.root.descendants().find((node) => node.tag === 'select')!;
+    for (const [key, extra] of [
+      ['r', { target: select }],
+      ['r', { repeat: true }],
+      ['r', { ctrlKey: true }],
+      ['r', { metaKey: true }],
+      ['ArrowLeft', { target: select }],
+      ['r', { defaultPrevented: true }],
+    ] as const)
+      expect(press(h, key, extra).preventDefault).not.toHaveBeenCalled();
+    expect(h.bridge.callAction).not.toHaveBeenCalled();
+    expect(h.root.textContent).toContain('Finding 2 of 2');
+  });
 });
