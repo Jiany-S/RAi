@@ -371,7 +371,8 @@ function normalize(base: string, target: string): string | null {
 }
 const directory = (file: string) =>
   file.includes('/') ? file.slice(0, file.lastIndexOf('/')) : '';
-function sourcePathCandidates(
+/** Literal root/file-relative candidates only; callers must still enforce their path policy. */
+export function sourcePathCandidates(
   root: string,
   current: string,
   target: string,

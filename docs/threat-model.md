@@ -1,5 +1,14 @@
 # Lightweight threat model
 
+Native selected-source recovery adds no I/O or identity capability. Literal dependencies can
+link one already selected file to one safe in-memory archive path, using an exact basename or
+one final numeric duplicate-name suffix. The existing masked parser inspects all selected TeX
+fragments, including unlinked ones, for competing declarations. Ambiguity, uninspectable source,
+traversal, duplicate candidates and case/Unicode/file-directory collisions cannot choose a file.
+Original upload names and unchanged hashes stay in the explicit binding receipt. No source command,
+manuscript file, DOI or identity is fabricated; no filesystem/network/TeX execution is added.
+Only selected plain-source intake invokes this rule; original ZIP/PDF and GitHub paths are unchanged.
+
 ## Embedded ChatGPT review
 
 The static `ui://rai/citation-review-v3.html` resource and its compatible v2 and v1

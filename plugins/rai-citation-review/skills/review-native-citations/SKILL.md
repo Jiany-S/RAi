@@ -33,6 +33,12 @@ Use the returned owned project and snapshot to open the review. Import/preparati
 completion. Attach supplied supporting PDFs through `rai_review_import_source`, using the actual
 schema and honest supplied-identity qualification; never make up a DOI to satisfy a validator.
 
+For selected plain-source files, explain `preparation.sourceBindings`: the original upload name,
+linked literal manuscript path and unchanged byte hash. A numeric duplicate filename may already
+be linked correctly; do not ask for manual rename. Competing candidates/targets or unsupported
+paths remain explicit recovery issues. Request the original project ZIP or missing ordinary files,
+never rewrite source text or invent a bibliography/DOI. Original ZIP/PDF and GitHub paths are retained.
+
 ## Review with one bounded controller
 
 Use a plan, act, observe, check loop. Request `rai_review_work`, read every issued exact text unit,

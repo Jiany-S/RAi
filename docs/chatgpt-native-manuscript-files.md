@@ -16,19 +16,54 @@ controls still apply. GitHub and evidence download policies are independent. See
 
 A standalone `.tex` file or selected TeX/BibTeX, styles and assets receives an
 internal deterministic ZIP envelope for the existing owned import service. The
-researcher supplies ordinary files. Original relative paths, filename spelling,
-UTF-8 BOMs, line endings, comments, bibliography data and binary assets are retained.
-Entry ordering and ZIP timestamps are deterministic; source bytes are never
-repaired, renamed or normalized. A single recognized `.pdf` or `.zip` passes
+researcher supplies ordinary files. Original upload names and hashes remain in the
+receipt. UTF-8 BOMs, line endings, comments, bibliography data and binary assets
+stay exact. Selected source paths may be linked by the literal-dependency rule
+below; no file content is rewritten. Entry ordering and ZIP timestamps are
+deterministic. A single recognized `.pdf` or `.zip` passes
 through byte-for-byte. Multiple project ZIPs or PDF-only selections require a
 clear manuscript selection; PDF graphics alongside TeX remain ordinary assets.
 
 The port returns the bytes only to its trusted caller, plus a preparation receipt:
 `filename`, `mediaType`, `inputKind`, `state`, bounded `issues`, `limitations`,
-`fileCount` and original filename/SHA-256/size receipts. Static
+`fileCount`, original `sourceHashes` and deterministic `sourceBindings` receipts. Static
 `ManuscriptFilesError.code` values cross failure boundaries. Temporary native
 file URLs are never accepted or retained here. Native selections do not receive
 GitHub repository or commit provenance.
+
+## Restoring selected source layout
+
+Native file libraries may expose `references(1).bib` while the manuscript still
+declares `\bibliography{references}`. Selected plain-source preparation can place
+those exact uploaded bytes at the literal `references.bib` path. A flattened
+`method.tex` can likewise link to one declared `sections/method.tex`. Original
+ZIP/PDF and GitHub intake bypass this rule.
+
+A binding requires one safe literal root/file-relative target, one matching
+selected basename, and no competing target or case/Unicode/file-directory alias.
+One final numeric duplicate form (`references(1).bib` or `references (12).bib`)
+may match after removing only that suffix. Matching is case-sensitive. The pattern
+does not prove that ChatGPT renamed the file or authenticate its identity.
+The document root and already canonical files never move to another target.
+Every selected TeX fragment, including unlinked ones, is inspected with the existing
+masked parser so traversal order cannot consume a competing candidate. Comments,
+definitions, verbatim, dynamic arguments, traversal and unsupported paths grant no
+binding authority. An uninspectable selected TeX file disables recovery.
+
+`sourceBindings[{uploadedFilename,manuscriptPath,reason,sha256,byteLength}]` exposes
+the original name, linked path, unchanged raw hash and `literal-basename` or
+`numeric-duplicate-basename` reason. `sourceHashes` retains the original names.
+The MCP result exposes this receipt and instructs ChatGPT to explain it. A permanent
+panel/reopen projection is separate work; this slice adds no upload-name database.
+No receipt file, manuscript root, bibliography contents, DOI or source identity is
+fabricated. The ZIP envelope and later full-project export use linked logical paths
+with unchanged bytes, except for separately accepted edits.
+
+Ambiguity, missing files and cycles retain explicit partial/needs-input issues.
+The original project ZIP or missing ordinary files are normal recovery; do not ask
+the researcher to rename an already linked native file manually. At most32 bindings
+and32 visible issues fit the existing32-file/10MiB/30s handoff. Missing bibliography
+list members retain separate warnings and truncated issue counts remain explicit.
 
 Preparation states describe parser readiness, not completed review:
 
@@ -72,7 +107,8 @@ the owned 64-source-file / 1 MB limits.
 | Missing source dependency or ambiguous/missing document root                   | Return explicit partial/recovery state without fabricating files.           |
 | Cancellation / deadline                                                        | Stop with `CANCELLED`; no import or source mutation occurs inside the port. |
 
-The focused unit suite is `tests/unit/chatgpt-manuscript-files.test.ts`. It checks
+The focused suites are `chatgpt-manuscript-files`, `chatgpt-source-layout` and the
+actual SDK `chatgpt-native-files` test. They check
 ordinary standalone and multi-file source preparation, exact binary preservation,
 deterministic envelopes, unchanged PDF/ZIP input, missing-dependency retention
 through owned extraction and a reopened review/export, safe incomplete recovery,

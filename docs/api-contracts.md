@@ -183,12 +183,20 @@ Portal upload does not require native-file hosts. Actual host handoff remains un
 With ChatGPT UI enabled, `rai_review_import_files` takes `{files:[file,...],title?}` and declares
 `openai/fileParams:["files"]`. At most 32 references and 24 KiB serialized metadata cross one 30 second handoff;
 downloads share a 10 MiB aggregate budget. One original PDF/ZIP stays byte-identical. Plain `.tex` and
-selected dependencies/assets receive only a deterministic ZIP envelope preserving original filenames
-and file bytes. Separate manuscript PDFs and mixed ZIP selections are refused. Success returns the
+selected dependencies/assets receive a deterministic ZIP envelope preserving original file bytes.
+Only selected plain-source intake may link an exact basename or final numeric duplicate-name form
+to one unambiguous literal include/Bib path. The four-field native file objects stay unchanged;
+no caller path override or network policy was added. Separate manuscript PDFs and mixed ZIP selections are refused. Success returns the
 ordinary owned receipt plus a bounded `preparation` summary with state, issues, limitations and original
 hashes; it contains no document bytes, temporary links or host file IDs. Preparation is not extraction
 or citation review. Missing source names/dependencies/root selection remain explicit recovery requests;
 selected files do not establish complete project inventory. The single-file compatibility tool remains.
+`preparation.sourceHashes` retains original upload names and raw hashes. Any linked path has
+`sourceBindings[{uploadedFilename,manuscriptPath,reason,sha256,byteLength}]`, using the same original
+hash and deterministic `literal-basename` or `numeric-duplicate-basename` reason. ChatGPT should
+explain these links instead of requesting manual rename. Competing candidates/targets, aliases,
+dynamic/unsafe paths remain partial/needs-input. Original ZIP/PDF bytes and GitHub paths are untouched.
+See [selected-file layout rules](chatgpt-native-manuscript-files.md).
 The trusted plural source path permits original empty source members, including an empty `.bib`,
 without relaxing the aggregate byte budget. Default and single PDF/ZIP downloads still reject empty
 files. Native single/plural, supporting-paper, legacy and GitHub intake revalidate the same connected

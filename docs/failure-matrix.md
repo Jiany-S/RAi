@@ -1,5 +1,13 @@
 # Application Failure Matrix
 
+| Native selected-source failure                                                                  | Required behavior                                                                                 | Check                                                      |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Library exposes `references(1).bib` for literal `references.bib`                                | Link only one matching upload/target; preserve all bytes and show original-name/path/hash receipt | `chatgpt-source-layout`, actual SDK `chatgpt-native-files` |
+| Flattened nested include/Bib path                                                               | Link only one safe literal path and matching basename; preserve source commands                   | `chatgpt-source-layout`                                    |
+| Duplicate candidates, competing targets, root/file ambiguity, case/Unicode/file-directory alias | Keep original paths and report ambiguity; never choose by traversal order                         | `chatgpt-source-layout`                                    |
+| Dynamic/traversing argument, malformed fragment, cycle, missing bibliography-list member        | No guessed path; retain explicit partial/needs-input and missing warnings                         | `chatgpt-source-layout`                                    |
+| Original ZIP/PDF or GitHub project                                                              | Bypass native layout recovery and retain original bytes/paths                                     | manuscript-files and GitHub/archive checks                 |
+
 ## ChatGPT-native review prototype
 
 | Failure                                                                                  | Required behavior                                                                                                                                       | Evidence                                                                                                    |
