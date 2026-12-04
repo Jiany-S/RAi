@@ -31,7 +31,8 @@ export function registerPublicationRoutes(
       options.logRetentionDays === undefined)
   )
     throw new Error('INVALID_PUBLICATION_CONFIGURATION');
-  const origin = escape(new URL(options.origin).origin);
+  const publicOrigin = new URL(options.origin).origin;
+  const origin = escape(publicOrigin);
   const email = publicationContact;
   const policyDate = options.policyApproved
     ? 'Effective December 4, 2026'
@@ -64,6 +65,11 @@ export function registerPublicationRoutes(
       `<p>Email <a href="mailto:${email}">${email}</a> for sign-in problems, privacy requests and private security reports.</p><p>For a reproducible bug, email the operation, time, static error code and whether it repeats. Keep manuscripts, source passages, account identifiers, cookies and credentials out of the initial report.</p><p>An import is not a completed review. Check assessed coverage, unresolved findings and saved-state confirmation before downloading. An interrupted transfer or failed save needs an explicit retry; a chat message alone does not prove a saved result.</p>`,
     ],
   };
+  if (publicOrigin !== 'https://web-production-95553.up.railway.app')
+    pages['/get-started'] = [
+      'Get started',
+      `<p>Use this deployment's reviewed RAi installation in ChatGPT. Its installation configuration supplies the OAuth registration for this service.</p><p>Service endpoint: <code>${origin}/mcp</code>.</p><p>Manual OAuth client settings have not been published for this deployment. Ask the operator for its reviewed settings before creating a custom connection.</p><p>Contact <a href="mailto:${email}">${email}</a> for connection help. Keep credentials and private drafts out of public issues.</p>`,
+    ];
   for (const [path, [title, content]] of Object.entries(pages))
     app.get(path, async (_request, reply) =>
       reply
