@@ -37,6 +37,14 @@ scopes fail closed; `newif` declarations do not themselves open a conditional sc
 
 ## Embedded ChatGPT review
 
+Compatibility hydration reads capabilities only from private host result metadata, including
+documented explicit MCP envelopes. Public `toolOutput`, message text and widget state cannot
+supply authority. Public/private handle/version conflicts and ambiguous envelopes fail closed;
+late compatibility state cannot replace a standard result or hide a standard error. The card
+remains a snapshot until existing server owner/capability revalidation succeeds, and a response
+for another handle is rejected before adapter broadcast. No latest-review lookup, automatic
+import/reset, human decision or new transport authorization is introduced.
+
 The static `ui://rai/citation-review-v3.html` resource and its compatible v2 and v1
 saved-card aliases contain no private manuscript data.
 Anonymous discovery permits only the exact static resource. Private model operations require

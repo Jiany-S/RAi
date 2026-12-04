@@ -36,6 +36,15 @@ replace the complete `pnpm verify` gate or establish native/human acceptance.
 
 ## ChatGPT-native review prototype
 
+| Host lifecycle failure                                                                                                | Required behavior                                                                                                               | Check                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Host already hydrated private result but sends no replay notification                                                 | Bootstrap the exact supplied card and revalidate it through the existing server read before enabling decisions                  | `chatgpt-host-bootstrap.test.ts`, real bridge/controller composition in `chatgpt-review-client.test.ts` |
+| Late/split globals, stale version or ambiguous private envelopes                                                      | Wait for matching metadata, retain version fences and let standard results/errors take precedence                               | `chatgpt-host-bootstrap.test.ts`                                                                        |
+| Tool output forges authority, private capability is invalid, refresh returns another handle, or render omitted handle | Grant no model-supplied authority; refuse failed/mismatched revalidation; keep explicit intake without guessing a latest review | bootstrap, bridge/controller and existing server authority/capability tests                             |
+
+These are controlled lifecycle regressions, not proof that a particular live conversation supplied
+a render handle or saved findings. The user's empty-window report still needs an actual-host retry.
+
 Native layout recovery additionally preserves explicitly supplied directories, withholds all
 conditional/math declaration authority and conditional-only child reachability, and distinguishes
 `newif` declarations from branch openers. Balanced/nested/unbalanced, next-unconditional and

@@ -53,6 +53,130 @@ const object = (v: unknown): Record<string, unknown> | undefined =>
   v !== null && typeof v === 'object' && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : undefined;
+
+/** Only private host metadata can supply a panel/capability; toolOutput is not authority. */
+function hydratedHostResult(
+  globals: Record<string, unknown>,
+): ReviewToolResult | undefined {
+  const metadata = object(globals.toolResponseMetadata);
+  if (!metadata) return undefined;
+  const envelopes: Record<string, unknown>[] = [];
+  const keys = ['mcp_tool_result', 'call_tool_result'];
+  const wrapped = keys.some((key) => Object.hasOwn(metadata, key));
+  if (wrapped) {
+    for (const key of keys) {
+      if (!Object.hasOwn(metadata, key)) continue;
+      const envelope = object(metadata[key]);
+      if (!envelope || !object(envelope._meta)) return undefined;
+      envelopes.push(envelope);
+    }
+  } else if (Object.hasOwn(metadata, '_meta')) {
+    if (!object(metadata._meta)) return undefined;
+    envelopes.push(metadata);
+  } else envelopes.push({ _meta: metadata });
+  let result: ReviewToolResult | undefined;
+  for (const envelope of envelopes) {
+    if (envelope.isError === true) return undefined;
+    const meta = object(envelope._meta);
+    const parsed = reviewPanelSchema.safeParse(meta?.panel);
+    const capability = meta?.uiCapability;
+    if (
+      !parsed.success ||
+      typeof capability !== 'string' ||
+      !capability.length ||
+      capability.length > 8192
+    )
+      return undefined;
+    for (const summary of [globals.toolOutput, envelope.structuredContent]) {
+      const value = object(summary);
+      if (value?.view === 'intake') return undefined;
+      const ref = object(value?.review);
+      if (
+        ref &&
+        ((Object.hasOwn(ref, 'handle') &&
+          ref.handle !== parsed.data.ref.handle) ||
+          (Object.hasOwn(ref, 'version') &&
+            ref.version !== parsed.data.ref.version))
+      )
+        return undefined;
+    }
+    const previous = reviewPanelSchema.safeParse(result?._meta?.panel);
+    if (
+      previous.success &&
+      (previous.data.ref.handle !== parsed.data.ref.handle ||
+        previous.data.ref.version !== parsed.data.ref.version ||
+        result?._meta?.uiCapability !== capability)
+    )
+      return undefined;
+    result = {
+      _meta: { panel: parsed.data, uiCapability: capability },
+      ...(Array.isArray(envelope.content) ? { content: envelope.content } : {}),
+      ...(envelope.structuredContent !== undefined ||
+      globals.toolOutput !== undefined
+        ? {
+            structuredContent: envelope.structuredContent ?? globals.toolOutput,
+          }
+        : {}),
+    };
+  }
+  return result;
+}
+
+/** Standards first; compatibility snapshots never replace a received standard result. */
+export function createHostResultRelay(
+  listener: (result: ReviewToolResult) => void,
+) {
+  let standardSeen = false;
+  let updatesSeen = false;
+  let globals: Record<string, unknown> = {};
+  let last: { handle: string; version: number; capability: string } | undefined;
+  const emit = () => {
+    if (standardSeen) return;
+    const result = hydratedHostResult(globals);
+    const parsed = reviewPanelSchema.safeParse(result?._meta?.panel);
+    const capability = result?._meta?.uiCapability;
+    if (!result || !parsed.success || typeof capability !== 'string') return;
+    const ref = parsed.data.ref;
+    if (last?.handle === ref.handle && ref.version < last.version) return;
+    if (
+      last?.handle === ref.handle &&
+      last.version === ref.version &&
+      last.capability === capability
+    )
+      return;
+    last = { ...ref, capability };
+    listener(result);
+  };
+  return {
+    standard(result: ReviewToolResult) {
+      standardSeen = true;
+      listener(result);
+    },
+    hydrate(value: unknown) {
+      if (standardSeen || updatesSeen || last) return;
+      const snapshot = object(value);
+      if (!snapshot) return;
+      globals = {};
+      for (const key of ['toolOutput', 'toolResponseMetadata'])
+        if (Object.hasOwn(snapshot, key)) globals[key] = snapshot[key];
+      emit();
+    },
+    updateGlobals(value: unknown) {
+      if (standardSeen) return;
+      const patch = object(value);
+      if (!patch) return;
+      let changed = false;
+      for (const key of ['toolOutput', 'toolResponseMetadata'])
+        if (Object.hasOwn(patch, key)) {
+          globals[key] = patch[key];
+          changed = true;
+        }
+      if (!changed) return;
+      updatesSeen = true;
+      emit();
+    },
+  };
+}
 function resultCode(result: ReviewToolResult): string | undefined {
   const structured = object(result.structuredContent);
   if (typeof structured?.code === 'string') return structured.code;
@@ -246,6 +370,13 @@ export function createHostReviewBridge(
       args.handle !== activeHandle
     )
       return result;
+    const responsePanel = reviewPanelSchema.safeParse(result._meta?.panel);
+    if (
+      typeof args.handle === 'string' &&
+      responsePanel.success &&
+      responsePanel.data.ref.handle !== args.handle
+    )
+      throw Error('INVALID_PANEL_RESULT');
     receive(result);
     return result;
   };

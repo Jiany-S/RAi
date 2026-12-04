@@ -9,6 +9,11 @@ import {
   type ReviewToolResult,
 } from '../../src/chatgpt-review/client.js';
 import type { ReviewPanel } from '../../src/chatgpt-review/contracts.js';
+import {
+  createHostResultRelay,
+  createHostReviewBridge,
+} from '../../src/chatgpt-review/host-bridge.js';
+import type { ReviewHost } from '../../src/chatgpt-review/host-bridge.js';
 
 /** Controlled DOM seam; the actual component/controller and event handlers run unchanged. */
 class TestElement {
@@ -267,6 +272,55 @@ function harness(
     unsubscribe,
   };
 }
+
+it.each(['current', 'invalid-capability', 'mismatched-handle'] as const)(
+  'revalidates a hydrated host card through the actual bridge/controller: %s',
+  async (outcome) => {
+    const snapshot = panel();
+    const current = panel();
+    current.ref.version = 3;
+    if (outcome === 'mismatched-handle')
+      current.ref.handle = 'foreign-review-handle';
+    const callTool = vi.fn<ReviewHost['callTool']>(async () =>
+      outcome === 'invalid-capability'
+        ? {
+            isError: true,
+            structuredContent: { code: 'UI_CAPABILITY_INVALID' },
+          }
+        : result(current, 'renewed-private-capability'),
+    );
+    const bridge = createHostReviewBridge({
+      subscribe(listener) {
+        createHostResultRelay(listener).hydrate({
+          toolResponseMetadata: result(snapshot)._meta,
+        });
+      },
+      connect: async () => {},
+      callTool,
+      supportsDownloads: () => false,
+    });
+    const h = harness(bridge, 0, true);
+    expect(h.root.textContent).toContain('Saved snapshot');
+    expect(h.button('Accept').disabled).toBe(true);
+    await h.client.start();
+    expect(callTool).toHaveBeenCalledTimes(1);
+    expect(callTool).toHaveBeenCalledWith('rai_review_panel_read', {
+      handle: snapshot.ref.handle,
+      uiCapability: 'private-ui-capability',
+    });
+    expect(h.root.textContent).not.toContain('private-ui-capability');
+    expect(h.root.textContent).not.toContain('renewed-private-capability');
+    if (outcome === 'current') {
+      expect(h.root.textContent).not.toContain('Saved snapshot');
+      expect(h.button('Accept').disabled).toBe(false);
+    } else {
+      expect(h.button('Accept').disabled).toBe(true);
+      expect(h.root.textContent).toContain('earlier snapshot');
+      if (outcome === 'mismatched-handle')
+        expect(h.root.textContent).not.toContain('foreign-review-handle');
+    }
+  },
+);
 
 it('opens an honest empty intake, feature-detects file helpers, and exposes no fake review or internal data', async () => {
   const connect = vi.fn(async () => undefined);
