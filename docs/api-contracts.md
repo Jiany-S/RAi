@@ -616,4 +616,12 @@ This helper adds no hosted/default tool or implicit model call. See the
 
 ## Ordinary supporting PDF contract
 
+Native `rai_review_source.searchTerms` recognizes exact DOI and arXiv identifiers (including
+an explicit arXiv version and exact identifier URL spellings). These route to existing
+Crossref/arXiv resolver ID operations, bypassing title discovery. Returned identities must
+match; a pinned arXiv version requires an observed matching version. Index evidence remains
+abstract-only. No new provider, arbitrary URL fetch, PDF permission or backend model is added.
+Cache reuse requires the full normalized search phrase or exact identifier identity; an
+unversioned arXiv request refreshes the index rather than reusing a cached pinned revision.
+
 See [supporting-PDF intake](citation-review-supporting-pdfs.md). Signed-in GET/POST `/api/citation-projects/:projectId/papers` returns visible page text/section choices or adds an owned permitted PDF. DELETE `.../papers/:paperId` withdraws it. Mutations compare current snapshot, project version and monotonic source generation; server extraction and source bundles preserve original manuscript bytes. Active/saved review and download authority includes this generation. `rai_project_review_open.sourceGeneration` is optional for compatibility and included by the portal. No upload or researcher-decision model tools are added.

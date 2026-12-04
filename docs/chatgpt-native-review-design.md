@@ -13,6 +13,30 @@ controls. Long explanations have a grounded excerpt and an accessible full-text
 disclosure. A uniquely matched selected source quote is promoted; the unchanged
 complete inspected passage, including any XML, remains available. No markup is run.
 
+## Findings without a correction
+
+A recorded concern does not necessarily have an applicable correction. When a LaTeX
+finding has no nonempty prepared source edit, or a PDF recommendation repeats the
+original wording exactly, the component shows **No correction available** with the
+recorded blocked reason. It does not render identical Original/Suggested columns.
+Saved decisions, including Unresolved, remain unchanged; displaying this state
+does not write a decision. A legacy acceptance flag cannot enable a no-op action.
+
+Actual source edits retain exact before/after text. If only a bibliography or other
+source file changes while the manuscript sentence stays the same, the component
+shows that changed file directly. PDF suggestions are labelled **Text recommendation**;
+the original PDF remains unchanged. Omitting a PDF replacement retains the existing
+citation recommendation behavior, while explicitly returning the same wording is
+blocked instead of being converted into an invented replacement.
+
+The service rejects explicitly unchanged replacements and empty source-change
+proposals, and acceptance also checks the actual stored source changes or nonempty
+PDF recommendation. It does not rewrite old saved decisions or infer semantic
+equivalence between different text. Tests and the six-case portable preview use
+synthetic examples only: a saved ambiguous Unresolved finding, a legacy true
+acceptance flag with no edit, and a source-only change are available alongside the
+ordinary example findings. Controlled checks do not establish native acceptance.
+
 Known snapshot/replay codes have readable identity/access qualifications. Raw codes,
 file checksums and extraction inventory move into **Source and extraction details**.
 Unfamiliar prose qualifications stay visible. This is presentation of recorded data,

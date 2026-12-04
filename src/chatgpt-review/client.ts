@@ -15,6 +15,11 @@ import type {
 import { reviewPanelStyles } from './styles.js';
 import { presentReviewProgress } from './progress-presentation.js';
 import {
+  hasCorrection,
+  missingSourceChangeReason,
+  unchangedCorrectionReason,
+} from './correction.js';
+import {
   explanationSummary,
   findingLabel,
   publicSourceUrl,
@@ -603,7 +608,9 @@ export class ReviewPanelClient {
       !this.panel ||
       this.busy ||
       !this.canDecide() ||
-      (action === 'accept' && !finding.proposal?.canAccept)
+      (action === 'accept' &&
+        (!finding.proposal?.canAccept ||
+          !hasCorrection(finding.proposal, this.panel.manuscript.format)))
     )
       return;
     const panel = this.panel;
@@ -1886,28 +1893,60 @@ export class ReviewPanelClient {
       undefined,
       'rai-card rai-correction',
     );
-    const editHeading = this.make('h3', 'Proposed edit');
+    const proposal = finding.proposal;
+    const correctionAvailable = hasCorrection(
+      proposal,
+      panel.manuscript.format,
+    );
+    const editHeading = this.make(
+      'h3',
+      correctionAvailable
+        ? panel.manuscript.format === 'pdf'
+          ? 'Text recommendation'
+          : 'Proposed edit'
+        : 'No correction available',
+    );
     editHeading.tabIndex = -1;
     editHeading.setAttribute('data-focus-key', editKey);
     this.focusable.set(editKey, editHeading);
     correction.append(editHeading);
-    const proposal = finding.proposal;
-    if (proposal) {
-      correction.append(this.diff(proposal.before, proposal.after));
-      if (proposal.edits?.length) {
-        const edits = this.disclosure(
-          'edits-' + finding.id,
-          'View exact source changes',
-        );
-        for (const edit of proposal.edits) {
+    if (proposal && correctionAvailable) {
+      const wordingChanged = proposal.before !== proposal.after;
+      if (wordingChanged)
+        correction.append(this.diff(proposal.before, proposal.after));
+      const sourceEdits = proposal.edits?.filter(
+        (edit) => edit.before !== edit.after,
+      );
+      if (sourceEdits?.length) {
+        // When only a source file changes, show that actual change directly.
+        // Repeating unchanged manuscript prose would imply a correction there.
+        const edits = wordingChanged
+          ? this.disclosure('edits-' + finding.id, 'View exact source changes')
+          : this.make('div');
+        for (const edit of sourceEdits) {
           edits.append(
             this.make('p', edit.file, 'rai-locator'),
             this.diff(edit.before, edit.after),
           );
         }
-        details.push(edits);
+        // A source-only change is the edit itself, so it stays in the edit card;
+        // alongside changed wording it is detail and moves to the disclosures.
+        if (wordingChanged) details.push(edits);
+        else correction.append(edits);
       }
-    } else
+      // The blocked reason for an available correction is shown beside the decision row.
+    } else if (proposal)
+      correction.append(
+        this.make(
+          'p',
+          proposal.blockedReason ||
+            (panel.manuscript.format === 'latex'
+              ? missingSourceChangeReason
+              : unchangedCorrectionReason),
+          'rai-muted',
+        ),
+      );
+    else
       correction.append(
         this.make(
           'p',
@@ -2033,6 +2072,10 @@ export class ReviewPanelClient {
     panel: ReviewPanel,
   ): HTMLElement {
     const proposal = finding.proposal;
+    const correctionAvailable = hasCorrection(
+      proposal,
+      panel.manuscript.format,
+    );
     const decisions = this.make('section', undefined, 'rai-decision-bar');
     decisions.setAttribute('aria-label', 'Your decision');
     const actions = this.make('div', undefined, 'rai-decision-actions');
@@ -2055,6 +2098,7 @@ export class ReviewPanelClient {
       !!this.busy ||
       !this.canDecide() ||
       !proposal?.canAccept ||
+      !correctionAvailable ||
       finding.decision === 'accepted';
     reject.disabled =
       !!this.busy || !this.canDecide() || finding.decision === 'rejected';

@@ -21,6 +21,12 @@ Use one controller with plan, act, observe and check steps, explicit uncertainty
 rules. Deterministic code prepares original text, validates receipts, stores state and applies
 accepted citation additions. No hidden backend model calls or decorative persona handoffs.
 
+Separate per-citation evidence stops from the manuscript sweep. Every current model summary
+derives a bounded traversal checkpoint from saved state, including remaining prepared versus
+unavailable text and the next work/record action. A durable save or panel render is not completion.
+Actual host-turn limits or a researcher stop retain an honest partial checkpoint and resume on the
+same handle. This is recovery guidance, not a claim that server instructions can force host turns.
+
 PDF mode exports a readable review report with physical-page locations, rather than claiming to
 rewrite a PDF. LaTeX mode retains imported original assets and uses the manuscript's compatible
 citation command. Only accepted validated edits enter the corrected project. Changed drafts,
