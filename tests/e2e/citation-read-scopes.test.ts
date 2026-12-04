@@ -12,6 +12,7 @@ it('admits supplied-source read tools with a read-only grant and still refuses w
     'rai_project_review_cited_context',
     'rai_project_review_source_text',
     'rai_project_review_cited_report',
+    'rai_review_list',
   ];
   const called: string[] = [];
   registerCitationProjectMcp(app, {

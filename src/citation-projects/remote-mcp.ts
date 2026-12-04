@@ -92,6 +92,7 @@ const reads = new Set([
   'rai_project_review_cited_context',
   'rai_project_review_source_text',
   'rai_project_review_cited_report',
+  'rai_review_list',
 ]);
 const anonymous = (body: unknown) =>
   object(body) &&
