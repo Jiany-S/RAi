@@ -110,6 +110,117 @@ export interface ReviewBridge {
 
 type Filter = 'all' | ReviewDecision;
 type Busy = 'refresh' | 'decision' | 'export' | 'intake' | 'continue' | null;
+type DecisionRequest = Extract<ReviewAction, { action: 'decision' }>;
+type DecisionState =
+  | {
+      state:
+        | 'saving'
+        | 'checking'
+        | 'saved'
+        | 'unconfirmed'
+        | 'changed'
+        | 'auth'
+        | 'stale';
+    }
+  | { state: 'not-saved'; reason?: string; recovery: 'retry' | 'refresh' };
+type DecisionAttempt = DecisionState & { request: DecisionRequest };
+
+const expectedDecision = {
+  accept: 'accepted',
+  reject: 'rejected',
+  unresolved: 'unresolved',
+  undo: 'pending',
+} as const;
+
+const authCodes = new Set([
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'UI_CAPABILITY_REQUIRED',
+  'UI_CAPABILITY_INVALID',
+  'UI_CAPABILITY_EXPIRED',
+]);
+
+const decisionErrors: Readonly<
+  Record<string, Extract<DecisionState, { state: 'not-saved' }>>
+> = {
+  REVIEW_STORAGE_UNAVAILABLE: {
+    state: 'not-saved',
+    reason: 'RAi could not store your decision.',
+    recovery: 'retry',
+  },
+  STORAGE_UNAVAILABLE: {
+    state: 'not-saved',
+    reason: 'RAi could not store your decision.',
+    recovery: 'retry',
+  },
+  REVIEW_BUSY: {
+    state: 'not-saved',
+    reason: 'The review is updating.',
+    recovery: 'retry',
+  },
+  OWNED_REVIEW_BUSY: {
+    state: 'not-saved',
+    reason: 'The review is updating.',
+    recovery: 'retry',
+  },
+  REVIEW_VERSION_CONFLICT: {
+    state: 'not-saved',
+    reason: 'The review changed while you were deciding.',
+    recovery: 'refresh',
+  },
+  VERSION_CONFLICT: {
+    state: 'not-saved',
+    reason: 'The review changed while you were deciding.',
+    recovery: 'refresh',
+  },
+  REVIEW_NOT_FOUND: {
+    state: 'not-saved',
+    reason: 'This saved review is unavailable.',
+    recovery: 'refresh',
+  },
+  OWNED_REVIEW_NOT_FOUND: {
+    state: 'not-saved',
+    reason: 'This saved review is unavailable.',
+    recovery: 'refresh',
+  },
+  REVIEW_INVALID_INPUT: {
+    state: 'not-saved',
+    reason: 'RAi could not apply this decision to the current review.',
+    recovery: 'refresh',
+  },
+  REVIEW_PROPOSAL_BLOCKED: {
+    state: 'not-saved',
+    reason: 'This correction needs more evidence before you can accept it.',
+    recovery: 'refresh',
+  },
+  REVIEW_LIMIT: {
+    state: 'not-saved',
+    reason: 'This review reached its storage limit.',
+    recovery: 'refresh',
+  },
+};
+
+function decisionStatusCopy(status: DecisionState): string {
+  switch (status.state) {
+    case 'saving':
+      return 'Saving…';
+    case 'checking':
+      return 'Not confirmed yet. Your decision may have been saved. Checking the current review…';
+    case 'saved':
+      return 'Saved.';
+    case 'unconfirmed':
+      return 'Not confirmed yet. Your decision may have been saved. Refresh to check the current review.';
+    case 'changed':
+      return 'Not confirmed yet. The saved review changed. Check the current decision before choosing again.';
+    case 'auth':
+      return 'Connection expired. Reconnect the RAi app in ChatGPT, then refresh this review.';
+    case 'stale':
+      return 'Source changed. The manuscript or supporting papers changed. Start a fresh review in ChatGPT.';
+    case 'not-saved':
+      return status.reason ? 'Not saved. ' + status.reason : 'Not saved.';
+  }
+}
+
 const manuscriptInputs = [
   reviewOutputCopy.manuscriptPdf,
   reviewOutputCopy.sourceZip,
@@ -168,13 +279,13 @@ const errorCopy: Record<string, string> = {
   DOWNLOAD_RECEIPT_INVALID:
     'The download link could not be validated. Refresh the review and try again.',
   DOWNLOAD_NATIVE_FAILED:
-    'ChatGPT did not complete this download. Try again, or choose a direct download.',
+    'ChatGPT did not deliver this download. Try again, or choose a direct download.',
   DOWNLOAD_NATIVE_REJECTED:
-    'ChatGPT did not complete this download. Try again, or choose a direct download.',
+    'ChatGPT did not deliver this download. Try again, or choose a direct download.',
   DOWNLOAD_DIRECT_FAILED:
     'The direct download could not be opened. Refresh the review and try again.',
   DOWNLOAD_DIRECT_REJECTED:
-    'The direct download was not completed. You can try again.',
+    'The direct download was not delivered. You can try again.',
   DOWNLOAD_METHOD_UNAVAILABLE:
     'File delivery is unavailable in this view. Reopen the review and try again.',
   UI_TOOL_CALL_FAILED:
@@ -266,7 +377,8 @@ export class ReviewPanelClient {
   private filter: Filter = 'all';
   private selectedId: string | undefined;
   private busy: Busy = null;
-  private decisionFinding: string | undefined;
+  private decisionAttempt: DecisionAttempt | undefined;
+  private lastAnnouncedDecision: DecisionAttempt | undefined;
   private message = '';
   private error = '';
   private diagnostic: ReviewDiagnostic | undefined;
@@ -392,6 +504,13 @@ export class ReviewPanelClient {
 
   receive(result: ReviewToolResult): void {
     if (this.disposed) return;
+    // The action call also returns its own error after the bridge broadcasts it.
+    if (
+      result.isError &&
+      (this.busy === 'decision' ||
+        (this.busy === 'refresh' && this.needsDecisionCheck()))
+    )
+      return;
     const applied = this.apply(result);
     if (result.isError)
       this.fail(result, 'The review could not load. Try refreshing.');
@@ -494,6 +613,7 @@ export class ReviewPanelClient {
     const same = this.panel?.ref.handle === next.ref.handle;
     if (same && this.blocked === 'stale' && next.state !== 'stale')
       return false;
+    if (same && this.blocked === 'auth' && !expectedHandle) return false;
     if (same && this.panel && next.ref.version < this.panel.ref.version)
       return false;
     if (!same) {
@@ -501,6 +621,7 @@ export class ReviewPanelClient {
       this.selectedId = undefined;
       this.hasCapability = false;
       this.attempts.clear();
+      this.decisionAttempt = undefined;
       this.openDetails.clear();
       this.renderedDetails.clear();
       this.preparation = undefined;
@@ -547,6 +668,7 @@ export class ReviewPanelClient {
     if (
       this.disposed ||
       this.blocked ||
+      this.decisionAttempt?.state === 'unconfirmed' ||
       !this.hasCapability ||
       this.refreshIntervalMs <= 0 ||
       !panel ||
@@ -560,15 +682,27 @@ export class ReviewPanelClient {
     }, this.refreshIntervalMs);
   }
 
+  private needsDecisionCheck(): boolean {
+    return (
+      this.decisionAttempt?.state === 'checking' ||
+      this.decisionAttempt?.state === 'unconfirmed'
+    );
+  }
+
   private async refresh(quiet = false): Promise<void> {
     if (!this.panel || this.busy || this.disposed) return;
     const handle = this.panel.ref.handle;
+    const attempt = this.decisionAttempt;
+    const checking =
+      attempt && this.needsDecisionCheck() ? attempt.request : undefined;
     this.busy = 'refresh';
+    if (checking)
+      this.decisionAttempt = { request: checking, state: 'checking' };
     if (this.verifyOnConnect && this.freshness !== 'current')
       this.freshness = 'checking';
-    if (!quiet) {
+    if (!quiet || checking) {
       this.error = '';
-      this.message = 'Refreshing review…';
+      this.message = checking ? '' : 'Refreshing review…';
     }
     this.render();
     try {
@@ -577,19 +711,31 @@ export class ReviewPanelClient {
         handle,
       });
       if (this.disposed || this.panel?.ref.handle !== handle) return;
-      const applied = this.apply(result, handle);
       if (result.isError) throw result;
-      if (!applied) throw new Error('INVALID_PANEL_RESULT');
+      if (!this.apply(result, handle)) throw new Error('INVALID_PANEL_RESULT');
       this.freshness = 'current';
       this.error = '';
-      this.message = quiet ? '' : 'Review is up to date.';
+      if (checking) this.finishDecisionCheck(checking);
+      else {
+        if (
+          attempt?.state === 'auth' ||
+          (attempt?.state === 'not-saved' &&
+            (attempt.recovery === 'refresh' ||
+              attempt.request.expectedVersion !== this.panel?.ref.version))
+        )
+          this.decisionAttempt = undefined;
+        this.message = quiet ? '' : 'Review is up to date.';
+      }
     } catch (error) {
       if (this.panel?.ref.handle === handle) {
         if (this.verifyOnConnect) this.freshness = 'failed';
-        this.fail(
-          error,
-          'The latest saved state could not be checked. Reopen the review or try refreshing again.',
-        );
+        if (checking)
+          this.showDecisionFailure(checking, errorCode(error), true);
+        else
+          this.fail(
+            error,
+            'The latest saved state could not be checked. Reopen the review or try refreshing again.',
+          );
       }
     } finally {
       this.busy = null;
@@ -600,81 +746,160 @@ export class ReviewPanelClient {
     }
   }
 
+  private decisionIsSaved(request: DecisionRequest): boolean {
+    return (
+      this.panel?.ref.handle === request.handle &&
+      this.panel.saved.state === 'saved' &&
+      this.panel.findings.find((item) => item.id === request.findingId)
+        ?.decision === expectedDecision[request.decision]
+    );
+  }
+
+  private confirmDecision(request: DecisionRequest): void {
+    this.decisionAttempt = { request, state: 'saved' };
+    this.message =
+      request.decision === 'undo'
+        ? 'Decision undone · saved.'
+        : `${decisionLabels[expectedDecision[request.decision]]} · saved.`;
+    this.error = '';
+  }
+
+  private finishDecisionCheck(request: DecisionRequest): void {
+    const panel = this.panel;
+    if (panel?.state === 'stale')
+      this.showDecisionFailure(request, 'REVIEW_STALE', true);
+    else if (this.decisionIsSaved(request)) this.confirmDecision(request);
+    else if (panel?.saved.state !== 'saved')
+      this.decisionAttempt = { request, state: 'unconfirmed' };
+    else if (
+      panel.ref.version !== request.expectedVersion ||
+      !panel.findings.some((item) => item.id === request.findingId)
+    )
+      this.decisionAttempt = { request, state: 'changed' };
+    else
+      this.decisionAttempt = { request, state: 'not-saved', recovery: 'retry' };
+  }
+
+  private showDecisionFailure(
+    request: DecisionRequest,
+    code: string | undefined,
+    checked = false,
+  ): void {
+    this.message = '';
+    this.diagnostic = this.bridge.getDiagnostic?.();
+    if (code && staleCodes.has(code)) {
+      this.blocked = 'stale';
+      this.decisionAttempt = { request, state: 'stale' };
+    } else if (code && authCodes.has(code)) {
+      this.blocked = 'auth';
+      this.decisionAttempt = { request, state: 'auth' };
+    } else {
+      const known =
+        !checked && code && Object.hasOwn(decisionErrors, code)
+          ? decisionErrors[code]
+          : undefined;
+      this.decisionAttempt = {
+        request,
+        ...(known ?? { state: checked ? 'unconfirmed' : 'checking' }),
+      };
+    }
+  }
+
+  private decisionKey(
+    handle: string,
+    version: number,
+    findingId: string,
+    action: DecisionRequest['decision'],
+  ): string {
+    return [handle, version, findingId, action].join(':');
+  }
+
+  private canRetryDecision(
+    attempt: DecisionAttempt,
+    finding: ReviewFinding,
+  ): boolean {
+    const { request } = attempt;
+    const panel = this.panel;
+    return (
+      !!panel &&
+      panel.ref.handle === request.handle &&
+      panel.ref.version === request.expectedVersion &&
+      this.attempts.get(
+        this.decisionKey(
+          request.handle,
+          request.expectedVersion,
+          finding.id,
+          request.decision,
+        ),
+      ) === request.idempotencyKey &&
+      this.canDecide() &&
+      finding.decision !== expectedDecision[request.decision] &&
+      (request.decision !== 'accept' ||
+        (!!finding.proposal?.canAccept &&
+          hasCorrection(finding.proposal, panel.manuscript.format)))
+    );
+  }
+
   private async decide(
     finding: ReviewFinding,
-    action: 'accept' | 'reject' | 'unresolved' | 'undo',
+    action: DecisionRequest['decision'],
   ): Promise<void> {
     if (
       !this.panel ||
       this.busy ||
       !this.canDecide() ||
+      this.needsDecisionCheck() ||
       (action === 'accept' &&
         (!finding.proposal?.canAccept ||
           !hasCorrection(finding.proposal, this.panel.manuscript.format)))
     )
       return;
-    const panel = this.panel;
-    const attempt = [
-      panel.ref.handle,
-      panel.ref.version,
-      finding.id,
-      action,
-    ].join(':');
-    let idempotencyKey = this.attempts.get(attempt);
+    const { handle, version } = this.panel.ref;
+    const key = this.decisionKey(handle, version, finding.id, action);
+    let idempotencyKey = this.attempts.get(key);
     if (!idempotencyKey) {
       idempotencyKey = requestKey();
       if (this.attempts.size >= 32) this.attempts.clear();
-      this.attempts.set(attempt, idempotencyKey);
+      this.attempts.set(key, idempotencyKey);
     }
+    const request: DecisionRequest = {
+      action: 'decision',
+      handle,
+      expectedVersion: version,
+      findingId: finding.id,
+      decision: action,
+      idempotencyKey,
+    };
     this.busy = 'decision';
-    this.decisionFinding = finding.id;
+    this.decisionAttempt = { request, state: 'saving' };
     this.error = '';
     this.message = 'Saving decision…';
     this.render();
     try {
-      const result = await this.bridge.callAction({
-        action: 'decision',
-        handle: panel.ref.handle,
-        expectedVersion: panel.ref.version,
-        findingId: finding.id,
-        decision: action,
-        idempotencyKey,
-      });
-      if (this.disposed || this.panel?.ref.handle !== panel.ref.handle) return;
-      const applied = this.apply(result, panel.ref.handle);
-      if (result.isError) throw result;
-      const expected = {
-        accept: 'accepted',
-        reject: 'rejected',
-        unresolved: 'unresolved',
-        undo: 'pending',
-      }[action];
-      const current = this.panel?.findings.find(
-        (item) => item.id === finding.id,
-      );
-      if (
-        !applied ||
-        current?.decision !== expected ||
-        this.panel?.saved.state !== 'saved'
-      )
-        throw new Error('DECISION_NOT_CONFIRMED');
-      this.message =
-        action === 'undo'
-          ? 'Decision undone · saved.'
-          : `${decisionLabels[current.decision]} · saved.`;
-      this.error = '';
+      const result = await this.bridge.callAction(request);
+      if (this.disposed || this.panel?.ref.handle !== handle) return;
+      if (result.isError) this.showDecisionFailure(request, errorCode(result));
+      else if (!this.apply(result, handle))
+        this.showDecisionFailure(request, undefined);
+      else if (this.panel?.state === 'stale')
+        this.showDecisionFailure(request, 'REVIEW_STALE');
+      else if (this.decisionIsSaved(request)) this.confirmDecision(request);
+      else this.showDecisionFailure(request, undefined);
     } catch (error) {
-      if (this.panel?.ref.handle === panel.ref.handle)
-        this.fail(
-          error,
-          'Your decision was not confirmed. Refresh to check its saved state before trying again.',
-        );
+      if (!this.disposed && this.panel?.ref.handle === handle)
+        this.showDecisionFailure(request, errorCode(error));
     } finally {
       this.busy = null;
-      this.decisionFinding = undefined;
       if (!this.disposed) {
-        this.render();
-        this.scheduleRefresh();
+        if (
+          this.decisionAttempt?.request === request &&
+          this.decisionAttempt.state === 'checking'
+        )
+          await this.refresh(true);
+        else {
+          this.render();
+          this.scheduleRefresh();
+        }
       }
     }
   }
@@ -732,6 +957,8 @@ export class ReviewPanelClient {
       if (result.isError) throw result;
       if (!applied) throw Error('INVALID_PANEL_RESULT');
       this.freshness = 'current';
+      if (this.decisionAttempt?.state === 'auth')
+        this.decisionAttempt = undefined;
       this.diagnostic = undefined;
       this.failedDownload = undefined;
       this.message = 'Current saved review reopened.';
@@ -968,7 +1195,11 @@ export class ReviewPanelClient {
     this.alert.textContent = this.error;
     this.alert.hidden = !this.error;
     const nodes: HTMLElement[] = [this.header(), this.status, this.alert];
-    if (this.error) nodes.push(this.recovery());
+    if (
+      this.error ||
+      (this.decisionAttempt?.state === 'auth' && this.bridge.reopenReview)
+    )
+      nodes.push(this.recovery());
     else if (
       this.busy === 'export' &&
       this.diagnostic?.operation === 'export' &&
@@ -1000,12 +1231,13 @@ export class ReviewPanelClient {
         focusKey,
       )?.[1];
       const undo = undoKey ? this.focusable.get('undo-' + undoKey) : undefined;
-      const target =
-        next && !('disabled' in next && next.disabled)
-          ? next
-          : undo && !('disabled' in undo && undo.disabled)
-            ? undo
-            : undefined;
+      const preferred = this.decisionFocus(focusKey);
+      const refresh = focusKey.startsWith('refresh-decision-')
+        ? this.focusable.get('refresh')
+        : undefined;
+      const target = [preferred, next, undo, refresh].find(
+        (element) => element && !('disabled' in element && element.disabled),
+      );
       if (target) {
         target.focus({ preventScroll: true });
         this.pendingFocus = undefined;
@@ -1016,22 +1248,64 @@ export class ReviewPanelClient {
     this.announceStatus(panel, summary);
   }
 
+  private decisionFocus(focusKey: string): HTMLElement | undefined {
+    const attempt = this.decisionAttempt;
+    if (!attempt) return undefined;
+    const { findingId, decision } = attempt.request;
+    if (
+      ![
+        `${decision}-${findingId}`,
+        `retry-decision-${findingId}`,
+        `refresh-decision-${findingId}`,
+      ].includes(focusKey)
+    )
+      return undefined;
+    if (attempt.state === 'not-saved')
+      return (
+        this.focusable.get(`retry-decision-${findingId}`) ??
+        this.focusable.get(`refresh-decision-${findingId}`)
+      );
+    if (attempt.state === 'unconfirmed' || attempt.state === 'auth')
+      return this.focusable.get(`refresh-decision-${findingId}`);
+    if (attempt.state === 'stale' || attempt.state === 'changed')
+      return this.focusable.get(`decision-state-${findingId}`);
+    if (attempt.state === 'saved')
+      return ['undo', 'accept', 'reject']
+        .map((action) => this.focusable.get(`${action}-${findingId}`))
+        .find(
+          (element) => element && !('disabled' in element && element.disabled),
+        );
+    return undefined;
+  }
+
   private announceStatus(
     panel: ReviewPanel | undefined,
     summary: ReturnType<typeof presentReviewProgress> | undefined,
   ): void {
-    if (this.busy === 'decision') {
-      // The bridge can publish the new panel before the decision call resolves.
-      this.lastStatusMessage = '';
-      return;
-    }
     const announcements: string[] = [];
-    const message = this.message;
-    if (message && message !== this.lastStatusMessage)
-      announcements.push(message);
-    this.lastStatusMessage = message;
+    const decision = this.decisionAttempt;
+    const decisionChanged =
+      decision &&
+      (decision.request !== this.lastAnnouncedDecision?.request ||
+        decision.state !== this.lastAnnouncedDecision.state);
+    if (decisionChanged)
+      announcements.push(
+        decision.state === 'saved'
+          ? this.message
+          : decisionStatusCopy(decision),
+      );
+    else if (this.message && this.message !== this.lastStatusMessage)
+      announcements.push(this.message);
+    this.lastAnnouncedDecision = decision;
+    this.lastStatusMessage = this.message;
+
     let clearPreviousAnnouncement = false;
-    if (panel && summary) {
+    if (
+      panel &&
+      summary &&
+      decision?.state !== 'saving' &&
+      decision?.state !== 'checking'
+    ) {
       const previous =
         this.previousReviewStatus?.handle === panel.ref.handle
           ? this.previousReviewStatus
@@ -1040,9 +1314,9 @@ export class ReviewPanelClient {
       const stale = summary.sourceStale;
       if (previous && panel.counts.pending !== previous.pending)
         announcements.push(summary.decisions.headline + '.');
-      if (saveFailed && !previous?.saveFailed)
+      if (saveFailed && !previous?.saveFailed && !decisionChanged)
         announcements.push('The latest review could not be saved.');
-      if (stale && !previous?.stale)
+      if (stale && !previous?.stale && decision?.state !== 'stale')
         announcements.push('The manuscript or supporting papers changed.');
       clearPreviousAnnouncement =
         !previous ||
@@ -2079,6 +2353,16 @@ export class ReviewPanelClient {
     const decisions = this.make('section', undefined, 'rai-decision-bar');
     decisions.setAttribute('aria-label', 'Your decision');
     const actions = this.make('div', undefined, 'rai-decision-actions');
+    const attempt =
+      this.decisionAttempt?.request.findingId === finding.id
+        ? this.decisionAttempt
+        : undefined;
+    const checking = this.needsDecisionCheck();
+    const retry =
+      attempt?.state === 'not-saved' &&
+      attempt.recovery === 'retry' &&
+      this.canRetryDecision(attempt, finding);
+    const retryAction = retry ? attempt.request.decision : undefined;
     const accept = this.button(
       'Accept',
       `accept-${finding.id}`,
@@ -2096,14 +2380,24 @@ export class ReviewPanelClient {
     );
     accept.disabled =
       !!this.busy ||
+      checking ||
+      retryAction === 'accept' ||
       !this.canDecide() ||
       !proposal?.canAccept ||
       !correctionAvailable ||
       finding.decision === 'accepted';
     reject.disabled =
-      !!this.busy || !this.canDecide() || finding.decision === 'rejected';
+      !!this.busy ||
+      checking ||
+      retryAction === 'reject' ||
+      !this.canDecide() ||
+      finding.decision === 'rejected';
     unresolved.disabled =
-      !!this.busy || !this.canDecide() || finding.decision === 'unresolved';
+      !!this.busy ||
+      checking ||
+      retryAction === 'unresolved' ||
+      !this.canDecide() ||
+      finding.decision === 'unresolved';
     accept.setAttribute(
       'aria-pressed',
       String(finding.decision === 'accepted'),
@@ -2124,7 +2418,8 @@ export class ReviewPanelClient {
         () => this.decide(finding, 'undo'),
         'rai-text-link',
       );
-      undo.disabled = !!this.busy || !this.canDecide();
+      undo.disabled =
+        !!this.busy || checking || retryAction === 'undo' || !this.canDecide();
       actions.append(undo);
     }
     if (!proposal?.canAccept)
@@ -2139,20 +2434,64 @@ export class ReviewPanelClient {
         ),
       );
     decisions.append(actions);
-    const pending =
-      this.busy === 'decision' && this.decisionFinding === finding.id;
-    let note = pending
-      ? 'Saving decision…'
-      : `${decisionLabels[finding.decision]}${finding.decision !== 'pending' && panel.saved.state === 'saved' ? ' · saved' : ''}`;
-    if (!this.hasCapability)
-      note = 'Open the latest review card in this chat to save decisions.';
-    decisions.append(
-      this.make(
-        'p',
-        note,
-        `rai-decision-note rai-decision-state${finding.decision !== 'pending' && !pending && panel.saved.state === 'saved' ? ' rai-decision-state-saved' : ''}`,
-      ),
+    const feedback: DecisionState | undefined =
+      this.blocked === 'stale' || panel.state === 'stale'
+        ? { state: 'stale' }
+        : this.blocked === 'auth'
+          ? { state: 'auth' }
+          : attempt?.state === 'saved' && !this.decisionIsSaved(attempt.request)
+            ? undefined
+            : attempt;
+    const saved =
+      feedback?.state === 'saved' ||
+      (!feedback &&
+        finding.decision !== 'pending' &&
+        panel.saved.state === 'saved');
+    const note = feedback
+      ? decisionStatusCopy(feedback)
+      : !this.hasCapability
+        ? 'Open the latest review card in this chat to save decisions.'
+        : `${decisionLabels[finding.decision]}${saved ? ' · saved' : ''}`;
+    const state = this.make(
+      'p',
+      note,
+      `rai-decision-note rai-decision-state${saved ? ' rai-decision-state-saved' : ''}`,
     );
+    const stateKey = `decision-state-${finding.id}`;
+    state.tabIndex = -1;
+    state.setAttribute('data-focus-key', stateKey);
+    this.focusable.set(stateKey, state);
+    decisions.append(state);
+
+    if (retry) {
+      const again = this.button(
+        'Try again',
+        `retry-decision-${finding.id}`,
+        () => {
+          if (
+            this.decisionAttempt === attempt &&
+            this.canRetryDecision(attempt, finding)
+          )
+            return this.decide(finding, attempt.request.decision);
+        },
+        'rai-text-link',
+      );
+      again.disabled = !!this.busy;
+      decisions.append(again);
+    } else if (
+      feedback?.state === 'unconfirmed' ||
+      feedback?.state === 'auth' ||
+      feedback?.state === 'not-saved'
+    ) {
+      const refresh = this.button(
+        'Refresh',
+        `refresh-decision-${finding.id}`,
+        () => this.refresh(),
+        'rai-text-link',
+      );
+      refresh.disabled = !!this.busy;
+      decisions.append(refresh);
+    }
     if (panel.manuscript.format === 'pdf')
       decisions.append(
         this.make(

@@ -449,6 +449,10 @@ it('waits for authoritative persistence, binds the exact version/finding, suppre
   h.button('Accept').click();
   expect(h.bridge.callAction).toHaveBeenCalledTimes(1);
   expect(h.root.textContent).toContain('Saving decision…');
+  expect(
+    h.root.descendants().find((item) => item.className === 'rai-decision-bar')!
+      .textContent,
+  ).toContain('Saving…');
   expect(h.root.textContent).not.toContain('Accepted · saved');
   const request = vi.mocked(h.bridge.callAction).mock.calls[0]![0];
   expect(request).toMatchObject({
@@ -512,14 +516,15 @@ it('renders decision and scope status and announces a saved decision once withou
   const before = live.textWrites;
   h.button('All 2').focus();
   h.button('Accept').click();
-  expect(live.textWrites).toBe(before);
+  expect(live.textContent).toBe('Saving…');
+  expect(live.textWrites).toBe(before + 1);
   const saved = structuredClone(initial);
   saved.ref.version++;
   saved.findings[0]!.decision = 'accepted';
   saved.counts.accepted = 1;
   saved.counts.pending = 1;
   h.emit(result(saved));
-  expect(live.textWrites).toBe(before);
+  expect(live.textWrites).toBe(before + 1);
   pending.resolve(result(saved));
 
   await vi.waitFor(() =>
@@ -527,7 +532,7 @@ it('renders decision and scope status and announces a saved decision once withou
       'Accepted · saved. 1 finding needs your decision.',
     ),
   );
-  expect(live.textWrites).toBe(before + 1);
+  expect(live.textWrites).toBe(before + 2);
   expect(h.doc.activeElement).toBe(h.button('All 2'));
   expect(outputs().open).toBe(true);
 
@@ -535,7 +540,7 @@ it('renders decision and scope status and announces a saved decision once withou
   expect(
     h.root.descendants().find((item) => item.getAttribute('role') === 'status'),
   ).toBe(live);
-  expect(live.textWrites).toBe(before + 1);
+  expect(live.textWrites).toBe(before + 2);
   expect(h.doc.activeElement).toBe(h.button('All 2'));
 });
 
@@ -620,13 +625,17 @@ it.each([
 );
 
 it('keeps the selected finding and an open disclosure focused through updates and a failed decision', async () => {
+  const view = panel();
+  const update = structuredClone(view);
+  update.ref.version++;
   const h = harness({
-    callAction: vi.fn(async () => {
+    callAction: vi.fn(async (request: ReviewAction) => {
+      if (request.action === 'refresh') return result(update);
       throw Error('save failed');
     }),
   });
-  const view = panel();
   view.findings[1]!.manuscript.before = 'Earlier paragraph.';
+  update.findings[1]!.manuscript.before = 'Earlier paragraph.';
   h.emit(result(view));
   h.button('Next').click();
   const nearby = () =>
@@ -644,56 +653,140 @@ it('keeps the selected finding and an open disclosure focused through updates an
   h.doc.scrollingElement.scrollTop = 900;
   h.doc.resetScrollOnReplace = true;
 
-  const update = structuredClone(view);
-  update.ref.version++;
   h.emit(result(update));
   expect(selected()).toBe(view.findings[1]!.id);
   expect(nearby().open).toBe(true);
   expect(h.doc.activeElement).toBe(nearby().children[0]);
 
   h.button('Reject').click();
-  await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('Your decision was not confirmed'),
-  );
+  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
   expect(selected()).toBe(view.findings[1]!.id);
   expect(nearby().open).toBe(true);
   expect(h.doc.activeElement).toBe(nearby().children[0]);
   expect(h.doc.scrollingElement.scrollTop).toBe(900);
-  expect(h.button('Reject').disabled).toBe(false);
+  expect(h.button('Reject').disabled).toBe(true);
 });
 
-it('retains the original decision on a failed save, never prints provider errors, and replays the idempotency key on retry', async () => {
-  const callAction = vi.fn<ReviewBridge['callAction']>();
-  callAction.mockRejectedValueOnce(
-    new Error('credential=private-token provider stacktrace'),
-  );
-  callAction.mockImplementationOnce(async (request) => {
-    expect(request.action).toBe('decision');
-    const saved = panel();
-    saved.ref.version = 2;
-    saved.findings[0]!.decision = 'accepted';
-    saved.counts.accepted = 1;
-    saved.counts.pending = 1;
-    return result(saved);
-  });
+it('offers the exact original request after a failed save and a same-version confirmation read', async () => {
+  const saved = panel();
+  saved.ref.version = 2;
+  saved.findings[0]!.decision = 'accepted';
+  saved.counts.accepted = 1;
+  saved.counts.pending = 1;
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockRejectedValueOnce(
+      Error('credential=private-token provider stacktrace'),
+    )
+    .mockResolvedValueOnce(result(panel()))
+    .mockResolvedValueOnce(result(saved));
   const h = harness({ callAction });
   h.emit(result(panel()));
+  const live = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'status')!;
+  const before = live.textWrites;
+  h.button('Accept').focus();
   h.button('Accept').click();
-  await vi.waitFor(() => expect(h.button('Accept').disabled).toBe(false));
-  expect(h.root.textContent).toContain('Your decision was not confirmed');
+  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+
+  const first = callAction.mock.calls[0]![0];
+  expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+    'decision',
+    'refresh',
+  ]);
+  expect(h.root.textContent).toContain('Not saved.');
   expect(h.root.textContent).not.toContain('credential=');
   expect(h.root.textContent).not.toContain('Accepted · saved');
+  expect(h.doc.activeElement).toBe(h.button('Try again'));
+  expect(live.textContent).toBe('Not saved.');
+  expect(live.textWrites).toBe(before + 3);
+  h.emit(result(panel()));
+  expect(live.textWrites).toBe(before + 3);
+
   h.button('Accept').click();
+  expect(callAction).toHaveBeenCalledTimes(2);
+  h.button('Try again').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain('Accepted · saved'),
   );
-  const first = callAction.mock.calls[0]![0],
-    second = callAction.mock.calls[1]![0];
-  expect(first.action).toBe('decision');
-  expect(second.action).toBe('decision');
-  if (first.action === 'decision' && second.action === 'decision')
-    expect(second.idempotencyKey).toBe(first.idempotencyKey);
+  expect(callAction.mock.calls[2]![0]).toEqual(first);
+  expect(callAction).toHaveBeenCalledTimes(3);
+  expect(h.doc.activeElement).toBe(h.button('Undo'));
 });
+
+it('reports a definite storage error at the finding without an automatic re-read', async () => {
+  const failure = {
+    isError: true,
+    structuredContent: { code: 'REVIEW_STORAGE_UNAVAILABLE' },
+  };
+  const h = harness({
+    callAction: vi.fn(async () => {
+      h.emit(failure);
+      return failure;
+    }),
+  });
+  h.emit(result(panel()));
+  const live = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'status')!;
+  const before = live.textWrites;
+  h.button('Accept').focus();
+  h.button('Accept').click();
+  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+  const row = h.root
+    .descendants()
+    .find((item) => item.className === 'rai-decision-bar')!;
+  expect(row.textContent).toContain(
+    'Not saved. RAi could not store your decision.',
+  );
+  expect(row.textContent).not.toContain('Saved.');
+  expect(h.bridge.callAction).toHaveBeenCalledOnce();
+  expect(h.doc.activeElement).toBe(h.button('Try again'));
+  expect(live.textWrites).toBe(before + 2);
+  expect(live.textContent).toBe(
+    'Not saved. RAi could not store your decision.',
+  );
+});
+
+it.each(['UNAUTHORIZED', 'UI_CAPABILITY_EXPIRED'])(
+  'waits for an explicit refresh after a decision receives %s',
+  async (code) => {
+    const callAction = vi
+      .fn<ReviewBridge['callAction']>()
+      .mockResolvedValueOnce({ isError: true, structuredContent: { code } })
+      .mockResolvedValueOnce(result(panel()));
+    const h = harness({ callAction });
+    h.emit(result(panel()));
+    h.button('Accept').focus();
+    h.button('Accept').click();
+    const row = () =>
+      h.root
+        .descendants()
+        .find((item) => item.className === 'rai-decision-bar')!;
+    await vi.waitFor(() =>
+      expect(row().textContent).toContain(
+        'Connection expired. Reconnect the RAi app in ChatGPT, then refresh this review.',
+      ),
+    );
+    const refresh = row()
+      .descendants()
+      .find((item) => item.tag === 'button' && item.textContent === 'Refresh')!;
+    expect(h.doc.activeElement).toBe(refresh);
+    expect(row().textContent).not.toContain('Try again');
+    h.emit(result(panel()));
+    expect(h.button('Accept').disabled).toBe(true);
+    h.button('Accept').click();
+    h.button('Reject').click();
+    expect(callAction).toHaveBeenCalledTimes(1);
+    refresh.click();
+    await vi.waitFor(() => expect(h.button('Accept').disabled).toBe(false));
+    expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+      'decision',
+      'refresh',
+    ]);
+  },
+);
 
 it('persists Reject, Unresolved and Undo through the same authoritative action path and survives component reopening', async () => {
   let stored = panel();
@@ -1120,15 +1213,110 @@ it.each([
   },
 );
 
-it('does not turn an unconfirmed mutation response into a successful saved decision', async () => {
-  const h = harness({ callAction: vi.fn(async () => result(panel())) });
+it('checks an unconfirmed decision once and reports Saved only after the authoritative read', async () => {
+  const recheck = deferred<ReviewToolResult>();
+  const unconfirmed = panel();
+  unconfirmed.ref.version++;
+  unconfirmed.findings[0]!.decision = 'accepted';
+  unconfirmed.counts.accepted = 1;
+  unconfirmed.counts.pending = 1;
+  unconfirmed.saved.state = 'saving';
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockResolvedValueOnce(result(unconfirmed))
+    .mockImplementationOnce(() => recheck.promise);
+  const h = harness({ callAction });
+  h.emit(result(panel()));
+  const row = () =>
+    h.root.descendants().find((item) => item.className === 'rai-decision-bar')!;
+  const live = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'status')!;
+  const before = live.textWrites;
+  h.button('Accept').focus();
+  h.button('Accept').click();
+  await vi.waitFor(() =>
+    expect(row().textContent).toContain(
+      'Not confirmed yet. Your decision may have been saved. Checking the current review…',
+    ),
+  );
+  expect(row().textContent).not.toContain('Saved.');
+  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.button('Reject').disabled).toBe(true);
+  expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+    'decision',
+    'refresh',
+  ]);
+  expect(live.textWrites).toBe(before + 2);
+
+  const saved = structuredClone(unconfirmed);
+  saved.saved.state = 'saved';
+  h.emit(result(saved));
+  expect(row().textContent).not.toContain('Saved.');
+  expect(live.textWrites).toBe(before + 2);
+  recheck.resolve(result(saved));
+  await vi.waitFor(() => expect(row().textContent).toContain('Saved.'));
+  expect(live.textWrites).toBe(before + 3);
+  expect(h.doc.activeElement).toBe(h.button('Undo'));
+  expect(callAction).toHaveBeenCalledTimes(2);
+});
+
+it('keeps an unreadable decision uncertain and offers a manual refresh', async () => {
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
+    .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
+    .mockResolvedValueOnce(result(panel()));
+  const h = harness({ callAction });
+  h.emit(result(panel()));
+  h.button('Accept').focus();
+  h.button('Accept').click();
+  const row = () =>
+    h.root.descendants().find((item) => item.className === 'rai-decision-bar')!;
+  await vi.waitFor(() =>
+    expect(row().textContent).toContain(
+      'Not confirmed yet. Your decision may have been saved. Refresh to check the current review.',
+    ),
+  );
+  const refresh = row()
+    .descendants()
+    .find((item) => item.tag === 'button' && item.textContent === 'Refresh')!;
+  expect(h.doc.activeElement).toBe(refresh);
+  expect(row().textContent).not.toContain('Try again');
+  expect(callAction).toHaveBeenCalledTimes(2);
+  h.button('Reject').click();
+  expect(callAction).toHaveBeenCalledTimes(2);
+  refresh.click();
+  await vi.waitFor(() => expect(h.button('Try again').disabled).toBe(false));
+  expect(callAction.mock.calls.map(([request]) => request.action)).toEqual([
+    'decision',
+    'refresh',
+    'refresh',
+  ]);
+  expect(h.doc.activeElement).toBe(h.button('Try again'));
+});
+
+it('does not replay an uncertain action against a newer review version', async () => {
+  const later = panel();
+  later.ref.version++;
+  later.findings[0]!.decision = 'rejected';
+  later.counts.pending--;
+  later.counts.rejected++;
+  const callAction = vi
+    .fn<ReviewBridge['callAction']>()
+    .mockRejectedValueOnce(Error('UI_TOOL_CALL_FAILED'))
+    .mockResolvedValueOnce(result(later));
+  const h = harness({ callAction });
   h.emit(result(panel()));
   h.button('Accept').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('Your decision was not confirmed'),
+    expect(h.root.textContent).toContain(
+      'Not confirmed yet. The saved review changed. Check the current decision before choosing again.',
+    ),
   );
-  expect(h.root.textContent).not.toContain('Accepted · saved');
-  expect(h.button('Accept').disabled).toBe(false);
+  expect(h.root.textContent).not.toContain('Try again');
+  expect(h.button('Reject').getAttribute('aria-pressed')).toBe('true');
+  expect(callAction).toHaveBeenCalledTimes(2);
 });
 
 it('refreshes active work only while visible and stops polling and subscriptions on disposal', async () => {
@@ -1375,7 +1563,7 @@ it('offers explicit direct recovery after native delivery failure and displays o
   h.button('Download page-anchored review report (HTML)').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain(
-      'ChatGPT did not complete this download',
+      'ChatGPT did not deliver this download',
     ),
   );
   expect(h.root.textContent).toContain('Stage: ChatGPT file delivery.');
