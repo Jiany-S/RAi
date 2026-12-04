@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createHostReviewBridge } from '../../src/chatgpt-review/host-bridge.js';
 import type { ReviewHost } from '../../src/chatgpt-review/host-bridge.js';
 import type { ReviewToolResult } from '../../src/chatgpt-review/client.js';
+import type { ReviewEnvironment } from '../../src/chatgpt-review/client.js';
 import type { ReviewPanel } from '../../src/chatgpt-review/contracts.js';
 
 const handle = 'a'.repeat(48);
@@ -129,7 +130,7 @@ it('does not turn a declined native download into an unsolicited browser downloa
   });
   await expect(
     bridge.callAction({ action: 'export', handle, kind: 'review-report' }),
-  ).rejects.toThrow('DOWNLOAD_UNAVAILABLE');
+  ).rejects.toThrow('DOWNLOAD_NATIVE_REJECTED');
   expect(f.host.openLink).not.toHaveBeenCalled();
 });
 it('hands selected files to the native schema and continues without visible IDs or temporary URLs', async () => {
@@ -247,4 +248,445 @@ it('hands only a private-access refusal to connected GitHub without publishing a
     (await noFallback.importRepository?.('https://github.com/example/private'))
       ?.isError,
   ).toBe(true);
+});
+
+it('publishes host presentation context after connection and merges live changes without model-context writes', async () => {
+  const f = fixture();
+  let value: ReviewEnvironment | undefined;
+  let notify: ((next: ReviewEnvironment) => void) | undefined;
+  f.host.getEnvironment = () => value;
+  f.host.subscribeEnvironment = (listener) => {
+    notify = listener;
+  };
+  f.host.connect = async () => {
+    value = {
+      theme: 'light',
+      styles: { variables: { '--font-sans': 'system-ui' } },
+    };
+  };
+  const bridge = createHostReviewBridge(f.host);
+  const seen: ReviewEnvironment[] = [];
+  const stop = bridge.subscribeEnvironment?.((next) => seen.push(next));
+  await bridge.connect?.();
+  expect(bridge.getEnvironment?.()?.theme).toBe('light');
+  notify?.({
+    theme: 'dark',
+    styles: { variables: { '--color-background-primary': '#212121' } },
+  });
+  expect(bridge.getEnvironment?.()).toMatchObject({
+    theme: 'dark',
+    styles: {
+      variables: {
+        '--font-sans': 'system-ui',
+        '--color-background-primary': '#212121',
+      },
+    },
+  });
+  expect(seen).toHaveLength(2);
+  expect(f.host.updateContext).not.toHaveBeenCalled();
+  stop?.();
+  notify?.({ theme: 'light' });
+  expect(seen).toHaveLength(2);
+});
+
+it('does not publish an old operation over a newly opened review or replay an older version to new subscribers', async () => {
+  const f = fixture();
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated(3));
+  f.emit(hydrated(1));
+  const seen: ReviewToolResult[] = [];
+  bridge.subscribe((value) => seen.push(value));
+  expect((seen[0]?._meta?.panel as ReviewPanel).ref.version).toBe(3);
+  let finish!: (value: ReviewToolResult) => void;
+  f.callTool.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const old = bridge.callAction({ action: 'refresh', handle });
+  const other = panel(1);
+  other.ref.handle = 'c'.repeat(48);
+  f.emit({ _meta: { panel: other, uiCapability: 'other-private-capability' } });
+  finish(hydrated(4));
+  await old;
+  expect((seen.at(-1)?._meta?.panel as ReviewPanel).ref.handle).toBe(
+    other.ref.handle,
+  );
+  await bridge.sendMessage?.('Continue the review shown here.');
+  expect(f.host.updateContext).toHaveBeenLastCalledWith({
+    raiReview: other.ref,
+  });
+});
+
+it('imports a TeX file set, refreshes temporary URLs on retry, and never uploads the same File objects twice', async () => {
+  const f = fixture();
+  f.callTool.mockResolvedValueOnce({
+    isError: true,
+    structuredContent: { code: 'FILE_HOST_DENIED' },
+  });
+  f.callTool.mockResolvedValueOnce({
+    structuredContent: {
+      status: 'ok',
+      result: {
+        project: { id: 'project' },
+        snapshot: { id: 'snapshot' },
+        receipt: { id: 'receipt' },
+      },
+    },
+  });
+  let sequence = 0;
+  const upload = vi.fn(async (file: File) => ({ fileId: 'file-' + file.name }));
+  const getUrl = vi.fn(async () => ({
+    downloadUrl: 'https://files.example/temporary-' + ++sequence,
+  }));
+  const bridge = createHostReviewBridge(f.host, {
+    uploadFile: upload,
+    getFileDownloadUrl: getUrl,
+  });
+  const tex = new File(['unchanged TeX'], 'main.tex', { type: 'text/plain' });
+  const bib = new File(['unchanged BibTeX'], 'references.bib', {
+    type: 'text/plain',
+  });
+  expect((await bridge.uploadManuscriptFiles?.([tex, bib]))?.isError).toBe(
+    true,
+  );
+  expect(bridge.getPendingIntake?.()).toEqual({
+    filenames: ['main.tex', 'references.bib'],
+  });
+  expect(f.host.sendMessage).not.toHaveBeenCalled();
+  await bridge.uploadManuscriptFiles?.([tex, bib]);
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(getUrl).toHaveBeenCalledTimes(4);
+  expect(f.callTool).toHaveBeenNthCalledWith(
+    1,
+    'rai_review_import_files',
+    expect.objectContaining({
+      files: expect.arrayContaining([
+        expect.objectContaining({
+          file_name: 'main.tex',
+          download_url: 'https://files.example/temporary-1',
+        }),
+      ]),
+    }),
+  );
+  expect(f.callTool).toHaveBeenNthCalledWith(
+    2,
+    'rai_review_import_files',
+    expect.objectContaining({
+      files: expect.arrayContaining([
+        expect.objectContaining({
+          file_name: 'main.tex',
+          download_url: 'https://files.example/temporary-3',
+        }),
+      ]),
+    }),
+  );
+  expect(bridge.getPendingIntake?.()).toBeUndefined();
+  expect(
+    JSON.stringify(vi.mocked(f.host.updateContext!).mock.calls),
+  ).not.toMatch(/temporary-|file-main|file-references/);
+});
+
+it('retains selected library files for retry and requests missing originals instead of unconditional review', async () => {
+  const f = fixture();
+  const selection = vi.fn(async () => [
+    { fileId: 'private-file', fileName: 'main.tex', mimeType: 'text/plain' },
+  ]);
+  f.callTool.mockResolvedValue({
+    structuredContent: {
+      status: 'ok',
+      result: {
+        project: { id: 'project' },
+        snapshot: { id: 'snapshot' },
+        receipt: { id: 'receipt' },
+        preparation: {
+          state: 'needs-input',
+          issues: [
+            {
+              code: 'MISSING_ROOT',
+              message: 'Select the original root manuscript.',
+            },
+          ],
+        },
+      },
+    },
+  });
+  const bridge = createHostReviewBridge(f.host, {
+    selectFiles: selection,
+    getFileDownloadUrl: async () => ({
+      downloadUrl: 'https://files.example/private-url',
+    }),
+  });
+  await bridge.selectManuscript?.();
+  expect(f.callTool).toHaveBeenLastCalledWith(
+    'rai_review_import_files',
+    expect.any(Object),
+  );
+  expect(f.host.sendMessage).toHaveBeenLastCalledWith(
+    'Help me complete this manuscript upload with the missing source files or original project ZIP.',
+  );
+  expect(bridge.getPendingIntake?.()).toEqual({ filenames: ['main.tex'] });
+  await bridge.retryIntake?.();
+  expect(selection).toHaveBeenCalledOnce();
+  expect(f.callTool).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(vi.mocked(f.host.sendMessage!).mock.calls)).not.toMatch(
+    /private-file|private-url/,
+  );
+});
+
+it('uses the equivalent legacy tool bridge only for method-not-found and keeps safe transport diagnostics', async () => {
+  const f = fixture();
+  f.callTool.mockRejectedValueOnce(
+    Object.assign(new Error('private URL https://secret.example/ticket'), {
+      code: -32601,
+    }),
+  );
+  const legacy = vi.fn(async () => hydrated(2));
+  f.host.callToolLegacy = legacy;
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  await bridge.callAction({ action: 'refresh', handle });
+  expect(legacy).toHaveBeenCalledWith('rai_review_panel_read', {
+    handle,
+    uiCapability: 'private-capability-1',
+  });
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    operation: 'refresh',
+    stage: 'server',
+    outcome: 'complete',
+    transport: 'legacy',
+    rpcCode: -32601,
+  });
+  expect(JSON.stringify(bridge.getDiagnostic?.())).not.toMatch(
+    /secret|ticket|capability|https/,
+  );
+  f.callTool.mockRejectedValueOnce(
+    Object.assign(new Error('private provider data'), { code: -32602 }),
+  );
+  await expect(
+    bridge.callAction({ action: 'refresh', handle }),
+  ).rejects.toThrow('UI_TOOL_CALL_FAILED');
+  expect(legacy).toHaveBeenCalledOnce();
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'host-tool',
+    outcome: 'error',
+    transport: 'mcp',
+    rpcCode: -32602,
+  });
+});
+
+it('preserves an expired server capability error without retrying through another tool transport', async () => {
+  const f = fixture();
+  f.host.callToolLegacy = vi.fn(async () => hydrated());
+  f.callTool.mockResolvedValueOnce({
+    isError: true,
+    structuredContent: { code: 'UI_CAPABILITY_EXPIRED' },
+  });
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  expect((await bridge.callAction({ action: 'refresh', handle })).isError).toBe(
+    true,
+  );
+  expect(f.host.callToolLegacy).not.toHaveBeenCalled();
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'server',
+    serverCode: 'UI_CAPABILITY_EXPIRED',
+  });
+  f.callTool.mockResolvedValueOnce(hydrated(3));
+  await bridge.reopenReview?.(handle);
+  expect(f.callTool).toHaveBeenLastCalledWith('rai_review_panel', { handle });
+});
+
+it('reports native delivery failure and uses a fresh ticket only after explicit direct recovery', async () => {
+  const f = fixture(true);
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  const ticket = (letter: string) => ({
+    _meta: {
+      ...hydrated()._meta,
+      download: {
+        filename: 'review.html',
+        mimeType: 'text/html',
+        url: 'https://rai.example/chatgpt/download/' + letter.repeat(43),
+      },
+    },
+  });
+  f.callTool
+    .mockResolvedValueOnce(ticket('a'))
+    .mockResolvedValueOnce(ticket('b'));
+  vi.mocked(f.host.download!).mockRejectedValueOnce(
+    Object.assign(new Error('private ticket https://secret.example/private'), {
+      code: -32601,
+    }),
+  );
+  await expect(
+    bridge.callAction({ action: 'export', handle, kind: 'review-report' }),
+  ).rejects.toThrow('DOWNLOAD_NATIVE_FAILED');
+  expect(f.host.openLink).not.toHaveBeenCalled();
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'native-download',
+    outcome: 'error',
+    rpcCode: -32601,
+    canTryDirect: true,
+  });
+  expect(JSON.stringify(bridge.getDiagnostic?.())).not.toMatch(
+    /secret|ticket|capability|https/,
+  );
+  await bridge.callAction({
+    action: 'export',
+    handle,
+    kind: 'review-report',
+    delivery: 'direct',
+  });
+  expect(f.callTool).toHaveBeenCalledTimes(2);
+  expect(f.host.download).toHaveBeenCalledOnce();
+  expect(f.host.openLink).toHaveBeenCalledWith(
+    'https://rai.example/chatgpt/download/' + 'b'.repeat(43),
+  );
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'direct-download',
+    outcome: 'complete',
+  });
+});
+
+it('distinguishes an invalid receipt and a direct refusal without exposing or delivering the rejected URL', async () => {
+  const f = fixture(false);
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  f.callTool.mockResolvedValueOnce({
+    _meta: {
+      download: {
+        filename: 'review.html',
+        mimeType: 'text/html',
+        url: 'https://untrusted.example/private?token=secret',
+      },
+    },
+  });
+  await expect(
+    bridge.callAction({ action: 'export', handle, kind: 'review-report' }),
+  ).rejects.toThrow('DOWNLOAD_RECEIPT_INVALID');
+  expect(f.host.openLink).not.toHaveBeenCalled();
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'download-receipt',
+    canTryDirect: false,
+  });
+  f.callTool.mockResolvedValueOnce({
+    _meta: {
+      download: {
+        filename: 'review.html',
+        mimeType: 'text/html',
+        url: 'https://rai.example/chatgpt/download/' + 'a'.repeat(43),
+      },
+    },
+  });
+  vi.mocked(f.host.openLink!).mockResolvedValueOnce({ isError: true });
+  await expect(
+    bridge.callAction({ action: 'export', handle, kind: 'review-report' }),
+  ).rejects.toThrow('DOWNLOAD_DIRECT_REJECTED');
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'direct-download',
+    outcome: 'rejected',
+  });
+  expect(JSON.stringify(bridge.getDiagnostic?.())).not.toMatch(
+    /secret|token|https/,
+  );
+});
+
+it('publishes a pending native delivery stage while the host has not responded', async () => {
+  const f = fixture(true),
+    bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  const seen: string[] = [];
+  const stop = bridge.subscribeDiagnostic?.((value) =>
+    seen.push(value.stage + ':' + value.outcome),
+  );
+  let finish!: (value: { isError?: boolean | undefined }) => void;
+  vi.mocked(f.host.download!).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  f.callTool.mockResolvedValueOnce({
+    _meta: {
+      download: {
+        filename: 'review.html',
+        mimeType: 'text/html',
+        url: 'https://rai.example/chatgpt/download/' + 'a'.repeat(43),
+      },
+    },
+  });
+  const pending = bridge.callAction({
+    action: 'export',
+    handle,
+    kind: 'review-report',
+  });
+  await vi.waitFor(() => expect(seen).toContain('native-download:pending'));
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'native-download',
+    outcome: 'pending',
+  });
+  finish({});
+  await pending;
+  expect(seen.at(-1)).toBe('native-download:complete');
+  stop?.();
+});
+
+it.each([
+  [
+    { download_url: 'https://files.example/not-the-documented-key' },
+    'FILE_DOWNLOAD_URL_MISSING',
+  ],
+  [
+    { downloadUrl: 'http://files.example/not-secure' },
+    'FILE_DOWNLOAD_URL_INVALID',
+  ],
+  [{ downloadUrl: 'not-a-url' }, 'FILE_DOWNLOAD_URL_INVALID'],
+] as const)(
+  'rejects an unusable native helper result before any server call (%s)',
+  async (response, code) => {
+    const f = fixture();
+    const bridge = createHostReviewBridge(f.host, {
+      selectFiles: async () => [
+        { fileId: 'private-host-file', fileName: 'ordinary.pdf' },
+      ],
+      getFileDownloadUrl: async () =>
+        response as unknown as { downloadUrl: string },
+    });
+    await expect(bridge.selectManuscript?.()).rejects.toThrow(code);
+    expect(f.callTool).not.toHaveBeenCalled();
+    expect(bridge.getDiagnostic?.()).toMatchObject({
+      operation: 'intake',
+      stage: 'file-helper',
+      clientCode: code,
+      outcome: 'error',
+    });
+    expect(bridge.getPendingIntake?.()).toEqual({
+      filenames: ['ordinary.pdf'],
+    });
+    expect(JSON.stringify(bridge.getDiagnostic?.())).not.toMatch(
+      /private-host-file|https?:|not-the-documented|not-secure/,
+    );
+  },
+);
+
+it('does not turn a bare upload identifier into a file parameter object', async () => {
+  const f = fixture();
+  const getUrl = vi.fn(async () => ({
+    downloadUrl: 'https://files.example/file',
+  }));
+  const bridge = createHostReviewBridge(f.host, {
+    uploadFile: async () => 'bare-id' as unknown as { fileId: string },
+    getFileDownloadUrl: getUrl,
+  });
+  await expect(
+    bridge.uploadManuscript?.(new File(['bytes'], 'ordinary.pdf')),
+  ).rejects.toThrow('FILE_ID_MISSING');
+  expect(f.callTool).not.toHaveBeenCalled();
+  expect(getUrl).not.toHaveBeenCalled();
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'file-helper',
+    clientCode: 'FILE_ID_MISSING',
+  });
 });

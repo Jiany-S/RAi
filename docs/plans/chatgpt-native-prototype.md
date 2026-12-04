@@ -10,6 +10,31 @@ This prototype starts from `fb6c8ceb75e0f2563f8cf63f51a035e50fc21593`, the exist
 candidate. Main's protected merge/review requirements remain separate. Existing worktrees and
 private research artifacts are preserved. Other user chats are not contacted.
 
+## Overnight completion priorities, December 4
+
+The researcher journey takes precedence over additional features. Finish ordinary attachment
+handoff, saved-review recovery, exact evidence and actual downloads before calling the prototype
+usable. Work continues toward 10:00 a.m. Asia/Beirut; a green build alone does not end acceptance.
+
+- Accept one PDF or ZIP, a standalone TeX manuscript, selected original source dependencies, or a
+  permitted commit-pinned GitHub manuscript. Preserve originals and locate missing dependencies.
+- Open the in-chat panel with the imported manuscript already selected. Keep temporary file
+  references private; never turn a bare file identifier into a guessed URL.
+- Read current saved decisions after reopening. A conversation's original tool payload is a
+  snapshot, and must not be presented as newly synchronized state. Expired UI authority has a
+  clear authenticated reopen action; write and version checks remain strict.
+- Deliver an actual report and accepted-only source archive. Verify the downloaded bytes and
+  compile a normal LaTeX project without repairs. Keep unavailable/unsupported evidence unresolved.
+- Match host light/dark themes, preserve focus and input through recoverable errors, and keep
+  narrow layouts readable. Controlled visual previews are distinct from native acceptance.
+- Recover the original publication when a bibliography gives an exact supported publisher URL;
+  do not substitute a related abstract or invent a DOI for an existing no-DOI reference.
+
+The existing-account native prototype and public distribution are separate milestones. A
+development app, cached OAuth session or local preview does not establish installation by an
+unrelated researcher. Prepare current packaging and review material without inventing publisher
+identity, public policies, human acceptance or directory approval.
+
 ## Ordered implementation
 
 1. Prove the actual ChatGPT host: a versioned MCP Apps resource, a dedicated render tool, native

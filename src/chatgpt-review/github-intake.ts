@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Actor } from '../domain/context.js';
 import type { CitationProjectService } from '../citation-projects/service.js';
 import type { ImportReceipt } from '../citation-projects/contracts.js';
-import { createGitHubProjectFetcher } from './github.js';
+import { createGitHubProjectFetcher, GitHubImportError } from './github.js';
 import type { GitHubProject, GitHubProvenance } from './github.js';
 
 /** A short intake-to-review handoff, never a credential cache or persisted provider URL. */
@@ -30,9 +30,10 @@ export function createGitHubIntake(options: {
     actor: Actor,
     project: GitHubProject,
     signal: AbortSignal,
+    beforePublish?: () => Promise<void>,
   ) => {
     prune();
-    signal.throwIfAborted();
+    if (signal.aborted) throw new GitHubImportError('CANCELLED');
     const idempotencyKey =
       'gh-' +
       createHash('sha256')
@@ -46,6 +47,8 @@ export function createGitHubIntake(options: {
           ]),
         )
         .digest('hex');
+    await beforePublish?.();
+    if (signal.aborted) throw new GitHubImportError('CANCELLED');
     const result = await options.service.importFile(
       actor,
       {
@@ -82,11 +85,17 @@ export function createGitHubIntake(options: {
   };
   return {
     importPrepared,
-    async importRepository(actor: Actor, input: unknown, signal: AbortSignal) {
+    async importRepository(
+      actor: Actor,
+      input: unknown,
+      signal: AbortSignal,
+      beforePublish?: () => Promise<void>,
+    ) {
       return importPrepared(
         actor,
         await fetchProject(actor, input, signal),
         signal,
+        beforePublish,
       );
     },
     getProvenance(actor: Actor, projectId: string, snapshotId: string) {

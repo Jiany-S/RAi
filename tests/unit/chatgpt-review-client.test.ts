@@ -3,6 +3,8 @@ import {
   mountReviewPanel,
   type ReviewAction,
   type ReviewBridge,
+  type ReviewEnvironment,
+  type ReviewDiagnostic,
   type ReviewPanelClient,
   type ReviewToolResult,
 } from '../../src/chatgpt-review/client.js';
@@ -27,6 +29,13 @@ class TestElement {
   href = '';
   tabIndex = -1;
   title = '';
+  readonly style = {
+    colorScheme: '',
+    values: new Map<string, string>(),
+    setProperty(key: string, value: string) {
+      this.values.set(key, value);
+    },
+  };
   readonly classList = {
     add: (value: string) => {
       this.className = [...new Set([...this.className.split(' '), value])]
@@ -207,7 +216,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function harness(options: Partial<ReviewBridge> = {}, refreshIntervalMs = 0) {
+function harness(
+  options: Partial<ReviewBridge> = {},
+  refreshIntervalMs = 0,
+  verifyOnConnect = false,
+) {
   const doc = new TestDocument();
   const root = doc.createElement('div');
   let subscriber: ((result: ReviewToolResult) => void) | undefined;
@@ -223,6 +236,7 @@ function harness(options: Partial<ReviewBridge> = {}, refreshIntervalMs = 0) {
   };
   const client = mountReviewPanel(root as unknown as HTMLElement, bridge, {
     refreshIntervalMs,
+    verifyOnConnect,
   });
   clients.push(client);
   const button = (text: string) => {
@@ -262,8 +276,10 @@ it('opens an honest empty intake, feature-detects file helpers, and exposes no f
   expect(h.root.descendants().some((item) => item.tag === 'progress')).toBe(
     false,
   );
-  expect(h.button('Upload manuscript').disabled).toBe(false);
-  expect(h.root.textContent).not.toContain('Choose from ChatGPT files');
+  expect(h.input('file').disabled).toBe(false);
+  expect(h.input('file').hidden).toBe(false);
+  expect(h.input('file').getAttribute('aria-label')).toBe('Upload manuscript');
+  expect(h.root.textContent).not.toContain('Choose saved files');
   h.emit({
     structuredContent: { panel: panel(), uiCapability: 'not-private' },
   });
@@ -441,14 +457,7 @@ it('keeps a selected finding and expanded context across updates, rejects older 
   old.manuscript.name = 'stale-old-name.pdf';
   h.emit(result(old));
   expect(h.root.textContent).not.toContain('stale-old-name.pdf');
-  const second = h.root
-    .descendants()
-    .find(
-      (element) =>
-        element.getAttribute('data-focus-key') ===
-        'finding-private-finding-two',
-    )!;
-  second.click();
+  h.button('Next').click();
   expect(h.root.textContent).toContain('No supported correction is ready yet');
   expect(h.button('Accept').disabled).toBe(true);
   h.button('Refresh').click();
@@ -485,6 +494,11 @@ it('disables stale decisions and exports and retains readable exact passages aft
   expect(h.button('Accept').disabled).toBe(true);
   expect(h.button('Reject').disabled).toBe(true);
   expect(h.button('Download review report').disabled).toBe(true);
+  h.emit(result(panel()));
+  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.root.textContent).toContain(
+    'This review needs a fresh manuscript check',
+  );
 });
 
 it('keeps unsupported suggestions and missing app authority read-only', () => {
@@ -514,11 +528,15 @@ it('retains the selected original file after upload failure and retries the same
   const file = new File(['original PDF bytes'], 'ordinary-manuscript.pdf', {
     type: 'application/pdf',
   });
-  h.input('file').files = [file];
-  h.input('file').dispatch('change');
+  const control = h.input('file');
+  control.files = [file];
+  control.dispatch('change');
   await vi.waitFor(() => expect(h.root.textContent).toContain('Retry upload'));
   expect(h.root.textContent).toContain('Selected: ordinary-manuscript.pdf');
   expect(h.root.textContent).not.toContain('provider private failure');
+  expect(h.input('file')).toBe(control);
+  expect(control.files).toEqual([file]);
+  expect(control.hidden).toBe(false);
   h.button('Retry upload').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain('2 of 2 pages reviewed'),
@@ -590,7 +608,7 @@ it('delegates real downloads to the host adapter without constructing replacemen
   h.emit(result(panel()));
   h.button('Download review report').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('Download started.'),
+    expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
   );
   expect(h.bridge.callAction).toHaveBeenCalledWith({
     action: 'export',
@@ -627,6 +645,7 @@ it('refreshes active work only while visible and stops polling and subscriptions
   await vi.advanceTimersByTimeAsync(1000);
   expect(h.bridge.callAction).toHaveBeenCalledOnce();
   h.client.dispose();
+  h.client.dispose();
   await vi.advanceTimersByTimeAsync(3000);
   expect(h.bridge.callAction).toHaveBeenCalledOnce();
   expect(h.unsubscribe).toHaveBeenCalledOnce();
@@ -634,4 +653,351 @@ it('refreshes active work only while visible and stops polling and subscriptions
   late.manuscript.name = 'post-disposal.pdf';
   h.emit(result(late));
   expect(h.root.textContent).not.toContain('post-disposal.pdf');
+});
+
+it('follows initial and live host themes and safe typography tokens without replacing pending controls', async () => {
+  let notify: ((value: ReviewEnvironment) => void) | undefined;
+  const stop = vi.fn();
+  const pending = deferred<ReviewToolResult>();
+  const h = harness({
+    getEnvironment: () => ({
+      theme: 'light',
+      styles: {
+        variables: {
+          '--font-sans': 'system-ui',
+          '--color-background-primary': '#fafafa',
+        },
+      },
+    }),
+    subscribeEnvironment(listener) {
+      notify = listener;
+      return stop;
+    },
+    callAction: vi.fn(() => pending.promise),
+  });
+  await h.client.start();
+  h.emit(result(panel()));
+  expect(h.root.getAttribute('data-theme')).toBe('light');
+  expect(h.root.style.colorScheme).toBe('light');
+  h.button('Accept').click();
+  const control = h.button('Accept');
+  notify?.({
+    theme: 'dark',
+    styles: {
+      variables: {
+        '--color-background-primary': '#212121',
+        '--private-key': 'not-a-style-token',
+      },
+    },
+  });
+  expect(h.root.getAttribute('data-theme')).toBe('dark');
+  expect(h.root.style.colorScheme).toBe('dark');
+  expect(h.root.style.values.get('--color-background-primary')).toBe('#212121');
+  expect(h.root.style.values.has('--private-key')).toBe(false);
+  expect(h.button('Accept')).toBe(control);
+  expect(h.root.textContent).toContain('Saving decision…');
+  notify?.({ theme: 'light' });
+  expect(h.root.getAttribute('data-theme')).toBe('light');
+  h.client.dispose();
+  expect(stop).toHaveBeenCalledOnce();
+  notify?.({ theme: 'dark' });
+  expect(h.root.getAttribute('data-theme')).toBe('light');
+});
+
+it('keeps display mode consistent when the host emits a mode change during the expand request', async () => {
+  let notify: ((value: ReviewEnvironment) => void) | undefined;
+  const h = harness({
+    subscribeEnvironment(listener) {
+      notify = listener;
+    },
+    async requestDisplayMode(mode) {
+      notify?.({ displayMode: mode });
+      return { mode };
+    },
+  });
+  h.emit(result(panel()));
+  h.button('Expand review').click();
+  await vi.waitFor(() => expect(h.root.className).toContain('rai-is-expanded'));
+  expect(h.button('Compact view').getAttribute('aria-expanded')).toBe('true');
+  notify?.({ displayMode: 'inline' });
+  expect(h.root.className).not.toContain('rai-is-expanded');
+  expect(h.button('Expand review').getAttribute('aria-expanded')).toBe('false');
+});
+
+it('uses a labelled native finding selector and bounded Previous/Next navigation', () => {
+  const h = harness();
+  h.emit(result(panel()));
+  expect(h.button('Previous').disabled).toBe(true);
+  const selector = h.root.descendants().find((item) => item.tag === 'select')!;
+  expect(selector.getAttribute('aria-label')).toBe('Choose a citation finding');
+  selector.value = 'private-finding-two';
+  selector.dispatch('change');
+  expect(h.button('Next').disabled).toBe(true);
+  expect(h.root.textContent).toContain('No supported correction is ready yet');
+  const invalid = h.root.descendants().find((item) => item.tag === 'select')!;
+  invalid.value = 'not-in-this-review';
+  invalid.dispatch('change');
+  expect(h.button('Next').disabled).toBe(true);
+  h.button('Previous').click();
+  expect(h.button('Previous').disabled).toBe(true);
+  expect(h.button('Accept').disabled).toBe(false);
+});
+
+it('enables TeX file sets only with the wired plural helper and keeps missing-source preparation honest', async () => {
+  const h = harness({
+    uploadManuscriptFiles: vi.fn(async () => ({
+      structuredContent: {
+        status: 'ok',
+        result: {
+          status: 'created',
+          preparation: {
+            state: 'needs-input',
+            issues: [{ message: 'The included section file is missing.' }],
+            limitations: [],
+          },
+        },
+      },
+    })),
+  });
+  const tex = new File(['original TeX'], 'main.tex', { type: 'text/plain' });
+  const bib = new File(['original bibliography'], 'references.bib', {
+    type: 'text/plain',
+  });
+  h.input('file').files = [tex, bib];
+  h.input('file').dispatch('change');
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('More source files are needed'),
+  );
+  expect(h.bridge.uploadManuscriptFiles).toHaveBeenCalledWith([tex, bib]);
+  expect(h.root.textContent).toContain('The included section file is missing.');
+  expect(h.root.textContent).toContain('Selected: main.tex, references.bib');
+  expect(h.root.textContent).not.toContain('Manuscript added.');
+  expect(h.root.descendants().some((item) => item.tag === 'progress')).toBe(
+    false,
+  );
+});
+
+it('offers a saved-file retry after FILE_HOST_DENIED and preserves it if the library picker is cancelled', async () => {
+  let selections = 0;
+  const h = harness({
+    selectManuscript: async () =>
+      ++selections === 1
+        ? { isError: true, structuredContent: { code: 'FILE_HOST_DENIED' } }
+        : undefined,
+    getPendingIntake: () => ({ filenames: ['ordinary.zip'] }),
+    retryIntake: vi.fn(async () => result(panel())),
+  });
+  h.button('Choose saved files').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'This uploaded file could not be opened',
+    ),
+  );
+  expect(h.root.textContent).toContain('Selected saved files: ordinary.zip');
+  expect(h.root.textContent).not.toContain('Manuscript added.');
+  h.button('Choose saved files').click();
+  await vi.waitFor(() => expect(h.button('Retry import').disabled).toBe(false));
+  h.button('Retry import').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('2 of 2 pages reviewed'),
+  );
+  expect(h.bridge.retryIntake).toHaveBeenCalledOnce();
+});
+
+it('labels a conversation snapshot until current state is checked and explicitly reopens after capability expiry', async () => {
+  const current = panel();
+  current.ref.version = 3;
+  current.findings[0]!.decision = 'rejected';
+  current.findings[1]!.decision = 'unresolved';
+  current.counts = { pending: 0, accepted: 0, rejected: 1, unresolved: 1 };
+  const h = harness(
+    {
+      callAction: vi.fn(async () => ({
+        isError: true,
+        structuredContent: { code: 'UI_CAPABILITY_EXPIRED' },
+      })),
+      getDiagnostic: () => ({
+        operation: 'refresh',
+        stage: 'server',
+        outcome: 'error',
+        serverCode: 'UI_CAPABILITY_EXPIRED',
+      }),
+      reopenReview: vi.fn(async () => result(current)),
+    },
+    0,
+    true,
+  );
+  h.emit(result(panel()));
+  expect(h.root.textContent).toContain('Saved snapshot');
+  expect(h.button('Accept').disabled).toBe(true);
+  await h.client.start();
+  expect(h.bridge.callAction).toHaveBeenCalledWith({
+    action: 'refresh',
+    handle: 'private-review-handle',
+  });
+  expect(h.root.textContent).toContain(
+    'Server response code: UI_CAPABILITY_EXPIRED.',
+  );
+  expect(h.root.textContent).toContain('This card shows an earlier snapshot');
+  h.button('Reopen review').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Current saved review reopened.'),
+  );
+  expect(h.root.textContent).toContain('Rejected 1');
+  expect(h.root.textContent).toContain('Unresolved 1');
+  expect(h.root.textContent).not.toContain('Saved snapshot');
+  expect(h.button('Reject').disabled).toBe(true);
+  expect(h.bridge.reopenReview).toHaveBeenCalledWith('private-review-handle');
+});
+
+it('offers explicit direct recovery after native delivery failure and displays only sanitized stage details', async () => {
+  let diagnostic: ReviewDiagnostic = {
+    operation: 'export',
+    stage: 'native-download',
+    outcome: 'error',
+    rpcCode: -32601,
+    nativeAdvertised: true,
+    canTryDirect: true,
+  };
+  const callAction = vi.fn<ReviewBridge['callAction']>();
+  callAction.mockRejectedValueOnce(Error('DOWNLOAD_NATIVE_FAILED'));
+  callAction.mockImplementationOnce(async () => {
+    diagnostic = {
+      ...diagnostic,
+      stage: 'direct-download',
+      outcome: 'complete',
+    };
+    return { _meta: { downloadDelivery: 'direct' } };
+  });
+  const h = harness({ callAction, getDiagnostic: () => diagnostic });
+  h.emit(result(panel()));
+  h.button('Download review report').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'ChatGPT did not complete this download',
+    ),
+  );
+  expect(h.root.textContent).toContain('Stage: ChatGPT file delivery.');
+  expect(h.root.textContent).toContain('Host response code: -32601.');
+  expect(h.root.textContent).not.toMatch(
+    /private-capability|private-download|https:\/\/rai/,
+  );
+  expect(callAction).toHaveBeenCalledOnce();
+  h.button('Direct download').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Direct download requested.'),
+  );
+  expect(callAction).toHaveBeenLastCalledWith({
+    action: 'export',
+    handle: 'private-review-handle',
+    kind: 'review-report',
+    delivery: 'direct',
+  });
+});
+
+it('promotes an exact unique evidence quote and keeps the original JATS passage inert and unmodified', () => {
+  const value = panel(),
+    source = value.findings[0]!.evidence[0]!;
+  const selected = 'The study evaluated only one setting.';
+  const raw =
+    '<jats:abstract><jats:p>' +
+    'Context '.repeat(400) +
+    selected +
+    '<img src=x onerror=alert(1)></jats:p></jats:abstract>';
+  source.passage!.text = raw;
+  source.limitations = [
+    'Abstract coverage only.',
+    'Exact selected evidence quote: ' + selected,
+  ];
+  const original = structuredClone(value);
+  const h = harness();
+  h.emit(result(value));
+  const focused = h.root
+    .descendants()
+    .find((item) => item.className === 'rai-focused-evidence')!;
+  expect(
+    focused.descendants().find((item) => item.tag === 'blockquote')!
+      .textContent,
+  ).toBe(selected);
+  const full = focused.descendants().find((item) => item.tag === 'details')!;
+  expect(full.open).toBe(false);
+  expect(
+    full
+      .descendants()
+      .some((item) => item.tag === 'blockquote' && item.textContent === raw),
+  ).toBe(true);
+  expect(
+    h.root
+      .descendants()
+      .some((item) => item.tag === 'img' || item.tag === 'script'),
+  ).toBe(false);
+  expect(value).toEqual(original);
+  expect(
+    h.root
+      .descendants()
+      .filter((item) => item.tag === 'li')
+      .some((item) =>
+        item.textContent.startsWith('Exact selected evidence quote: '),
+      ),
+  ).toBe(false);
+});
+
+it('does not promote a missing or ambiguous quote from source qualifications', () => {
+  const value = panel(),
+    source = value.findings[0]!.evidence[0]!;
+  source.passage!.text = '<jats:p>Repeated quote. Repeated quote.</jats:p>';
+  source.limitations = [
+    'Exact selected evidence quote: Not present.',
+    'Exact selected evidence quote: Repeated quote.',
+  ];
+  const h = harness();
+  h.emit(result(value));
+  expect(h.root.textContent).toContain('No focused quote is recorded.');
+  expect(
+    h.root
+      .descendants()
+      .some(
+        (item) =>
+          item.tag === 'h4' && item.textContent === 'Selected evidence quote',
+      ),
+  ).toBe(false);
+  expect(h.root.textContent).toContain(
+    '<jats:p>Repeated quote. Repeated quote.</jats:p>',
+  );
+});
+
+it('shows the native delivery wait after preparation instead of leaving an ambiguous Preparing message', async () => {
+  let notify: ((value: ReviewDiagnostic) => void) | undefined;
+  const pending = deferred<ReviewToolResult>();
+  const h = harness({
+    subscribeDiagnostic(listener) {
+      notify = listener;
+    },
+    callAction: async () => {
+      notify?.({
+        operation: 'export',
+        stage: 'native-download',
+        outcome: 'pending',
+        nativeAdvertised: true,
+        canTryDirect: true,
+      });
+      return pending.promise;
+    },
+  });
+  h.emit(result(panel()));
+  h.button('Download review report').click();
+  expect(h.root.textContent).toContain(
+    'Waiting for ChatGPT’s download response…',
+  );
+  expect(
+    h.root
+      .descendants()
+      .find((item) => item.getAttribute('role') === 'status')!
+      .getAttribute('data-review-stage'),
+  ).toBe('native-download');
+  expect(h.root.textContent).not.toContain('Download requested in ChatGPT.');
+  pending.resolve({ _meta: { downloadDelivery: 'native' } });
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+  );
 });

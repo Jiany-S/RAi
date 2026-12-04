@@ -7,6 +7,7 @@ import {
   isPublicReviewResourceRequest,
   reviewUiMimeType,
   reviewUiResourceUri,
+  legacyReviewUiResourceUri,
 } from '../../src/chatgpt-review/ui-resource.js';
 import { McpAuthorizationError } from '../../src/mcp/authorization-error.js';
 
@@ -35,13 +36,28 @@ it('serves a document-free UI resource and a separately authenticated read-only 
         uri: reviewUiResourceUri,
         mimeType: reviewUiMimeType,
       }),
+      expect.objectContaining({
+        uri: legacyReviewUiResourceUri,
+        mimeType: reviewUiMimeType,
+      }),
     ]);
     const resource = await client.readResource({ uri: reviewUiResourceUri });
     expect(resource.contents[0]).toMatchObject({
       uri: reviewUiResourceUri,
       mimeType: reviewUiMimeType,
       text: '<!doctype html><main id="root">RAi intake</main>',
-      _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
+      _meta: {
+        ui: {
+          domain: 'https://rai.example',
+          csp: { connectDomains: [], resourceDomains: [] },
+        },
+        'openai/widgetDomain': 'https://rai.example',
+        'openai/widgetCSP': {
+          connect_domains: [],
+          resource_domains: [],
+          redirect_domains: ['https://rai.example'],
+        },
+      },
     });
     expect(scopes).toEqual([]);
     const tool = (await client.listTools()).tools.find(
@@ -81,6 +97,16 @@ it('serves a document-free UI resource and a separately authenticated read-only 
     });
     const stillPublic = await client.readResource({ uri: reviewUiResourceUri });
     expect(stillPublic.contents[0]).not.toHaveProperty('uiCapability');
+    const legacy = await client.readResource({
+      uri: legacyReviewUiResourceUri,
+    });
+    expect(legacy.contents[0]).toMatchObject({
+      uri: legacyReviewUiResourceUri,
+      mimeType: reviewUiMimeType,
+      text: '<!doctype html><main id="root">RAi intake</main>',
+    });
+    expect(legacy.contents[0]).not.toHaveProperty('uiCapability');
+    expect(legacy.contents[0]).not.toHaveProperty('panel');
   } finally {
     await client.close();
     await server.close();
@@ -100,9 +126,15 @@ it('allows only the exact static UI resource into anonymous discovery', () => {
       request('resources/read', { uri: reviewUiResourceUri }),
     ),
   ).toBe(true);
+  expect(
+    isPublicReviewResourceRequest(
+      request('resources/read', { uri: legacyReviewUiResourceUri }),
+    ),
+  ).toBe(true);
   for (const uri of [
     'ui://rai/private-draft.html',
     reviewUiResourceUri + '?owner=other',
+    legacyReviewUiResourceUri + '?owner=other',
     'file:///draft.pdf',
   ])
     expect(

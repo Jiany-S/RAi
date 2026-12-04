@@ -154,7 +154,33 @@ selected address, rejects redirects, and caps bytes/time. It stores neither down
 `FILE_HOST_DENIED` may report the validated DNS hostname alone as `fileTransfer.hostname` in error
 content and `_meta['rai/fileTransfer']`. Malformed URLs have no host diagnostic. Temporary URL paths,
 queries, tokens, file IDs and upstream exception text never appear in this diagnostic.
+The server schema stays object-only with all four properties and only `download_url`/`file_id`
+required, following the [current file-parameter reference](https://developers.openai.com/plugins/reference#define-file-inputs).
+The host may show an attachment reference in the model-facing call; that is not proof of the
+server-received value. The server accepts only a materialized object with an HTTPS-looking
+`download_url`. Bare IDs, sandbox paths and ID-as-URL objects fail schema validation before fetching;
+RAi does not resolve IDs by guessing URLs. File-fetch errors originating in the handler include the
+static `fileTransfer.contract:"provided-file-https@1"` marker in content and `_meta['rai/fileTransfer']`.
+This distinguishes handler responses without logging attachment values. A marker/hostname absent
+from a model's summary does not establish a hostname or an upstream root cause. If host materialization
+fails, use the panel's native upload/file-library helper and obtain a fresh URL through the host.
 Portal upload does not require native-file hosts. Actual host handoff remains unverified.
+
+With ChatGPT UI enabled, `rai_review_import_files` takes `{files:[file,...],title?}` and declares
+`openai/fileParams:["files"]`. At most 32 references and 24 KiB serialized metadata cross one 30 second handoff;
+downloads share a 10 MiB aggregate budget. One original PDF/ZIP stays byte-identical. Plain `.tex` and
+selected dependencies/assets receive only a deterministic ZIP envelope preserving original filenames
+and file bytes. Separate manuscript PDFs and mixed ZIP selections are refused. Success returns the
+ordinary owned receipt plus a bounded `preparation` summary with state, issues, limitations and original
+hashes; it contains no document bytes, temporary links or host file IDs. Preparation is not extraction
+or citation review. Missing source names/dependencies/root selection remain explicit recovery requests;
+selected files do not establish complete project inventory. The single-file compatibility tool remains.
+The trusted plural source path permits original empty source members, including an empty `.bib`,
+without relaxing the aggregate byte budget. Default and single PDF/ZIP downloads still reject empty
+files. Native single/plural, supporting-paper, legacy and GitHub intake revalidate the same connected
+actor after remote fetching/preparation and before publication. Supporting-paper extraction also
+retains its later authorization and source-generation checks. This admission check does not promise
+atomic rollback if authorization changes after a write commits.
 
 Domain import `input` has `{idempotencyKey,projectId?,expectedVersion?,newProject?,title?,filename?,mediaType?}`.
 `projectId` and `newProject: true` are mutually exclusive; `expectedVersion` requires a target.

@@ -188,7 +188,7 @@ export interface ParsedBibtexEntry {
   }[];
 }
 /** Literal strings/integers and concatenations only. Bare @string macros remain unknown. */
-function literal(expression: string): string | undefined {
+export function literal(expression: string): string | undefined {
   if (expression.length > 100_000) return undefined;
   let at = 0,
     value = '';

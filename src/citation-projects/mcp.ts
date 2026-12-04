@@ -19,6 +19,8 @@ import {
   snapshotMetadataSchema,
 } from './contracts.js';
 import type { ImportReceipt } from './contracts.js';
+import { selectedFileSchema, nativeFileContract } from './native-file.js';
+export { selectedFileSchema } from './native-file.js';
 import type { SelectedFileFetcher } from './file-fetch.js';
 import {
   FileFetchError,
@@ -67,17 +69,6 @@ const profileSchema = z.strictObject({
   name: z.string().optional(),
   email: z.string().optional(),
   nickname: z.string().optional(),
-});
-/** Native file references are the only URL input, never a general URL/header fetch tool. */
-export const selectedFileSchema = z.strictObject({
-  download_url: z.string().min(1).max(8192),
-  file_id: z
-    .string()
-    .min(1)
-    .max(512)
-    .refine((value) => !/[\x00-\x20\x7f]/.test(value)),
-  mime_type: z.string().min(1).max(128).optional(),
-  file_name: z.string().min(1).max(255).optional(),
 });
 export const projectFileInputSchema = z.strictObject({
   file: selectedFileSchema,
@@ -188,7 +179,10 @@ export function registerCitationProjectTools(
               : error instanceof FileFetchError
                 ? error.code
                 : 'PROJECT_OPERATION_FAILED';
-          const diagnostic = fileFetchDiagnostic(error);
+          const diagnostic =
+            error instanceof FileFetchError
+              ? { contract: nativeFileContract, ...fileFetchDiagnostic(error) }
+              : undefined;
           const structuredContent = {
             status: 'error',
             code,
@@ -247,7 +241,7 @@ export function registerCitationProjectTools(
   );
   register(
     'rai_project_import_file',
-    'Import a user-selected PDF or source ZIP into this account. Uses the host-authorized file parameter, creates/reuses a project or requests an explicit target, and returns an intake receipt. This requested reversible write never approves manuscript corrections. No extraction/model runs in this call.',
+    'Import a user-selected PDF or source ZIP into this account through the ChatGPT host file-parameter adapter. Do not construct a provided-file object, invent a URL or put an opaque file ID into download_url; use the review panel file picker if host materialization fails. Creates/reuses a project or requests an explicit target and returns an intake receipt. This write never approves corrections. No extraction/model runs in this call.',
     'rai:write',
     projectFileInputSchema,
     intakeToolOutputSchema,
@@ -264,6 +258,11 @@ export function registerCitationProjectTools(
       const fetchFile =
         options.fileFetcher ?? createSelectedFileFetcher({ allowedHosts: [] });
       const bytes = await fetchFile(file.download_url, signal);
+      if (signal.aborted) throw new CitationProjectError('CANCELLED');
+      const current = actorSchema.parse(await options.authorize('rai:write'));
+      if (current.subject !== actor.subject)
+        throw new CitationProjectError('NOT_FOUND');
+      if (signal.aborted) throw new CitationProjectError('CANCELLED');
       const result = await options.service.importFile(
         actor,
         metadata.data,
@@ -328,7 +327,7 @@ export function createCitationProjectServer(
       maxToolInputElements: 1000,
       instructions:
         options.chatReviews && options.chatgptUi
-          ? `RAi ChatGPT-native review @1. For the ordinary researcher journey use rai_review_import_file (user-selected manuscript PDF/ZIP) or rai_review_import_repository, then rai_project_import_status until ready/partial, rai_review_open, rai_review_work/record/source/propose and rai_review_panel. Keep project/snapshot/handle/version IDs internal. Show the panel with no handle for intake. Do not ask the user to visit a dashboard, calculate source locations or copy prompts. PDF reviews produce exact page-anchored recommendations; no rewritten PDF is promised. Uploaded supporting papers require supplied bibliography/DOI/versioned-arxiv identity; do not invent identifiers. If a source is added afterward, open a fresh current review. ${gitHubHandoffInstructions} ${chatReviewInstructions}`
+          ? `RAi ChatGPT-native review @1. For the ordinary researcher journey use rai_review_import_files (one PDF/ZIP, a plain .tex manuscript, or selected original source/dependency files), rai_review_import_file (single PDF/ZIP compatibility) or rai_review_import_repository. Native selections are bounded to 32 files, 24 KiB reference metadata, 10 MiB total bytes and 30 seconds. Respect preparation needs-input/partial issues; request missing original files or an original project ZIP instead of inventing source paths. Then poll rai_project_import_status until ready/partial, rai_review_open, rai_review_work/record/source/propose and rai_review_panel. A failed transfer means no RAi import occurred; never portray a chat-only review as saved RAi work. Keep project/snapshot/handle/version IDs internal. Show the panel with no handle for intake. Do not ask the user to visit a dashboard, calculate source locations or copy prompts. PDF reviews produce exact page-anchored recommendations; no rewritten PDF is promised. Uploaded supporting papers require supplied bibliography/DOI/versioned-arxiv identity; do not invent identifiers. If a source is added afterward, open a fresh current review. ${gitHubHandoffInstructions} ${chatReviewInstructions}`
           : options.reviews
             ? options.reviews.surfaceVersion === 'owned-source-review@4'
               ? ownedSourceReviewInstructions

@@ -12,6 +12,10 @@ import {
 } from '../references/audit/evidence.js';
 import type { ExactPassage } from './contracts.js';
 import { ChatReviewError } from './workflow-contracts.js';
+import type {
+  PublicationReceipt,
+  ExistingBibliographyBinding,
+} from '../references/audit/bibliography-binding.js';
 
 export const digest = (v: unknown) =>
   createHash('sha256')
@@ -40,6 +44,8 @@ export interface PreparedSource {
   record?: ResolvedRecord;
   identityOrigin: 'supplied' | 'retrieved' | 'host-supplied';
   limitations: string[];
+  publication?: PublicationReceipt;
+  bibliographyBinding?: ExistingBibliographyBinding;
   upload?: {
     paperId: string;
     rawHash: string;

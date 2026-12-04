@@ -16,12 +16,13 @@
 ## Types and uncertainty
 
 Use the tool's actual finding types: `uncited-claim`, `partial-claim`, `missing-credit`,
-`original-attribution`, and `possible-omission`. Identity/metadata checks and existing-reference
+`original-attribution`, `possible-omission`, and native `citation-support`. Identity/metadata checks and existing-reference
 repairs have separate infrastructure; do not imply every reference was checked through gap tools.
 For uncertain attribution, preserve ambiguity and explain the decision needed.
 
-Support labels: `supported`, `partially-supported`, `unsupported`, `not-enough-evidence`.
-`unsupported` needs inspected evidence of a different/conflicting claim; a missing abstract or
+Native support labels are `supported`, `contradicted`, and `insufficient`; historical profiles
+have different enum values, so follow the actual schema. A contradiction needs inspected
+evidence of a different/conflicting claim; a missing abstract or
 inaccessible paper is unavailable evidence. Non-discovery is not proof of fabrication.
 
 Prefer original credit when a specific contribution originated elsewhere and can be inspected.

@@ -13,6 +13,10 @@ import {
   createSelectedFileFetcher,
 } from '../citation-projects/file-fetch.js';
 import type { SelectedFileFetcher } from '../citation-projects/file-fetch.js';
+import {
+  selectedFileSchema as nativeFile,
+  nativeFileContract,
+} from '../citation-projects/native-file.js';
 import { paperUploadInput } from '../citation-projects/supporting-papers.js';
 import type { SupportingPaperService } from '../citation-projects/supporting-papers.js';
 import type { ChatReviewService } from './service.js';
@@ -24,6 +28,11 @@ import type { GitHubIntake } from './github-intake.js';
 import { GitHubImportError, githubInputSchema } from './github.js';
 import { GitHubFilesError, githubFilesInputSchema } from './github-files.js';
 import type { createGitHubFilesFetcher } from './github-files.js';
+import {
+  prepareManuscriptFiles,
+  ManuscriptFilesError,
+  manuscriptFilesLimits,
+} from './manuscript-files.js';
 import {
   registerReviewUiResource,
   reviewUiResourceUri,
@@ -57,18 +66,12 @@ export interface ChatReviewMcpOptions {
   githubFiles?: ReturnType<typeof createGitHubFilesFetcher>;
   papers?: Pick<SupportingPaperService, 'context' | 'add'>;
 }
-const nativeFile = z.strictObject({
-  download_url: z.string().min(1).max(8192),
-  file_id: z
-    .string()
-    .min(1)
-    .max(512)
-    .refine((s) => !/[\x00-\x20\x7f]/u.test(s)),
-  mime_type: z.string().min(1).max(128).optional(),
-  file_name: z.string().min(1).max(255).optional(),
-});
 const nativeImportInput = z.strictObject({
   file: nativeFile,
+  title: z.string().trim().min(1).max(200).optional(),
+});
+const nativeFilesImportInput = z.strictObject({
+  files: z.array(nativeFile).min(1).max(manuscriptFilesLimits.files),
   title: z.string().trim().min(1).max(200).optional(),
 });
 const sourceImportInput = z
@@ -128,7 +131,10 @@ function summary(
   };
 }
 function errorResult(error: unknown) {
-  const diagnostic = fileFetchDiagnostic(error);
+  const diagnostic =
+    error instanceof FileFetchError
+      ? { contract: nativeFileContract, ...fileFetchDiagnostic(error) }
+      : undefined;
   const deniedFile =
     error instanceof FileFetchError && error.code === 'FILE_HOST_DENIED';
   const code =
@@ -139,6 +145,7 @@ function errorResult(error: unknown) {
     error instanceof FileFetchError ||
     error instanceof GitHubImportError ||
     error instanceof GitHubFilesError ||
+    error instanceof ManuscriptFilesError ||
     error instanceof ReviewDownloadError
       ? error.code
       : error instanceof McpAuthorizationError
@@ -205,6 +212,13 @@ export function registerChatReviewTools(
       ? { uiCapability: options.capabilities.issue(actor, panel.ref) }
       : {}),
   });
+  async function beforePublish(actor: Actor, signal: AbortSignal) {
+    if (signal.aborted) throw new ChatReviewError('CANCELLED');
+    const current = actorSchema.parse(await options.authorize('rai:write'));
+    if (current.subject !== actor.subject)
+      throw new ChatReviewError('REVIEW_NOT_FOUND');
+    if (signal.aborted) throw new ChatReviewError('CANCELLED');
+  }
   async function finalPanel(
     actor: Actor,
     panel: ReviewPanel,
@@ -247,7 +261,8 @@ export function registerChatReviewTools(
           idempotentHint:
             scope === 'rai:read' ||
             name === 'rai_review_decide' ||
-            name === 'rai_review_import_file',
+            name === 'rai_review_import_file' ||
+            name === 'rai_review_import_files',
         },
         _meta: {
           securitySchemes: [{ type: 'oauth2', scopes: [scope] }],
@@ -500,7 +515,7 @@ export function registerChatReviewTools(
   if (options.projects)
     register(
       'rai_review_import_file',
-      'Import the manuscript PDF or LaTeX ZIP selected in ChatGPT. Creates a project automatically and reuses retries. Wait for ready/partial import status, open the returned owned snapshot, then review. No researcher destination IDs or developer preparation are needed.',
+      'Import the manuscript PDF or LaTeX ZIP selected in ChatGPT through the host file-parameter adapter. Do not manually construct a provided-file object or put an opaque ID into download_url. If the host cannot materialize the attachment, show the review panel upload/file picker for recovery. For plain .tex or selected dependencies use rai_review_import_files. Creates a project automatically and reuses retries. Wait for ready/partial import status, open the returned owned snapshot, then review. A failed transfer is not saved RAi work.',
       'rai:write',
       nativeImportInput,
       async (actor, input, signal) => {
@@ -521,6 +536,7 @@ export function registerChatReviewTools(
               ]),
             )
             .digest('hex');
+        await beforePublish(actor, signal);
         const result = await options.projects!.importFile(
           actor,
           {
@@ -549,6 +565,111 @@ export function registerChatReviewTools(
       },
       { 'openai/fileParams': ['file'], ui: { visibility: ['model', 'app'] } },
     );
+  if (options.projects)
+    register(
+      'rai_review_import_files',
+      'Import one selected PDF/LaTeX ZIP, a plain .tex manuscript, or selected original .tex/.bib dependencies and assets. Do not mix separate manuscript PDFs or add supporting papers here; supporting evidence uses rai_review_import_source. Preserve supplied original filenames and relative paths. One bounded handoff: 32 files, 24 KiB reference metadata, 10 MiB total bytes, 30 seconds. Original bytes are preserved; selected files receive a ZIP envelope. Creates an owned project automatically. Preparation ready is not extraction/review completion. Missing roots/includes/bibliography return explicit preparation needs-input/partial issues; request the missing original files or original project ZIP, then import a fresh complete selection. Never claim a chat-only fallback was imported or saved in RAi.',
+      'rai:write',
+      nativeFilesImportInput,
+      async (actor, input, signal) => {
+        const p = nativeFilesImportInput.parse(input);
+        if (Buffer.byteLength(JSON.stringify(p)) > 24 * 1024)
+          throw new ManuscriptFilesError('MANUSCRIPT_FILES_TOO_LARGE');
+        if (p.files.length > 1 && p.files.some((file) => !file.file_name))
+          return {
+            result: {
+              status: 'needs_input',
+              code: 'MANUSCRIPT_FILENAME_REQUIRED',
+              message:
+                'Supply files with their original relative filenames, or attach the original project ZIP. No files were imported.',
+            },
+          };
+        const bounded = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+        const fetchFile =
+          options.fileFetcher ??
+          createSelectedFileFetcher({ allowedHosts: [] });
+        const files: { filename: string; bytes: Uint8Array }[] = [];
+        const sourceSelection = p.files.some((file) =>
+          /\.tex$/iu.test(file.file_name ?? ''),
+        );
+        let total = 0;
+        for (const file of p.files) {
+          const bytes = await fetchFile(file.download_url, bounded, {
+            maxBytes: manuscriptFilesLimits.bytes - total,
+            ...(sourceSelection && !/\.(pdf|zip)$/iu.test(file.file_name ?? '')
+              ? { allowEmpty: true }
+              : {}),
+          });
+          total += bytes.byteLength;
+          if (total > manuscriptFilesLimits.bytes)
+            throw new ManuscriptFilesError('MANUSCRIPT_FILES_TOO_LARGE');
+          const filename =
+            file.file_name ??
+            (Buffer.from(bytes.subarray(0, 1024)).indexOf('%PDF-') >= 0
+              ? 'manuscript.pdf'
+              : bytes[0] === 0x50 && bytes[1] === 0x4b
+                ? 'manuscript.zip'
+                : undefined);
+          if (!filename)
+            return {
+              result: {
+                status: 'needs_input',
+                code: 'MANUSCRIPT_FILENAME_REQUIRED',
+                message:
+                  'Supply the original source filename or original project ZIP. No files were imported.',
+              },
+            };
+          files.push({ filename, bytes });
+        }
+        const prepared = await prepareManuscriptFiles({ files }, bounded);
+        const idempotencyKey =
+          'chat-' +
+          createHash('sha256')
+            .update(
+              JSON.stringify([
+                actor.subject,
+                p.files.map((file) => file.file_id).sort(),
+                createHash('sha256').update(prepared.bytes).digest('hex'),
+                p.title ?? null,
+              ]),
+            )
+            .digest('hex');
+        await beforePublish(actor, bounded);
+        const result = await options.projects!.importFile(
+          actor,
+          {
+            idempotencyKey,
+            newProject: true,
+            filename: prepared.filename,
+            mediaType: prepared.mediaType,
+            ...(p.title ? { title: p.title } : {}),
+          },
+          prepared.bytes,
+          bounded,
+        );
+        if (
+          result.status !== 'needs_target' &&
+          ['received', 'processing'].includes(result.receipt.state)
+        ) {
+          try {
+            void Promise.resolve(
+              options.onImport?.(actor, structuredClone(result.receipt)),
+            ).catch(() => undefined);
+          } catch {
+            /* receipt is committed */
+          }
+        }
+        const { bytes: _bytes, ...preparation } = prepared;
+        void _bytes;
+        return {
+          result: { ...result, preparation } as unknown as Record<
+            string,
+            unknown
+          >,
+        };
+      },
+      { 'openai/fileParams': ['files'], ui: { visibility: ['model', 'app'] } },
+    );
   if (options.github)
     register(
       'rai_review_import_repository',
@@ -560,6 +681,7 @@ export function registerChatReviewTools(
           actor,
           input,
           signal,
+          () => beforePublish(actor, signal),
         )) as unknown as Record<string, unknown>,
       }),
       { ui: { visibility: ['model', 'app'] } },
@@ -577,6 +699,7 @@ export function registerChatReviewTools(
           actor,
           project,
           bounded,
+          () => beforePublish(actor, bounded),
         );
         return { result: result as unknown as Record<string, unknown> };
       },
@@ -611,6 +734,7 @@ export function registerChatReviewTools(
           : undefined;
         if (linked && !linked.doi && !linked.arxivId) return needsIdentity();
         const bytes = await options.fileFetcher!(p.file.download_url, signal);
+        await beforePublish(actor, signal);
         const receipt = await options.papers!.add(
           actor,
           p.projectId,
@@ -627,12 +751,7 @@ export function registerChatReviewTools(
           },
           bytes,
           signal,
-          async () => {
-            if (
-              (await options.authorize('rai:write')).subject !== actor.subject
-            )
-              throw new ChatReviewError('REVIEW_NOT_FOUND');
-          },
+          () => beforePublish(actor, signal),
         );
         return {
           result: {

@@ -1,12 +1,50 @@
-import { App } from '@modelcontextprotocol/ext-apps';
+import {
+  App,
+  applyDocumentTheme,
+  applyHostStyleVariables,
+} from '@modelcontextprotocol/ext-apps';
 import { mountReviewPanel } from './client.js';
-import type { ReviewToolResult } from './client.js';
+import type { ReviewEnvironment, ReviewToolResult } from './client.js';
 import { createHostReviewBridge } from './host-bridge.js';
 import type { ChatFileHelpers, ReviewHost } from './host-bridge.js';
 
 const root = document.getElementById('root');
 if (!root) throw Error('REVIEW_UI_ROOT_MISSING');
 const app = new App({ name: 'RAi citation review', version: '1.0.0' }, {});
+const environmentListeners = new Set<
+  (environment: ReviewEnvironment) => void
+>();
+function environment(): ReviewEnvironment | undefined {
+  const context = app.getHostContext();
+  if (!context) return undefined;
+  return {
+    ...(context.theme ? { theme: context.theme } : {}),
+    ...(context.displayMode === 'inline' || context.displayMode === 'fullscreen'
+      ? { displayMode: context.displayMode }
+      : {}),
+    ...(context.styles?.variables
+      ? {
+          styles: {
+            variables: Object.fromEntries(
+              Object.entries(context.styles.variables).filter(
+                (entry): entry is [string, string] =>
+                  typeof entry[1] === 'string',
+              ),
+            ),
+          },
+        }
+      : {}),
+  };
+}
+function applyEnvironment() {
+  const context = app.getHostContext();
+  if (context?.theme) applyDocumentTheme(context.theme);
+  if (context?.styles?.variables)
+    applyHostStyleVariables(context.styles.variables);
+  const value = environment();
+  if (value) for (const listener of environmentListeners) listener(value);
+}
+app.onhostcontextchanged = applyEnvironment;
 function result(
   value: Awaited<ReturnType<App['callServerTool']>>,
 ): ReviewToolResult {
@@ -22,6 +60,10 @@ function result(
 const openai = (
   window as Window & {
     openai?: ChatFileHelpers & {
+      callTool?(
+        name: string,
+        args: Record<string, unknown>,
+      ): Promise<ReviewToolResult>;
       openExternal?(input: {
         href: string;
         redirectUrl?: boolean;
@@ -33,10 +75,26 @@ const host: ReviewHost = {
   subscribe(listener) {
     app.ontoolresult = (value) => listener(result(value));
   },
-  connect: () => app.connect(),
+  async connect() {
+    await app.connect();
+    applyEnvironment();
+  },
+  getEnvironment: environment,
+  subscribeEnvironment(listener) {
+    environmentListeners.add(listener);
+    return () => environmentListeners.delete(listener);
+  },
   callTool: async (name, args) =>
     result(await app.callServerTool({ name, arguments: args })),
+  ...(openai?.callTool
+    ? {
+        callToolLegacy: (name: string, args: Record<string, unknown>) =>
+          openai.callTool!(name, args),
+      }
+    : {}),
   supportsDownloads: () => !!app.getHostCapabilities()?.downloadFile,
+  supportsLinks: () =>
+    !!app.getHostCapabilities()?.openLinks || !!openai?.openExternal,
   download: (file) =>
     app.downloadFile({
       contents: [
@@ -51,7 +109,17 @@ const host: ReviewHost = {
   openLink: async (url) => {
     if (app.getHostCapabilities()?.openLinks) return app.openLink({ url });
     if (openai?.openExternal) {
-      await openai.openExternal({ href: url, redirectUrl: false });
+      const response = await openai.openExternal({
+        href: url,
+        redirectUrl: false,
+      });
+      if (
+        response &&
+        typeof response === 'object' &&
+        'isError' in response &&
+        response.isError === true
+      )
+        return { isError: true };
       return {};
     }
     throw Error('DOWNLOAD_UNAVAILABLE');
@@ -65,5 +133,5 @@ const host: ReviewHost = {
   requestDisplayMode: (mode) => app.requestDisplayMode({ mode }),
 };
 const bridge = createHostReviewBridge(host, openai);
-const client = mountReviewPanel(root, bridge);
+const client = mountReviewPanel(root, bridge, { verifyOnConnect: true });
 void client.start();

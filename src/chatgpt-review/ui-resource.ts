@@ -5,14 +5,17 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 
-export const reviewUiResourceUri = 'ui://rai/citation-review-v1.html';
+export const reviewUiResourceUri = 'ui://rai/citation-review-v2.html';
+/** Saved v1 cards keep a static compatible resource; new renders use the new cache key. */
+export const legacyReviewUiResourceUri = 'ui://rai/citation-review-v1.html';
+const publicUiResources = [reviewUiResourceUri, legacyReviewUiResourceUri];
 export const reviewUiMimeType = 'text/html;profile=mcp-app';
 
 /** Only this static, document-free resource is anonymous discovery. */
 export function isPublicReviewResourceRequest(value: unknown): boolean {
   if (ListResourcesRequestSchema.safeParse(value).success) return true;
   const request = ReadResourceRequestSchema.safeParse(value);
-  return request.success && request.data.params.uri === reviewUiResourceUri;
+  return request.success && publicUiResources.includes(request.data.params.uri);
 }
 
 export async function loadReviewUiHtml(): Promise<string> {
@@ -36,30 +39,41 @@ export function registerReviewUiResource(
   server: McpServer,
   options: { origin?: string; html?: string } = {},
 ): void {
-  server.registerResource(
-    'rai-citation-review',
-    reviewUiResourceUri,
-    { title: 'RAi citation review', mimeType: reviewUiMimeType },
-    async () => ({
-      contents: [
-        {
-          uri: reviewUiResourceUri,
-          mimeType: reviewUiMimeType,
-          text: options.html ?? (await loadReviewUiHtml()),
-          _meta: {
-            ui: {
-              prefersBorder: true,
-              csp: { connectDomains: [], resourceDomains: [] },
+  for (const uri of publicUiResources)
+    server.registerResource(
+      uri === reviewUiResourceUri
+        ? 'rai-citation-review'
+        : 'rai-citation-review-v1',
+      uri,
+      { title: 'RAi citation review', mimeType: reviewUiMimeType },
+      async () => ({
+        contents: [
+          {
+            uri,
+            mimeType: reviewUiMimeType,
+            text: options.html ?? (await loadReviewUiHtml()),
+            _meta: {
+              ui: {
+                prefersBorder: true,
+                ...(options.origin ? { domain: options.origin } : {}),
+                csp: { connectDomains: [], resourceDomains: [] },
+              },
+              'openai/widgetDescription':
+                'Citation-review intake, exact evidence, proposed changes and researcher decisions.',
+              'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'] },
+              ...(options.origin
+                ? {
+                    'openai/widgetDomain': options.origin,
+                    'openai/widgetCSP': {
+                      connect_domains: [],
+                      resource_domains: [],
+                      redirect_domains: [options.origin],
+                    },
+                  }
+                : {}),
             },
-            'openai/widgetDescription':
-              'Citation-review intake, exact evidence, proposed changes and researcher decisions.',
-            'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'] },
-            ...(options.origin
-              ? { 'openai/widgetCSP': { redirect_domains: [options.origin] } }
-              : {}),
           },
-        },
-      ],
-    }),
-  );
+        ],
+      }),
+    );
 }

@@ -296,14 +296,45 @@ it('accepts ordinary native-file references with automatic retry intent and no r
   await server.connect(right);
   await client.connect(left);
   try {
-    const tool = (await client.listTools()).tools.find(
-      (t) => t.name === 'rai_review_import_file',
-    )!;
+    const tools = (await client.listTools()).tools;
+    const tool = tools.find((t) => t.name === 'rai_review_import_file')!;
     expect(tool._meta).toMatchObject({
       'openai/fileParams': ['file'],
       ui: { visibility: ['model', 'app'] },
     });
     expect(tool.inputSchema.properties).not.toHaveProperty('projectId');
+    for (const descriptor of tools.filter(
+      (value) => value._meta?.['openai/fileParams'],
+    )) {
+      const field = (descriptor._meta!['openai/fileParams'] as string[])[0]!;
+      const shape = descriptor.inputSchema.properties![field] as Record<
+        string,
+        unknown
+      >;
+      expect(shape).not.toHaveProperty('anyOf');
+      expect(shape).not.toHaveProperty('oneOf');
+      const fileShape = (shape.type === 'array' ? shape.items : shape) as {
+        type: string;
+        required: string[];
+        properties: Record<string, { type: string; pattern?: string }>;
+      };
+      expect(fileShape.type).toBe('object');
+      expect([...fileShape.required].sort()).toEqual([
+        'download_url',
+        'file_id',
+      ]);
+      expect(Object.keys(fileShape.properties).sort()).toEqual([
+        'download_url',
+        'file_id',
+        'file_name',
+        'mime_type',
+      ]);
+      for (const property of Object.values(fileShape.properties))
+        expect(property.type).toBe('string');
+      const pattern = new RegExp(fileShape.properties.download_url!.pattern!);
+      expect(pattern.test('file_PRIVATE_REFERENCE')).toBe(false);
+      expect(pattern.test('https://files.example.test/temporary')).toBe(true);
+    }
     const file = {
       download_url: 'https://files.example/temporary',
       file_id: 'host-authorized-file',
@@ -329,6 +360,42 @@ it('accepts ordinary native-file references with automatic retry intent and no r
       },
     });
     expect(calls[0]).toEqual(calls[1]);
+    for (const name of [
+      'rai_review_import_file',
+      'rai_review_import_files',
+      'rai_review_import_source',
+    ]) {
+      for (const invalid of [
+        'file_PRIVATE_REFERENCE',
+        { ...file, download_url: 'file_PRIVATE_REFERENCE' },
+      ]) {
+        const rejected = await client.callTool({
+          name,
+          arguments:
+            name === 'rai_review_import_files'
+              ? { files: [invalid] }
+              : name === 'rai_review_import_source'
+                ? {
+                    projectId: access.project.id,
+                    file: invalid,
+                    metadata: {
+                      title: 'Supplied source',
+                      authors: [],
+                      year: null,
+                      doi: null,
+                      arxivId: null,
+                    },
+                  }
+                : { file: invalid },
+        });
+        expect(rejected.isError).toBe(true);
+        expect(JSON.stringify(rejected)).not.toContain(
+          'file_PRIVATE_REFERENCE',
+        );
+      }
+    }
+    expect(fileFetches).toBe(2);
+    expect(calls).toHaveLength(2);
     const rejected = await client.callTool({
       name: 'rai_review_import_file',
       arguments: { file, projectId: otherReviewOwner.subject },
@@ -428,11 +495,17 @@ it.each([false, true])(
       expect(content).toMatchObject({
         status: 'error',
         code: 'FILE_HOST_DENIED',
-        fileTransfer: { hostname: 'alternate.example.test' },
+        fileTransfer: {
+          contract: 'provided-file-https@1',
+          hostname: 'alternate.example.test',
+        },
       });
       expect(content.message).toContain('not imported into RAi');
       expect(result._meta).toEqual({
-        'rai/fileTransfer': { hostname: 'alternate.example.test' },
+        'rai/fileTransfer': {
+          contract: 'provided-file-https@1',
+          hostname: 'alternate.example.test',
+        },
       });
       const exposed = JSON.stringify(result);
       for (const secret of [

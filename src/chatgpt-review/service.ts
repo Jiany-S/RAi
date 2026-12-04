@@ -23,6 +23,12 @@ import {
 import type { PreparedSource } from './preparation.js';
 import type { ChatReviewState, ChatReviewStore } from './state.js';
 import { chatStateSchema, parseChatState } from './state.js';
+import {
+  bindExistingBibliography,
+  canonicalPmlrUrl,
+  pmlrBibliographyHints,
+  publicationRecordMatches,
+} from '../references/audit/bibliography-binding.js';
 import { readProjectArchive, writeProjectArchive } from './project-archive.js';
 import {
   ChatReviewError,
@@ -423,25 +429,56 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         if (!found) throw new ChatReviewError('REVIEW_SOURCE_UNAVAILABLE');
         selected = [found];
       } else {
+        const publicationUrl = canonicalPmlrUrl(input.searchTerms!);
         const words = input.searchTerms!.toLowerCase().split(/\s+/u);
-        selected = s.document.sources
-          .filter((v) =>
-            words.some((w) =>
-              (v.title + ' ' + v.text).toLowerCase().includes(w),
-            ),
-          )
-          .slice(0, 3);
+        selected = publicationUrl
+          ? s.document.sources
+              .filter(
+                (source) =>
+                  source.publication?.publicationUrl === publicationUrl,
+              )
+              .slice(0, 3)
+          : s.document.sources
+              .filter((v) =>
+                words.some((w) =>
+                  (v.title + ' ' + v.text).toLowerCase().includes(w),
+                ),
+              )
+              .slice(0, 3);
         if (!selected.length && deps.evidence) {
           const discovered = await deps.evidence.search(
             input.searchTerms!,
             signal,
           );
-          for (const d of discovered.slice(0, 3)) {
+          for (const d of discovered.slice(0, publicationUrl ? 20 : 3)) {
+            if (publicationUrl) {
+              if (
+                !d.publication ||
+                !d.record ||
+                !publicationRecordMatches(d.record, d.publication) ||
+                d.publication.publicationUrl !== publicationUrl ||
+                digest(d.text) !== d.publication.pageTextSha256 ||
+                d.locator.kind !== 'pdf' ||
+                d.locator.physicalPage !== d.publication.physicalPage ||
+                d.identityOrigin !== 'retrieved'
+              )
+                throw new ChatReviewError('REVIEW_SOURCE_UNAVAILABLE');
+              if (s.document.draft) {
+                const binding = bindExistingBibliography(
+                  s.document.draft,
+                  d.record,
+                  d.publication,
+                );
+                if (binding) d.bibliographyBinding = binding;
+                else delete d.bibliographyBinding;
+              }
+            }
             if (!s.document.sources.some((v) => v.id === d.id)) {
               if (s.document.sources.length >= 40) break;
               s.document.sources.push(d);
             }
-            selected.push(s.document.sources.find((v) => v.id === d.id)!);
+            if (selected.length < 3)
+              selected.push(s.document.sources.find((v) => v.id === d.id)!);
           }
         }
       }
@@ -492,6 +529,36 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       return {
         panel,
         passages,
+        ...(s.document.draft
+          ? {
+              sourceLookupHints: pmlrBibliographyHints(s.document.draft).map(
+                (hint) => ({
+                  ...hint,
+                  action:
+                    'Read this exact canonical publicationUrl with searchTerms to retrieve bounded original PMLR PDF pages. Bibliography metadata is a hint, not support.',
+                }),
+              ),
+            }
+          : {}),
+        ...(selected.some((source) => source.publication)
+          ? {
+              relatedSources: s.document.sources
+                .filter(
+                  (source) =>
+                    source.publication &&
+                    selected.some(
+                      (selectedSource) =>
+                        selectedSource.publication?.publicationUrl ===
+                        source.publication!.publicationUrl,
+                    ),
+                )
+                .map((source) => ({
+                  sourceId: source.id,
+                  locator: source.locator,
+                  title: source.title,
+                })),
+            }
+          : {}),
         limitations: passages.length
           ? []
           : ['No permitted text found. This is not evidence of absence.'],
@@ -588,6 +655,14 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
               : {}),
             relevance: 'candidate',
             record: first.source.record,
+            ...(first.source.publication && first.source.bibliographyBinding
+              ? {
+                  existingBibliography: {
+                    publication: first.source.publication,
+                    binding: first.source.bibliographyBinding,
+                  },
+                }
+              : {}),
             original: candidateFromRecord(first.source.record),
             scope:
               first.source.access === 'abstract'

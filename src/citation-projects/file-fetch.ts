@@ -49,6 +49,8 @@ export interface FileDownloadResponse {
 export type SelectedFileFetcher = (
   downloadUrl: string,
   signal: AbortSignal,
+  /** Trusted intake policy only; never accepted from tool input. */
+  budget?: { maxBytes: number; allowEmpty?: boolean },
 ) => Promise<Buffer>;
 
 /** Fail closed on local, reserved, documentation and transition addresses. */
@@ -189,8 +191,17 @@ export function createSelectedFileFetcher(options: {
         family: value.family as 4 | 6,
       })));
   const transport = options.transport ?? download;
-  return async (raw, caller) => {
+  return async (raw, caller, budget) => {
     if (caller.aborted) throw new FileFetchError('FILE_CANCELLED');
+    const byteLimit = budget?.maxBytes ?? maxBytes;
+    const allowEmpty =
+      options.allowEmpty === true || budget?.allowEmpty === true;
+    if (
+      !Number.isSafeInteger(byteLimit) ||
+      byteLimit < (allowEmpty ? 0 : 1) ||
+      byteLimit > maxBytes
+    )
+      throw new FileFetchError('FILE_TOO_LARGE');
     let url: URL;
     try {
       if (
@@ -254,7 +265,7 @@ export function createSelectedFileFetcher(options: {
       if (
         response.contentLength !== undefined &&
         (!/^\d+$/.test(response.contentLength) ||
-          Number(response.contentLength) > maxBytes)
+          Number(response.contentLength) > byteLimit)
       )
         throw new FileFetchError('FILE_TOO_LARGE');
       const chunks: Buffer[] = [];
@@ -266,11 +277,11 @@ export function createSelectedFileFetcher(options: {
         if (!(part.value instanceof Uint8Array))
           throw new FileFetchError('FILE_DOWNLOAD_FAILED');
         size += part.value.byteLength;
-        if (size > maxBytes) throw new FileFetchError('FILE_TOO_LARGE');
+        if (size > byteLimit) throw new FileFetchError('FILE_TOO_LARGE');
         chunks.push(Buffer.from(part.value));
       }
       if (
-        (!size && options.allowEmpty !== true) ||
+        (!size && !allowEmpty) ||
         (response.contentLength !== undefined &&
           size !== Number(response.contentLength))
       )

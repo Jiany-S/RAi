@@ -237,6 +237,46 @@ it('bounds streamed bytes, declared length and truncated responses', async () =>
   }
 });
 
+it('honors a smaller combined-handoff byte budget without allowing it to raise the configured limit', async () => {
+  const result = response([Buffer.alloc(4), Buffer.alloc(4)]),
+    resolve = vi.fn(async () => [publicAddress]);
+  const fetchFile = createSelectedFileFetcher({
+    allowedHosts: [allowed],
+    maxBytes: 10,
+    resolve,
+    transport: async () => result,
+  });
+  await expect(
+    fetchFile(selected, new AbortController().signal, { maxBytes: 6 }),
+  ).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+  expect(result.close).toHaveBeenCalledOnce();
+  const calls = resolve.mock.calls.length;
+  for (const maxBytes of [0, -1, 11, Number.POSITIVE_INFINITY])
+    await expect(
+      fetchFile(selected, new AbortController().signal, { maxBytes }),
+    ).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+  expect(resolve.mock.calls).toHaveLength(calls);
+});
+
+it('permits an empty source member at zero remaining bytes only through trusted per-call policy and still refuses any streamed byte', async () => {
+  for (const body of [[], [Buffer.from('x')]]) {
+    const result = response(body),
+      fetchFile = createSelectedFileFetcher({
+        allowedHosts: [allowed],
+        resolve: async () => [publicAddress],
+        transport: async () => result,
+      });
+    const pending = fetchFile(selected, new AbortController().signal, {
+      maxBytes: 0,
+      allowEmpty: true,
+    });
+    if (body.length)
+      await expect(pending).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    else expect(await pending).toEqual(Buffer.alloc(0));
+    expect(result.close).toHaveBeenCalledOnce();
+  }
+});
+
 it('bounds a stalled body and consumes caller cancellation with static errors', async () => {
   const result: FileDownloadResponse = {
     status: 200,

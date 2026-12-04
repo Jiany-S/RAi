@@ -1,5 +1,10 @@
 import { reviewPanelSchema } from './contracts.js';
-import type { ReviewBridge, ReviewToolResult } from './client.js';
+import type {
+  ReviewBridge,
+  ReviewEnvironment,
+  ReviewDiagnostic,
+  ReviewToolResult,
+} from './client.js';
 
 export interface ChatFileHelpers {
   uploadFile?(file: File): Promise<{ fileId: string }>;
@@ -10,14 +15,28 @@ export interface ChatFileHelpers {
     fileId: string;
   }): Promise<{ downloadUrl: string }>;
 }
+interface SelectedManuscriptFile {
+  fileId: string;
+  fileName?: string;
+  mimeType?: string;
+}
 export interface ReviewHost {
   subscribe(listener: (result: ReviewToolResult) => void): void;
   connect(): Promise<void>;
+  getEnvironment?(): ReviewEnvironment | undefined;
+  subscribeEnvironment?(
+    listener: (environment: ReviewEnvironment) => void,
+  ): (() => void) | void;
   callTool(
     name: string,
     args: Record<string, unknown>,
   ): Promise<ReviewToolResult>;
+  callToolLegacy?(
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<ReviewToolResult>;
   supportsDownloads(): boolean;
+  supportsLinks?(): boolean;
   download?(file: {
     url: string;
     filename: string;
@@ -47,6 +66,45 @@ function resultCode(result: ReviewToolResult): string | undefined {
   }
   return undefined;
 }
+const diagnosticCodes = new Set([
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'UI_CAPABILITY_REQUIRED',
+  'UI_CAPABILITY_INVALID',
+  'UI_CAPABILITY_EXPIRED',
+  'REVIEW_NOT_FOUND',
+  'REVIEW_STALE',
+  'REVIEW_VERSION_CONFLICT',
+  'REVIEW_INVALID_INPUT',
+  'REVIEW_LIMIT',
+  'REVIEW_STORAGE_UNAVAILABLE',
+  'REVIEW_EXPORT_UNAVAILABLE',
+  'REVIEW_DOWNLOAD_UNAVAILABLE',
+  'REVIEW_DOWNLOAD_LIMIT',
+  'FILE_HOST_DENIED',
+  'FILE_REFERENCE_UNAVAILABLE',
+  'MANUSCRIPT_FILES_TOO_LARGE',
+  'GITHUB_ACCESS_REQUIRED',
+  'GITHUB_UNAVAILABLE',
+  'CANCELLED',
+]);
+const rpcCode = (error: unknown): number | undefined => {
+  const code = object(error)?.code;
+  return typeof code === 'number' &&
+    Number.isSafeInteger(code) &&
+    code >= -32768 &&
+    code <= 32767
+    ? code
+    : undefined;
+};
+const operationFor = (name: string): ReviewDiagnostic['operation'] =>
+  name === 'rai_review_decide'
+    ? 'decision'
+    : name === 'rai_review_download'
+      ? 'export'
+      : name === 'rai_review_panel_read' || name === 'rai_review_panel'
+        ? 'refresh'
+        : 'intake';
 
 /** The capability remains inside this adapter and is never sent as model context. */
 export function createHostReviewBridge(
@@ -54,14 +112,62 @@ export function createHostReviewBridge(
   files?: ChatFileHelpers,
 ): ReviewBridge {
   const listeners = new Set<(result: ReviewToolResult) => void>();
+  const environmentListeners = new Set<
+    (environment: ReviewEnvironment) => void
+  >();
+  let environment = host.getEnvironment?.();
+  const receiveEnvironment = (value: ReviewEnvironment) => {
+    environment = {
+      ...environment,
+      ...value,
+      ...(environment?.styles || value.styles
+        ? {
+            styles: {
+              variables: {
+                ...environment?.styles?.variables,
+                ...value.styles?.variables,
+              },
+            },
+          }
+        : {}),
+    };
+    for (const listener of environmentListeners) listener(environment);
+  };
+  host.subscribeEnvironment?.(receiveEnvironment);
   const capabilities = new Map<string, { version: number; token: string }>();
   let context: Record<string, unknown> = {};
   let latest: ReviewToolResult | undefined;
+  let activeHandle: string | undefined;
+  let pendingFiles: SelectedManuscriptFile[] | undefined;
+  const uploaded = new WeakMap<File, SelectedManuscriptFile>();
+  let diagnostic: ReviewDiagnostic | undefined;
+  const diagnosticListeners = new Set<(diagnostic: ReviewDiagnostic) => void>();
+  const announce = () => {
+    if (diagnostic)
+      for (const listener of diagnosticListeners) listener({ ...diagnostic });
+  };
+  const fileFailure = (
+    code:
+      | 'FILE_DOWNLOAD_URL_MISSING'
+      | 'FILE_DOWNLOAD_URL_INVALID'
+      | 'FILE_ID_MISSING'
+      | 'FILE_REFERENCE_UNAVAILABLE',
+  ) => {
+    diagnostic = {
+      operation: 'intake',
+      stage: 'file-helper',
+      outcome: 'error',
+      clientCode: code,
+    };
+    announce();
+    return Error(code);
+  };
   const receive = (result: ReviewToolResult) => {
     const parsed = reviewPanelSchema.safeParse(result._meta?.panel);
     if (parsed.success && typeof result._meta?.uiCapability === 'string') {
       const ref = parsed.data.ref,
         previous = capabilities.get(ref.handle);
+      if (previous && ref.version < previous.version) return;
       if (!previous || ref.version >= previous.version) {
         if (capabilities.size > 4) capabilities.clear();
         capabilities.set(ref.handle, {
@@ -69,14 +175,75 @@ export function createHostReviewBridge(
           token: result._meta.uiCapability,
         });
         context = { raiReview: ref };
+        activeHandle = ref.handle;
       }
     }
     latest = result;
     for (const listener of listeners) listener(result);
   };
   host.subscribe(receive);
+  const invokeTool = async (
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<ReviewToolResult> => {
+    diagnostic = {
+      operation: operationFor(name),
+      stage: 'host-tool',
+      outcome: 'pending',
+      transport: 'mcp',
+    };
+    announce();
+    let result: ReviewToolResult;
+    try {
+      result = await host.callTool(name, args);
+    } catch (error) {
+      diagnostic.outcome = 'error';
+      const code = rpcCode(error);
+      if (code !== undefined) diagnostic.rpcCode = code;
+      announce();
+      // A documented equivalent is used only when the standard method is unavailable.
+      // Authorization, validation and domain errors never trigger another transport.
+      if (code === -32601 && host.callToolLegacy) {
+        diagnostic.transport = 'legacy';
+        diagnostic.outcome = 'pending';
+        announce();
+        try {
+          result = await host.callToolLegacy(name, args);
+        } catch (legacyError) {
+          const legacyCode = rpcCode(legacyError);
+          if (legacyCode !== undefined) diagnostic.rpcCode = legacyCode;
+          diagnostic.outcome = 'error';
+          announce();
+          throw Error('UI_TOOL_CALL_FAILED');
+        }
+      } else throw Error('UI_TOOL_CALL_FAILED');
+    }
+    const serverCode = resultCode(result);
+    diagnostic = {
+      ...diagnostic,
+      stage: 'server',
+      outcome: result.isError ? 'error' : 'complete',
+      ...(result.isError
+        ? {
+            serverCode:
+              serverCode && diagnosticCodes.has(serverCode)
+                ? serverCode
+                : 'UNRECOGNIZED_SERVER_ERROR',
+          }
+        : {}),
+    };
+    announce();
+    return result;
+  };
   const call = async (name: string, args: Record<string, unknown>) => {
-    const result = await host.callTool(name, args);
+    const result = await invokeTool(name, args);
+    // An operation from an older card cannot replace a newly opened review.
+    if (
+      typeof args.handle === 'string' &&
+      activeHandle &&
+      args.handle !== activeHandle
+    )
+      return result;
     receive(result);
     return result;
   };
@@ -87,6 +254,8 @@ export function createHostReviewBridge(
     const project = object(intake?.project),
       snapshot = object(intake?.snapshot),
       receipt = object(intake?.receipt);
+    const preparation = object(intake?.preparation);
+    const preparationState = preparation?.state;
     if (
       typeof project?.id === 'string' &&
       typeof snapshot?.id === 'string' &&
@@ -97,45 +266,168 @@ export function createHostReviewBridge(
           projectId: project.id,
           snapshotId: snapshot.id,
           importId: receipt.id,
+          ...(preparationState === 'needs-input' ||
+          preparationState === 'partial'
+            ? {
+                preparation: {
+                  state: preparationState,
+                  issues: Array.isArray(preparation?.issues)
+                    ? preparation.issues.slice(0, 20).map((issue) => {
+                        const item = object(issue);
+                        return {
+                          code:
+                            typeof item?.code === 'string'
+                              ? item.code.slice(0, 160)
+                              : 'SOURCE_FILE_UNAVAILABLE',
+                          message:
+                            typeof item?.message === 'string'
+                              ? item.message.slice(0, 1000)
+                              : 'A source file is unavailable.',
+                        };
+                      })
+                    : [],
+                },
+              }
+            : {}),
         },
       };
       await host.updateContext?.(context);
       await host.sendMessage?.(
-        'Review the manuscript I just selected with RAi. Check the available text and citation evidence, then show the findings and proposed changes in the review panel.',
+        preparationState === 'needs-input'
+          ? 'Help me complete this manuscript upload with the missing source files or original project ZIP.'
+          : preparationState === 'partial'
+            ? 'Review the available manuscript text with RAi, and show the missing source files or extraction limits alongside the findings.'
+            : 'Review the manuscript I just selected with RAi. Check the available text and citation evidence, then show the findings and proposed changes in the review panel.',
       );
+      if (preparationState !== 'needs-input') pendingFiles = undefined;
     }
     return result;
   };
-  async function importFile(file: {
-    fileId: string;
-    fileName?: string;
-    mimeType?: string;
-  }) {
+  async function importFiles(selected: SelectedManuscriptFile[]) {
     if (!files?.getFileDownloadUrl) throw Error('FILE_REFERENCE_UNAVAILABLE');
-    const { downloadUrl } = await files.getFileDownloadUrl({
-      fileId: file.fileId,
-    });
+    if (!selected.length || selected.length > 32)
+      throw Error('MANUSCRIPT_FILES_TOO_LARGE');
+    pendingFiles = selected.map((file) => ({ ...file }));
+    const references: Record<string, string>[] = [];
+    for (const file of selected) {
+      if (
+        typeof file.fileId !== 'string' ||
+        !file.fileId ||
+        /[\x00-\x20\x7f]/u.test(file.fileId)
+      )
+        throw fileFailure('FILE_ID_MISSING');
+      let response: Record<string, unknown> | undefined;
+      try {
+        response = object(
+          await files.getFileDownloadUrl({ fileId: file.fileId }),
+        );
+      } catch {
+        throw fileFailure('FILE_REFERENCE_UNAVAILABLE');
+      }
+      if (typeof response?.downloadUrl !== 'string' || !response.downloadUrl)
+        throw fileFailure('FILE_DOWNLOAD_URL_MISSING');
+      const downloadUrl = response.downloadUrl;
+      try {
+        const selectedUrl = new URL(downloadUrl);
+        if (
+          selectedUrl.protocol !== 'https:' ||
+          selectedUrl.username ||
+          selectedUrl.password ||
+          selectedUrl.hash
+        )
+          throw Error();
+      } catch {
+        throw fileFailure('FILE_DOWNLOAD_URL_INVALID');
+      }
+      references.push({
+        download_url: downloadUrl,
+        file_id: file.fileId,
+        ...(file.fileName ? { file_name: file.fileName } : {}),
+        ...(file.mimeType ? { mime_type: file.mimeType } : {}),
+      });
+    }
+    const plural =
+      selected.length > 1 || /\.tex$/iu.test(selected[0]?.fileName ?? '');
     return startReview(
-      await call('rai_review_import_file', {
-        file: {
-          download_url: downloadUrl,
-          file_id: file.fileId,
-          ...(file.fileName ? { file_name: file.fileName } : {}),
-          ...(file.mimeType ? { mime_type: file.mimeType } : {}),
-        },
-      }),
+      await call(
+        plural ? 'rai_review_import_files' : 'rai_review_import_file',
+        plural ? { files: references } : { file: references[0] },
+      ),
     );
   }
+  async function uploadFile(file: File): Promise<SelectedManuscriptFile> {
+    const cached = uploaded.get(file);
+    if (cached) return cached;
+    if (!files?.uploadFile) throw Error('FILE_REFERENCE_UNAVAILABLE');
+    let response: Record<string, unknown> | undefined;
+    try {
+      response = object(await files.uploadFile(file));
+    } catch {
+      throw fileFailure('FILE_REFERENCE_UNAVAILABLE');
+    }
+    if (typeof response?.fileId !== 'string' || !response.fileId)
+      throw fileFailure('FILE_ID_MISSING');
+    const fileId = response.fileId;
+    const selected = {
+      fileId,
+      fileName: file.name,
+      ...(file.type ? { mimeType: file.type } : {}),
+    };
+    uploaded.set(file, selected);
+    return selected;
+  }
   const bridge: ReviewBridge = {
+    subscribeDiagnostic(listener) {
+      diagnosticListeners.add(listener);
+      if (diagnostic) listener({ ...diagnostic });
+      return () => diagnosticListeners.delete(listener);
+    },
+    getDiagnostic: () => (diagnostic ? { ...diagnostic } : undefined),
+    reopenReview: (handle) => call('rai_review_panel', { handle }),
     subscribe(listener) {
       listeners.add(listener);
       if (latest) listener(latest);
       return () => listeners.delete(listener);
     },
-    connect: () => host.connect(),
+    async connect() {
+      await host.connect();
+      const initial = host.getEnvironment?.();
+      if (initial) receiveEnvironment(initial);
+    },
+    getEnvironment: () => environment,
+    subscribeEnvironment(listener) {
+      environmentListeners.add(listener);
+      if (environment) listener(environment);
+      return () => environmentListeners.delete(listener);
+    },
+    getPendingIntake: () =>
+      pendingFiles
+        ? {
+            filenames: pendingFiles.map(
+              (file) => file.fileName ?? 'Selected manuscript file',
+            ),
+          }
+        : undefined,
+    retryIntake: async () =>
+      pendingFiles ? importFiles(pendingFiles) : undefined,
     async callAction(input) {
+      diagnostic = undefined;
       const capability = capabilities.get(input.handle);
-      if (!capability) throw Error('UI_CAPABILITY_REQUIRED');
+      if (!capability) {
+        diagnostic = {
+          operation:
+            input.action === 'export'
+              ? 'export'
+              : input.action === 'decision'
+                ? 'decision'
+                : 'refresh',
+          stage: 'authority',
+          outcome: 'unavailable',
+          serverCode: 'UI_CAPABILITY_REQUIRED',
+        };
+        announce();
+        throw Error('UI_CAPABILITY_REQUIRED');
+      }
       if (input.action === 'refresh')
         return call('rai_review_panel_read', {
           handle: input.handle,
@@ -160,14 +452,32 @@ export function createHostReviewBridge(
       });
       if (result.isError) return result;
       const file = object(result._meta?.download);
+      const canTryDirect = !!host.openLink && (host.supportsLinks?.() ?? true);
+      const nativeAdvertised = host.supportsDownloads();
+      const receiptInvalid = () => {
+        diagnostic = {
+          operation: 'export',
+          stage: 'download-receipt',
+          outcome: 'error',
+          nativeAdvertised,
+          canTryDirect: false,
+        };
+        announce();
+        return Error('DOWNLOAD_RECEIPT_INVALID');
+      };
       if (
         !file ||
         typeof file.url !== 'string' ||
         typeof file.filename !== 'string' ||
         typeof file.mimeType !== 'string'
       )
-        throw Error('DOWNLOAD_UNAVAILABLE');
-      const url = new URL(file.url);
+        throw receiptInvalid();
+      let url: URL;
+      try {
+        url = new URL(file.url);
+      } catch {
+        throw receiptInvalid();
+      }
       if (
         !['https:', 'http:'].includes(url.protocol) ||
         (url.protocol === 'http:' &&
@@ -178,29 +488,91 @@ export function createHostReviewBridge(
         url.hash ||
         !/^\/chatgpt\/download\/[A-Za-z0-9_-]{43}$/u.test(url.pathname)
       )
-        throw Error('DOWNLOAD_UNAVAILABLE');
+        throw receiptInvalid();
+      if (activeHandle && activeHandle !== input.handle)
+        throw Error('REVIEW_VERSION_CONFLICT');
       const target = {
         url: url.href,
         filename: file.filename,
         mimeType: file.mimeType,
       };
       let delivery: 'native' | 'direct';
-      if (host.supportsDownloads() && host.download) {
-        const response = await host.download(target);
-        if (response.isError) throw Error('DOWNLOAD_UNAVAILABLE');
+      if (input.delivery !== 'direct' && nativeAdvertised && host.download) {
+        diagnostic = {
+          operation: 'export',
+          stage: 'native-download',
+          outcome: 'pending',
+          nativeAdvertised,
+          canTryDirect,
+        };
+        announce();
+        let response: { isError?: boolean | undefined };
+        try {
+          response = await host.download(target);
+        } catch (error) {
+          diagnostic.outcome = 'error';
+          const code = rpcCode(error);
+          if (code !== undefined) diagnostic.rpcCode = code;
+          announce();
+          throw Error('DOWNLOAD_NATIVE_FAILED');
+        }
+        if (response.isError) {
+          diagnostic.outcome = 'rejected';
+          announce();
+          throw Error('DOWNLOAD_NATIVE_REJECTED');
+        }
+        diagnostic.outcome = 'complete';
+        announce();
         delivery = 'native';
-      } else if (host.openLink) {
-        const response = await host.openLink(target.url);
-        if (response.isError) throw Error('DOWNLOAD_UNAVAILABLE');
+      } else if (canTryDirect && host.openLink) {
+        diagnostic = {
+          operation: 'export',
+          stage: 'direct-download',
+          outcome: 'pending',
+          nativeAdvertised,
+          canTryDirect: true,
+        };
+        announce();
+        let response: { isError?: boolean | undefined };
+        try {
+          response = await host.openLink(target.url);
+        } catch (error) {
+          diagnostic.outcome = 'error';
+          const code = rpcCode(error);
+          if (code !== undefined) diagnostic.rpcCode = code;
+          announce();
+          throw Error('DOWNLOAD_DIRECT_FAILED');
+        }
+        if (response.isError) {
+          diagnostic.outcome = 'rejected';
+          announce();
+          throw Error('DOWNLOAD_DIRECT_REJECTED');
+        }
+        diagnostic.outcome = 'complete';
+        announce();
         delivery = 'direct';
-      } else throw Error('DOWNLOAD_UNAVAILABLE');
+      } else {
+        diagnostic = {
+          operation: 'export',
+          stage: 'direct-download',
+          outcome: 'unavailable',
+          nativeAdvertised,
+          canTryDirect: false,
+        };
+        announce();
+        throw Error('DOWNLOAD_METHOD_UNAVAILABLE');
+      }
       return {
         ...result,
-        _meta: { ...result._meta, downloadDelivery: delivery },
+        _meta: {
+          ...result._meta,
+          downloadDelivery: delivery,
+          downloadDiagnostic: { ...diagnostic },
+        },
       };
     },
     importRepository: async (url) => {
-      const result = await host.callTool('rai_review_import_repository', {
+      const result = await invokeTool('rai_review_import_repository', {
         url,
       });
       if (
@@ -253,19 +625,27 @@ export function createHostReviewBridge(
         }
       : {}),
   };
-  if (files?.uploadFile && files.getFileDownloadUrl)
+  if (files?.uploadFile && files.getFileDownloadUrl) {
     bridge.uploadManuscript = async (file) => {
-      const { fileId } = await files.uploadFile!(file);
-      return importFile({
-        fileId,
-        fileName: file.name,
-        ...(file.type ? { mimeType: file.type } : {}),
-      });
+      return importFiles([await uploadFile(file)]);
     };
+    bridge.uploadManuscriptFiles = async (selected) => {
+      if (
+        !selected.length ||
+        selected.length > 32 ||
+        selected.reduce((bytes, file) => bytes + file.size, 0) >
+          10 * 1024 * 1024
+      )
+        throw Error('MANUSCRIPT_FILES_TOO_LARGE');
+      const references: SelectedManuscriptFile[] = [];
+      for (const file of selected) references.push(await uploadFile(file));
+      return importFiles(references);
+    };
+  }
   if (files?.selectFiles && files.getFileDownloadUrl)
     bridge.selectManuscript = async () => {
       const selected = await files.selectFiles!();
-      return selected[0] ? importFile(selected[0]) : undefined;
+      return selected.length ? importFiles(selected) : undefined;
     };
   return bridge;
 }

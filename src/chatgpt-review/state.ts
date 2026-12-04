@@ -1,6 +1,12 @@
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { exactPassageSchema, reviewFindingSchema } from './contracts.js';
 import type { PreparedDocument } from './preparation.js';
+import {
+  publicationReceiptSchema,
+  existingBibliographyBindingSchema,
+  publicationRecordMatches,
+} from '../references/audit/bibliography-binding.js';
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/u);
 const citationEditSchema = z.strictObject({
@@ -40,27 +46,54 @@ const unit = z.strictObject({
     }),
   ),
 });
-const source = z.strictObject({
-  id: z.string(),
-  title: z.string(),
-  work: z.string(),
-  text: z.string().max(120000),
-  locator: exactPassageSchema.shape.locator,
-  access: z.enum(['fulltext-window', 'abstract']),
-  record: record.optional(),
-  identityOrigin: z.enum(['supplied', 'retrieved', 'host-supplied']),
-  limitations: z.array(z.string()),
-  upload: z
-    .strictObject({
-      paperId: z.uuid(),
-      rawHash: hash,
-      uploadedAt: z.iso.datetime(),
-      extractorVersion: z.string(),
-      extractorConfigHash: hash,
-      physicalPage: z.int().positive(),
-    })
-    .optional(),
-});
+const source = z
+  .strictObject({
+    id: z.string(),
+    title: z.string(),
+    work: z.string(),
+    text: z.string().max(120000),
+    locator: exactPassageSchema.shape.locator,
+    access: z.enum(['fulltext-window', 'abstract']),
+    record: record.optional(),
+    identityOrigin: z.enum(['supplied', 'retrieved', 'host-supplied']),
+    limitations: z.array(z.string()),
+    publication: publicationReceiptSchema.optional(),
+    bibliographyBinding: existingBibliographyBindingSchema.optional(),
+    upload: z
+      .strictObject({
+        paperId: z.uuid(),
+        rawHash: hash,
+        uploadedAt: z.iso.datetime(),
+        extractorVersion: z.string(),
+        extractorConfigHash: hash,
+        physicalPage: z.int().positive(),
+      })
+      .optional(),
+  })
+  .superRefine((value, context) => {
+    const publication = value.publication;
+    const binding = value.bibliographyBinding;
+    if (
+      (binding &&
+        (!publication ||
+          binding.publicationUrl !== publication.publicationUrl ||
+          binding.rawPdfSha256 !== publication.rawPdfSha256)) ||
+      (publication &&
+        (!value.record ||
+          !publicationRecordMatches(value.record, publication) ||
+          value.identityOrigin !== 'retrieved' ||
+          value.access !== 'fulltext-window' ||
+          value.locator.kind !== 'pdf' ||
+          value.locator.physicalPage !== publication.physicalPage ||
+          createHash('sha256').update(value.text).digest('hex') !==
+            publication.pageTextSha256))
+    )
+      context.addIssue({
+        code: 'custom',
+        message:
+          'Publication source receipt does not match saved source text and provenance.',
+      });
+  });
 export const chatStateSchema = z.strictObject({
   schemaVersion: z.literal('rai-chat-review-state@1'),
   handle: z.string().regex(/^[a-f0-9]{48}$/u),

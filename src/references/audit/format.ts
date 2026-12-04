@@ -9,6 +9,7 @@ import {
 } from './scan.js';
 import type { SourceEvidence } from './evidence.js';
 import { workIdentifiers } from './evidence.js';
+import { existingBibliographyBindingMatches } from './bibliography-binding.js';
 
 export interface ConfirmedTemplate {
   id: string;
@@ -262,7 +263,16 @@ export function formatCitation(
   )
     return review('template-required-metadata');
   const ids = workIdentifiers(record);
-  if (!ids.length) return review('identifier-required-for-insertion');
+  const bound = evidence.existingBibliography;
+  if (
+    bound &&
+    (fairmeta ||
+      ids.length ||
+      evidence.scope !== 'full-text-passage' ||
+      !existingBibliographyBindingMatches(draft, record, bound))
+  )
+    return review('existing-bibliography-binding-mismatch');
+  if (!ids.length && !bound) return review('identifier-required-for-insertion');
   const doi = fairmeta
     ? record.doi
     : ids.find((id) => id.startsWith('doi:'))?.slice(4);
@@ -284,13 +294,17 @@ export function formatCitation(
       const reference = referenceFromBibtex(entry);
       const entryIds = workIdentifiers(reference);
       const sharedId = entryIds.some((id) => ids.includes(id));
+      const boundEntry =
+        !!bound &&
+        file === bound.binding.file &&
+        entry.key === bound.binding.key;
       if (
         sharedId &&
         (entryIds.some((id) => !ids.includes(id)) ||
           matchRecord(reference, record).classification !== 'match')
       )
         return review('conflicting-bibliography-record');
-      if (sharedId) {
+      if (sharedId || boundEntry) {
         // Existing unversioned arXiv entries may identify the same work and are
         // reused unchanged. Explicit conflicting/unknown versions fail above.
         const fields = template.requiredBibFields?.[entry.type] ?? [];
@@ -319,6 +333,7 @@ export function formatCitation(
   if (key && gap.citationKeys.includes(key))
     return review('citation-already-in-context');
   if (!key) {
+    if (bound) return review('existing-bibliography-binding-mismatch');
     const file =
       template.bibliography ??
       (project.bibliographies.length === 1

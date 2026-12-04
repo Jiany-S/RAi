@@ -2,7 +2,8 @@
 
 ## Embedded ChatGPT review
 
-The static `ui://rai/citation-review-v1.html` resource contains no private manuscript data.
+The static `ui://rai/citation-review-v2.html` resource and its compatible
+`ui://rai/citation-review-v1.html` saved-card alias contain no private manuscript data.
 Anonymous discovery permits only the exact static resource. Private model operations require
 current OAuth ownership; app decisions also require a purpose-bound signed capability held in
 private tool metadata. Version CAS, final authorization and monotonic source-generation checks
