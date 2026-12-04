@@ -144,11 +144,11 @@ const errorCopy: Record<string, string> = {
   DOWNLOAD_NATIVE_FAILED:
     'ChatGPT did not complete this download. Try again, or choose a direct download.',
   DOWNLOAD_NATIVE_REJECTED:
-    'The download was cancelled or declined. You can try again or choose a direct download.',
+    'ChatGPT did not complete this download. Try again, or choose a direct download.',
   DOWNLOAD_DIRECT_FAILED:
     'The direct download could not be opened. Refresh the review and try again.',
   DOWNLOAD_DIRECT_REJECTED:
-    'The direct download was cancelled or declined. You can try again.',
+    'The direct download was not completed. You can try again.',
   DOWNLOAD_METHOD_UNAVAILABLE:
     'File delivery is unavailable in this view. Reopen the review and try again.',
   UI_TOOL_CALL_FAILED:
