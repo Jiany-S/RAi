@@ -11,6 +11,11 @@ Presentation: **December 5, 2026**. [Delivery board](https://github.com/Jiany-S/
 **Branch to use:** `main` for the consolidated foundation. The supporting-PDF self-service
 release candidate is described in the [PDF upload and section-review workflow](docs/citation-review-supporting-pdfs.md); deployment and native account acceptance are recorded separately.
 
+For the current embedded ChatGPT interface, start from [PR #194](https://github.com/Jiany-S/RAi/pull/194)
+and the [UI team handoff](docs/chatgpt-ui-team-handoff.md). It identifies the component files,
+portable checks, verified native checkpoint and open PDF/plain-source reliability work. The
+loopback walkthrough below is a separate development profile.
+
 ## Start here
 
 Use Node 24+ and pnpm 10.32.1:
