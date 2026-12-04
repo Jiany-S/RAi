@@ -7,6 +7,7 @@ import { createChatReviewService } from '../../src/chatgpt-review/service.js';
 import type { ChatReviewService } from '../../src/chatgpt-review/service.js';
 import { createMemoryChatReviewStore } from '../../src/chatgpt-review/state.js';
 import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
+import { createUiCapabilities } from '../../src/chatgpt-review/capabilities.js';
 import { reviewPanelSchema } from '../../src/chatgpt-review/contracts.js';
 import { chatReviewTraversal } from '../../src/chatgpt-review/workflow-contracts.js';
 import {
@@ -26,6 +27,7 @@ const summarySchema = reviewPanelSchema
       remainingPrepared: z.number(),
       unavailable: z.number(),
       state: z.string(),
+      finishGuidance: z.string().optional(),
       nextAction: z
         .object({
           tool: z.string(),
@@ -66,6 +68,10 @@ async function connect(reviews: ChatReviewService) {
   registerChatReviewTools(server, {
     reviews,
     authorize: async () => reviewOwner,
+    capabilities: createUiCapabilities({
+      activeKeyId: 'synthetic',
+      keys: { synthetic: Buffer.alloc(32, 1).toString('base64') },
+    }),
   });
   const client = new Client({ name: 'synthetic-controller', version: '1' });
   const [left, right] = InMemoryTransport.createLinkedPair();
@@ -116,6 +122,99 @@ async function fixture(emptySources = false) {
 
 /** Actual service+SDK with synthetic text/storage/evidence; not model compliance or native acceptance. */
 describe('native manuscript continuation checkpoints', () => {
+  it('follows nextAction to one terminal render and keeps completed reopens and read-only resume finite', async () => {
+    const f = await fixture();
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const connection = await connect(f.service);
+    const handle = opened.ref.handle;
+    const calls: string[] = [];
+    let next: { tool: string; arguments: Record<string, unknown> } | null = {
+      tool: 'rai_review_work',
+      arguments: { handle },
+    };
+    try {
+      for (let step = 0; next && step < 10; step++) {
+        calls.push(next.tool);
+        const raw = await connection.client.callTool({
+          name: next.tool,
+          arguments: next.arguments,
+        });
+        expect(raw.isError).not.toBe(true);
+        if (next.tool === 'rai_review_panel') {
+          const rendered = z
+            .object({ review: summarySchema })
+            .parse(raw.structuredContent).review;
+          expect(rendered.traversal).toMatchObject({
+            state: 'prepared-scope-assessed',
+            assessed: 13,
+            remainingPrepared: 0,
+            nextAction: null,
+            finishGuidance: expect.any(String),
+          });
+          next = rendered.traversal.nextAction;
+        } else {
+          const result = resultSchema.parse(raw.structuredContent).result;
+          next = result.review.traversal.nextAction;
+          if (result.batch && next?.tool === 'rai_review_record')
+            next.arguments.assessments = result.batch.units.map((unit) => ({
+              unitId: unit.id,
+              findings: [],
+            }));
+        }
+      }
+      expect(next).toBeNull();
+      expect(calls).toEqual([
+        'rai_review_work',
+        'rai_review_record',
+        'rai_review_work',
+        'rai_review_record',
+        'rai_review_work',
+        'rai_review_record',
+        'rai_review_panel',
+      ]);
+      const saved = await f.store.load(reviewOwner.subject, handle, signal());
+      for (let index = 0; index < 2; index++) {
+        const raw = await connection.client.callTool({
+          name: 'rai_review_panel',
+          arguments: { handle },
+        });
+        expect(raw.isError).not.toBe(true);
+        const rendered = z
+          .object({ review: summarySchema })
+          .parse(raw.structuredContent).review;
+        expect(rendered.traversal.nextAction).toBeNull();
+        expect(rendered.traversal.finishGuidance).toBeTypeOf('string');
+        const refreshed = await connection.call('rai_review_panel_read', {
+          handle,
+          uiCapability: z.string().parse(raw._meta?.uiCapability),
+        });
+        expect(refreshed.review.traversal.nextAction).toBeNull();
+        expect(refreshed.review.ref.version).toBe(saved!.version);
+      }
+      const resumed = await connection.call('rai_review_work', { handle });
+      expect(resumed.batch).toBeNull();
+      expect(resumed.review.traversal.nextAction).toMatchObject({
+        tool: 'rai_review_panel',
+      });
+      const terminal = await connection.client.callTool({
+        name: resumed.review.traversal.nextAction!.tool,
+        arguments: resumed.review.traversal.nextAction!.arguments,
+      });
+      expect(terminal.isError).not.toBe(true);
+      expect(terminal.structuredContent).toMatchObject({
+        review: { traversal: { nextAction: null } },
+      });
+      expect(await f.store.load(reviewOwner.subject, handle, signal())).toEqual(
+        saved,
+      );
+    } finally {
+      await connection.close();
+    }
+  });
   it.each([
     'settled',
     'access-unavailable',
@@ -370,6 +469,22 @@ describe('native manuscript continuation checkpoints', () => {
       nextAction: { tool: 'rai_review_panel' },
     });
     expect(traversal.resume.arguments.handle).toBe(opened.ref.handle);
+    const renderedPartial = chatReviewTraversal(
+      {
+        ...opened,
+        state: 'partial',
+        progress: { ...opened.progress, total: 16, prepared: 13, assessed: 13 },
+      },
+      undefined,
+      'rendered',
+    );
+    expect(renderedPartial).toMatchObject({
+      state: 'prepared-scope-assessed',
+      remainingPrepared: 0,
+      unavailable: 3,
+      nextAction: null,
+      finishGuidance: expect.stringContaining('unavailable scope'),
+    });
     const { prepared: _prepared, ...legacyProgress } = opened.progress;
     void _prepared;
     const legacy = chatReviewTraversal({

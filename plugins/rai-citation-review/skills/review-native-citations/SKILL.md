@@ -65,7 +65,10 @@ the inspected text, not correctness of your semantic judgment. Unavailable or in
 evidence stays unresolved. Stop investigating that one citation question when it is settled,
 access is unavailable, no new evidence appears or its evidence budget is reached. Then continue
 the other manuscript units; an evidence stop does not terminate the text sweep. Repeat work/record
-until work returns `batch:null`. If an actual host/tool limit, cancellation, explicit researcher
+until the exact server checkpoint is `prepared-scope-assessed` with `remainingPrepared:0`;
+`batch:null` corroborates the end of available text. Then render the panel once. A completed render
+has `nextAction:null` and finish guidance; follow it rather than rendering again. Unknown legacy
+prepared counts cannot establish completion. If an actual host/tool limit, cancellation, explicit researcher
 stop or blocking error interrupts the turn, report the actual reason, assessed/remaining prepared
 units and unavailable scope. Resume with `rai_review_work` on the same saved handle; do not
 reimport the manuscript or reset prior progress simply to continue. A partial report is recovery,

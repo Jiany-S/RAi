@@ -69,6 +69,9 @@ The checkpoint distinguishes remaining prepared text from unavailable text and n
 work/record action. Saving, rendering or settling one evidence question is not review completion;
 an exhausted evidence budget leaves ordinary text traversal available. After an actual host-turn
 limit or explicit stop, the same durable handle resumes the next unassessed batch without reimport.
+An exact zero-remaining prepared checkpoint ends the available text sweep; `batch:null` confirms
+it. A completed operation may request one panel render, while completed renders/reads are terminal
+with finish guidance. Partial renders still point to work and unknown legacy counts prove no completion.
 These deterministic checkpoints and controller instructions cannot force ChatGPT to continue a
 turn; actual-host completion and interruption behavior require separate native acceptance.
 

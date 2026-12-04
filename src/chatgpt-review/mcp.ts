@@ -107,6 +107,7 @@ function summary(
   panel: ReviewPanel,
   findings = false,
   issuedBatch?: { id: string },
+  context: 'operation' | 'rendered' = 'operation',
 ): Record<string, unknown> {
   return {
     ref: panel.ref,
@@ -116,7 +117,7 @@ function summary(
     counts: panel.counts,
     saved: panel.saved,
     limitations: panel.limitations,
-    traversal: chatReviewTraversal(panel, issuedBatch),
+    traversal: chatReviewTraversal(panel, issuedBatch, context),
     ...(findings
       ? {
           findings: panel.findings.map((f) => ({
@@ -375,7 +376,9 @@ export function registerChatReviewTools(
               ? 'Partial review checkpoint opened. Continue the remaining manuscript with review.traversal.nextAction; researcher decisions do not pause the sweep.'
               : 'Review exact evidence and proposed changes in the panel. Prepared coverage, unresolved questions and researcher decisions remain separate.'
             : 'Attach a manuscript PDF or LaTeX project ZIP, or provide a public GitHub repository. No manuscript review has been run.',
-          ...(panel ? { review: summary(panel) } : {}),
+          ...(panel
+            ? { review: summary(panel, false, undefined, 'rendered') }
+            : {}),
         });
         return {
           structuredContent,
@@ -409,7 +412,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_work',
-    'Read the next bounded batch of exact manuscript passages, citation keys, permitted source catalog and budgets. Follow review.traversal.nextAction to record every issued unit, including explicit empty findings. A five-unit batch is a transport bound, not the requested review scope. Continue work/record until batch:null; only an actual blocker or explicit user stop justifies partial termination.',
+    'Read the next bounded batch of exact manuscript passages, citation keys, permitted source catalog and budgets. Follow review.traversal.nextAction to record every issued unit, including explicit empty findings. A five-unit batch is a transport bound, not the requested review scope. Continue until the exact server prepared-scope-assessed/remainingPrepared:0 checkpoint; batch:null corroborates it. Only an actual blocker or explicit user stop justifies partial termination. Completed renders return null nextAction and finish guidance.',
     'rai:read',
     chatWorkInput,
     async (actor, input, signal) => {
@@ -466,7 +469,10 @@ export function registerChatReviewTools(
       const p = uiReadInput.parse(input);
       checkCapability(actor, p.handle, p.uiCapability);
       const panel = await reviews().panel(actor, { handle: p.handle }, signal);
-      return { panel, result: { review: summary(panel) } };
+      return {
+        panel,
+        result: { review: summary(panel, false, undefined, 'rendered') },
+      };
     },
     {},
     true,
