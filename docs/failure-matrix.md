@@ -517,6 +517,9 @@ This includes executable literal `\endinput` inside balanced brace groups; closi
 line still restore parent depth. Macro-definition/comment/verbatim examples and conditional/body-only
 declarations remain excluded. The template suite exercises LF, CRLF and CR endings, safe fresh
 selection and saved-export refusal without repairing an incompatible acceptance.
+Conditional literal stops are conservatively bounded too, including `iftrue`, uncertain/custom
+and nested branches. No branch truth is executed; later-line package availability is withheld.
+Current-line unconditional declarations and parent continuation, and masked harmless controls, remain covered.
 
 | Ordinary source preparation failure                                              | Required behavior                                                                                                        | Check                                                          |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |

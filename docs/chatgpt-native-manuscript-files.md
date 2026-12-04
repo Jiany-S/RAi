@@ -60,6 +60,12 @@ alone does not open a scope. A child included solely through a guarded edge cann
 authorize or compete for a recovery binding. Comments, definitions and verbatim
 retain the base parser's masks. Only native layout authority changes; legacy parsing
 and all archived source bytes remain unchanged.
+An unmasked literal `\endinput` also withholds later lines of that file from recovery
+authority, including a potentially executed conditional stop. Current-line declarations and
+parent continuation remain visible; conditions are not evaluated. The mask preserves every
+offset and CR/LF/CRLF boundary. Children reached only after the stop cannot authorize or compete
+for a binding, while a separate unconditional route remains valid. Definition/comment/verbatim
+examples are already masked and do not stop the authority view.
 
 `sourceBindings[{uploadedFilename,manuscriptPath,reason,sha256,byteLength}]` exposes
 the original name, linked path, unchanged raw hash and `literal-basename` or

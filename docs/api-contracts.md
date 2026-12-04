@@ -421,6 +421,9 @@ require a new review. Neither old decisions nor downloaded source copies are sil
 Literal preamble `\endinput`, including inside balanced groups, stops only that file after its
 current line. Later package text cannot enable a command; same-line declarations and parent input
 continuation remain available. Masked or conditional/body-only text grants no package availability.
+An unmasked literal conditional `\endinput` also bounds that file after the current line: branch
+truth is not evaluated to certify later packages. Masked definition/comment/verbatim examples do
+not trigger the stop, and known unconditional declarations before it remain available.
 Every summary has `surfaceVersion:"owned-source-review@2"`. Repeated source `parserLimitations` and
 `intakeLimitations`, and representation `limitations`, are `{count,sha256}` descriptors instead of
 full arrays. Fixed product limitations remain visible in the top-level `limitations` array. The

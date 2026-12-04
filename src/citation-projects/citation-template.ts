@@ -39,14 +39,16 @@ function packages(project: Project): Set<string> {
       }
       if (/^if/u.test(name)) conditionalDepth++;
       if (name === 'fi') conditionalDepth = Math.max(0, conditionalDepth - 1);
-      if (conditionalDepth) continue;
       if (name === 'endinput') {
         // Literal endinput executes inside balanced groups too. Finish this
         // line (including closing braces) before resuming the parent file.
+        // A conditional branch may execute it; do not certify later lines by
+        // guessing the condition's truth, even for a literal iftrue/iffalse.
         const lineEnd = preamble.slice(index + 1).search(/[\r\n]/u);
         if (lineEnd >= 0) end = index + 1 + lineEnd;
         continue;
       }
+      if (conditionalDepth) continue;
       if (depth !== 0) continue;
       const rest = preamble.slice(index + 1, end);
       if (name === 'begin' && /^\s*\{\s*document\s*\}/u.test(rest)) {

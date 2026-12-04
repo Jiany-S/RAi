@@ -4,6 +4,9 @@ Citation-package availability is bounded literal preamble analysis, never TeX ex
 grouped `\endinput` limits only that file after its current line, including its closing braces;
 masked definitions/comments/verbatim and conditional/body-only declarations grant no availability.
 Saved incompatible citation commands are refused rather than silently repairing accepted edits.
+Both citation-package admission and native recovery authority conservatively bound a possibly
+executed literal conditional `\endinput` after the current line. No branch is evaluated; masked
+examples remain non-execution, and a child reached only after a file stop cannot grant recovery authority.
 
 Native selected-source recovery adds no I/O or identity capability. Literal dependencies can
 link one already selected file to one safe in-memory archive path, using an exact basename or
