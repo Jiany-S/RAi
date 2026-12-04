@@ -20,6 +20,7 @@ test('checker reports only path and status for exact, changed and missing packet
   );
   const metadata = {
     schemaVersion: 'citation-review-retrieval-target-status@1',
+    selectionSha256: 'a'.repeat(64),
     families: [
       {
         familyId: 'synthetic',

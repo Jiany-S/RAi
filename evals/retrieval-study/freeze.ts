@@ -1,15 +1,18 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { verifyArmAAttachments } from './arm-a-attachments.js';
 import { decode, receipt } from './capture.js';
+import { DUAL_COPY_ROUTE, readDualCopyApproval } from './dual-copy-capture.js';
 import { bindScoringInputs } from './freeze-binding.js';
 import {
-  checkPackets,
+  checkPacketPins,
   packetManifest,
   targetStatusPath,
 } from './check-packets.js';
 import {
   armOrder,
+  developmentPlan,
   instructionParts,
   isCli,
   limits,
@@ -56,7 +59,10 @@ const bootstrap = z.object({
       required: z.tuple([z.literal('authors'), z.literal('year')]),
     }),
     hostConfirmedTemplate: z.literal(true),
-    reviewLimits: z.object({ maxBatchParagraphs: z.literal(20) }),
+    reviewLimits: z.object({
+      maxBatchParagraphs: z.literal(limits.batchParagraphs),
+      maxBatchBytes: z.literal(limits.batchBytes),
+    }),
   }),
   runtime: z.object({ modelCalls: z.literal(0) }),
   bindings: z.object({
@@ -88,6 +94,15 @@ export function recipeOrder(families: Recipe['families']) {
 }
 
 function validateOrder(recipe: Recipe) {
+  const development = recipe.scope === 'development-only';
+  if (recipe.mode === 'measured' && !development)
+    throw new Error('MEASURED_DEVELOPMENT_SCOPE_REQUIRED');
+  const expectedFamilies = development ? 1 : armOrder.length;
+  if (
+    recipe.families.length !== expectedFamilies ||
+    (development && recipe.families[0]?.id !== developmentPlan.familyId)
+  )
+    throw new Error('INVALID_FAMILY_SCOPE');
   const expected = recipeOrder(recipe.families);
   const ordered = recipe.attempts.every(
     (attempt, index) =>
@@ -96,9 +111,10 @@ function validateOrder(recipe: Recipe) {
   );
   if (
     !ordered ||
+    recipe.attempts.length !== expected.length ||
     new Set(recipe.attempts.map((attempt) => attempt.id.toLowerCase())).size !==
-      9 ||
-    new Set(recipe.families.map(({ id }) => id)).size !== 3
+      expected.length ||
+    new Set(recipe.families.map(({ id }) => id)).size !== expectedFamilies
   )
     throw new Error('INVALID_ATTEMPT_ORDER');
   const expectedFrames = expected
@@ -118,6 +134,7 @@ async function measuredPackets(
   recipe: Recipe,
   root: string,
   environment: StudyEnvironment,
+  selectionSha256: string,
 ) {
   if (recipe.mode !== 'measured') return null;
   if (environment.dirty) throw new Error('MEASURED_TREE_DIRTY');
@@ -130,8 +147,14 @@ async function measuredPackets(
   ) {
     throw new Error('MEASURED_ROUTES_UNDECIDED');
   }
+  // Only dual-copy capture has the bound Arm A timing receipt required by
+  // measured conversion. Reject other routes before an operator starts a run.
+  if (routes.capture !== DUAL_COPY_ROUTE)
+    throw new Error('MEASURED_CAPTURE_ROUTE_UNSUPPORTED');
   if (scoring.status !== 'agreed' || !scoring.agreement)
     throw new Error('MEASURED_SCORING_UNAGREED');
+  if (!routes.uploadAuthorization)
+    throw new Error('MEASURED_UPLOAD_AUTHORIZATION_REQUIRED');
   if (
     !settings.temporaryChat ||
     settings.personalization !== 'off' ||
@@ -143,14 +166,21 @@ async function measuredPackets(
   ) {
     throw new Error('MEASURED_SETTINGS_INCOMPLETE');
   }
-  const rawManifest = await readStudyJson(root, targetStatusPath);
-  const parsed = packetManifest(rawManifest);
+  if (recipe.families.some(({ armAManifest }) => !armAManifest))
+    throw new Error('MEASURED_ARM_A_MANIFEST_REQUIRED');
+  const manifestText = lf(
+    await readFile(await safeFile(root, targetStatusPath)),
+  );
+  const manifest = {
+    path: targetStatusPath,
+    ...receipt(Buffer.from(manifestText)),
+  };
+  const parsed = packetManifest(JSON.parse(manifestText) as unknown);
+  if (parsed.selectionSha256 !== selectionSha256)
+    throw new Error('MEASURED_SELECTION_PIN_MISMATCH');
   const packetRoot = recipe.packetRoot
     ? await safeFile(root, recipe.packetRoot)
     : root;
-  const checks = await checkPackets(rawManifest, packetRoot);
-  if (checks.some((check) => !check.pass))
-    throw new Error('MEASURED_PACKETS_MISSING_OR_MISMATCHED');
   const required = [
     'draft.json',
     'paragraph-inventory.json',
@@ -158,8 +188,9 @@ async function measuredPackets(
   ];
   if (
     parsed.families.length !== 3 ||
-    recipe.families.some((family, index) => {
-      const expected = parsed.families[index]!;
+    parsed.families[0]?.familyId !== developmentPlan.familyId ||
+    recipe.families.some((family) => {
+      const expected = parsed.families[0]!;
       const selected = [family.draft, family.inventory, family.snapshot];
       return (
         family.id !== expected.familyId ||
@@ -177,30 +208,20 @@ async function measuredPackets(
     })
   )
     throw new Error('MEASURED_PACKET_BINDINGS');
+  const pins = [
+    ...parsed.families[0]!.files,
+    ...Object.values(parsed.evaluatorOnlyArtifacts),
+  ];
+  const checks = await checkPacketPins(pins, packetRoot);
+  if (checks.some((check) => !check.pass))
+    throw new Error('MEASURED_PACKETS_MISSING_OR_MISMATCHED');
   return {
-    manifest: await pinLf(root, targetStatusPath),
-    files: parsed.rows,
+    manifest,
+    files: pins,
   };
 }
 
-export async function materialize(
-  rawRecipe: unknown,
-  root: string,
-  environment: StudyEnvironment,
-) {
-  const recipe = recipeSchema.parse(rawRecipe);
-  validateOrder(recipe);
-  const packets = await measuredPackets(recipe, root, environment);
-  const selectionRuntime = z
-    .object({
-      runtime: z.object({
-        node: z.string(),
-        pnpm: z.string(),
-        python: z.string(),
-        pypdf: z.string(),
-      }),
-    })
-    .parse(await readStudyJson(root, selectionPath)).runtime;
+export async function pinStudyConfiguration(root: string) {
   const files = [
     ...new Set([
       ...(await codeFiles(root, 'src')),
@@ -243,6 +264,68 @@ export async function materialize(
     sources: instructionParts[arm].map(textPin),
     ...receipt(Buffer.from(assemblies[arm]!)),
   }));
+  return {
+    assemblies,
+    implementation,
+    instructions,
+    protocols: {
+      protocol,
+      amendments: textPin(protocolPaths.amendments),
+      assemblyRecipe: textPin(protocolPaths.assemblyRecipe),
+      quotedProtocolSha256: quoted,
+    },
+  };
+}
+
+export async function materialize(
+  rawRecipe: unknown,
+  root: string,
+  environment: StudyEnvironment,
+) {
+  const recipe = recipeSchema.parse(rawRecipe);
+  validateOrder(recipe);
+  const { capture, captureApproval } = recipe.routes;
+  let captureApprovalPin;
+  if (
+    recipe.mode === 'measured' &&
+    captureApproval &&
+    capture !== DUAL_COPY_ROUTE
+  )
+    throw new Error('MEASURED_CAPTURE_APPROVAL_REQUIRED_OR_MISMATCHED');
+  if (recipe.mode === 'measured' && capture === DUAL_COPY_ROUTE) {
+    const approval = captureApproval
+      ? await safeFile(root, captureApproval)
+          .then(readDualCopyApproval)
+          .catch(() => undefined)
+      : undefined;
+    if (!approval || !captureApproval)
+      throw new Error('MEASURED_CAPTURE_APPROVAL_REQUIRED_OR_MISMATCHED');
+    if (approval.allowIdenticalBareJson)
+      throw new Error('MEASURED_BARE_JSON_NOT_ALLOWED');
+    captureApprovalPin = { path: captureApproval, ...receipt(approval.bytes) };
+  }
+  const selectionText = lf(await readFile(await safeFile(root, selectionPath)));
+  const selectionPin = {
+    path: selectionPath,
+    ...receipt(Buffer.from(selectionText)),
+  };
+  const packets = await measuredPackets(
+    recipe,
+    root,
+    environment,
+    selectionPin.sha256,
+  );
+  const selectionRuntime = z
+    .object({
+      runtime: z.object({
+        node: z.string(),
+        pnpm: z.string(),
+        python: z.string(),
+        pypdf: z.string(),
+      }),
+    })
+    .parse(JSON.parse(selectionText) as unknown).runtime;
+  const configuration = await pinStudyConfiguration(root);
 
   const families = await Promise.all(
     recipe.families.map(async (family) => ({
@@ -251,6 +334,18 @@ export async function materialize(
       inventory: await pinExact(root, family.inventory),
       snapshot: await pinExact(root, family.snapshot),
     })),
+  );
+  const armAAttachments = await Promise.all(
+    recipe.families.flatMap((family) => {
+      if (family.armAManifest) {
+        return [
+          verifyArmAAttachments(root, family.armAManifest, family).then(
+            (bundle) => ({ familyId: family.id, ...bundle }),
+          ),
+        ];
+      }
+      return [];
+    }),
   );
   const toolFrames = await Promise.all(
     recipe.toolFrames.map(async (frame) => {
@@ -325,35 +420,33 @@ export async function materialize(
   const evidencePaths = [
     recipe.routes.captureEvidence,
     recipe.routes.deliveryEvidence,
+    recipe.routes.uploadAuthorization,
     recipe.scoring.agreement,
   ].filter((value): value is string => value !== undefined);
   return {
-    assemblies,
+    assemblies: configuration.assemblies,
     manifest: {
       kind: 'citation-review-retrieval-freeze@1',
       mode: recipe.mode,
       recipe,
       environment,
       limits,
+      ...(recipe.scope === 'development-only' ? { developmentPlan } : {}),
       selection: {
-        pin: await pinLf(root, selectionPath),
+        pin: selectionPin,
         runtime: selectionRuntime,
       },
-      protocols: {
-        protocol,
-        amendments: textPin(protocolPaths.amendments),
-        assemblyRecipe: textPin(protocolPaths.assemblyRecipe),
-        quotedProtocolSha256: quoted,
-      },
+      protocols: configuration.protocols,
       hashing: {
         text: 'utf-8-lf',
         packetsAndReplies: 'exact-bytes',
         assemblySeparator: 'two-lf',
       },
-      instructions,
-      implementation,
+      instructions: configuration.instructions,
+      implementation: configuration.implementation,
       families,
       packets,
+      ...(armAAttachments.length ? { armAAttachments } : {}),
       scoringInputs,
       tools: {
         candidates: referenceToolHashes,
@@ -363,9 +456,12 @@ export async function materialize(
         approval,
         approvedMatches,
       },
-      evidence: await Promise.all(
-        evidencePaths.map((path) => pinExact(root, path)),
-      ),
+      evidence: [
+        ...(await Promise.all(
+          evidencePaths.map((path) => pinExact(root, path)),
+        )),
+        ...(captureApprovalPin ? [captureApprovalPin] : []),
+      ],
       replies: await Promise.all(
         recipe.replies.map((path) => pinExact(root, path)),
       ),

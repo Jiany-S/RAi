@@ -13,6 +13,8 @@ import {
   safeFile,
 } from './study-pins.js';
 import type { Pin } from './study-pins.js';
+import { adjudicationSchema, verifyAdjudication } from './adjudication.js';
+import { targetPlan as targetPlanSchema } from './target-plan.js';
 
 const pairs = z.array(pairInput);
 const neutralInventory = z.object({
@@ -53,7 +55,21 @@ export async function bindScoringInputs(
   families: { id: string; draft: Pin; snapshot: Pin }[],
 ) {
   const paths = recipe.scoringInputs;
-  const targetPlan = await pinExact(root, paths.targets);
+  const measured = recipe.mode === 'measured';
+  const target = measured ? await pinnedJson(root, paths.targets) : undefined;
+  const targetPlan = target?.pin ?? (await pinExact(root, paths.targets));
+  let adjudication;
+  const measuredPlan = target && targetPlanSchema.parse(target.json);
+  if (target && measuredPlan) {
+    if (!paths.adjudication) throw new Error('MEASURED_ADJUDICATION_REQUIRED');
+    const pinned = await pinnedJson(root, paths.adjudication);
+    verifyAdjudication(
+      adjudicationSchema.parse(pinned.json),
+      measuredPlan,
+      target.pin.sha256,
+    );
+    adjudication = pinned.pin;
+  }
   const pairFile = await pinnedJson(root, paths.citedPairs);
   const planFile = await pinnedJson(root, paths.operatorPlan);
   const plan = operatorInventory.parse(planFile.json);
@@ -98,8 +114,26 @@ export async function bindScoringInputs(
       citedPairIds,
     };
   });
+  if (measuredPlan) {
+    const [selected] = measuredPlan.families;
+    const [bound] = boundFamilies;
+    if (
+      !selected ||
+      !bound ||
+      selected.revision !== bound.revision ||
+      selected.draftSha256 !== bound.draftSha256 ||
+      selected.sourceSnapshotSha256 !== bound.sourceSnapshotSha256 ||
+      selected.slots.some(
+        (slot) =>
+          slot.status === 'applicable' &&
+          slot.citedPairIds.some((id) => !bound.citedPairIds.includes(id)),
+      )
+    )
+      throw new Error('MEASURED_TARGET_PLAN_BINDING');
+  }
   return {
     targets: targetPlan,
+    ...(adjudication ? { adjudication } : {}),
     citedPairs: pairFile.pin,
     operatorPlan: planFile.pin,
     families: boundFamilies,
