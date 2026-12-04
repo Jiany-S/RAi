@@ -23,6 +23,7 @@ import type { ChatReviewService } from './service.js';
 import { UiCapabilityError } from './capabilities.js';
 import type { UiCapabilities } from './capabilities.js';
 import { ReviewDownloadError } from './downloads.js';
+import { PmlrSourceError } from './pmlr-source.js';
 import type { ReviewDownloads, ReviewDownload } from './downloads.js';
 import type { GitHubIntake } from './github-intake.js';
 import { GitHubImportError, githubInputSchema } from './github.js';
@@ -146,6 +147,7 @@ function errorResult(error: unknown) {
     error instanceof GitHubImportError ||
     error instanceof GitHubFilesError ||
     error instanceof ManuscriptFilesError ||
+    error instanceof PmlrSourceError ||
     error instanceof ReviewDownloadError
       ? error.code
       : error instanceof McpAuthorizationError
@@ -159,6 +161,15 @@ function errorResult(error: unknown) {
         text: JSON.stringify({
           status: 'error',
           code,
+          ...(error instanceof PmlrSourceError && code === 'PMLR_URL_REFUSED'
+            ? {
+                sourceLookup: {
+                  expectedInput: 'exact-canonical-pmlr-publication-url',
+                  recovery:
+                    'Pass the exact PMLR .html publication URL already supplied by the researcher or bibliography, alone in searchTerms. Keep unavailable evidence unresolved if no permitted original URL is available. Never invent a publication URL.',
+                },
+              }
+            : {}),
           ...(deniedFile
             ? {
                 message:
@@ -413,7 +424,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_source',
-    'Read exact permitted supporting text by sourceId/start, or search enabled scholarly evidence using searchTerms. Returns server-issued passage receipts and explicit scope/limitations. No match is not evidence of absence. RAi runs no model.',
+    'Read exact permitted supporting text by sourceId/start, or search scholarly evidence using searchTerms. When the researcher or bibliography supplies an exact canonical PMLR .html publication URL, pass that URL alone in searchTerms before title search; this retrieves original PDF page receipts for both PDF and LaTeX manuscripts. Use relatedSources page IDs to inspect the relevant physical page. Preserve typed refusals and unavailable scope; outside web reading cannot substitute for RAi passage receipts. No match is not evidence of absence. RAi runs no model.',
     'rai:write',
     chatSourceInput,
     async (actor, input, signal) => {
@@ -568,7 +579,7 @@ export function registerChatReviewTools(
   if (options.projects)
     register(
       'rai_review_import_files',
-      'Import one selected PDF/LaTeX ZIP, a plain .tex manuscript, or selected original .tex/.bib dependencies and assets. Do not mix separate manuscript PDFs or add supporting papers here; supporting evidence uses rai_review_import_source. Preserve supplied original filenames and relative paths. One bounded handoff: 32 files, 24 KiB reference metadata, 10 MiB total bytes, 30 seconds. Original bytes are preserved; selected files receive a ZIP envelope. Creates an owned project automatically. Preparation ready is not extraction/review completion. Missing roots/includes/bibliography return explicit preparation needs-input/partial issues; request the missing original files or original project ZIP, then import a fresh complete selection. Never claim a chat-only fallback was imported or saved in RAi.',
+      'Import one selected PDF/LaTeX ZIP, a plain .tex manuscript, or selected original .tex/.bib dependencies and assets. Do not mix separate manuscript PDFs or add supporting papers here; supporting evidence uses rai_review_import_source. Original PDF/ZIP bytes stay unchanged. Selected source may link a uniquely matching uploaded basename or ChatGPT numeric duplicate name to one safe literal manuscript path without changing file contents. Explain returned preparation.sourceBindings using the original upload names, linked paths and unchanged byte hashes; do not ask the researcher to manually rename an already linked file. Ambiguity, dynamic paths or missing dependencies remain explicit needs-input/partial issues; request the original project ZIP or missing original files. One bounded handoff: 32 files, 24 KiB metadata, 10 MiB bytes, 30 seconds. Creates an owned project automatically. Preparation ready is not extraction/review completion. Never claim a chat-only fallback was imported or saved in RAi.',
       'rai:write',
       nativeFilesImportInput,
       async (actor, input, signal) => {

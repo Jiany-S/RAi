@@ -1,0 +1,92 @@
+# Native review reading hierarchy
+
+This focused design slice starts at `365177d50e10bb932cd4005b68fc80ee68661f1b`.
+It improves how a finding is read without changing who can decide, the meaning of
+`canAccept`, source-generation/version checks, quote validation, or accepted-only
+export. PDF rendering is deferred; the exact inspected text and page locator remain
+available.
+
+The reading order is a human finding title, **Why this needs attention** explicitly
+labelled as ChatGPT's explanation, exact manuscript and source passages, the separate
+ChatGPT support assessment, evidence limits, and the proposed edit with decision
+controls. Long explanations have a grounded excerpt and an accessible full-text
+disclosure. A uniquely matched selected source quote is promoted; the unchanged
+complete inspected passage, including any XML, remains available. No markup is run.
+
+Known snapshot/replay codes have readable identity/access qualifications. Raw codes,
+file checksums and extraction inventory move into **Source and extraction details**.
+Unfamiliar prose qualifications stay visible. This is presentation of recorded data,
+not an additional semantic assessment. A model's supported/insufficient verdict does
+not alter the server's acceptance eligibility.
+
+## Source-link contract
+
+`rai-review-panel@1` evidence gains optional
+`sourceLink: { url: string; label: string }`. The service reconstructs it on every
+owned panel read, including old saved reviews, from that evidence's exact receipt
+and the saved, validated `publication.pdfUrl` / `publication.physicalPage`. The only
+new link is that same PDF URL with its physical-page fragment. The field does not
+change saved source state, proposal authorization or export content.
+
+Web passages keep their existing recorded locator URL. The presentation allows only
+HTTPS targets on the current public evidence providers: Crossref's work endpoint,
+DOI work paths, arXiv abstract/PDF paths, and PMLR publication/PDF paths. Credentials,
+ports, query strings, unrecognized hosts and non-page fragments are not linked.
+This intentionally omits other providers until their stored targets are reviewed.
+No link is inferred from a limitation, title, DOI/arXiv text, uploaded PDF filename
+or another manifestation of a paper. Uploaded PDFs without a public-source receipt
+have a filename/page locator and no fabricated link.
+
+Links remain real keyboard-accessible anchors with an exact href, no referrer and
+an external-navigation label. When available, normal host external-link delivery
+handles activation. Failure shows static recovery copy; raw provider errors and
+private ticket/file URLs are never passed to the link handler. Source-link failure
+does not change any decision or start a download.
+
+New renders use `ui://rai/citation-review-v4.html`. Exact v3/v2/v1 resource aliases
+remain anonymously readable as static document-free UI. A host retaining an old
+strict client bundle may need a newly rendered/reopened card to understand the
+optional evidence field; resource alias availability alone cannot evict a host cache.
+
+## Accessibility and host fit
+
+Host light/dark tokens and live theme changes remain authoritative. Native labelled
+controls, visible focus, disclosures, keyboard navigation and reduced motion remain.
+Interactive controls have a 44px minimum target. Source text wraps without a nested
+scroll area. Expanded view leaves a 184px bottom reserve plus the current host safe
+area for the overlaid composer; actions are in document flow. This is a conservative
+layout allowance, not a measurement of every native composer's height.
+
+The design follows the native/neutral hierarchy in [OpenAI's UI guidance](https://developers.openai.com/plugins/concepts/ui-guidelines),
+live context handling in [OpenAI's official examples](https://github.com/openai/openai-apps-sdk-examples/blob/main/src/get-host-context/App.tsx),
+the deliberate reading hierarchy in [Anthropic's frontend-design skill](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md),
+and semantic controls, focus and overlay guidance in [Vercel's web guidelines](https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/references/command.md).
+These were read as design references; no external skill code was installed or run.
+The user's preference for a ChatGPT-like surface takes precedence over a separate
+visual identity. No dependency was added.
+
+## Controlled preview and checks
+
+After the normal pinned dependency install, run:
+
+```powershell
+node scripts/preview-chatgpt-review.mjs
+```
+
+Open `.tools/native-review-design-preview/index.html`, or serve that generated
+directory through a local static server if the browser requires HTTP. Four standalone
+light/dark, 390px/1120px previews run the actual component with explicit synthetic
+fixtures and local simulated decisions. The switch-theme and simulated-composer
+controls are preview scaffolding only. No account, OAuth token, backend, model,
+network retrieval or download is required. The fixed Guo et al. excerpt was checked
+against physical page 6 of the original PMLR PDF; its 64-zero checksum is explicitly
+synthetic preview data, not a provenance receipt.
+
+Focused tests cover issue labels; concise/full explanations; unchanged exact passages;
+separate model rationale; meaningful limits versus disclosed technical details; exact
+public navigation and private/active URL refusal; link-failure recovery; host theme and
+safe-area changes; unchanged persistence/stale controls; source-link reconstruction;
+and exact static-resource aliases over SDK/HTTP discovery. These are controlled
+engineering checks. Real native ChatGPT link activation, host-cache refresh, narrow
+layout, composer clearance and the ordinary-file decision/export journey still need
+root's independent native checks. No researcher/human acceptance is claimed.

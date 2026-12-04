@@ -966,6 +966,207 @@ it('does not promote a missing or ambiguous quote from source qualifications', (
   );
 });
 
+it('gives a finding a human title and separates its explanation, exact source quote, model assessment and technical details', () => {
+  const value = panel();
+  const finding = value.findings[0]!,
+    source = finding.evidence[0]!;
+  finding.kind = 'citation-support';
+  finding.reason =
+    'The cited experiment covers only one setting. ' +
+    'The recorded explanation retains its qualifying context. '.repeat(12);
+  source.limitations = [
+    'snapshot-replay-not-fresh-identity-validation',
+    'snapshot-cache-read-through-not-persistent',
+    'Metadata has not been independently verified.',
+    'ChatGPT proposed insufficient: The evidence does not establish every setting.',
+    'Exact selected evidence quote: a single setting',
+    'Uploaded file supporting-paper.pdf; uploaded 2026-12-04; SHA-256 ' +
+      'a'.repeat(64) +
+      '; arXiv version not supplied.',
+  ];
+  const original = structuredClone(value);
+  const h = harness();
+  h.emit(result(value));
+  expect(h.root.textContent).not.toContain('citation-support');
+  expect(
+    h.root
+      .descendants()
+      .some(
+        (item) =>
+          item.tag === 'h2' &&
+          item.textContent === 'Check whether the source supports this claim',
+      ),
+  ).toBe(true);
+  expect(h.root.textContent).toContain('Why this needs attention');
+  expect(h.root.textContent).toContain('Proposed edit');
+  const explanation = h.root
+    .descendants()
+    .find(
+      (item) =>
+        item.tag === 'details' &&
+        item.textContent.includes('Read the full explanation'),
+    )!;
+  expect(explanation.open).toBe(false);
+  expect(explanation.textContent).toContain(finding.reason);
+  const assessment = h.root
+    .descendants()
+    .find((item) => item.className === 'rai-model-assessment')!;
+  expect(assessment.textContent).toContain('ChatGPT’s assessment');
+  expect(assessment.textContent).toContain('Insufficient evidence');
+  expect(
+    assessment.descendants().some((item) => item.tag === 'blockquote'),
+  ).toBe(false);
+  const technical = h.root
+    .descendants()
+    .find(
+      (item) =>
+        item.tag === 'details' &&
+        item.textContent.includes('Source and extraction details'),
+    )!;
+  expect(technical.open).toBe(false);
+  expect(technical.textContent).toContain(
+    'snapshot-cache-read-through-not-persistent',
+  );
+  expect(technical.textContent).toContain('a'.repeat(64));
+  const limits = h.root
+    .descendants()
+    .find((item) => item.className === 'rai-source-qualifications')!;
+  expect(limits.textContent).toContain('not been checked again');
+  expect(limits.textContent).toContain(
+    'Metadata has not been independently verified.',
+  );
+  expect(limits.textContent).not.toContain('a'.repeat(64));
+  expect(h.button('Accept').disabled).toBe(false); // Presentation cannot change backend canAccept.
+  expect(value).toEqual(original);
+});
+
+it('opens only the recorded public source/page target through the host and retains decision authority on link failure', async () => {
+  const openSourceLink = vi
+    .fn<NonNullable<ReviewBridge['openSourceLink']>>()
+    .mockRejectedValueOnce(Error('private-provider-message-and-ticket'))
+    .mockResolvedValueOnce(undefined);
+  const h = harness({ openSourceLink });
+  const value = panel(),
+    source = value.findings[0]!.evidence[0]!;
+  const url = 'https://proceedings.mlr.press/v70/guo17a/guo17a.pdf#page=6';
+  source.sourceLink = { url, label: 'Open source PDF · page 6' };
+  h.emit(result(value));
+  const link = h.root.descendants().find((item) => item.tag === 'a')!;
+  expect(link.href).toBe(url);
+  expect(link.getAttribute('aria-label')).toContain('opens in a new tab');
+  const preventDefault = vi.fn();
+  link.focus();
+  link.dispatch('click', { preventDefault });
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('The source could not be opened.'),
+  );
+  expect(preventDefault).toHaveBeenCalledOnce();
+  expect(openSourceLink).toHaveBeenCalledExactlyOnceWith(url);
+  expect(h.bridge.callAction).not.toHaveBeenCalled();
+  expect(h.button('Accept').disabled).toBe(false);
+  expect(h.root.textContent).not.toContain(
+    'private-provider-message-and-ticket',
+  );
+  expect(h.doc.activeElement?.getAttribute('aria-label')).toContain(
+    'Open source PDF',
+  );
+  h.root
+    .descendants()
+    .find((item) => item.tag === 'a')!
+    .dispatch('click', { preventDefault });
+  await vi.waitFor(() =>
+    expect(h.root.textContent).not.toContain('The source could not be opened.'),
+  );
+  expect(openSourceLink).toHaveBeenCalledTimes(2);
+  expect(h.bridge.callAction).not.toHaveBeenCalled();
+});
+
+it('does not publish a late source-navigation error into another selected finding', async () => {
+  const pending = deferred<unknown>();
+  const h = harness({ openSourceLink: () => pending.promise });
+  const value = panel();
+  value.findings[0]!.evidence[0]!.sourceLink = {
+    url: 'https://proceedings.mlr.press/v70/guo17a/guo17a.pdf#page=6',
+    label: 'Open source PDF · page 6',
+  };
+  h.emit(result(value));
+  h.root
+    .descendants()
+    .find((item) => item.tag === 'a')!
+    .dispatch('click', { preventDefault: vi.fn() });
+  h.button('Next').click();
+  pending.reject(Error('private-provider-message'));
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(h.root.textContent).toContain('The method attribution is unclear.');
+  expect(h.root.textContent).not.toContain('The source could not be opened.');
+  expect(h.bridge.callAction).not.toHaveBeenCalled();
+});
+
+it('never guesses an uploaded PDF link from its title, identifiers or limitations, and rejects private navigation targets', () => {
+  const h = harness(),
+    value = panel();
+  const source = value.findings[0]!.evidence[0]!;
+  source.limitations.push(
+    'Publication https://doi.org/10.1234/example; arXiv 1706.04599.',
+  );
+  h.emit(result(value));
+  expect(h.root.descendants().filter((item) => item.tag === 'a')).toHaveLength(
+    0,
+  );
+  source.sourceLink = {
+    url: 'https://rai.example/chatgpt/download/private-ticket',
+    label: 'Open source',
+  };
+  source.passage!.locator = {
+    kind: 'web',
+    url: 'https://files.oaiusercontent.com/private?sig=secret',
+    label: 'Private source file',
+  };
+  h.emit(result(value));
+  expect(h.root.descendants().filter((item) => item.tag === 'a')).toHaveLength(
+    0,
+  );
+  expect(h.root.textContent).not.toContain('private-ticket');
+  expect(h.root.textContent).not.toContain('sig=secret');
+});
+
+it('uses live host safe areas and expanded mode without changing the selected finding', async () => {
+  let notify: ((environment: ReviewEnvironment) => void) | undefined;
+  const h = harness({
+    getEnvironment: () => ({
+      theme: 'light',
+      safeAreaInsets: { top: 0, right: 0, bottom: 34, left: 0 },
+    }),
+    subscribeEnvironment(listener) {
+      notify = listener;
+    },
+  });
+  await h.client.start();
+  h.emit(result(panel()));
+  h.button('Next').click();
+  notify?.({
+    theme: 'dark',
+    displayMode: 'fullscreen',
+    safeAreaInsets: { top: 0, right: 12, bottom: 52, left: 12 },
+  });
+  expect(h.root.getAttribute('data-theme')).toBe('dark');
+  expect(h.root.className).toContain('rai-is-expanded');
+  expect(h.root.style.values.get('--rai-safe-bottom')).toBe('52px');
+  expect(h.root.style.values.get('--rai-safe-left')).toBe('12px');
+  expect(h.root.textContent).toContain('The method attribution is unclear.');
+  notify?.({
+    safeAreaInsets: {
+      top: 0,
+      right: -10,
+      bottom: Number.POSITIVE_INFINITY,
+      left: 0,
+    },
+  });
+  expect(h.root.style.values.get('--rai-safe-bottom')).toBe('52px');
+  expect(h.root.style.values.get('--rai-safe-right')).toBe('12px');
+});
+
 it('shows the native delivery wait after preparation instead of leaving an ambiguous Preparing message', async () => {
   let notify: ((value: ReviewDiagnostic) => void) | undefined;
   const pending = deferred<ReviewToolResult>();

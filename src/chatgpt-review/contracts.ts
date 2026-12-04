@@ -43,6 +43,13 @@ export const reviewFindingSchema = z.strictObject({
       z.strictObject({
         id: z.string().min(1).max(256),
         title: z.string().max(2000),
+        /** Exact saved public-source target, never a model-suggested URL. */
+        sourceLink: z
+          .strictObject({
+            url: z.url().max(8192),
+            label: z.string().min(1).max(200),
+          })
+          .optional(),
         identityOrigin: z.enum(['supplied', 'retrieved', 'host-supplied']),
         access: z.enum([
           'fulltext-window',

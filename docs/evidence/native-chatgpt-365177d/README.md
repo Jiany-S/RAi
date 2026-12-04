@@ -11,7 +11,7 @@ for the public Guo et al. paper; the paper PDF is not included.
   SHA-256 `2ce5d67e697d54cb9f80e0d2354337a442311bcc944b7ace33b944970dbae61d`.
 
 Both contain `.gitignore`, `README.md`, `main.tex`, `references.bib` and `retained-asset.svg`.
-Only `main.tex` changes: one accepted ` \\cite{guo2017calibration}` addition. Every other byte,
+Only `main.tex` changes: one accepted ` \cite{guo2017calibration}` addition. Every other byte,
 the rejected/unsupported statements, the original eight-of-ten observation and the existing
 bibliography entry remain unchanged. These are development inputs, not a held-out accuracy test.
 

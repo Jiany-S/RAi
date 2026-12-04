@@ -1,5 +1,11 @@
 # Owned citation-project intake
 
+Native selected plain-source preparation can restore one provable literal dependency path when
+a host flattens a file or adds a numeric duplicate-name suffix. The tool receipt exposes original
+upload names, linked paths and unchanged raw hashes. Ambiguity remains an explicit request for the
+original project ZIP or missing files. Original PDF/ZIP and GitHub intake are unchanged. This is
+layout recovery, not content repair or source authentication; see [the exact rule](chatgpt-native-manuscript-files.md).
+
 Current extension: [hosted review v3](citation-review-hosted-journey.md) adds gap evidence, strict
 support proposals, previews, authenticated browser decisions and saved reports. Earlier paragraph-
 only v2 descriptions below are retained component history. Actual-account and native-file

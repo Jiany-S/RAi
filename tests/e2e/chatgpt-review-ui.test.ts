@@ -7,6 +7,7 @@ import {
   isPublicReviewResourceRequest,
   reviewUiMimeType,
   reviewUiResourceUri,
+  priorReviewUiResourceUri,
   legacyReviewUiResourceUri,
   previousReviewUiResourceUri,
 } from '../../src/chatgpt-review/ui-resource.js';
@@ -38,6 +39,10 @@ it('serves a document-free UI resource and a separately authenticated read-only 
         mimeType: reviewUiMimeType,
       }),
       expect.objectContaining({
+        uri: priorReviewUiResourceUri,
+        mimeType: reviewUiMimeType,
+      }),
+      expect.objectContaining({
         uri: previousReviewUiResourceUri,
         mimeType: reviewUiMimeType,
       }),
@@ -65,6 +70,13 @@ it('serves a document-free UI resource and a separately authenticated read-only 
       },
     });
     expect(scopes).toEqual([]);
+    expect(
+      (await client.readResource({ uri: priorReviewUiResourceUri }))
+        .contents[0],
+    ).toMatchObject({
+      uri: priorReviewUiResourceUri,
+      text: '<!doctype html><main id="root">RAi intake</main>',
+    });
     const tool = (await client.listTools()).tools.find(
       (t) => t.name === 'rai_review_panel',
     );
@@ -138,6 +150,11 @@ it('allows only the exact static UI resource into anonymous discovery', () => {
   expect(isPublicReviewResourceRequest(request('resources/list'))).toBe(true);
   expect(
     isPublicReviewResourceRequest(
+      request('resources/read', { uri: priorReviewUiResourceUri }),
+    ),
+  ).toBe(true);
+  expect(
+    isPublicReviewResourceRequest(
       request('resources/read', { uri: reviewUiResourceUri }),
     ),
   ).toBe(true);
@@ -154,6 +171,7 @@ it('allows only the exact static UI resource into anonymous discovery', () => {
   for (const uri of [
     'ui://rai/private-draft.html',
     reviewUiResourceUri + '?owner=other',
+    priorReviewUiResourceUri + '?owner=other',
     previousReviewUiResourceUri + '?owner=other',
     legacyReviewUiResourceUri + '?owner=other',
     'file:///draft.pdf',

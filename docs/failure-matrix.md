@@ -1,5 +1,13 @@
 # Application Failure Matrix
 
+| Native selected-source failure                                                                  | Required behavior                                                                                 | Check                                                      |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Library exposes `references(1).bib` for literal `references.bib`                                | Link only one matching upload/target; preserve all bytes and show original-name/path/hash receipt | `chatgpt-source-layout`, actual SDK `chatgpt-native-files` |
+| Flattened nested include/Bib path                                                               | Link only one safe literal path and matching basename; preserve source commands                   | `chatgpt-source-layout`                                    |
+| Duplicate candidates, competing targets, root/file ambiguity, case/Unicode/file-directory alias | Keep original paths and report ambiguity; never choose by traversal order                         | `chatgpt-source-layout`                                    |
+| Dynamic/traversing argument, malformed fragment, cycle, missing bibliography-list member        | No guessed path; retain explicit partial/needs-input and missing warnings                         | `chatgpt-source-layout`                                    |
+| Original ZIP/PDF or GitHub project                                                              | Bypass native layout recovery and retain original bytes/paths                                     | manuscript-files and GitHub/archive checks                 |
+
 ## ChatGPT-native review prototype
 
 | Failure                                                                                  | Required behavior                                                                                                                                       | Evidence                                                                                                    |
@@ -12,6 +20,11 @@
 | GitHub URL is ambiguous, private access is absent, DNS stalls or archive is unsafe       | Reject through bounded static errors; no ambient developer credentials, execution or arbitrary fetch                                                    | `chatgpt-github.test.ts`, `overleaf-zip.test.ts`                                                            |
 | App download is reused, expired, revoked or source/version changes after issuance        | Return no bytes; a valid single use rechecks authority                                                                                                  | `chatgpt-downloads.test.ts`                                                                                 |
 | ChatGPT adds a return query to a one-use artifact link despite supporting standard links | Prefer documented `openExternal` with `redirectUrl:false`; keep the server's exact-ticket/no-query fence; do not retry a refusal through another method | `chatgpt-artifact-links.test.ts`, `chatgpt-downloads.test.ts`; retained native ced1 direct-delivery failure |
+
+Native source-selector refusal retains the static `PMLR_URL_REFUSED` code and a fixed canonical
+publication-URL recovery hint. A subsequent exact original selection retrieves its bounded PDF
+pages without using an unrelated title-search hit. No input URL or provider exception is echoed;
+identity, access and source-generation fences remain unchanged. See `chatgpt-source-route.test.ts`.
 
 These are engineering checks. Actual ChatGPT rendering/file handoff and comparative scientific
 quality must be recorded separately; local component behavior does not establish either.
@@ -514,3 +527,9 @@ PDF-to-ZIP guidance and transfer/timeout/retry behavior; these do not simulate n
 | PDFs already consume owner storage before ZIP import             | Both intake directions count combined private retained bytes under owner lock                                | intake repository admission                        |
 
 The actual HTTP discovery regression also preserves the bounded octet-stream repair: SDK-valid discovery only, no private octet calls, malformed bodies or origin bypass. See `citation-discovery-compat.test.ts`.
+
+| Native finding presentation failure                                   | Required behavior                                                                                                                                                                  | Check                                                                                |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Protocol slugs, replay details or XML overwhelm a finding             | Human title, separate model explanation/assessment, exact source quote, accessible unchanged full passage and technical disclosure; keep meaningful identity/access limits visible | `chatgpt-review-client`, `chatgpt-review-presentation`                               |
+| Source link is private, active, invented or a different manifestation | Link only exact recognized public locator or receipt-bound PMLR PDF/page; never infer from prose or uploaded filename                                                              | client/presentation and PMLR bibliography tests                                      |
+| Source navigation fails or host theme/safe area changes               | Static recovery without changing decisions; live host theme/insets; 44px controls and expanded-view bottom reserve                                                                 | controlled component tests; native geometry and navigation remain independent checks |
