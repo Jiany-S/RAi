@@ -10,6 +10,7 @@ import { createCorpusEvidencePort } from '../review-ui/corpus-evidence.js';
 import { createSnapshotSourceAccess } from '../review-ui/source-snapshot.js';
 import { ReviewSourceSessions } from '../review-ui/source-review.js';
 import { ReviewTransportError } from '../review-ui/contracts.js';
+import { manuscriptCitationTemplate } from './citation-template.js';
 
 /** Trusted host composition; optional evidence is explicit and never invokes a model. */
 export function createOwnedReviewBridge(
@@ -21,7 +22,7 @@ export function createOwnedReviewBridge(
     suppliedSources?: boolean;
   } = {},
 ) {
-  const { journal, suppliedSources, ...engineOptions } = options;
+  const { journal, suppliedSources, template, ...engineOptions } = options;
   return new OwnedReviewSessions({
     suppliedSources: suppliedSources === true,
     ...(journal ? { journal } : {}),
@@ -83,9 +84,15 @@ export function createOwnedReviewBridge(
           };
         },
       };
+      const selectedTemplate = manuscriptCitationTemplate(
+        source.draft,
+        template,
+      );
       const engine = new ReviewSessions({
         maxParagraphs: MAX_PREPARED_REVIEW_PARAGRAPHS,
+        hostedSourceFiles: true,
         ...engineOptions,
+        ...(selectedTemplate ? { template: selectedTemplate } : {}),
         ...(source.sourceAccess
           ? {
               evidence,

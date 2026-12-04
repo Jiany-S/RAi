@@ -6,6 +6,7 @@ import { composeProposedSources } from '../review-ui/proposed-sources.js';
 import type { StoredReviewCheckpoint } from './review-journal.js';
 import { OwnedReviewError } from './review-contracts.js';
 import { sourceProposalZip } from './source-proposal-zip.js';
+import { savedCitationTemplateCompatible } from './citation-template.js';
 
 /** Verify and compose saved acceptances against the original draft without an engine. */
 export function savedSourceProposalZip(
@@ -25,6 +26,8 @@ export function savedSourceProposalZip(
     report.sessionId !== reviewId ||
     report.revision !== revision ||
     report.resolution.accepted !== accepted.length ||
+    (accepted.length > 0 &&
+      !savedCitationTemplateCompatible(draft, report.template)) ||
     (accepted.length > 0 &&
       report.capabilities.humanDecisions !== 'authenticated-operator-channel')
   )

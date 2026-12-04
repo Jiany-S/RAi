@@ -17,6 +17,7 @@ class Element {
   children: Element[] = [];
   listeners = new Map<string, Listener>();
   textContent = '';
+  href = '';
   hidden = false;
   private currentValue: string;
   constructor(
@@ -51,6 +52,8 @@ interface Outcome {
   status?: number;
   body?: unknown;
   networkError?: true;
+  timeout?: true;
+  delayMs?: number;
 }
 interface UploadRequest {
   input: Record<string, unknown>;
@@ -80,6 +83,7 @@ interface PendingSnapshot {
   filename: string;
   state: string;
   limitations: string[];
+  mediaType?: string;
 }
 const pendingSnapshots = (count: number): PendingSnapshot[] =>
   Array.from({ length: count }, (_, index) => ({
@@ -90,7 +94,10 @@ const pendingSnapshots = (count: number): PendingSnapshot[] =>
     state: 'received',
     limitations: [],
   }));
-async function harness(snapshots: PendingSnapshot[] = []) {
+async function harness(
+  snapshots: PendingSnapshot[] = [],
+  activeSnapshotId?: string,
+) {
   const elements = new Map<string, Element>();
   const el = (id: string) => {
     let value = elements.get(id);
@@ -103,30 +110,60 @@ async function harness(snapshots: PendingSnapshot[] = []) {
   const requests: UploadRequest[] = [],
     outcomes: Outcome[] = [],
     replaced: string[] = [];
+  const ownedProject = {
+    ...project,
+    ...(activeSnapshotId ? { activeSnapshotId } : {}),
+  };
+  const transports: Upload[] = [];
   let failRefresh: 'catalog' | 'detail' | undefined;
   let interval: (() => void) | undefined,
     intervalCleared = false;
   const receiptReads: string[] = [],
     receiptOutcomes = new Map<string, Outcome[]>();
   class Upload {
-    upload = {};
+    upload: {
+      onprogress?: (event: {
+        lengthComputable: boolean;
+        loaded: number;
+        total: number;
+      }) => void;
+      onload?: () => void;
+    } = {};
+    timeout = 0;
     status = 0;
     responseText = '';
     onerror?: () => void;
+    ontimeout?: () => void;
     onload?: () => void;
     open() {}
     setRequestHeader() {}
     send(text: string) {
       requests.push(JSON.parse(text) as UploadRequest);
+      transports.push(this);
       const outcome = outcomes.shift();
       if (!outcome) throw Error('MISSING_UPLOAD_OUTCOME');
-      if (outcome.networkError) {
-        this.onerror?.();
-        return;
-      }
-      this.status = outcome.status ?? 200;
-      this.responseText = JSON.stringify(outcome.body);
-      this.onload?.();
+      let finished = false;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timeout);
+        if (outcome.timeout) this.ontimeout?.();
+        else if (outcome.networkError) this.onerror?.();
+        else {
+          this.status = outcome.status ?? 200;
+          this.responseText = JSON.stringify(outcome.body);
+          this.onload?.();
+        }
+      };
+      if (outcome.delayMs) {
+        timeout = setTimeout(() => {
+          if (finished) return;
+          finished = true;
+          this.ontimeout?.();
+        }, this.timeout);
+        setTimeout(finish, outcome.delayMs);
+      } else finish();
     }
   }
   class Reader {
@@ -156,7 +193,9 @@ async function harness(snapshots: PendingSnapshot[] = []) {
     if (failRefresh === (catalog ? 'catalog' : 'detail'))
       return Response.json({ code: 'STORAGE_UNAVAILABLE' }, { status: 503 });
     return Response.json(
-      catalog ? { projects: [project] } : { project, snapshots },
+      catalog
+        ? { projects: [ownedProject] }
+        : { project: ownedProject, snapshots },
     );
   });
   new Script(projectPageScript).runInNewContext({
@@ -204,6 +243,7 @@ async function harness(snapshots: PendingSnapshot[] = []) {
     el,
     requests,
     outcomes,
+    transports,
     replaced,
     receiptReads,
     receiptOutcomes,
@@ -221,6 +261,36 @@ async function harness(snapshots: PendingSnapshot[] = []) {
     submit: () => el('upload').dispatch('submit'),
   };
 }
+
+it('explains preserved unlinked files and normal recovery from an older blocked ZIP receipt', async () => {
+  const snapshots = [
+    {
+      id: randomUUID(),
+      importId: randomUUID(),
+      projectId: project.id,
+      filename: 'source.zip',
+      mediaType: 'application/zip',
+      state: 'blocked',
+      limitations: [
+        'SOURCE_SELECTION_LIMIT:choose at most 40 files',
+        'SOURCE_UNLINKED_FILES:168',
+      ],
+    },
+  ];
+  const h = await harness(snapshots, snapshots[0]!.id);
+  const texts = h
+    .el('snapshots')
+    .children.flatMap((item) => [
+      item.textContent,
+      ...item.children.map((child) => child.textContent),
+    ])
+    .join(' ');
+  expect(texts).toContain('168 unlinked TeX/BibTeX files are preserved');
+  expect(texts).toContain(
+    'select the original ZIP again, choose Create a new project',
+  );
+  expect(texts).toContain('original versions are kept');
+});
 
 it('keeps automatic target resolution, a lost-response retry key and the selected file through a target question', async () => {
   const h = await harness();
@@ -258,6 +328,90 @@ it('keeps automatic target resolution, a lost-response retry key and the selecte
   );
   expect(h.el('file').files).toEqual([]);
   expect(h.el('upload-status').textContent).toContain('Draft stored');
+});
+
+it('keeps an upload active past one minute and separates transfer progress from a delayed intake confirmation', async () => {
+  vi.useFakeTimers();
+  try {
+    const h = await harness();
+    h.select();
+    h.outcomes.push({ ...created, delayMs: 75000 });
+    const completed = h.submit();
+    await vi.advanceTimersByTimeAsync(0);
+    const transfer = h.transports[0]!;
+    transfer.upload.onprogress?.({
+      lengthComputable: true,
+      loaded: 25,
+      total: 100,
+    });
+    expect(h.el('upload-status').textContent).toContain('25% sent');
+    await vi.advanceTimersByTimeAsync(61000);
+    expect(h.el('submit')).toMatchObject({ disabled: true });
+    expect(h.el('file').files).toEqual([selectedFile]);
+    expect(h.replaced).toEqual([]);
+    transfer.upload.onload?.();
+    expect(h.el('upload-status').textContent).toBe(
+      'Upload sent. Waiting for RAi to confirm it…',
+    );
+    expect(h.el('upload-status').textContent).not.toContain('Draft stored');
+    await vi.advanceTimersByTimeAsync(14000);
+    await completed;
+    expect(h.el('upload-status').textContent).toContain('Draft stored');
+    expect(h.replaced).toEqual(['/projects/' + project.id]);
+    expect(h.el('submit')).toMatchObject({ disabled: false });
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});
+
+it('retains the file and exact upload identity after an uncertain timeout and reuses it on retry', async () => {
+  const h = await harness();
+  h.select();
+  h.el('target').value = 'new';
+  h.outcomes.push({ timeout: true }, created);
+  await h.submit();
+  expect(h.el('file').files).toEqual([selectedFile]);
+  expect(h.el('upload-status').textContent).toContain('before RAi confirmed');
+  expect(h.el('upload-status').textContent).not.toContain('Draft stored');
+  expect(h.el('submit')).toMatchObject({ disabled: false });
+  await h.submit();
+  expect(h.requests).toHaveLength(2);
+  expect(h.requests[1]!.input).toEqual(h.requests[0]!.input);
+  expect(h.el('upload-status').textContent).toContain('Draft stored');
+});
+
+it('labels manuscript PDF reading before upload and links its existing project to the source ZIP recovery path', async () => {
+  const snapshot = {
+    ...pendingSnapshots(1)[0]!,
+    state: 'partial',
+    mediaType: 'application/pdf',
+  };
+  const h = await harness([snapshot], snapshot.id);
+  const entry = h.el('snapshots').children[0]!;
+  expect(entry.children[0]).toMatchObject({
+    textContent: 'Read PDF in ChatGPT',
+    href: '/projects/' + project.id + '/review',
+  });
+  expect(entry.children[1]!.textContent).toContain(
+    'PDF reading stays in ChatGPT',
+  );
+  h.select();
+  await h.el('file').dispatch('change');
+  expect(h.el('file-guidance').textContent).toContain(
+    'Its chat findings will not appear here',
+  );
+  h.el('file').files = [
+    { ...selectedFile, name: 'source.zip', type: 'application/zip' },
+  ];
+  await h.el('file').dispatch('change');
+  expect(h.el('file-guidance').textContent).toContain(
+    'source ZIP for the tracked review workflow',
+  );
+  expect(h.el('file-guidance').textContent).not.toContain(
+    'reading in ChatGPT only',
+  );
+  expect(h.requests).toEqual([]);
 });
 
 it.each(['catalog', 'detail'] as const)(

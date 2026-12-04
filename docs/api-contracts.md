@@ -324,6 +324,26 @@ schema failures remain SDK rejections. Errors contain no raw source or upstream 
 `source.rawHash` binds the private archive; `source.extractionDerivedHash` binds stored intake text.
 `reviewRepresentation.id = "original-source-zip@1"` separately names the exact UTF-8 file/root source
 hash, parser limits and warnings. Intake's excerpt may be truncated while original source is retained.
+
+New source-ZIP extraction receipts use `citation-source-zip@2/yauzl3.4.0` and
+`reviewRepresentation.id = "reachable-source-zip@2"`. Root resolution examines the bounded archive
+before projecting the exact, literal reachable TeX/BibTeX files. The hosted projection allows 64
+files and 1,000,000 UTF-8 bytes including their paths; the standalone/local input remains 40 files.
+The archive reader's 500-entry, 10 MiB compressed, 16 MiB expanded and selected-text limits remain
+unchanged. Unlinked source files remain in the owned original ZIP, with excluded counts visible in
+intake and review limitations. Projection must preserve the original include/citation/warning
+interpretation; ambiguous roots or a projection that changes it are refused. Root-relative source
+paths, UTF-8 BOM and CRLF are preserved exactly. Accepted-only ZIPs allow at most 64 changed files.
+Existing `citation-source-zip@1` snapshots retain their original all-file draft, revision and source
+hash for saved decisions. Immutable blocked receipts are not reprocessed or overwritten: the normal
+portal explains selecting the same ZIP with **Create a new project** to use current preparation.
+
+Hosted `operator-generic-*` templates are resolved against the literal reachable manuscript before
+opening a run. An unavailable configured citation command falls back to standard `cite`, identified
+as `manuscript-generic-cite@1` in the report. Model callers cannot choose the command. Explicit venue
+templates remain unchanged. Saved generic previews are revalidated for command compatibility and
+retained exactly; incompatible old acceptances return `REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE` and
+require a new review. Neither old decisions nor downloaded source copies are silently repaired.
 Every summary has `surfaceVersion:"owned-source-review@2"`. Repeated source `parserLimitations` and
 `intakeLimitations`, and representation `limitations`, are `{count,sha256}` descriptors instead of
 full arrays. Fixed product limitations remain visible in the top-level `limitations` array. The

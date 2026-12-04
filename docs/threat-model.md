@@ -123,6 +123,12 @@ tool inputs, provider exceptions, temporary download links, or CSRF capabilities
 
 ## Owned source-review bridge (#150)
 
+Source-ZIP v2 resolves the literal root within the already bounded archive, then admits only the
+complete reachable TeX/BibTeX projection (64 files / 1 MB including paths). Projection cannot change
+include resolution, citations or warnings, so excluded archived files cannot silently remove an
+ambiguity. Original archive bytes and excluded counts are retained; source content never executes.
+Legacy snapshots retain their versioned all-file projection to avoid rebinding saved approvals.
+
 Private source ZIP reads require owner/live/current-head SQL admission, not caller-supplied draft,
 filesystem or URL access. Raw/extraction hashes and document/project/snapshot IDs bind each run.
 Full source has its own representation hash/root/parser limits: a truncated intake extraction does

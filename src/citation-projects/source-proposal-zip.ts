@@ -1,12 +1,13 @@
 import { crc32 } from 'node:zlib';
 import { safePath } from '../connectors/overleaf-git/policy.js';
 import { OwnedReviewError } from './review-contracts.js';
+import { HOSTED_MAX_SOURCE_FILES } from '../review-ui/contracts.js';
 
 /** Bounded UTF-8 source copies in ordinary ZIP32 stored entries. */
 export function sourceProposalZip(files: Record<string, string>): Buffer {
   const entries = Object.entries(files);
   if (!entries.length) throw new OwnedReviewError('REVIEW_NO_ACCEPTED_EDITS');
-  if (entries.length > 40)
+  if (entries.length > HOSTED_MAX_SOURCE_FILES)
     throw new OwnedReviewError('REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE');
   const seen = new Set<string>();
   const directories = new Set<string>();

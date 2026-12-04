@@ -457,6 +457,32 @@ tests in the append/arXiv suites prevent false conflicts between equivalent iden
 
 ## Ordinary supporting PDFs
 
+A generic host citation command that requires an absent package must fall back to standard `cite`
+before preview and acceptance. Older saved incompatible generic proposals must refuse download
+instead of rewriting accepted edits. `owned-citation-template.test.ts` covers manuscript selection,
+literal-package/command boundaries and compatible legacy export bytes; actual fixture overlay
+compilation is recorded separately.
+
+Packages loaded through literal preamble inputs remain available to first-citation proposals and
+saved exports. Follow nested inputs in document order, stop at the first document start, and reuse
+the parser's refusal of ambiguous or escaping paths. Inactive and body-only inputs do not establish
+availability. The same template suite covers first accepted natbib/biblatex ZIPs without rewriting
+their bytes, nested paths, inactive includes, cycles and an included document start.
+
+| Ordinary source preparation failure                                              | Required behavior                                                                                                        | Check                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Archive contains many unlinked historic TeX fragments                            | Resolve the literal root first, prepare the complete bounded reachable map, preserve original ZIP, expose excluded count | `owned-source-preparation.test.ts`                             |
+| Reachable map exceeds 64 files / 1 MB or projection changes an ambiguous include | Refuse with an actionable bounded-source message; never truncate the review's file map                                   | `owned-source-preparation.test.ts`                             |
+| Saved approval predates reachable-only preparation                               | Reconstruct its original all-file representation and exact revision                                                      | `owned-source-preparation.test.ts`, owned saved-export journey |
+| Previously blocked immutable ZIP import is retried after a parser change         | Keep old receipt and explain normal new-project import with the same original ZIP                                        | `citation-project-view.test.ts`                                |
+
+The #146 manuscript-PDF entry path explicitly labels chat-only reading before import and at
+review entry, and links to the same project's source-ZIP upload. A prose chat report must not be
+shown as tracked RAi coverage. The draft upload window permits five minutes, reports transfer
+progress separately from confirmation, and retains file/request identity through an uncertain
+timeout so retrying the same intent does not create a duplicate. Client-script regressions cover
+PDF-to-ZIP guidance and transfer/timeout/retry behavior; these do not simulate network throughput.
+
 | Failure                                                          | Required behavior                                                                                            | Check                                              |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | Scanned, locked, empty or partly extracted PDF                   | Show unavailable or partial state, exact available physical pages and searchable/unlocked replacement action | `supporting-papers.test.ts` unit                   |

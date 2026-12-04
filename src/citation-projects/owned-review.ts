@@ -74,6 +74,7 @@ export interface OwnedReviewSnapshotPort {
   ): Promise<CurrentReviewSnapshot | undefined>;
 }
 interface Binding {
+  representation?: 'original-source-zip@1' | 'reachable-source-zip@2';
   sourceGeneration?: number;
   projectId: string;
   documentId: string;
@@ -311,11 +312,12 @@ export class OwnedReviewSessions {
         resume: 'fresh-run-required-after-restart' as const,
       },
       reviewRepresentation: {
-        id: 'original-source-zip@1',
+        id: entry.binding.representation ?? 'original-source-zip@1',
         root: entry.binding.root,
         sourceHash: entry.binding.sourceHash,
         parserLimits: {
-          maxSourceFiles: 40,
+          maxSourceFiles:
+            entry.binding.representation === 'reachable-source-zip@2' ? 64 : 40,
           maxSourceBytes: 1000000,
           maxPathChars: 240,
           maxParagraphs: maxPreparedParagraphs,
@@ -477,6 +479,9 @@ export class OwnedReviewSessions {
         savedAt: null,
         checkpointSequence: 0,
         binding: {
+          ...(source.scope.representation
+            ? { representation: source.scope.representation }
+            : {}),
           sourceGeneration: access.sourceGeneration ?? 0,
           ...ref,
           documentId: access.snapshot.documentId,

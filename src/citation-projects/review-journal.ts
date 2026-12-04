@@ -21,6 +21,7 @@ interface ReviewCheckpointContents {
   savedAt: string;
 }
 export interface ReviewSourceScope {
+  representation?: 'original-source-zip@1' | 'reachable-source-zip@2';
   sourceGeneration?: number;
   projectId: string;
   documentId: string;
