@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:rai:review-list@1",
+  "title": "RAi bounded owned saved-review summaries",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "project", "reviews", "nextCursor"],
+  "properties": {
+    "schemaVersion": {
+      "const": "rai-review-list@1"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "activeSnapshotId", "sourceGeneration"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "activeSnapshotId": {
+          "type": ["string", "null"],
+          "format": "uuid"
+        },
+        "sourceGeneration": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "reviews": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handle",
+          "version",
+          "savedAt",
+          "manuscript",
+          "sourceStatus"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{48}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "manuscript": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "format"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "format": {
+                "enum": ["pdf", "latex"]
+              }
+            }
+          },
+          "sourceStatus": {
+            "enum": ["current", "stale"]
+          }
+        }
+      }
+    },
+    "nextCursor": {
+      "type": ["string", "null"],
+      "maxLength": 1024
+    }
+  }
+}

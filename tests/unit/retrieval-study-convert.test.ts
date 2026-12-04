@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rename, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import { test, type TestContext } from 'vitest';
 import { createRelay } from '../../scripts/citation-review-relay.js';
+import { writeArmAAttachments } from '../../evals/retrieval-study/arm-a-attachments.js';
+import { score } from '../../evals/retrieval-study/score.js';
 import { prepareCitationParagraphs } from '../../src/references/audit/scan.js';
-import { receipt, writeJson } from '../../evals/retrieval-study/capture.js';
+import {
+  prepareCapture,
+  receipt,
+  writeJson,
+} from '../../evals/retrieval-study/capture.js';
+import {
+  captureDualCopy,
+  DUAL_COPY_ROUTE,
+  stageDualCopyCapture,
+} from '../../evals/retrieval-study/dual-copy-capture.js';
 import { convertDiagnostic as convert } from '../../evals/retrieval-study/convert.js';
 
 import { results } from '../../evals/retrieval-study/workspace.js';
@@ -323,6 +341,7 @@ test('the same BOM/CRLF multi-file review has identical proposed observations in
   assert.deepEqual(grounded.evidence[0], {
     sourceId: 'fixture-unit',
     grounded: true,
+    locatorGrounding: 'section-confirmed',
     locatorParts: [
       { kind: 'section', reported: 'Synthetic abstract', status: 'match' },
     ],
@@ -813,5 +832,390 @@ test('plan bytes and revision are verified before conversion', async () => {
       outputId('bad-revision'),
     ),
     /PLAN_DRAFT_REVISION_MISMATCH/,
+  );
+});
+
+test('Arm A keeps on-time timing evidence and never scores a capture at cutoff', async (t) => {
+  const { folder, pins, plan, outputId } = await setup();
+  const approvalPath = join(folder, 'synthetic-arm-a-approval.json');
+  await writeJson(approvalPath, {
+    route: DUAL_COPY_ROUTE,
+    approved: true,
+    record: 'synthetic-arm-a',
+  });
+  t.onTestFinished(() => unlink(approvalPath));
+  const codePath = join(folder, 'code.reply');
+  const wholePath = join(folder, 'whole.reply');
+  const code = JSON.stringify(review);
+  await writeFile(codePath, code);
+  await writeFile(wholePath, '\x60\x60\x60json\n' + code + '\n\x60\x60\x60');
+  const startedAt = '2026-12-03T08:00:00.000Z';
+  const deadlineAt = '2026-12-03T09:00:00.000Z';
+  const attempts = [];
+  for (const [id, capturedAt] of [
+    ['on-time', '2026-12-03T08:59:59.999Z'],
+    ['late', deadlineAt],
+  ] as const) {
+    const outDir = join(folder, id);
+    await captureDualCopy({ approvalPath, codePath, wholePath, outDir });
+    await writeJson(join(outDir, 'arm-a-timing.json'), {
+      kind: 'citation-review-arm-a-timing@1',
+      startedAt,
+      deadlineAt,
+      capturedAt,
+      captureRecord: receipt(await readFile(join(outDir, 'capture.json'))),
+    });
+    attempts.push({
+      id,
+      arm: 'A',
+      draftId: 'sample',
+      captureDirectory: outDir,
+    });
+  }
+  const planPath = await plan(attempts);
+  const converted = await convert(planPath, outputId('arm-a-timing'));
+  const [onTime, late] = converted.report.attempts;
+  assert.equal(onTime!.firstFinal?.observations.status, 'valid');
+  assert.equal(onTime!.armATiming?.startedAt, startedAt);
+  assert.equal(late!.status, 'missing');
+  assert.equal(late!.firstFinal, null);
+  assert.equal(late!.lateCapture?.timing.capturedAt, deadlineAt);
+  assert.equal(
+    await readFile(
+      join(converted.directory, 'late', 'late-response.reply'),
+      'utf8',
+    ),
+    code,
+  );
+  const scored = score(converted.report, {
+    kind: 'citation-review-proposed-target-plan@1',
+    labelBasis: 'citation-review-cases@1',
+    families: [
+      {
+        id: 'sample',
+        draftId: 'sample',
+        revision: pins.revision,
+        draftSha256: pins.draft.sha256,
+        sourceSnapshotSha256: pins.snapshot.sha256,
+        split: 'development',
+        slots: [
+          { id: 'not-applicable', status: 'inapplicable', reason: 'synthetic' },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(
+    scored.families[0]?.attempts.map(({ selectedView }) => selectedView),
+    ['first-final', null],
+  );
+  assert.equal(
+    scored.families[0]?.attempts[1]?.lateCapture?.timing.capturedAt,
+    deadlineAt,
+  );
+  const timingPath = join(folder, 'on-time', 'arm-a-timing.json');
+  const timing = JSON.parse(await readFile(timingPath, 'utf8'));
+  timing.captureRecord.sha256 = '0'.repeat(64);
+  await writeFile(timingPath, JSON.stringify(timing));
+  await assert.rejects(
+    convert(planPath, outputId('arm-a-timing-tampered')),
+    /ARM_A_TIMING_INVALID/,
+  );
+});
+
+test('conversion enforces route dispositions in all three arms', async (t) => {
+  const { folder, plan, open, outputId } = await setup();
+  const approvalPath = join(folder, 'synthetic-capture-approval.json');
+  const approval = 'synthetic-conversion';
+  await writeJson(approvalPath, {
+    route: DUAL_COPY_ROUTE,
+    approved: true,
+    record: approval,
+  });
+  t.onTestFinished(() => unlink(approvalPath));
+  const bytes = JSON.stringify(review);
+  const frame = (text: string) =>
+    '\x60\x60\x60json\n' + text + '\n\x60\x60\x60';
+
+  async function save(id: string, whole: string, code?: string) {
+    const wholePath = join(folder, id + '-whole.reply');
+    const codePath =
+      code === undefined ? undefined : join(folder, id + '-code.reply');
+    await writeFile(wholePath, whole);
+    if (codePath && code !== undefined) await writeFile(codePath, code);
+    const outDir = join(folder, id);
+    await captureDualCopy({ approvalPath, wholePath, codePath, outDir });
+    return outDir;
+  }
+  const invalid = await save('A-invalid', bytes);
+  const failed = await save('A-failed', frame(bytes), '{}');
+  const accepted = await save('A-accepted', frame(bytes), bytes);
+  const b = await open(t, 'B1', 'B');
+  const c = await open(t, 'C1', 'C');
+  for (const item of [b, c]) {
+    await writeJson(join(item.operatorSession, 'capture-route.json'), {
+      route: DUAL_COPY_ROUTE,
+      approval,
+    });
+    for (const turn of [1, 2]) {
+      const directory = await save(
+        item.slot.id + '-' + turn,
+        turn === 1 ? bytes : frame(bytes),
+        turn === 1 ? undefined : bytes,
+      );
+      const checked = await stageDualCopyCapture(
+        directory,
+        join(item.operatorSession, 'capture-0' + turn + '-dual'),
+        { record: approval },
+      );
+      assert.ok(checked.selected);
+      const prepared = await prepareCapture(
+        checked.selected.path,
+        item.operatorSession,
+        turn,
+        turn,
+        checked,
+      );
+      assert.ok(prepared.ok);
+      const reply = await item.relay.submitLine(prepared.line.toString('utf8'));
+      assert.equal(reply.kind, turn === 1 ? 'relay-error' : 'final-retained');
+    }
+  }
+  const planPath = await plan([
+    { id: 'A1', arm: 'A', draftId: 'sample', captureDirectory: invalid },
+    b.slot,
+    c.slot,
+    { id: 'A2', arm: 'A', draftId: 'sample', captureDirectory: failed },
+    { id: 'A3', arm: 'A', draftId: 'sample', captureDirectory: accepted },
+  ]);
+  const { directory, report } = await convert(planPath, outputId('dual-copy'));
+  assert.deepEqual(
+    report.attempts.map((row) => row.status),
+    [
+      'invalid',
+      'final-disagreement',
+      'final-disagreement',
+      'locked',
+      'completed',
+    ],
+  );
+  for (const attempt of report.attempts.slice(0, 3)) {
+    assert.equal(attempt.firstFinal?.observations.status, 'invalid');
+    assert.deepEqual(
+      await readFile(join(directory, attempt.firstFinal!.capture.path)),
+      Buffer.from(bytes),
+    );
+  }
+  const wrongA = join(invalid, 'capture.json');
+  const originalA = await readFile(wrongA);
+  await writeFile(
+    wrongA,
+    JSON.stringify({ ...JSON.parse(originalA.toString()), status: 'accepted' }),
+  );
+  await assert.rejects(
+    convert(planPath, outputId('bad-a')),
+    /DUAL_COPY_RECORD_INVALID/,
+  );
+  await writeFile(wrongA, originalA);
+  for (const item of [b, c]) {
+    const wrongTurn = join(item.operatorSession, 'capture-01.json');
+    const original = await readFile(wrongTurn);
+    const changed = JSON.parse(original.toString());
+    delete changed.invalidOuterBlock;
+    await writeFile(wrongTurn, JSON.stringify(changed));
+    await assert.rejects(
+      convert(planPath, outputId('bad-' + item.slot.id)),
+      /DUAL_COPY_DISPOSITION_MISMATCH/,
+    );
+    await writeFile(wrongTurn, original);
+  }
+});
+
+test('conversion verifies a recorded B/C copy failure against the feeder lock without a relay turn', async (t) => {
+  const { folder, plan, open, outputId } = await setup();
+  const approvalPath = join(folder, 'synthetic-copy-failure-approval.json');
+  const approval = 'synthetic-copy-failure';
+  await writeJson(approvalPath, {
+    route: DUAL_COPY_ROUTE,
+    approved: true,
+    record: approval,
+  });
+  t.onTestFinished(() => unlink(approvalPath));
+  const wholePath = join(folder, 'whole.reply');
+  await writeFile(
+    wholePath,
+    '\x60\x60\x60json\n{"kind":"final-review"}\n\x60\x60\x60',
+  );
+  const item = await open(t, 'B1', 'B');
+  const directory = join(folder, 'failure');
+  await captureDualCopy({ approvalPath, wholePath, outDir: directory });
+  await writeJson(join(item.operatorSession, 'capture-route.json'), {
+    route: DUAL_COPY_ROUTE,
+    approval,
+  });
+  const checked = await stageDualCopyCapture(
+    directory,
+    join(item.operatorSession, 'capture-01-dual'),
+    { record: approval },
+  );
+  assert.ok(checked.selected);
+  assert.deepEqual(
+    await prepareCapture(
+      checked.selected.path,
+      item.operatorSession,
+      1,
+      1,
+      checked,
+    ),
+    { ok: false, captureNumber: 1, code: 'DUAL_COPY_FAILURE' },
+  );
+  const lock = join(item.operatorSession, 'attempt-lock.json');
+  const record = {
+    reason: 'capture-failure',
+    capture: 1,
+    turn: 1,
+    code: 'DUAL_COPY_FAILURE',
+    nothingSent: true,
+  };
+  await writeJson(lock, record);
+  await item.relay.close('operator-stop');
+  const planPath = await plan([
+    { ...item.slot, observedLockedCaptureFinal: true },
+  ]);
+  const { report } = await convert(planPath, outputId('dual-copy-failure'));
+  assert.equal(report.attempts[0]!.status, 'locked');
+  assert.equal(report.attempts[0]!.raw[0]!.turn, null);
+  assert.equal(report.attempts[0]!.firstFinal?.observations.status, 'invalid');
+  await writeFile(lock, JSON.stringify({ ...record, nothingSent: false }));
+  await assert.rejects(
+    convert(planPath, outputId('dual-copy-failure-tampered')),
+    /DUAL_COPY_DISPOSITION_MISMATCH/,
+  );
+});
+
+test('Arm A uses the bundled virtual path and UTF-16 file offsets for conversion and target matching', async () => {
+  const { folder, pins, plan, outputId } = await setup();
+  const expected =
+    "Report the path from the FILE header as file, never combined-draft.txt, and count offsets from the start of that file's content in UTF-16 code units.";
+  const bundle = join(folder, 'bundle');
+  await writeJson(join(folder, 'paragraph-inventory.json'), prepared);
+  await writeFile(
+    join(folder, 'source-snapshot.json'),
+    await readFile(join(folder, 'snapshot.json')),
+  );
+  await writeArmAAttachments(folder, bundle);
+
+  const combined = await readFile(join(bundle, 'combined-draft.txt'));
+  let next = 0;
+  function line() {
+    const end = combined.indexOf(10, next);
+    assert.ok(end >= next);
+    const value = combined.subarray(next, end).toString('utf8');
+    next = end + 1;
+    return value;
+  }
+  assert.equal(line(), expected);
+  assert.equal(line(), '');
+  assert.equal(line(), 'CITATION-REVIEW-DRAFT 2');
+  assert.equal(line(), 'ROOT "main.tex"');
+  const prompt = await readFile(
+    new URL(
+      '../../evals/prompts/citation-review-retrieval-v1/raw-generic.md',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.ok(prompt.replace(/\s+/gu, ' ').includes(expected));
+
+  const files = new Map<string, string>();
+  while (next < combined.length) {
+    const header = line();
+    assert.match(header, /^FILE /u);
+    const { path, bytes } = JSON.parse(header.slice(5)) as {
+      path: string;
+      bytes: number;
+    };
+    files.set(path, combined.subarray(next, next + bytes).toString('utf8'));
+    next += bytes;
+    assert.equal(combined[next++], 10);
+  }
+  const content = files.get(otherFile)!;
+  const text = 'The synthetic run ends here.';
+  const start = content.indexOf(text);
+  assert.ok(start > 0 && Buffer.byteLength(content.slice(0, start)) > start);
+  const end = start + text.length;
+  const checks = [otherFile, 'combined-draft.txt'].map((file) => ({
+    ...check,
+    file,
+    claim: { text, start, end },
+    issueType: 'uncited-claim',
+    disposition: 'problem',
+    support: 'not-assessed',
+  }));
+
+  for (const [index, item] of checks.entries()) {
+    await writeFile(
+      join(folder, 'response-' + index + '.reply'),
+      fenced({ ...review, checks: [item] }),
+    );
+  }
+  const { report } = await convert(
+    await plan(
+      checks.map((_, index) => ({
+        id: 'arm-a-' + index,
+        draftId: 'sample',
+        arm: 'A',
+        reply: 'response-' + index + '.reply',
+      })),
+    ),
+    outputId('bundle-offsets'),
+  );
+  const row = report.attempts[0]!.firstFinal!.observations.checks[0];
+  assert.ok(row?.status === 'located');
+  assert.deepEqual(row.suppliedOffsets, { start, end, status: 'agreed' });
+  assert.deepEqual(
+    [row.location.file, row.location.start, row.location.end],
+    [otherFile, start, end],
+  );
+  const invalid = report.attempts[1]!.firstFinal!.observations.checks[0];
+  assert.ok(invalid?.status === 'unlocated');
+  assert.equal(invalid.reason, 'UNKNOWN_FILE');
+  const scores = score(report, {
+    kind: 'citation-review-proposed-target-plan@1',
+    labelBasis: 'citation-review-cases@1',
+    families: [
+      {
+        id: 'sample',
+        draftId: 'sample',
+        revision: pins.revision,
+        draftSha256: pins.draft.sha256,
+        sourceSnapshotSha256: pins.snapshot.sha256,
+        split: 'development',
+        slots: [
+          {
+            id: 'synthetic-gap',
+            status: 'applicable',
+            label: {
+              kind: 'unmarked-removal',
+              file: otherFile,
+              start,
+              end,
+              claimText: text,
+              expectedSource: { kind: 'doi', doi: '10.1234/synthetic' },
+              removedCitation: { key: 'one', text: '\\cite{one}' },
+              acceptableAlternatives: [],
+              annotator: 'synthetic',
+              adjudication: 'single',
+              disagreementNotes: [],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(
+    scores.families[0]!.attempts.map(
+      (attempt) => attempt.views[0]!.metrics.gapDetections,
+    ),
+    [1, 0],
   );
 });

@@ -1,0 +1,275 @@
+{
+  "title": "RAi user experience review",
+  "date": "2026-12-04",
+  "method": "Single AI evaluator: researched heuristic review, live portal walkthrough, authenticated connector check, pinned actual-component synthetic interaction trials, and review of retained native engineering artifacts.",
+  "scope": {
+    "livePin": "4e22c2f9b823b1fda9b379d2e1740846bde0fe80",
+    "candidatePin": "555a5694ee83eb023632f89f515eb1c823f9d8fc",
+    "artifactPin": "365177d50e10bb932cd4005b68fc80ee68661f1b",
+    "liveStaticHash": "3633e02620837eff7ff8c98991e22670c3fb13a7b3725a9763aaaa50afaa756b",
+    "staticVerifiedAt": "2026-12-04T13:29:49+02:00",
+    "portal": "https://web-production-95553.up.railway.app/projects"
+  },
+  "scores": {
+    "liveExact": 61.2,
+    "liveRounded": 61,
+    "candidateExact": 68.65,
+    "candidateRounded": 69,
+    "maximum": 100,
+    "formula": "sum(weight * dimension score / 10)",
+    "scale": "0-2 unusable for the target task; 3-4 substantial assistance; 5-6 functional with material friction; 7-8 mostly independent with limited friction; 9-10 clear, efficient and consistently demonstrated. Intermediate scores are evaluator judgments."
+  },
+  "rubric": [
+    {
+      "dimension": "Usefulness and value",
+      "weight": 15,
+      "live": 7,
+      "candidate": 7,
+      "reason": "RAi addresses a real citation-revision task: connect a claim, inspected evidence, a proposed edit, a researcher decision and an export. A net benefit over competent ordinary ChatGPT remains unmeasured."
+    },
+    {
+      "dimension": "Task completion and output",
+      "weight": 15,
+      "live": 6.5,
+      "candidate": 6.5,
+      "reason": "Retained native engineering receipts demonstrate accepted-only ZIPs that compiled and a PDF-mode recommendations report. This session could not repeat the native journey because the connected apps required reauthentication."
+    },
+    {
+      "dimension": "Ease of use and learning",
+      "weight": 12,
+      "live": 4.5,
+      "candidate": 6,
+      "reason": "The portal requires users to manage projects, source details, section selection and a separate ChatGPT handoff. The native intake is simpler, but output expectations and fresh-account onboarding remain incomplete."
+    },
+    {
+      "dimension": "Efficiency and effort",
+      "weight": 10,
+      "live": 4.5,
+      "candidate": 5.5,
+      "reason": "Preparation, switching surfaces, repeated evidence reading and long vertical cards impose work. There is no fresh human measurement of total task time, including assistance and manual correction."
+    },
+    {
+      "dimension": "UI and reading hierarchy",
+      "weight": 10,
+      "live": 6,
+      "candidate": 8,
+      "reason": "The deployed interface is visually orderly, but raw finding slugs and a narrow-card column defect hurt reading. The candidate adds plain-language headings, a clearer explanation/evidence hierarchy and responsive stacking."
+    },
+    {
+      "dimension": "Navigation and findability",
+      "weight": 8,
+      "live": 5.5,
+      "candidate": 7,
+      "reason": "Next/Previous, finding selection and decision filters work. The project list emphasizes revision numbers and appends project detail below the list, with little help identifying the next useful action."
+    },
+    {
+      "dimension": "Status and feedback",
+      "weight": 7,
+      "live": 7,
+      "candidate": 7.5,
+      "reason": "Reviewed-text progress, pending decisions and saved state are distinct. Stale and failed-save states are explicit. A full progress bar alongside pending findings still needs careful wording."
+    },
+    {
+      "dimension": "Errors, reliability and recovery",
+      "weight": 8,
+      "live": 5.5,
+      "candidate": 6,
+      "reason": "Recovery copy and explicit direct-download fallback exist. Earlier native downloads required fallback, and this session encountered reconnect friction. The new save hotfix still has no native acceptance result in its receipt."
+    },
+    {
+      "dimension": "Trust, transparency and control",
+      "weight": 8,
+      "live": 8.5,
+      "candidate": 8.5,
+      "reason": "Human decisions, exact source passages, original-file preservation and source/version fences are strong. Model support assessments and evidence limits are disclosed; this was not a security or scientific-accuracy audit."
+    },
+    {
+      "dimension": "Accessibility and responsive behavior",
+      "weight": 7,
+      "live": 6.5,
+      "candidate": 7.5,
+      "reason": "Semantic controls, visible keyboard focus and suitable sampled contrast are present. The deployed narrow embedded layout is weak. Screen-reader, zoom, high-contrast and broad device conformance are untested."
+    }
+  ],
+  "observations": [
+    {
+      "id": "E01",
+      "basis": "Fresh live UI",
+      "result": "Portal was already signed in. Project/import pages and two synthetic project review pages were inspected without changing their content or decisions."
+    },
+    {
+      "id": "E02",
+      "basis": "Fresh connector check",
+      "result": "Both RAi Staging and RAi Citation Review returned reauthentication-required errors in this chat. The signed-in portal remained accessible. This is one connection observation, not an outage or a measured failure rate."
+    },
+    {
+      "id": "E03",
+      "basis": "Fresh live HTTP",
+      "result": "Public health returned status ok. An anonymous static-resource read matched the 585,068-byte v3 UI hash in the 4e22c2f deployment receipt."
+    },
+    {
+      "id": "E04",
+      "basis": "Fresh live UI",
+      "result": "Portal introduction says manuscript PDFs produce chat-only findings that do not update the platform. Native PDF receipts show a separate saved recommendations workflow. The user-facing distinction between these paths is unclear."
+    },
+    {
+      "id": "E05",
+      "basis": "Fresh live UI",
+      "result": "Project detail loads below the import form and the owned-project list. The citation-review page puts source inventory and a multi-field supporting-paper form ahead of review controls."
+    },
+    {
+      "id": "E06",
+      "basis": "Fresh controlled UI",
+      "result": "Both pinned components support simulated Accept and Undo with saved feedback, and disable Accept for an unsupported proposed correction. These interactions do not prove backend persistence."
+    },
+    {
+      "id": "E07",
+      "basis": "Fresh controlled UI",
+      "result": "Candidate Accept moved keyboard focus to Undo; pressing Enter undid the decision. Tab focus had a visible 2px outline. Next, Unresolved and updated counts were exercised."
+    },
+    {
+      "id": "E08",
+      "basis": "Fresh controlled UI",
+      "result": "At a 390px card within a 1265px desktop viewport, the deployed component retained two evidence columns about 137.7px wide. The candidate stacked the same comparison into one approximately 327.3px column. Deployed finding headings displayed uncited-claim and citation-support; the candidate used plain-language finding titles."
+    },
+    {
+      "id": "E09",
+      "basis": "Fresh controlled UI",
+      "result": "Candidate reflow had no horizontal overflow at requested 390px and 320px browser widths (375px and 305px layout widths after scrollbar). A 390px embedded card also stacked in a wide viewport."
+    },
+    {
+      "id": "E10",
+      "basis": "Fresh controlled UI",
+      "result": "The short candidate finding placed decision controls at document y about 2207px in the narrow preview, including the preview header. This is roughly 2000px into the component."
+    },
+    {
+      "id": "E11",
+      "basis": "Fresh controlled UI",
+      "result": "43 visible, non-disabled text-element samples in the default light candidate palette had no computed solid-color contrast ratio below 4.5:1; the lowest sampled ratio was 5.36:1. This was not a full WCAG audit."
+    },
+    {
+      "id": "E12",
+      "basis": "Fresh controlled UI",
+      "result": "Dark-theme rendering was visually inspected. In the simulated fullscreen composer test, the decision bar bottom was about 356px and composer top 692px at the bottom of the page, with no overlap."
+    },
+    {
+      "id": "E13",
+      "basis": "Fresh controlled UI",
+      "result": "Candidate stale state explained source changes and disabled Accept and Reject. Failed-save state displayed Not saved and directed the user to refresh before leaving."
+    },
+    {
+      "id": "E14",
+      "basis": "Fresh controlled UI",
+      "result": "Candidate intake showed manuscript upload, saved-file selection and GitHub input. An invalid repository URL produced a plain-language alert and focused the input. Output differences between PDF and editable source were not explained on that initial screen."
+    },
+    {
+      "id": "E15",
+      "basis": "Fresh controlled UI",
+      "result": "A correctly shaped simulated UNAUTHORIZED response showed reconnect instructions and disabled decision controls. An initial harness used an incorrect error shape; it was corrected and not counted as a product defect."
+    },
+    {
+      "id": "E16",
+      "basis": "Retained engineering artifact, inspected this session",
+      "result": "At 365177d, a native five-file GitHub demonstration recorded one Accept, one Reject, one Unresolved, Undo and reopen. The actual accepted ZIP passed 56 artifact checks and four first compiler commands without repair."
+    },
+    {
+      "id": "E17",
+      "basis": "Retained engineering artifact, inspected this session",
+      "result": "At 365177d, a supplied-source ZIP passed 45 export checks and the first four compiler commands. A fresh clarified review was required after attribution ambiguity. This was not unassisted first-attempt completion."
+    },
+    {
+      "id": "E18",
+      "basis": "Retained engineering artifact, inspected this session",
+      "result": "At 365177d, the actual PDF-mode recommendations report passed 26 artifact checks and retained the original PDF unchanged. Native delivery initially errored; explicit direct download delivered the artifact."
+    },
+    {
+      "id": "E19",
+      "basis": "Retained deployment receipt, inspected this session",
+      "result": "4e22c2f records 126 live HTTP checks and passing engineering verification. Its native-save acceptance and human acceptance fields remain null. These results do not transfer to 555a569."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": 3,
+      "title": "The route into a review still requires learning the product's internal workflow",
+      "evidence": ["E01", "E02", "E05"],
+      "impact": "A new researcher must distinguish portal sign-in from the ChatGPT connection and coordinate projects, source uploads and review requests before getting value.",
+      "action": "Establish one clearly named starting route and a visible next action. Give ordinary reconnect instructions at the point of failure; verify this on a fresh account.",
+      "candidate": "Native intake is simpler locally; fresh-account distribution and the complete native start are unverified."
+    },
+    {
+      "id": "F2",
+      "severity": 3,
+      "title": "PDF, saved review and editable output expectations conflict across surfaces",
+      "evidence": ["E04", "E14", "E18"],
+      "impact": "A user can reasonably expect a PDF review to appear in the same project or produce an edited PDF, while different entry paths have different outcomes.",
+      "action": "Before selection, explain the deliverable for each input: PDF yields page-anchored recommendations; source files yield accepted source edits. Name where the review will be saved and reopened.",
+      "candidate": "Native PDF recommendations exist in retained engineering evidence; the initial screen and portal messaging still need consistent expectations."
+    },
+    {
+      "id": "F3",
+      "severity": 3,
+      "title": "The deployed embedded card keeps evidence columns too narrow",
+      "evidence": ["E08"],
+      "impact": "A core reading task becomes a long column of two or three words per line in a narrow card on a desktop host.",
+      "action": "Validate the existing candidate's container-based stacking in actual ChatGPT inline and expanded views before treating it as shipped.",
+      "candidate": "Fixed in the locally inspected candidate. No new implementation was performed in this review."
+    },
+    {
+      "id": "F4",
+      "severity": 3,
+      "title": "A dependable finish still depends on recovery paths that need native confirmation",
+      "evidence": ["E02", "E16", "E17", "E18", "E19"],
+      "impact": "Even a correct review is incomplete for the researcher until saved decisions can be reopened and the promised artifact arrives without developer repair.",
+      "action": "Repeat ordinary save, reconnect/reopen, download and compile/report checks on the exact release. Retain first failures and fallback counts.",
+      "candidate": "Existing engineering receipts are encouraging; this session did not reproduce the authenticated journey."
+    },
+    {
+      "id": "F5",
+      "severity": 2,
+      "title": "Evidence preparation and technical status consume too much attention",
+      "evidence": ["E05"],
+      "impact": "The review page begins with source details, DOI/arXiv metadata, author/year inputs and extraction bounds. A researcher must spend attention on preparation before evaluating findings.",
+      "action": "Make the current finding or next required step prominent and progressively disclose optional source metadata. Keep meaningful evidence limits visible.",
+      "candidate": "Readable source qualifications and technical disclosures are improved in the candidate; portal preparation remains separate."
+    },
+    {
+      "id": "F6",
+      "severity": 2,
+      "title": "Individual findings remain vertically expensive to inspect",
+      "evidence": ["E10"],
+      "impact": "A short claim takes roughly 2000px of component height before reaching a decision in a narrow card; repeated navigation can add effort.",
+      "action": "Test a more compact evidence-and-edit hierarchy with real readers, preserving exact passages and clear human control. Measure decision time and misinterpretations.",
+      "candidate": "Improved explanation hierarchy, but the long decision path remains."
+    },
+    {
+      "id": "F7",
+      "severity": 2,
+      "title": "Raw labels and project version numbers are weak navigation cues",
+      "evidence": ["E05", "E08"],
+      "impact": "Labels such as uncited-claim and revision numbers help implementers more than researchers deciding what to inspect or resume.",
+      "action": "Use the candidate's plain-language issue labels and show a clear saved/current review action for each project.",
+      "candidate": "Finding labels are fixed locally; the project hub still needs validation."
+    },
+    {
+      "id": "F8",
+      "severity": 2,
+      "title": "Reviewed-text completion can be mistaken for finished citation work",
+      "evidence": ["E06", "E13"],
+      "impact": "A full reviewed-text progress bar can coexist with three undecided findings. Existing warnings and counts help, but users may still overread completion.",
+      "action": "Keep inspected text, pending researcher decisions and ready-to-export changes visibly distinct in the main status.",
+      "candidate": "The underlying distinctions and counts are present; comprehension is untested."
+    }
+  ],
+  "unmeasured": [
+    "Researcher satisfaction and a genuine SUS/UMUX score",
+    "Desirability and preference over ordinary ChatGPT",
+    "Unaided task completion rate and representative end-to-end time",
+    "Fresh-account installation, distribution and reconnect success rate",
+    "Adoption, engagement, retention and willingness to keep using the product",
+    "Representative scientific citation accuracy or whole-manuscript reliability",
+    "Full WCAG conformance, screen-reader performance and broad device behavior",
+    "Native acceptance of the exact 4e22c2f save hotfix or the composed 555a569 release"
+  ]
+}

@@ -27,11 +27,30 @@ export function exactSourceMatches(
     );
   const id = record.arxivId && normalizeArxivId(record.arxivId);
   const observed = normalizeArxivId(record.sourceUrl);
-  return !!(
-    id &&
-    observed &&
-    arxivWork(id.id) === arxivWork(query.id) &&
-    arxivWork(observed.id) === arxivWork(query.id) &&
+  if (
+    !id ||
+    !observed ||
+    arxivWork(id.id) !== arxivWork(query.id) ||
+    arxivWork(observed.id) !== arxivWork(query.id)
+  )
+    return false;
+  // ResolvedRecord permits structural arXiv extensions. Candidate normalization
+  // also reads this supplied version, so it cannot contradict either identifier.
+  const suppliedVersion = 'version' in record ? record.version : undefined;
+  if (
+    suppliedVersion !== undefined &&
+    suppliedVersion !== null &&
+    (typeof suppliedVersion !== 'number' ||
+      !Number.isInteger(suppliedVersion) ||
+      suppliedVersion < 1 ||
+      suppliedVersion > 99999)
+  )
+    return false;
+  const versions = [id.version, observed.version, suppliedVersion].filter(
+    (version): version is number => typeof version === 'number',
+  );
+  return (
+    versions.every((version) => version === versions[0]) &&
     (query.version === null || observed.version === query.version)
   );
 }
