@@ -13,6 +13,7 @@ import type {
   ReviewPanel,
 } from './contracts.js';
 import { reviewPanelStyles } from './styles.js';
+import { presentReviewProgress } from './progress-presentation.js';
 import {
   explanationSummary,
   findingLabel,
@@ -294,6 +295,11 @@ export class ReviewPanelClient {
   private readonly doc: Document;
   private readonly shell: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly announcement: HTMLElement;
+  private lastStatusMessage = '';
+  private previousReviewStatus:
+    | { handle: string; pending: number; saveFailed: boolean; stale: boolean }
+    | undefined;
   private readonly alert: HTMLElement;
   private readonly body: HTMLElement;
   private readonly refreshIntervalMs: number;
@@ -311,16 +317,17 @@ export class ReviewPanelClient {
     this.shell = this.make('main', undefined, 'rai-shell');
     this.shell.setAttribute('aria-label', 'RAi citation review');
     this.status = this.make('p', '', 'rai-status');
-    this.status.setAttribute('role', 'status');
-    this.status.setAttribute('aria-live', 'polite');
-    this.status.setAttribute('aria-atomic', 'true');
+    this.announcement = this.make('p', '', 'rai-screen-reader');
+    this.announcement.setAttribute('role', 'status');
+    this.announcement.setAttribute('aria-live', 'polite');
+    this.announcement.setAttribute('aria-atomic', 'true');
     this.alert = this.make('p', '', 'rai-error');
     this.alert.setAttribute('role', 'alert');
     this.alert.hidden = true;
     this.body = this.make('div');
     root.classList.add('rai-app');
     root.replaceChildren(style, this.shell);
-    this.shell.append(this.body);
+    this.shell.append(this.announcement, this.body);
     this.updateEnvironment(bridge.getEnvironment?.());
     this.unsubscribeEnvironment =
       bridge.subscribeEnvironment?.((environment) =>
@@ -962,7 +969,15 @@ export class ReviewPanelClient {
       );
       nodes.push(progress);
     }
-    if (this.panel) nodes.push(...this.review(this.panel));
+    const panel = this.panel;
+    const summary = panel
+      ? presentReviewProgress(panel, {
+          snapshotOnly: this.verifyOnConnect && this.freshness !== 'current',
+          snapshotCheckFailed: this.freshness === 'failed',
+          blocked: this.blocked,
+        })
+      : undefined;
+    if (panel && summary) nodes.push(...this.review(panel, summary));
     else nodes.push(this.empty());
     this.body.replaceChildren(...nodes);
     if (focusKey) {
@@ -982,6 +997,52 @@ export class ReviewPanelClient {
         this.pendingFocus = undefined;
       } else this.pendingFocus = focusKey;
     }
+    this.announceStatus(panel, summary);
+  }
+
+  private announceStatus(
+    panel: ReviewPanel | undefined,
+    summary: ReturnType<typeof presentReviewProgress> | undefined,
+  ): void {
+    if (this.busy === 'decision') {
+      // The bridge can publish the new panel before the decision call resolves.
+      this.lastStatusMessage = '';
+      return;
+    }
+    const announcements: string[] = [];
+    const message = this.message;
+    if (message && message !== this.lastStatusMessage)
+      announcements.push(message);
+    this.lastStatusMessage = message;
+    let clearPreviousAnnouncement = false;
+    if (panel && summary) {
+      const previous =
+        this.previousReviewStatus?.handle === panel.ref.handle
+          ? this.previousReviewStatus
+          : undefined;
+      const saveFailed = panel.saved.state === 'failed';
+      const stale = summary.sourceStale;
+      if (previous && panel.counts.pending !== previous.pending)
+        announcements.push(summary.decisions.headline + '.');
+      if (saveFailed && !previous?.saveFailed)
+        announcements.push('The latest review could not be saved.');
+      if (stale && !previous?.stale)
+        announcements.push('The manuscript or supporting papers changed.');
+      clearPreviousAnnouncement =
+        !previous ||
+        (previous.saveFailed && !saveFailed) ||
+        (previous.stale && !stale);
+      this.previousReviewStatus = {
+        handle: panel.ref.handle,
+        pending: panel.counts.pending,
+        saveFailed,
+        stale,
+      };
+    }
+    if (announcements.length)
+      this.announcement.textContent = announcements.join(' ');
+    else if (clearPreviousAnnouncement && this.announcement.textContent)
+      this.announcement.textContent = '';
   }
 
   private header(): HTMLElement {
@@ -1299,7 +1360,51 @@ export class ReviewPanelClient {
     return empty;
   }
 
-  private review(panel: ReviewPanel): HTMLElement[] {
+  private reviewStatus(
+    panel: ReviewPanel,
+    summary: ReturnType<typeof presentReviewProgress>,
+  ): HTMLElement {
+    const status = this.make('section', undefined, 'rai-progress');
+    status.setAttribute('aria-label', 'Review status');
+
+    const decisions = this.make('div');
+    decisions.append(
+      this.make('h2', summary.decisions.headline),
+      this.make('p', summary.decisions.counts),
+    );
+
+    const inspection = this.make('div');
+    const bar = this.make('progress');
+    bar.max = Math.max(1, panel.progress.total);
+    bar.value = Math.min(panel.progress.assessed, panel.progress.total);
+    bar.setAttribute('aria-label', summary.text.progressLabel);
+    inspection.append(
+      this.make('h3', 'Text inspected'),
+      this.make('p', summary.text.headline),
+      bar,
+    );
+    if (summary.text.scope)
+      inspection.append(this.make('p', summary.text.scope));
+
+    const outputs = this.make('div');
+    const list = this.make('ul');
+    for (const line of summary.outputs.lines)
+      list.append(this.make('li', line));
+    outputs.append(this.make('h3', summary.outputs.heading), list);
+
+    status.append(
+      decisions,
+      inspection,
+      outputs,
+      this.make('p', summary.saveSource, 'rai-review-save'),
+    );
+    return status;
+  }
+
+  private review(
+    panel: ReviewPanel,
+    summary: ReturnType<typeof presentReviewProgress>,
+  ): HTMLElement[] {
     const result: HTMLElement[] = [];
     if (this.verifyOnConnect && this.freshness !== 'current')
       result.push(
@@ -1360,28 +1465,7 @@ export class ReviewPanelClient {
         ),
       );
     }
-    const progress = this.make('section', undefined, 'rai-progress');
-    const progressLabel = this.make('div', undefined, 'rai-progress-label');
-    const progressText = `${panel.progress.assessed} of ${panel.progress.total} ${panel.progress.unit} reviewed`;
-    progressLabel.append(
-      this.make('span', progressText),
-      this.make(
-        'span',
-        this.verifyOnConnect && this.freshness !== 'current'
-          ? 'Saved snapshot'
-          : panel.saved.state === 'saved'
-            ? 'Saved'
-            : panel.saved.state === 'saving'
-              ? 'Saving…'
-              : 'Not saved',
-      ),
-    );
-    const bar = this.make('progress');
-    bar.max = Math.max(1, panel.progress.total);
-    bar.value = Math.min(panel.progress.assessed, bar.max);
-    bar.setAttribute('aria-label', progressText);
-    progress.append(progressLabel, bar);
-    result.push(progress);
+    result.push(this.reviewStatus(panel, summary));
     if (panel.saved.state === 'failed')
       result.push(
         this.banner(

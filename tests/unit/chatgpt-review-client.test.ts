@@ -13,6 +13,7 @@ import type { ReviewPanel } from '../../src/chatgpt-review/contracts.js';
 /** Controlled DOM seam; the actual component/controller and event handlers run unchanged. */
 class TestElement {
   private ownText = '';
+  textWrites = 0;
   id = '';
   className = '';
   children: TestElement[] = [];
@@ -55,6 +56,7 @@ class TestElement {
     readonly ownerDocument: TestDocument,
   ) {}
   set textContent(value: string) {
+    this.textWrites++;
     this.ownText = value;
     this.children = [];
   }
@@ -460,6 +462,77 @@ it('waits for authoritative persistence, binds the exact version/finding, suppre
   expect(h.doc.activeElement).toBe(h.button('Undo'));
 });
 
+it('renders decision and scope status and announces a saved decision once without changing focus', async () => {
+  const pending = deferred<ReviewToolResult>();
+  const h = harness({ callAction: vi.fn(() => pending.promise) });
+  const initial = panel();
+  initial.state = 'partial';
+  h.emit(result(initial));
+  const status = h.root
+    .descendants()
+    .find((item) => item.getAttribute('aria-label') === 'Review status')!;
+  expect(status.children[0]!.textContent).toContain(
+    '2 findings need your decision',
+  );
+  expect(status.textContent).toContain('Scope: Available text only.');
+  const bar = status.descendants().find((item) => item.tag === 'progress')!;
+  expect(bar.getAttribute('aria-label')).toBe('Text inspected: 2 of 2 pages');
+
+  const liveRegions = h.root
+    .descendants()
+    .filter((item) => item.getAttribute('aria-live') === 'polite');
+  expect(liveRegions).toHaveLength(1);
+  const live = liveRegions[0]!;
+  const before = live.textWrites;
+  h.button('All 2').focus();
+  h.button('Accept').click();
+  expect(live.textWrites).toBe(before);
+  const saved = structuredClone(initial);
+  saved.ref.version++;
+  saved.findings[0]!.decision = 'accepted';
+  saved.counts.accepted = 1;
+  saved.counts.pending = 1;
+  h.emit(result(saved));
+  expect(live.textWrites).toBe(before);
+  pending.resolve(result(saved));
+
+  await vi.waitFor(() =>
+    expect(live.textContent).toBe(
+      'Accepted · saved. 1 finding needs your decision.',
+    ),
+  );
+  expect(live.textWrites).toBe(before + 1);
+  expect(h.doc.activeElement).toBe(h.button('All 2'));
+
+  h.emit(result(saved));
+  expect(
+    h.root.descendants().find((item) => item.getAttribute('role') === 'status'),
+  ).toBe(live);
+  expect(live.textWrites).toBe(before + 1);
+  expect(h.doc.activeElement).toBe(h.button('All 2'));
+});
+
+it('announces save failure and stale source once each across repeated snapshots', () => {
+  const h = harness();
+  h.emit(result(panel()));
+  const live = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'status')!;
+  const before = live.textWrites;
+  const failed = panel();
+  failed.saved.state = 'failed';
+  h.emit(result(failed));
+  expect(live.textContent).toBe('The latest review could not be saved.');
+  h.emit(result(failed));
+  expect(live.textWrites).toBe(before + 1);
+
+  const stale = { ...failed, state: 'stale' as const };
+  h.emit(result(stale));
+  expect(live.textContent).toBe('The manuscript or supporting papers changed.');
+  h.emit(result(stale));
+  expect(live.textWrites).toBe(before + 2);
+});
+
 it('retains the original decision on a failed save, never prints provider errors, and replays the idempotency key on retry', async () => {
   const callAction = vi.fn<ReviewBridge['callAction']>();
   callAction.mockRejectedValueOnce(
@@ -664,7 +737,9 @@ it('retains the selected original file after upload failure and retries the same
   expect(control.hidden).toBe(false);
   h.button('Retry upload').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('2 of 2 pages reviewed'),
+    expect(h.root.textContent).toContain(
+      'All available text inspected (2 of 2 pages)',
+    ),
   );
   expect(upload).toHaveBeenNthCalledWith(1, file);
   expect(upload).toHaveBeenNthCalledWith(2, file);
@@ -965,7 +1040,9 @@ it('offers a saved-file retry after FILE_HOST_DENIED and preserves it if the lib
   await vi.waitFor(() => expect(h.button('Retry import').disabled).toBe(false));
   h.button('Retry import').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain('2 of 2 pages reviewed'),
+    expect(h.root.textContent).toContain(
+      'All available text inspected (2 of 2 pages)',
+    ),
   );
   expect(h.bridge.retryIntake).toHaveBeenCalledOnce();
 });
@@ -1359,7 +1436,7 @@ it('shows the native delivery wait after preparation instead of leaving an ambig
   expect(
     h.root
       .descendants()
-      .find((item) => item.getAttribute('role') === 'status')!
+      .find((item) => item.className === 'rai-status')!
       .getAttribute('data-review-stage'),
   ).toBe('native-download');
   expect(h.root.textContent).not.toContain('Download requested in ChatGPT.');
