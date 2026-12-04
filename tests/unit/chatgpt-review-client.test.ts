@@ -13,6 +13,7 @@ import type { ReviewPanel } from '../../src/chatgpt-review/contracts.js';
 /** Controlled DOM seam; the actual component/controller and event handlers run unchanged. */
 class TestElement {
   private ownText = '';
+  id = '';
   className = '';
   children: TestElement[] = [];
   attributes = new Map<string, string>();
@@ -80,6 +81,9 @@ class TestElement {
   }
   getAttribute(key: string) {
     return this.attributes.get(key) ?? null;
+  }
+  removeAttribute(key: string) {
+    this.attributes.delete(key);
   }
   addEventListener(
     type: string,
@@ -289,6 +293,92 @@ it('opens an honest empty intake, feature-detects file helpers, and exposes no f
   expect(h.root.textContent).not.toContain('Connecting to RAi');
 });
 
+it('leads with one primary upload control and describes outputs before the alternate intake paths', () => {
+  const h = harness({
+    uploadManuscriptFiles: vi.fn(),
+    selectManuscript: vi.fn(),
+    importRepository: vi.fn(),
+  });
+  const elements = h.root.descendants();
+  const upload = h.input('file');
+  const primary = elements.filter((item) =>
+    item.className.split(' ').includes('rai-button-primary'),
+  );
+  expect(primary).toHaveLength(1);
+  expect(primary[0]!.children).toEqual([upload]);
+  expect(primary[0]!.textContent).toBe('Upload manuscript');
+  const summary = elements.find(
+    (item) => item.id === upload.getAttribute('aria-describedby'),
+  )!;
+  expect(elements.indexOf(summary)).toBe(elements.indexOf(upload) + 1);
+  expect(summary.textContent).toContain(
+    'HTML report with page-anchored recommendations',
+  );
+  expect(summary.textContent).toContain('project ZIP with accepted edits');
+  expect(summary.textContent).toContain(
+    "Reopen your saved review and decisions in ChatGPT's RAi app.",
+  );
+  const alternatives = elements.find(
+    (item) => item.getAttribute('aria-label') === 'More ways to start',
+  )!;
+  expect(elements.indexOf(alternatives)).toBeGreaterThan(
+    elements.indexOf(summary),
+  );
+  expect(alternatives.contains(h.button('Choose saved files'))).toBe(true);
+  expect(alternatives.contains(h.input('url'))).toBe(true);
+  expect(alternatives.textContent).toContain('Or use a GitHub repository');
+});
+
+it.each([
+  ['received', 'Waiting for manuscript text to be extracted.'],
+  ['processing', 'Waiting for manuscript text to be extracted.'],
+  ['ready', 'Ready to review. Ask ChatGPT to review the manuscript.'],
+  [
+    'partial',
+    'Ready to review the available text. Ask ChatGPT to review the manuscript.',
+  ],
+])(
+  'shows the current next step for a %s import and then the active review',
+  async (state, copy) => {
+    const h = harness({
+      uploadManuscript: vi.fn(),
+      selectManuscript: vi.fn(async () => ({
+        structuredContent: {
+          status: 'ok',
+          result: { status: 'created', receipt: { state } },
+        },
+      })),
+      importRepository: vi.fn(),
+    });
+    h.button('Choose saved files').click();
+    const status = () =>
+      h.root
+        .descendants()
+        .find((item) => item.getAttribute('role') === 'status')!;
+    await vi.waitFor(() => expect(status().textContent).toBe(copy));
+    expect(h.root.textContent).not.toContain('Start with your manuscript');
+    expect(h.root.textContent).not.toContain('Choose saved files');
+    expect(h.root.textContent).not.toContain('Or use a GitHub repository');
+    expect(h.root.textContent).toContain('Scanned pages yield no text.');
+
+    const preparing = panel();
+    preparing.state = 'preparing';
+    h.emit(result(preparing));
+    expect(h.root.textContent).toContain(
+      'Waiting for manuscript text to be extracted',
+    );
+    expect(h.root.descendants().some((item) => item.tag === 'progress')).toBe(
+      false,
+    );
+
+    const reviewing = panel();
+    reviewing.state = 'reviewing';
+    h.emit(result(reviewing));
+    expect(h.root.textContent).toContain('Review in progress');
+    expect(h.root.textContent).not.toContain(copy);
+  },
+);
+
 it('renders hostile manuscript/evidence text inertly, keeps provenance and physical pages visible, and hides receipts', () => {
   const h = harness();
   const value = panel();
@@ -493,7 +583,9 @@ it('disables stale decisions and exports and retains readable exact passages aft
   expect(h.root.textContent).toContain('The method works in every setting.');
   expect(h.button('Accept').disabled).toBe(true);
   expect(h.button('Reject').disabled).toBe(true);
-  expect(h.button('Download review report').disabled).toBe(true);
+  expect(h.button('Download page-anchored review report (HTML)').disabled).toBe(
+    true,
+  );
   h.emit(result(panel()));
   expect(h.button('Accept').disabled).toBe(true);
   expect(h.root.textContent).toContain(
@@ -518,6 +610,26 @@ it('keeps unsupported suggestions and missing app authority read-only', () => {
   h.button('Reject').click();
   expect(h.callAction).not.toHaveBeenCalled();
   expect(h.root.textContent).toContain('Open the latest review card');
+});
+
+it('asks for a searchable manuscript when an import reports no PDF text', async () => {
+  const h = harness({
+    selectManuscript: vi.fn(async () => ({
+      structuredContent: {
+        result: {
+          receipt: { state: 'blocked', errorCode: 'SCANNED_OR_EMPTY' },
+        },
+      },
+    })),
+  });
+  h.button('Choose saved files').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'This PDF has no searchable text. Upload a PDF with selectable text.',
+    ),
+  );
+  expect(h.root.textContent).not.toContain('Ready to review');
+  expect(h.root.textContent).not.toContain('Review in progress');
 });
 
 it('retains the selected original file after upload failure and retries the same bytes through the host helper', async () => {
@@ -554,7 +666,15 @@ it('validates repository links, handles keyboard submission, and retains the URL
   h.input('url').dispatch('input');
   h.button('Open repository').click();
   expect(importRepository).not.toHaveBeenCalled();
-  expect(h.root.textContent).toContain('Enter a GitHub repository link');
+  const alert = h.root
+    .descendants()
+    .find((item) => item.getAttribute('role') === 'alert')!;
+  expect(alert.hidden).toBe(false);
+  expect(alert.textContent).toBe(
+    'Enter a GitHub repository link, such as https://github.com/author/manuscript.',
+  );
+  expect(h.doc.activeElement).toBe(h.input('url'));
+  expect(h.input('url').getAttribute('aria-invalid')).toBe('true');
   h.input('url').value = 'https://github.com/decoy/paper/../../target/paper';
   h.input('url').dispatch('input');
   h.button('Open repository').click();
@@ -606,7 +726,7 @@ it('delegates real downloads to the host adapter without constructing replacemen
     })),
   });
   h.emit(result(panel()));
-  h.button('Download review report').click();
+  h.button('Download page-anchored review report (HTML)').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
   );
@@ -620,6 +740,31 @@ it('delegates real downloads to the host adapter without constructing replacemen
   );
   expect(h.root.textContent).not.toContain('private-download');
 });
+
+it.each([
+  ['corrected-project-zip', 'Download project with accepted edits (ZIP)'],
+  ['accepted-source-zip', 'Download changed TeX/Bib files (ZIP)'],
+] as const)(
+  'sends the existing %s action when the source download is clicked',
+  async (kind, label) => {
+    const h = harness({ callAction: vi.fn(async () => ({})) });
+    const value = panel();
+    value.manuscript.format = 'latex';
+    value.exports = [
+      { kind, label: 'Older label from the service', available: true },
+    ];
+    h.emit(result(value));
+    h.button(label).click();
+    expect(h.bridge.callAction).toHaveBeenCalledWith({
+      action: 'export',
+      handle: value.ref.handle,
+      kind,
+    });
+    await vi.waitFor(() =>
+      expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+    );
+  },
+);
 
 it('does not turn an unconfirmed mutation response into a successful saved decision', async () => {
   const h = harness({ callAction: vi.fn(async () => result(panel())) });
@@ -871,7 +1016,7 @@ it('offers explicit direct recovery after native delivery failure and displays o
   });
   const h = harness({ callAction, getDiagnostic: () => diagnostic });
   h.emit(result(panel()));
-  h.button('Download review report').click();
+  h.button('Download page-anchored review report (HTML)').click();
   await vi.waitFor(() =>
     expect(h.root.textContent).toContain(
       'ChatGPT did not complete this download',
@@ -1186,7 +1331,7 @@ it('shows the native delivery wait after preparation instead of leaving an ambig
     },
   });
   h.emit(result(panel()));
-  h.button('Download review report').click();
+  h.button('Download page-anchored review report (HTML)').click();
   expect(h.root.textContent).toContain(
     'Waiting for ChatGPT’s download response…',
   );

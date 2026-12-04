@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Script } from 'node:vm';
 import { expect, it, vi } from 'vitest';
-import { projectPageScript } from '../../src/citation-projects/view.js';
+import {
+  reviewPageHtml,
+  reviewPageScript,
+} from '../../src/citation-projects/review-view.js';
+import {
+  escapePortalText,
+  projectPageHtml,
+  projectPageScript,
+} from '../../src/citation-projects/view.js';
 
 // Runs the actual static script with a minimal DOM/network double. This proves
 // client control flow, not browser rendering, file selection or host acceptance.
@@ -381,7 +389,32 @@ it('retains the file and exact upload identity after an uncertain timeout and re
   expect(h.el('upload-status').textContent).toContain('Draft stored');
 });
 
-it('labels manuscript PDF reading before upload and links its existing project to the source ZIP recovery path', async () => {
+it('distinguishes the legacy source path from saved native PDF reviews and escapes shared text in both HTML views', () => {
+  for (const html of [projectPageHtml, reviewPageHtml]) {
+    expect(html).toContain(
+      'This portal&#39;s review page is the legacy LaTeX/BibTeX source-review path.',
+    );
+    expect(html).toContain(
+      'Native PDF reviews and decisions are saved in ChatGPT&#39;s RAi app and are not shown here yet.',
+    );
+    expect(html).toContain(
+      'rai-review.html contains page-anchored recommendations and all decisions.',
+    );
+    expect(html).not.toContain("ChatGPT's RAi app");
+  }
+  for (const asset of [
+    projectPageHtml,
+    projectPageScript,
+    reviewPageHtml,
+    reviewPageScript,
+  ])
+    expect(asset).not.toMatch(
+      /chat-only|do not update this platform|reading in ChatGPT only/i,
+    );
+  expect(escapePortalText(`<'"&>`)).toBe('&lt;&#39;&quot;&amp;&gt;');
+});
+
+it('explains where manuscript PDF reviews are saved before upload and on the existing project', async () => {
   const snapshot = {
     ...pendingSnapshots(1)[0]!,
     state: 'partial',
@@ -394,22 +427,22 @@ it('labels manuscript PDF reading before upload and links its existing project t
     href: '/projects/' + project.id + '/review',
   });
   expect(entry.children[1]!.textContent).toContain(
-    'PDF reading stays in ChatGPT',
+    "Native PDF reviews and decisions are saved in ChatGPT's RAi app and are not shown here yet.",
   );
   h.select();
   await h.el('file').dispatch('change');
   expect(h.el('file-guidance').textContent).toContain(
-    'Its chat findings will not appear here',
+    'rai-review.html contains page-anchored recommendations and all decisions.',
   );
   h.el('file').files = [
     { ...selectedFile, name: 'source.zip', type: 'application/zip' },
   ];
   await h.el('file').dispatch('change');
   expect(h.el('file-guidance').textContent).toContain(
-    'source ZIP for the tracked review workflow',
+    'source ZIP for the legacy source review',
   );
   expect(h.el('file-guidance').textContent).not.toContain(
-    'reading in ChatGPT only',
+    'Native PDF reviews and decisions',
   );
   expect(h.requests).toEqual([]);
 });

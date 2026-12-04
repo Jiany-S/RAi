@@ -91,11 +91,12 @@ html,body{margin:0;padding:0}
 .rai-text-link{border:0;border-radius:999px;background-color:transparent;text-decoration:underline;text-underline-offset:3px;color:var(--rai-muted)!important;font-size:12px!important;padding:7px 10px}
 .rai-text-link:hover:enabled{background-color:var(--rai-soft);color:var(--rai-text)!important}.rai-footer{border-top:1px solid var(--rai-line);margin-top:24px;padding-top:18px;display:grid;gap:8px}.rai-export-actions{gap:8px}
 .rai-footer>p:last-child{font-size:11px;line-height:1.6;margin-top:8px}.rai-empty{padding:12px 0 6px;margin:0}.rai-empty h2{font-size:20px;letter-spacing:-.02em}.rai-empty p{max-width:66ch;color:var(--rai-muted);font-size:14px;line-height:1.7}
-.rai-intake-controls{margin-top:22px}.rai-intake-controls .rai-row{margin-top:10px}
-.rai-file-label{display:grid;gap:8px;min-width:0;flex:1;font-size:12px;font-weight:550;color:var(--rai-muted)}
-.rai-file-input{display:block;width:100%;min-width:0;min-height:56px;cursor:pointer;border:1px solid var(--rai-line);border-radius:10px;background-color:var(--rai-bg);padding:5px;font-size:12px!important;color:var(--rai-muted)!important}
-.rai-file-input::file-selector-button{font:inherit;font-size:13px;font-weight:550;min-height:44px;padding:9px 13px;margin-right:10px;border:0;border-radius:7px;background-color:var(--rai-text);color:var(--rai-bg);cursor:pointer}
-.rai-file-input:disabled{opacity:.55;cursor:default}.rai-intake-controls>.rai-row{align-items:flex-end}
+.rai-intake-controls{margin-top:14px}.rai-intake-summary{margin-top:10px!important}.rai-intake-alternatives{margin-top:18px;padding-top:12px;border-top:1px solid var(--rai-line)}.rai-intake-alternatives .rai-row{margin-top:6px}
+.rai-output-details dt{font-weight:600;margin-top:12px}.rai-output-details dd{margin:4px 0 0;color:var(--rai-muted)}
+.rai-file-label{position:relative;display:inline-flex;align-items:center;max-width:100%;cursor:pointer}
+.rai-file-label:focus-within{outline:2px solid var(--rai-focus);outline-offset:3px}
+.rai-file-label:has(:disabled){opacity:.55;cursor:default}
+.rai-file-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:inherit}
 .rai-input{min-width:0;min-height:44px;flex:1;border:1px solid var(--rai-line);border-radius:10px;background-color:var(--rai-bg);color:var(--rai-text);padding:10px 12px;font-size:14px!important}.rai-input:focus-visible{border-color:var(--rai-focus)}.rai-input[aria-invalid=true]{border-color:var(--rai-error)}
 .rai-input-label{font-size:12px;font-weight:550;display:block;color:var(--rai-muted);margin:22px 0 6px}.rai-file-note{font-size:12px!important;line-height:1.6;margin-top:12px!important}
 .rai-screen-reader{position:absolute!important;clip:rect(0,0,0,0);clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}

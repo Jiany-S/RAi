@@ -1,3 +1,9 @@
+import {
+  nativeDownloadLabels,
+  reviewIntakeSummary,
+  reviewOutputCopy,
+  type ReviewOutputDescription,
+} from '../citation-projects/review-output-copy.js';
 import { reviewPanelSchema } from './contracts.js';
 import type {
   ExactPassage,
@@ -264,6 +270,8 @@ export class ReviewPanelClient {
   private repositoryInvalid = false;
   private selectedFiles: File[] = [];
   private fileInput: HTMLInputElement | undefined;
+  private intakeReceiptState:
+    'received' | 'processing' | 'ready' | 'partial' | undefined;
   private preparation:
     { state: 'needs-input' | 'partial'; messages: string[] } | undefined;
   private unsubscribe: (() => void) | undefined;
@@ -485,6 +493,7 @@ export class ReviewPanelClient {
       this.hasCapability =
         typeof meta.uiCapability === 'string' && meta.uiCapability.length > 0;
     this.panel = next;
+    this.intakeReceiptState = undefined;
     this.blocked = null;
     if (!this.busy) {
       this.error = '';
@@ -740,7 +749,8 @@ export class ReviewPanelClient {
         const intake = record(record(result.structuredContent)?.result);
         const handoff = intake?.status === 'handoff_requested';
         const preparation = record(intake?.preparation);
-        const preparationState = preparation?.state;
+        const preparationState =
+          intake?.status === 'needs_input' ? 'needs-input' : preparation?.state;
         if (
           preparationState === 'needs-input' ||
           preparationState === 'partial'
@@ -762,20 +772,38 @@ export class ReviewPanelClient {
               .map((item) => item.slice(0, 1000)),
           };
         } else this.preparation = undefined;
-        if (
-          preparationState === 'needs-input' ||
-          intake?.status === 'needs_input'
-        ) {
+        if (preparationState === 'needs-input') {
           this.error =
             'The manuscript needs its original filenames or missing source files. Choose the complete file set or the original project ZIP, then try again.';
           this.message = '';
           return;
         }
-        this.message = handoff
-          ? 'Asked ChatGPT to open the selected repository through connected GitHub. The manuscript has not been imported yet.'
-          : this.panel
-            ? 'Manuscript added. The review will appear here.'
-            : 'Manuscript added. ChatGPT can now prepare the review.';
+        const receipt = record(intake?.receipt);
+        const state = receipt?.state;
+        if (this.panel) {
+          this.message = '';
+        } else if (handoff) {
+          this.message =
+            'Asked ChatGPT to open the selected repository through connected GitHub. The manuscript has not been imported yet.';
+        } else if (state === 'received' || state === 'processing') {
+          this.intakeReceiptState = state;
+          this.message = 'Waiting for manuscript text to be extracted.';
+        } else if (state === 'ready' || state === 'partial') {
+          this.intakeReceiptState = state;
+          this.message =
+            state === 'partial' || preparationState === 'partial'
+              ? 'Ready to review the available text. Ask ChatGPT to review the manuscript.'
+              : 'Ready to review. Ask ChatGPT to review the manuscript.';
+        } else if (state === 'blocked' || state === 'failed') {
+          this.error =
+            receipt?.errorCode === 'SCANNED_OR_EMPTY'
+              ? 'This PDF has no searchable text. Upload a PDF with selectable text.'
+              : 'The manuscript text could not be extracted. Choose the original source files or a readable manuscript.';
+          this.message = '';
+          return;
+        } else {
+          this.message = 'Ask ChatGPT to prepare the manuscript for review.';
+        }
         this.selectedFiles = [];
         if (this.fileInput) this.fileInput.value = '';
       } else {
@@ -1103,34 +1131,21 @@ export class ReviewPanelClient {
 
   private empty(): HTMLElement {
     const empty = this.make('section', undefined, 'rai-empty');
-    empty.append(this.make('h2', 'Start with your manuscript'));
-    empty.append(
-      this.make(
-        'p',
-        this.bridge.uploadManuscriptFiles
-          ? 'Choose a PDF, LaTeX project ZIP, or TeX manuscript with its source files. You can also use a GitHub repository.'
-          : 'Attach a manuscript PDF or LaTeX project ZIP to your message, or provide a GitHub repository link.',
-      ),
-    );
-    if (this.preparation) {
-      const preparation = this.banner(
-        this.preparation.state === 'needs-input'
-          ? 'More source files are needed'
-          : 'Some source files are missing',
-        'Select the manuscript together with its source files, or use the original project ZIP. Available text can be reviewed when preparation is partial.',
-      );
-      if (this.preparation.messages.length)
-        preparation.append(this.limitations(this.preparation.messages));
-      empty.append(preparation);
+    if (this.intakeReceiptState) {
+      if (this.preparation?.messages.length)
+        empty.append(this.limitations(this.preparation.messages));
+      empty.append(this.outputDetails(Object.values(reviewOutputCopy)));
+      return empty;
     }
-    empty.append(
-      this.make(
-        'p',
-        'Review exact passages alongside source evidence, then choose which suggestions to keep.',
-      ),
-    );
+
+    if (this.preparation?.state === 'needs-input') {
+      empty.append(this.make('h2', 'More source files are needed'));
+      if (this.preparation.messages.length)
+        empty.append(this.limitations(this.preparation.messages));
+    } else {
+      empty.append(this.make('h2', 'Start with your manuscript'));
+    }
     const controls = this.make('div', undefined, 'rai-intake-controls');
-    const fileRow = this.make('div', undefined, 'rai-row');
     if (this.bridge.uploadManuscript || this.bridge.uploadManuscriptFiles) {
       let file = this.fileInput;
       if (!file) {
@@ -1151,21 +1166,49 @@ export class ReviewPanelClient {
         : '.pdf,.zip,application/pdf,application/zip';
       file.disabled = !!this.busy;
       this.focusable.set('upload', file);
-      const label = this.make('label', 'Upload manuscript', 'rai-file-label');
+      const label = this.make(
+        'label',
+        'Upload manuscript',
+        'rai-file-label rai-button rai-button-primary',
+      );
       label.append(file);
-      fileRow.append(label);
-    }
-    if (this.bridge.selectManuscript) {
-      const select = this.button('Choose saved files', 'select-file', () =>
-        this.intake(
-          () => this.bridge.selectManuscript!(),
-          'Opening your files…',
+      controls.append(label);
+    } else {
+      controls.append(
+        this.make(
+          'p',
+          'Attach a manuscript PDF or LaTeX/BibTeX source ZIP to your message.',
         ),
       );
-      select.disabled = !!this.busy;
-      fileRow.append(select);
     }
-    controls.append(fileRow);
+    if (this.preparation?.state !== 'needs-input') {
+      const summary = this.make('p', reviewIntakeSummary, 'rai-intake-summary');
+      summary.id = 'rai-intake-summary';
+      this.fileInput?.setAttribute('aria-describedby', summary.id);
+      controls.append(
+        summary,
+        this.outputDetails(Object.values(reviewOutputCopy)),
+      );
+    } else {
+      this.fileInput?.removeAttribute('aria-describedby');
+    }
+    const alternate = this.make('div', undefined, 'rai-intake-alternatives');
+    alternate.setAttribute('role', 'group');
+    alternate.setAttribute('aria-label', 'More ways to start');
+    if (this.bridge.selectManuscript) {
+      const select = this.button(
+        'Choose saved files',
+        'select-file',
+        () =>
+          this.intake(
+            () => this.bridge.selectManuscript!(),
+            'Opening your files…',
+          ),
+        'rai-button rai-button-quiet',
+      );
+      select.disabled = !!this.busy;
+      alternate.append(select);
+    }
     if (this.selectedFiles.length) {
       const selected = this.make(
         'p',
@@ -1240,8 +1283,14 @@ export class ReviewPanelClient {
       open.disabled = !!this.busy;
       row.append(input, open);
       label.append(row);
-      controls.append(label);
+      alternate.append(label);
     }
+    if (
+      this.bridge.selectManuscript ||
+      this.bridge.importRepository ||
+      this.bridge.sendMessage
+    )
+      controls.append(alternate);
     empty.append(controls);
     if (!this.connected && this.bridge.connect)
       empty.append(this.make('p', 'Connecting to RAi…', 'rai-muted'));
@@ -1270,24 +1319,35 @@ export class ReviewPanelClient {
     } else if (panel.state === 'preparing') {
       result.push(
         this.banner(
-          'Preparing manuscript text',
-          'The review will appear here as the manuscript becomes available. You can keep this card open.',
+          'Waiting for manuscript text to be extracted',
+          'Keep this card open while RAi reads the available text.',
         ),
+        this.outputDetails(this.manuscriptOutputs(panel)),
       );
+      return result;
     } else if (panel.state === 'needs-input') {
       result.push(
         this.banner(
-          'One more step is needed',
+          'More source files are needed',
           panel.limitations[0] ??
-            'Ask ChatGPT to continue preparing this manuscript.',
+            'Choose the missing files with their original names or upload the original project ZIP.',
         ),
+        this.footer(panel),
       );
+      return result;
     } else if (panel.state === 'failed') {
       result.push(
         this.banner(
           'The manuscript could not be prepared',
           'Your file has not been changed. Check the details below or try adding the manuscript again.',
           true,
+        ),
+      );
+    } else if (panel.state === 'reviewing') {
+      result.push(
+        this.banner(
+          'Review in progress',
+          'Findings appear here as ChatGPT records them.',
         ),
       );
     } else if (panel.state === 'partial') {
@@ -1377,7 +1437,7 @@ export class ReviewPanelClient {
           'p',
           this.filter !== 'all'
             ? 'Choose another filter to see the other findings.'
-            : panel.state === 'reviewing' || panel.state === 'preparing'
+            : panel.state === 'reviewing'
               ? 'Findings will appear here while ChatGPT reviews the available text.'
               : 'No citation concerns were recorded in the text reviewed. The progress above shows the scope inspected.',
         ),
@@ -1882,12 +1942,47 @@ export class ReviewPanelClient {
     return details;
   }
 
+  private manuscriptOutputs(panel: ReviewPanel): ReviewOutputDescription[] {
+    if (panel.manuscript.format === 'pdf')
+      return [reviewOutputCopy.manuscriptPdf];
+    if (panel.manuscript.origin?.scope === 'selected-files')
+      return [reviewOutputCopy.selectedSources];
+    if (panel.manuscript.origin?.scope === 'repository-archive')
+      return [reviewOutputCopy.sourceZip];
+    return [reviewOutputCopy.sourceZip, reviewOutputCopy.selectedSources];
+  }
+
+  private outputDetails(
+    inputs: readonly ReviewOutputDescription[],
+  ): HTMLDetailsElement {
+    const details = this.disclosure(
+      'review-outputs',
+      'What each input produces',
+    );
+    details.className = 'rai-output-details';
+    const list = this.make('dl');
+    for (const input of inputs)
+      list.append(
+        this.make('dt', input.label),
+        this.make(
+          'dd',
+          [input.preserved, input.deliverables, input.saved, input.limits].join(
+            ' ',
+          ),
+        ),
+      );
+    details.append(list);
+    return details;
+  }
+
   private footer(panel: ReviewPanel): HTMLElement {
     const footer = this.make('footer', undefined, 'rai-footer');
     const actions = this.make('div', undefined, 'rai-export-actions');
     for (const item of panel.exports) {
-      const download = this.button(item.label, `export-${item.kind}`, () =>
-        this.download(item.kind),
+      const download = this.button(
+        nativeDownloadLabels[item.kind],
+        `export-${item.kind}`,
+        () => this.download(item.kind),
       );
       download.disabled = !!this.busy || !this.canDecide() || !item.available;
       if (item.reason) download.title = item.reason;
@@ -1906,6 +2001,7 @@ export class ReviewPanelClient {
       actions.append(more);
     }
     footer.prepend(actions);
+    footer.append(this.outputDetails(this.manuscriptOutputs(panel)));
     if (panel.limitations.length) {
       const limitations = this.disclosure(
         'review-limitations',

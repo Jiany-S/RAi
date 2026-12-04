@@ -1,9 +1,29 @@
+import {
+  legacyReviewPath,
+  portalNativePdfSummary,
+  reviewOutputCopy,
+} from './review-output-copy.js';
+
+export function escapePortalText(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+const portalPdfGuidance =
+  portalNativePdfSummary + ' ' + reviewOutputCopy.manuscriptPdf.preserved;
+const portalSourceGuidance =
+  'Upload a LaTeX/BibTeX source ZIP for the legacy source review. From Overleaf, download the project’s source ZIP. Add supporting-paper PDFs on the project’s citation review page.';
+
 /** Static external assets: private values are rendered only with textContent. */
 export const projectPageHtml = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RAi projects</title><link rel="stylesheet" href="/assets/citation-projects.css"><script defer src="/assets/citation-projects.js"></script></head>
 <body><header><a href="/projects">RAi projects</a><div><span id="account">Loading account…</span> <button id="logout" type="button">Sign out</button></div></header>
-<main><h1>Your citation projects</h1><p>For findings, evidence, accept/reject decisions and accepted source changes in RAi, upload your LaTeX/BibTeX source ZIP. From Overleaf, download the project's source ZIP. Manuscript PDFs support reading in ChatGPT; their chat findings do not update this platform.</p><p id="message" role="status" aria-live="polite">Loading projects…</p>
-<section aria-labelledby="upload-heading"><h2 id="upload-heading">Import a draft</h2><form id="upload"><label>PDF or source ZIP (up to 10 MiB)<input id="file" type="file" accept=".pdf,.zip,application/pdf,application/zip" required></label><p id="file-guidance" role="status" aria-live="polite">Choose a LaTeX/BibTeX source ZIP for the tracked review workflow. Add supporting-paper PDFs inside that project's citation review page.</p><label>Destination<select id="target" required><option value="auto">Choose automatically</option><option value="">Choose a destination</option><option value="new">Create a new project</option></select></label><label>Project title (optional for a new project)<input id="title" maxlength="200" autocomplete="off"></label><button id="submit" type="submit">Import selected file</button><progress id="progress" value="0" max="100" hidden></progress><p id="upload-status" role="status" aria-live="polite"></p></form></section>
+<main><h1>Your citation projects</h1><p>${escapePortalText(legacyReviewPath)} ${escapePortalText(portalPdfGuidance)}</p><p id="message" role="status" aria-live="polite">Loading projects…</p>
+<section aria-labelledby="upload-heading"><h2 id="upload-heading">Import a draft</h2><form id="upload"><label>PDF or source ZIP (up to 10 MiB)<input id="file" type="file" accept=".pdf,.zip,application/pdf,application/zip" required></label><p id="file-guidance" role="status" aria-live="polite">${escapePortalText(portalSourceGuidance)}</p><label>Destination<select id="target" required><option value="auto">Choose automatically</option><option value="">Choose a destination</option><option value="new">Create a new project</option></select></label><label>Project title (optional for a new project)<input id="title" maxlength="200" autocomplete="off"></label><button id="submit" type="submit">Import selected file</button><progress id="progress" value="0" max="100" hidden></progress><p id="upload-status" role="status" aria-live="polite"></p></form></section>
 <section aria-labelledby="projects-heading"><h2 id="projects-heading">Owned projects</h2><ul id="projects"></ul><button id="more" type="button" hidden>Load more projects</button></section><section id="detail" hidden aria-labelledby="detail-heading"><h2 id="detail-heading">Project</h2><p id="project-identity"></p><form id="rename"><label>Project title<input id="rename-title" maxlength="200" required></label><button type="submit">Save title</button></form><button id="delete" type="button">Delete this project</button><h3>Draft versions and import status</h3><ul id="snapshots"></ul><p>Received means stored for processing. Ready means extraction finished; it does not mean citations have been reviewed. Open citation review to inspect the findings, source evidence and proposed corrections recorded by ChatGPT.</p></section></main></body></html>`;
 
 export const projectPageStyle = `:root{font-family:system-ui,sans-serif;color:#182334;background:#f4f6fa;line-height:1.5}*{box-sizing:border-box}body{margin:0}header{padding:1rem 2rem;background:#122d4d;color:white;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}header a{color:white;font-weight:700}main{max-width:1000px;margin:2rem auto;padding:0 1rem}h1,h2,h3{line-height:1.2}section{background:white;border:1px solid #d9dfeb;border-radius:10px;padding:1.5rem;margin:1.5rem 0}form{display:grid;gap:1rem}label{display:grid;gap:.3rem}input,select,button{font:inherit;padding:.55rem;border:1px solid #8494aa;border-radius:5px}button{cursor:pointer;background:#eaf1fb;width:fit-content}button:disabled{cursor:wait;opacity:.65}a{color:#174f93}li{margin:.6rem 0;overflow-wrap:anywhere}progress{width:100%}#account,#project-identity{font-size:.85rem;overflow-wrap:anywhere}#delete{margin-top:1rem}#message{min-height:1.5em}[hidden]{display:none!important}:focus-visible{outline:3px solid #f4ba49;outline-offset:3px}`;
@@ -11,6 +31,8 @@ export const projectPageStyle = `:root{font-family:system-ui,sans-serif;color:#1
 export const projectPageScript = String.raw`(() => {
   'use strict';
   const el = id => document.getElementById(id);
+  const pdfGuidance = ${JSON.stringify(portalPdfGuidance).replaceAll('<', '\\u003c')};
+  const sourceGuidance = ${JSON.stringify(portalSourceGuidance).replaceAll('<', '\\u003c')};
   let csrf = '', projects = [], cursor, detail, busy = false, key = '', intent = '', polling = false, stopped = false;
   const pending = new Map();
   const retired = new Set();
@@ -57,7 +79,7 @@ export const projectPageScript = String.raw`(() => {
     el('snapshots').replaceChildren();
     const active = detail.snapshots.find(snapshot => snapshot.id === detail.project.activeSnapshotId), pdf = active?.mediaType === 'application/pdf';
     const reviewLink = element('a', pdf ? 'Read PDF in ChatGPT' : 'Open citation review'); reviewLink.href = '/projects/' + encodeURIComponent(id) + '/review'; const reviewItem = element('li'); reviewItem.append(reviewLink);
-    if (pdf) reviewItem.append(element('p', 'PDF reading stays in ChatGPT. Upload this manuscript’s LaTeX/BibTeX source ZIP to this project for tracked findings, decisions and accepted source changes.'));
+    if (pdf) reviewItem.append(element('p', pdfGuidance));
     el('snapshots').append(reviewItem);
     for (const snapshot of detail.snapshots) {
       const item = element('li', snapshot.filename + ' — ' + stateLabel(snapshot.state) + (snapshot.id === detail.project.activeSnapshotId ? ' · current draft' : '') + (snapshot.limitations.length ? ' · ' + snapshot.limitations.map(limitLabel).join(' ') : ''));
@@ -79,7 +101,7 @@ export const projectPageScript = String.raw`(() => {
     request.onload = () => { try { const result = JSON.parse(request.responseText); if(request.status >= 200 && request.status < 300) resolve(result); else reject(new Error(typeof result.code === 'string' && /^[A-Z_]+$/.test(result.code) ? result.code : 'UPLOAD_FAILED')); } catch { reject(new Error('UPLOAD_FAILED')); } };
     request.send(JSON.stringify(body));
   }); }
-  el('file').addEventListener('change', () => { key = ''; intent = ''; const file = el('file').files[0]; el('file-guidance').textContent = file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') ? 'Selected manuscript PDF: reading in ChatGPT only. Its chat findings will not appear here. Choose a LaTeX/BibTeX source ZIP for tracked findings, accept/reject and export.' : 'Choose a LaTeX/BibTeX source ZIP for the tracked review workflow. Add supporting-paper PDFs inside that project’s citation review page.'; });
+  el('file').addEventListener('change', () => { key = ''; intent = ''; const file = el('file').files[0]; el('file-guidance').textContent = file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') ? pdfGuidance : sourceGuidance; });
   el('upload').addEventListener('submit', async event => {
     event.preventDefault(); if (busy) return;
     const file = el('file').files[0], target = el('target').value;
