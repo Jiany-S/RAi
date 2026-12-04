@@ -62,6 +62,11 @@ scroll area. Expanded view leaves a 184px bottom reserve plus the current host s
 area for the overlaid composer; actions are in document flow. This is a conservative
 layout allowance, not a measurement of every native composer's height.
 
+Responsive comparison grids and header wrapping follow the panel's named inline-size
+container, so a 390px embedded card stacks even in a wide browser. Browsers without
+container queries retain the same rules as viewport-media fallbacks. Wide panels
+retain the two-column comparison. See [MDN's container-query guide](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries).
+
 The design follows the native/neutral hierarchy in [OpenAI's UI guidance](https://developers.openai.com/plugins/concepts/ui-guidelines),
 live context handling in [OpenAI's official examples](https://github.com/openai/openai-apps-sdk-examples/blob/main/src/get-host-context/App.tsx),
 the deliberate reading hierarchy in [Anthropic's frontend-design skill](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md),
