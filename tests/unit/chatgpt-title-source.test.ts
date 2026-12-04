@@ -126,3 +126,15 @@ it('keeps both title providers within the unchanged per-search dispatch ceiling'
   expect(await h.port.search('CONTROL ONLY title', signal())).toEqual([]);
   expect(h.fetcher).toHaveBeenCalledTimes(1);
 });
+
+it('does not replace an unversioned arXiv title hit with an unobserved revision', async () => {
+  const h = harness(
+    (url) =>
+      feed([
+        entry(url.searchParams.has('id_list') ? '1706.03762v8' : '1706.03762'),
+      ]),
+    60,
+    [],
+  );
+  expect(await h.port.search('CONTROL ONLY title', signal())).toEqual([]);
+});
