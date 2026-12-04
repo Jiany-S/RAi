@@ -99,6 +99,7 @@ const host: ReviewHost = {
   supportsDownloads: () => !!app.getHostCapabilities()?.downloadFile,
   supportsLinks: () =>
     !!app.getHostCapabilities()?.openLinks || !!openai?.openExternal,
+  preferredDownloadDelivery: () => (openai?.openExternal ? 'direct' : 'native'),
   download: (file) =>
     app.downloadFile({
       contents: [

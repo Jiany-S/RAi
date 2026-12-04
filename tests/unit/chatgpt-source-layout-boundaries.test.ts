@@ -243,3 +243,113 @@ it('bypasses recovery for original ZIP/PDF and pinned GitHub selected paths', as
       Buffer.from(entries.find((v) => v.path === original.filename)!.bytes),
     ).toEqual(original.bytes);
 });
+
+it.each(['\n', '\r\n', '\r'])(
+  'withholds dependency authority on later lines after an included literal stop (%j)',
+  async (ending) => {
+    for (const stop of [
+      '\\endinput',
+      '{\\endinput}',
+      '\\iftrue\\endinput\\fi',
+      '\\ifdraft{\\endinput}\\fi',
+      '\\ifdraft\\else\\endinput\\fi',
+      '\\ifdraft\\ifodd1\\endinput\\fi\\fi',
+    ]) {
+      const result = await inspect([
+        file('main.tex', main('\\input{preamble}')),
+        file(
+          'preamble.tex',
+          stop + ending + '\\bibliography{dormant/references}' + ending,
+        ),
+        file('references(1).bib', bib),
+      ]);
+      expect(result.sourceBindings).toEqual([]);
+      expect(result.state).toBe('partial');
+    }
+  },
+);
+
+it.each(['\\endinput', '{\\endinput}', '\\iftrue\\endinput\\fi'])(
+  'retains current-line dependency continuation after %s',
+  async (stop) => {
+    const result = await inspect([
+      file('main.tex', main('\\input{preamble}')),
+      file('preamble.tex', stop + '\\bibliography{references}\n'),
+      file('references(1).bib', bib),
+    ]);
+    expect(result.sourceBindings.map((v) => v.manuscriptPath)).toEqual([
+      'references.bib',
+    ]);
+  },
+);
+
+it('retains last-line continuation at EOF and resumes unconditional parent declarations', async () => {
+  const lastLine = await inspect([
+    file('main.tex', main('\\input{preamble}')),
+    file('preamble.tex', '\\endinput\\bibliography{references}'),
+    file('references(1).bib', bib),
+  ]);
+  expect(lastLine.sourceBindings.map((v) => v.manuscriptPath)).toEqual([
+    'references.bib',
+  ]);
+  const parent = await inspect([
+    file('main.tex', main('\\input{preamble}\r\n\\bibliography{references}')),
+    file(
+      'preamble.tex',
+      '{\\endinput}\r\n\\bibliography{dormant/references}\r\n',
+    ),
+    file('references(1).bib', bib),
+  ]);
+  expect(parent.sourceBindings.map((v) => v.manuscriptPath)).toEqual([
+    'references.bib',
+  ]);
+});
+
+it('does not allow a child reached only after endinput to authorize or compete for a binding', async () => {
+  const files = [
+    file('main.tex', main('\\input{preamble}')),
+    file('preamble.tex', '\\endinput\n\\input{child}\n'),
+    file('child.tex', '\\bibliography{dormant/references}\n'),
+    file('references(1).bib', bib),
+  ];
+  const stopped = await inspect(files);
+  expect(stopped.sourceBindings).toEqual([]);
+  const parent = await inspect([
+    file('main.tex', main('\\input{preamble}\n\\bibliography{references}')),
+    ...files.slice(1),
+  ]);
+  expect(parent.sourceBindings.map((v) => v.manuscriptPath)).toEqual([
+    'references.bib',
+  ]);
+});
+
+it('allows a separate unconditional route to a child also mentioned after a stopped include', async () => {
+  const result = await inspect([
+    file('main.tex', main('\\input{preamble}\n\\input{child}')),
+    file('preamble.tex', '\\iftrue\\endinput\\fi\n\\input{child}\n'),
+    file('child.tex', '\\bibliography{references}\n'),
+    file('references(1).bib', bib),
+  ]);
+  expect(result.sourceBindings.map((v) => v.manuscriptPath)).toEqual([
+    'references.bib',
+  ]);
+});
+
+it.each([
+  '% \\endinput\n',
+  '\\newcommand{\\stopExample}{\\endinput}\n',
+  '\\verb|\\endinput|\n',
+  '\\begin{verbatim}\n\\endinput\n\\end{verbatim}\n',
+])(
+  'ignores a masked endinput example for dependency authority: %s',
+  async (harmless) => {
+    const result = await inspect([
+      file('main.tex', main('\\input{preamble}')),
+      file('preamble.tex', harmless + '\\bibliography{references}\n'),
+      file('references(1).bib', bib),
+    ]);
+    expect(result.sourceBindings.map((v) => v.manuscriptPath)).toEqual([
+      'references.bib',
+    ]);
+  },
+);

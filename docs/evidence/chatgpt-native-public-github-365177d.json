@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "rai-chatgpt-native-public-github-engineering@1",
+  "sourceCommit": "365177d50e10bb932cd4005b68fc80ee68661f1b",
+  "classification": "Primary AI operator native transport and static-report checks on a public template; not a semantic benchmark or human study",
+  "requestedRepositoryUrl": "https://github.com/fromcaio/latex-academic-article",
+  "resolvedPublicCommit": "13c7eb2beabfc0e6dd67aaf729bb6b10bc57d618",
+  "review": {
+    "reviewedUnits": 17,
+    "totalUnits": 17,
+    "findings": 5,
+    "accepted": 0,
+    "rejected": 0,
+    "unresolved": 1,
+    "pending": 4,
+    "refreshPreservedDecision": true,
+    "unsupportedAcceptDisabled": true,
+    "sourceProjectDownloadDisabled": true
+  },
+  "actualStaticReport": {
+    "byteLength": 7111,
+    "sha256": "855e642ea5ac389c4038a04cbb188473345c70850d08fd3b86ba98a909f264eb"
+  },
+  "artifactChecksPassed": 9,
+  "artifactChecksTotal": 9,
+  "artifactChecks": {
+    "actual_download_matches_observed_bytes_and_hash": true,
+    "five_static_finding_articles": true,
+    "one_unresolved_and_four_pending": true,
+    "coverage_reports_17_of_17": true,
+    "no_accepted_recommendation": true,
+    "no_active_tags": true,
+    "no_event_attributes": true,
+    "no_private_delivery_links": true,
+    "no_active_url_schemes": true
+  },
+  "sourceReceiptSha256": "85aaa1393021b0990d64093548b2ce1051ad450af7b638ffa64becd8499a47c5",
+  "acceptedPublicTemplateEditsClaimed": false,
+  "fullRemoteRepositoryInventoryAttested": false,
+  "privateChatIdsCapabilitiesUserPathsOrSourceExcerptsIncluded": false,
+  "humanAcceptance": null,
+  "qualityImprovementOverVanillaGpt": null
+}

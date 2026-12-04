@@ -103,8 +103,29 @@ isolates the proposed agent workflow. Report harmful edits, supported suggestion
 researcher effort, latency and failures. Do not infer a win from an attractive panel or unit tests.
 
 The actual ced1 native GitHub attempt imported five selected original files, retrieved the original
-PMLR paper, saved three paragraph assessments and real app decisions. Its native download was
-declined and explicit standard-link delivery appended a return query rejected by the exact-ticket
+PMLR paper, saved three paragraph assessments and real app decisions. Its native download returned
+`isError` and explicit standard-link delivery appended a return query rejected by the exact-ticket
 route. Preserve that first failure. The v3 component uses ChatGPT's documented no-redirect extension
 for direct artifact links; actual downloaded bytes and unrepaired compilation remain acceptance
 gates, not conclusions from this compatibility fix.
+
+## Initial download method
+
+Later root-run ChatGPT trials of a GitHub project ZIP, PDF report, supplied-source ZIP and public
+GitHub report again returned `isError` through advertised `App.downloadFile`. Explicit
+`openExternal({href, redirectUrl:false})` then delivered the actual files, verified on disk. Those
+first host errors remain evidence; `isError` alone does not identify cancellation, refusal or the
+cause of failure. These are engineering observations, not researcher acceptance.
+
+The trusted `ReviewHost` adapter now has optional `preferredDownloadDelivery()`. The ChatGPT
+entry selects `direct` only when its documented `openExternal` helper is present; other MCP hosts
+keep negotiated native-first delivery. The bridge applies this preference only after its existing
+receipt and current-review validation, and only if direct-link delivery is available. Tool data,
+model output and previous delivery failures cannot set or change the preference.
+
+Each click still requests a fresh server receipt and attempts exactly one method. Direct delivery
+keeps the exact issued URL with `redirectUrl:false`. A failed or refused request never triggers
+another method automatically; existing explicit retry/direct recovery remains. Private receipt
+metadata, URL checks, owner/version/source-generation fences and server single-use validation
+are unchanged. The new initial selection needs root's actual native retest; controlled bridge
+checks do not establish host delivery or downloaded-byte correctness for this candidate.

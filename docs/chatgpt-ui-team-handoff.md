@@ -8,37 +8,36 @@ The verified runtime checkpoint is `365177d50e10bb932cd4005b68fc80ee68661f1b` (D
 Later commits may add handoff documentation or pending fixes; the evidence below remains pinned
 to that checkpoint until a new revision is actually checked.
 
-Staging subsequently advanced to the narrow save/export hotfix
-`4e22c2f9b823b1fda9b379d2e1740846bde0fe80`. Its full local verification,
-[required CI](https://github.com/Jiany-S/RAi/actions/runs/47320349002) and 126 live
-HTTP/catalog/static-resource checks passed. That deployment preserves the original
-v3 UI; it does not deploy the newer layout and intake changes below. Fresh native
-save verification remains pending. The earlier native artifacts stay pinned to
-`365177d`.
+The preserved handoff history also records a narrow save/export hotfix at
+`4e22c2f9b823b1fda9b379d2e1740846bde0fe80`, with
+[CI 47320349002](https://github.com/Jiany-S/RAi/actions/runs/47320349002), full local verification
+and 126 HTTP checks reported. That checkpoint retains the v3 UI; fresh native save checks
+were pending. Confirm the actual current deployment against a fresh unchanged-state preflight
+before another rollout. The native artifacts below remain pinned to `365177d`.
 
-The PR also includes these follow-up code checkpoints: source-layout recovery
-`258288b` with boundary fixes `a97485d`, the reading hierarchy/source-link design `d145587`
-with exact-link follow-up `72e7400` and panel-width fixes `087fe70`, effective source-routing
-guidance/typed provider recovery `da7b611`, and accurate incomplete-download copy `ffa25d5`.
-Their focused checks passed before composition. Full combined
-[CI47322623193](https://github.com/Jiany-S/RAi/actions/runs/47322623193) passed at
-`555a569`. The ancestry alignment with consolidated #187 at `2ad8116` has the
-same exact tree as `555a569`. Fresh native tests of these changes remain pending;
-the newer UI/intake code is not the currently deployed runtime.
-The shared branch also preserves the separately reviewed save-acknowledgment fix `7f0dc6d`
-and citation-template `\endinput` handling `b01f9cb` with boundary checks `4e22c2f`.
+The PR includes source-layout recovery `258288b`/`a97485d`, review design
+`d145587`/`72e7400`/`087fe70`, source guidance `da7b611`, accurate download feedback `ffa25d5`,
+and delivery preference `8dfe14d`. Consolidated #187 ancestry is preserved; `2ad8116` had the
+same tree as `555a569`, whose [CI 47322623193](https://github.com/Jiany-S/RAi/actions/runs/47322623193)
+passed. The final publication includes later reviewed children and needs its own full checks.
 
-The original source-layout review found two boundaries that `a97485d` now fixes: explicitly
-qualified upload paths stay in their supplied folders, and conditional TeX declarations or
-conditional-only descendants do not authorize automatic recovery. A `\newif` declaration is
-not itself an open conditional. Independent AI review passed 34/34 controlled checks and
-approved this child for staging validation. The first failed review is retained. This is
-separate from composed verification, native acceptance and protected-main code-owner approval.
+Source boundary fixes keep qualified uploads in their supplied folders and prevent conditional
+TeX declarations/conditional-only descendants from authorizing recovery. A `\newif` declaration
+is not itself an open conditional. The original 34-control review and its first failure remain
+retained. Grouped/conditional `\endinput` compatibility is fixed by `2ee7bef`/`4e24b0e`:
+independent review passed 68 controls (34 new, 34 prior reruns), with four successful first
+XeLaTeX calls. Other 275 runtime blobs match `555a569`; 46 earlier combined controls are
+explicitly reused, not represented as newly rerun. This is AI staging-validation review,
+separate from code-owner/human approval.
 
-Publication checks on the composed code passed 239 focused tests across 17 files, server/UI
-typecheck, full lint/format checks, the static UI build and preview generation.
-Full aggregate CI subsequently passed as linked above; independent code-owner
-review and fresh native tests of these changes remain pending.
+Delivery child `8dfe14d` passed 23 independent bridge/link/privacy/refusal/stale/portability
+controls. A trusted ChatGPT direct-download helper becomes the initial one-click choice when
+available; generic MCP hosts remain native-first. There is one attempt and no automatic fallback
+after refusal. Earlier host failures stay recorded. The new default is pending native testing.
+
+Publication checks passed 282 focused tests across 17 files, server/UI typecheck, full
+lint/format/diff checks, static UI build and preview generation. Full aggregate verification,
+actual CI execution-tree proof and fresh native tests remain gates for this final publication.
 
 ## Get the code and run the focused checks
 
@@ -148,6 +147,8 @@ The [PDF report evidence](evidence/chatgpt-native-pdf-365177d.json) and
 [supplied-source ZIP evidence](evidence/chatgpt-native-zip-support-365177d.json) summarize later
 independent checks at the same live pin. They contain hashes and scoped results, without
 private conversation links, user paths or full manuscript/source quotations.
+The [bare public GitHub trial](evidence/chatgpt-native-public-github-365177d.json) separately
+records 17/17 reviewed units and a saved static findings report; it claims no accepted edits.
 
 | Journey/check at `365177d`          | Observed state                                                                                                                                                                                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -432,3 +432,207 @@ it('honors declarations on the same line as endinput and resumes the parent', ()
   expect(manuscriptCitationTemplate(input, generic)).toBe(generic);
   expect(manuscriptCitationTemplate(input, biblatex)).toBe(biblatex);
 });
+
+const includedPreamble = (text: string, parent = ''): Draft => {
+  const input = draft('\\input{preamble}\n' + parent);
+  return { ...input, sources: { ...input.sources, 'preamble.tex': text } };
+};
+
+it.each(['\n', '\r\n', '\r'])(
+  'treats balanced-group endinput as executable through the current line only (%j)',
+  (ending) => {
+    for (const group of [
+      '{\\endinput}',
+      '{{\\endinput}}',
+      '\\begingroup\\endinput\\endgroup',
+    ]) {
+      const input = includedPreamble(
+        group + ending + '\\usepackage{natbib}' + ending,
+      );
+      const original = structuredClone(input);
+      expect(manuscriptCitationTemplate(input, generic)?.citationCommand).toBe(
+        'cite',
+      );
+      expect(savedCitationTemplateCompatible(input, generic)).toBe(false);
+      expect(input).toEqual(original);
+    }
+  },
+);
+
+it.each(['\n', '\r\n', '\r'])(
+  'finishes the grouped endinput line and resumes the parent with zero brace depth (%j)',
+  (ending) => {
+    const stopped = includedPreamble(
+      '{\\endinput}' + ending + '\\usepackage{natbib}' + ending,
+      '\\RequirePackage{biblatex}',
+    );
+    const biblatex: ConfirmedTemplate = {
+      ...generic,
+      id: 'operator-generic-parencite@1',
+      citationCommand: 'parencite',
+    };
+    expect(manuscriptCitationTemplate(stopped, generic)?.citationCommand).toBe(
+      'cite',
+    );
+    expect(manuscriptCitationTemplate(stopped, biblatex)).toBe(biblatex);
+    const sameLine = includedPreamble(
+      '{\\endinput}\\usepackage{natbib}' + ending,
+    );
+    expect(manuscriptCitationTemplate(sameLine, generic)).toBe(generic);
+    expect(savedCitationTemplateCompatible(sameLine, generic)).toBe(true);
+  },
+);
+
+it.each([
+  '% {\\endinput}\n',
+  '\\newcommand{\\stopExample}{{\\endinput}}\n',
+  '\\def\\stopExample{{\\endinput}}\n',
+  '\\verb|{\\endinput}|\n',
+  '\\begin{verbatim}\n{\\endinput}\n\\end{verbatim}\n',
+  '{\\newif\\ifdraft}\n',
+])(
+  'does not execute masked endinput examples or newif declarator names: %s',
+  (example) => {
+    const input = includedPreamble(example + '\\usepackage{natbib}\n');
+    expect(manuscriptCitationTemplate(input, generic)).toBe(generic);
+    expect(savedCitationTemplateCompatible(input, generic)).toBe(true);
+  },
+);
+
+it.each(['\\iffalse{\\endinput}\\fi\n', '{\\iffalse\\endinput\\fi}\n'])(
+  'does not evaluate even a literal false branch to certify package text after its possible stop: %s',
+  (condition) => {
+    const input = includedPreamble(condition + '\\usepackage{natbib}\n');
+    expect(manuscriptCitationTemplate(input, generic)?.citationCommand).toBe(
+      'cite',
+    );
+    expect(savedCitationTemplateCompatible(input, generic)).toBe(false);
+  },
+);
+
+it('uses the safe fresh command and refuses an old incompatible saved acceptance without repairing it', async () => {
+  const input = includedPreamble('{\\endinput}\r\n\\usepackage{natbib}\r\n');
+  const selected = manuscriptCitationTemplate(input, generic)!;
+  const fresh = await accepted(selected, input);
+  expect(fresh.artifact.proposedSources['main.tex']).toContain(
+    '\\cite{synthetic}',
+  );
+  expect(fresh.artifact.proposedSources['main.tex']).not.toContain(
+    '\\citep{synthetic}',
+  );
+  expect(fresh.artifact.draft.sources['preamble.tex']).toBe(
+    input.sources['preamble.tex'],
+  );
+  const old = await accepted(generic, input),
+    preserved = structuredClone(old.checkpoint);
+  expect(old.artifact.proposedSources['main.tex']).toContain(
+    '\\citep{synthetic}',
+  );
+  expect(() =>
+    savedSourceProposalZip(old.checkpoint, old.artifact.draft),
+  ).toThrow('REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE');
+  expect(old.checkpoint).toEqual(preserved);
+  expect(old.artifact.draft.sources).toEqual(input.sources);
+});
+
+it('preserves a valid same-line package acceptance byte-for-byte in saved export', async () => {
+  const input = includedPreamble('{\\endinput}\\usepackage{natbib}\n');
+  const { artifact, checkpoint } = await accepted(generic, input);
+  const changed = Object.fromEntries(
+    Object.entries(artifact.proposedSources).filter(
+      ([path, text]) => artifact.draft.sources[path] !== text,
+    ),
+  );
+  expect(savedSourceProposalZip(checkpoint, artifact.draft)).toEqual(
+    sourceProposalZip(changed),
+  );
+});
+
+it('processes an input on the same grouped-endinput line before resuming the parent', () => {
+  const original = includedPreamble('{\\endinput}\\input{packages}\n');
+  const input = {
+    ...original,
+    sources: { ...original.sources, 'packages.tex': '\\usepackage{natbib}\n' },
+  };
+  expect(manuscriptCitationTemplate(input, generic)).toBe(generic);
+  expect(savedCitationTemplateCompatible(input, generic)).toBe(true);
+});
+
+it('does not inspect body-only grouped endinput or packages as preamble availability', () => {
+  const input = draft('', '{\\endinput}\\usepackage{natbib}');
+  expect(manuscriptCitationTemplate(input, generic)?.citationCommand).toBe(
+    'cite',
+  );
+  expect(savedCitationTemplateCompatible(input, generic)).toBe(false);
+});
+
+it.each(['\n', '\r\n', '\r'])(
+  'withholds later package availability after a possibly executed conditional stop (%j)',
+  (ending) => {
+    for (const condition of [
+      '\\iftrue\\endinput\\fi',
+      '\\ifdraft\\endinput\\fi',
+      '\\ifdraft\\else\\endinput\\fi',
+      '\\newif\\ifdraft\\ifdraft\\endinput\\fi',
+      '\\ifdraft{\\ifodd1\\endinput\\fi}\\fi',
+      '\\ifcase0\\or\\endinput\\fi',
+    ]) {
+      const input = includedPreamble(
+        condition + ending + '\\usepackage{natbib}' + ending,
+      );
+      const before = structuredClone(input);
+      expect(manuscriptCitationTemplate(input, generic)?.citationCommand).toBe(
+        'cite',
+      );
+      expect(savedCitationTemplateCompatible(input, generic)).toBe(false);
+      expect(input).toEqual(before);
+    }
+  },
+);
+
+it('preserves known unconditional packages, same-line commands and parent continuation around a possible stop', () => {
+  const before = includedPreamble(
+    '\\usepackage{natbib}\n\\ifdraft\\endinput\\fi\n',
+  );
+  expect(manuscriptCitationTemplate(before, generic)).toBe(generic);
+  const sameLine = includedPreamble(
+    '\\iftrue\\endinput\\fi\\usepackage{natbib}\n',
+  );
+  expect(manuscriptCitationTemplate(sameLine, generic)).toBe(generic);
+  const parent = includedPreamble(
+    '\\ifdraft{\\endinput}\\fi\n\\usepackage{natbib}\n',
+    '\\RequirePackage{biblatex}',
+  );
+  const biblatex: ConfirmedTemplate = {
+    ...generic,
+    id: 'operator-generic-parencite@1',
+    citationCommand: 'parencite',
+  };
+  expect(manuscriptCitationTemplate(parent, generic)?.citationCommand).toBe(
+    'cite',
+  );
+  expect(manuscriptCitationTemplate(parent, biblatex)).toBe(biblatex);
+});
+
+it('refuses old saved conditional-stop citep acceptance without changing its evidence, edits or source bytes', async () => {
+  const input = includedPreamble(
+    '\\iftrue\\endinput\\fi\n\\usepackage{natbib}\n',
+  );
+  const old = await accepted(generic, input),
+    preserved = structuredClone(old.checkpoint);
+  expect(savedCitationTemplateCompatible(old.artifact.draft, generic)).toBe(
+    false,
+  );
+  expect(() =>
+    savedSourceProposalZip(old.checkpoint, old.artifact.draft),
+  ).toThrow('REVIEW_SOURCE_DOWNLOAD_UNAVAILABLE');
+  expect(old.checkpoint).toEqual(preserved);
+  expect(old.artifact.draft.sources).toEqual(input.sources);
+  const fresh = await accepted(
+    manuscriptCitationTemplate(input, generic)!,
+    input,
+  );
+  expect(fresh.artifact.proposedSources['main.tex']).toContain(
+    '\\cite{synthetic}',
+  );
+});
