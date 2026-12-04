@@ -98,6 +98,8 @@ links first; a renderer adds a separate loading, authorization and performance p
 
 The [sanitized engineering checkpoint](evidence/chatgpt-native-engineering-365177d.json) records
 the scope and hashes without private conversation links, file IDs, tickets or local credentials.
+The [tiny synthetic input and actual accepted export](evidence/native-chatgpt-365177d/README.md)
+are included so collaborators can inspect the exact source difference or compile the example.
 
 | Journey/check at `365177d`          | Observed state                                                                                                                                                                                |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

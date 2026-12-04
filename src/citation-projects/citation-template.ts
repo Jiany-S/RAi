@@ -19,7 +19,8 @@ function packages(project: Project): Set<string> {
     visited.add(file);
     const preamble = project.proseSources[file];
     if (preamble === undefined) return;
-    for (let index = 0; index < preamble.length; index++) {
+    let end = preamble.length;
+    for (let index = 0; index < end; index++) {
       const character = preamble[index];
       if (character === '{') depth++;
       if (character === '}') depth--;
@@ -32,7 +33,13 @@ function packages(project: Project): Set<string> {
       if (/^if/u.test(name)) conditionalDepth++;
       if (name === 'fi') conditionalDepth = Math.max(0, conditionalDepth - 1);
       if (conditionalDepth) continue;
-      const rest = preamble.slice(index + 1);
+      if (name === 'endinput') {
+        // TeX finishes the current line before ending the included file.
+        const lineEnd = preamble.indexOf('\n', index + 1);
+        if (lineEnd >= 0) end = lineEnd;
+        continue;
+      }
+      const rest = preamble.slice(index + 1, end);
       if (name === 'begin' && /^\s*\{\s*document\s*\}/u.test(rest)) {
         body = true;
         return;
