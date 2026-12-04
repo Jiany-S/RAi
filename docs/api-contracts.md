@@ -41,7 +41,7 @@ are review reports; LaTeX corrected-project exports preserve imported files and 
 citation additions. See [the shared backend contract](../src/chatgpt-review/README.md) for bounds,
 unsupported replacement edits and recovery. Earlier profiles below are retained independently.
 
-New component renders use `ui://rai/citation-review-v3.html`; exact v2 and v1 resource aliases
+New component renders use `ui://rai/citation-review-v4.html`; exact v3, v2 and v1 resource aliases
 remain static and document-free for saved cards. Direct artifact delivery prefers ChatGPT's
 `openExternal({href,redirectUrl:false})` extension even when standard MCP links are advertised.
 This preserves the exact short-lived ticket URL: the attachment route continues to reject all
@@ -508,6 +508,11 @@ The [source retrieval contract](citation-review-source-retrieval.md) defines
 `rai-source-snapshot@1` and the five-tool `rai-cited-source-review@1` extension.
 `review:mcp --source-snapshot=...` explicitly selects a bounded host file; it conflicts with
 live/fixture modes. Default eight-tool registration remains unchanged.
+
+With `--serve --source-snapshot=...`, fresh request transports share one cited-review
+manager for the runtime's review sessions. Source selections, inspections and report
+bindings therefore survive separate HTTP calls. Review ID, draft generation and
+source-binding checks continue to refuse cross-review and stale selections.
 
 Source-text windows are hash/version/UTF-16-bound selections; abstract windows are explicitly
 abstract and cannot become full-text SelectedPassage objects. Existing-citation verification

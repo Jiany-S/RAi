@@ -84,8 +84,11 @@ http_headers = { Authorization = "Bearer <contents of ~/.rai/review-mcp-token>" 
 ```
 
 The transport is stateless: each request gets a fresh MCP server over the shared
-sessions, with no server-initiated stream. Stop the server with Ctrl+C; drafts are
-not persisted.
+review sessions and optional cited-source sessions, with no server-initiated stream.
+Source selections and inspected bindings survive separate HTTP requests within the
+same runtime. They remain scoped to their review ID and draft generation; another
+review or a changed draft cannot reuse a selection. Stop the server with Ctrl+C;
+drafts are not persisted.
 
 With `--live`, the shared server allows 250 Crossref/arXiv requests per process
 (the stdio default is 100). The budget is shared by every client and reset only by a
@@ -98,7 +101,7 @@ calls. The panel-only entrypoint leaves stdout unused. Assets are embedded
 TypeScript strings, so compiled `dist` entrypoints need no separate static-asset
 copy.
 
-On the uncited-draft development branch, `pnpm review:ui --uncited-fixture` starts the same
+`pnpm review:ui --uncited-fixture` is available in this checkout and starts the same
 offline walkthrough with no in-text citation and an empty selected `refs.bib`. Inspect the
 proposed citation and new bibliography entry, accept it through the operator panel, and download
 the reviewed proposal. The exported `proposedSources` map contains the complete proposed `.tex`
