@@ -209,6 +209,20 @@ model-provided URLs or run LaTeX/shell commands from manuscript text.
 A loopback panel must validate bind address, Host, Origin, content type, body limits, and a
 human-channel CSRF capability; do not expose that capability to MCP/model tools. Local processes
 running as the operator remain trusted. Export/preview is not remote document writeback.
+
+`--serve` adds a loopback `/mcp` route to that panel so several local MCP clients share one
+session store. It keeps the panel's bind, Host and loopback checks, refuses any request carrying
+`Origin` or `Sec-Fetch-Site` before authentication, so a web page cannot reach it, and requires a
+bearer token compared in constant time. The token comes from `RAI_REVIEW_MCP_TOKEN` or a per-user
+file created with mode 0600 outside the repository, and it is never printed or logged. Any
+process able to read that file, or the client config holding it, can call the tools as the
+operator's MCP client. That is the same trust as the stdio case, not authentication of a person.
+The route exposes only the eight model tools. It never exposes the operator cookie, CSRF value or
+decision routes, so a tool caller still cannot accept, reject or apply edits. All clients share one
+session store and one public-index request budget, so one client can read or exhaust what another
+uses. That is acceptable only because every client acts for the same local operator. Evidence is
+bounded per claim and per review. Extra discovery leads are dropped with an explicit limitation, so
+one broad search cannot use up the review.
 The separate owned-intake app implements authenticated remote transport, ownership, bounded temporary
 file fetching and durable upload storage. These controls are not inherited by local review sessions;
 the owned source-review bridge adds separate binding checks below. Actual ChatGPT acceptance remains open.

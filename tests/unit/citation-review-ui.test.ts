@@ -10,12 +10,16 @@ import {
 } from '../../src/review-ui/demo.js';
 
 class Element {
+  id = '';
   textContent = '';
   className = '';
   value = '';
   hidden = false;
   disabled = false;
   children: Element[] = [];
+  dataset: Record<string, string> = {};
+  attributes = new Map<string, string>();
+  classList = { add() {}, remove() {} };
   listeners = new Map<string, () => unknown>();
   constructor(readonly tag: string) {}
   append(...elements: Element[]) {
@@ -26,6 +30,23 @@ class Element {
   }
   addEventListener(name: string, callback: () => unknown) {
     this.listeners.set(name, callback);
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes.set(name, value);
+  }
+  removeAttribute(name: string) {
+    this.attributes.delete(name);
+  }
+  contains() {
+    return false;
+  }
+  closest() {
+    return null;
+  }
+  scrollIntoView() {}
+  focus() {}
+  get childElementCount() {
+    return this.children.length;
   }
   get firstChild() {
     return this.children[0];
@@ -39,7 +60,7 @@ class Element {
   get allText(): string {
     return (
       this.textContent +
-      this.children.map((element) => element.allText).join(' ')
+      this.children.map((element) => element.allText).join('')
     );
   }
   descendants(): Element[] {
@@ -47,7 +68,7 @@ class Element {
   }
 }
 
-it('executes the actual panel script, renders hostile source text inertly, and binds the Accept click to exact IDs', async () => {
+it('renders intact draft text, binds the inspector decision to exact IDs, and closes it on a draft switch', async () => {
   const sessions = createSyntheticDemoSessions(),
     ref = await seedSyntheticDemo(sessions);
   try {
@@ -65,6 +86,7 @@ it('executes the actual panel script, renders hostile source text inertly, and b
       'resolution',
       'limitations',
       'history',
+      'manuscript',
       'claims',
       'open',
       'refresh',
@@ -80,26 +102,62 @@ it('executes the actual panel script, renders hostile source text inertly, and b
       'edit-draft',
     ])
       elements.set(id, new Element('div'));
+    const body = new Element('body');
+    const marks = () =>
+      elements
+        .get('manuscript')!
+        .descendants()
+        .filter((element) => element.dataset.findingIndex !== undefined);
+    const alternate = sessions.open({
+      root: 'other.tex',
+      sources: {
+        'other.tex':
+          '\\documentclass{article}\n\\begin{document}\nAnother draft.\n\\end{document}',
+      },
+    });
+    let finishAlternate!: () => void;
+    const pendingAlternate = new Promise<void>((resolve) => {
+      finishAlternate = resolve;
+    });
     const calls: { path: string; body?: Record<string, unknown> }[] = [];
     const context = createContext({
       document: {
-        getElementById: (id: string) => elements.get(id),
+        body,
+        getElementById: (id: string) =>
+          elements.get(id) ??
+          body.descendants().find((element) => element.id === id),
         createElement: (tag: string) => new Element(tag),
+        querySelectorAll: marks,
+        querySelector: (selector: string) =>
+          selector.includes('aria-expanded')
+            ? marks().find(
+                (element) => element.attributes.get('aria-expanded') === 'true',
+              )
+            : marks().find((element) =>
+                selector.includes('"' + element.dataset.findingIndex + '"'),
+              ),
       },
+      window: { innerWidth: 1280, scrollTo() {} },
       fetch: async (path: string, options?: { body: string }) => {
         const body = options
           ? (JSON.parse(options.body) as Record<string, unknown>)
           : undefined;
         calls.push({ path, ...(body ? { body } : {}) });
+        if (path === '/api/report' && body?.sessionId === alternate.sessionId)
+          await pendingAlternate;
         return {
           ok: true,
           json: async () =>
             path === '/api/bootstrap'
-              ? { csrf: 'fixture-csrf', sessions: [] }
+              ? { csrf: 'fixture-csrf', sessions: sessions.listForPanel() }
               : {
                   status: 'ok',
                   result:
-                    body?.action === 'accept' ? sessions.decide(body) : report,
+                    path === '/api/draft'
+                      ? sessions.draft(body)
+                      : body?.action === 'accept'
+                        ? sessions.decide(body)
+                        : sessions.report(body),
                 },
         };
       },
@@ -114,8 +172,27 @@ it('executes the actual panel script, renders hostile source text inertly, and b
     const displayed = structuredClone(report);
     displayed.contexts[0]!.before = hostile;
     displayed.evidence[0]!.record!.title = hostile;
+    const draft = sessions.draft(ref);
     context.fixtureReport = displayed;
-    new Script('render(fixtureReport)').runInContext(context);
+    context.fixtureDraft = draft;
+    const reassessed = structuredClone(displayed);
+    reassessed.evidence[0]!.support = 'unsupported';
+    context.reassessedReport = reassessed;
+    expect(
+      new Script(
+        'reviewSignature(fixtureReport) !== reviewSignature(reassessedReport)',
+      ).runInContext(context),
+    ).toBe(true);
+    new Script('render(fixtureReport, fixtureDraft)').runInContext(context);
+    const manuscript = elements.get('manuscript')!;
+    expect(
+      manuscript
+        .descendants()
+        .find((element) => element.className === 'paper-source')?.allText,
+    ).toBe(draft.sources['main.tex']);
+    expect(marks().map(({ tag, textContent }) => [tag, textContent])).toEqual([
+      ['mark', report.findings[0]!.gap.claim],
+    ]);
     expect(elements.get('claims')!.allText).toContain(hostile);
     expect(
       elements
@@ -124,12 +201,14 @@ it('executes the actual panel script, renders hostile source text inertly, and b
         .some((element) => element.tag === 'img'),
     ).toBe(false);
     expect(elements.get('coverage')!.textContent).toContain('1 / 1');
-    const accept = elements
-      .get('claims')!
+    marks()[0]!.listeners.get('click')!();
+    const inspector = body
       .descendants()
-      .find(
-        (element) => element.textContent === 'Accept this proposed citation',
-      )!;
+      .find((element) => element.id === 'review-popover')!;
+    expect(inspector.allText).toContain(hostile);
+    const accept = inspector
+      .descendants()
+      .find((element) => element.textContent === 'Accept suggestion')!;
     await accept.listeners.get('click')!();
     await new Promise((resolve) => setTimeout(resolve, 0));
     const preview = report.previews[0]!;
@@ -142,6 +221,18 @@ it('executes the actual panel script, renders hostile source text inertly, and b
       action: 'accept',
     });
     expect(sessions.report(ref).resolution.accepted).toBe(1);
+    const picker = elements.get('sessions')!;
+    picker.value = alternate.sessionId;
+    const switching = picker.listeners.get('change')!();
+    expect(inspector.hidden).toBe(true);
+    expect(inspector.children).toHaveLength(0);
+    expect(elements.get('download')!.disabled).toBe(true);
+    finishAlternate();
+    await switching;
+    expect(manuscript.allText).toContain('Another draft.');
+    expect(marks()).toHaveLength(0);
+    expect(inspector.hidden).toBe(true);
+    expect(picker.value).toBe(alternate.sessionId);
   } finally {
     sessions.close();
   }
