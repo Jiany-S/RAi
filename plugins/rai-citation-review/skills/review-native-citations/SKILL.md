@@ -43,7 +43,10 @@ never rewrite source text or invent a bibliography/DOI. Original ZIP/PDF and Git
 
 Use a plan, act, observe, check loop. Request `rai_review_work`, read every issued exact text unit,
 neighboring attribution and available source hints, then record all issued units with
-`rai_review_record`. Empty findings are valid. Own results, common knowledge in context, synthesis
+`rai_review_record`. Unless the researcher selected a narrower scope, traverse all prepared units.
+Follow `review.traversal.nextAction` after every operation. Its five-unit batch is a transport
+bound, not the requested review scope. Saving a checkpoint or opening the panel does not finish
+the review, and researcher decisions do not pause the sweep. Empty findings are valid. Own results, common knowledge in context, synthesis
 and continuing attribution do not automatically need a new citation. Copy an exact contiguous
 claim; preserve qualifiers and uncertainty. Keep concise questions and outcomes, not private
 reasoning transcripts.
@@ -59,8 +62,17 @@ Use `rai_review_propose` with exact quotes and returned receipt IDs. Judge the c
 wording against the original context and inspected text once. Preserve numerical, population,
 metric and methodological qualifications; narrow only when justified. Quote validation establishes
 the inspected text, not correctness of your semantic judgment. Unavailable or insufficient
-evidence stays unresolved. Stop when settled, access is unavailable, no new evidence appears or the
-declared budget is reached. Continue work until the batch is null or report the unassessed scope.
+evidence stays unresolved. Stop investigating that one citation question when it is settled,
+access is unavailable, no new evidence appears or its evidence budget is reached. Then continue
+the other manuscript units; an evidence stop does not terminate the text sweep. Repeat work/record
+until the exact server checkpoint is `prepared-scope-assessed` with `remainingPrepared:0`;
+`batch:null` corroborates the end of available text. Then render the panel once. A completed render
+has `nextAction:null` and finish guidance; follow it rather than rendering again. Unknown legacy
+prepared counts cannot establish completion. If an actual host/tool limit, cancellation, explicit researcher
+stop or blocking error interrupts the turn, report the actual reason, assessed/remaining prepared
+units and unavailable scope. Resume with `rai_review_work` on the same saved handle; do not
+reimport the manuscript or reset prior progress simply to continue. A partial report is recovery,
+not successful completion, and a model instruction cannot guarantee that the host keeps a turn open.
 
 ## Let the researcher decide
 

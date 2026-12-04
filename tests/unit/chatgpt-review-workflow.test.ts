@@ -59,7 +59,11 @@ async function fixture(
   );
   return { access, store, snapshots, deps, service, panel };
 }
-async function finding(service: ChatReviewService, panel: ReviewPanel) {
+async function finding(
+  service: ChatReviewService,
+  panel: ReviewPanel,
+  ambiguous = false,
+) {
   const work = await service.work(
     reviewOwner,
     { handle: panel.ref.handle },
@@ -80,7 +84,7 @@ async function finding(service: ChatReviewService, panel: ReviewPanel) {
                 claim: chatClaim,
                 kind: 'uncited-claim',
                 reason: 'Borrowed contribution requires attribution.',
-                ambiguous: false,
+                ambiguous,
               },
             ]
           : [],
@@ -89,7 +93,11 @@ async function finding(service: ChatReviewService, panel: ReviewPanel) {
     signal(),
   );
 }
-async function proposal(service: ChatReviewService, panel: ReviewPanel) {
+async function proposal(
+  service: ChatReviewService,
+  panel: ReviewPanel,
+  replacement?: string,
+) {
   const read = await service.source(
     reviewOwner,
     { handle: panel.ref.handle, searchTerms: 'benchmark' },
@@ -102,6 +110,7 @@ async function proposal(service: ChatReviewService, panel: ReviewPanel) {
       expectedVersion: read.panel.ref.version,
       findingId: panel.findings[0]!.id,
       question: 'Does the inspected benchmark support this claim?',
+      ...(replacement === undefined ? {} : { replacement }),
       evidence: [
         {
           receiptId: read.passages[0]!.id,
@@ -117,6 +126,139 @@ async function proposal(service: ChatReviewService, panel: ReviewPanel) {
   );
 }
 describe('shared native PDF and LaTeX review workflow', () => {
+  it.each(['pdf', 'latex'] as const)(
+    'blocks an explicitly unchanged %s recommendation without inventing a correction',
+    async (format) => {
+      const f = await fixture(format);
+      const assessed = await finding(f.service, f.panel);
+      const proposed = await proposal(f.service, assessed, chatClaim);
+      expect(proposed.findings[0]!.proposal).toMatchObject({
+        before: chatClaim,
+        after: chatClaim,
+        canAccept: false,
+        blockedReason:
+          'The proposed wording is unchanged; no correction is available.',
+      });
+      expect(proposed.findings[0]!.proposal!.after).not.toContain(
+        '[Proposed citation:',
+      );
+      expect(proposed.counts.accepted).toBe(0);
+      await expect(
+        f.service.decide(
+          reviewOwner,
+          {
+            handle: proposed.ref.handle,
+            expectedVersion: proposed.ref.version,
+            findingId: proposed.findings[0]!.id,
+            action: 'accept',
+            idempotencyKey: 'noop-recommendation-' + format,
+          },
+          signal(),
+        ),
+      ).rejects.toMatchObject({ code: 'REVIEW_PROPOSAL_BLOCKED' });
+    },
+  );
+
+  it.each(['pdf', 'latex'] as const)(
+    'refuses a legacy pending %s no-op even if its stored acceptance flag was true',
+    async (format) => {
+      const f = await fixture(format);
+      const assessed = await finding(f.service, f.panel);
+      const proposed = await proposal(f.service, assessed);
+      const state = await f.store.load(
+        reviewOwner.subject,
+        proposed.ref.handle,
+        signal(),
+      );
+      if (!state) throw Error('NO_FIXTURE_STATE');
+      const savedFinding = state.findings[0]!;
+      savedFinding.view.proposal!.after = savedFinding.view.proposal!.before;
+      savedFinding.view.proposal!.edits = [];
+      savedFinding.view.proposal!.canAccept = true;
+      savedFinding.edits = [];
+      await f.store.save(
+        { ...state, version: state.version + 1 },
+        state.version,
+        signal(),
+      );
+      const unchanged = await f.store.load(
+        reviewOwner.subject,
+        proposed.ref.handle,
+        signal(),
+      );
+      await expect(
+        f.service.decide(
+          reviewOwner,
+          {
+            handle: proposed.ref.handle,
+            expectedVersion: state.version + 1,
+            findingId: proposed.findings[0]!.id,
+            action: 'accept',
+            idempotencyKey: 'legacy-noop-accept-' + format,
+          },
+          signal(),
+        ),
+      ).rejects.toMatchObject({ code: 'REVIEW_PROPOSAL_BLOCKED' });
+      expect(
+        await f.store.load(reviewOwner.subject, proposed.ref.handle, signal()),
+      ).toEqual(unchanged);
+    },
+  );
+
+  it('keeps a saved ambiguous no-correction finding unresolved and read-only across service restart', async () => {
+    const f = await fixture();
+    const assessed = await finding(f.service, f.panel, true);
+    const proposed = await proposal(f.service, assessed);
+    expect(proposed.findings[0]!.proposal).toMatchObject({
+      before: chatClaim,
+      after: chatClaim,
+      canAccept: false,
+      blockedReason: 'Attribution is ambiguous; clarify before acceptance.',
+    });
+    const unresolved = await f.service.decide(
+      reviewOwner,
+      {
+        handle: proposed.ref.handle,
+        expectedVersion: proposed.ref.version,
+        findingId: proposed.findings[0]!.id,
+        action: 'unresolved',
+        idempotencyKey: 'ambiguous-no-correction',
+      },
+      signal(),
+    );
+    const stored = await f.store.load(
+      reviewOwner.subject,
+      proposed.ref.handle,
+      signal(),
+    );
+    const restarted = createChatReviewService(f.deps);
+    const reopened = await restarted.panel(
+      reviewOwner,
+      { handle: proposed.ref.handle },
+      signal(),
+    );
+    expect(reopened.findings[0]!.decision).toBe('unresolved');
+    expect(reopened.counts).toEqual(unresolved.counts);
+    expect(reopened.findings[0]!.proposal).toEqual(
+      proposed.findings[0]!.proposal,
+    );
+    expect(
+      await f.store.load(reviewOwner.subject, proposed.ref.handle, signal()),
+    ).toEqual(stored);
+  });
+
+  it('retains an actual nonempty PDF wording recommendation exactly', async () => {
+    const f = await fixture('pdf');
+    const assessed = await finding(f.service, f.panel);
+    const replacement =
+      'Under fixed memory limits, the borrowed method improves performance in the synthetic benchmark.';
+    const proposed = await proposal(f.service, assessed, replacement);
+    expect(proposed.findings[0]!.proposal).toMatchObject({
+      before: chatClaim,
+      after: replacement,
+      canAccept: true,
+    });
+  });
   it('does not project a public PDF link from a saved view or model metadata without a publication receipt', async () => {
     const f = await fixture('pdf');
     const recorded = await finding(f.service, f.panel);
@@ -495,6 +637,9 @@ describe('shared native PDF and LaTeX review workflow', () => {
     });
     const proposed = await proposal(f.service, assessed);
     expect(proposed.findings[0]!.proposal?.canAccept).toBe(true);
+    expect(proposed.findings[0]!.proposal!.after).toContain(
+      '[Proposed citation: ' + chatEvidence.title + ']',
+    );
     const request = {
       handle: proposed.ref.handle,
       expectedVersion: proposed.ref.version,

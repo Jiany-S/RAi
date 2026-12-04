@@ -114,6 +114,8 @@ export const reviewPanelSchema = z.strictObject({
   progress: z.strictObject({
     assessed: z.int().nonnegative(),
     total: z.int().nonnegative(),
+    /** Exact prepared scope; absent only in older panel payloads. */
+    prepared: z.int().nonnegative().optional(),
     unit: z.enum(['pages', 'paragraphs', 'text units']),
   }),
   saved: z.strictObject({

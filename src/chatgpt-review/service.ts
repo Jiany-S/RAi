@@ -14,6 +14,12 @@ import { composeProposedSources } from '../review-ui/proposed-sources.js';
 import { manuscriptCitationTemplate } from '../citation-projects/citation-template.js';
 import { sourceProposalZip } from '../citation-projects/source-proposal-zip.js';
 import { reviewPanelSchema } from './contracts.js';
+import {
+  hasCorrection,
+  hasSourceChange,
+  missingSourceChangeReason,
+  unchangedCorrectionReason,
+} from './correction.js';
 import type { ReviewPanel, ReviewExport } from './contracts.js';
 import {
   prepareChatDocument,
@@ -125,6 +131,7 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     progress: {
       assessed: s.assessed.length,
       total: s.document.totalUnits,
+      prepared: s.document.units.length,
       unit: s.document.format === 'pdf' ? 'text units' : 'paragraphs',
     },
     saved: { state: 'saved', at: s.savedAt },
@@ -683,6 +690,8 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
           : undefined;
       let after = input.replacement ?? f.view.manuscript.text;
       let edits: CitationEdit[] = [];
+      if (!blocked && input.replacement === f.view.manuscript.text)
+        blocked = unchangedCorrectionReason;
       if (!blocked && s.document.format === 'latex') {
         const u = s.document.units.find((u) => u.id === f.unitId)!,
           first = evidence[0]!;
@@ -773,10 +782,16 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
             );
           }
         }
-      } else if (!blocked && after === f.view.manuscript.text) {
+      } else if (
+        !blocked &&
+        input.replacement === undefined &&
+        after === f.view.manuscript.text
+      ) {
         const titles = evidence.map((e) => e.source.title).join('; ');
         after = f.view.manuscript.text + ' [Proposed citation: ' + titles + ']';
       }
+      if (!blocked && s.document.format === 'latex' && !hasSourceChange(edits))
+        blocked = missingSourceChangeReason;
       if (!blocked && s.document.format === 'latex') {
         try {
           composeProposedSources(s.document.draft!, [
@@ -829,7 +844,12 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       const f = s.findings.find((v) => v.view.id === input.findingId);
       if (!f) throw new ChatReviewError('REVIEW_INVALID_INPUT');
       if (input.action === 'accept') {
-        if (!f.view.proposal?.canAccept)
+        if (
+          !f.view.proposal?.canAccept ||
+          (s.document.format === 'latex'
+            ? !hasSourceChange(f.edits)
+            : !hasCorrection(f.view.proposal, 'pdf'))
+        )
           throw new ChatReviewError('REVIEW_PROPOSAL_BLOCKED');
         if (s.document.format === 'latex') {
           try {

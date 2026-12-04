@@ -1,0 +1,503 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { createChatReviewService } from '../../src/chatgpt-review/service.js';
+import type { ChatReviewService } from '../../src/chatgpt-review/service.js';
+import { createMemoryChatReviewStore } from '../../src/chatgpt-review/state.js';
+import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
+import { createUiCapabilities } from '../../src/chatgpt-review/capabilities.js';
+import { reviewPanelSchema } from '../../src/chatgpt-review/contracts.js';
+import { chatReviewTraversal } from '../../src/chatgpt-review/workflow-contracts.js';
+import {
+  chatAccess,
+  chatClaim,
+  chatEvidence,
+} from '../helpers/chatgpt-review.js';
+import { reviewOwner, sourceFiles } from '../helpers/owned-review.js';
+
+const signal = () => new AbortController().signal;
+const summarySchema = reviewPanelSchema
+  .pick({ ref: true, progress: true, counts: true, state: true })
+  .extend({
+    traversal: z.object({
+      prepared: z.number(),
+      assessed: z.number(),
+      remainingPrepared: z.number(),
+      unavailable: z.number(),
+      state: z.string(),
+      finishGuidance: z.string().optional(),
+      nextAction: z
+        .object({
+          tool: z.string(),
+          arguments: z.record(z.string(), z.unknown()),
+        })
+        .nullable(),
+      resume: z.object({
+        tool: z.literal('rai_review_work'),
+        arguments: z.object({ handle: z.string() }),
+      }),
+    }),
+    findings: z
+      .array(z.object({ id: z.string(), proposalReady: z.boolean() }))
+      .optional(),
+  })
+  .passthrough();
+const resultSchema = z.object({
+  status: z.literal('ok'),
+  result: z.object({
+    review: summarySchema,
+    batch: z
+      .object({
+        id: z.string(),
+        units: z.array(
+          z.object({
+            id: z.string(),
+            passage: z.object({ text: z.string() }),
+          }),
+        ),
+      })
+      .nullable()
+      .optional(),
+    passages: z.array(z.object({ id: z.string() })).optional(),
+  }),
+});
+async function connect(reviews: ChatReviewService) {
+  const server = new McpServer({ name: 'continuation-fixture', version: '1' });
+  registerChatReviewTools(server, {
+    reviews,
+    authorize: async () => reviewOwner,
+    capabilities: createUiCapabilities({
+      activeKeyId: 'synthetic',
+      keys: { synthetic: Buffer.alloc(32, 1).toString('base64') },
+    }),
+  });
+  const client = new Client({ name: 'synthetic-controller', version: '1' });
+  const [left, right] = InMemoryTransport.createLinkedPair();
+  await server.connect(right);
+  await client.connect(left);
+  return {
+    client,
+    async call(name: string, args: Record<string, unknown>) {
+      const value = await client.callTool({ name, arguments: args });
+      expect(value.isError).not.toBe(true);
+      return resultSchema.parse(value.structuredContent).result;
+    },
+    async close() {
+      await client.close();
+      await server.close();
+    },
+  };
+}
+async function fixture(emptySources = false) {
+  const access = await chatAccess('latex', {
+    ...sourceFiles,
+    'sections/method.tex': [
+      chatClaim,
+      ...Array.from(
+        { length: 12 },
+        (_, index) => `Our original trial ${index + 1} records runtime.`,
+      ),
+    ].join('\r\n\r\n'),
+  });
+  const store = createMemoryChatReviewStore();
+  const deps = {
+    store,
+    snapshots: {
+      async getCurrentReviewSnapshot(owner: string) {
+        return owner === access.project.ownerId
+          ? structuredClone(access)
+          : undefined;
+      },
+    },
+    evidence: {
+      async search() {
+        return emptySources ? [] : [chatEvidence];
+      },
+    },
+  };
+  return { access, store, deps, service: createChatReviewService(deps) };
+}
+
+/** Actual service+SDK with synthetic text/storage/evidence; not model compliance or native acceptance. */
+describe('native manuscript continuation checkpoints', () => {
+  it('follows nextAction to one terminal render and keeps completed reopens and read-only resume finite', async () => {
+    const f = await fixture();
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const connection = await connect(f.service);
+    const handle = opened.ref.handle;
+    const calls: string[] = [];
+    let next: { tool: string; arguments: Record<string, unknown> } | null = {
+      tool: 'rai_review_work',
+      arguments: { handle },
+    };
+    try {
+      for (let step = 0; next && step < 10; step++) {
+        calls.push(next.tool);
+        const raw = await connection.client.callTool({
+          name: next.tool,
+          arguments: next.arguments,
+        });
+        expect(raw.isError).not.toBe(true);
+        if (next.tool === 'rai_review_panel') {
+          const rendered = z
+            .object({ review: summarySchema })
+            .parse(raw.structuredContent).review;
+          expect(rendered.traversal).toMatchObject({
+            state: 'prepared-scope-assessed',
+            assessed: 13,
+            remainingPrepared: 0,
+            nextAction: null,
+            finishGuidance: expect.any(String),
+          });
+          next = rendered.traversal.nextAction;
+        } else {
+          const result = resultSchema.parse(raw.structuredContent).result;
+          next = result.review.traversal.nextAction;
+          if (result.batch && next?.tool === 'rai_review_record')
+            next.arguments.assessments = result.batch.units.map((unit) => ({
+              unitId: unit.id,
+              findings: [],
+            }));
+        }
+      }
+      expect(next).toBeNull();
+      expect(calls).toEqual([
+        'rai_review_work',
+        'rai_review_record',
+        'rai_review_work',
+        'rai_review_record',
+        'rai_review_work',
+        'rai_review_record',
+        'rai_review_panel',
+      ]);
+      const saved = await f.store.load(reviewOwner.subject, handle, signal());
+      for (let index = 0; index < 2; index++) {
+        const raw = await connection.client.callTool({
+          name: 'rai_review_panel',
+          arguments: { handle },
+        });
+        expect(raw.isError).not.toBe(true);
+        const rendered = z
+          .object({ review: summarySchema })
+          .parse(raw.structuredContent).review;
+        expect(rendered.traversal.nextAction).toBeNull();
+        expect(rendered.traversal.finishGuidance).toBeTypeOf('string');
+        const refreshed = await connection.call('rai_review_panel_read', {
+          handle,
+          uiCapability: z.string().parse(raw._meta?.uiCapability),
+        });
+        expect(refreshed.review.traversal.nextAction).toBeNull();
+        expect(refreshed.review.ref.version).toBe(saved!.version);
+      }
+      const resumed = await connection.call('rai_review_work', { handle });
+      expect(resumed.batch).toBeNull();
+      expect(resumed.review.traversal.nextAction).toMatchObject({
+        tool: 'rai_review_panel',
+      });
+      const terminal = await connection.client.callTool({
+        name: resumed.review.traversal.nextAction!.tool,
+        arguments: resumed.review.traversal.nextAction!.arguments,
+      });
+      expect(terminal.isError).not.toBe(true);
+      expect(terminal.structuredContent).toMatchObject({
+        review: { traversal: { nextAction: null } },
+      });
+      expect(await f.store.load(reviewOwner.subject, handle, signal())).toEqual(
+        saved,
+      );
+    } finally {
+      await connection.close();
+    }
+  });
+  it.each([
+    'settled',
+    'access-unavailable',
+    'no-new-evidence',
+    'budget',
+    'author-question',
+  ] as const)(
+    'continues a multi-batch manuscript after one %s question, rendering and a service restart',
+    async (stopReason) => {
+      const f = await fixture(stopReason !== 'settled');
+      let connection = await connect(f.service);
+      try {
+        const opened = await connection.call('rai_review_open', {
+          projectId: f.access.project.id,
+          snapshotId: f.access.snapshot.id,
+        });
+        const handle = opened.review.ref.handle;
+        expect(opened.review.progress.prepared).toBe(13);
+        expect(opened.review.traversal).toMatchObject({
+          assessed: 0,
+          remainingPrepared: 13,
+          nextAction: { tool: 'rai_review_work', arguments: { handle } },
+        });
+        const first = await connection.call('rai_review_work', { handle });
+        if (!first.batch) throw Error('NO_SYNTHETIC_BATCH');
+        expect(first.batch.units).toHaveLength(5);
+        expect(first.review.traversal).toMatchObject({
+          state: 'record-issued-batch',
+          nextAction: {
+            tool: 'rai_review_record',
+            arguments: {
+              handle,
+              expectedVersion: first.review.ref.version,
+              batchId: first.batch.id,
+            },
+          },
+        });
+        const firstRecord = {
+          handle,
+          expectedVersion: first.review.ref.version,
+          batchId: first.batch.id,
+          assessments: first.batch.units.map((unit) => ({
+            unitId: unit.id,
+            findings:
+              unit.passage.text === chatClaim
+                ? [
+                    {
+                      claim: chatClaim,
+                      kind: 'uncited-claim',
+                      reason: 'Synthetic borrowed benchmark claim.',
+                      ambiguous: false,
+                    },
+                  ]
+                : [],
+          })),
+        };
+        const recorded = await connection.call(
+          'rai_review_record',
+          firstRecord,
+        );
+        expect(recorded.review.traversal).toMatchObject({
+          assessed: 5,
+          remainingPrepared: 8,
+          nextAction: { tool: 'rai_review_work', arguments: { handle } },
+        });
+        const read = await connection.call('rai_review_source', {
+          handle,
+          searchTerms: 'synthetic benchmark',
+        });
+        expect(read.review.traversal.nextAction?.tool).toBe('rai_review_work');
+        const proposed = await connection.call('rai_review_propose', {
+          handle,
+          expectedVersion: read.review.ref.version,
+          findingId: recorded.review.findings![0]!.id,
+          question: 'Does the synthetic inspected evidence support this claim?',
+          evidence:
+            stopReason === 'settled'
+              ? [
+                  {
+                    receiptId: read.passages![0]!.id,
+                    quote: chatEvidence.text,
+                    support: 'supported',
+                    grounds: 'The synthetic benchmark matches the exact claim.',
+                  },
+                ]
+              : [],
+          stopReason,
+        });
+        expect(proposed.review.traversal).toMatchObject({
+          assessed: 5,
+          remainingPrepared: 8,
+          nextAction: { tool: 'rai_review_work' },
+        });
+        expect(proposed.review.counts.accepted).toBe(0);
+        const rendered = await connection.client.callTool({
+          name: 'rai_review_panel',
+          arguments: { handle },
+        });
+        expect(rendered.isError).not.toBe(true);
+        expect(rendered.structuredContent).toMatchObject({
+          message: expect.stringContaining('Partial review checkpoint'),
+          review: {
+            traversal: {
+              remainingPrepared: 8,
+              nextAction: { tool: 'rai_review_work' },
+            },
+          },
+        });
+        // Replaying the already saved batch cannot double-count its coverage.
+        const replayed = await connection.call(
+          'rai_review_record',
+          firstRecord,
+        );
+        expect(replayed.review.progress.assessed).toBe(5);
+        await connection.close();
+        connection = await connect(createChatReviewService(f.deps));
+        const seen = new Set(first.batch.units.map((unit) => unit.id));
+        let batches = 1;
+        for (;;) {
+          const work = await connection.call('rai_review_work', { handle });
+          if (!work.batch) {
+            expect(work.review.traversal).toMatchObject({
+              state: 'prepared-scope-assessed',
+              assessed: 13,
+              remainingPrepared: 0,
+              unavailable: 0,
+              nextAction: { tool: 'rai_review_panel' },
+            });
+            expect(work.review.counts.accepted).toBe(0);
+            expect(work.review.counts.pending).toBe(1);
+            break;
+          }
+          expect(work.batch.units.length).toBeLessThanOrEqual(5);
+          for (const unit of work.batch.units) {
+            expect(seen.has(unit.id)).toBe(false);
+            seen.add(unit.id);
+          }
+          const saved = await connection.call('rai_review_record', {
+            ...work.review.traversal.nextAction!.arguments,
+            assessments: work.batch.units.map((unit) => ({
+              unitId: unit.id,
+              findings: [],
+            })),
+          });
+          expect(saved.review.ref.handle).toBe(handle);
+          batches++;
+        }
+        expect(batches).toBe(3);
+        expect(seen.size).toBe(13);
+      } finally {
+        await connection.close();
+      }
+    },
+  );
+  it('keeps the text sweep available when a bounded evidence budget is exhausted', async () => {
+    const f = await fixture(true);
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    for (let index = 0; index < 80; index++)
+      await f.service.source(
+        reviewOwner,
+        {
+          handle: opened.ref.handle,
+          searchTerms: 'unavailable synthetic source',
+        },
+        signal(),
+      );
+    await expect(
+      f.service.source(
+        reviewOwner,
+        {
+          handle: opened.ref.handle,
+          searchTerms: 'unavailable synthetic source',
+        },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_LIMIT' });
+    const connection = await connect(f.service);
+    try {
+      const work = await connection.call('rai_review_work', {
+        handle: opened.ref.handle,
+      });
+      expect(work.batch?.units).toHaveLength(5);
+      expect(work.review.traversal.remainingPrepared).toBe(13);
+      expect(work.review.traversal.nextAction?.tool).toBe('rai_review_record');
+      expect(work.review.progress.assessed).toBe(0);
+    } finally {
+      await connection.close();
+    }
+  });
+  it('does not consume pending work on cancellation and refuses stale-source continuation', async () => {
+    const f = await fixture();
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const first = await f.service.work(
+      reviewOwner,
+      { handle: opened.ref.handle },
+      signal(),
+    );
+    const cancelled = new AbortController();
+    cancelled.abort();
+    await expect(
+      f.service.work(
+        reviewOwner,
+        { handle: opened.ref.handle },
+        cancelled.signal,
+      ),
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+    const resumed = await f.service.work(
+      reviewOwner,
+      { handle: opened.ref.handle },
+      signal(),
+    );
+    expect(resumed.batch).toEqual(first.batch);
+    expect(resumed.panel.progress.assessed).toBe(0);
+    f.access.sourceGeneration = 1;
+    const connection = await connect(f.service);
+    try {
+      const stale = await connection.client.callTool({
+        name: 'rai_review_work',
+        arguments: { handle: opened.ref.handle },
+      });
+      expect(stale.isError).toBe(true);
+      expect(stale.structuredContent).toBeUndefined();
+      expect(JSON.stringify(stale)).not.toContain('remainingPrepared');
+    } finally {
+      await connection.close();
+    }
+  });
+  it('separates exhausted prepared scope from text unavailable to this preparation', async () => {
+    const f = await fixture();
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const traversal = chatReviewTraversal({
+      ...opened,
+      state: 'partial',
+      progress: { ...opened.progress, total: 16, prepared: 13, assessed: 13 },
+    });
+    expect(traversal).toMatchObject({
+      state: 'prepared-scope-assessed',
+      remainingPrepared: 0,
+      unavailable: 3,
+      nextAction: { tool: 'rai_review_panel' },
+    });
+    expect(traversal.resume.arguments.handle).toBe(opened.ref.handle);
+    const renderedPartial = chatReviewTraversal(
+      {
+        ...opened,
+        state: 'partial',
+        progress: { ...opened.progress, total: 16, prepared: 13, assessed: 13 },
+      },
+      undefined,
+      'rendered',
+    );
+    expect(renderedPartial).toMatchObject({
+      state: 'prepared-scope-assessed',
+      remainingPrepared: 0,
+      unavailable: 3,
+      nextAction: null,
+      finishGuidance: expect.stringContaining('unavailable scope'),
+    });
+    const { prepared: _prepared, ...legacyProgress } = opened.progress;
+    void _prepared;
+    const legacy = chatReviewTraversal({
+      ...opened,
+      state: 'partial',
+      progress: legacyProgress,
+    });
+    expect(legacy).toMatchObject({
+      prepared: null,
+      remainingPrepared: null,
+      unavailable: null,
+      state: 'needs-recovery',
+      nextAction: null,
+    });
+  });
+});

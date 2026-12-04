@@ -63,6 +63,18 @@ contain at most five units and 24,000 UTF-8 bytes. Empty assessments still accou
 each issued unit; an unassessed unit cannot disappear from coverage. Repeating a consumed batch
 requires the same assessment digest. Source quote selection must match one exact occurrence.
 
+Every model-visible review summary derives a traversal checkpoint from current saved state.
+`progress.prepared` is the exact number of prepared units (optional only for older panel payloads).
+The checkpoint distinguishes remaining prepared text from unavailable text and names the next
+work/record action. Saving, rendering or settling one evidence question is not review completion;
+an exhausted evidence budget leaves ordinary text traversal available. After an actual host-turn
+limit or explicit stop, the same durable handle resumes the next unassessed batch without reimport.
+An exact zero-remaining prepared checkpoint ends the available text sweep; `batch:null` confirms
+it. A completed operation may request one panel render, while completed renders/reads are terminal
+with finish guidance. Partial renders still point to work and unknown legacy counts prove no completion.
+These deterministic checkpoints and controller instructions cannot force ChatGPT to continue a
+turn; actual-host completion and interruption behavior require separate native acceptance.
+
 Saved state is bounded below 3.8 MB, with at most 20 reviews per project and 64 MiB per owner.
 Original PDF/ZIP bytes stay in owned asset storage rather than being copied into review state.
 Full-project archive reads retain the existing 10 MiB input, 500-entry, 16 MiB expansion and 100x

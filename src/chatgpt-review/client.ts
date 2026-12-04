@@ -8,6 +8,11 @@ import type {
 } from './contracts.js';
 import { reviewPanelStyles } from './styles.js';
 import {
+  hasCorrection,
+  missingSourceChangeReason,
+  unchangedCorrectionReason,
+} from './correction.js';
+import {
   explanationSummary,
   findingLabel,
   publicSourceUrl,
@@ -581,7 +586,9 @@ export class ReviewPanelClient {
       !this.panel ||
       this.busy ||
       !this.canDecide() ||
-      (action === 'accept' && !finding.proposal?.canAccept)
+      (action === 'accept' &&
+        (!finding.proposal?.canAccept ||
+          !hasCorrection(finding.proposal, this.panel.manuscript.format)))
     )
       return;
     const panel = this.panel;
@@ -1731,16 +1738,35 @@ export class ReviewPanelClient {
       undefined,
       'rai-card rai-correction',
     );
-    correction.append(this.make('h3', 'Proposed edit'));
     const proposal = finding.proposal;
-    if (proposal) {
-      correction.append(this.diff(proposal.before, proposal.after));
-      if (proposal.edits?.length) {
-        const edits = this.disclosure(
-          'edits-' + finding.id,
-          'View exact source changes',
-        );
-        for (const edit of proposal.edits) {
+    const correctionAvailable = hasCorrection(
+      proposal,
+      panel.manuscript.format,
+    );
+    correction.append(
+      this.make(
+        'h3',
+        correctionAvailable
+          ? panel.manuscript.format === 'pdf'
+            ? 'Text recommendation'
+            : 'Proposed edit'
+          : 'No correction available',
+      ),
+    );
+    if (proposal && correctionAvailable) {
+      const wordingChanged = proposal.before !== proposal.after;
+      if (wordingChanged)
+        correction.append(this.diff(proposal.before, proposal.after));
+      const sourceEdits = proposal.edits?.filter(
+        (edit) => edit.before !== edit.after,
+      );
+      if (sourceEdits?.length) {
+        // When only a source file changes, show that actual change directly.
+        // Repeating unchanged manuscript prose would imply a correction there.
+        const edits = wordingChanged
+          ? this.disclosure('edits-' + finding.id, 'View exact source changes')
+          : this.make('div');
+        for (const edit of sourceEdits) {
           edits.append(
             this.make('p', edit.file, 'rai-locator'),
             this.diff(edit.before, edit.after),
@@ -1757,7 +1783,18 @@ export class ReviewPanelClient {
             'rai-decision-note',
           ),
         );
-    } else
+    } else if (proposal)
+      correction.append(
+        this.make(
+          'p',
+          proposal.blockedReason ||
+            (panel.manuscript.format === 'latex'
+              ? missingSourceChangeReason
+              : unchangedCorrectionReason),
+          'rai-muted',
+        ),
+      );
+    else
       correction.append(
         this.make(
           'p',
@@ -1788,6 +1825,7 @@ export class ReviewPanelClient {
       !!this.busy ||
       !this.canDecide() ||
       !proposal?.canAccept ||
+      !correctionAvailable ||
       finding.decision === 'accepted';
     reject.disabled =
       !!this.busy || !this.canDecide() || finding.decision === 'rejected';

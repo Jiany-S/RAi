@@ -520,6 +520,122 @@ it('keeps unsupported suggestions and missing app authority read-only', () => {
   expect(h.root.textContent).toContain('Open the latest review card');
 });
 
+it('shows a saved ambiguous finding with no correction and its precise reason without a duplicate comparison or decision write', () => {
+  const h = harness(),
+    value = panel();
+  value.manuscript.format = 'latex';
+  const finding = value.findings[0]!;
+  finding.proposal!.after = finding.proposal!.before;
+  finding.proposal!.edits = [];
+  finding.proposal!.canAccept = false;
+  finding.proposal!.blockedReason =
+    'Attribution is ambiguous; clarify before acceptance.';
+  finding.decision = 'unresolved';
+  value.counts.pending = 1;
+  value.counts.unresolved = 1;
+  const original = structuredClone(value);
+  h.emit(result(value));
+  expect(h.root.textContent).toContain('No correction available');
+  expect(h.root.textContent).toContain(
+    'Attribution is ambiguous; clarify before acceptance.',
+  );
+  expect(h.root.textContent).toContain('Unresolved · saved');
+  expect(
+    h.root.descendants().filter((item) => item.className === 'rai-diff'),
+  ).toHaveLength(0);
+  expect(h.button('Accept').disabled).toBe(true);
+  expect(h.button('Unresolved').disabled).toBe(true);
+  expect(h.button('Undo').disabled).toBe(false);
+  expect(h.bridge.callAction).not.toHaveBeenCalled();
+  expect(value).toEqual(original);
+});
+
+it('does not offer acceptance or a comparison for a legacy identical PDF recommendation with a true acceptance flag', () => {
+  const h = harness(),
+    value = panel();
+  value.findings[0]!.proposal!.after = value.findings[0]!.proposal!.before;
+  h.emit(result(value));
+  expect(h.root.textContent).toContain('No correction available');
+  expect(h.root.textContent).toContain(
+    'The proposed wording is unchanged; no correction is available.',
+  );
+  expect(
+    h.root.descendants().filter((item) => item.className === 'rai-diff'),
+  ).toHaveLength(0);
+  expect(h.button('Accept').disabled).toBe(true);
+  h.button('Accept').click();
+  expect(h.bridge.callAction).not.toHaveBeenCalled();
+});
+
+it('does not present unvalidated LaTeX replacement prose as an available source correction', () => {
+  const h = harness(),
+    value = panel();
+  value.manuscript.format = 'latex';
+  value.findings[0]!.proposal!.edits = [];
+  value.findings[0]!.proposal!.canAccept = false;
+  value.findings[0]!.proposal!.blockedReason =
+    'A validated source preview is not available.';
+  h.emit(result(value));
+  expect(h.root.textContent).toContain('No correction available');
+  expect(h.root.textContent).toContain(
+    'A validated source preview is not available.',
+  );
+  expect(
+    h.root.descendants().filter((item) => item.className === 'rai-diff'),
+  ).toHaveLength(0);
+});
+
+it('keeps real nonempty LaTeX source edits and their exact before/after text visible', () => {
+  const h = harness(),
+    value = panel();
+  value.manuscript.format = 'latex';
+  const proposal = value.findings[0]!.proposal!;
+  proposal.edits = [
+    {
+      file: 'sections/results.tex',
+      before: proposal.before,
+      after: proposal.after,
+    },
+  ];
+  h.emit(result(value));
+  expect(h.root.textContent).toContain('Proposed edit');
+  const compared = h.root
+    .descendants()
+    .filter((item) => item.className === 'rai-diff-text')
+    .map((item) => item.textContent);
+  expect(compared).toEqual([
+    proposal.before,
+    proposal.after,
+    proposal.before,
+    proposal.after,
+  ]);
+  expect(h.button('Accept').disabled).toBe(false);
+});
+
+it('shows the actual source-only edit directly when the manuscript wording is unchanged', () => {
+  const h = harness(),
+    value = panel();
+  value.manuscript.format = 'latex';
+  const proposal = value.findings[0]!.proposal!;
+  proposal.after = proposal.before;
+  const bibliography = '@article{synthetic, title={Synthetic source}}';
+  proposal.edits = [
+    { file: 'references.bib', before: '', after: bibliography },
+  ];
+  h.emit(result(value));
+  expect(h.root.textContent).toContain('Proposed edit');
+  expect(h.root.textContent).toContain('references.bib');
+  expect(
+    h.root.descendants().filter((item) => item.className === 'rai-diff'),
+  ).toHaveLength(1);
+  const compared = h.root
+    .descendants()
+    .filter((item) => item.className === 'rai-diff-text')
+    .map((item) => item.textContent);
+  expect(compared).toEqual(['', bibliography]);
+  expect(h.button('Accept').disabled).toBe(false);
+});
+
 it('retains the selected original file after upload failure and retries the same bytes through the host helper', async () => {
   const upload = vi.fn<NonNullable<ReviewBridge['uploadManuscript']>>();
   upload.mockRejectedValueOnce(new Error('provider private failure'));
@@ -998,7 +1114,7 @@ it('gives a finding a human title and separates its explanation, exact source qu
       ),
   ).toBe(true);
   expect(h.root.textContent).toContain('Why this needs attention');
-  expect(h.root.textContent).toContain('Proposed edit');
+  expect(h.root.textContent).toContain('Text recommendation');
   const explanation = h.root
     .descendants()
     .find(
