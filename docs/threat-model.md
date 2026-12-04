@@ -45,6 +45,11 @@ remains a snapshot until existing server owner/capability revalidation succeeds,
 for another handle is rejected before adapter broadcast. No latest-review lookup, automatic
 import/reset, human decision or new transport authorization is introduced.
 
+The public binding locations are `review.ref` and `result.review.ref`, matching the MCP
+server's summary contract. Flattened public refs grant no compatibility exception. Every
+simultaneous private metadata representation is validated and compared, including its parsed
+panel contents and capability; a wrapper cannot hide a conflicting flat or full claim.
+
 The static `ui://rai/citation-review-v3.html` resource and its compatible v2 and v1
 saved-card aliases contain no private manuscript data.
 Anonymous discovery permits only the exact static resource. Private model operations require

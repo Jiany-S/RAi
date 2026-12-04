@@ -76,7 +76,13 @@ const metadata = (version = 1) => ({
 const output = (version = 1) => ({
   status: 'ok',
   view: 'review',
-  review: { handle, version },
+  message: 'Review the saved findings.',
+  review: { ref: panel(version).ref },
+});
+// mcp.ts register() wraps summary(panel) as result.review; the render tool uses review.
+const genericOutput = (version = 1) => ({
+  status: 'ok',
+  result: { review: { ref: panel(version).ref } },
 });
 class HostWindow extends EventTarget {
   openai?: Record<string, unknown>;
@@ -238,7 +244,10 @@ it.each([
     toolResponseMetadata: { ...metadata(), uiCapability: false },
   },
   {
-    toolOutput: { ...output(), review: { handle: 'b'.repeat(48), version: 1 } },
+    toolOutput: {
+      ...output(),
+      review: { ref: { handle: 'b'.repeat(48), version: 1 } },
+    },
     toolResponseMetadata: metadata(),
   },
   { toolOutput: output(2), toolResponseMetadata: metadata(1) },
@@ -273,4 +282,106 @@ it('sends an invalid opaque capability only to authoritative server revalidation
     name: 'rai_review_panel_read',
     arguments: { handle, uiCapability: 'private-capability-1' },
   });
+});
+
+it('hydrates the actual generic result.review.ref summary shape', async () => {
+  await boot({ toolOutput: genericOutput(), toolResponseMetadata: metadata() });
+  expect(state.results[0]?._meta?.panel).toEqual(panel());
+});
+for (const format of ['render', 'generic'] as const) {
+  it.each(['handle', 'version'] as const)(
+    `refuses a conflicting canonical ${format} review.ref.%s`,
+    async (field) => {
+      const ref = {
+        ...panel().ref,
+        [field]: field === 'handle' ? 'b'.repeat(48) : 2,
+      };
+      const toolOutput =
+        format === 'render'
+          ? { ...output(), review: { ref } }
+          : { ...genericOutput(), result: { review: { ref } } };
+      await boot({ toolOutput, toolResponseMetadata: metadata() });
+      expect(state.results).toHaveLength(0);
+    },
+  );
+  it(`refuses the unsupported flattened public ${format} review binding`, async () => {
+    const review = { handle, version: 1 };
+    const toolOutput =
+      format === 'render'
+        ? { ...output(), review }
+        : { ...genericOutput(), result: { review } };
+    await boot({ toolOutput, toolResponseMetadata: metadata() });
+    expect(state.results).toHaveLength(0);
+  });
+}
+it('checks the canonical private envelope summary as well as public toolOutput', async () => {
+  await boot({
+    toolOutput: output(),
+    toolResponseMetadata: {
+      mcp_tool_result: {
+        structuredContent: genericOutput(2),
+        _meta: metadata(),
+      },
+    },
+  });
+  expect(state.results).toHaveLength(0);
+});
+it('refuses conflicting canonical render and generic summaries in one output', async () => {
+  await boot({
+    toolOutput: { ...output(), ...genericOutput(2) },
+    toolResponseMetadata: metadata(),
+  });
+  expect(state.results).toHaveLength(0);
+});
+for (const form of ['mcp_tool_result', 'call_tool_result', '_meta'] as const) {
+  it.each(['handle', 'version', 'capability', 'panel'] as const)(
+    `refuses conflicting flat private metadata and ${form} metadata: %s`,
+    async (difference) => {
+      const other = metadata();
+      if (difference === 'handle') other.panel.ref.handle = 'b'.repeat(48);
+      if (difference === 'version') other.panel.ref.version = 2;
+      if (difference === 'capability')
+        other.uiCapability = 'different-private-capability';
+      if (difference === 'panel')
+        other.panel.manuscript.name = 'conflicting.pdf';
+      await boot({
+        toolResponseMetadata: {
+          ...metadata(),
+          [form]: form === '_meta' ? other : { _meta: other },
+        },
+      });
+      expect(state.results).toHaveLength(0);
+    },
+  );
+  it(`accepts consistent flat private and ${form} metadata without preferring either`, async () => {
+    await boot({
+      toolOutput: genericOutput(),
+      toolResponseMetadata: {
+        ...metadata(),
+        [form]:
+          form === '_meta'
+            ? metadata()
+            : { structuredContent: output(), _meta: metadata() },
+      },
+    });
+    expect(state.results).toHaveLength(1);
+  });
+}
+it('refuses simultaneous conflicting full and wrapped private metadata', async () => {
+  await boot({
+    toolResponseMetadata: {
+      _meta: metadata(),
+      mcp_tool_result: { _meta: metadata(2) },
+    },
+  });
+  expect(state.results).toHaveLength(0);
+});
+it('does not discard an incomplete flat authority claim beside a valid wrapper', async () => {
+  await boot({
+    toolResponseMetadata: {
+      uiCapability: 'conflicting-private-capability',
+      mcp_tool_result: { _meta: metadata() },
+    },
+  });
+  expect(state.results).toHaveLength(0);
 });

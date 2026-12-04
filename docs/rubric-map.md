@@ -6,6 +6,9 @@ bridge/controller's successful, invalid-capability and mismatched-handle server-
 This establishes offline lifecycle behavior, not deployed repair, saved live findings, researcher
 approval or model-quality evidence.
 
+Review-driven bootstrap controls use the server's nested render/generic refs and conflicting
+simultaneous private metadata forms, replacing the earlier flattened public-summary fixture.
+
 Retained legacy startup diagnostics have focused checks for early exit/spawn failure, the
 unchanged readiness deadline, successful readiness, transport classification and bounded secret
 suppression. This is engineering observability, not a replacement for complete validation or

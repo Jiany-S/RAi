@@ -42,6 +42,10 @@ replace the complete `pnpm verify` gate or establish native/human acceptance.
 | Late/split globals, stale version or ambiguous private envelopes                                                      | Wait for matching metadata, retain version fences and let standard results/errors take precedence                               | `chatgpt-host-bootstrap.test.ts`                                                                        |
 | Tool output forges authority, private capability is invalid, refresh returns another handle, or render omitted handle | Grant no model-supplied authority; refuse failed/mismatched revalidation; keep explicit intake without guessing a latest review | bootstrap, bridge/controller and existing server authority/capability tests                             |
 
+Canonical render/generic checks compare `review.ref` and `result.review.ref` against private
+state. All simultaneous flat/full/wrapped private panel and capability claims must agree;
+incomplete or conflicting claims and unsupported flattened public refs are refused.
+
 These are controlled lifecycle regressions, not proof that a particular live conversation supplied
 a render handle or saved findings. The user's empty-window report still needs an actual-host retry.
 

@@ -54,6 +54,35 @@ const object = (v: unknown): Record<string, unknown> | undefined =>
     ? (v as Record<string, unknown>)
     : undefined;
 
+function summaryMatchesRef(
+  value: unknown,
+  expected: { handle: string; version: number },
+): boolean {
+  const root = object(value);
+  for (const container of [root, object(root?.result)]) {
+    if (!container) continue;
+    if (container.view === 'intake') return false;
+    if (!Object.hasOwn(container, 'review')) {
+      if (container.view === 'review') return false;
+      continue;
+    }
+    const review = object(container.review);
+    const ref = object(review?.ref);
+    // mcp.ts summary() returns ref, both at review and at result.review.
+    // Flattened public handle/version fields are not a supported RAi contract.
+    if (
+      !review ||
+      !ref ||
+      Object.hasOwn(review, 'handle') ||
+      Object.hasOwn(review, 'version') ||
+      ref.handle !== expected.handle ||
+      ref.version !== expected.version
+    )
+      return false;
+  }
+  return true;
+}
+
 /** Only private host metadata can supply a panel/capability; toolOutput is not authority. */
 function hydratedHostResult(
   globals: Record<string, unknown>,
@@ -61,19 +90,22 @@ function hydratedHostResult(
   const metadata = object(globals.toolResponseMetadata);
   if (!metadata) return undefined;
   const envelopes: Record<string, unknown>[] = [];
-  const keys = ['mcp_tool_result', 'call_tool_result'];
-  const wrapped = keys.some((key) => Object.hasOwn(metadata, key));
-  if (wrapped) {
-    for (const key of keys) {
-      if (!Object.hasOwn(metadata, key)) continue;
-      const envelope = object(metadata[key]);
-      if (!envelope || !object(envelope._meta)) return undefined;
-      envelopes.push(envelope);
-    }
-  } else if (Object.hasOwn(metadata, '_meta')) {
+  // Inspect every simultaneous representation; none silently overrides another.
+  if (
+    Object.hasOwn(metadata, 'panel') ||
+    Object.hasOwn(metadata, 'uiCapability')
+  )
+    envelopes.push({ _meta: metadata });
+  if (Object.hasOwn(metadata, '_meta')) {
     if (!object(metadata._meta)) return undefined;
     envelopes.push(metadata);
-  } else envelopes.push({ _meta: metadata });
+  }
+  for (const key of ['mcp_tool_result', 'call_tool_result']) {
+    if (!Object.hasOwn(metadata, key)) continue;
+    const envelope = object(metadata[key]);
+    if (!envelope || !object(envelope._meta)) return undefined;
+    envelopes.push(envelope);
+  }
   let result: ReviewToolResult | undefined;
   for (const envelope of envelopes) {
     if (envelope.isError === true) return undefined;
@@ -88,23 +120,11 @@ function hydratedHostResult(
     )
       return undefined;
     for (const summary of [globals.toolOutput, envelope.structuredContent]) {
-      const value = object(summary);
-      if (value?.view === 'intake') return undefined;
-      const ref = object(value?.review);
-      if (
-        ref &&
-        ((Object.hasOwn(ref, 'handle') &&
-          ref.handle !== parsed.data.ref.handle) ||
-          (Object.hasOwn(ref, 'version') &&
-            ref.version !== parsed.data.ref.version))
-      )
-        return undefined;
+      if (!summaryMatchesRef(summary, parsed.data.ref)) return undefined;
     }
-    const previous = reviewPanelSchema.safeParse(result?._meta?.panel);
     if (
-      previous.success &&
-      (previous.data.ref.handle !== parsed.data.ref.handle ||
-        previous.data.ref.version !== parsed.data.ref.version ||
+      result &&
+      (JSON.stringify(result._meta?.panel) !== JSON.stringify(parsed.data) ||
         result?._meta?.uiCapability !== capability)
     )
       return undefined;
