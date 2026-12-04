@@ -513,7 +513,10 @@ their bytes, nested paths, inactive includes, cycles and an included document st
 
 A literal preamble `\endinput` ends only that file after its current line, preserving same-line
 declarations and parent continuation. Later package declarations cannot enable a citation command.
-The template suite exercises LF, CRLF and CR endings and the accepted export itself.
+This includes executable literal `\endinput` inside balanced brace groups; closing braces on that
+line still restore parent depth. Macro-definition/comment/verbatim examples and conditional/body-only
+declarations remain excluded. The template suite exercises LF, CRLF and CR endings, safe fresh
+selection and saved-export refusal without repairing an incompatible acceptance.
 
 | Ordinary source preparation failure                                              | Required behavior                                                                                                        | Check                                                          |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |

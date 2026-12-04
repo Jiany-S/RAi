@@ -1,5 +1,10 @@
 # Rubric map
 
+Grouped-endinput regressions retain the initial false `citep` availability and cover current-line
+LF/CRLF/CR handling, parent resumption, masked/inactive examples, safe fresh `cite` selection and
+refusal of incompatible saved acceptance. These are controlled engineering checks, not a native or
+human quality result; actual compilation of the original failing control is retained separately.
+
 Selected-source layout checks reproduce `main.tex` + `references(1).bib`, literal flattened
 include/Bib paths, competing declarations, masked/dynamic source, case/Unicode/path collisions,
 cycles, missing counts and deterministic bytes. A controlled SDK intake exposes the honest binding

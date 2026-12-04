@@ -1,5 +1,10 @@
 # Lightweight threat model
 
+Citation-package availability is bounded literal preamble analysis, never TeX execution. Executable
+grouped `\endinput` limits only that file after its current line, including its closing braces;
+masked definitions/comments/verbatim and conditional/body-only declarations grant no availability.
+Saved incompatible citation commands are refused rather than silently repairing accepted edits.
+
 Native selected-source recovery adds no I/O or identity capability. Literal dependencies can
 link one already selected file to one safe in-memory archive path, using an exact basename or
 one final numeric duplicate-name suffix. The existing masked parser inspects all selected TeX

@@ -7,7 +7,7 @@ import type { Project } from '../references/latex/index.js';
 const genericId =
   /^(?:operator|manuscript)-generic-(cite|citep|parencite|autocite)@1$/u;
 
-/** Read masked, top-level preamble declarations in literal include order, without TeX execution. */
+/** Read masked preamble controls and top-level packages in literal include order, without TeX execution. */
 function packages(project: Project): Set<string> {
   const found = new Set<string>();
   const visited = new Set<string>();
@@ -29,16 +29,25 @@ function packages(project: Project): Set<string> {
       if (!command) continue;
       index += command[0].length - 1;
       const name = command[1]!;
-      if (depth !== 0) continue;
+      if (name === 'newif') {
+        // A declaration consumes its conditional name without opening a branch.
+        const declaration = /^\s*\\if[A-Za-z@]*/u.exec(
+          preamble.slice(index + 1, end),
+        );
+        if (declaration) index += declaration[0].length;
+        continue;
+      }
       if (/^if/u.test(name)) conditionalDepth++;
       if (name === 'fi') conditionalDepth = Math.max(0, conditionalDepth - 1);
       if (conditionalDepth) continue;
       if (name === 'endinput') {
-        // TeX finishes the current line before ending the included file.
+        // Literal endinput executes inside balanced groups too. Finish this
+        // line (including closing braces) before resuming the parent file.
         const lineEnd = preamble.slice(index + 1).search(/[\r\n]/u);
         if (lineEnd >= 0) end = index + 1 + lineEnd;
         continue;
       }
+      if (depth !== 0) continue;
       const rest = preamble.slice(index + 1, end);
       if (name === 'begin' && /^\s*\{\s*document\s*\}/u.test(rest)) {
         body = true;
