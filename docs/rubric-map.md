@@ -6,6 +6,13 @@ establish engineering behavior only. Plus-account installation, native completio
 reviewer access, publisher verification, video, policy approval and OpenAI directory approval
 remain external evidence; local readiness does not substitute for them.
 
+Controlled publication-package checks retain the input-ancestor, ignored-dotenv and ignored-log
+failures, exercise intermediate junction refusal and an authorized root alias, and require
+HEAD-tracked public inputs while keeping private evidence separate. Small synthetic Git
+histories preserve truthful HEAD membership in copied-source fixtures. Existing LF/CRLF
+byte-equality and Windows drive/case containment controls remain. These checks establish
+local packaging boundaries, not deployed native behavior or researcher acceptance.
+
 Native exact-source retrieval has offline regressions for DOI/arXiv ID dispatch, strict
 identity/version matching, bounded abstract scope, durable source records, cache isolation
 and arbitrary-URL refusal. This repairs a reproduced Plus workflow blocker; it is not yet

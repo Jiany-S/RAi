@@ -13,6 +13,16 @@ Only the native review and onboarding skills are included; the historical local-
 is deliberately excluded because it has a different tool contract. No source checkout, private
 environment, OAuth secret, reviewer password or account token belongs in the ZIP.
 
+All package inputs are read beneath the invoked checkout's canonical root. Descendant
+junctions/symlinks, including intermediate parent links, are refused before metadata or file
+reads. Dotenv variants are refused even when ignored by Git; known public text is normalized
+to LF for stable package bytes on Windows and Linux. Every public input must be a regular
+file in the selected source HEAD. Commit new public files before packaging; ignored and
+untracked files in allowed directories are rejected. Modified tracked files can be previewed
+but keep the existing dirty-release submission blocker. Explicit private evidence receipts
+do not need to be tracked and are never included in the public ZIP. Review the generated
+file/hash manifest.
+
 Optional `--origin=https://... --issuer=https://... --client-id=...` select the registered release
 endpoint. Defaults describe the current staging registration. `--out=output/publication/label`
 chooses a fresh child directory. Existing different artifacts are never overwritten.

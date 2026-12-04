@@ -80,25 +80,58 @@ beforeAll(() => {
   };
 });
 
+const fixtureInputPaths = [
+  'scripts/prepare-publication.mjs',
+  'LICENSE',
+  'plugins/rai-citation-review/plugin.json',
+  'plugins/rai-citation-review/mcp.json',
+  'plugins/rai-citation-review/assets',
+  'plugins/rai-citation-review/skills/get-started',
+  'plugins/rai-citation-review/skills/review-native-citations',
+  'docs/publication/review-cases.json',
+  'docs/publication/fixtures/main.tex',
+  'docs/publication/fixtures/references.bib',
+];
+function fixtureGit(root: string, args: string[]) {
+  const result = spawnSync(
+    'git',
+    [
+      '-c',
+      'core.hooksPath=' + resolve(root, '.no-hooks'),
+      '-c',
+      'commit.gpgsign=false',
+      '-c',
+      'user.name=RAi publication fixture',
+      '-c',
+      'user.email=publication-fixture@example.invalid',
+      ...args,
+    ],
+    { cwd: root, encoding: 'utf8', timeout: 10_000, windowsHide: true },
+  );
+  expect(result.status, result.stderr).toBe(0);
+  return result.stdout;
+}
 function isolatedSource(omit?: string) {
   const root = resolve(output(), 'source');
-  for (const path of [
-    'scripts/prepare-publication.mjs',
-    'LICENSE',
-    'plugins/rai-citation-review/plugin.json',
-    'plugins/rai-citation-review/mcp.json',
-    'plugins/rai-citation-review/assets',
-    'plugins/rai-citation-review/skills/get-started',
-    'plugins/rai-citation-review/skills/review-native-citations',
-    'docs/publication/review-cases.json',
-    'docs/publication/fixtures/main.tex',
-    'docs/publication/fixtures/references.bib',
-  ]) {
-    if (path === omit) continue;
+  for (const path of fixtureInputPaths) {
+    if (path === omit || (omit && path.startsWith(omit + '/'))) continue;
     const target = resolve(root, path);
     mkdirSync(dirname(target), { recursive: true });
     cpSync(resolve(path), target, { recursive: true });
   }
+  writeFileSync(
+    resolve(root, '.gitignore'),
+    '.env\n.env.*\n.ENV.*\n*.log\noutput/\n',
+  );
+  fixtureGit(root, ['init', '--quiet', '--initial-branch=fixture']);
+  fixtureGit(root, ['config', 'core.autocrlf', 'false']);
+  fixtureGit(root, ['add', '--all', '--', '.']);
+  fixtureGit(root, [
+    'commit',
+    '--quiet',
+    '-m',
+    'Synthetic publication fixture',
+  ]);
   return root;
 }
 
@@ -158,6 +191,166 @@ it('refuses a junction at an allowlisted package directory before copying outsid
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain('PUBLICATION_SYMLINK_REFUSED');
   expect(existsSync(resolve(out, 'rai-citation-review.zip'))).toBe(false);
+});
+
+it.each([
+  'plugins',
+  'plugins/rai-citation-review',
+  'plugins/rai-citation-review/skills',
+  'docs',
+  'docs/publication',
+  'docs/publication/fixtures',
+])(
+  'refuses an intermediate package-input junction at %s before producing a public ZIP',
+  (path) => {
+    const root = isolatedSource(path);
+    const outside = resolve(output(), 'outside');
+    mkdirSync(outside);
+    for (const input of fixtureInputPaths.filter((item) =>
+      item.startsWith(path + '/'),
+    )) {
+      const target = resolve(outside, input.slice(path.length + 1));
+      mkdirSync(dirname(target), { recursive: true });
+      cpSync(resolve(input), target, { recursive: true });
+    }
+    const link = resolve(root, path);
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(
+      outside,
+      link,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    const out = resolve(root, 'output/publication/rejected');
+    const result = run(
+      resolve(root, 'scripts/prepare-publication.mjs'),
+      ['--out=' + out],
+      root,
+    );
+    expect(result.status, result.stdout).not.toBe(0);
+    expect(result.stderr).toContain('PUBLICATION_SYMLINK_REFUSED');
+    expect(existsSync(resolve(out, 'rai-citation-review.zip'))).toBe(false);
+  },
+);
+
+it.each([
+  'plugins/rai-citation-review/assets/.env.local',
+  'plugins/rai-citation-review/assets/.ENV.production',
+  'plugins/rai-citation-review/skills/review-native-citations/.env.Staging',
+])(
+  'refuses ignored dotenv variant %s without publishing its synthetic sentinel',
+  (path) => {
+    const root = isolatedSource();
+    const sentinel = 'SYNTHETIC_PRIVATE_ENVIRONMENT_SENTINEL_ONLY';
+    writeFileSync(resolve(root, path), 'PRIVATE_TEST_VALUE=' + sentinel + '\n');
+    expect(fixtureGit(root, ['status', '--porcelain'])).toBe('');
+    const out = resolve(root, 'output/publication/rejected');
+    const result = run(
+      resolve(root, 'scripts/prepare-publication.mjs'),
+      ['--out=' + out],
+      root,
+    );
+    const zip = resolve(out, 'rai-citation-review.zip');
+    const leakedSentinel =
+      existsSync(zip) && readFileSync(zip).includes(Buffer.from(sentinel));
+    expect(
+      result.status,
+      'synthetic sentinel present in public ZIP: ' + leakedSentinel,
+    ).not.toBe(0);
+    expect(result.stderr).toContain('PRIVATE_MATERIAL_IN_PUBLIC_PACKAGE');
+    expect(existsSync(zip)).toBe(false);
+  },
+);
+
+it.each([
+  ['assets/debug.log', 'ignored'],
+  ['assets/unreviewed.txt', 'untracked'],
+  ['assets/staged.txt', 'staged'],
+])(
+  'refuses non-HEAD input %s without publishing its synthetic sentinel',
+  (path, state) => {
+    const root = isolatedSource();
+    const sentinel = 'SYNTHETIC_UNREVIEWED_PLAINTEXT_SENTINEL_ONLY';
+    const target = 'plugins/rai-citation-review/' + path;
+    writeFileSync(
+      resolve(root, target),
+      'PRIVATE_TEST_VALUE=' + sentinel + '\n',
+    );
+    if (state === 'staged') fixtureGit(root, ['add', '--', target]);
+    const status = fixtureGit(root, ['status', '--porcelain']);
+    if (state === 'ignored') expect(status).toBe('');
+    else expect(status).toContain(target);
+    const out = resolve(root, 'output/publication/rejected');
+    const result = run(
+      resolve(root, 'scripts/prepare-publication.mjs'),
+      ['--out=' + out],
+      root,
+    );
+    const zip = resolve(out, 'rai-citation-review.zip');
+    const leakedSentinel =
+      existsSync(zip) && readFileSync(zip).includes(Buffer.from(sentinel));
+    expect(
+      result.status,
+      'synthetic sentinel present in public ZIP: ' + leakedSentinel,
+    ).not.toBe(0);
+    expect(result.stderr).toContain('PUBLICATION_INPUT_NOT_TRACKED');
+    expect(existsSync(zip)).toBe(false);
+  },
+);
+
+it.each(['.GiT', 'NODE_MODULES', '.TOOLS'])(
+  'refuses private directory case variant %s before collecting files',
+  (name) => {
+    const root = isolatedSource();
+    const directory = resolve(root, 'plugins/rai-citation-review/assets', name);
+    mkdirSync(directory);
+    writeFileSync(
+      resolve(directory, 'synthetic.txt'),
+      'Synthetic private marker',
+    );
+    const out = resolve(root, 'output/publication/rejected');
+    const result = run(
+      resolve(root, 'scripts/prepare-publication.mjs'),
+      ['--out=' + out],
+      root,
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('PRIVATE_MATERIAL_IN_PUBLIC_PACKAGE');
+    expect(existsSync(resolve(out, 'rai-citation-review.zip'))).toBe(false);
+  },
+);
+
+it('reads an explicit private evidence file without packaging it or requiring it in HEAD', () => {
+  const root = isolatedSource();
+  const receipt = resolve(output(), 'private-evidence.json');
+  const sentinel = 'SYNTHETIC_PRIVATE_EVIDENCE_SENTINEL_ONLY';
+  writeFileSync(receipt, JSON.stringify({ privateTestMarker: sentinel }));
+  const out = resolve(root, 'output/publication/valid');
+  const result = run(
+    resolve(root, 'scripts/prepare-publication.mjs'),
+    ['--out=' + out, '--evidence=' + receipt],
+    root,
+  );
+  expect(result.status, result.stderr).toBe(0);
+  expect(readReady(out).dirty).toBe(false);
+  expect(
+    readFileSync(resolve(out, 'rai-citation-review.zip')).includes(
+      Buffer.from(sentinel),
+    ),
+  ).toBe(false);
+});
+
+it('accepts an authorized root alias without refusing unrelated ancestors outside that root', () => {
+  const root = isolatedSource();
+  const alias = resolve(output(), 'alias');
+  symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const out = resolve(root, 'output/publication/valid');
+  const result = run(
+    resolve(alias, 'scripts/prepare-publication.mjs'),
+    ['--out=' + out],
+    root,
+  );
+  expect(result.status, result.stderr).toBe(0);
+  expect(existsSync(resolve(out, 'rai-citation-review.zip'))).toBe(true);
 });
 
 it('packages only public native workflow files and refuses to pass submission without live evidence', async () => {
@@ -335,7 +528,10 @@ it('rejects cross-drive Windows output paths without a filesystem write', () => 
     const { isContainedChild } = await import(${JSON.stringify(pathToFileURL(script).href)});
     console.log(JSON.stringify([
       isContainedChild('C:/repo/output/publication', 'D:/unrelated', win32),
-      isContainedChild('C:/repo/output/publication', 'C:/repo/output/publication/release', win32)
+      isContainedChild('C:/repo/output/publication', 'C:/repo/output/publication/release', win32),
+      isContainedChild('C:/Repo/Output/Publication', 'c:/repo/output/publication/release', win32),
+      isContainedChild('C:/repo/output/publication', 'C:/repo/output/publication-foreign/release', win32),
+      isContainedChild('C:/repo/output/publication', 'C:/repo/output/publication/../foreign', win32)
     ]));`;
   const result = spawnSync(
     process.execPath,
@@ -343,7 +539,7 @@ it('rejects cross-drive Windows output paths without a filesystem write', () => 
     { encoding: 'utf8' },
   );
   expect(result.status, result.stderr).toBe(0);
-  expect(JSON.parse(result.stdout)).toEqual([false, true]);
+  expect(JSON.parse(result.stdout)).toEqual([false, true, true, false, false]);
 });
 
 it.each(['output', 'output/publication/link'])(

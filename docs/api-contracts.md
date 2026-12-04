@@ -11,6 +11,16 @@ verified backup and operational-log retention intervals. These settings do not c
 provider retention. Publication and fresh Plus-account acceptance are tracked separately from
 existing developer-account evidence; see `docs/publication/README.md`.
 
+The publication CLI resolves its authorized checkout root, refuses linked input components and
+checks canonical containment before reading manifests, skills, assets, LICENSE or fixtures.
+Aliases above the invoked root are permitted; descendant junctions/symlinks cannot redirect
+reads outside it. Dotenv variants, including case variants on Windows, are refused before
+collection even when Git ignores them. Every public input must be a regular file in the
+selected source HEAD, so ignored/untracked files cannot enter through allowed directories.
+New public files require a commit before packaging; modified tracked previews remain dirty
+and ineligible for submission. Private evidence receipts remain separate explicit inputs
+and are not copied into the public ZIP or required to be tracked.
+
 ## ChatGPT-native prototype
 
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses

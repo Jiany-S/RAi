@@ -50,11 +50,61 @@ function assertNoOutputLinks(target) {
 }
 
 export function preparePublication(argv = process.argv.slice(2)) {
-  const root = fileURLToPath(new URL('../', import.meta.url));
+  // The invoked checkout is the authority boundary. Aliases above that root may
+  // be legitimate; links inside it must not redirect package inputs elsewhere.
+  const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
+  const git = (args) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  if (
+    relative(root, realpathSync(git(['rev-parse', '--show-toplevel']).trim()))
+  )
+    throw new Error('PUBLICATION_INPUT_ROOT_MUST_BE_GIT_ROOT');
+  const commit = git(['rev-parse', 'HEAD']).trim();
+  const sourcePathKey = (path) =>
+    process.platform === 'win32' ? path.toLowerCase() : path;
+  // An ignored file does not make `git status` dirty. Only regular files in
+  // this exact HEAD may enter the public package, even for local previews.
+  const trackedFiles = new Set(
+    git(['ls-tree', '-rz', '--full-tree', commit])
+      .split('\0')
+      .flatMap((entry) => {
+        const match = /^100(?:644|755) blob [a-f0-9]+\t([\s\S]+)$/u.exec(entry);
+        return match ? [sourcePathKey(match[1])] : [];
+      }),
+  );
   const plugin = resolve(root, 'plugins/rai-citation-review');
   const hash = (data) => createHash('sha256').update(data).digest('hex');
   const json = (value) => Buffer.from(JSON.stringify(value, null, 2) + '\n');
-  const read = (path) => readFileSync(resolve(root, path));
+  const publicInput = (path, directory = false) => {
+    const target = resolve(root, path);
+    if (!isContainedChild(root, target))
+      throw new Error('PUBLICATION_INPUT_OUTSIDE_ROOT');
+    let ancestor = root;
+    for (const part of relative(root, target).split(sep)) {
+      ancestor = resolve(ancestor, part);
+      if (lstatSync(ancestor).isSymbolicLink())
+        throw new Error('PUBLICATION_SYMLINK_REFUSED');
+    }
+    const canonical = realpathSync(target);
+    if (!isContainedChild(root, canonical))
+      throw new Error('PUBLICATION_INPUT_OUTSIDE_ROOT');
+    const entry = lstatSync(canonical);
+    if (directory ? !entry.isDirectory() : !entry.isFile())
+      throw new Error('UNSUPPORTED_PUBLICATION_FILE');
+    if (
+      !directory &&
+      !trackedFiles.has(
+        sourcePathKey(relative(root, canonical).split(sep).join('/')),
+      )
+    )
+      throw new Error('PUBLICATION_INPUT_NOT_TRACKED');
+    return canonical;
+  };
+  const read = (path) => readFileSync(publicInput(path));
+  const privatePackagePath = (path) =>
+    /(?:^|\/)\.env(?:\.[^/]*)?(?:\/|$)/iu.test(path) ||
+    /\.(?:env|pem|key)$/iu.test(path) ||
+    /(?:^|\/)(?:\.git|node_modules|\.tools)(?:\/|$)/iu.test(path);
   // Git may use CRLF on Windows. Normalize known public text so the same
   // reviewed commit has stable package bytes across platforms.
   const publicBytes = (path, bytes) =>
@@ -251,15 +301,17 @@ export function preparePublication(argv = process.argv.slice(2)) {
     ['mcp.json', json(mcp)],
   ];
   function collect(directory, prefix) {
-    if (lstatSync(directory).isSymbolicLink())
-      throw new Error('PUBLICATION_SYMLINK_REFUSED');
+    directory = publicInput(directory, true);
     for (const item of readdirSync(directory, { withFileTypes: true }).sort(
       (a, b) => a.name.localeCompare(b.name, 'en'),
     )) {
-      const file = resolve(directory, item.name),
-        path = prefix + '/' + item.name;
-      if (lstatSync(file).isSymbolicLink())
-        throw new Error('PUBLICATION_SYMLINK_REFUSED');
+      const path = prefix + '/' + item.name;
+      if (privatePackagePath(path))
+        throw new Error('PRIVATE_MATERIAL_IN_PUBLIC_PACKAGE');
+      const file = publicInput(
+        resolve(directory, item.name),
+        item.isDirectory(),
+      );
       if (item.isDirectory()) collect(file, path);
       else if (item.isFile()) {
         const bytes = readFileSync(file);
@@ -287,8 +339,7 @@ export function preparePublication(argv = process.argv.slice(2)) {
   entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   for (const [path, bytes] of entries) {
     if (
-      /\.(?:env|pem|key)$/iu.test(path) ||
-      /(?:^|\/)(?:\.git|node_modules|\.tools)(?:\/|$)/u.test(path) ||
+      privatePackagePath(path) ||
       /-----BEGIN [^-]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{30,}\./u.test(
         bytes.toString(),
       )
@@ -299,10 +350,6 @@ export function preparePublication(argv = process.argv.slice(2)) {
   const sample = zip(
     ['main.tex', 'references.bib'].map((path) => [path, readFixture(path)]),
   );
-  const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
-    cwd: root,
-    encoding: 'utf8',
-  }).trim();
   const dirty =
     execFileSync(
       'git',

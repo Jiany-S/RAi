@@ -10,6 +10,17 @@ that exact callback on the existing ChatGPT client for Jad's existing configurat
 IDs remain allowed; OAuth scopes, per-owner mapping, revocation and PKCE fences are retained.
 No DCR or wildcard callback is enabled by the publication code. Missing acceptance remains pending.
 
+Package reads are anchored to the invoked checkout's canonical root. Every input component
+below that root is checked for junctions/symlinks, and its resolved path must remain contained;
+this covers metadata and fixture files as well as collected skills/assets. Legitimate aliases
+above the root do not widen this boundary. Private dotenv variants are rejected regardless of
+Git ignore status and filename case, as are case aliases of denied private directories.
+All public input files must be regular files in the selected source HEAD, preventing ignored
+logs and other untracked local material from bypassing a clean Git-status check. Explicit
+private evidence receipts are read separately and never collected into the public ZIP.
+Existing output-path/link checks and explicit private-field refusals remain in force.
+These controls do not replace reviewing the actual file/hash manifest or the clean release.
+
 Native source selection parses exact DOI/arXiv identifiers into existing fixed resolver calls.
 Supplied identifier URLs are not fetched or followed. Direct lookup must match the requested
 identifier and any requested arXiv version; a self-consistent wrong result is insufficient.
