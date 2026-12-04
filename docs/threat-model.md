@@ -287,6 +287,11 @@ credentials, preserve sanitized evidence, notify privately, and add a regression
 
 ## Selected source-snapshot development boundary
 
+The local shared HTTP runtime reuses its cited-source manager across requests.
+The manager's existing review-ID, draft-generation and source-binding checks still
+isolate selections, discard obsolete workspaces and refuse changed source scope.
+It is created per runtime, with no process-global or cross-runtime session registry.
+
 The optional cited-review extension reads a trusted operator-selected host snapshot before
 startup. Model arguments cannot add a source, select a filesystem path, fetch a URL, populate
 the frozen metadata cache or create approval. Source text/reference mappings are inert data.

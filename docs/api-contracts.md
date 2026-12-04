@@ -400,6 +400,11 @@ The [source retrieval contract](citation-review-source-retrieval.md) defines
 `review:mcp --source-snapshot=...` explicitly selects a bounded host file; it conflicts with
 live/fixture modes. Default eight-tool registration remains unchanged.
 
+With `--serve --source-snapshot=...`, fresh request transports share one cited-review
+manager for the runtime's review sessions. Source selections, inspections and report
+bindings therefore survive separate HTTP calls. Review ID, draft generation and
+source-binding checks continue to refuse cross-review and stale selections.
+
 Source-text windows are hash/version/UTF-16-bound selections; abstract windows are explicitly
 abstract and cannot become full-text SelectedPassage objects. Existing-citation verification
 does not require an invented gap. Scope/materiality fields remain host semantic proposals,
