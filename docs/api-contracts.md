@@ -56,6 +56,14 @@ An explicit `status: "error"` or `isError: true` at a known public result or env
 vetoes hydration despite stale private metadata. When public output is absent, consistent
 private metadata may still hydrate a snapshot for authoritative server revalidation.
 
+A decision can be stored before a final read, version check or reauthorization fails. Storage,
+version-conflict and not-found error codes therefore do not prove an unsaved action. The native
+controller checks the current owned review once through its existing capability-bound read;
+only that saved state can confirm the requested decision or an unchanged-version refusal.
+An unavailable read stays unconfirmed. Retries retain the original idempotency key, and the
+controller never automatically replays a decision. Existing authentication and stale-source
+recovery remain blocking.
+
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
 `rai-review-panel@1` for its private app view and a separate native PDF/LaTeX domain contract.
 Model tools prepare/import, open, issue/record work, inspect evidence and propose corrections.

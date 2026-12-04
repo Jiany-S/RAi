@@ -140,19 +140,12 @@ const authCodes = new Set([
   'UI_CAPABILITY_EXPIRED',
 ]);
 
+// Only pre-write refusals prove that this request was not saved. Storage,
+// version-conflict and not-found errors can come from checks after persistence;
+// confirm those outcomes through the existing read path before allowing a retry.
 const decisionErrors: Readonly<
   Record<string, Extract<DecisionState, { state: 'not-saved' }>>
 > = {
-  REVIEW_STORAGE_UNAVAILABLE: {
-    state: 'not-saved',
-    reason: 'RAi could not store your decision.',
-    recovery: 'retry',
-  },
-  STORAGE_UNAVAILABLE: {
-    state: 'not-saved',
-    reason: 'RAi could not store your decision.',
-    recovery: 'retry',
-  },
   REVIEW_BUSY: {
     state: 'not-saved',
     reason: 'The review is updating.',
@@ -162,26 +155,6 @@ const decisionErrors: Readonly<
     state: 'not-saved',
     reason: 'The review is updating.',
     recovery: 'retry',
-  },
-  REVIEW_VERSION_CONFLICT: {
-    state: 'not-saved',
-    reason: 'The review changed while you were deciding.',
-    recovery: 'refresh',
-  },
-  VERSION_CONFLICT: {
-    state: 'not-saved',
-    reason: 'The review changed while you were deciding.',
-    recovery: 'refresh',
-  },
-  REVIEW_NOT_FOUND: {
-    state: 'not-saved',
-    reason: 'This saved review is unavailable.',
-    recovery: 'refresh',
-  },
-  OWNED_REVIEW_NOT_FOUND: {
-    state: 'not-saved',
-    reason: 'This saved review is unavailable.',
-    recovery: 'refresh',
   },
   REVIEW_INVALID_INPUT: {
     state: 'not-saved',

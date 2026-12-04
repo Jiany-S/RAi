@@ -10,6 +10,13 @@ that exact callback on the existing ChatGPT client for Jad's existing configurat
 IDs remain allowed; OAuth scopes, per-owner mapping, revocation and PKCE fences are retained.
 No DCR or wildcard callback is enabled by the publication code. Missing acceptance remains pending.
 
+Native decision acknowledgments are not transaction outcomes: storage, version or not-found
+errors can follow an already stored action during final verification or reauthorization. The
+controller uses the existing owner/handle/capability-bound read to resolve that uncertainty;
+it neither invents an unsaved result nor automatically repeats the write. Authentication and
+source invalidation retain their existing blocking recovery, and explicit retries keep the
+original action/version/idempotency binding.
+
 Package reads are anchored to the invoked checkout's canonical root. Every input component
 below that root is checked for junctions/symlinks, and its resolved path must remain contained;
 this covers metadata and fixture files as well as collected skills/assets. Legitimate aliases

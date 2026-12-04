@@ -1,5 +1,11 @@
 # Rubric map
 
+Native save-outcome regressions compose the actual service, in-memory checkpoint store, MCP SDK,
+host bridge and controller. They store an accepted decision, fail its final read/version/identity
+confirmation, and require an authoritative refresh without replaying the write. Existing exact-key
+retry and unconfirmed/auth/stale controls remain. This is controlled engineering evidence, not a
+PostgreSQL connection-loss experiment, native-host acceptance or human semantic approval.
+
 The publication candidate adds a portable native-review package, public support/policy pages,
 explicit domain proof, eight review cases and public test fixtures. Its packaging/HTTP tests
 establish engineering behavior only. Plus-account installation, native completion, mobile,

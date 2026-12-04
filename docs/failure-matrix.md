@@ -57,6 +57,12 @@ replace the complete `pnpm verify` gate or establish native/human acceptance.
 
 ## ChatGPT-native review prototype
 
+Native decision outcome: a successful store write can be followed by a failed confirmation read,
+a concurrent saved-version change or a post-action identity mismatch. Storage/version/not-found
+codes retain an uncertain outcome until the existing owned read confirms it; no automatic write
+replay is allowed. `chatgpt-review-client.test.ts` drives these real service/MCP/bridge paths and
+retains same-key retry, failed-read, authentication and stale-source controls.
+
 | Host lifecycle failure                                                                                                | Required behavior                                                                                                               | Check                                                                                                   |
 | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Host already hydrated private result but sends no replay notification                                                 | Bootstrap the exact supplied card and revalidate it through the existing server read before enabling decisions                  | `chatgpt-host-bootstrap.test.ts`, real bridge/controller composition in `chatgpt-review-client.test.ts` |
