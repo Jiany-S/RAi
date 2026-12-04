@@ -63,10 +63,11 @@ the `RAI_*` settings are absent. Keep secrets outside Git and logs.
 
 The optional regional policy admits an Azure storage-account label matching
 `^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$`, after the existing raw HTTPS URL checks.
-It also admits the single exact hostname `sdmntprdenmarkeast.oaiusercontent.com`, observed in an
-authorized Codex `provided-file-https@1` handoff of an ordinary synthetic ZIP. That attempt was
-denied before DNS because the enabled regional policy recognized only Azure. The compatibility
-addition remains behind the same opt-in and admits no other `sdmntpr` names or general
+It also admits the exact hostnames `sdmntprdenmarkeast.oaiusercontent.com` and
+`sdmntprpolandcentral.oaiusercontent.com`, observed in authorized Codex `provided-file-https@1`
+handoffs of an ordinary synthetic ZIP and PDF respectively. Each exact host initially failed with
+`FILE_HOST_DENIED` before DNS. These compatibility additions remain behind the same opt-in and
+admit no other `sdmntpr` names or general
 `*.oaiusercontent.com` wildcard. No configuration, host-list, credential or authorization change
 is required by this source change; the normal reviewed rollout remains separate.
 Actual native attachment attempts used both `oaisdmntprpolandcentral.blob.core.windows.net` and

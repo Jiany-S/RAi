@@ -35,8 +35,9 @@ receipt; owned review acceptance/export retains linked original Bib and asset by
 engineering evidence, distinct from deployment, native retry, permanent panel display or human acceptance.
 
 Native regional-file boundary checks cover the default-denied and explicitly enabled observed
-Azure family, exact account/suffix/length limits, hostile raw URLs, private/mixed DNS, redirects,
-bytes and cancellation. Separate GitHub/PMLR fetchers retain exact-host policy. These are controlled
+Azure family and exact observed Codex ZIP/PDF hosts, exact account/suffix/length limits, hostile raw
+URLs, private/mixed DNS, redirects, bytes and cancellation. Controlled SDK PDF handoff checks retain
+original bytes and prepared PDF text units. Separate GitHub/PMLR fetchers retain exact-host policy. These are controlled
 engineering checks; matching a storage-account prefix proves neither OpenAI ownership nor source
 authenticity, and does not establish successful native transfer or researcher acceptance.
 

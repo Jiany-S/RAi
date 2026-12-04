@@ -13,6 +13,7 @@ import { createSelectedFileFetcher } from '../../src/citation-projects/file-fetc
 import { importInputSchema } from '../../src/citation-projects/contracts.js';
 import { McpAuthorizationError } from '../../src/mcp/authorization-error.js';
 import { chatAccessBytes } from '../helpers/chatgpt-review.js';
+import { pdfFixture } from '../helpers/document-extract.js';
 import {
   otherReviewOwner,
   reviewOwner,
@@ -168,6 +169,7 @@ async function harness(
 }
 
 const observedCodexHost = 'sdmntprdenmarkeast.oaiusercontent.com';
+const observedCodexPdfHost = 'sdmntprpolandcentral.oaiusercontent.com';
 const regionalFiles = {
   'main.tex':
     '\\documentclass{article}\r\n\\begin{document}\r\nOur synthetic result records runtime.\r\n\\bibliography{references}\r\n\\end{document}\r\n',
@@ -257,6 +259,62 @@ it.each(['rai_review_import_file', 'rai_review_import_files'])(
       });
       expect(download.close).toHaveBeenCalledOnce();
       expect(JSON.stringify(result)).not.toMatch(
+        /PRIVATE_TOKEN|PRIVATE_FILE_/u,
+      );
+    } finally {
+      await h.close();
+    }
+  },
+);
+
+it.each(['rai_review_import_file', 'rai_review_import_files'])(
+  'hands off unchanged PDF bytes from the opted-in observed Codex PDF host through %s',
+  async (name) => {
+    const bytes = pdfFixture([
+      'A synthetic manuscript requests evidence for this claim.',
+      'Our own result records runtime.',
+    ]);
+    const download = observedCodexDownload(bytes);
+    const h = await harness(download.fetcher);
+    try {
+      const file = {
+        ...fileRef('ordinary.pdf'),
+        download_url:
+          'https://' +
+          observedCodexPdfHost +
+          '/private-selection?token=PRIVATE_TOKEN',
+        mime_type: 'application/pdf',
+      };
+      const imported = await h.client.callTool({
+        name,
+        arguments:
+          name === 'rai_review_import_file' ? { file } : { files: [file] },
+      });
+      expect(imported.isError).not.toBe(true);
+      expect(h.imports).toHaveLength(1);
+      expect(Buffer.from(h.imports[0]!.bytes)).toEqual(Buffer.from(bytes));
+      const access = h.access()!;
+      expect(access.project.ownerId).toBe(reviewOwner.subject);
+      const opened = await h.client.callTool({
+        name: 'rai_review_open',
+        arguments: {
+          projectId: access.project.id,
+          snapshotId: access.snapshot.id,
+        },
+      });
+      expect(opened.isError).not.toBe(true);
+      expect(opened._meta?.panel).toMatchObject({
+        manuscript: { format: 'pdf' },
+        progress: { assessed: 0, total: 2, prepared: 2, unit: 'text units' },
+      });
+      expect(download.resolve).toHaveBeenCalledWith(observedCodexPdfHost);
+      expect(download.transport).toHaveBeenCalledOnce();
+      expect(download.transport.mock.calls[0]![0].address).toEqual({
+        address: '8.8.8.8',
+        family: 4,
+      });
+      expect(download.close).toHaveBeenCalledOnce();
+      expect(JSON.stringify(imported)).not.toMatch(
         /PRIVATE_TOKEN|PRIVATE_FILE_/u,
       );
     } finally {

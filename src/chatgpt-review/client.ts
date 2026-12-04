@@ -81,13 +81,28 @@ export type ReviewAction =
       action: 'export';
       handle: string;
       kind: ReviewExportKind;
+      expectedVersion?: number;
       delivery?: 'direct';
     };
+
+export interface PreparedReviewDownload {
+  handle: string;
+  version: number;
+  kind: ReviewExportKind;
+  filename: string;
+  expiresAt: string;
+}
 
 /** The host adapter owns OAuth, private UI capabilities, and file downloads. */
 export interface ReviewBridge {
   subscribe(listener: (result: ReviewToolResult) => void): (() => void) | void;
   callAction(input: ReviewAction): Promise<ReviewToolResult>;
+  deliverPreparedDownload?(input: {
+    handle: string;
+    expectedVersion: number;
+    kind: ReviewExportKind;
+  }): Promise<'native' | 'direct'>;
+  discardPreparedDownload?(): void;
   getDiagnostic?(): ReviewDiagnostic | undefined;
   subscribeDiagnostic?(
     listener: (diagnostic: ReviewDiagnostic) => void,
@@ -280,6 +295,7 @@ const errorCopy: Record<string, string> = {
   MANUSCRIPT_FILES_TOO_LARGE:
     'Choose up to 32 manuscript files totaling 10 MB or less, or use the original project ZIP.',
   DOWNLOAD_UNAVAILABLE: 'The download could not start. Try the download again.',
+  DOWNLOAD_EXPIRED: 'This download link expired. Prepare the file again.',
   DOWNLOAD_PREPARATION_FAILED:
     'The file could not be prepared. Try the download again.',
   DOWNLOAD_RECEIPT_INVALID:
@@ -391,6 +407,7 @@ export class ReviewPanelClient {
   private diagnostic: ReviewDiagnostic | undefined;
   private failedDownload:
     { handle: string; kind: ReviewExportKind } | undefined;
+  private preparedDownload: PreparedReviewDownload | undefined;
   private freshness: 'snapshot' | 'checking' | 'current' | 'failed' =
     'snapshot';
   private readonly verifyOnConnect: boolean;
@@ -503,6 +520,8 @@ export class ReviewPanelClient {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.preparedDownload = undefined;
+    this.bridge.discardPreparedDownload?.();
     this.unsubscribe?.();
     this.unsubscribeEnvironment?.();
     this.unsubscribeDiagnostic?.();
@@ -623,6 +642,15 @@ export class ReviewPanelClient {
     if (same && this.blocked === 'auth' && !expectedHandle) return false;
     if (same && this.panel && next.ref.version < this.panel.ref.version)
       return false;
+    if (
+      this.preparedDownload &&
+      (this.preparedDownload.handle !== next.ref.handle ||
+        this.preparedDownload.version !== next.ref.version ||
+        !['ready', 'partial'].includes(next.state))
+    ) {
+      this.preparedDownload = undefined;
+      this.bridge.discardPreparedDownload?.();
+    }
     if (!same) {
       this.filter = 'all';
       this.selectedId = undefined;
@@ -646,6 +674,8 @@ export class ReviewPanelClient {
       // A host reply for an older reference must not lock the newly shown review.
       this.continuation = undefined;
       if (this.busy === 'continue') this.busy = null;
+      this.announcement.textContent = '';
+      this.lastStatusMessage = '';
     }
     this.panel = next;
     this.intakeReceiptState = undefined;
@@ -859,9 +889,13 @@ export class ReviewPanelClient {
   private async decide(
     finding: ReviewFinding,
     action: DecisionRequest['decision'],
+    reference: { handle: string; version: number },
   ): Promise<void> {
     if (
+      this.disposed ||
       !this.panel ||
+      this.panel.ref.handle !== reference.handle ||
+      this.panel.ref.version !== reference.version ||
       this.busy ||
       !this.canDecide() ||
       this.needsDecisionCheck() ||
@@ -923,9 +957,20 @@ export class ReviewPanelClient {
   private async download(
     kind: ReviewExportKind,
     delivery?: 'direct',
+    reference = this.panel ? { ...this.panel.ref } : undefined,
   ): Promise<void> {
-    if (!this.panel || this.busy || !this.canDecide()) return;
+    if (
+      this.disposed ||
+      !this.panel ||
+      !reference ||
+      this.busy ||
+      !this.canDecide() ||
+      reference.handle !== this.panel.ref.handle ||
+      reference.version !== this.panel.ref.version
+    )
+      return;
     const handle = this.panel.ref.handle;
+    this.preparedDownload = undefined;
     this.busy = 'export';
     this.error = '';
     this.failedDownload = undefined;
@@ -936,11 +981,38 @@ export class ReviewPanelClient {
         action: 'export',
         handle,
         kind,
+        ...(this.bridge.deliverPreparedDownload
+          ? { expectedVersion: reference.version }
+          : {}),
         ...(delivery ? { delivery } : {}),
       });
       if (this.disposed || this.panel?.ref.handle !== handle) return;
       this.apply(result, handle);
       if (result.isError) throw result;
+      if (this.panel.ref.version !== reference.version) return;
+      if (result._meta?.downloadDelivery === 'prepared') {
+        const file = record(result._meta.preparedDownload);
+        if (
+          !file ||
+          file.handle !== handle ||
+          file.version !== reference.version ||
+          file.kind !== kind ||
+          typeof file.filename !== 'string' ||
+          typeof file.expiresAt !== 'string' ||
+          !Number.isFinite(Date.parse(file.expiresAt))
+        )
+          throw Error('DOWNLOAD_RECEIPT_INVALID');
+        this.preparedDownload = {
+          handle,
+          version: reference.version,
+          kind,
+          filename: file.filename,
+          expiresAt: file.expiresAt,
+        };
+        this.message =
+          'Your file is ready. Choose Download prepared file below.';
+        return;
+      }
       this.message =
         result._meta?.downloadDelivery === 'direct'
           ? 'Direct download requested.'
@@ -951,6 +1023,52 @@ export class ReviewPanelClient {
         this.fail(
           error,
           'The download could not start. Your saved review is unchanged; try again.',
+        );
+      }
+    } finally {
+      this.busy = null;
+      if (!this.disposed) this.render();
+    }
+  }
+
+  private async deliverDownload(file: PreparedReviewDownload): Promise<void> {
+    if (
+      this.disposed ||
+      this.busy ||
+      !this.canDecide() ||
+      this.preparedDownload !== file ||
+      !this.bridge.deliverPreparedDownload ||
+      this.panel?.ref.handle !== file.handle ||
+      this.panel.ref.version !== file.version
+    )
+      return;
+    this.preparedDownload = undefined;
+    this.busy = 'export';
+    this.error = '';
+    try {
+      // Invoke the host in this click's call stack, before rendering or awaiting.
+      const delivery = this.bridge.deliverPreparedDownload({
+        handle: file.handle,
+        expectedVersion: file.version,
+        kind: file.kind,
+      });
+      this.message = 'Waiting for the download response…';
+      this.render();
+      await delivery;
+      if (
+        this.panel?.ref.handle === file.handle &&
+        this.panel.ref.version === file.version
+      )
+        this.message = 'Download requested. Check your browser’s downloads.';
+    } catch (error) {
+      if (
+        this.panel?.ref.handle === file.handle &&
+        this.panel.ref.version === file.version
+      ) {
+        this.failedDownload = { handle: file.handle, kind: file.kind };
+        this.fail(
+          error,
+          'The download was not completed. Prepare the file again.',
         );
       }
     } finally {
@@ -2472,6 +2590,7 @@ export class ReviewPanelClient {
     finding: ReviewFinding,
     panel: ReviewPanel,
   ): HTMLElement {
+    const reference = { ...panel.ref };
     const proposal = finding.proposal;
     const correctionAvailable = hasCorrection(
       proposal,
@@ -2493,16 +2612,16 @@ export class ReviewPanelClient {
     const accept = this.button(
       'Accept',
       `accept-${finding.id}`,
-      () => this.decide(finding, 'accept'),
+      () => this.decide(finding, 'accept', reference),
       'rai-button rai-button-primary',
     );
     const reject = this.button('Reject', `reject-${finding.id}`, () =>
-      this.decide(finding, 'reject'),
+      this.decide(finding, 'reject', reference),
     );
     const unresolved = this.button(
       'Unresolved',
       `unresolved-${finding.id}`,
-      () => this.decide(finding, 'unresolved'),
+      () => this.decide(finding, 'unresolved', reference),
       'rai-button rai-button-quiet',
     );
     accept.disabled =
@@ -2542,7 +2661,7 @@ export class ReviewPanelClient {
       const undo = this.button(
         'Undo',
         `undo-${finding.id}`,
-        () => this.decide(finding, 'undo'),
+        () => this.decide(finding, 'undo', reference),
         'rai-text-link',
       );
       undo.disabled =
@@ -2599,7 +2718,7 @@ export class ReviewPanelClient {
             this.decisionAttempt === attempt &&
             this.canRetryDecision(attempt, finding)
           )
-            return this.decide(finding, attempt.request.decision);
+            return this.decide(finding, attempt.request.decision, reference);
         },
         'rai-text-link',
       );
@@ -2783,10 +2902,20 @@ export class ReviewPanelClient {
     const footer = this.make('footer', undefined, 'rai-footer');
     const actions = this.make('div', undefined, 'rai-export-actions');
     for (const item of panel.exports) {
+      const reference = { ...panel.ref };
+      const ready =
+        this.preparedDownload?.kind === item.kind
+          ? this.preparedDownload
+          : undefined;
       const download = this.button(
-        nativeDownloadLabel(item.kind, panel.manuscript.format),
+        ready
+          ? 'Download prepared file'
+          : nativeDownloadLabel(item.kind, panel.manuscript.format),
         `export-${item.kind}`,
-        () => this.download(item.kind),
+        () =>
+          ready
+            ? this.deliverDownload(ready)
+            : this.download(item.kind, undefined, reference),
       );
       download.disabled = !!this.busy || !this.canDecide() || !item.available;
       if (item.reason) download.title = item.reason;

@@ -475,10 +475,10 @@ it('leads with one primary upload control and describes outputs before the alter
 it.each([
   ['received', 'Waiting for manuscript text to be extracted.'],
   ['processing', 'Waiting for manuscript text to be extracted.'],
-  ['ready', 'Ready to review. Ask ChatGPT to review the manuscript.'],
+  ['ready', 'Ready to review. Ask the assistant to review the manuscript.'],
   [
     'partial',
-    'Ready to review the available text. Ask ChatGPT to review the manuscript.',
+    'Ready to review the available text. Ask the assistant to review the manuscript.',
   ],
 ])(
   'shows the current next step for a %s import and then the active review',
@@ -1256,9 +1256,7 @@ it('retains the selected original file after upload failure and retries the same
   expect(control.hidden).toBe(false);
   h.button('Retry upload').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain(
-      'All available text inspected (2 of 2 pages)',
-    ),
+    expect(h.root.textContent).toContain('2 of 2 pages inspected'),
   );
   expect(upload).toHaveBeenNthCalledWith(1, file);
   expect(upload).toHaveBeenNthCalledWith(2, file);
@@ -1342,7 +1340,7 @@ it.each([
     h.emit(result(value));
     h.button(label).click();
     await vi.waitFor(() =>
-      expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+      expect(h.root.textContent).toContain('Download requested.'),
     );
     expect(h.bridge.callAction).toHaveBeenCalledWith({
       action: 'export',
@@ -1376,7 +1374,7 @@ it.each([
       kind,
     });
     await vi.waitFor(() =>
-      expect(h.root.textContent).toContain('Download requested in ChatGPT.'),
+      expect(h.root.textContent).toContain('Download requested.'),
     );
   },
 );
@@ -1654,9 +1652,7 @@ it('offers a saved-file retry after FILE_HOST_DENIED and preserves it if the lib
   await vi.waitFor(() => expect(h.button('Retry import').disabled).toBe(false));
   h.button('Retry import').click();
   await vi.waitFor(() =>
-    expect(h.root.textContent).toContain(
-      'All available text inspected (2 of 2 pages)',
-    ),
+    expect(h.root.textContent).toContain('2 of 2 pages inspected'),
   );
   expect(h.bridge.retryIntake).toHaveBeenCalledOnce();
 });
@@ -2138,6 +2134,21 @@ it('shows the native delivery wait after preparation instead of leaving an ambig
   );
 });
 
+it.each(['ready', 'partial'] as const)(
+  'does not present legacy total-only counts as certified completion in state %s',
+  (state) => {
+    const h = harness();
+    const value = panel();
+    value.state = state;
+    value.progress = { assessed: 2, total: 2, unit: 'pages' };
+    h.emit(result(value));
+    expect(h.root.textContent).toContain('2 of 2 pages inspected');
+    expect(h.root.textContent).not.toContain('All available text inspected');
+    expect(h.root.textContent).not.toContain('Available text reviewed');
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+
 it('ends available-text continuation while retaining unresolved evidence and decision safeguards', () => {
   const sendMessage = vi.fn<NonNullable<ReviewBridge['sendMessage']>>(
     async () => undefined,
@@ -2517,4 +2528,103 @@ it('keeps reconnect recovery host-neutral while retaining disabled decision cont
   expect(recovery.textContent).not.toContain('ChatGPT');
   expect(h.button('Accept').disabled).toBe(true);
   expect(h.callAction).not.toHaveBeenCalled();
+});
+
+it.each(['Accept', 'Reject', 'Unresolved', 'Undo'] as const)(
+  'binds a rendered %s control to its original preview version',
+  async (action) => {
+    const h = harness();
+    const first = panel();
+    if (action === 'Undo') {
+      first.findings[0]!.decision = 'accepted';
+      first.counts = { accepted: 1, rejected: 0, unresolved: 0, pending: 1 };
+    }
+    h.emit(result(first));
+    const old = h.button(action);
+    expect(old.disabled).toBe(false);
+    const newer = structuredClone(first);
+    newer.ref.version = 2;
+    newer.findings[0]!.proposal!.after =
+      'A different, newly proposed correction.';
+    h.emit(result(newer));
+    old.click();
+    await Promise.resolve();
+    expect(h.callAction).not.toHaveBeenCalled();
+  },
+);
+it('offers a second download click and invokes delivery synchronously', async () => {
+  let gesture = false;
+  const deliver = vi.fn(() => {
+    expect(gesture).toBe(true);
+    return Promise.resolve('direct' as const);
+  });
+  const h = harness({ deliverPreparedDownload: deliver });
+  const value = panel();
+  h.emit(result(value));
+  const descriptor = {
+    handle: value.ref.handle,
+    version: 1,
+    kind: 'review-report',
+    filename: 'rai-review.html',
+    expiresAt: new Date(Date.now() + 90000).toISOString(),
+  };
+  h.callAction.mockResolvedValueOnce({
+    _meta: {
+      ...result(value)._meta,
+      downloadDelivery: 'prepared',
+      preparedDownload: descriptor,
+    },
+  });
+  h.button('Download page-anchored review report (HTML)').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Your file is ready.'),
+  );
+  expect(deliver).not.toHaveBeenCalled();
+  gesture = true;
+  h.button('Download prepared file').click();
+  gesture = false;
+  expect(deliver).toHaveBeenCalledExactlyOnceWith({
+    handle: value.ref.handle,
+    expectedVersion: 1,
+    kind: 'review-report',
+  });
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'Download requested. Check your browser',
+    ),
+  );
+});
+it('discards a prepared-file button when its preview changes', async () => {
+  const deliver = vi.fn(async () => 'direct' as const);
+  const discard = vi.fn();
+  const h = harness({
+    deliverPreparedDownload: deliver,
+    discardPreparedDownload: discard,
+  });
+  const value = panel();
+  h.emit(result(value));
+  h.callAction.mockResolvedValueOnce({
+    _meta: {
+      ...result(value)._meta,
+      downloadDelivery: 'prepared',
+      preparedDownload: {
+        handle: value.ref.handle,
+        version: 1,
+        kind: 'review-report',
+        filename: 'rai-review.html',
+        expiresAt: new Date(Date.now() + 90000).toISOString(),
+      },
+    },
+  });
+  h.button('Download page-anchored review report (HTML)').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Your file is ready.'),
+  );
+  const old = h.button('Download prepared file');
+  const next = structuredClone(value);
+  next.ref.version = 2;
+  h.emit(result(next));
+  old.click();
+  expect(deliver).not.toHaveBeenCalled();
+  expect(discard).toHaveBeenCalled();
 });

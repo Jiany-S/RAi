@@ -118,7 +118,7 @@ function progressPanel(overrides: Partial<ReviewPanel> = {}): ReviewPanel {
     ref: { handle: 'progress-fixture', version: 1 },
     state: 'ready',
     manuscript: { name: 'paper.zip', format: 'latex' },
-    progress: { assessed: 12, total: 12, unit: 'paragraphs' },
+    progress: { assessed: 12, prepared: 12, total: 12, unit: 'paragraphs' },
     saved: { state: 'saved' },
     counts: { pending: 3, accepted: 0, rejected: 0, unresolved: 0 },
     findings: [],
@@ -132,6 +132,47 @@ function progressPanel(overrides: Partial<ReviewPanel> = {}): ReviewPanel {
 const current = { snapshotOnly: false, blocked: null } as const;
 const allDecided = { pending: 0, accepted: 1, rejected: 1, unresolved: 1 };
 const allInspected = 'All available text inspected (12 of 12 paragraphs)';
+
+it.each(['ready', 'partial'] as const)(
+  'keeps legacy total-only counts neutral in state %s',
+  (state) => {
+    const value = progressPanel({
+      state,
+      progress: { assessed: 2, total: 2, unit: 'paragraphs' },
+    });
+    const original = structuredClone(value);
+    const summary = presentReviewProgress(value, current);
+    expect(summary.text.headline).toBe('2 of 2 paragraphs inspected');
+    expect(summary.text.progressLabel).toBe(
+      'Text inspected: 2 of 2 paragraphs',
+    );
+    expect(summary.decisions.headline).toBe('3 findings need your decision');
+    expect(value).toEqual(original);
+  },
+);
+
+it.each([
+  { snapshotOnly: true, blocked: null },
+  { snapshotOnly: false, snapshotCheckFailed: true, blocked: null },
+  { snapshotOnly: false, blocked: 'stale' },
+  { snapshotOnly: false, blocked: 'auth' },
+] as const)(
+  'does not certify completed text for an unverified or blocked context %j',
+  (context) => {
+    expect(presentReviewProgress(progressPanel(), context).text.headline).toBe(
+      '12 of 12 paragraphs inspected',
+    );
+  },
+);
+
+it.each(['failed', 'stale', 'needs-input'] as const)(
+  'does not certify completed text in invalid review state %s',
+  (state) => {
+    expect(
+      presentReviewProgress(progressPanel({ state }), current).text.headline,
+    ).toBe('12 of 12 paragraphs inspected');
+  },
+);
 
 it('finishes only the prepared text and keeps unavailable scope separate from decisions', () => {
   const value = progressPanel({
@@ -206,7 +247,7 @@ it.each([
     name: 'all decisions made with a stale source',
     panel: progressPanel({ counts: allDecided, state: 'stale' }),
     context: current,
-    text: allInspected,
+    text: '12 of 12 paragraphs inspected',
     decisions: 'No decisions left',
     counts: '1 accepted · 1 rejected · 1 marked unresolved',
     saveSource:
@@ -273,7 +314,7 @@ it.each([
     name: 'report-only PDF with an accepted recommendation',
     panel: progressPanel({
       manuscript: { name: 'paper.pdf', format: 'pdf' },
-      progress: { assessed: 3, total: 3, unit: 'pages' },
+      progress: { assessed: 3, prepared: 3, total: 3, unit: 'pages' },
       counts: { pending: 0, accepted: 1, rejected: 0, unresolved: 0 },
       exports: [
         reportExport,
@@ -330,7 +371,7 @@ it.each([
     name: 'a saved snapshot being checked',
     panel: progressPanel(),
     context: { snapshotOnly: true, blocked: null } as const,
-    text: allInspected,
+    text: '12 of 12 paragraphs inspected',
     decisions: '3 findings need your decision',
     counts: '0 accepted · 0 rejected · 0 marked unresolved',
     saveSource: 'Saved snapshot – checking latest',
@@ -344,7 +385,7 @@ it.each([
       snapshotCheckFailed: true,
       blocked: 'auth',
     } as const,
-    text: allInspected,
+    text: '12 of 12 paragraphs inspected',
     decisions: 'No decisions left',
     counts: '1 accepted · 1 rejected · 1 marked unresolved',
     saveSource:

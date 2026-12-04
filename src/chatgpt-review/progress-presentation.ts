@@ -33,10 +33,16 @@ export function presentReviewProgress(
     : undefined;
   const scope =
     [selectedScope, unavailable].filter(Boolean).join(' ') || undefined;
+  const completed =
+    coverage.checked &&
+    context.snapshotOnly === false &&
+    context.snapshotCheckFailed !== true &&
+    context.blocked === null &&
+    (panel.state === 'ready' || panel.state === 'partial');
   const inspection =
     panel.state === 'reviewing' || panel.state === 'preparing'
       ? `${quantity} inspected so far. Inspection is still running.`
-      : availableTotal > 0 && assessed === availableTotal
+      : completed
         ? `All available text inspected (${quantity})`
         : `${quantity} inspected`;
 

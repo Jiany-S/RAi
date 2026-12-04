@@ -4,6 +4,7 @@ import type {
   ReviewEnvironment,
   ReviewDiagnostic,
   ReviewToolResult,
+  PreparedReviewDownload,
 } from './client.js';
 
 export interface ChatFileHelpers {
@@ -36,6 +37,8 @@ export interface ReviewHost {
     args: Record<string, unknown>,
   ): Promise<ReviewToolResult>;
   supportsDownloads(): boolean;
+  /** Browser adapters need a fresh click after asynchronous file preparation. */
+  requiresDownloadGesture?: boolean;
   supportsLinks?(): boolean;
   /** Trusted adapter policy only; never inferred from tool data or delivery failure. */
   preferredDownloadDelivery?(): 'native' | 'direct';
@@ -173,6 +176,7 @@ export function createHostResultRelay(
     last = { ...ref, capability };
     listener(result);
   };
+
   return {
     standard(result: ReviewToolResult) {
       standardSeen = true;
@@ -290,6 +294,18 @@ export function createHostReviewBridge(
   let context: Record<string, unknown> = {};
   let latest: ReviewToolResult | undefined;
   let activeHandle: string | undefined;
+  let downloadSequence = 0;
+  let preparedDownload:
+    | (PreparedReviewDownload & {
+        url: string;
+        mimeType: string;
+        delivery?: 'direct';
+      })
+    | undefined;
+  const discardDownload = () => {
+    downloadSequence++;
+    preparedDownload = undefined;
+  };
   let pendingFiles: SelectedManuscriptFile[] | undefined;
   const uploaded = new WeakMap<File, SelectedManuscriptFile>();
   let diagnostic: ReviewDiagnostic | undefined;
@@ -315,11 +331,19 @@ export function createHostReviewBridge(
     return Error(code);
   };
   const receive = (result: ReviewToolResult) => {
+    if (result.isError) discardDownload();
     const parsed = reviewPanelSchema.safeParse(result._meta?.panel);
     if (parsed.success && typeof result._meta?.uiCapability === 'string') {
       const ref = parsed.data.ref,
         previous = capabilities.get(ref.handle);
       if (previous && ref.version < previous.version) return;
+      if (
+        activeHandle &&
+        (activeHandle !== ref.handle ||
+          capabilities.get(activeHandle)?.version !== ref.version ||
+          !['ready', 'partial'].includes(parsed.data.state))
+      )
+        discardDownload();
       if (!previous || ref.version >= previous.version) {
         if (capabilities.size > 4) capabilities.clear();
         capabilities.set(ref.handle, {
@@ -535,6 +559,88 @@ export function createHostReviewBridge(
     uploaded.set(file, selected);
     return selected;
   }
+  async function deliver(
+    target: { url: string; filename: string; mimeType: string },
+    forced?: 'direct',
+  ): Promise<'native' | 'direct'> {
+    const canTryDirect = !!host.openLink && (host.supportsLinks?.() ?? true);
+    const nativeAdvertised = host.supportsDownloads();
+    const preferDirect =
+      canTryDirect && host.preferredDownloadDelivery?.() === 'direct';
+    let delivery: 'native' | 'direct';
+    if (
+      forced !== 'direct' &&
+      !preferDirect &&
+      nativeAdvertised &&
+      host.download
+    ) {
+      diagnostic = {
+        operation: 'export',
+        stage: 'native-download',
+        outcome: 'pending',
+        nativeAdvertised,
+        canTryDirect,
+      };
+      announce();
+      let response: { isError?: boolean | undefined };
+      try {
+        response = await host.download(target);
+      } catch (error) {
+        diagnostic.outcome = 'error';
+        const code = rpcCode(error);
+        if (code !== undefined) diagnostic.rpcCode = code;
+        announce();
+        throw Error('DOWNLOAD_NATIVE_FAILED');
+      }
+      if (response.isError) {
+        diagnostic.outcome = 'rejected';
+        announce();
+        throw Error('DOWNLOAD_NATIVE_REJECTED');
+      }
+      diagnostic.outcome = 'complete';
+      announce();
+      delivery = 'native';
+    } else if (canTryDirect && host.openLink) {
+      diagnostic = {
+        operation: 'export',
+        stage: 'direct-download',
+        outcome: 'pending',
+        nativeAdvertised,
+        canTryDirect: true,
+      };
+      announce();
+      let response: { isError?: boolean | undefined };
+      try {
+        response = await host.openLink(target.url);
+      } catch (error) {
+        diagnostic.outcome = 'error';
+        const code = rpcCode(error);
+        if (code !== undefined) diagnostic.rpcCode = code;
+        announce();
+        throw Error('DOWNLOAD_DIRECT_FAILED');
+      }
+      if (response.isError) {
+        diagnostic.outcome = 'rejected';
+        announce();
+        throw Error('DOWNLOAD_DIRECT_REJECTED');
+      }
+      diagnostic.outcome = 'complete';
+      announce();
+      delivery = 'direct';
+    } else {
+      diagnostic = {
+        operation: 'export',
+        stage: 'direct-download',
+        outcome: 'unavailable',
+        nativeAdvertised,
+        canTryDirect: false,
+      };
+      announce();
+      throw Error('DOWNLOAD_METHOD_UNAVAILABLE');
+    }
+    return delivery;
+  }
+
   const bridge: ReviewBridge = {
     subscribeDiagnostic(listener) {
       diagnosticListeners.add(listener);
@@ -569,6 +675,23 @@ export function createHostReviewBridge(
         : undefined,
     retryIntake: async () =>
       pendingFiles ? importFiles(pendingFiles) : undefined,
+    discardPreparedDownload: discardDownload,
+    deliverPreparedDownload(input) {
+      const file = preparedDownload;
+      if (
+        !file ||
+        activeHandle !== input.handle ||
+        file.handle !== input.handle ||
+        file.version !== input.expectedVersion ||
+        file.kind !== input.kind ||
+        capabilities.get(input.handle)?.version !== file.version
+      )
+        throw Error('REVIEW_VERSION_CONFLICT');
+      discardDownload();
+      if (Date.parse(file.expiresAt) <= Date.now())
+        throw Error('DOWNLOAD_EXPIRED');
+      return deliver(file, file.delivery);
+    },
     async callAction(input) {
       diagnostic = undefined;
       const capability = capabilities.get(input.handle);
@@ -595,6 +718,7 @@ export function createHostReviewBridge(
       if (input.action === 'decision') {
         if (input.expectedVersion !== capability.version)
           throw Error('REVIEW_VERSION_CONFLICT');
+        discardDownload();
         return call('rai_review_decide', {
           handle: input.handle,
           expectedVersion: input.expectedVersion,
@@ -604,6 +728,11 @@ export function createHostReviewBridge(
           uiCapability: capability.token,
         });
       }
+      const expectedVersion = input.expectedVersion ?? capability.version;
+      if (expectedVersion !== capability.version)
+        throw Error('REVIEW_VERSION_CONFLICT');
+      discardDownload();
+      const sequence = downloadSequence;
       const result = await call('rai_review_download', {
         handle: input.handle,
         kind: input.kind,
@@ -611,7 +740,6 @@ export function createHostReviewBridge(
       });
       if (result.isError) return result;
       const file = object(result._meta?.download);
-      const canTryDirect = !!host.openLink && (host.supportsLinks?.() ?? true);
       const nativeAdvertised = host.supportsDownloads();
       const receiptInvalid = () => {
         diagnostic = {
@@ -648,92 +776,55 @@ export function createHostReviewBridge(
         !/^\/chatgpt\/download\/[A-Za-z0-9_-]{43}$/u.test(url.pathname)
       )
         throw receiptInvalid();
-      if (activeHandle && activeHandle !== input.handle)
+      if (
+        (activeHandle && activeHandle !== input.handle) ||
+        capabilities.get(input.handle)?.version !== expectedVersion ||
+        sequence !== downloadSequence
+      )
         throw Error('REVIEW_VERSION_CONFLICT');
       const target = {
         url: url.href,
         filename: file.filename,
         mimeType: file.mimeType,
       };
-      const preferDirect =
-        canTryDirect && host.preferredDownloadDelivery?.() === 'direct';
-      let delivery: 'native' | 'direct';
-      if (
-        input.delivery !== 'direct' &&
-        !preferDirect &&
-        nativeAdvertised &&
-        host.download
-      ) {
-        diagnostic = {
-          operation: 'export',
-          stage: 'native-download',
-          outcome: 'pending',
-          nativeAdvertised,
-          canTryDirect,
+      if (host.requiresDownloadGesture) {
+        if (
+          typeof file.expiresAt !== 'string' ||
+          !Number.isFinite(Date.parse(file.expiresAt))
+        )
+          throw receiptInvalid();
+        if (Date.parse(file.expiresAt) <= Date.now())
+          throw Error('DOWNLOAD_EXPIRED');
+        const descriptor: PreparedReviewDownload = {
+          handle: input.handle,
+          version: expectedVersion,
+          kind: input.kind,
+          filename: file.filename,
+          expiresAt: file.expiresAt,
         };
-        announce();
-        let response: { isError?: boolean | undefined };
-        try {
-          response = await host.download(target);
-        } catch (error) {
-          diagnostic.outcome = 'error';
-          const code = rpcCode(error);
-          if (code !== undefined) diagnostic.rpcCode = code;
-          announce();
-          throw Error('DOWNLOAD_NATIVE_FAILED');
-        }
-        if (response.isError) {
-          diagnostic.outcome = 'rejected';
-          announce();
-          throw Error('DOWNLOAD_NATIVE_REJECTED');
-        }
-        diagnostic.outcome = 'complete';
-        announce();
-        delivery = 'native';
-      } else if (canTryDirect && host.openLink) {
-        diagnostic = {
-          operation: 'export',
-          stage: 'direct-download',
-          outcome: 'pending',
-          nativeAdvertised,
-          canTryDirect: true,
+        preparedDownload = {
+          ...descriptor,
+          ...target,
+          ...(input.delivery ? { delivery: input.delivery } : {}),
         };
-        announce();
-        let response: { isError?: boolean | undefined };
-        try {
-          response = await host.openLink(target.url);
-        } catch (error) {
-          diagnostic.outcome = 'error';
-          const code = rpcCode(error);
-          if (code !== undefined) diagnostic.rpcCode = code;
-          announce();
-          throw Error('DOWNLOAD_DIRECT_FAILED');
-        }
-        if (response.isError) {
-          diagnostic.outcome = 'rejected';
-          announce();
-          throw Error('DOWNLOAD_DIRECT_REJECTED');
-        }
-        diagnostic.outcome = 'complete';
-        announce();
-        delivery = 'direct';
-      } else {
-        diagnostic = {
-          operation: 'export',
-          stage: 'direct-download',
-          outcome: 'unavailable',
-          nativeAdvertised,
-          canTryDirect: false,
+        const { download: privateDownload, ...metadata } = result._meta ?? {};
+        void privateDownload;
+        return {
+          ...result,
+          _meta: {
+            ...metadata,
+            downloadDelivery: 'prepared',
+            preparedDownload: descriptor,
+          },
         };
-        announce();
-        throw Error('DOWNLOAD_METHOD_UNAVAILABLE');
       }
+      const delivery = await deliver(target, input.delivery);
       return {
         ...result,
         _meta: {
           ...result._meta,
           downloadDelivery: delivery,
-          downloadDiagnostic: { ...diagnostic },
+          downloadDiagnostic: bridge.getDiagnostic?.(),
         },
       };
     },

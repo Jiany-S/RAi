@@ -11,6 +11,7 @@ import type {
 const poland = 'oaisdmntprpolandcentral.blob.core.windows.net';
 const denmark = 'oaisdmntprdenmarkeast.blob.core.windows.net';
 const codexDenmark = 'sdmntprdenmarkeast.oaiusercontent.com';
+const codexPoland = 'sdmntprpolandcentral.oaiusercontent.com';
 const publicAddress = { address: '8.8.8.8', family: 4 as const };
 const selected = (host: string) =>
   'https://' + host + '/private-name.zip?token=SYNTHETIC_DO_NOT_LOG';
@@ -39,7 +40,7 @@ it.each([undefined, false])(
       resolve,
       transport,
     });
-    for (const host of [poland, denmark, codexDenmark]) {
+    for (const host of [poland, denmark, codexDenmark, codexPoland]) {
       const error: unknown = await fetchFile(selected(host), signal()).catch(
         (value: unknown) => value,
       );
@@ -56,7 +57,7 @@ it.each([undefined, false])(
 
 it('still permits an exact configured regional host with the family disabled', async () => {
   const fetchFile = createSelectedFileFetcher({
-    allowedHosts: [poland, codexDenmark],
+    allowedHosts: [poland, codexDenmark, codexPoland],
     allowNativeRegionalHosts: false,
     resolve: async () => [publicAddress],
     transport: async () => response(),
@@ -65,6 +66,9 @@ it('still permits an exact configured regional host with the family disabled', a
     Buffer.from('original-selected-bytes'),
   );
   expect(await fetchFile(selected(codexDenmark), signal())).toEqual(
+    Buffer.from('original-selected-bytes'),
+  );
+  expect(await fetchFile(selected(codexPoland), signal())).toEqual(
     Buffer.from('original-selected-bytes'),
   );
   await expect(fetchFile(selected(denmark), signal())).rejects.toMatchObject({
@@ -76,6 +80,7 @@ it.each([
   poland,
   denmark,
   codexDenmark,
+  codexPoland,
   'oaisdmntpra.blob.core.windows.net',
   'oaisdmntpr' + 'a'.repeat(14) + '.blob.core.windows.net',
   'oaisdmntpreastus2.blob.core.windows.net',
@@ -123,7 +128,7 @@ it.each([
   'oaisdmntprdenmarkeast.blob.core.windows.net.evil.test',
   'oaisdmntprdenmarkeast.blob.core.windows.com',
   'oaisdmntprdenmarkeast.blob.core.usgovcloudapi.net',
-  'sdmntprpolandcentral.oaiusercontent.com',
+  'sdmntprpolandcentral2.oaiusercontent.com',
   'sdmntprdenmarkeast2.oaiusercontent.com',
   'sdmntpr.oaiusercontent.com',
   'extra.sdmntprdenmarkeast.oaiusercontent.com',
@@ -131,6 +136,11 @@ it.each([
   'sdmntprdenmarkeast.oaiusercontent.net',
   'sdmntprdenmarkeast-oaiusercontent.com',
   'oaisdmntprdenmarkeast.oaiusercontent.com',
+  'extra.sdmntprpolandcentral.oaiusercontent.com',
+  'sdmntprpolandcentral.oaiusercontent.com.evil.test',
+  'sdmntprpolandcentral.oaiusercontent.net',
+  'sdmntprpolandcentral-oaiusercontent.com',
+  'oaisdmntprpolandcentral.oaiusercontent.com',
 ])(
   'does not broaden exact hosts, account length or suffix boundaries for %s',
   async (host) => {
@@ -172,6 +182,15 @@ it.each([
   'https://' + codexDenmark + ':444/x',
   'https://' + codexDenmark + '/x#fragment',
   'https://' + codexDenmark + '\\@evil.test/x',
+  'http://' + codexPoland + '/x',
+  'https://user:secret@' + codexPoland + '/x',
+  'https://' + codexPoland + '@evil.test/x',
+  'https://' + codexPoland.replace('.', '%2e') + '/x',
+  'https://ｓdmntprpolandcentral.oaiusercontent.com/x',
+  'https://' + codexPoland + './x',
+  'https://' + codexPoland + ':444/x',
+  'https://' + codexPoland + '/x#fragment',
+  'https://' + codexPoland + '\\@evil.test/x',
 ])('preserves raw URL and IP refusal with regional policy: %s', async (url) => {
   const resolve = vi.fn(async () => [publicAddress]);
   const fetchFile = createSelectedFileFetcher({
@@ -194,7 +213,7 @@ it.each<PublicAddress[]>([
 ])(
   'rejects private or mixed DNS on an admitted regional host: %j',
   async (...addresses) => {
-    for (const host of [denmark, codexDenmark]) {
+    for (const host of [denmark, codexDenmark, codexPoland]) {
       const transport = vi.fn(async () => response());
       const fetchFile = createSelectedFileFetcher({
         allowedHosts: [],
@@ -211,7 +230,7 @@ it.each<PublicAddress[]>([
 );
 
 it('refuses redirects and keeps byte limits and cancellation on regional downloads', async () => {
-  for (const host of [denmark, codexDenmark]) {
+  for (const host of [denmark, codexDenmark, codexPoland]) {
     for (const [result, code] of [
       [response(Buffer.alloc(0), 302), 'FILE_DOWNLOAD_FAILED'],
       [response(Buffer.alloc(9)), 'FILE_TOO_LARGE'],
@@ -250,22 +269,23 @@ it('refuses redirects and keeps byte limits and cancellation on regional downloa
   }
 });
 
-it('retains the download deadline for the exact observed Codex host', async () => {
-  const transport = vi.fn(async () => response());
-  const fetchFile = createSelectedFileFetcher({
-    allowedHosts: [],
-    allowNativeRegionalHosts: true,
-    timeoutMs: 5,
-    resolve: () => new Promise<readonly PublicAddress[]>(() => undefined),
-    transport,
-  });
-  await expect(
-    fetchFile(selected(codexDenmark), signal()),
-  ).rejects.toMatchObject({
-    code: 'FILE_TIMEOUT',
-  });
-  expect(transport).not.toHaveBeenCalled();
-});
+it.each([codexDenmark, codexPoland])(
+  'retains the download deadline for the exact observed Codex host %s',
+  async (host) => {
+    const transport = vi.fn(async () => response());
+    const fetchFile = createSelectedFileFetcher({
+      allowedHosts: [],
+      allowNativeRegionalHosts: true,
+      timeoutMs: 5,
+      resolve: () => new Promise<readonly PublicAddress[]>(() => undefined),
+      transport,
+    });
+    await expect(fetchFile(selected(host), signal())).rejects.toMatchObject({
+      code: 'FILE_TIMEOUT',
+    });
+    expect(transport).not.toHaveBeenCalled();
+  },
+);
 
 it('rejects a truthy nonboolean constructor policy instead of enabling the family', () => {
   expect(() =>
@@ -294,14 +314,12 @@ it('keeps separate raw GitHub and PMLR fetchers exact when another native instan
       resolve,
       transport,
     });
-    await expect(exact(selected(denmark), signal())).rejects.toMatchObject({
-      code: 'FILE_HOST_DENIED',
-    });
-    await expect(exact(selected(codexDenmark), signal())).rejects.toMatchObject(
-      {
-        code: 'FILE_HOST_DENIED',
-      },
-    );
+    for (const nativeHost of [denmark, codexDenmark, codexPoland])
+      await expect(exact(selected(nativeHost), signal())).rejects.toMatchObject(
+        {
+          code: 'FILE_HOST_DENIED',
+        },
+      );
     expect(await exact(selected(host), signal())).toEqual(
       Buffer.from('original-selected-bytes'),
     );

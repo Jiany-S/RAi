@@ -81,6 +81,7 @@ const openai = (
 let resultRelay: ReturnType<typeof createHostResultRelay> | undefined;
 const initialGlobals = () => (window as Window & { openai?: unknown }).openai;
 const host: ReviewHost = {
+  requiresDownloadGesture: true,
   subscribe(listener) {
     const relay = createHostResultRelay(listener);
     resultRelay = relay;

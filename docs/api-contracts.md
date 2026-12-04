@@ -194,7 +194,8 @@ authorization checks for requests carrying credentials also apply to this discov
 host allowlist defaults empty (`FILE_HOST_DENIED`). A separate trusted setting,
 `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true`, optionally admits the anchored native-download
 family `^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` and the exact observed Codex delivery
-hostname `sdmntprdenmarkeast.oaiusercontent.com`. No sibling/prefix or `*.oaiusercontent.com`
+hostnames `sdmntprdenmarkeast.oaiusercontent.com` and `sdmntprpolandcentral.oaiusercontent.com`.
+The latter was observed in an authorized PDF handoff. No sibling/prefix or `*.oaiusercontent.com`
 wildcard is enabled. It defaults to `false` and is wired
 only into native provided-file intake, including its legacy and supporting-paper routes. Raw GitHub
 and public evidence fetchers retain their separate exact-host policies. A matching Azure account
@@ -653,3 +654,5 @@ Cache reuse requires the full normalized search phrase or exact identifier ident
 unversioned arXiv request refreshes the index rather than reusing a cached pinned revision.
 
 See [supporting-PDF intake](citation-review-supporting-pdfs.md). Signed-in GET/POST `/api/citation-projects/:projectId/papers` returns visible page text/section choices or adds an owned permitted PDF. DELETE `.../papers/:paperId` withdraws it. Mutations compare current snapshot, project version and monotonic source generation; server extraction and source bundles preserve original manuscript bytes. Active/saved review and download authority includes this generation. `rai_project_review_open.sourceGeneration` is optional for compatibility and included by the portal. No upload or researcher-decision model tools are added.
+
+Native browser exports prepare the current reviewed file asynchronously, then show an explicit Download prepared file control. The second click invokes host delivery synchronously. The private one-use URL stays in the adapter; its displayed handle/version/kind and expiry must still match. Decisions, newer reviews and disposal discard prepared delivery. A refusal never automatically tries another delivery method.
