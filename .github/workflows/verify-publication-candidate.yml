@@ -1,0 +1,94 @@
+name: Verify pinned publication aggregate
+on:
+  pull_request:
+    branches: [codex/rai-publication-preparation]
+    paths: [.github/workflows/verify-publication-candidate.yml]
+permissions:
+  contents: read
+jobs:
+  aggregate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CANDIDATE_COMMIT: 4899437223f4ae879577cee3a2a2354a69d81f0b
+      CANDIDATE_TREE: df3e05c4b4f4c3478f4e1001075acaab15ff5a78
+      EVIDENCE_DIR: ${{ runner.temp }}/rai-aggregate-4899437
+    steps:
+      - name: Prepare evidence outside the checkout
+        shell: bash
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          printf 'workflow_event_sha=%s\nrun_id=%s\nattempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$EVIDENCE_DIR/workflow.txt"
+          printf 'not-run\n' > "$EVIDENCE_DIR/pnpm-verify.exit"
+          : > "$EVIDENCE_DIR/pnpm-verify.log"
+      - uses: actions/checkout@v4
+        id: checkout
+        with:
+          ref: 4899437223f4ae879577cee3a2a2354a69d81f0b
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+          package_json_file: candidate/package.json
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+          cache-dependency-path: candidate/pnpm-lock.yaml
+      - name: Record and assert the original source and tool versions
+        working-directory: candidate
+        shell: bash
+        run: |
+          {
+            printf 'expected_commit=%s\nexpected_tree=%s\n' "$CANDIDATE_COMMIT" "$CANDIDATE_TREE"
+            git log -1 --format='actual_commit=%H%nactual_tree=%T'
+            node --version
+            pnpm --version
+            python3 --version
+            docker --version
+          } | tee "$EVIDENCE_DIR/source-versions.txt"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test -z "$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none)"
+          test "$(node --version)" = v24.22.3
+          test "$(pnpm --version)" = 10.32.1
+          printf 'passed\n' > "$EVIDENCE_DIR/source-assertions.txt"
+      - name: Install frozen dependencies
+        working-directory: candidate
+        run: pnpm install --frozen-lockfile
+      - name: Run one unchanged full aggregate
+        working-directory: candidate
+        shell: bash
+        run: |
+          test -z "$(git status --porcelain=v1 --untracked-files=all --ignore-submodules=none)"
+          set +e
+          pnpm verify 2>&1 | tee "$EVIDENCE_DIR/pnpm-verify.log"
+          results=("${PIPESTATUS[@]}")
+          printf '%s\n' "${results[0]}" > "$EVIDENCE_DIR/pnpm-verify.exit"
+          printf '%s\n' "${results[1]}" > "$EVIDENCE_DIR/tee.exit"
+          if (( results[0] != 0 )); then
+            exit "${results[0]}"
+          fi
+          exit "${results[1]}"
+      - name: Record and assert unchanged source after the aggregate
+        if: ${{ always() && steps.checkout.outcome == 'success' }}
+        working-directory: candidate
+        shell: bash
+        run: |
+          git log -1 --format='actual_commit=%H%nactual_tree=%T' | tee "$EVIDENCE_DIR/source-after.txt"
+          git status --porcelain=v1 --untracked-files=all --ignore-submodules=none > "$EVIDENCE_DIR/git-status-after.txt"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CANDIDATE_TREE"
+          test ! -s "$EVIDENCE_DIR/git-status-after.txt"
+          printf 'passed\n' >> "$EVIDENCE_DIR/source-after.txt"
+      - name: Retain raw aggregate evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rai-aggregate-4899437-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.EVIDENCE_DIR }}
+          if-no-files-found: error
+          retention-days: 14
