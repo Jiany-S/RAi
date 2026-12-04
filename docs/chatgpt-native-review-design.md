@@ -124,3 +124,5 @@ and exact static-resource aliases over SDK/HTTP discovery. These are controlled
 engineering checks. Real native ChatGPT link activation, host-cache refresh, narrow
 layout, composer clearance and the ordinary-file decision/export journey still need
 root's independent native checks. No researcher/human acceptance is claimed.
+
+Full-paper continuation uses adaptive batches targeting five sweep steps, capped at 20 units and the existing 24,000 passage-byte limit. The 99-short-paragraph control requires seven work/record pairs rather than twenty because the existing byte bound still applies. Existing saved findings/decisions remain in the same review. The assistant is instructed to finish the manuscript sweep before detailed evidence verification; coverage and source verification remain separate. These are throughput and continuation safeguards, not proof that the ChatGPT host will never interrupt a turn. A complete real-paper native rehearsal remains required before a demonstration is certified.

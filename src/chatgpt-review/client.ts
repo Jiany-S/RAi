@@ -1307,7 +1307,7 @@ export class ReviewPanelClient {
     try {
       if (!current()) return;
       await this.bridge.sendMessage(
-        'Continue the citation review shown in the RAi panel. Inspect the remaining available manuscript text, record the findings and evidence, and show the updated review panel. Preserve my saved decisions.',
+        'Complete all remaining prepared manuscript text in the saved RAi review already open in this panel. Preserve my saved decisions and the same review and findings. First alternate rai_review_work and rai_review_record until the server reports remainingPrepared:0 and batch:null. Then verify the recorded citation concerns and show the updated panel. Do not end after one or two batches, a saved checkpoint or an unresolved citation question. If an actual host/tool limit or error prevents completion, report its concrete reason and the remaining count.',
       );
       if (current())
         this.message = 'Continuation requested. Your saved decisions are kept.';

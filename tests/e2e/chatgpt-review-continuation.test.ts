@@ -131,7 +131,7 @@ describe('native manuscript continuation checkpoints', () => {
       expect(record).toMatchObject({
         annotations: { readOnlyHint: false, destructiveHint: false },
         inputSchema: {
-          properties: { assessments: { minItems: 1, maxItems: 5 } },
+          properties: { assessments: { minItems: 1, maxItems: 20 } },
         },
         _meta: {
           ui: { visibility: ['model'] },

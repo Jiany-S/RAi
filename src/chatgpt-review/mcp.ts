@@ -422,7 +422,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_work',
-    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. Returns at most five units plus current coverage and navigation metadata; the batch bound is not the whole manuscript scope. This read neither assesses passages nor records researcher decisions.',
+    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. Adaptive batches contain at most 20 units within 24,000 passage bytes; the batch bound is not the whole manuscript scope. For a full manuscript request, first alternate work and record until remainingPrepared is zero, then verify the recorded citation concerns. This read neither assesses passages nor records researcher decisions.',
     'rai:read',
     chatWorkInput,
     async (actor, input, signal) => {

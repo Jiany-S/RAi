@@ -2521,7 +2521,7 @@ it.each(['reviewing', 'partial'] as const)(
     h.button('Continue review').click();
     await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
     expect(sendMessage.mock.calls[0]![0]).toContain(
-      'remaining available manuscript text',
+      'all remaining prepared manuscript text',
     );
     expect(sendMessage.mock.calls[0]![0]).toContain(
       'Preserve my saved decisions',

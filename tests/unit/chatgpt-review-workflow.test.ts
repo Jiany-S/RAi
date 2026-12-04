@@ -984,3 +984,128 @@ describe('shared native PDF and LaTeX review workflow', () => {
     ]);
   });
 });
+
+describe('full manuscript sweep batching', () => {
+  const manuscript =
+    '\\documentclass{article}\n\\begin{document}\n' +
+    Array.from(
+      { length: 99 },
+      (_, i) =>
+        'This is synthetic observation number ' +
+        (i + 1) +
+        ' for the traversal regression.',
+    ).join('\n\n') +
+    '\n\\end{document}';
+  it('records all 99 units in fewer bounded batches and preserves findings and decisions after service reconstruction', async () => {
+    const f = await fixture('latex', { 'main.tex': manuscript });
+    expect(f.panel.progress.prepared).toBe(99);
+    let service = f.service,
+      current = f.panel;
+    const sizes: number[] = [];
+    let savedFinding: string | undefined;
+    while (current.progress.assessed < 99) {
+      const work = await service.work(
+        reviewOwner,
+        { handle: current.ref.handle },
+        signal(),
+      );
+      expect(work.stage).toBe('manuscript-assessment');
+      expect(work.batch).not.toBeNull();
+      const batch = work.batch!;
+      expect(
+        Buffer.byteLength(JSON.stringify(batch.units)),
+      ).toBeLessThanOrEqual(24000);
+      expect(batch.units.length).toBeLessThanOrEqual(20);
+      sizes.push(batch.units.length);
+      current = await service.record(
+        reviewOwner,
+        {
+          handle: current.ref.handle,
+          expectedVersion: current.ref.version,
+          batchId: batch.id,
+          assessments: batch.units.map((u, index) => ({
+            unitId: u.id,
+            findings:
+              sizes.length === 1 && index === 0
+                ? [
+                    {
+                      claim: u.passage.text,
+                      kind: 'possible-omission',
+                      reason: 'Synthetic concern for persistence testing.',
+                      ambiguous: true,
+                    },
+                  ]
+                : [],
+          })),
+        },
+        signal(),
+      );
+      if (sizes.length === 1) {
+        savedFinding = current.findings[0]!.id;
+        current = await service.decide(
+          reviewOwner,
+          {
+            handle: current.ref.handle,
+            expectedVersion: current.ref.version,
+            findingId: savedFinding,
+            action: 'unresolved',
+            idempotencyKey: 'synthetic-sweep-decision',
+          },
+          signal(),
+        );
+      }
+      service = createChatReviewService(f.deps);
+      current = await service.panel(
+        reviewOwner,
+        { handle: current.ref.handle },
+        signal(),
+      );
+      expect(current.findings[0]!.id).toBe(savedFinding);
+      expect(current.findings[0]!.decision).toBe('unresolved');
+    }
+    expect(sizes.length).toBeLessThan(20);
+    expect(sizes.reduce((sum, size) => sum + size, 0)).toBe(99);
+    expect(Math.max(...sizes)).toBeGreaterThan(5);
+    expect(current.progress.assessed).toBe(99);
+    expect(current.counts.unresolved).toBe(1);
+    const end = await service.work(
+      reviewOwner,
+      { handle: current.ref.handle },
+      signal(),
+    );
+    expect(end.batch).toBeNull();
+    expect(end.remainingPrepared).toBe(0);
+    expect(end.stage).toBe('evidence-verification');
+  });
+  it('rejects an incomplete bulk assessment without advancing coverage', async () => {
+    const f = await fixture('latex', { 'main.tex': manuscript });
+    const work = await f.service.work(
+      reviewOwner,
+      { handle: f.panel.ref.handle },
+      signal(),
+    );
+    const batch = work.batch!;
+    expect(batch.units.length).toBeGreaterThan(5);
+    expect(batch.units.length).toBeLessThanOrEqual(20);
+    await expect(
+      f.service.record(
+        reviewOwner,
+        {
+          handle: f.panel.ref.handle,
+          expectedVersion: 0,
+          batchId: batch.id,
+          assessments: batch.units
+            .slice(0, -1)
+            .map((u) => ({ unitId: u.id, findings: [] })),
+        },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_INVALID_INPUT' });
+    const current = await f.service.panel(
+      reviewOwner,
+      { handle: f.panel.ref.handle },
+      signal(),
+    );
+    expect(current.progress.assessed).toBe(0);
+  });
+});

@@ -54,6 +54,7 @@ import {
   chatDecisionInput,
   chatExportInput,
   chatReviewInstructions,
+  CHAT_REVIEW_BATCH_LIMITS,
 } from './workflow-contracts.js';
 
 export interface ChatEvidencePort {
@@ -92,6 +93,15 @@ const acceptedEdits = (s: ChatReviewState) =>
 function nextBatch(s: ChatReviewState) {
   const selected = s.document.units.filter((u) => !s.assessed.includes(u.id));
   const units: typeof selected = [];
+  const unitLimit = Math.min(
+    CHAT_REVIEW_BATCH_LIMITS.units,
+    Math.max(
+      5,
+      Math.ceil(
+        s.document.units.length / CHAT_REVIEW_BATCH_LIMITS.targetBatches,
+      ),
+    ),
+  );
   const view = (u: (typeof selected)[number]) => ({
     id: u.id,
     passage: u.passage,
@@ -99,8 +109,9 @@ function nextBatch(s: ChatReviewState) {
   });
   for (const u of selected) {
     if (
-      units.length >= 5 ||
-      Buffer.byteLength(JSON.stringify([...units, u].map(view))) > 24000
+      units.length >= unitLimit ||
+      Buffer.byteLength(JSON.stringify([...units, u].map(view))) >
+        CHAT_REVIEW_BATCH_LIMITS.passageBytes
     )
       break;
     units.push(u);
@@ -391,6 +402,11 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
     async work(actor: Actor, raw: unknown, signal: AbortSignal) {
       const s = await load(actor, raw, signal);
       return {
+        stage:
+          s.assessed.length < s.document.units.length
+            ? 'manuscript-assessment'
+            : 'evidence-verification',
+        remainingPrepared: s.document.units.length - s.assessed.length,
         panel: panelValue(s),
         batch: nextBatch(s),
         sourceCatalog: s.document.sources.map(
