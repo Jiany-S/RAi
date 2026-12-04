@@ -9,7 +9,7 @@ PRs. It is a reviewable integration reference, not an approved release or measur
 | #184 | `f1ebd992c93ff9430f5e51c8a6e32eec94e23229` | Amir reviews the Jiany-authored limit composition and measured-route preflight fix; Jad owns study agreements. |
 | #186 | `c83be298b717be4a8d758ee35590e8d961e9b049` | Amir reviews the complete workspace, including the Jiany-authored polling fix.                                 |
 | #187 | `abedb90b987174689b953ac46717a17859350ab4` | Jad or Amir reviews the consolidated ordinary ZIP/PDF and save workflow.                                       |
-| #194 | `7c1788787e64ffc392da87c28c205f697ca7b0d0` | Jad or Amir reviews the native app; native/Plus/publication acceptance remains separate.                       |
+| #194 | `9dbeb54b58e1f93dcc0076fd077114f8cd942b23` | Jad or Amir reviews the native app; native/Plus/publication acceptance remains separate.                       |
 
 #191 and #196 are merged by preserved ancestry into #187. The #184/#186 pair was
 already resolved and fully validated; this branch resolves their additional overlap
@@ -36,6 +36,10 @@ freeze preflight. TypeScript, lint and formatting are checked separately. These
 are controlled engineering checks; full aggregate verification of this combined
 tree remains required before integration. Existing per-PR CI and earlier full
 local runs retain their original source pins.
+
+The final #194 documentation correction at `9dbeb54` has the same runtime source
+as CI-verified `7c17887`. It correctly attributes the public-GitHub findings trial
+to `4e22c2f`; the other original native artifacts remain pinned to `365177d`.
 
 After independent peer approvals, merge the candidates through normal protection,
 refresh the remaining dependent heads and compare these preserved resolutions.

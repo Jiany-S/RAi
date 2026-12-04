@@ -8,12 +8,14 @@ The verified runtime checkpoint is `365177d50e10bb932cd4005b68fc80ee68661f1b` (D
 Later commits may add handoff documentation or pending fixes; the evidence below remains pinned
 to that checkpoint until a new revision is actually checked.
 
-The preserved handoff history also records a narrow save/export hotfix at
-`4e22c2f9b823b1fda9b379d2e1740846bde0fe80`, with
-[CI 47320349002](https://github.com/Jiany-S/RAi/actions/runs/47320349002), full local verification
-and 126 HTTP checks reported. That checkpoint retains the v3 UI; fresh native save checks
-were pending. Confirm the actual current deployment against a fresh unchanged-state preflight
-before another rollout. The native artifacts below remain pinned to `365177d`.
+At this publication correction, staging was independently confirmed on the narrow hotfix
+`4e22c2f9b823b1fda9b379d2e1740846bde0fe80`: its successful deployment at 11:11:50.715Z and
+post-deployment snapshot at 11:15:09.135Z precede the public GitHub trial. A fresh read-only
+snapshot at 12:16:38.564Z confirmed unchanged three-service hashes/pins, regional flag/hosts
+and health/readiness. This hotfix retains the v3 UI; the newer interface is not yet deployed.
+The [hotfix CI](https://github.com/Jiany-S/RAi/actions/runs/47320349002) and its 126 live HTTP checks
+are separate from the final candidate's gates. Earlier PDF/ZIP/native fixture artifacts below
+remain attributed to `365177d`.
 
 The PR includes source-layout recovery `258288b`/`a97485d`, review design
 `d145587`/`72e7400`/`087fe70`, source guidance `da7b611`, accurate download feedback `ffa25d5`,
@@ -147,8 +149,11 @@ The [PDF report evidence](evidence/chatgpt-native-pdf-365177d.json) and
 [supplied-source ZIP evidence](evidence/chatgpt-native-zip-support-365177d.json) summarize later
 independent checks at the same live pin. They contain hashes and scoped results, without
 private conversation links, user paths or full manuscript/source quotations.
-The [bare public GitHub trial](evidence/chatgpt-native-public-github-365177d.json) separately
-records 17/17 reviewed units and a saved static findings report; it claims no accepted edits.
+The [bare public GitHub trial](evidence/chatgpt-native-public-github-4e22c2f.json) separately
+records 17/17 reviewed units and a saved static findings report at the later `4e22c2f` hotfix;
+it claims no accepted edits. Its original `365177d` label is retained in the correction record.
+The owned snapshot was created at 11:27:35.213Z and the report saved at 11:32:25.900Z. Attribution
+is retrospective from deployment timing and fresh snapshots, not a per-request version stamp.
 
 | Journey/check at `365177d`          | Observed state                                                                                                                                                                                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
