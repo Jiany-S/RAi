@@ -273,7 +273,7 @@ it.each([
     outputs: [
       'Ready: review report (HTML)',
       'Unavailable: project with accepted edits (ZIP) — Accept a supported source edit first.',
-      'Unavailable: changed TeX/Bib files (ZIP)',
+      'Unavailable: changed TeX/Bib files (ZIP) — Accept a supported source edit first.',
     ],
   },
   {
@@ -342,4 +342,66 @@ it('uses the unavailable reason on either ZIP when supplied and does not infer a
     presentReviewProgress(progressPanel({ exports: [] }), current).outputs
       .lines,
   ).toEqual(['No outputs listed.']);
+});
+
+it.each([
+  ['partial', '8 of 12 paragraphs inspected', 'Scope: Available text only.'],
+  ['ready', '8 of 12 paragraphs inspected', undefined],
+  [
+    'preparing',
+    '8 of 12 paragraphs inspected so far. Inspection is still running.',
+    undefined,
+  ],
+] as const)(
+  'uses inspection wording for a %s panel below full coverage',
+  (state, headline, scope) => {
+    const summary = presentReviewProgress(
+      progressPanel({
+        state,
+        progress: { assessed: 8, total: 12, unit: 'paragraphs' },
+      }),
+      current,
+    );
+    expect(summary.text.headline).toBe(headline);
+    expect(summary.text.scope).toBe(scope);
+  },
+);
+
+it('falls back for unavailable LaTeX ZIPs only when none were accepted and the service supplied no reason', () => {
+  const project = {
+    kind: 'corrected-project-zip',
+    label: 'Project',
+    available: false,
+  } as const;
+  const changed = {
+    kind: 'accepted-source-zip',
+    label: 'Changed',
+    available: false,
+  } as const;
+  const report = { ...reportExport, available: false };
+  const exports = [project, changed, report];
+  expect(
+    presentReviewProgress(progressPanel({ exports }), current).outputs.lines,
+  ).toEqual([
+    'Unavailable: project with accepted edits (ZIP) — Accept a supported source edit first.',
+    'Unavailable: changed TeX/Bib files (ZIP) — Accept a supported source edit first.',
+    'Unavailable: review report (HTML)',
+  ]);
+  expect(
+    presentReviewProgress(
+      progressPanel({ exports, counts: allDecided }),
+      current,
+    ).outputs.lines,
+  ).toEqual([
+    'Unavailable: project with accepted edits (ZIP)',
+    'Unavailable: changed TeX/Bib files (ZIP)',
+    'Unavailable: review report (HTML)',
+  ]);
+  const pdf = progressPanel({
+    exports: [project],
+    manuscript: { name: 'paper.pdf', format: 'pdf' },
+  });
+  expect(presentReviewProgress(pdf, current).outputs.lines).toEqual([
+    'Unavailable: project with accepted edits (ZIP)',
+  ]);
 });

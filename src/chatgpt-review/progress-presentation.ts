@@ -26,11 +26,11 @@ export function presentReviewProgress(
       ? 'Scope: Available text only.'
       : undefined;
   const inspection =
-    panel.state === 'reviewing'
+    panel.state === 'reviewing' || panel.state === 'preparing'
       ? `${quantity} inspected so far. Inspection is still running.`
       : total > 0 && assessed === total
         ? `All available text inspected (${quantity})`
-        : `${quantity} inspected so far`;
+        : `${quantity} inspected`;
 
   const { accepted, rejected, unresolved, pending } = panel.counts;
   const decisionHeadline =
@@ -70,8 +70,15 @@ export function presentReviewProgress(
       panel.manuscript.format,
     ).replace(/^Download /u, '');
     if (item.available) return `Ready: ${label}`;
-    const reason = item.reason ? ` — ${item.reason}` : '';
-    return `Unavailable: ${label}${reason}`;
+    const reason =
+      item.reason ||
+      (panel.manuscript.format === 'latex' &&
+      accepted === 0 &&
+      (item.kind === 'accepted-source-zip' ||
+        item.kind === 'corrected-project-zip')
+        ? 'Accept a supported source edit first.'
+        : '');
+    return `Unavailable: ${label}${reason ? ' — ' + reason : ''}`;
   });
 
   return {

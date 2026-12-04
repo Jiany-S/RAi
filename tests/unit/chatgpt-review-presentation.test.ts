@@ -71,6 +71,9 @@ it('separates model judgments and technical replay details without dropping mean
       '; arXiv version 1706.04599v2.',
     'ChatGPT proposed insufficient: The experiment used a single setting.',
     'Exact selected evidence quote: One setting.',
+    'Publication https://proceedings.mlr.press/v70/guo17a.html; PDF SHA-256 ' +
+      checksum +
+      '; physical page 6 of 10.',
   ];
   const original = [...raw];
   const notes = sourceNotes(raw, 6);
@@ -89,5 +92,7 @@ it('separates model judgments and technical replay details without dropping mean
   expect(notes.qualifications.join(' ')).not.toContain(checksum);
   expect(notes.technical.join(' ')).toContain(checksum);
   expect(notes.technical).not.toContain(raw[6]);
+  expect(notes.qualifications.join(' ')).not.toContain('Publication https://');
+  expect(notes.technical).toContain(raw[7]);
   expect(raw).toEqual(original);
 });

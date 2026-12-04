@@ -31,6 +31,7 @@ class TestElement {
   href = '';
   tabIndex = -1;
   title = '';
+  readonly scrollIntoView = vi.fn();
   readonly style = {
     colorScheme: '',
     values: new Map<string, string>(),
@@ -77,6 +78,8 @@ class TestElement {
   replaceChildren(...children: TestElement[]) {
     this.ownText = '';
     this.children = children;
+    if (this.ownerDocument.resetScrollOnReplace)
+      this.ownerDocument.scrollingElement.scrollTop = 0;
   }
   setAttribute(key: string, value: string) {
     this.attributes.set(key, value);
@@ -114,6 +117,8 @@ class TestElement {
 class TestDocument {
   activeElement: TestElement | null = null;
   visibilityState = 'visible';
+  scrollingElement = { scrollTop: 0 };
+  resetScrollOnReplace = false;
   createElement(tag: string) {
     return new TestElement(tag, this);
   }
@@ -434,6 +439,11 @@ it('waits for authoritative persistence, binds the exact version/finding, suppre
   const pending = deferred<ReviewToolResult>();
   const h = harness({ callAction: vi.fn(() => pending.promise) });
   h.emit(result(panel()));
+  const decisionRows = h.root
+    .descendants()
+    .filter((node) => node.className === 'rai-decision-bar');
+  expect(decisionRows).toHaveLength(1);
+  expect(decisionRows[0]!.contains(h.button('Accept'))).toBe(true);
   h.button('Accept').focus();
   h.button('Accept').click();
   h.button('Accept').click();
@@ -531,6 +541,106 @@ it('announces save failure and stale source once each across repeated snapshots'
   expect(live.textContent).toBe('The manuscript or supporting papers changed.');
   h.emit(result(stale));
   expect(live.textWrites).toBe(before + 2);
+});
+
+it('jumps to the proposed edit heading and keeps focus and scroll through an update', () => {
+  const h = harness();
+  h.emit(result(panel()));
+  const edit = () =>
+    h.root
+      .descendants()
+      .find(
+        (node) => node.tag === 'h3' && node.textContent === 'Proposed edit',
+      )!;
+  expect(edit().tabIndex).toBe(-1);
+  h.button('Jump to proposed edit').click();
+  expect(h.doc.activeElement).toBe(edit());
+  expect(edit().scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+    block: 'start',
+    inline: 'nearest',
+  });
+
+  h.doc.scrollingElement.scrollTop = 1100;
+  h.doc.resetScrollOnReplace = true;
+  const updated = panel();
+  updated.ref.version++;
+  h.emit(result(updated));
+  expect(h.doc.activeElement).toBe(edit());
+  expect(edit().scrollIntoView).not.toHaveBeenCalled();
+  expect(h.doc.scrollingElement.scrollTop).toBe(1100);
+});
+
+it.each([
+  ['Accept', 'accept', 'accepted'],
+  ['Reject', 'reject', 'rejected'],
+  ['Unresolved', 'unresolved', 'unresolved'],
+] as const)(
+  'sends %s from the single compact row through the existing decision path',
+  async (label, action, outcome) => {
+    const saved = panel();
+    saved.ref.version++;
+    saved.findings[0]!.decision = outcome;
+    saved.counts.pending--;
+    saved.counts[outcome]++;
+    const h = harness({ callAction: vi.fn(async () => result(saved)) });
+    h.emit(result(panel()));
+    h.button(label).focus();
+    h.button(label).click();
+    await vi.waitFor(() => expect(h.button('Undo').disabled).toBe(false));
+    expect(h.bridge.callAction).toHaveBeenCalledExactlyOnceWith({
+      action: 'decision',
+      handle: saved.ref.handle,
+      expectedVersion: 1,
+      findingId: saved.findings[0]!.id,
+      decision: action,
+      idempotencyKey: expect.any(String),
+    });
+    expect(h.button(label).getAttribute('aria-pressed')).toBe('true');
+    expect(h.doc.activeElement).toBe(h.button('Undo'));
+  },
+);
+
+it('keeps the selected finding and an open disclosure focused through updates and a failed decision', async () => {
+  const h = harness({
+    callAction: vi.fn(async () => {
+      throw Error('save failed');
+    }),
+  });
+  const view = panel();
+  view.findings[1]!.manuscript.before = 'Earlier paragraph.';
+  h.emit(result(view));
+  h.button('Next').click();
+  const nearby = () =>
+    h.root
+      .descendants()
+      .find(
+        (node) =>
+          node.tag === 'details' &&
+          node.children[0]?.textContent === 'Read nearby text',
+      )!;
+  const selected = () =>
+    h.root.descendants().find((node) => node.tag === 'select')!.value;
+  nearby().open = true;
+  nearby().children[0]!.focus();
+  h.doc.scrollingElement.scrollTop = 900;
+  h.doc.resetScrollOnReplace = true;
+
+  const update = structuredClone(view);
+  update.ref.version++;
+  h.emit(result(update));
+  expect(selected()).toBe(view.findings[1]!.id);
+  expect(nearby().open).toBe(true);
+  expect(h.doc.activeElement).toBe(nearby().children[0]);
+
+  h.button('Reject').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain('Your decision was not confirmed'),
+  );
+  expect(selected()).toBe(view.findings[1]!.id);
+  expect(nearby().open).toBe(true);
+  expect(h.doc.activeElement).toBe(nearby().children[0]);
+  expect(h.doc.scrollingElement.scrollTop).toBe(900);
+  expect(h.button('Reject').disabled).toBe(false);
 });
 
 it('retains the original decision on a failed save, never prints provider errors, and replays the idempotency key on retry', async () => {
@@ -688,8 +798,21 @@ it('keeps unsupported suggestions and missing app authority read-only', () => {
   h.emit(result(value));
   expect(h.button('Accept').disabled).toBe(true);
   expect(h.button('Reject').disabled).toBe(false);
-  expect(h.root.textContent).toContain(
+  const decisions = h.root
+    .descendants()
+    .find((node) => node.className === 'rai-decision-bar')!;
+  expect(decisions.contains(h.button('Accept'))).toBe(true);
+  expect(decisions.textContent).toContain(
     'The source does not establish this scope.',
+  );
+  const warning = decisions.children.find(
+    (node) => node.textContent === 'The source does not establish this scope.',
+  )!;
+  const actions = decisions.children.find((node) =>
+    node.contains(h.button('Accept')),
+  )!;
+  expect(decisions.children.indexOf(warning)).toBeLessThan(
+    decisions.children.indexOf(actions),
   );
   h.emit(result(value, null));
   expect(h.button('Reject').disabled).toBe(true);
@@ -1162,7 +1285,13 @@ it('promotes an exact unique evidence quote and keeps the original JATS passage 
     focused.descendants().find((item) => item.tag === 'blockquote')!
       .textContent,
   ).toBe(selected);
-  const full = focused.descendants().find((item) => item.tag === 'details')!;
+  const full = h.root
+    .descendants()
+    .find(
+      (item) =>
+        item.tag === 'details' &&
+        item.children[0]?.textContent === 'View complete inspected passage',
+    )!;
   expect(full.open).toBe(false);
   expect(
     full
@@ -1209,7 +1338,7 @@ it('does not promote a missing or ambiguous quote from source qualifications', (
   );
 });
 
-it('gives a finding a human title and separates its explanation, exact source quote, model assessment and technical details', () => {
+it('leads with the title and state, explanation, exact claim, selected quote and edit before expanded material', () => {
   const value = panel();
   const finding = value.findings[0]!,
     source = finding.evidence[0]!;
@@ -1251,6 +1380,66 @@ it('gives a finding a human title and separates its explanation, exact source qu
     )!;
   expect(explanation.open).toBe(false);
   expect(explanation.textContent).toContain(finding.reason);
+  const article = h.root.descendants().find((node) => node.tag === 'article')!;
+  const readingPath = article.descendants();
+  const order = [
+    readingPath.findIndex(
+      (node) =>
+        node.tag === 'h2' &&
+        node.textContent === 'Check whether the source supports this claim',
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.className === 'rai-finding-badge' &&
+        node.textContent === 'Not reviewed',
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.className === 'rai-finding-summary' &&
+        node.textContent === 'The cited experiment covers only one setting.',
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.tag === 'blockquote' &&
+        node.textContent === finding.manuscript.text,
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.tag === 'blockquote' && node.textContent === 'a single setting',
+    ),
+    readingPath.findIndex(
+      (node) => node.tag === 'h3' && node.textContent === 'Proposed edit',
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.className === 'rai-diff-text' &&
+        node.textContent === finding.proposal!.before,
+    ),
+    readingPath.findIndex(
+      (node) =>
+        node.className === 'rai-diff-text' &&
+        node.textContent === finding.proposal!.after,
+    ),
+    readingPath.findIndex((node) => node.tag === 'details'),
+  ];
+  expect(order[0]).toBeGreaterThan(0);
+  for (let index = 1; index < order.length; index++)
+    expect(order[index]).toBeGreaterThan(order[index - 1]!);
+  const fullPassage = readingPath.find(
+    (node) =>
+      node.tag === 'details' &&
+      node.children[0]?.textContent === 'View complete inspected passage',
+  )!;
+  expect(readingPath.indexOf(fullPassage)).toBeGreaterThan(order[7]!);
+  expect(
+    fullPassage
+      .descendants()
+      .some(
+        (node) =>
+          node.tag === 'blockquote' &&
+          node.textContent === source.passage!.text,
+      ),
+  ).toBe(true);
   const assessment = h.root
     .descendants()
     .find((item) => item.className === 'rai-model-assessment')!;

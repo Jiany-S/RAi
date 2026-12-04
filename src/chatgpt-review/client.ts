@@ -287,10 +287,10 @@ export class ReviewPanelClient {
   private disposed = false;
   private connected = false;
   private readonly focusable = new Map<string, HTMLElement>();
-  private sourceLinkSequence = 0;
   private sourceNavigationAttempt = 0;
   private readonly attempts = new Map<string, string>();
   private readonly openDetails = new Set<string>();
+  private readonly renderedDetails = new Map<string, HTMLDetailsElement>();
   private pendingFocus: string | undefined;
   private readonly doc: Document;
   private readonly shell: HTMLElement;
@@ -497,6 +497,7 @@ export class ReviewPanelClient {
       this.hasCapability = false;
       this.attempts.clear();
       this.openDetails.clear();
+      this.renderedDetails.clear();
       this.preparation = undefined;
       this.freshness = 'snapshot';
       this.failedDownload = undefined;
@@ -938,13 +939,19 @@ export class ReviewPanelClient {
 
   private render(): void {
     if (this.disposed) return;
+    const scrolling = this.doc.scrollingElement;
+    const scrollTop = scrolling?.scrollTop ?? 0;
+    for (const [key, details] of this.renderedDetails) {
+      if (details.open) this.openDetails.add(key);
+      else this.openDetails.delete(key);
+    }
+    this.renderedDetails.clear();
     const focused = this.doc.activeElement;
     const focusKey =
       focused && this.root.contains(focused)
         ? focused.getAttribute('data-focus-key')
         : this.pendingFocus;
     this.focusable.clear();
-    this.sourceLinkSequence = 0;
     this.root.classList.toggle('rai-is-expanded', this.expanded);
     this.status.textContent = this.message;
     if (this.diagnostic) {
@@ -997,6 +1004,8 @@ export class ReviewPanelClient {
         this.pendingFocus = undefined;
       } else this.pendingFocus = focusKey;
     }
+    if (scrolling && scrolling.scrollTop !== scrollTop)
+      scrolling.scrollTop = scrollTop;
     this.announceStatus(panel, summary);
   }
 
@@ -1609,42 +1618,48 @@ export class ReviewPanelClient {
     return banner;
   }
 
-  private passage(passage: ExactPassage): HTMLElement {
+  private passage(
+    passage: ExactPassage,
+    key: string,
+    details?: HTMLElement[],
+  ): HTMLElement {
     const block = this.make('div');
-    block.append(this.passageLocator(passage));
+    block.append(this.passageLocator(passage, key));
     const quote = this.make('blockquote', passage.text);
     quote.setAttribute('aria-label', 'Exact inspected passage');
     block.append(quote);
     if (passage.before || passage.after) {
-      const context = this.disclosure(
-        'passage-' + passage.receipt,
-        'Read nearby text',
-      );
+      const context = this.disclosure('passage-' + key, 'Read nearby text');
       if (passage.before) context.append(this.make('p', passage.before));
       const exact = this.make('p');
       exact.append(this.make('mark', passage.text));
       context.append(exact);
       if (passage.after) context.append(this.make('p', passage.after));
-      block.append(context);
+      if (details) details.push(context);
+      else block.append(context);
     }
     return block;
   }
 
-  private passageLocator(passage: ExactPassage): HTMLElement {
+  private passageLocator(passage: ExactPassage, key: string): HTMLElement {
     const locator = this.make('p', locatorText(passage), 'rai-locator');
     if (passage.locator.kind === 'web') {
       const href = publicSourceUrl(passage.locator.url);
       if (href) {
-        const link = this.sourceLink(href, passage.locator.label);
+        const link = this.sourceLink(href, passage.locator.label, key);
         locator.replaceChildren(link);
       }
     }
     return locator;
   }
 
-  private sourceLink(href: string, label: string): HTMLAnchorElement {
+  private sourceLink(
+    href: string,
+    label: string,
+    key: string,
+  ): HTMLAnchorElement {
     const link = this.make('a', label, 'rai-source-link');
-    const focusKey = 'public-source-link-' + this.sourceLinkSequence++;
+    const focusKey = 'public-source-link-' + key;
     link.setAttribute('data-focus-key', focusKey);
     this.focusable.set(focusKey, link);
     link.href = href;
@@ -1692,7 +1707,11 @@ export class ReviewPanelClient {
     return link;
   }
 
-  private evidencePassage(source: ReviewFinding['evidence'][number]): {
+  private evidencePassage(
+    source: ReviewFinding['evidence'][number],
+    key: string,
+    details: HTMLElement[],
+  ): {
     view: HTMLElement;
     promotedIndex: number;
   } {
@@ -1719,9 +1738,9 @@ export class ReviewPanelClient {
       passage.text.length > 2400 ||
       /<\/?(?:jats:)?[A-Za-z][^>]*>/u.test(passage.text);
     if (promotedIndex < 0 && !longOrMarkup)
-      return { view: this.passage(passage), promotedIndex };
+      return { view: this.passage(passage, key, details), promotedIndex };
     const view = this.make('div', undefined, 'rai-focused-evidence');
-    view.append(this.passageLocator(passage));
+    view.append(this.passageLocator(passage, key));
     if (selected) {
       view.append(this.make('h4', 'Selected evidence quote'));
       const quote = this.make('blockquote', selected);
@@ -1736,7 +1755,7 @@ export class ReviewPanelClient {
         ),
       );
     const full = this.disclosure(
-      'exact-source-' + passage.receipt,
+      'exact-source-' + key,
       'View complete inspected passage',
     );
     full.append(
@@ -1745,24 +1764,36 @@ export class ReviewPanelClient {
         'Exact source text as received, including any markup.',
         'rai-muted',
       ),
-      this.passage(passage),
+      this.passage(passage, key + '-full'),
     );
-    view.append(full);
+    details.push(full);
     return { view, promotedIndex };
   }
 
   private finding(finding: ReviewFinding, panel: ReviewPanel): HTMLElement {
     const article = this.make('article', undefined, 'rai-detail');
     article.setAttribute('aria-label', 'Selected citation finding');
+    const details: HTMLElement[] = [];
+    const editKey = `proposed-edit-${finding.id}`;
     const heading = this.make('div', undefined, 'rai-finding-heading');
     heading.append(
       this.make('h2', findingLabel(finding.kind)),
       this.make('span', decisionLabels[finding.decision], 'rai-finding-badge'),
+      this.button(
+        'Jump to proposed edit',
+        `jump-to-edit-${finding.id}`,
+        () => {
+          const target = this.focusable.get(editKey);
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: 'start', inline: 'nearest' });
+        },
+        'rai-text-link rai-jump-to-edit',
+      ),
     );
     article.append(heading);
     const reasoning = this.make('section', undefined, 'rai-reasoning');
-    reasoning.append(this.make('h3', 'Why this needs attention'));
     reasoning.append(
+      this.make('h3', 'Why this needs attention'),
       this.make('p', 'ChatGPT’s explanation', 'rai-reasoning-origin'),
     );
     const explanation = explanationSummary(finding.reason);
@@ -1775,18 +1806,69 @@ export class ReviewPanelClient {
         'Read the full explanation',
       );
       full.append(this.make('p', finding.reason));
-      reasoning.append(full);
+      details.push(full);
     }
     article.append(reasoning);
+
     const grid = this.make('div', undefined, 'rai-passage-grid');
-    const manuscript = this.make('section', undefined, 'rai-card');
-    manuscript.append(
-      this.make('h3', 'Your manuscript'),
-      this.passage(finding.manuscript),
+    const manuscript = this.make(
+      'section',
+      undefined,
+      'rai-card rai-finding-claim',
     );
-    const evidence = this.make('section', undefined, 'rai-card');
+    manuscript.append(this.make('h3', 'Your manuscript'));
+    const claimKey = `claim-${finding.id}`;
+    if (finding.manuscript.text.length > 2400) {
+      const full = this.disclosure(claimKey, 'Read the exact manuscript claim');
+      full.append(this.passage(finding.manuscript, claimKey));
+      manuscript.append(
+        this.passageLocator(finding.manuscript, claimKey + '-locator'),
+        this.make(
+          'p',
+          'The exact manuscript claim is available below the proposed edit.',
+          'rai-muted',
+        ),
+      );
+      details.push(full);
+    } else {
+      manuscript.append(this.passage(finding.manuscript, claimKey, details));
+    }
+
+    const evidence = this.make(
+      'section',
+      undefined,
+      'rai-card rai-finding-evidence',
+    );
     evidence.append(this.make('h3', 'Source evidence'));
-    if (!finding.evidence.length)
+    const sources = finding.evidence.map((source) =>
+      this.findingEvidence(source, finding.id),
+    );
+    const primary =
+      sources.find((source) => source.hasSelectedQuote) ??
+      sources.find((source) => source.hasPassage) ??
+      sources[0];
+    const limits: HTMLElement[] = [];
+    for (const source of sources) {
+      if (source.limits) {
+        if (sources.length > 1)
+          source.limits.prepend(
+            this.make('p', source.title, 'rai-source-title'),
+          );
+        limits.push(source.limits);
+      }
+      if (source === primary) {
+        evidence.append(source.view);
+        details.push(...source.details);
+      } else {
+        const more = this.disclosure(
+          source.key,
+          'Inspect source: ' + source.title,
+        );
+        more.append(source.view, ...source.details);
+        details.push(more);
+      }
+    }
+    if (!primary)
       evidence.append(
         this.make(
           'p',
@@ -1794,90 +1876,23 @@ export class ReviewPanelClient {
           'rai-muted',
         ),
       );
-    for (const source of finding.evidence) {
-      const block = this.make('div', undefined, 'rai-source');
-      block.append(this.make('p', source.title, 'rai-source-title'));
-      const identity =
-        source.identityOrigin === 'supplied'
-          ? 'Identity supplied with the paper'
-          : source.identityOrigin === 'host-supplied'
-            ? 'Source supplied by ChatGPT'
-            : 'Retrieved source identity';
-      const access = {
-        'fulltext-window': 'Inspected full-text passage',
-        abstract: 'Abstract only',
-        metadata: 'Metadata only',
-        unavailable: 'Source text unavailable',
-      }[source.access];
-      const provenance = this.make('div', undefined, 'rai-source-provenance');
-      provenance.append(
-        this.make('p', identity, 'rai-muted'),
-        this.make('p', access, 'rai-access-label'),
-      );
-      block.append(provenance);
-      const sourceTarget = source.sourceLink
-        ? publicSourceUrl(source.sourceLink.url)
-        : undefined;
-      if (sourceTarget)
-        block.append(this.sourceLink(sourceTarget, source.sourceLink!.label));
-      let promotedIndex = -1;
-      if (source.passage) {
-        const focused = this.evidencePassage(source);
-        promotedIndex = focused.promotedIndex;
-        block.append(focused.view);
-      } else
-        block.append(
-          this.make(
-            'p',
-            'No inspected source passage is available.',
-            'rai-muted',
-          ),
-        );
-      const notes = sourceNotes(source.limitations, promotedIndex);
-      if (notes.assessments.length) {
-        const assessment = this.make(
-          'section',
-          undefined,
-          'rai-model-assessment',
-        );
-        assessment.append(this.make('h4', 'ChatGPT’s assessment'));
-        for (const note of notes.assessments)
-          assessment.append(
-            this.make('p', note.verdict, 'rai-assessment-verdict'),
-            this.make('p', note.reason),
-          );
-        block.append(assessment);
-      }
-      if (notes.qualifications.length) {
-        const qualifications = this.make(
-          'section',
-          undefined,
-          'rai-source-qualifications',
-        );
-        qualifications.append(
-          this.make('h4', 'Evidence limits'),
-          this.limitations(notes.qualifications),
-        );
-        block.append(qualifications);
-      }
-      if (notes.technical.length) {
-        const technical = this.disclosure(
-          'source-details-' + source.id,
-          'Source and extraction details',
-        );
-        technical.append(this.limitations(notes.technical));
-        block.append(technical);
-      }
-      evidence.append(block);
-    }
-    grid.append(manuscript, evidence);
+    grid.append(
+      manuscript,
+      this.findingDecisions(finding, panel, limits),
+      evidence,
+    );
     article.append(grid);
+
     const correction = this.make(
       'section',
       undefined,
       'rai-card rai-correction',
     );
-    correction.append(this.make('h3', 'Proposed edit'));
+    const editHeading = this.make('h3', 'Proposed edit');
+    editHeading.tabIndex = -1;
+    editHeading.setAttribute('data-focus-key', editKey);
+    this.focusable.set(editKey, editHeading);
+    correction.append(editHeading);
     const proposal = finding.proposal;
     if (proposal) {
       correction.append(this.diff(proposal.before, proposal.after));
@@ -1892,17 +1907,8 @@ export class ReviewPanelClient {
             this.diff(edit.before, edit.after),
           );
         }
-        correction.append(edits);
+        details.push(edits);
       }
-      if (!proposal.canAccept)
-        correction.append(
-          this.make(
-            'p',
-            proposal.blockedReason ||
-              'This suggestion needs more evidence before it can be accepted.',
-            'rai-decision-note',
-          ),
-        );
     } else
       correction.append(
         this.make(
@@ -1912,6 +1918,123 @@ export class ReviewPanelClient {
         ),
       );
     article.append(correction);
+    if (details.length) {
+      const supportingDetails = this.make(
+        'div',
+        undefined,
+        'rai-finding-details',
+      );
+      supportingDetails.append(...details);
+      article.append(supportingDetails);
+    }
+    return article;
+  }
+
+  private findingEvidence(
+    source: ReviewFinding['evidence'][number],
+    findingId: string,
+  ) {
+    const key = `evidence-${findingId}-${source.id}`;
+    const block = this.make('div', undefined, 'rai-source');
+    const details: HTMLElement[] = [];
+    block.append(this.make('p', source.title, 'rai-source-title'));
+    const identity =
+      source.identityOrigin === 'supplied'
+        ? 'Identity supplied with the paper'
+        : source.identityOrigin === 'host-supplied'
+          ? 'Source supplied by ChatGPT'
+          : 'Retrieved source identity';
+    const access = {
+      'fulltext-window': 'Inspected full-text passage',
+      abstract: 'Abstract only',
+      metadata: 'Metadata only',
+      unavailable: 'Source text unavailable',
+    }[source.access];
+    const provenance = this.make('div', undefined, 'rai-source-provenance');
+    provenance.append(
+      this.make('p', identity, 'rai-muted'),
+      this.make('p', access, 'rai-access-label'),
+    );
+    block.append(provenance);
+    const sourceTarget = source.sourceLink
+      ? publicSourceUrl(source.sourceLink.url)
+      : undefined;
+    if (sourceTarget)
+      block.append(
+        this.sourceLink(
+          sourceTarget,
+          source.sourceLink!.label,
+          key + '-target',
+        ),
+      );
+    let promotedIndex = -1;
+    if (source.passage) {
+      const focused = this.evidencePassage(source, key, details);
+      promotedIndex = focused.promotedIndex;
+      block.append(focused.view);
+    } else {
+      block.append(
+        this.make(
+          'p',
+          'No inspected source passage is available.',
+          'rai-muted',
+        ),
+      );
+    }
+
+    const notes = sourceNotes(source.limitations, promotedIndex);
+    const warnings: HTMLElement[] = [];
+    if (source.access !== 'fulltext-window')
+      warnings.push(this.make('p', access + '.', 'rai-muted'));
+    if (notes.qualifications.length)
+      warnings.push(
+        this.make('h4', 'Evidence limits'),
+        this.limitations(notes.qualifications),
+      );
+    for (const assessment of notes.assessments) {
+      const supported = assessment.verdict === 'Supported';
+      const view = supported
+        ? this.disclosure(
+            'source-assessment-' + key,
+            'Read ChatGPT’s assessment',
+          )
+        : this.make('div', undefined, 'rai-model-assessment');
+      if (!supported) view.append(this.make('h4', 'ChatGPT’s assessment'));
+      view.append(
+        this.make('p', assessment.verdict, 'rai-assessment-verdict'),
+        this.make('p', assessment.reason),
+      );
+      (supported ? details : warnings).push(view);
+    }
+    if (notes.technical.length) {
+      const technical = this.disclosure(
+        'source-details-' + key,
+        'Source and extraction details',
+      );
+      technical.append(this.limitations(notes.technical));
+      details.push(technical);
+    }
+    const limits = warnings.length
+      ? this.make('section', undefined, 'rai-source-qualifications')
+      : undefined;
+    limits?.append(...warnings);
+    return {
+      key,
+      title: source.title,
+      view: block,
+      hasPassage: !!source.passage,
+      hasSelectedQuote: promotedIndex >= 0,
+      limits,
+      details,
+    };
+  }
+
+  private findingDecisions(
+    finding: ReviewFinding,
+    panel: ReviewPanel,
+    evidenceLimits: HTMLElement[],
+  ): HTMLElement {
+    const proposal = finding.proposal;
     const decisions = this.make('section', undefined, 'rai-decision-bar');
     decisions.setAttribute('aria-label', 'Your decision');
     const actions = this.make('div', undefined, 'rai-decision-actions');
@@ -1962,6 +2085,18 @@ export class ReviewPanelClient {
       undo.disabled = !!this.busy || !this.canDecide();
       actions.append(undo);
     }
+    decisions.append(...evidenceLimits);
+    if (!proposal?.canAccept)
+      decisions.append(
+        this.make(
+          'p',
+          proposal
+            ? proposal.blockedReason ||
+                'This suggestion needs more evidence before it can be accepted.'
+            : 'No supported correction is ready yet.',
+          'rai-decision-note rai-decision-blocked',
+        ),
+      );
     decisions.append(actions);
     const pending =
       this.busy === 'decision' && this.decisionFinding === finding.id;
@@ -1993,8 +2128,7 @@ export class ReviewPanelClient {
           'rai-decision-note',
         ),
       );
-    article.append(decisions);
-    return article;
+    return decisions;
   }
 
   private diff(before: string, after: string): HTMLElement {
@@ -2020,11 +2154,12 @@ export class ReviewPanelClient {
   private disclosure(key: string, label: string): HTMLDetailsElement {
     const details = this.make('details');
     details.open = this.openDetails.has(key);
-    details.append(this.make('summary', label));
-    details.addEventListener('toggle', () => {
-      if (details.open) this.openDetails.add(key);
-      else this.openDetails.delete(key);
-    });
+    const summary = this.make('summary', label);
+    const focusKey = 'disclosure-' + key;
+    summary.setAttribute('data-focus-key', focusKey);
+    this.focusable.set(focusKey, summary);
+    this.renderedDetails.set(key, details);
+    details.append(summary);
     return details;
   }
 
