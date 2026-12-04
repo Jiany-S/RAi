@@ -2,6 +2,33 @@ import Fastify from 'fastify';
 import { expect, it } from 'vitest';
 import { registerPublicationRoutes } from '../../src/publication/http.js';
 
+it('publishes the staging client only with the staging endpoint', async () => {
+  for (const origin of [
+    'https://web-production-95553.up.railway.app',
+    'https://release.example.invalid',
+    'https://web-production-95553.up.railway.app.other.invalid',
+  ]) {
+    const app = Fastify();
+    registerPublicationRoutes(app, { origin });
+    try {
+      const response = await app.inject('/get-started');
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain(origin + '/mcp');
+      if (origin === 'https://web-production-95553.up.railway.app') {
+        expect(response.body).toContain('tpc_apwajPFcdV16frGxPbGt36');
+        expect(response.body).toContain('no client secret');
+      } else {
+        expect(response.body).not.toContain('tpc_apwajPFcdV16frGxPbGt36');
+        expect(response.body).toContain(
+          'Manual OAuth client settings have not been published for this deployment',
+        );
+      }
+    } finally {
+      await app.close();
+    }
+  }
+});
+
 it('serves public policies without disclosing private state or claiming a completed launch', async () => {
   const app = Fastify();
   registerPublicationRoutes(app, { origin: 'https://rai.example' });
