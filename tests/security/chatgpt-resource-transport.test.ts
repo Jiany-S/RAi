@@ -5,7 +5,10 @@ import { z } from 'zod';
 import { expect, it } from 'vitest';
 import { registerCitationProjectMcp } from '../../src/citation-projects/remote-mcp.js';
 import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
-import { reviewUiResourceUri } from '../../src/chatgpt-review/ui-resource.js';
+import {
+  reviewUiResourceUri,
+  legacyReviewUiResourceUri,
+} from '../../src/chatgpt-review/ui-resource.js';
 import { mcpOAuthHarness } from '../helpers/mcp-oauth.js';
 
 it('serves exact static resource discovery on JSON/octet without opening private operations', async () => {
@@ -82,7 +85,10 @@ it('serves exact static resource discovery on JSON/octet without opening private
       const listed = await rpc(body('resources/list'), mediaType);
       expect(listed.status).toBe(200);
       expect(listed.body.result).toMatchObject({
-        resources: [{ uri: reviewUiResourceUri }],
+        resources: [
+          { uri: reviewUiResourceUri },
+          { uri: legacyReviewUiResourceUri },
+        ],
       });
       const resource = await rpc(
         body('resources/read', { uri: reviewUiResourceUri }),
@@ -97,6 +103,30 @@ it('serves exact static resource discovery on JSON/octet without opening private
           },
         ],
       });
+      const legacy = await rpc(
+        body('resources/read', { uri: legacyReviewUiResourceUri }),
+        mediaType,
+      );
+      expect(legacy.status).toBe(200);
+      expect(legacy.body.result).toMatchObject({
+        contents: [
+          {
+            uri: legacyReviewUiResourceUri,
+            mimeType: 'text/html;profile=mcp-app',
+            text: '<main id="root">RAi intake</main>',
+          },
+        ],
+      });
+      expect(JSON.stringify(legacy.body)).not.toContain('uiCapability');
+      for (const uri of [reviewUiResourceUri, legacyReviewUiResourceUri]) {
+        const privateQuery = await rpc(
+          body('resources/read', { uri: uri + '?owner=other' }),
+          mediaType,
+        );
+        expect(privateQuery.status).toBe(
+          mediaType === 'application/json' ? 401 : 415,
+        );
+      }
     }
     expect(
       (

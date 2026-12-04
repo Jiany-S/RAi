@@ -35,6 +35,11 @@ development app, cached OAuth session or local preview does not establish instal
 unrelated researcher. Prepare current packaging and review material without inventing publisher
 identity, public policies, human acceptance or directory approval.
 
+Keep the frozen eight-tool evaluator's `skills/review-citations` bundle byte-exact. Native
+packaging uses the separate `skills/review-native-citations` instructions with the native tool
+profile. The first combined check caught a context-budget regression when those bundles were
+conflated; the repair restores the legacy baseline rather than increasing its budget.
+
 ## Ordered implementation
 
 1. Prove the actual ChatGPT host: a versioned MCP Apps resource, a dedicated render tool, native
