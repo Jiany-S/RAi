@@ -1,5 +1,20 @@
 # Application Failure Matrix
 
+## Public installation and publication
+
+| Failure                                                                          | Required behavior                                                                                            | Evidence                                                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Plus install or actual save/export has not been exercised                        | Retain pending/failed acceptance; Pro, CLI, fixtures or catalog checks cannot pass this gate                 | `docs/publication/plus-acceptance.md`, package readiness                     |
+| Domain challenge is absent or contains line breaks                               | Expose no proof route until configured; return only the exact public token                                   | `publication-http.test.ts`                                                   |
+| Privacy retention or operator approval is missing                                | Keep notices labelled drafts; require both retention disclosures for approved policies                       | `publication-http.test.ts`                                                   |
+| A public package includes local-profile instructions or credentials              | Copy only the native workflow allowlist; reject private fields/material and retain hashes                    | `publication-package.test.ts`                                                |
+| A changed package origin lacks an explicit OAuth issuer or client ID             | Refuse before artifact writes; require both settings and retain the unchanged staging control                | custom-origin controls in `publication-package.test.ts`                      |
+| Private gate evidence is supplied while preparing shareable artifacts            | Evaluate the bound receipt privately; serialize only gate statuses, without copying free-form evidence       | private-marker regression in `publication-package.test.ts`                   |
+| An allowed package directory is reached through an intermediate junction/symlink | Refuse linked descendants and canonical input paths outside the authorized root before producing the ZIP     | intermediate-input controls in `publication-package.test.ts`                 |
+| Git ignores a dotenv variant inside a packaged directory                         | Refuse `.env.*` and equivalent case variants before reading or publishing their contents                     | synthetic-sentinel controls in `publication-package.test.ts`                 |
+| An ignored or untracked non-dotenv file appears in an allowed package directory  | Require regular-file membership in the selected source HEAD before reading public bytes                      | ignored-log and untracked-sentinel controls in `publication-package.test.ts` |
+| Reviewer login, video or verified identity is absent                             | Prepare artifacts without claiming submission readiness; directory installation is checked after publication | `scripts/prepare-publication.mjs`                                            |
+
 Native exact source lookup: DOI/arXiv queries previously entered title discovery and cached
 common words could intercept a different paper query. Exact IDs now bypass title discovery,
 check returned identity/version and retain abstract-only scope. Wrong/unknown versions,
@@ -41,6 +56,12 @@ replace the complete `pnpm verify` gate or establish native/human acceptance.
 | Original ZIP/PDF or GitHub project                                                              | Bypass native layout recovery and retain original bytes/paths                                     | manuscript-files and GitHub/archive checks                 |
 
 ## ChatGPT-native review prototype
+
+Native decision outcome: a successful store write can be followed by a failed confirmation read,
+a concurrent saved-version change or a post-action identity mismatch. Storage/version/not-found
+codes retain an uncertain outcome until the existing owned read confirms it; no automatic write
+replay is allowed. `chatgpt-review-client.test.ts` drives these real service/MCP/bridge paths and
+retains same-key retry, failed-read, authentication and stale-source controls.
 
 | Host lifecycle failure                                                                                                | Required behavior                                                                                                               | Check                                                                                                   |
 | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |

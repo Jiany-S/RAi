@@ -1,5 +1,36 @@
 # Lightweight threat model
 
+Publication adds only static public product/policy/support pages and an explicitly configured,
+plain-text domain-verification token. These routes expose no projects, manuscripts or identity
+data and retain the host-origin fence. Public pages run without scripts under a restrictive CSP.
+The operator's approved support contact is public; OAuth secrets and reviewer credentials remain
+outside the package and Git. The public PKCE client ID is configuration, not a user identity.
+The separate Codex client is registered for its pinned loopback callback. The owner also approved
+that exact callback on the existing ChatGPT client for Jad's existing configuration. Both client
+IDs remain allowed; OAuth scopes, per-owner mapping, revocation and PKCE fences are retained.
+No DCR or wildcard callback is enabled by the publication code. Missing acceptance remains pending.
+
+Native decision acknowledgments are not transaction outcomes: storage, version or not-found
+errors can follow an already stored action during final verification or reauthorization. The
+controller uses the existing owner/handle/capability-bound read to resolve that uncertainty;
+it neither invents an unsaved result nor automatically repeats the write. Authentication and
+source invalidation retain their existing blocking recovery, and explicit retries keep the
+original action/version/idempotency binding.
+
+Package reads are anchored to the invoked checkout's canonical root. Every input component
+below that root is checked for junctions/symlinks, and its resolved path must remain contained;
+this covers metadata and fixture files as well as collected skills/assets. Legitimate aliases
+above the root do not widen this boundary. Private dotenv variants are rejected regardless of
+Git ignore status and filename case, as are case aliases of denied private directories.
+All public input files must be regular files in the selected source HEAD, preventing ignored
+logs and other untracked local material from bypassing a clean Git-status check. Explicit
+private evidence receipts are read separately and never collected into the public ZIP.
+Free-form gate evidence is also excluded from readiness artifacts and stdout; only gate
+statuses are serialized. A changed package origin requires an explicit issuer and client ID,
+preventing a release endpoint from silently inheriting the staging OAuth registration.
+Existing output-path/link checks and explicit private-field refusals remain in force.
+These controls do not replace reviewing the actual file/hash manifest or the clean release.
+
 The retained legacy rehearsal treats child stdout/stderr and transport errors as private.
 Its startup failure report includes only fixed failure categories, numeric child exit status,
 allowlisted signals/startup codes and observed output lengths/hashes with stream-completion

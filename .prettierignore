@@ -5,3 +5,5 @@ coverage
 .pnpm-store
 pnpm-lock.yaml
 results
+output/publication
+output/pdf

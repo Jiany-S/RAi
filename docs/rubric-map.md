@@ -1,5 +1,29 @@
 # Rubric map
 
+Native save-outcome regressions compose the actual service, in-memory checkpoint store, MCP SDK,
+host bridge and controller. They store an accepted decision, fail its final read/version/identity
+confirmation, and require an authoritative refresh without replaying the write. Existing exact-key
+retry and unconfirmed/auth/stale controls remain. This is controlled engineering evidence, not a
+PostgreSQL connection-loss experiment, native-host acceptance or human semantic approval.
+
+The publication candidate adds a portable native-review package, public support/policy pages,
+explicit domain proof, eight review cases and public test fixtures. Its packaging/HTTP tests
+establish engineering behavior only. Plus-account installation, native completion, mobile,
+reviewer access, publisher verification, video, policy approval and OpenAI directory approval
+remain external evidence; local readiness does not substitute for them.
+
+Controlled publication-package checks retain the input-ancestor, ignored-dotenv and ignored-log
+failures, exercise intermediate junction refusal and an authorized root alias, and require
+HEAD-tracked public inputs while keeping private evidence separate. Small synthetic Git
+histories preserve truthful HEAD membership in copied-source fixtures. Existing LF/CRLF
+byte-equality and Windows drive/case containment controls remain. These checks establish
+local packaging boundaries, not deployed native behavior or researcher acceptance.
+
+Publication regressions retain the original staging-OAuth inheritance and private gate-evidence
+leak. Controls reject each missing release setting, inspect the explicitly configured ZIP,
+preserve the canonical staging default and keep synthetic private markers out of generated
+artifacts. These are packaging checks; live listing-route readback remains separate.
+
 Host-state bootstrap regressions reproduce a prehydrated ChatGPT card with no replayed MCP
 result, late/split globals and standard precedence. Entry-module checks compose with the real
 bridge/controller's successful, invalid-capability and mismatched-handle server-read paths.

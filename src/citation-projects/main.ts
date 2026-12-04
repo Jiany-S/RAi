@@ -229,6 +229,20 @@ async function main() {
       ...(papers ? { papers } : {}),
       origin: config.RAI_PUBLIC_ORIGIN,
       trustProxyHops: config.RAI_TRUST_PROXY_HOPS as 0 | 1,
+      publication: {
+        policyApproved: config.RAI_PUBLICATION_POLICY_APPROVED === 'true',
+        ...(config.RAI_APP_DOMAIN_CHALLENGE
+          ? { domainChallenge: config.RAI_APP_DOMAIN_CHALLENGE }
+          : {}),
+        ...(config.RAI_PUBLICATION_BACKUP_RETENTION_DAYS !== undefined
+          ? {
+              backupRetentionDays: config.RAI_PUBLICATION_BACKUP_RETENTION_DAYS,
+            }
+          : {}),
+        ...(config.RAI_PUBLICATION_LOG_RETENTION_DAYS !== undefined
+          ? { logRetentionDays: config.RAI_PUBLICATION_LOG_RETENTION_DAYS }
+          : {}),
+      },
       ...(authorization ? { authorization } : {}),
       ...(config.RAI_PROJECT_FILE_HOSTS.length ||
       config.RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS === 'true'

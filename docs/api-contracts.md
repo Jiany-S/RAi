@@ -1,5 +1,33 @@
 # API and interface contracts
 
+## Publication pages
+
+Unauthenticated GET `/about`, `/get-started`, `/privacy`, `/terms` and `/support` return static
+HTML with no private state or scripts. They remain under the configured exact host check.
+`/.well-known/openai-apps-challenge` exists only with the explicitly configured printable
+`RAI_APP_DOMAIN_CHALLENGE`; it returns that exact token as plain text, with no JSON or redirect.
+Policies default to draft. Approved rendering requires the operator's approval plus configured,
+verified backup and operational-log retention intervals. These settings do not change actual
+provider retention. Publication and fresh Plus-account acceptance are tracked separately from
+existing developer-account evidence; see `docs/publication/README.md`.
+
+The publication CLI resolves its authorized checkout root, refuses linked input components and
+checks canonical containment before reading manifests, skills, assets, LICENSE or fixtures.
+Aliases above the invoked root are permitted; descendant junctions/symlinks cannot redirect
+reads outside it. Dotenv variants, including case variants on Windows, are refused before
+collection even when Git ignores them. Every public input must be a regular file in the
+selected source HEAD, so ignored/untracked files cannot enter through allowed directories.
+New public files require a commit before packaging; modified tracked previews remain dirty
+and ineligible for submission. Private evidence receipts remain separate explicit inputs
+and are not copied into the public ZIP or required to be tracked.
+
+Changing the canonical package origin requires explicit `--issuer` and `--client-id` settings;
+the default origin retains its reviewed OAuth configuration. Missing override settings are
+refused before artifact writes. Readiness gate entries contain only their status. Detailed
+receipt evidence stays in the private input and is omitted from readiness output and stdout.
+
+## Legacy startup rehearsal
+
 `legacy:demo:rehearsal` retains its successful JSON contract and every validation stage.
 Compiled REST startup failures additionally emit one safe JSON record on stderr with
 `COMPILED_REST_START_FAILED`, a static spawn/exit/readiness category, child status and bounded
@@ -27,6 +55,14 @@ none overrides another.
 An explicit `status: "error"` or `isError: true` at a known public result or envelope location
 vetoes hydration despite stale private metadata. When public output is absent, consistent
 private metadata may still hydrate a snapshot for authoritative server revalidation.
+
+A decision can be stored before a final read, version check or reauthorization fails. Storage,
+version-conflict and not-found error codes therefore do not prove an unsaved action. The native
+controller checks the current owned review once through its existing capability-bound read;
+only that saved state can confirm the requested decision or an unchanged-version refusal.
+An unavailable read stays unconfirmed. Retries retain the original idempotency key, and the
+controller never automatically replays a decision. Existing authentication and stale-source
+recovery remain blocking.
 
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
 `rai-review-panel@1` for its private app view and a separate native PDF/LaTeX domain contract.
