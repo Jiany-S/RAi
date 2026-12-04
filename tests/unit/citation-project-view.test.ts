@@ -5,6 +5,7 @@ import {
   reviewPageHtml,
   reviewPageScript,
 } from '../../src/citation-projects/review-view.js';
+import { paperPageScript } from '../../src/citation-projects/supporting-papers-view.js';
 import {
   escapePortalText,
   projectPageHtml,
@@ -567,4 +568,357 @@ it('pauses polling for sign-in when the session expires instead of attempting la
   );
   await h.poll();
   expect(h.receiptReads).toEqual([id]);
+});
+
+it('places review status, progress and findings before the supporting-paper form', () => {
+  const order = [
+    'id="draft"',
+    'id="status"',
+    'id="progress-heading"',
+    'id="findings-heading"',
+    'id="paper-section"',
+    '<form id="paper-upload">',
+  ].map((marker) => reviewPageHtml.indexOf(marker));
+  expect(order[0]).toBeGreaterThan(-1);
+  for (let index = 1; index < order.length; index++)
+    expect(order[index]).toBeGreaterThan(order[index - 1]!);
+  expect(reviewPageHtml).toContain(
+    'id="manage-supporting-papers" href="#papers-heading"',
+  );
+  expect(reviewPageHtml).toContain('id="papers-heading" tabindex="-1"');
+  expect(reviewPageHtml).toContain('Paper identity (supplied by you)');
+  expect(reviewPageHtml).toContain(
+    '<fieldset id="paper-metadata" hidden disabled>',
+  );
+  expect(reviewPageHtml).toContain(
+    '<input id="paper-title" maxlength="1000" required>',
+  );
+  expect(reviewPageHtml).toContain(
+    'Upload permitted, searchable PDFs up to 10 MB each. RAi extracts up to 20 pages of text across 10 supporting papers and up to 40,000 text characters per PDF. Larger or incomplete extractions are marked partial. No OCR.',
+  );
+});
+
+class PaperElement extends Element {
+  dataset: Record<string, string> = {};
+  disabled = false;
+  required = false;
+  checked = false;
+  open = false;
+  onclick?: Listener;
+  attributes: Record<string, string> = {};
+  validationMessage = '';
+  readonly focus = vi.fn();
+  readonly scrollIntoView = vi.fn();
+  get options() {
+    return this.children;
+  }
+  get childElementCount() {
+    return this.children.length;
+  }
+  setCustomValidity(message: string) {
+    this.validationMessage = message;
+  }
+  setAttribute(key: string, value: string) {
+    this.attributes[key] = value;
+  }
+  insertBefore(item: Element, before: Element) {
+    this.children.splice(this.children.indexOf(before), 0, item);
+  }
+  set innerHTML(_value: string) {
+    throw Error('UNSAFE_HTML');
+  }
+}
+
+const paperFilename = '<img src=x onerror=alert(1)>.pdf';
+const paperTitle = '<b>Compiler study</b>';
+const paperFence = {
+  snapshotId: '70000000-0000-4000-8000-000000000001',
+  expectedVersion: 3,
+  sourceGeneration: 4,
+};
+const storedPaper = {
+  id: '80000000-0000-4000-8000-000000000001',
+  filename: paperFilename,
+  identity: {
+    title: paperTitle,
+    bibliographyKey: 'study',
+    authors: ['J. Researcher'],
+    year: 2026,
+    doi: '10.1234/study',
+  },
+  projection: {
+    status: 'partial',
+    limitations: ['TEXT_LIMIT', 'PAGE_LIMIT', 'Text only.'],
+    extraction: {
+      text: '<i>Exact page text.</i>',
+      locators: [{ label: 'page 1', start: 0, end: 23 }],
+      pageCoverage: { totalPages: 2, emptyPages: [2] },
+    },
+  },
+};
+
+async function paperHarness(
+  papers: (Omit<typeof storedPaper, 'projection'> & {
+    projection: Omit<typeof storedPaper.projection, 'extraction'> & {
+      extraction: typeof storedPaper.projection.extraction | null;
+      errorCode?: string;
+    };
+  })[] = [],
+) {
+  const elements = new Map<string, PaperElement>();
+  const el = (id: string) => {
+    let value = elements.get(id);
+    if (!value) {
+      value = new PaperElement(id);
+      elements.set(id, value);
+    }
+    return value;
+  };
+  class Option extends PaperElement {
+    constructor(label: string, value: string) {
+      super('option', value);
+      this.textContent = label;
+    }
+  }
+  el('paper-bib').append(
+    new Option('Choose a bibliography entry or enter details', ''),
+    new Option('Enter paper details', 'details'),
+  );
+  el('paper-bib').required = true;
+  el('paper-title').required = true;
+  el('paper-metadata').hidden = true;
+  el('paper-metadata').disabled = true;
+  el('manage-supporting-papers').hidden = true;
+  el('paper-section').hidden = true;
+  let evidenceNeededChanged = () => {};
+  class Reader {
+    result = '';
+    onload?: () => void;
+    readAsDataURL(file: SelectedFile) {
+      this.result = 'data:' + file.type + ';base64,' + file.contentBase64;
+      this.onload?.();
+    }
+  }
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  const reload = vi.fn();
+  const base = '/api/citation-projects/' + project.id + '/papers';
+  const fetch = vi.fn(async (path: string, options: RequestInit) => {
+    if (path === '/auth/session')
+      return Response.json({ csrfToken: 'fixture' });
+    if (path !== base && !path.startsWith(base + '/'))
+      throw Error('UNEXPECTED_REQUEST');
+    if (options.method === 'GET') {
+      return Response.json({
+        ...paperFence,
+        papers,
+        bibliography: [
+          { key: 'study', doi: '10.1234/study', title: paperTitle },
+        ],
+        sections: [],
+      });
+    }
+    writes.push({
+      path,
+      method: options.method!,
+      body: JSON.parse(options.body as string),
+    });
+    return Response.json({ code: 'PROCESSING_CONFLICT' }, { status: 409 });
+  });
+  new Script(paperPageScript).runInNewContext({
+    document: {
+      getElementById: el,
+      createElement: (tag: string) => new PaperElement(tag),
+    },
+    location: { pathname: '/projects/' + project.id + '/review', reload },
+    MutationObserver: class {
+      constructor(callback: () => void) {
+        evidenceNeededChanged = callback;
+      }
+      observe() {}
+    },
+    FileReader: Reader,
+    Option,
+    AbortSignal,
+    confirm: () => true,
+    fetch,
+  });
+  await vi.waitFor(() =>
+    expect(el('manage-supporting-papers').hidden).toBe(false),
+  );
+  return {
+    el,
+    writes,
+    reload,
+    base,
+    evidenceNeeded(needed: boolean) {
+      el('findings').dataset.evidenceNeeded = String(needed);
+      evidenceNeededChanged();
+    },
+  };
+}
+
+it('opens and focuses paper management and offers one add action when findings lack evidence and no papers are attached', async () => {
+  const h = await paperHarness();
+  const action = h.el('manage-supporting-papers');
+  expect(action.textContent).toBe('Manage supporting papers');
+  expect(h.el('paper-management').open).toBe(false);
+  h.evidenceNeeded(true);
+  expect(action.textContent).toBe('Add a supporting paper');
+  const preventDefault = vi.fn();
+  await action.onclick!({ preventDefault });
+  expect(preventDefault).toHaveBeenCalledOnce();
+  expect(h.el('paper-management').open).toBe(true);
+  expect(h.el('papers-heading').focus).toHaveBeenCalledWith({
+    preventScroll: true,
+  });
+  expect(h.el('papers-heading').scrollIntoView).toHaveBeenCalledWith({
+    block: 'start',
+  });
+  expect(action.attributes['aria-expanded']).toBe('true');
+  h.evidenceNeeded(false);
+  expect(action.textContent).toBe('Manage supporting papers');
+});
+
+it('keeps the single bibliography choice explicit, reveals required manual fields, and retains a failed upload', async () => {
+  const h = await paperHarness();
+  const bib = h.el('paper-bib'),
+    metadata = h.el('paper-metadata');
+  expect(bib.required).toBe(true);
+  expect(bib.value).toBe('');
+  expect(bib.options.map((item) => [item.value, item.textContent])).toEqual([
+    ['', 'Choose a bibliography entry or enter details'],
+    ['bib:study', paperTitle + ' (study)'],
+    ['details', 'Enter paper details'],
+  ]);
+  expect(metadata.hidden).toBe(true);
+  expect(metadata.disabled).toBe(true);
+  h.el('paper-file').files = [selectedFile];
+  h.el('paper-permitted').checked = true;
+  await h.el('paper-upload').dispatch('submit');
+  expect(h.writes).toHaveLength(0);
+
+  bib.value = 'details';
+  await bib.dispatch('change');
+  expect(metadata.hidden).toBe(false);
+  expect(metadata.disabled).toBe(false);
+  expect(h.el('paper-title').required).toBe(true);
+  expect(h.el('paper-doi').required).toBe(true);
+  expect(h.el('paper-doi').validationMessage).toBe(
+    'Enter a DOI or a versioned arXiv ID.',
+  );
+  h.el('paper-arxiv').value = '2612.01234v1';
+  await h.el('paper-arxiv').dispatch('input');
+  expect(h.el('paper-doi').required).toBe(false);
+  expect(h.el('paper-doi').validationMessage).toBe('');
+  h.el('paper-title').value = paperTitle;
+  await h.el('paper-upload').dispatch('submit');
+  expect(h.writes[0]).toEqual({
+    path: h.base,
+    method: 'POST',
+    body: {
+      input: {
+        ...paperFence,
+        filename: selectedFile.name,
+        permitted: true,
+        metadata: {
+          title: paperTitle,
+          authors: [],
+          year: null,
+          doi: null,
+          arxivId: '2612.01234v1',
+        },
+      },
+      contentBase64: selectedFile.contentBase64,
+    },
+  });
+  expect(h.el('paper-status').textContent).toBe(
+    'Another PDF is being read. Wait a moment and retry.',
+  );
+  expect(h.el('paper-title').value).toBe(paperTitle);
+  expect(h.el('paper-file').files).toEqual([selectedFile]);
+  expect(h.el('paper-arxiv').value).toBe('2612.01234v1');
+  expect(bib.value).toBe('details');
+  expect(h.reload).not.toHaveBeenCalled();
+
+  bib.value = 'bib:study';
+  await bib.dispatch('change');
+  expect(metadata.hidden).toBe(true);
+  expect(metadata.disabled).toBe(true);
+  await h.el('paper-upload').dispatch('submit');
+  expect(h.writes[1]!.body).toEqual({
+    input: {
+      ...paperFence,
+      filename: selectedFile.name,
+      permitted: true,
+      bibliographyKey: 'study',
+    },
+    contentBase64: selectedFile.contentBase64,
+  });
+});
+
+it('renders paper data as text and keeps replace and remove behind the existing fence', async () => {
+  const h = await paperHarness([storedPaper]);
+  h.evidenceNeeded(true);
+  expect(h.el('manage-supporting-papers').textContent).toBe(
+    'Manage supporting papers',
+  );
+  const listItem = h.el('papers').children[0] as PaperElement;
+  expect(listItem.children[0]!.textContent).toBe(paperTitle);
+  expect(listItem.children[1]!.textContent).toBe(
+    paperFilename + ' · Partial text extracted · identity supplied by you',
+  );
+  expect(
+    listItem.children.some(
+      (item) => item.textContent === 'Available physical pages: 1 of 2',
+    ),
+  ).toBe(true);
+  expect(
+    listItem.children.some((item) => item.textContent === 'No text on pages 2'),
+  ).toBe(true);
+  const inspected = listItem.children.find(
+    (item) => item.children[0]?.textContent === 'Inspect available page text',
+  )!;
+  expect(inspected.children[2]!.textContent).toBe(
+    storedPaper.projection.extraction.text,
+  );
+  const technical = listItem.children.find(
+    (item) => item.children[0]?.textContent === 'Technical details',
+  )!;
+  expect(technical.children.slice(1).map((item) => item.textContent)).toEqual([
+    'TEXT_LIMIT',
+    'PAGE_LIMIT',
+  ]);
+
+  const replace = listItem.children.find(
+    (item) => item.textContent === 'Replace PDF',
+  ) as PaperElement;
+  await replace.onclick!({ preventDefault() {} });
+  expect(h.el('paper-form-title').textContent).toBe('Replace ' + paperFilename);
+  expect(h.el('paper-bib').value).toBe('');
+  expect(h.el('paper-metadata').hidden).toBe(true);
+  h.el('paper-bib').value = 'bib:study';
+  await h.el('paper-bib').dispatch('change');
+  h.el('paper-file').files = [selectedFile];
+  h.el('paper-permitted').checked = true;
+  await h.el('paper-upload').dispatch('submit');
+  expect(h.writes[0]!.body).toEqual({
+    input: {
+      ...paperFence,
+      filename: selectedFile.name,
+      permitted: true,
+      bibliographyKey: 'study',
+      replaceId: storedPaper.id,
+    },
+    contentBase64: selectedFile.contentBase64,
+  });
+
+  const remove = listItem.children.find(
+    (item) => item.textContent === 'Remove paper',
+  ) as PaperElement;
+  await remove.onclick!({ preventDefault() {} });
+  expect(h.writes[1]).toEqual({
+    method: 'DELETE',
+    path: h.base + '/' + storedPaper.id,
+    body: paperFence,
+  });
 });
