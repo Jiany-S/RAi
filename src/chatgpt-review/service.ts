@@ -863,15 +863,33 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       let result: ReviewExport;
       if (input.kind === 'review-report') {
         const sections = s.findings
-          .map(
-            (f) =>
-              '<article><h2>' +
+          .map((f, index) => {
+            const locator = f.view.manuscript.locator;
+            const pageAnchor =
+              locator.kind === 'pdf'
+                ? 'page-' + locator.physicalPage + '-finding-' + (index + 1)
+                : undefined;
+            return (
+              (pageAnchor ? '<article id="' + pageAnchor + '">' : '<article>') +
+              '<h2>' +
               escape(f.view.kind) +
               ' — ' +
               escape(f.view.decision) +
               '</h2><p>' +
-              escape(JSON.stringify(f.view.manuscript.locator)) +
-              '</p><blockquote>' +
+              (locator.kind === 'pdf'
+                ? '<a href="#' +
+                  pageAnchor +
+                  '">PDF page ' +
+                  locator.physicalPage +
+                  '</a>'
+                : escape(JSON.stringify(locator))) +
+              '</p>' +
+              (locator.kind === 'pdf'
+                ? '<details><summary>Manuscript locator</summary><pre>' +
+                  escape(JSON.stringify(locator)) +
+                  '</pre></details>'
+                : '') +
+              '<blockquote>' +
               escape(f.view.manuscript.text) +
               '</blockquote><p>' +
               escape(f.view.reason) +
@@ -899,8 +917,9 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
                   escape(f.view.proposal.after) +
                   '</pre>'
                 : '') +
-              '</article>',
-          )
+              '</article>'
+            );
+          })
           .join('');
         const html =
           '<!doctype html><html lang="en"><meta charset="utf-8"><title>RAi citation review</title><style>body{max-width:900px;margin:3rem auto;padding:0 1rem;font:16px/1.5 system-ui}article{break-inside:avoid;border-top:1px solid #bbb;padding:1rem 0}blockquote,pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f7;padding:1rem}h1,h2,h3{line-height:1.2}@media print{body{margin:0}}</style><h1>' +
