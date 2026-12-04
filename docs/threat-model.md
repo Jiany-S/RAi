@@ -601,3 +601,11 @@ remain authoritative. Added/removed word emphasis uses text nodes and semantic m
 document-authored HTML. It reproduces the exact proposal strings and cannot create a source edit
 or enable a no-op acceptance. Host-neutral visible copy does not rewrite stored protocol markers
 or introduce new connection, network, upload or identity privileges.
+
+## Native assessment continuation boundary
+
+Requesting `includeNextBatch:true` after an assessment save reads one bounded next
+batch from the same owned review. It runs no model, creates no researcher decision
+and grants no additional source access. Current-source and final publication checks
+still apply. Returning text never adds assessed units; the next exact batch still
+requires explicit assessments. Host cancellation and user stops remain effective.

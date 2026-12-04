@@ -710,3 +710,13 @@ unversioned arXiv request refreshes the index rather than reusing a cached pinne
 See [supporting-PDF intake](citation-review-supporting-pdfs.md). Signed-in GET/POST `/api/citation-projects/:projectId/papers` returns visible page text/section choices or adds an owned permitted PDF. DELETE `.../papers/:paperId` withdraws it. Mutations compare current snapshot, project version and monotonic source generation; server extraction and source bundles preserve original manuscript bytes. Active/saved review and download authority includes this generation. `rai_project_review_open.sourceGeneration` is optional for compatibility and included by the portal. No upload or researcher-decision model tools are added.
 
 Native browser exports prepare the current reviewed file asynchronously, then show an explicit Download prepared file control. The second click invokes host delivery synchronously. The private one-use URL stays in the adapter; its displayed handle/version/kind and expiry must still match. Decisions, newer reviews and disposal discard prepared delivery. A refusal never automatically tries another delivery method.
+
+## Native manuscript batch continuation
+
+`rai_review_record` accepts optional `includeNextBatch:true`. After saving the
+explicit assessments, it returns the same bounded work payload as
+`rai_review_work`, including the next batch, exact remaining prepared count and
+current record arguments. The returned batch is not assessed automatically.
+Omitting the flag preserves the separate work/record flow. A repeated identical
+saved packet does not duplicate coverage or findings. Existing owner, version,
+current-source and final authorization checks remain authoritative.

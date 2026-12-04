@@ -353,3 +353,11 @@ same-handle/new-version and different-handle controls plus late success/auth-err
 request cases. A request and its feedback stay bound to the displayed handle/version and the
 specific pending UI attempt. These are controlled engineering checks, not a native host or human
 acceptance result; exact results and the retained red baseline belong to the pinned receipt.
+
+## Native full-review continuation control
+
+The controlled 99-unit SDK scenario follows the server-issued next record action
+without repeated work calls, checks exact coverage after each save, and replays one
+packet to check idempotency. Legacy packets and omitted assessments have separate
+controls. This engineering coverage does not establish model compliance, real-paper
+source verification or professor acceptance; the native handoff gate remains separate.
