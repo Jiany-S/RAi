@@ -21,6 +21,13 @@ private evidence receipts are read separately and never collected into the publi
 Existing output-path/link checks and explicit private-field refusals remain in force.
 These controls do not replace reviewing the actual file/hash manifest or the clean release.
 
+The retained legacy rehearsal treats child stdout/stderr and transport errors as private.
+Its startup failure report includes only fixed failure categories, numeric child exit status,
+allowlisted signals/startup codes and observed output lengths/hashes with stream-completion
+markers. Only a bounded 16 KiB stderr
+prefix is inspected; no raw output, environment, URL, error message or configuration value is
+serialized. Success output and the existing readiness deadline remain unchanged.
+
 Native source selection parses exact DOI/arXiv identifiers into existing fixed resolver calls.
 Supplied identifier URLs are not fetched or followed. Direct lookup must match the requested
 identifier and any requested arXiv version; a self-consistent wrong result is insufficient.

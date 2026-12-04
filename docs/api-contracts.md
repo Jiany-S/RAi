@@ -21,6 +21,15 @@ New public files require a commit before packaging; modified tracked previews re
 and ineligible for submission. Private evidence receipts remain separate explicit inputs
 and are not copied into the public ZIP or required to be tracked.
 
+## Legacy startup rehearsal
+
+`legacy:demo:rehearsal` retains its successful JSON contract and every validation stage.
+Compiled REST startup failures additionally emit one safe JSON record on stderr with
+`COMPILED_REST_START_FAILED`, a static spawn/exit/readiness category, child status and bounded
+output metadata before the existing generic failure message. Raw child/transport errors, URLs
+and environment values are never included. The 15-second startup gate is unchanged; an
+isolated startup result cannot replace the complete aggregate gate.
+
 ## ChatGPT-native prototype
 
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses

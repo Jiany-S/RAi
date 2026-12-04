@@ -13,6 +13,11 @@ histories preserve truthful HEAD membership in copied-source fixtures. Existing 
 byte-equality and Windows drive/case containment controls remain. These checks establish
 local packaging boundaries, not deployed native behavior or researcher acceptance.
 
+Retained legacy startup diagnostics have focused checks for early exit/spawn failure, the
+unchanged readiness deadline, successful readiness, transport classification and bounded secret
+suppression. This is engineering observability, not a replacement for complete validation or
+evidence of hosted researcher acceptance.
+
 Native exact-source retrieval has offline regressions for DOI/arXiv ID dispatch, strict
 identity/version matching, bounded abstract scope, durable source records, cache isolation
 and arbitrary-URL refusal. This repairs a reproduced Plus workflow blocker; it is not yet
