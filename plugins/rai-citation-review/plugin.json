@@ -45,7 +45,7 @@
         "commerce_description": "RAi does not sell products or process payments."
       },
       "publication": {
-        "release_notes": "Initial publication candidate: authenticated manuscript intake, bounded evidence review, saved researcher decisions and accepted-only exports. Public availability and Plus-account acceptance are pending."
+        "release_notes": "Initial publication candidate: authenticated manuscript intake, bounded evidence review, saved researcher decisions and accepted-only exports. A Plus staging workflow passed with an uploaded supporting paper; acceptance of this newer release candidate and public-directory availability remain pending."
       }
     }
   }
