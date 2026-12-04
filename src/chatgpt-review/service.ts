@@ -90,18 +90,20 @@ const acceptedEdits = (s: ChatReviewState) =>
   s.findings
     .filter((f) => f.view.decision === 'accepted')
     .flatMap((f) => f.edits);
-function nextBatch(s: ChatReviewState) {
+function nextBatch(s: ChatReviewState, legacyUnitLimit?: 5) {
   const selected = s.document.units.filter((u) => !s.assessed.includes(u.id));
   const units: typeof selected = [];
-  const unitLimit = Math.min(
-    CHAT_REVIEW_BATCH_LIMITS.units,
-    Math.max(
-      5,
-      Math.ceil(
-        s.document.units.length / CHAT_REVIEW_BATCH_LIMITS.targetBatches,
+  const unitLimit =
+    legacyUnitLimit ??
+    Math.min(
+      CHAT_REVIEW_BATCH_LIMITS.units,
+      Math.max(
+        5,
+        Math.ceil(
+          s.document.units.length / CHAT_REVIEW_BATCH_LIMITS.targetBatches,
+        ),
       ),
-    ),
-  );
+    );
   const view = (u: (typeof selected)[number]) => ({
     id: u.id,
     passage: u.passage,
@@ -438,7 +440,13 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         return panelValue(s);
       }
       version(s, input.expectedVersion);
-      const batch = nextBatch(s);
+      const issued = nextBatch(s);
+      // An in-flight pre-upgrade five-unit packet remains valid. Its exact ID
+      // must match; a truncated new packet is never accepted as a legacy one.
+      const batch =
+        issued?.id === input.batchId || input.assessments.length !== 5
+          ? issued
+          : nextBatch(s, 5);
       if (
         !batch ||
         batch.id !== input.batchId ||

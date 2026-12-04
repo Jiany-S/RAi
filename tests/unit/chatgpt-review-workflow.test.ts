@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { digest } from '../../src/chatgpt-review/preparation.js';
 import { projectPaper } from '../../src/citation-projects/supporting-papers.js';
 import { pdfFixture } from '../helpers/document-extract.js';
 import { hashExtraction } from '../../src/citation-projects/contracts.js';
@@ -1108,4 +1109,65 @@ describe('full manuscript sweep batching', () => {
     );
     expect(current.progress.assessed).toBe(0);
   });
+});
+
+it('preserves an already issued legacy five-unit batch without accepting a truncated new batch', async () => {
+  const manuscript =
+    '\\documentclass{article}\n\\begin{document}\n' +
+    Array.from(
+      { length: 99 },
+      (_, i) => 'Synthetic legacy recovery paragraph ' + i + '.',
+    ).join('\n\n') +
+    '\n\\end{document}';
+  const f = await fixture('latex', { 'main.tex': manuscript });
+  const current = await f.service.work(
+    reviewOwner,
+    { handle: f.panel.ref.handle },
+    signal(),
+  );
+  const five = current.batch!.units.slice(0, 5);
+  expect(current.batch!.units.length).toBeGreaterThan(5);
+  const assessments = five.map((u) => ({ unitId: u.id, findings: [] }));
+  await expect(
+    f.service.record(
+      reviewOwner,
+      {
+        handle: f.panel.ref.handle,
+        expectedVersion: 0,
+        batchId: current.batch!.id,
+        assessments,
+      },
+      signal(),
+    ),
+  ).rejects.toMatchObject({ code: 'REVIEW_INVALID_INPUT' });
+  const saved = await f.store.load(
+    reviewOwner.subject,
+    f.panel.ref.handle,
+    signal(),
+  );
+  if (!saved) throw Error('MISSING_TEST_STATE');
+  const legacyId = digest([
+    saved.handle,
+    saved.document.revision,
+    five.map((u) => u.id),
+  ]);
+  const recorded = await f.service.record(
+    reviewOwner,
+    {
+      handle: f.panel.ref.handle,
+      expectedVersion: 0,
+      batchId: legacyId,
+      assessments,
+    },
+    signal(),
+  );
+  expect(recorded.progress.assessed).toBe(5);
+  const next = await f.service.work(
+    reviewOwner,
+    { handle: recorded.ref.handle },
+    signal(),
+  );
+  expect(
+    next.batch!.units.every((u) => !five.some((old) => old.id === u.id)),
+  ).toBe(true);
 });
