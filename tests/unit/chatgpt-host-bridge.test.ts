@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { createHostReviewBridge } from '../../src/chatgpt-review/host-bridge.js';
+import { openReviewArtifactLink } from '../../src/chatgpt-review/artifact-links.js';
 import type { ReviewHost } from '../../src/chatgpt-review/host-bridge.js';
 import type { ReviewToolResult } from '../../src/chatgpt-review/client.js';
 import type { ReviewEnvironment } from '../../src/chatgpt-review/client.js';
@@ -23,6 +24,15 @@ const hydrated = (version = 1): ReviewToolResult => ({
   _meta: {
     panel: panel(version),
     uiCapability: 'private-capability-' + version,
+  },
+});
+const downloadReceipt = (letter = 'a'): ReviewToolResult => ({
+  _meta: {
+    download: {
+      filename: 'review.html',
+      mimeType: 'text/html',
+      url: 'https://rai.example/chatgpt/download/' + letter.repeat(43),
+    },
   },
 });
 function fixture(native = false) {
@@ -132,6 +142,179 @@ it('does not turn a declined native download into an unsolicited browser downloa
     bridge.callAction({ action: 'export', handle, kind: 'review-report' }),
   ).rejects.toThrow('DOWNLOAD_NATIVE_REJECTED');
   expect(f.host.openLink).not.toHaveBeenCalled();
+});
+
+it('uses the trusted ChatGPT direct preference on the first click even when native download is advertised', async () => {
+  const f = fixture(true);
+  f.host.supportsLinks = () => true;
+  f.host.preferredDownloadDelivery = () => 'direct';
+  const openExternal = vi.fn(async () => undefined);
+  const openStandardLink = vi.fn(async () => ({}));
+  f.host.openLink = vi.fn((url) =>
+    openReviewArtifactLink(url, { openExternal, openStandardLink }),
+  );
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  f.callTool.mockResolvedValueOnce(downloadReceipt());
+  const result = await bridge.callAction({
+    action: 'export',
+    handle,
+    kind: 'review-report',
+  });
+  expect(result._meta?.downloadDelivery).toBe('direct');
+  expect(f.callTool).toHaveBeenCalledExactlyOnceWith('rai_review_download', {
+    handle,
+    kind: 'review-report',
+    uiCapability: 'private-capability-1',
+  });
+  expect(openExternal).toHaveBeenCalledExactlyOnceWith({
+    href: 'https://rai.example/chatgpt/download/' + 'a'.repeat(43),
+    redirectUrl: false,
+  });
+  expect(f.host.download).not.toHaveBeenCalled();
+  expect(openStandardLink).not.toHaveBeenCalled();
+  expect(bridge.getDiagnostic?.()).toMatchObject({
+    stage: 'direct-download',
+    outcome: 'complete',
+    nativeAdvertised: true,
+  });
+  expect(JSON.stringify(bridge.getDiagnostic?.())).not.toMatch(
+    /https|capability|ticket/,
+  );
+});
+
+it.each(['error', 'isError'] as const)(
+  'does not attempt native delivery after a preferred direct %s and obtains a fresh receipt only on an explicit retry',
+  async (failure) => {
+    const f = fixture(true);
+    f.host.preferredDownloadDelivery = () => 'direct';
+    const bridge = createHostReviewBridge(f.host);
+    f.emit(hydrated());
+    f.callTool
+      .mockResolvedValueOnce(downloadReceipt('a'))
+      .mockResolvedValueOnce(downloadReceipt('b'));
+    if (failure === 'error')
+      vi.mocked(f.host.openLink!).mockRejectedValueOnce(
+        Error('private-provider-message https://secret.example/ticket'),
+      );
+    else vi.mocked(f.host.openLink!).mockResolvedValueOnce({ isError: true });
+    await expect(
+      bridge.callAction({ action: 'export', handle, kind: 'review-report' }),
+    ).rejects.toThrow(
+      failure === 'error'
+        ? 'DOWNLOAD_DIRECT_FAILED'
+        : 'DOWNLOAD_DIRECT_REJECTED',
+    );
+    expect(f.callTool).toHaveBeenCalledOnce();
+    expect(f.host.openLink).toHaveBeenCalledExactlyOnceWith(
+      'https://rai.example/chatgpt/download/' + 'a'.repeat(43),
+    );
+    expect(f.host.download).not.toHaveBeenCalled();
+    expect(JSON.stringify(bridge.getDiagnostic?.())).not.toMatch(
+      /https|secret|ticket|capability/,
+    );
+    // A second user action re-enters the receipt operation; the first URL is not reused.
+    const retried = await bridge.callAction({
+      action: 'export',
+      handle,
+      kind: 'review-report',
+    });
+    expect(retried._meta?.downloadDelivery).toBe('direct');
+    expect(f.callTool).toHaveBeenCalledTimes(2);
+    expect(f.host.openLink).toHaveBeenNthCalledWith(
+      2,
+      'https://rai.example/chatgpt/download/' + 'b'.repeat(43),
+    );
+    expect(f.host.download).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps generic hosts native-first after failure and ignores a preference supplied in tool metadata', async () => {
+  const f = fixture(true),
+    bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  const toolPreference = downloadReceipt('b');
+  toolPreference._meta!.preferredDownloadDelivery = 'direct';
+  f.callTool
+    .mockResolvedValueOnce(downloadReceipt('a'))
+    .mockResolvedValueOnce(toolPreference);
+  vi.mocked(f.host.download!).mockResolvedValueOnce({ isError: true });
+  await expect(
+    bridge.callAction({ action: 'export', handle, kind: 'review-report' }),
+  ).rejects.toThrow('DOWNLOAD_NATIVE_REJECTED');
+  const retried = await bridge.callAction({
+    action: 'export',
+    handle,
+    kind: 'review-report',
+  });
+  expect(retried._meta?.downloadDelivery).toBe('native');
+  expect(f.host.download).toHaveBeenCalledTimes(2);
+  expect(f.host.openLink).not.toHaveBeenCalled();
+});
+
+it('does not use a direct preference when ordinary link delivery is unavailable', async () => {
+  const f = fixture(true);
+  f.host.preferredDownloadDelivery = () => 'direct';
+  f.host.supportsLinks = () => false;
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  f.callTool.mockResolvedValueOnce(downloadReceipt());
+  expect(
+    (
+      await bridge.callAction({
+        action: 'export',
+        handle,
+        kind: 'review-report',
+      })
+    )._meta?.downloadDelivery,
+  ).toBe('native');
+  expect(f.host.download).toHaveBeenCalledOnce();
+  expect(f.host.openLink).not.toHaveBeenCalled();
+});
+
+it('rejects a malformed receipt before either advertised delivery method under the direct preference', async () => {
+  const f = fixture(true);
+  f.host.preferredDownloadDelivery = () => 'direct';
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  const malformed = downloadReceipt();
+  (malformed._meta!.download as { url: string }).url +=
+    '?return=private-secret';
+  f.callTool.mockResolvedValueOnce(malformed);
+  await expect(
+    bridge.callAction({ action: 'export', handle, kind: 'review-report' }),
+  ).rejects.toThrow('DOWNLOAD_RECEIPT_INVALID');
+  expect(f.host.openLink).not.toHaveBeenCalled();
+  expect(f.host.download).not.toHaveBeenCalled();
+  expect(JSON.stringify(bridge.getDiagnostic?.())).not.toContain(
+    'private-secret',
+  );
+});
+
+it('rejects an old review download after another review opens while its receipt is pending', async () => {
+  const f = fixture(true);
+  f.host.preferredDownloadDelivery = () => 'direct';
+  const bridge = createHostReviewBridge(f.host);
+  f.emit(hydrated());
+  let finish!: (result: ReviewToolResult) => void;
+  f.callTool.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const pending = bridge.callAction({
+    action: 'export',
+    handle,
+    kind: 'review-report',
+  });
+  const other = panel();
+  other.ref.handle = 'c'.repeat(48);
+  f.emit({ _meta: { panel: other, uiCapability: 'other-private-capability' } });
+  finish(downloadReceipt());
+  await expect(pending).rejects.toThrow('REVIEW_VERSION_CONFLICT');
+  expect(f.host.openLink).not.toHaveBeenCalled();
+  expect(f.host.download).not.toHaveBeenCalled();
 });
 it('hands selected files to the native schema and continues without visible IDs or temporary URLs', async () => {
   const f = fixture();

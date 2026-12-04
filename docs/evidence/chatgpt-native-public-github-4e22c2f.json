@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "rai-chatgpt-native-public-github-engineering@1",
+  "sourceCommit": "4e22c2f9b823b1fda9b379d2e1740846bde0fe80",
+  "classification": "Primary AI operator native transport and static-report checks on a public template; not a semantic benchmark or human study",
+  "requestedRepositoryUrl": "https://github.com/fromcaio/latex-academic-article",
+  "resolvedPublicCommit": "13c7eb2beabfc0e6dd67aaf729bb6b10bc57d618",
+  "review": {
+    "reviewedUnits": 17,
+    "totalUnits": 17,
+    "findings": 5,
+    "accepted": 0,
+    "rejected": 0,
+    "unresolved": 1,
+    "pending": 4,
+    "refreshPreservedDecision": true,
+    "unsupportedAcceptDisabled": true,
+    "sourceProjectDownloadDisabled": true
+  },
+  "actualStaticReport": {
+    "byteLength": 7111,
+    "sha256": "855e642ea5ac389c4038a04cbb188473345c70850d08fd3b86ba98a909f264eb"
+  },
+  "artifactChecksPassed": 9,
+  "artifactChecksTotal": 9,
+  "artifactChecks": {
+    "actual_download_matches_observed_bytes_and_hash": true,
+    "five_static_finding_articles": true,
+    "one_unresolved_and_four_pending": true,
+    "coverage_reports_17_of_17": true,
+    "no_accepted_recommendation": true,
+    "no_active_tags": true,
+    "no_event_attributes": true,
+    "no_private_delivery_links": true,
+    "no_active_url_schemes": true
+  },
+  "sourceReceiptSha256": "85aaa1393021b0990d64093548b2ce1051ad450af7b638ffa64becd8499a47c5",
+  "acceptedPublicTemplateEditsClaimed": false,
+  "fullRemoteRepositoryInventoryAttested": false,
+  "privateChatIdsCapabilitiesUserPathsOrSourceExcerptsIncluded": false,
+  "humanAcceptance": null,
+  "qualityImprovementOverVanillaGpt": null,
+  "originalRecordedSourceCommit": "365177d50e10bb932cd4005b68fc80ee68661f1b",
+  "provenanceCorrection": {
+    "originalReceiptSha256": "85aaa1393021b0990d64093548b2ce1051ad450af7b638ffa64becd8499a47c5",
+    "correctedReceiptSha256": "40cae5cc559edcff9ba671f18fd9949c801e879bc55e228d6a1aa2c96c94df2e",
+    "hotfixRolloutReceiptSha256": "750181e78b64aea5537806cfad4ea4c8c3963fc14be74c4b41c6b93017edb4e4",
+    "freshReadOnlyObservationSha256": "c798a7d252847ef0dfcfc6759a9b25e2ec394e1744c846c27a61336b09042280",
+    "deploymentSucceededAt": "2026-12-04T11:11:50.715Z",
+    "postDeploymentSnapshotAt": "2026-12-04T11:15:09.135Z",
+    "ownedSnapshotCreatedAt": "2026-12-04T11:27:35.213Z",
+    "reportSavedAt": "2026-12-04T11:32:25.900Z",
+    "freshObservationAt": "2026-12-04T12:16:38.564Z",
+    "qualification": "Retrospective runtime attribution from the platform deployment timeline and fresh read-only snapshots; not a per-request version stamp or replay of the native trial.",
+    "originalWrongLabelAndReceiptRetained": true,
+    "reportBytesHashAndChecksUnchanged": true
+  }
+}

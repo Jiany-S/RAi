@@ -79,5 +79,11 @@
   "humanCodeOwnerApproval": false,
   "nativePdfReportEvidence": "chatgpt-native-pdf-365177d.json",
   "nativeSuppliedSourceZipEvidence": "chatgpt-native-zip-support-365177d.json",
-  "retainedInitialPdfFailure": "Initial source lookup returned unavailable/no permitted receipts; an ordinary exact canonical-URL retry succeeded in the same review. The first failure remains recorded."
+  "retainedInitialPdfFailure": "Initial source lookup returned unavailable/no permitted receipts; an ordinary exact canonical-URL retry succeeded in the same review. The first failure remains recorded.",
+  "laterPublicGithubEvidence": {
+    "sourceCommit": "4e22c2f9b823b1fda9b379d2e1740846bde0fe80",
+    "summaryFile": "chatgpt-native-public-github-4e22c2f.json",
+    "originalRecordedSourceCommit": "365177d50e10bb932cd4005b68fc80ee68661f1b",
+    "qualification": "A later hotfix trial originally mislabelled as this365 checkpoint; its corrected attribution and original receipt hash are retained separately."
+  }
 }

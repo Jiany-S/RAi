@@ -65,8 +65,9 @@ function unconditionalSource(text: string): string {
       if (chars[j] !== '\r' && chars[j] !== '\n') chars[j] = ' ';
   };
   let depth = 0,
-    uncertain = false;
-  for (let i = 0; i < text.length;) {
+    uncertain = false,
+    end = text.length;
+  for (let i = 0; i < end;) {
     const start = i,
       guarded = depth > 0 || uncertain || math.length > 0;
     if (text[i] === '\\') {
@@ -78,8 +79,17 @@ function unconditionalSource(text: string): string {
       }
       const name = command[1]!;
       i += command[0].length;
+      if (name === 'endinput') {
+        // A literal stop may execute, even inside a condition. Withhold later
+        // lines, retaining offsets and the rest of this line without evaluating TeX.
+        const lineEnd = text.slice(i, end).search(/[\r\n]/u);
+        if (lineEnd >= 0) {
+          end = i + lineEnd;
+          blank(end, text.length);
+        }
+      }
       if (name === 'newif') {
-        const declared = /^\s*\\if[A-Za-z@]*/u.exec(text.slice(i));
+        const declared = /^\s*\\if[A-Za-z@]*/u.exec(text.slice(i, end));
         if (declared) i += declared[0].length;
       } else if (name.startsWith('if')) depth++;
       else if (name === 'fi') {
@@ -93,7 +103,7 @@ function unconditionalSource(text: string): string {
       )
         math.pop();
       else if (name === 'begin' || name === 'end') {
-        const environment = /^\s*\{([^{}\r\n]+)\}/u.exec(text.slice(i));
+        const environment = /^\s*\{([^{}\r\n]+)\}/u.exec(text.slice(i, end));
         if (environment && mathEnvironments.has(environment[1]!)) {
           i += environment[0].length;
           if (name === 'begin') math.push(environment[1]!);
@@ -261,14 +271,14 @@ export function recoverNativeSourceLayout(
       Object.fromEntries([...texts].map(([i, text]) => [paths[i]!, text])),
       { root },
     );
-    const conditionalOnly = new Set(
+    const guardedOnly = new Set(
       baseCurrent.ok
         ? baseCurrent.project.files.filter((path) => !reached.has(path))
         : [],
     );
     const allTargets = new Map<number, Set<string>>();
     for (const dep of dependencies)
-      if (!conditionalOnly.has(paths[dep.owner]!))
+      if (!guardedOnly.has(paths[dep.owner]!))
         for (const target of targets(dep))
           for (const index of candidates(target)) {
             const set = allTargets.get(index) ?? new Set<string>();
