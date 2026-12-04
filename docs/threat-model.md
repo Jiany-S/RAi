@@ -1,5 +1,14 @@
 # Lightweight threat model
 
+Publication adds only static public product/policy/support pages and an explicitly configured,
+plain-text domain-verification token. These routes expose no projects, manuscripts or identity
+data and retain the host-origin fence. Public pages run without scripts under a restrictive CSP.
+The operator's approved support contact is public; OAuth secrets and reviewer credentials remain
+outside the package and Git. The public PKCE client ID is configuration, not a user identity.
+Keep Codex's loopback callback in a separate registered client. Only append that approved client
+to staging; retain OAuth scopes, per-owner mapping and revocation fences. No DCR or wildcard
+callback is enabled by the publication code. Missing external acceptance remains pending.
+
 Citation-package availability is bounded literal preamble analysis, never TeX execution. Executable
 grouped `\endinput` limits only that file after its current line, including its closing braces;
 masked definitions/comments/verbatim and conditional/body-only declarations grant no availability.

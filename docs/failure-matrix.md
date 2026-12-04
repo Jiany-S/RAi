@@ -1,5 +1,15 @@
 # Application Failure Matrix
 
+## Public installation and publication
+
+| Failure                                                             | Required behavior                                                                                            | Evidence                                                 |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Plus install or actual save/export has not been exercised           | Retain pending/failed acceptance; Pro, CLI, fixtures or catalog checks cannot pass this gate                 | `docs/publication/plus-acceptance.md`, package readiness |
+| Domain challenge is absent or contains line breaks                  | Expose no proof route until configured; return only the exact public token                                   | `publication-http.test.ts`                               |
+| Privacy retention or operator approval is missing                   | Keep notices labelled drafts; require both retention disclosures for approved policies                       | `publication-http.test.ts`                               |
+| A public package includes local-profile instructions or credentials | Copy only the native workflow allowlist; reject private fields/material and retain hashes                    | `publication-package.test.ts`                            |
+| Reviewer login, video or verified identity is absent                | Prepare artifacts without claiming submission readiness; directory installation is checked after publication | `scripts/prepare-publication.mjs`                        |
+
 | Native selected-source failure                                                                  | Required behavior                                                                                 | Check                                                      |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Library exposes `references(1).bib` for literal `references.bib`                                | Link only one matching upload/target; preserve all bytes and show original-name/path/hash receipt | `chatgpt-source-layout`, actual SDK `chatgpt-native-files` |

@@ -1,0 +1,41 @@
+{
+  "schema": "rai-publication-evidence@2",
+  "candidate": {
+    "sourceCommit": null,
+    "expectedRuntimeCommit": null,
+    "origin": null,
+    "issuer": null,
+    "clientId": null,
+    "packageSha256": null
+  },
+  "deployment": {
+    "runtimeCommit": null,
+    "deploymentId": null,
+    "imageDigest": null,
+    "origin": null,
+    "issuer": null,
+    "clientId": null
+  },
+  "demoRecordingUrl": null,
+  "plus": {
+    "plan": null,
+    "freshAccount": false,
+    "installationRoute": null,
+    "publishedPluginUrl": null,
+    "completedReview": false,
+    "downloadSha256": null
+  },
+  "gates": {
+    "freshPlusReview": { "status": "pending", "evidence": null },
+    "freshDirectoryInstallOnPlus": { "status": "pending", "evidence": null },
+    "nativeReviewCases": { "status": "pending", "evidence": null },
+    "mobileWorkflow": { "status": "pending", "evidence": null },
+    "reviewerLogin": { "status": "pending", "evidence": null },
+    "demoRecording": { "status": "pending", "evidence": null },
+    "publisherVerification": { "status": "pending", "evidence": null },
+    "domainVerification": { "status": "pending", "evidence": null },
+    "publicPolicyUrls": { "status": "pending", "evidence": null },
+    "retentionAndPolicyApproval": { "status": "pending", "evidence": null },
+    "finalCodeReview": { "status": "pending", "evidence": null }
+  }
+}

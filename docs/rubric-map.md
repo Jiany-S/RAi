@@ -1,5 +1,11 @@
 # Rubric map
 
+The publication candidate adds a portable native-review package, public support/policy pages,
+explicit domain proof, eight review cases and public test fixtures. Its packaging/HTTP tests
+establish engineering behavior only. Plus-account installation, native completion, mobile,
+reviewer access, publisher verification, video, policy approval and OpenAI directory approval
+remain external evidence; local readiness does not substitute for them.
+
 Grouped-endinput regressions retain the initial false `citep` availability and cover current-line
 LF/CRLF/CR handling, parent resumption, masked/inactive examples, safe fresh `cite` selection and
 refusal of incompatible saved acceptance. These are controlled engineering checks, not a native or

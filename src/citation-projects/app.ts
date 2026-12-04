@@ -20,6 +20,7 @@ import type { CitationProjectService } from './service.js';
 import type { SelectedFileFetcher } from './file-fetch.js';
 import { registerCitationProjectRoutes } from './http.js';
 import { createCitationProjectServer } from './mcp.js';
+import { registerPublicationRoutes } from '../publication/http.js';
 import { registerCitationProjectMcp } from './remote-mcp.js';
 import type { OwnedReviewSessions } from './owned-review.js';
 import type { SupportingPaperService } from './supporting-papers.js';
@@ -37,6 +38,12 @@ export function createCitationProjectApp(options: {
   identity: IdentityService;
   service: CitationProjectService;
   origin: string;
+  publication?: {
+    domainChallenge?: string;
+    policyApproved?: boolean;
+    backupRetentionDays?: number;
+    logRetentionDays?: number;
+  };
   authorization?: McpAuthorization;
   fileFetcher?: SelectedFileFetcher;
   trustProxyHops?: 0 | 1;
@@ -115,6 +122,7 @@ export function createCitationProjectApp(options: {
     reply.code(404).send({ status: 'error', code: 'NOT_FOUND' }),
   );
   app.get('/health', async () => getHealth());
+  registerPublicationRoutes(app, { origin, ...options.publication });
   if (options.chatgptUi)
     app.get(
       '/chatgpt/download-check',

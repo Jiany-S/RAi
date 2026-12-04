@@ -2,5 +2,51 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "rai-citation-review",
   "version": "0.1.0",
-  "description": "Evidence-based manuscript citation review with explicit coverage and researcher decisions."
+  "description": "Review manuscript citation gaps and source support with exact passages, saved researcher decisions and accepted-only exports.",
+  "author": {
+    "name": "Jiany Samara",
+    "email": "jianysamara@gmail.com",
+    "url": "https://github.com/Jiany-S"
+  },
+  "homepage": "https://web-production-95553.up.railway.app/about",
+  "repository": "https://github.com/Jiany-S/RAi",
+  "license": "MIT",
+  "keywords": ["research", "citations", "manuscript", "latex", "evidence"],
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "interface": {
+        "displayName": "RAi Citation Review",
+        "shortDescription": "Review citations with evidence",
+        "longDescription": "Review citation gaps and source support in a selected LaTeX project or PDF. Inspect exact manuscript and source passages, track assessed coverage, and save Accept, Reject or Unresolved decisions in the review panel. LaTeX downloads preserve the project and include only accepted source changes. PDF mode provides page-anchored recommendations and preserves the original PDF. Findings remain model proposals for researcher judgment; unavailable sources, partial coverage and uncertainty stay visible. RAi does not guarantee citation correctness or exhaustive literature coverage, and does not publish or write changes back to remote documents.",
+        "developerName": "Jiany Samara",
+        "category": "Productivity",
+        "capabilities": [
+          "Review manuscript citations",
+          "Inspect source passages",
+          "Save researcher decisions",
+          "Export accepted changes"
+        ],
+        "websiteURL": "https://web-production-95553.up.railway.app/about",
+        "supportURL": "https://web-production-95553.up.railway.app/support",
+        "privacyPolicyURL": "https://web-production-95553.up.railway.app/privacy",
+        "termsOfServiceURL": "https://web-production-95553.up.railway.app/terms",
+        "defaultPrompt": [
+          "Review citation gaps in this manuscript.",
+          "Check whether my sources support these claims.",
+          "Reopen my saved citation review."
+        ],
+        "brandColor": "#21496B",
+        "composerIcon": "./assets/rai.svg",
+        "logo": "./assets/rai.svg"
+      },
+      "review": {
+        "commerce": false,
+        "commerce_description": "RAi does not sell products or process payments."
+      },
+      "publication": {
+        "release_notes": "Initial publication candidate: authenticated manuscript intake, bounded evidence review, saved researcher decisions and accepted-only exports. Public availability and Plus-account acceptance are pending."
+      }
+    }
+  }
 }

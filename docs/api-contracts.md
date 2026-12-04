@@ -1,5 +1,16 @@
 # API and interface contracts
 
+## Publication pages
+
+Unauthenticated GET `/about`, `/get-started`, `/privacy`, `/terms` and `/support` return static
+HTML with no private state or scripts. They remain under the configured exact host check.
+`/.well-known/openai-apps-challenge` exists only with the explicitly configured printable
+`RAI_APP_DOMAIN_CHALLENGE`; it returns that exact token as plain text, with no JSON or redirect.
+Policies default to draft. Approved rendering requires the operator's approval plus configured,
+verified backup and operational-log retention intervals. These settings do not change actual
+provider retention. Publication and fresh Plus-account acceptance are tracked separately from
+existing developer-account evidence; see `docs/publication/README.md`.
+
 ## ChatGPT-native prototype
 
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
