@@ -66,7 +66,7 @@ export function presentReviewProgress(
       ? 'Source is stale. The manuscript or supporting papers changed.'
       : undefined,
     context.blocked === 'auth'
-      ? 'Access blocked. Check your RAi connection in ChatGPT.'
+      ? 'Access blocked. Check your RAi connection in this app.'
       : undefined,
   ]
     .filter(Boolean)

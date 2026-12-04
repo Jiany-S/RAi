@@ -215,9 +215,9 @@ function decisionStatusCopy(status: DecisionState): string {
     case 'changed':
       return 'Not confirmed yet. The saved review changed. Check the current decision before choosing again.';
     case 'auth':
-      return 'Connection expired. Reconnect the RAi app in ChatGPT, then refresh this review.';
+      return 'Connection expired. Reconnect the RAi connection in this app, then refresh this review.';
     case 'stale':
-      return 'Source changed. The manuscript or supporting papers changed. Start a fresh review in ChatGPT.';
+      return 'Source changed. The manuscript or supporting papers changed. Start a fresh review in this app.';
     case 'not-saved':
       return status.reason ? 'Not saved. ' + status.reason : 'Not saved.';
   }
@@ -385,6 +385,7 @@ export class ReviewPanelClient {
   private busy: Busy = null;
   private decisionAttempt: DecisionAttempt | undefined;
   private lastAnnouncedDecision: DecisionAttempt | undefined;
+  private continuation: Readonly<ReviewPanel['ref']> | undefined;
   private message = '';
   private error = '';
   private diagnostic: ReviewDiagnostic | undefined;
@@ -637,6 +638,15 @@ export class ReviewPanelClient {
     if (meta && Object.prototype.hasOwnProperty.call(meta, 'uiCapability'))
       this.hasCapability =
         typeof meta.uiCapability === 'string' && meta.uiCapability.length > 0;
+    if (
+      this.continuation &&
+      (this.continuation.handle !== next.ref.handle ||
+        this.continuation.version !== next.ref.version)
+    ) {
+      // A host reply for an older reference must not lock the newly shown review.
+      this.continuation = undefined;
+      if (this.busy === 'continue') this.busy = null;
+    }
     this.panel = next;
     this.intakeReceiptState = undefined;
     this.blocked = null;
@@ -1178,32 +1188,50 @@ export class ReviewPanelClient {
     }
   }
 
-  private async continueReview(): Promise<void> {
+  private async continueReview(
+    reference: Readonly<ReviewPanel['ref']>,
+  ): Promise<void> {
     if (
       !this.bridge.sendMessage ||
       !this.panel ||
+      this.panel.ref.handle !== reference.handle ||
+      this.panel.ref.version !== reference.version ||
       this.busy ||
       this.blocked ||
       !this.canContinueReview(this.panel)
     )
       return;
+    const attempt = { ...reference };
+    this.continuation = attempt;
+    const current = () =>
+      !this.disposed &&
+      this.continuation === attempt &&
+      this.panel?.ref.handle === attempt.handle &&
+      this.panel.ref.version === attempt.version &&
+      !this.blocked;
     this.busy = 'continue';
     this.error = '';
     this.message = 'Requesting more text review…';
     this.render();
     try {
+      if (!current()) return;
       await this.bridge.sendMessage(
         'Continue the citation review shown in the RAi panel. Inspect the remaining available manuscript text, record the findings and evidence, and show the updated review panel. Preserve my saved decisions.',
       );
-      this.message = 'Continuation requested. Your saved decisions are kept.';
+      if (current())
+        this.message = 'Continuation requested. Your saved decisions are kept.';
     } catch (error) {
-      this.fail(
-        error,
-        'The request could not be sent. Ask the assistant to continue this review.',
-      );
+      if (current())
+        this.fail(
+          error,
+          'The request could not be sent. Ask the assistant to continue this review.',
+        );
     } finally {
-      this.busy = null;
-      if (!this.disposed) this.render();
+      if (this.continuation === attempt) {
+        this.continuation = undefined;
+        this.busy = null;
+        if (!this.disposed) this.render();
+      }
     }
   }
 
@@ -2767,8 +2795,9 @@ export class ReviewPanelClient {
         footer.append(this.make('p', item.reason, 'rai-muted'));
     }
     if (this.bridge.sendMessage && this.canContinueReview(panel)) {
+      const reference = { ...panel.ref };
       const more = this.button('Continue review', 'continue', () =>
-        this.continueReview(),
+        this.continueReview(reference),
       );
       more.disabled = !!this.busy || !!this.blocked;
       actions.append(more);

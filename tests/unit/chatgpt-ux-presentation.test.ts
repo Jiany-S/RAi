@@ -348,7 +348,7 @@ it.each([
     decisions: 'No decisions left',
     counts: '1 accepted · 1 rejected · 1 marked unresolved',
     saveSource:
-      'Not saved · Earlier snapshot – latest status unavailable · Access blocked. Check your RAi connection in ChatGPT.',
+      'Not saved · Earlier snapshot – latest status unavailable · Access blocked. Check your RAi connection in this app.',
     outputsHeading: 'Outputs in this snapshot',
   },
 ])('separates status for $name', (testCase) => {
