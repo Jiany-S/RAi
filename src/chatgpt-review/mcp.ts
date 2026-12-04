@@ -50,6 +50,7 @@ import {
   chatProposeInput,
   chatDecisionInput,
   chatExportInput,
+  chatReviewTraversal,
 } from './workflow-contracts.js';
 
 export interface ChatReviewMcpOptions {
@@ -105,6 +106,7 @@ class HostReviewError extends Error {
 function summary(
   panel: ReviewPanel,
   findings = false,
+  issuedBatch?: { id: string },
 ): Record<string, unknown> {
   return {
     ref: panel.ref,
@@ -114,6 +116,7 @@ function summary(
     counts: panel.counts,
     saved: panel.saved,
     limitations: panel.limitations,
+    traversal: chatReviewTraversal(panel, issuedBatch),
     ...(findings
       ? {
           findings: panel.findings.map((f) => ({
@@ -332,7 +335,7 @@ export function registerChatReviewTools(
     {
       title: 'Open RAi citation review',
       description:
-        'Show the RAi review panel inside ChatGPT. After preparing a review pass its returned handle. Omit handle for manuscript intake. Rendering does not review text or approve changes.',
+        'Show the RAi review panel inside ChatGPT. After preparing a review pass its returned handle. Omit handle for manuscript intake. Rendering does not review text, finish remaining traversal or approve changes. Follow review.traversal.nextAction after rendering.',
       inputSchema: z.strictObject({
         handle: chatRefInput.shape.handle.optional(),
       }),
@@ -368,7 +371,9 @@ export function registerChatReviewTools(
           status: 'ok',
           view: panel ? 'review' : 'intake',
           message: panel
-            ? 'Review exact evidence and proposed changes in the panel. Decisions are saved only after your action.'
+            ? panel.state === 'reviewing'
+              ? 'Partial review checkpoint opened. Continue the remaining manuscript with review.traversal.nextAction; researcher decisions do not pause the sweep.'
+              : 'Review exact evidence and proposed changes in the panel. Prepared coverage, unresolved questions and researcher decisions remain separate.'
             : 'Attach a manuscript PDF or LaTeX project ZIP, or provide a public GitHub repository. No manuscript review has been run.',
           ...(panel ? { review: summary(panel) } : {}),
         });
@@ -394,7 +399,7 @@ export function registerChatReviewTools(
   if (!options.reviews) return;
   register(
     'rai_review_open',
-    'Prepare a current owned manuscript PDF or source ZIP for citation review. Use internal IDs from its completed import receipt; never ask the researcher to calculate IDs. Returns a durable handle, no semantic judgment or approval.',
+    'Prepare a current owned manuscript PDF or source ZIP for citation review. Use internal IDs from its completed import receipt; never ask the researcher to calculate IDs. Returns a durable handle, no semantic judgment or approval. Follow review.traversal.nextAction; opening is not review completion.',
     'rai:write',
     chatOpenInput,
     async (actor, input, signal) => {
@@ -404,17 +409,23 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_work',
-    'Read the next bounded batch of exact manuscript passages, citation keys, permitted source catalog and budgets. Assess every unit explicitly, including empty findings; continue until batch is null or report the partial stop.',
+    'Read the next bounded batch of exact manuscript passages, citation keys, permitted source catalog and budgets. Follow review.traversal.nextAction to record every issued unit, including explicit empty findings. A five-unit batch is a transport bound, not the requested review scope. Continue work/record until batch:null; only an actual blocker or explicit user stop justifies partial termination.',
     'rai:read',
     chatWorkInput,
     async (actor, input, signal) => {
       const { panel, ...work } = await reviews().work(actor, input, signal);
-      return { panel, result: { ...work, review: summary(panel, true) } };
+      return {
+        panel,
+        result: {
+          ...work,
+          review: summary(panel, true, work.batch ?? undefined),
+        },
+      };
     },
   );
   register(
     'rai_review_record',
-    'Record proposed findings for every unit in the issued batch with exact contiguous claim text. Advances coverage, saves durably and returns finding IDs. Creates no researcher decision.',
+    'Record proposed findings for every unit in the issued batch with exact contiguous claim text. Advances coverage, saves durably and returns finding IDs. Saving is a checkpoint, not completion. Follow review.traversal.nextAction immediately; do not wait for acceptance between batches. Creates no researcher decision.',
     'rai:write',
     chatRecordInput,
     async (actor, input, signal) => {
@@ -438,7 +449,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_propose',
-    'Resolve one citation question against server-issued passages. Give exact quotes, claim-specific support, grounds, concise question and stop reason. Check proposed wording once; missing evidence stays unresolved. A replacement is only a proposal.',
+    'Resolve one citation question against server-issued passages. Give exact quotes, claim-specific support, grounds, concise question and stop reason. The stop reason ends only this evidence question, not the manuscript sweep. Follow review.traversal.nextAction afterward. Check proposed wording once; missing evidence stays unresolved. A replacement is only a proposal.',
     'rai:write',
     chatProposeInput,
     async (actor, input, signal) => {

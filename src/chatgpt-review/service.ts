@@ -129,6 +129,7 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     progress: {
       assessed: s.assessed.length,
       total: s.document.totalUnits,
+      prepared: s.document.units.length,
       unit: s.document.format === 'pdf' ? 'text units' : 'paragraphs',
     },
     saved: { state: 'saved', at: s.savedAt },
