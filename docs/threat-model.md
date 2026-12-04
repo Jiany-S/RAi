@@ -18,6 +18,9 @@ Git ignore status and filename case, as are case aliases of denied private direc
 All public input files must be regular files in the selected source HEAD, preventing ignored
 logs and other untracked local material from bypassing a clean Git-status check. Explicit
 private evidence receipts are read separately and never collected into the public ZIP.
+Free-form gate evidence is also excluded from readiness artifacts and stdout; only gate
+statuses are serialized. A changed package origin requires an explicit issuer and client ID,
+preventing a release endpoint from silently inheriting the staging OAuth registration.
 Existing output-path/link checks and explicit private-field refusals remain in force.
 These controls do not replace reviewing the actual file/hash manifest or the clean release.
 

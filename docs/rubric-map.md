@@ -13,6 +13,11 @@ histories preserve truthful HEAD membership in copied-source fixtures. Existing 
 byte-equality and Windows drive/case containment controls remain. These checks establish
 local packaging boundaries, not deployed native behavior or researcher acceptance.
 
+Publication regressions retain the original staging-OAuth inheritance and private gate-evidence
+leak. Controls reject each missing release setting, inspect the explicitly configured ZIP,
+preserve the canonical staging default and keep synthetic private markers out of generated
+artifacts. These are packaging checks; live listing-route readback remains separate.
+
 Host-state bootstrap regressions reproduce a prehydrated ChatGPT card with no replayed MCP
 result, late/split globals and standard precedence. Entry-module checks compose with the real
 bridge/controller's successful, invalid-capability and mismatched-handle server-read paths.

@@ -21,6 +21,11 @@ New public files require a commit before packaging; modified tracked previews re
 and ineligible for submission. Private evidence receipts remain separate explicit inputs
 and are not copied into the public ZIP or required to be tracked.
 
+Changing the canonical package origin requires explicit `--issuer` and `--client-id` settings;
+the default origin retains its reviewed OAuth configuration. Missing override settings are
+refused before artifact writes. Readiness gate entries contain only their status. Detailed
+receipt evidence stays in the private input and is omitted from readiness output and stdout.
+
 ## Legacy startup rehearsal
 
 `legacy:demo:rehearsal` retains its successful JSON contract and every validation stage.
