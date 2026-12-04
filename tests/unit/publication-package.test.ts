@@ -571,6 +571,89 @@ it.each(['output', 'output/publication/link'])(
   },
 );
 
+it.each([
+  { missing: 'issuer and client', oauthArgs: [] },
+  {
+    missing: 'client',
+    oauthArgs: ['--issuer=https://release-identity.example.invalid'],
+  },
+  { missing: 'issuer', oauthArgs: ['--client-id=reviewed-release-client'] },
+])(
+  'rejects a custom publication origin without explicit $missing settings',
+  ({ oauthArgs }) => {
+    const out = output();
+    const result = run(script, [
+      '--out=' + out,
+      '--origin=https://release.example.invalid',
+      ...oauthArgs,
+    ]);
+    expect(result.status, result.stderr).not.toBe(0);
+    expect(result.stderr).toContain(
+      'PUBLICATION_ORIGIN_REQUIRES_EXPLICIT_OAUTH',
+    );
+    expect(readdirSync(out)).toEqual([]);
+  },
+);
+
+it('packages a custom publication origin with its explicit issuer and client', async () => {
+  const out = output();
+  const result = run(script, [
+    '--out=' + out,
+    '--origin=https://release.example.invalid',
+    '--issuer=https://release-identity.example.invalid/',
+    '--client-id=reviewed-release-client',
+  ]);
+  expect(result.status, result.stderr).toBe(0);
+  const files = await readProjectArchive(
+    readFileSync(resolve(out, 'rai-citation-review.zip')),
+    new AbortController().signal,
+  );
+  const mcp = JSON.parse(
+    Buffer.from(
+      files.find((file) => file.path === 'mcp.json')!.bytes,
+    ).toString(),
+  );
+  expect(mcp.mcpServers.rai.url).toBe('https://release.example.invalid/mcp');
+  expect(mcp.mcpServers.rai.extensions['com.openai'].auth).toMatchObject({
+    authorizationUrl: 'https://release-identity.example.invalid/authorize',
+    tokenUrl: 'https://release-identity.example.invalid/oauth/token',
+    client: {
+      clientId: 'reviewed-release-client',
+      tokenEndpointAuthMethod: 'none',
+    },
+  });
+  const manifest = JSON.parse(
+    Buffer.from(
+      files.find((file) => file.path === 'plugin.json')!.bytes,
+    ).toString(),
+  );
+  expect(manifest.homepage).toBe('https://release.example.invalid/about');
+  expect(manifest.extensions['com.openai'].interface).toMatchObject({
+    websiteURL: 'https://release.example.invalid/about',
+    supportURL: 'https://release.example.invalid/support',
+    privacyPolicyURL: 'https://release.example.invalid/privacy',
+    termsOfServiceURL: 'https://release.example.invalid/terms',
+  });
+  expect(readReady(out)).toMatchObject({
+    origin: 'https://release.example.invalid',
+    issuer: 'https://release-identity.example.invalid/',
+    clientId: 'reviewed-release-client',
+  });
+});
+
+it('keeps the canonical staging origin compatible with its reviewed default OAuth settings', () => {
+  const out = output();
+  const result = run(script, [
+    '--out=' + out,
+    '--origin=https://web-production-95553.up.railway.app:443/',
+  ]);
+  expect(result.status, result.stderr).toBe(0);
+  expect(readReady(out)).toMatchObject({
+    origin: 'https://web-production-95553.up.railway.app',
+    clientId: 'tpc_apwajPFcdV16frGxPbGt36',
+  });
+});
+
 it('rejects insecure origins and output paths outside the publication artifact directory', () => {
   for (const arg of [
     '--origin=http://example.com',

@@ -158,9 +158,13 @@ export function preparePublication(argv = process.argv.slice(2)) {
   const manifest = JSON.parse(read('plugins/rai-citation-review/plugin.json'));
   const mcp = JSON.parse(read('plugins/rai-citation-review/mcp.json'));
   const cases = JSON.parse(read('docs/publication/review-cases.json'));
-  const origin = httpsOrigin(
-    args.get('origin') ?? new URL(mcp.mcpServers.rai.url).origin,
-  );
+  const configuredOrigin = httpsOrigin(new URL(mcp.mcpServers.rai.url).origin);
+  const origin = httpsOrigin(args.get('origin') ?? configuredOrigin);
+  if (
+    origin !== configuredOrigin &&
+    (!args.has('issuer') || !args.has('client-id'))
+  )
+    throw new Error('PUBLICATION_ORIGIN_REQUIRES_EXPLICIT_OAUTH');
   const issuer = httpsOrigin(
     args.get('issuer') ??
       new URL(mcp.mcpServers.rai.extensions['com.openai'].auth.authorizationUrl)
