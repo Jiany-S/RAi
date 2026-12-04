@@ -1,5 +1,28 @@
 # API and interface contracts
 
+## Publication pages
+
+Unauthenticated GET `/about`, `/get-started`, `/privacy`, `/terms` and `/support` return static
+HTML with no private state or scripts. They remain under the configured exact host check.
+`/.well-known/openai-apps-challenge` exists only with the explicitly configured printable
+`RAI_APP_DOMAIN_CHALLENGE`; it returns that exact token as plain text, with no JSON or redirect.
+Policies default to draft. Approved rendering requires the operator's approval plus configured,
+verified backup and operational-log retention intervals. These settings do not change actual
+provider retention. Publication and fresh Plus-account acceptance are tracked separately from
+existing developer-account evidence; see `docs/publication/README.md`.
+
+The publication CLI resolves its authorized checkout root, refuses linked input components and
+checks canonical containment before reading manifests, skills, assets, LICENSE or fixtures.
+Aliases above the invoked root are permitted; descendant junctions/symlinks cannot redirect
+reads outside it. Dotenv variants, including case variants on Windows, are refused before
+collection even when Git ignores them. Every public input must be a regular file in the
+selected source HEAD, so ignored/untracked files cannot enter through allowed directories.
+New public files require a commit before packaging; modified tracked previews remain dirty
+and ineligible for submission. Private evidence receipts remain separate explicit inputs
+and are not copied into the public ZIP or required to be tracked.
+
+## Legacy startup rehearsal
+
 `legacy:demo:rehearsal` retains its successful JSON contract and every validation stage.
 Compiled REST startup failures additionally emit one safe JSON record on stderr with
 `COMPILED_REST_START_FAILED`, a static spawn/exit/readiness category, child status and bounded
@@ -56,6 +79,13 @@ receipts plus related page IDs. Provider failures retain their static `PMLR_*` c
 `PMLR_URL_REFUSED` includes a fixed recovery hint without echoing input or provider errors. A direct
 PDF URL is not accepted as a publication-page selector. Provider origins, identity checks and
 network bounds remain unchanged. An outside web excerpt cannot replace a server-issued receipt.
+
+Plain native title discovery queries both public indexes, rechecks at most three candidates from
+each, then interleaves at most three returned abstracts. Crossref's result count cannot suppress
+arXiv. ArXiv title candidates use the observed source-URL revision for their ID recheck, including
+records with a DOI; the returned work and revision must match. The existing per-search dispatch
+ceiling, provider pacing/deadlines and caller cancellation remain in force. Exhausted or unavailable
+providers can still leave evidence incomplete. This path remains abstract-only and adds no PDF fetch.
 
 The opt-in [owned supplied-source development profile](citation-review-supplied-sources.md)
 binds the existing `rai-source-snapshot@1` corpus to the owned uploaded archive and exposes

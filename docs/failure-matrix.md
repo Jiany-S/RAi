@@ -1,5 +1,18 @@
 # Application Failure Matrix
 
+## Public installation and publication
+
+| Failure                                                                          | Required behavior                                                                                            | Evidence                                                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Plus install or actual save/export has not been exercised                        | Retain pending/failed acceptance; Pro, CLI, fixtures or catalog checks cannot pass this gate                 | `docs/publication/plus-acceptance.md`, package readiness                     |
+| Domain challenge is absent or contains line breaks                               | Expose no proof route until configured; return only the exact public token                                   | `publication-http.test.ts`                                                   |
+| Privacy retention or operator approval is missing                                | Keep notices labelled drafts; require both retention disclosures for approved policies                       | `publication-http.test.ts`                                                   |
+| A public package includes local-profile instructions or credentials              | Copy only the native workflow allowlist; reject private fields/material and retain hashes                    | `publication-package.test.ts`                                                |
+| An allowed package directory is reached through an intermediate junction/symlink | Refuse linked descendants and canonical input paths outside the authorized root before producing the ZIP     | intermediate-input controls in `publication-package.test.ts`                 |
+| Git ignores a dotenv variant inside a packaged directory                         | Refuse `.env.*` and equivalent case variants before reading or publishing their contents                     | synthetic-sentinel controls in `publication-package.test.ts`                 |
+| An ignored or untracked non-dotenv file appears in an allowed package directory  | Require regular-file membership in the selected source HEAD before reading public bytes                      | ignored-log and untracked-sentinel controls in `publication-package.test.ts` |
+| Reviewer login, video or verified identity is absent                             | Prepare artifacts without claiming submission readiness; directory installation is checked after publication | `scripts/prepare-publication.mjs`                                            |
+
 Native exact source lookup: DOI/arXiv queries previously entered title discovery and cached
 common words could intercept a different paper query. Exact IDs now bypass title discovery,
 check returned identity/version and retain abstract-only scope. Wrong/unknown versions,
@@ -7,6 +20,15 @@ missing abstracts and unavailable existing providers yield no usable evidence. R
 controls cover direct dispatch, identity mismatch, cross-version cache isolation, durable
 record serialization and arbitrary-URL refusal. These are offline engineering checks; the
 original Plus source-retrieval failure and fresh deployed acceptance remain separate.
+
+| Native title-discovery failure                                            | Required behavior                                                                                                     | Check                                                         |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Three Crossref abstracts occupy every result slot before arXiv is queried | Query both providers, verify their bounded candidates independently, then interleave at most three returned abstracts | `chatgpt-title-source.test.ts`                                |
+| ArXiv title hit has a DOI or loses its observed revision at recheck       | Use the observed arXiv source-URL revision, not its DOI or bare work ID; reject another/unknown requested revision    | `chatgpt-title-source.test.ts`                                |
+| Shared dispatch cap is exhausted or provider callbacks lose caller scope  | Keep the unchanged per-search ceiling, independent counters and provider pacing; do not invent missing evidence       | `chatgpt-title-source.test.ts`, `chatgpt-pmlr-source.test.ts` |
+
+These title controls are offline engineering checks and do not replace the retained original
+live failure, semantic validation or fresh native acceptance of a deployed revision.
 
 Exact arXiv selection refuses conflicting record versions across the separate version field, versioned
 identifier and observed URL, including retained cache entries. Consistent and absent-marker

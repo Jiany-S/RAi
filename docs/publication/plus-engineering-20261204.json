@@ -1,0 +1,53 @@
+{
+  "schema": "rai-plus-engineering-checkpoint@1",
+  "checkedOn": "2026-12-04",
+  "actor": "AI-operated follow-up browser checks; earlier outcomes retained in the prior checkpoint",
+  "priorCheckpoint": "plus-native-observation-20261204.json",
+  "planObservedInProfile": "Plus",
+  "installationRoute": "custom-mcp",
+  "publicDirectoryInstallation": "not-tested-not-published",
+  "oauthConnection": "working",
+  "freshSeparateRaiIdentity": "not-yet-proven",
+  "runtime": {
+    "sourceCommitFromPriorImageReceipt": "4e22c2f9b823b1fda9b379d2e1740846bde0fe80",
+    "deploymentId": "90163a2d-ce58-4da8-9c8f-5df95b9133e4",
+    "imageDigest": "sha256:bf0ff9ee66d2f802f20cee3421a77063a494ed8ad6cccaac8ed3297eedc85cbc",
+    "imageStillCurrentWhenChecked": true
+  },
+  "input": {
+    "repository": "https://github.com/Jiany-S/rai-public-samples",
+    "commit": "b3da478625383effa8ca8b9f8c634cdb5a23b973",
+    "kind": "original synthetic public manuscript; real source metadata"
+  },
+  "review": {
+    "assessed": 4,
+    "total": 4,
+    "findings": 2,
+    "saved": true,
+    "accepted": 0,
+    "rejected": 0,
+    "unresolved": 2,
+    "sourceRetrieval": "failed: exact title/arXiv/DOI search returned unrelated publications",
+    "supportedEditExport": "blocked-no-supported-accepted-edit"
+  },
+  "reportDownload": {
+    "thisAttemptFirstUiDownload": "reported cancelled-or-declined",
+    "explicitDirectFallback": "actual HTML found and inspected on disk",
+    "byteLength": 2102,
+    "sha256": "ae028e17ebdf0d5a1e96dfac74daae812fe86780f05ef57507d7fe43898b955f",
+    "contains": "four-of-four coverage and two unresolved findings; no source changes"
+  },
+  "retrievalRepair": {
+    "commit": "015325da55232452f050a795ef81b1d81f591a2e",
+    "localIndependentLiveCheck": "correct version-7 abstract retrieved; abstract-only limitations retained",
+    "stagingDeployment": "pending",
+    "freshPlusRetest": "pending"
+  },
+  "overall": "partial-engineering-evidence-not-full-acceptance",
+  "limits": [
+    "A Plus plan and working custom installation do not prove directory publication or universal account eligibility.",
+    "Saved unresolved findings and a report do not satisfy the supported-edit acceptance case.",
+    "Local provider and regression checks do not prove deployed native behavior or human semantic acceptance.",
+    "Fresh-chat reopen of a supported accepted edit, accepted source export/first compilation, PDF recommendations and revocation remain pending. The earlier checkpoint separately records unresolved-decision reopen."
+  ]
+}

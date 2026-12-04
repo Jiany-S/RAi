@@ -1,5 +1,18 @@
 # Rubric map
 
+The publication candidate adds a portable native-review package, public support/policy pages,
+explicit domain proof, eight review cases and public test fixtures. Its packaging/HTTP tests
+establish engineering behavior only. Plus-account installation, native completion, mobile,
+reviewer access, publisher verification, video, policy approval and OpenAI directory approval
+remain external evidence; local readiness does not substitute for them.
+
+Controlled publication-package checks retain the input-ancestor, ignored-dotenv and ignored-log
+failures, exercise intermediate junction refusal and an authorized root alias, and require
+HEAD-tracked public inputs while keeping private evidence separate. Small synthetic Git
+histories preserve truthful HEAD membership in copied-source fixtures. Existing LF/CRLF
+byte-equality and Windows drive/case containment controls remain. These checks establish
+local packaging boundaries, not deployed native behavior or researcher acceptance.
+
 Host-state bootstrap regressions reproduce a prehydrated ChatGPT card with no replayed MCP
 result, late/split globals and standard precedence. Entry-module checks compose with the real
 bridge/controller's successful, invalid-capability and mismatched-handle server-read paths.

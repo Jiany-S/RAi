@@ -31,6 +31,23 @@ const schema = z
     DB_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(5000),
     RAI_TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(1).default(0),
     RAI_PUBLIC_ORIGIN: z.url(),
+    RAI_APP_DOMAIN_CHALLENGE: z
+      .string()
+      .regex(/^[\x21-\x7e]{1,512}$/u)
+      .optional(),
+    RAI_PUBLICATION_POLICY_APPROVED: z.enum(['true', 'false']).default('false'),
+    RAI_PUBLICATION_BACKUP_RETENTION_DAYS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(365)
+      .optional(),
+    RAI_PUBLICATION_LOG_RETENTION_DAYS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(365)
+      .optional(),
     RAI_OIDC_ISSUER: z.url(),
     RAI_OIDC_CLIENT_ID: z.string().min(1).max(512),
     RAI_OIDC_CLIENT_SECRET: z.string().min(16).max(4096),

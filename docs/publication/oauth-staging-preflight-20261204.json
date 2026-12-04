@@ -1,0 +1,75 @@
+{
+  "schema": "rai-public-oauth-preflight@1",
+  "checkedOn": "2026-12-04",
+  "origin": "https://web-production-95553.up.railway.app",
+  "issuer": "https://dev-sl3ottv5zspi3sap.us.auth0.com/",
+  "allowedMcpClientIds": [
+    "tpc_apwajPFcdV16frGxPbGt36",
+    "tpc_cVHe7oTMgoEaeu9BukuTFE"
+  ],
+  "registrationEndpointAdvertised": false,
+  "unauthenticatedTokenProbe": {
+    "usedClientSecret": false,
+    "usedRealUser": false,
+    "status": 400,
+    "error": "invalid_grant",
+    "description": "Invalid authorization code",
+    "tokenIssued": false
+  },
+  "anonymousAuthorization": {
+    "status": 400,
+    "providerMessage": "login_required",
+    "authenticatedUser": false
+  },
+  "secondAccountAcceptance": "fresh-ChatGPT-account-connected; separate-RAi-identity-not-yet-proven",
+  "plusAcceptance": "Plus-plan-and-custom-MCP-install-observed; four-of-four-units-reviewed; exact-paper-retrieval-failed; supported-edit-export-pending",
+  "chatgptClientCallbackRepair": {
+    "clientId": "tpc_apwajPFcdV16frGxPbGt36",
+    "callbackAdded": "http://127.0.0.1:43117/callback",
+    "retainedCallbacks": [
+      "https://chatgpt.com/connector/oauth/K03lNzyPX5Ok",
+      "https://chatgpt.com/connector_platform_oauth_redirect"
+    ],
+    "savedAndVerifiedAfterReload": true,
+    "openRedirectProtection": true,
+    "nonVerifiableCallbackConfirmation": true,
+    "resourceParameterCompatibilityProfile": true,
+    "defaultAudience": "",
+    "defaultAudienceChanged": false,
+    "stagingChangedForThisRepair": false,
+    "anonymousPkceProbe": {
+      "status": 400,
+      "error": "login_required",
+      "callbackMismatch": false,
+      "authenticatedUser": false,
+      "tokenIssued": false
+    },
+    "actualJadCodexSignIn": "pending"
+  },
+  "codexRegistration": {
+    "status": "configured-awaiting-actual-Codex-sign-in",
+    "clientId": "tpc_cVHe7oTMgoEaeu9BukuTFE",
+    "name": "RAi Staging Codex",
+    "applicationType": "Native public third-party strict",
+    "callback": "http://127.0.0.1:43117/callback",
+    "clientSecretRequired": false,
+    "machineAccess": false,
+    "delegatedScopes": ["rai:read", "rai:write"],
+    "callbackSavedInAuth0": true,
+    "pinnedCallbackProbe": {
+      "checkedOn": "2026-12-04",
+      "clientId": "tpc_cVHe7oTMgoEaeu9BukuTFE",
+      "callback": "http://127.0.0.1:43117/callback",
+      "status": 400,
+      "error": "login_required",
+      "callbackMismatch": false,
+      "authenticatedUser": false,
+      "tokenIssued": false
+    },
+    "stagingDeploymentId": "90163a2d-ce58-4da8-9c8f-5df95b9133e4",
+    "runtimeSourceCommit": "4e22c2f9b823b1fda9b379d2e1740846bde0fe80",
+    "imageUnchanged": true,
+    "otherVariablesUnchanged": true
+  },
+  "limits": "Both registered clients accept the pinned callback in anonymous PKCE preflight. Actual Jad sign-in and token use are pending. Plus installation, manuscript import, four-of-four assessment and saved findings were observed, but scholarly retrieval returned unrelated papers. Complete supported-edit/save/reopen/download acceptance remains pending; the retrieval failure must not be counted as a pass."
+}

@@ -2,6 +2,8 @@ node_modules/
 dist/
 coverage/
 .tools/
+output/publication/
+output/pdf/
 .pnpm-store/
 .env
 .env.*

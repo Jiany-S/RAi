@@ -1,5 +1,26 @@
 # Lightweight threat model
 
+Publication adds only static public product/policy/support pages and an explicitly configured,
+plain-text domain-verification token. These routes expose no projects, manuscripts or identity
+data and retain the host-origin fence. Public pages run without scripts under a restrictive CSP.
+The operator's approved support contact is public; OAuth secrets and reviewer credentials remain
+outside the package and Git. The public PKCE client ID is configuration, not a user identity.
+The separate Codex client is registered for its pinned loopback callback. The owner also approved
+that exact callback on the existing ChatGPT client for Jad's existing configuration. Both client
+IDs remain allowed; OAuth scopes, per-owner mapping, revocation and PKCE fences are retained.
+No DCR or wildcard callback is enabled by the publication code. Missing acceptance remains pending.
+
+Package reads are anchored to the invoked checkout's canonical root. Every input component
+below that root is checked for junctions/symlinks, and its resolved path must remain contained;
+this covers metadata and fixture files as well as collected skills/assets. Legitimate aliases
+above the root do not widen this boundary. Private dotenv variants are rejected regardless of
+Git ignore status and filename case, as are case aliases of denied private directories.
+All public input files must be regular files in the selected source HEAD, preventing ignored
+logs and other untracked local material from bypassing a clean Git-status check. Explicit
+private evidence receipts are read separately and never collected into the public ZIP.
+Existing output-path/link checks and explicit private-field refusals remain in force.
+These controls do not replace reviewing the actual file/hash manifest or the clean release.
+
 The retained legacy rehearsal treats child stdout/stderr and transport errors as private.
 Its startup failure report includes only fixed failure categories, numeric child exit status,
 allowlisted signals/startup codes and observed output lengths/hashes with stream-completion
@@ -72,6 +93,13 @@ loads no external scripts or arbitrary network resources. Native host file URLs 
 allowlisted, public-address-pinned downloads. GitHub intake restricts provider origins, pins the
 commit and validates archive paths without executing repository code or using local credentials.
 Private selected-file handoff proves the transferred files, not a complete repository inventory.
+
+Native public title discovery checks both fixed indexes and rechecks bounded candidates before
+sharing the three-result cap. ArXiv candidates retain their observed source-URL revision through
+recheck even when a DOI is present; another or unknown requested revision cannot supply its text.
+The same per-search dispatch ceiling, provider pacing/deadlines and caller cancellation apply.
+Index abstracts remain untrusted, abstract-only evidence; neither identity nor a quote authorizes
+a researcher decision. No caller URL fetch or general arXiv PDF retrieval is added.
 
 Export attachments use a short-lived one-use bearer URL outside model-visible content, tied to
 the originating OAuth authorization and current saved review version. Native host download is

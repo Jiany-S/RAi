@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "rai": {
+      "type": "streamable-http",
+      "url": "https://web-production-95553.up.railway.app/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {
+              "mode": "provided",
+              "clientId": "tpc_apwajPFcdV16frGxPbGt36",
+              "tokenEndpointAuthMethod": "none"
+            },
+            "authorizationUrl": "https://dev-sl3ottv5zspi3sap.us.auth0.com/authorize",
+            "tokenUrl": "https://dev-sl3ottv5zspi3sap.us.auth0.com/oauth/token",
+            "baseScopes": ["openid", "rai:read", "rai:write", "offline_access"]
+          }
+        }
+      }
+    }
+  }
+}

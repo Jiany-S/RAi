@@ -63,6 +63,7 @@
     "legacy:mcp:dev": "tsx --env-file=.env src/mcp/main.ts",
     "legacy:mcp:start": "node dist/mcp/main.js",
     "verify": "node scripts/validate.mjs",
+    "publication:prepare": "node scripts/prepare-publication.mjs",
     "eval:review:api": "tsx evals/runners/citation-review-api.ts",
     "eval:review:offline-pair": "tsx evals/runners/citation-review-offline-pair.ts",
     "eval:review:capacity": "tsx evals/runners/citation-review-capacity.ts",
