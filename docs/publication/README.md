@@ -83,12 +83,18 @@ setting `RAI_PUBLICATION_BACKUP_RETENTION_DAYS`, `RAI_PUBLICATION_LOG_RETENTION_
 Both intervals are required before approved-policy rendering. Identity-provider logs and backups
 must be included in that review. Product logs do not establish provider retention.
 
-The Auth0 Google connection currently uses Auth0 development keys. These permit staging tests
-but are not production credentials. Register the service's own Google OAuth application and
-configure the existing connection before a production release, retaining its stable user mapping
-and minimal sign-in scopes. Do not add Drive/Gmail access. The live OpenAI publication dashboard
-also currently requires developer identity verification before it will allow a draft ZIP upload.
-The owner must complete that verification; no identity documents belong in this repository.
+The existing Auth0 Google connection now uses RAi's own Web OAuth client in the dedicated
+`rai-signin-20261204` Google Cloud project. The owner entered its credentials in the correct
+Auth0 tenant; a fresh Google sign-in completed Auth0's successful tester callback. The connection
+and identity mapping were retained, and Google consent requested only name/photo and email.
+This verifies basic provider sign-in, not a fresh ChatGPT/Codex flow or public Google brand
+verification. The Google audience remains External/testing until its release requirements are
+completed. No Drive/Gmail access was added, and credentials remain outside this repository.
+
+OpenAI's organization page now shows the owner's identity as approved, but the publication
+uploader still rejects draft uploads as unverified. The owner authorized a private support report;
+OpenAI confirmed escalation. No package has been submitted and no approval has been inferred
+from identity verification. Additional billing or repeat identity verification is not a known fix.
 
 The staging Railway workspace was checked live: Hobby plan, no volume backups or backup
 schedules returned for the PostgreSQL instance. Railway documents seven days of Hobby log
