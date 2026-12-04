@@ -1,4 +1,127 @@
-# Rubric map
+# Rubric map and submission evidence index
+
+This is the single grader entry point for EECE 503P. Everything below the index is the earlier
+per-change engineering log, kept for reference.
+
+## Pinned commit, inputs and commands
+
+- **Commit:** main `af6e3afe25d24ac3ae1fbb625a27e8dddec4aa30` (merge of #204), with
+  [main CI run 47421430616](https://github.com/Jiany-S/RAi/actions/runs/47421430616) passing.
+  The checks below were rerun on December 4, 2026 from a clean worktree on Windows 11, Node
+  24.22.2, pnpm 10.32.1 and Docker 29.2.0. Receipt:
+  [submission-reproduction-af6e3af.json](evidence/submission-reproduction-af6e3af.json).
+- **Inputs:** the public offline fixture in `src/review-ui/demo.ts` (public abstract of
+  arXiv 1706.03762, scripted assessments), the synthetic papers in `evals/fixtures/`, and the
+  public [sample repository](https://github.com/Jiany-S/rai-public-samples) at `b3da478` for
+  native runs. No command here needs a private draft, label or credential.
+
+| Command (after `pnpm install --frozen-lockfile`)                                            | Expected result                                                                               | Observed on `af6e3af`            |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------- |
+| `pnpm demo:review --fixture`                                                                | Panel at the printed URL; 3/3 paragraphs, 2 findings; [README route](../README.md#start-here) | As expected                      |
+| `pnpm exec vitest run --project integration tests/integration/owned-review-journey.test.ts` | 1 file and 1 test passed, exit 0 (needs Docker)                                               | Passed on the first try, 41 s    |
+| `pnpm eval:review:offline-pair`                                                             | Exit 0; 6 synthetic calls per arm; 0 network calls; 1 compatible paired family                | As expected, 11 s                |
+| `pnpm eval:review:capacity`                                                                 | Exit 0; 24 KB profile stops at `context-limit`; 40 KB profile finishes; 0 paid calls          | As expected, 7 s (table below)   |
+| `pnpm publication:prepare`                                                                  | Exit 0; 8-file package; readiness `prepared-awaiting-external-evidence`                       | Package SHA-256 `d5bac08a…306be` |
+| `pnpm publication:prepare --for-submission`                                                 | Exit 2 while any release gate lacks a receipt                                                 | Exit 2, 11 blocked gates         |
+
+Both publication runs produced the same package hash. The `pnpm verify` result for this branch
+is recorded in its pull request.
+
+## Main success case and realistic failure
+
+**Success (rerunnable).** Follow the fixture walkthrough: accept finding 1, reject finding 2,
+then choose **Download edited sources**. The ZIP holds only `main.tex`. Its single change adds
+` \cite{vaswani2017attention}` before the period of the accepted sentence. `refs.bib` already
+holds that key and is not included. The observed ZIP was 702 bytes with SHA-256
+`b8d09deb7ddeac1fd3dc653bd26ce8c9bc66df479e32b63645d1778e64a78712`; compare the file content if
+your hash differs. The report shows accepted 1, rejected 1, unresolved 1. It was not compiled
+here (no TeX installation), and the fixture has no `\bibliographystyle`, so it is not a compile test.
+
+**Native success (team-operated; a grader needs an account to repeat it).** On a Plus account
+and staging image `4e22c2f`, an automated browser run imported the public sample, assessed 4/4
+units, accepted one `\cite` supported by an uploaded copy of the cited paper, left the
+unsupported universal claim unresolved, saw both decisions after reopening in a fresh chat, and
+downloaded an accepted-only ZIP. Its first `xelatex`, `bibtex`, `xelatex`, `xelatex` commands
+exited 0. The failed first lookup, one save retry and a direct-download fallback are retained.
+See [plus-supported-export-20261204.json](publication/plus-supported-export-20261204.json) and
+[plus-engineering-20261204.json](publication/plus-engineering-20261204.json). That image is
+older than `af6e3af`, so this run does not accept the current release.
+
+**Current release on staging (ChatGPT Pro, team-operated).** On December 4 a Pro account ran the
+review on staging deployment `b51581c6-8543-44d0-bfe7-17f00f82cd5c`, built from `af6e3af`
+(image `sha256:bccdc85769c80a9cd9006b2908c5cae863ded218f47b63b71e8812eec526a7b3`, Docker context
+archive SHA-256 `0b4e00b2…5918`). It assessed 4/4 target passages and saved one accepted and one
+unresolved decision. The accepted-only ZIP (SHA-256 `4c604688…cb2eb`) contained only the accepted
+edit, kept the bibliography and the unresolved claim byte for byte, and its first `xelatex`,
+`bibtex`, `xelatex`, `xelatex` commands exited 0. Source:
+[the release owner's sanitized receipt](https://github.com/Jiany-S/RAi/pull/208#discussion_r4806864288).
+The deployment ID and digest were not checked independently here, and the receipt leaves the
+publication package hash unverified for this deployment. This is not the fresh Plus acceptance
+in [plus-acceptance.md](publication/plus-acceptance.md).
+
+**Realistic failure (rerunnable).** The same integration test exercises the refusals. A source
+download racing a draft replacement returns 409 `OWNED_REVIEW_STALE`. Afterwards, an old decision
+for the replaced draft returns 404 `OWNED_REVIEW_NOT_FOUND` and the old download returns 404.
+Another owner's download returns 404, and a download during sign-out returns 401. Any failed
+assertion makes the command exit non-zero.
+
+## The 13 Application criteria
+
+| #   | Criterion                     | Strongest evidence now                                                                                                                                                                                                                                                                                                                                                                                                                                          | Missing or limited                                                                                                             |
+| --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | User and workflow             | [Charter](project-charter.md), [hosted journey](citation-review-hosted-journey.md), README route                                                                                                                                                                                                                                                                                                                                                                | No enrolled researcher yet                                                                                                     |
+| 2   | Success and user value        | Pro staging run on `af6e3af`; Plus accepted-only export on `4e22c2f`; fixture success case                                                                                                                                                                                                                                                                                                                                                                      | [Researcher pilot](researcher-section-pilot/README.md) not run (#112)                                                          |
+| 3   | Agentic design                | [Architecture](citation-review-architecture.md), [ADR-0015](adr/ADR-0015-host-driven-citation-review.md), [ADR-0018](adr/ADR-0018-chatgpt-native-review.md)                                                                                                                                                                                                                                                                                                     | —                                                                                                                              |
+| 4   | Baseline and test design      | [Three-arm protocol](citation-review-retrieval-study.md); earlier matched results: [passage pilot](citation-review-development-results.md), [prompt study](citation-review-prompt-study-results.md), [acquisition v8](citation-review-acquisition-v8-results.md)                                                                                                                                                                                                | All nine three-arm slots NOT RUN ([report draft](retrieval-study/REPORT-DRAFT.md))                                             |
+| 5   | Task completion               | Accepted-only ZIP built on `af6e3af` staging (Pro) and `4e22c2f` (Plus); integration journey; fixture export. Earlier-build development comparison ([native whole-project results](citation-review-whole-project-native-results.md), December 2): across six planned target slots per arm, plain ChatGPT made 4 grounded corrections and RAi made 0; both connected RAi attempts finished partial; neither arm made a false correction on the selected controls | Coverage is intermediate; no researcher-judged completion; the December 2 judges were two masked model evaluators, not experts |
+| 6   | Tools, state, and interface   | [API contracts](api-contracts.md), [plugin guide](citation-review-plugin.md), [UI handoff](chatgpt-ui-team-handoff.md)                                                                                                                                                                                                                                                                                                                                          | Eight-tool, thirteen-tool and hosted profiles remain separate                                                                  |
+| 7   | Traces and diagnosis          | [Native engineering trace](evidence/chatgpt-native-engineering-365177d.json), [Plus checkpoint with the first failed lookup](publication/plus-engineering-20261204.json)                                                                                                                                                                                                                                                                                        | Native token use and latency are not exposed                                                                                   |
+| 8   | Operating constraint and cost | Capacity rerun below; [capacity method](citation-review-capacity.md)                                                                                                                                                                                                                                                                                                                                                                                            | No billed task; native usage and cost unknown                                                                                  |
+| 9   | Failure handling              | [Failure matrix](failure-matrix.md); stale, foreign and revoked refusals in the integration test                                                                                                                                                                                                                                                                                                                                                                | —                                                                                                                              |
+| 10  | Security and human control    | [Threat model](threat-model.md); decisions only through the authenticated panel; model tools cannot approve                                                                                                                                                                                                                                                                                                                                                     | Fresh separate-identity isolation not yet proven live                                                                          |
+| 11  | Error analysis and regression | [Error analysis](citation-review-error-analysis.md); failed retrieval, then the #194 repair, then the supported export                                                                                                                                                                                                                                                                                                                                          | Repair not yet accepted on a newer deployed image                                                                              |
+| 12  | Engineering quality           | [CONTRIBUTING](../CONTRIBUTING.md); `pnpm verify`; protected main with code-owner review; [main CI](https://github.com/Jiany-S/RAi/actions/runs/47421430616)                                                                                                                                                                                                                                                                                                    | —                                                                                                                              |
+| 13  | Reproducibility and report    | This index, the README route, [report draft](retrieval-study/REPORT-DRAFT.md), deterministic package hash                                                                                                                                                                                                                                                                                                                                                       | The report has no measured three-arm results                                                                                   |
+
+For the engineering bonus, these practices have a recorded effect: the capacity measurement
+led to the explicit 40 KB profile proposed for the development smoke run; the retained native lookup failure led
+to the #194 identifier repair and its regression tests; and the deterministic publication build
+reproduces the same package hash. Tool installation or PR count is not offered as evidence.
+
+## Operating constraint: context capacity
+
+`pnpm eval:review:capacity` drives the real MCP server and views with a scripted model on two
+synthetic papers. Results on `af6e3af` (`citation-review-views@2`, software evidence only):
+
+| Profile (context / body) | Paper      | Mode    | Outcome       | Coverage | Steps | Max request | Total sent |
+| ------------------------ | ---------- | ------- | ------------- | -------- | ----- | ----------- | ---------- |
+| default (24 KB / 32 KB)  | conference | generic | context-limit | 2/49     | 5     | 12,905 B    | 59.9 KB    |
+| default (24 KB / 32 KB)  | conference | RAi     | context-limit | 2/49     | 5     | 23,550 B    | 113.1 KB   |
+| default (24 KB / 32 KB)  | journal    | generic | context-limit | 3/111    | 5     | 13,064 B    | 57.4 KB    |
+| default (24 KB / 32 KB)  | journal    | RAi     | context-limit | 3/111    | 5     | 23,709 B    | 110.6 KB   |
+| whole-paper-40k (40/48)  | conference | generic | finished      | 49/49    | 48    | 28,433 B    | 1.13 MB    |
+| whole-paper-40k (40/48)  | conference | RAi     | finished      | 49/49    | 48    | 39,078 B    | 1.64 MB    |
+| whole-paper-40k (40/48)  | journal    | generic | finished      | 111/111  | 83    | 28,426 B    | 1.96 MB    |
+| whole-paper-40k (40/48)  | journal    | RAi     | finished      | 111/111  | 83    | 39,071 B    | 2.85 MB    |
+
+Recommendation: on these two synthetic fixtures the 24 KB profile stopped after 2–3 paragraphs,
+while the explicit 40 KB profile finished both. Use the 40 KB profile for the development smoke
+run tested here. The observed RAi-to-generic ratio of total request bytes was about 1.45. These
+scripted runs made 0 paid calls and cost USD 0, so a live API budget still needs measured usage.
+They show capacity, not quality.
+
+## Evidence still missing
+
+- **Current release on staging.** The Pro run above covers `af6e3af`. Still pending: the fresh
+  Plus acceptance, second-account isolation, mobile, and binding the publication package hash to
+  this deployment with `pnpm publication:prepare --for-submission --evidence=<private receipt>`.
+  Owner: Jiany (#150). The dated [reproduction receipt](evidence/submission-reproduction-af6e3af.json)
+  records that no handoff was available when it was written.
+- **Fresh comparison and researcher pilot.** No authorized section, consent or evaluator reference
+  judgments exist yet. The pilot record stays `run-not-performed` (#112, #145).
+- **Cost per successful task.** No billed API task was run or authorized for this submission.
+
+## Earlier engineering log
 
 Native save-outcome regressions compose the actual service, in-memory checkpoint store, MCP SDK,
 host bridge and controller. They store an accepted decision, fail its final read/version/identity
@@ -168,7 +291,8 @@ neither the earlier negative pilot nor a best-looking small validation arm estab
 
 The original six-page course guide was reread November 28. Path A is the selected fit. The live
 presentation is December 5 per the team, not the older November 30 reference-checker schedule.
-These rows describe evidence needed for the current product; the validation report records results.
+The earlier percentage-weight table that stood here has been replaced by the 13 Application
+criteria at the top of this page; Git history keeps the old table.
 
 Jiany's [account/project plan](citation-review-product-plan.md) adds two real-host acceptance journeys:
 selected source -> owned project -> ChatGPT review, and selected ChatGPT PDF -> created project ->
@@ -177,17 +301,6 @@ authenticated account mapping, durable uploads/snapshots/receipts, exact dedupli
 and bounded partial extraction. Track this engineering evidence separately from Jad's semantic
 comparison. Actual ChatGPT OAuth/file handoff, full evidence/researcher-decision wiring and the
 remaining #148/#149/#146/#150/#147 scope are not completed rubric proof.
-
-| Course requirement                      | Citation-review deliverable                                                                     | Evidence boundary                                                                             |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Problem and agentic justification (20%) | Charter, research taxonomy, researcher workflow, ADR-0015                                       | Literature motivation is not measured product usefulness                                      |
-| Performance/evaluation (20%)            | Frozen baseline/tool/workflow comparison, expert labels, per-type metrics                       | Synthetic smoke is plumbing; held-out quality remains pending                                 |
-| AgentOps/observability (15%)            | Revision/batch/tool traces, latency/errors, API usage/cost ledger                               | ChatGPT host tokens/cost may be unavailable and must stay so                                  |
-| Reliability/QA/security (15%)           | Failure matrix, threat model, stale/invalid/injection/access tests; owned intake PG/HTTP checks | Local loopback evidence and synthetic provider ports are distinct from actual-host acceptance |
-| Engineering quality (10%)               | Pure review domain, injected evidence/model ports, strict schemas, CI                           | Keep integration small and review prerequisite branches                                       |
-| Poster/live demo (10%)                  | Real draft review, evidence, decision/export, realistic failure                                 | Prepared happy path alone is insufficient                                                     |
-| Documentation/reproducibility (10%)     | Setup, contracts, manifests, exact commands, report, limitations                                | Another person must reproduce main results with reasonable effort                             |
-| Bonus (up to 10%)                       | Demonstrated CI/evaluation/versioning/tracing/security practice                                 | Tool installation or PR count does not earn bonus by itself                                   |
 
 Application teams must maintain a failure matrix. All projects need meaningful failure analysis,
 appropriate threat analysis, public/authorized/synthetic data, and cost per successful task where
