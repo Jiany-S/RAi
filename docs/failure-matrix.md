@@ -32,6 +32,11 @@ publication-URL recovery hint. A subsequent exact original selection retrieves i
 pages without using an unrelated title-search hit. No input URL or provider exception is echoed;
 identity, access and source-generation fences remain unchanged. See `chatgpt-source-route.test.ts`.
 
+A host download result with `isError: true` does not identify whether cancellation, denial or
+another failure occurred. The panel and connection check say delivery was not completed, retain
+explicit retry/direct-download recovery, and never attribute that result to a user action.
+Delivery methods, private URLs and saved decisions are unchanged.
+
 These are engineering checks. Actual ChatGPT rendering/file handoff and comparative scientific
 quality must be recorded separately; local component behavior does not establish either.
 

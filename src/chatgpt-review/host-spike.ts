@@ -47,7 +47,7 @@ download.addEventListener('click', () => {
           ],
         });
         status.textContent = result.isError
-          ? 'The download was cancelled or declined.'
+          ? 'The host did not complete this download.'
           : 'The host handled the connection-check download.';
       } else if (downloadUrl) {
         await app.openLink({ url: downloadUrl });
