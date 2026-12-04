@@ -1,5 +1,12 @@
 # Application Failure Matrix
 
+## Correction availability
+
+| Failure                                                                           | Required behavior                                                                                                        | Check                                                                                           |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| A blocked finding has no prepared edit, or the model repeats its original wording | Show No correction available and the precise reason; no identical comparison or no-op acceptance; retain saved decisions | `chatgpt-review-client.test.ts`, `chatgpt-review-workflow.test.ts`; synthetic preview cases 4–5 |
+| Only a bibliography or other source file changes                                  | Show the real source-file comparison, with exact text, instead of duplicate unchanged manuscript wording                 | client and workflow checks; synthetic preview case 6                                            |
+
 | Native selected-source failure                                                                  | Required behavior                                                                                 | Check                                                      |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Library exposes `references(1).bib` for literal `references.bib`                                | Link only one matching upload/target; preserve all bytes and show original-name/path/hash receipt | `chatgpt-source-layout`, actual SDK `chatgpt-native-files` |
