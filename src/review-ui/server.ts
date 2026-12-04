@@ -106,7 +106,12 @@ async function serveMcp(
  */
 export async function startCitationReviewPanel(
   sessions: ReviewSessions,
-  options: { port?: number; mcpEnabled?: boolean; mcp?: PanelMcpOptions } = {},
+  options: {
+    port?: number;
+    mcpEnabled?: boolean;
+    mcpPublicIndex?: boolean;
+    mcp?: PanelMcpOptions;
+  } = {},
 ) {
   const port = options.port ?? 0;
   if (!Number.isInteger(port) || port < 0 || port > 65535)
@@ -186,6 +191,7 @@ export async function startCitationReviewPanel(
           sessions: sessions.listForPanel(),
           localOnly: true,
           mcpEnabled: options.mcpEnabled === true || options.mcp !== undefined,
+          mcpPublicIndex: options.mcpPublicIndex === true,
         });
         return;
       }

@@ -127,6 +127,7 @@ export async function runCitationReview(args = process.argv.slice(2)) {
   const panel = await startCitationReviewPanel(sessions, {
     port,
     mcpEnabled,
+    mcpPublicIndex: live,
     ...(serve
       ? { mcp: { token: await loadServeToken(), create: createServer } }
       : {}),
