@@ -10,6 +10,24 @@ that exact callback on the existing ChatGPT client for Jad's existing configurat
 IDs remain allowed; OAuth scopes, per-owner mapping, revocation and PKCE fences are retained.
 No DCR or wildcard callback is enabled by the publication code. Missing acceptance remains pending.
 
+Package reads are anchored to the invoked checkout's canonical root. Every input component
+below that root is checked for junctions/symlinks, and its resolved path must remain contained;
+this covers metadata and fixture files as well as collected skills/assets. Legitimate aliases
+above the root do not widen this boundary. Private dotenv variants are rejected regardless of
+Git ignore status and filename case, as are case aliases of denied private directories.
+All public input files must be regular files in the selected source HEAD, preventing ignored
+logs and other untracked local material from bypassing a clean Git-status check. Explicit
+private evidence receipts are read separately and never collected into the public ZIP.
+Existing output-path/link checks and explicit private-field refusals remain in force.
+These controls do not replace reviewing the actual file/hash manifest or the clean release.
+
+The retained legacy rehearsal treats child stdout/stderr and transport errors as private.
+Its startup failure report includes only fixed failure categories, numeric child exit status,
+allowlisted signals/startup codes and observed output lengths/hashes with stream-completion
+markers. Only a bounded 16 KiB stderr
+prefix is inspected; no raw output, environment, URL, error message or configuration value is
+serialized. Success output and the existing readiness deadline remain unchanged.
+
 Native source selection parses exact DOI/arXiv identifiers into existing fixed resolver calls.
 Supplied identifier URLs are not fetched or followed. Direct lookup must match the requested
 identifier and any requested arXiv version; a self-consistent wrong result is insufficient.
@@ -39,6 +57,21 @@ reachability without evaluating conditions or changing legacy parser semantics. 
 scopes fail closed; `newif` declarations do not themselves open a conditional scope.
 
 ## Embedded ChatGPT review
+
+Compatibility hydration reads capabilities only from private host result metadata, including
+documented explicit MCP envelopes. Public `toolOutput`, message text and widget state cannot
+supply authority. Public/private handle/version conflicts and ambiguous envelopes fail closed;
+late compatibility state cannot replace a standard result or hide a standard error. The card
+remains a snapshot until existing server owner/capability revalidation succeeds, and a response
+for another handle is rejected before adapter broadcast. No latest-review lookup, automatic
+import/reset, human decision or new transport authorization is introduced.
+
+The public binding locations are `review.ref` and `result.review.ref`, matching the MCP
+server's summary contract. Flattened public refs grant no compatibility exception. Every
+simultaneous private metadata representation is validated and compared, including its parsed
+panel contents and capability; a wrapper cannot hide a conflicting flat or full claim.
+Explicit `status: "error"` / `isError: true` in known public result/envelope locations vetoes
+hydration. This does not infer errors from arbitrary fields or introduce another auth transport.
 
 The static `ui://rai/citation-review-v3.html` resource and its compatible v2 and v1
 saved-card aliases contain no private manuscript data.
@@ -245,13 +278,17 @@ Actual ChatGPT connection and browser acceptance are not established by syntheti
 | Project delete -> late retry/worker     | Purge bytes/extracted text/title/filenames; hide all artifacts; minimal ID/hash/key tombstones reject resurrection and late publication. Backup/media erasure is not proven.                                                                                                                                                                                                      |
 | Diagnostics -> operational logs         | Static errors/metadata only; no raw document text, temporary file URLs, provider exceptions or identity/model secrets. Identity encryption keys stay in private environment configuration.                                                                                                                                                                                        |
 
-The native-only `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true` policy admits exactly the anchored
-`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family in addition to configured exact hosts.
+The native-only `RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS=true` policy admits the anchored
+`^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$` family and the single observed Codex
+hostname `sdmntprdenmarkeast.oaiusercontent.com` in addition to configured exact hosts. The Codex
+addition is an exact endpoint observed through its authorized provided-file adapter; no other
+`sdmntpr` hostname, sibling subdomain or general `*.oaiusercontent.com` wildcard is admitted.
 Both Poland Central and Denmark East account names were observed in actual failed native transfers;
 this is not a published vendor host inventory. Azure account names are customer-chosen in a global
 namespace. A matching prefix, public IP or valid Azure TLS certificate does not prove OpenAI account
 ownership, file identity or source authenticity. The rule only permits bounded network egress;
-file metadata/content remain untrusted. The flag defaults false, is absent from model inputs, and
+file metadata/content remain untrusted. Exact Codex host admission also provides no scientific
+source or file-content attestation. The flag defaults false, is absent from model inputs, and
 is not passed to raw GitHub/PMLR fetchers. No general Azure wildcard or region inventory is inferred.
 URL validation, all-public DNS, pinned TLS, redirect refusal, all budgets and final authorization
 checks continue after host admission. See [configuration and primary references](citation-project-intake.md).

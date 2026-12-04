@@ -336,7 +336,7 @@ export function registerChatReviewTools(
     {
       title: 'Open RAi citation review',
       description:
-        'Show the RAi review panel inside ChatGPT. After preparing a review pass its returned handle. Omit handle for manuscript intake. Rendering does not review text, finish remaining traversal or approve changes. Follow review.traversal.nextAction after rendering.',
+        'Display manuscript intake or a saved RAi citation review in the host app. An optional saved review handle selects the review. Read-only: rendering neither assesses remaining text nor records researcher decisions. Returns current coverage and navigation metadata.',
       inputSchema: z.strictObject({
         handle: chatRefInput.shape.handle.optional(),
       }),
@@ -373,7 +373,7 @@ export function registerChatReviewTools(
           view: panel ? 'review' : 'intake',
           message: panel
             ? panel.state === 'reviewing'
-              ? 'Partial review checkpoint opened. Continue the remaining manuscript with review.traversal.nextAction; researcher decisions do not pause the sweep.'
+              ? 'Partial review checkpoint opened. Prepared text still awaits assessment; review.traversal reports current coverage and available continuation. Researcher decisions are tracked separately.'
               : 'Review exact evidence and proposed changes in the panel. Prepared coverage, unresolved questions and researcher decisions remain separate.'
             : 'Attach a manuscript PDF or LaTeX project ZIP, or provide a public GitHub repository. No manuscript review has been run.',
           ...(panel
@@ -402,7 +402,7 @@ export function registerChatReviewTools(
   if (!options.reviews) return;
   register(
     'rai_review_open',
-    'Prepare a current owned manuscript PDF or source ZIP for citation review. Use internal IDs from its completed import receipt; never ask the researcher to calculate IDs. Returns a durable handle, no semantic judgment or approval. Follow review.traversal.nextAction; opening is not review completion.',
+    'Prepare citation review of a current owned manuscript PDF or source ZIP identified by its completed import receipt. Creates a durable review checkpoint and returns its handle and remaining prepared scope. Performs no semantic assessment and records no researcher decision.',
     'rai:write',
     chatOpenInput,
     async (actor, input, signal) => {
@@ -412,7 +412,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_work',
-    'Read the next bounded batch of exact manuscript passages, citation keys, permitted source catalog and budgets. Follow review.traversal.nextAction to record every issued unit, including explicit empty findings. A five-unit batch is a transport bound, not the requested review scope. Continue until the exact server prepared-scope-assessed/remainingPrepared:0 checkpoint; batch:null corroborates it. Only an actual blocker or explicit user stop justifies partial termination. Completed renders return null nextAction and finish guidance.',
+    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. Returns at most five units plus current coverage and navigation metadata; the batch bound is not the whole manuscript scope. This read neither assesses passages nor records researcher decisions.',
     'rai:read',
     chatWorkInput,
     async (actor, input, signal) => {
@@ -428,7 +428,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_record',
-    'Record proposed findings for every unit in the issued batch with exact contiguous claim text. Advances coverage, saves durably and returns finding IDs. Saving is a checkpoint, not completion. Follow review.traversal.nextAction immediately; do not wait for acceptance between batches. Creates no researcher decision.',
+    'Save an explicit assessment for every unit in an issued manuscript batch, with exact contiguous claim text for any findings. Each unit requires its own assessment even when its findings list is empty. Writes the durable review checkpoint, updates coverage and returns finding IDs, remaining scope and navigation metadata. Does not accept or reject proposals or edit the manuscript.',
     'rai:write',
     chatRecordInput,
     async (actor, input, signal) => {
@@ -452,7 +452,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_propose',
-    'Resolve one citation question against server-issued passages. Give exact quotes, claim-specific support, grounds, concise question and stop reason. The stop reason ends only this evidence question, not the manuscript sweep. Follow review.traversal.nextAction afterward. Check proposed wording once; missing evidence stays unresolved. A replacement is only a proposal.',
+    'Save an evidence-backed proposal for one recorded citation question using server-issued passages and exact quotes. Records claim-specific support, grounds, a concise question and its stop reason, and validates proposed wording when supplied. The stop reason applies to this question; remaining manuscript coverage is reported separately. Creates no researcher decision.',
     'rai:write',
     chatProposeInput,
     async (actor, input, signal) => {

@@ -14,6 +14,16 @@ Only the native review and onboarding skills are included; the historical local-
 is deliberately excluded because it has a different tool contract. No source checkout, private
 environment, OAuth secret, reviewer password or account token belongs in the ZIP.
 
+All package inputs are read beneath the invoked checkout's canonical root. Descendant
+junctions/symlinks, including intermediate parent links, are refused before metadata or file
+reads. Dotenv variants are refused even when ignored by Git; known public text is normalized
+to LF for stable package bytes on Windows and Linux. Every public input must be a regular
+file in the selected source HEAD. Commit new public files before packaging; ignored and
+untracked files in allowed directories are rejected. Modified tracked files can be previewed
+but keep the existing dirty-release submission blocker. Explicit private evidence receipts
+do not need to be tracked and are never included in the public ZIP. Review the generated
+file/hash manifest.
+
 Optional `--origin=https://... --issuer=https://... --client-id=...` select the registered release
 endpoint. Defaults describe the current staging registration. `--out=output/publication/label`
 chooses a fresh child directory. Existing different artifacts are never overwritten.
@@ -83,12 +93,21 @@ setting `RAI_PUBLICATION_BACKUP_RETENTION_DAYS`, `RAI_PUBLICATION_LOG_RETENTION_
 Both intervals are required before approved-policy rendering. Identity-provider logs and backups
 must be included in that review. Product logs do not establish provider retention.
 
-The Auth0 Google connection currently uses Auth0 development keys. These permit staging tests
-but are not production credentials. Register the service's own Google OAuth application and
-configure the existing connection before a production release, retaining its stable user mapping
-and minimal sign-in scopes. Do not add Drive/Gmail access. The live OpenAI publication dashboard
-also currently requires developer identity verification before it will allow a draft ZIP upload.
-The owner must complete that verification; no identity documents belong in this repository.
+The existing Auth0 Google connection now uses RAi's own Web OAuth client in the dedicated
+`rai-signin-20261204` Google Cloud project. The owner entered its credentials in the correct
+Auth0 tenant; a fresh Google sign-in completed Auth0's successful tester callback. The connection
+and identity mapping were retained, and Google consent requested only name/photo and email.
+This verifies basic provider sign-in, not a fresh ChatGPT/Codex flow or public Google brand
+verification. The Google audience remains External/testing until its release requirements are
+completed. No Drive/Gmail access was added, and credentials remain outside this repository.
+Google's [basic sign-in exception](https://support.google.com/cloud/answer/15549945) permits
+openid/profile/email-only requests from users outside the testing list. This is a documented
+eligibility rule; successful fresh sign-in by the separate Plus tester remains a live check.
+
+OpenAI's organization page now shows the owner's identity as approved, but the publication
+uploader still rejects draft uploads as unverified. The owner authorized a private support report;
+OpenAI confirmed escalation. No package has been submitted and no approval has been inferred
+from identity verification. Additional billing or repeat identity verification is not a known fix.
 
 The staging Railway workspace was checked live: Hobby plan, no volume backups or backup
 schedules returned for the PostgreSQL instance. Railway documents seven days of Hobby log

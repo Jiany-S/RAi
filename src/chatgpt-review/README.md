@@ -81,6 +81,13 @@ with finish guidance. Partial renders still point to work and unknown legacy cou
 These deterministic checkpoints and controller instructions cannot force ChatGPT to continue a
 turn; actual-host completion and interruption behavior require separate native acceptance.
 
+Tool descriptions disclose each operation's reads, writes and outputs. Traversal navigation is
+information about saved state, not permission to act: normal host tool authorization, user scope,
+cancellation and limits still apply. Saving a machine assessment is distinct from the authenticated
+researcher's Accept/Reject decision. An empty findings list is valid for an assessed unit; an empty
+assessment batch does not account for issued text. The native host's approval outcome remains a
+separate acceptance check; wording tests cannot establish that a host will approve a call.
+
 Saved state is bounded below 3.8 MB, with at most 20 reviews per project and 64 MiB per owner.
 Original PDF/ZIP bytes stay in owned asset storage rather than being copied into review state.
 Full-project archive reads retain the existing 10 MiB input, 500-entry, 16 MiB expansion and 100x

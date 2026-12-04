@@ -17,6 +17,11 @@ const hostnamePattern =
 // of OpenAI ownership, native file identity, or the authenticity of its content.
 const nativeRegionalHostnamePattern =
   /^oaisdmntpr[a-z0-9]{1,14}\.blob\.core\.windows\.net$/;
+// Exact additional delivery observed through the authorized Codex file adapter.
+// This admits no sibling/prefix wildcard and remains behind the same trusted opt-in.
+const observedNativeRegionalHostnames: ReadonlySet<string> = new Set([
+  'sdmntprdenmarkeast.oaiusercontent.com',
+]);
 export class FileFetchError extends Error {
   readonly hostname?: string;
   constructor(
@@ -239,7 +244,8 @@ export function createSelectedFileFetcher(options: {
       !hosts.has(url.hostname) &&
       !(
         options.allowNativeRegionalHosts === true &&
-        nativeRegionalHostnamePattern.test(url.hostname)
+        (nativeRegionalHostnamePattern.test(url.hostname) ||
+          observedNativeRegionalHostnames.has(url.hostname))
       )
     )
       throw new FileFetchError('FILE_HOST_DENIED', { hostname: url.hostname });
