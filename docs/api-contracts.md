@@ -24,6 +24,9 @@ Public binding checks use the server's `review.ref` and `result.review.ref` shap
 flattened public handle/version summaries are unsupported. Every simultaneous flat private,
 `_meta`, and wrapped metadata representation must agree on the parsed panel and capability;
 none overrides another.
+An explicit `status: "error"` or `isError: true` at a known public result or envelope location
+vetoes hydration despite stale private metadata. When public output is absent, consistent
+private metadata may still hydrate a snapshot for authoritative server revalidation.
 
 The opt-in [native review composition](adr/ADR-0018-chatgpt-native-review.md) uses
 `rai-review-panel@1` for its private app view and a separate native PDF/LaTeX domain contract.

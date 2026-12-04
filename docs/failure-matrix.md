@@ -45,6 +45,8 @@ replace the complete `pnpm verify` gate or establish native/human acceptance.
 Canonical render/generic checks compare `review.ref` and `result.review.ref` against private
 state. All simultaneous flat/full/wrapped private panel and capability claims must agree;
 incomplete or conflicting claims and unsupported flattened public refs are refused.
+Explicit public/envelope error markers veto hydration despite valid stale metadata; absent
+public output still permits metadata-only snapshots followed by server revalidation.
 
 These are controlled lifecycle regressions, not proof that a particular live conversation supplied
 a render handle or saved findings. The user's empty-window report still needs an actual-host retry.

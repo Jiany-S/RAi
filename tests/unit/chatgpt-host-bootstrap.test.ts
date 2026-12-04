@@ -385,3 +385,81 @@ it('does not discard an incomplete flat authority claim beside a valid wrapper',
   });
   expect(state.results).toHaveLength(0);
 });
+
+for (const failure of [
+  { status: 'error', code: 'UNAUTHORIZED' },
+  { isError: true },
+] as const) {
+  for (const place of [
+    'public',
+    'generic',
+    'full-summary',
+    'wrapped-summary',
+    'wrapped-generic',
+    'full-envelope',
+    'wrapper-status',
+  ] as const) {
+    it(`vetoes an explicit ${Object.keys(failure)[0]} failure at ${place} despite stale private metadata`, async () => {
+      const value =
+        place === 'public'
+          ? { toolOutput: failure, toolResponseMetadata: metadata() }
+          : place === 'generic'
+            ? {
+                toolOutput: { status: 'ok', result: failure },
+                toolResponseMetadata: metadata(),
+              }
+            : place === 'full-summary'
+              ? {
+                  toolResponseMetadata: {
+                    structuredContent: failure,
+                    _meta: metadata(),
+                  },
+                }
+              : place === 'wrapped-summary'
+                ? {
+                    toolResponseMetadata: {
+                      mcp_tool_result: {
+                        structuredContent: failure,
+                        _meta: metadata(),
+                      },
+                    },
+                  }
+                : place === 'wrapped-generic'
+                  ? {
+                      toolResponseMetadata: {
+                        call_tool_result: {
+                          structuredContent: { status: 'ok', result: failure },
+                          _meta: metadata(),
+                        },
+                      },
+                    }
+                  : place === 'full-envelope'
+                    ? {
+                        toolResponseMetadata: { ...failure, _meta: metadata() },
+                      }
+                    : {
+                        toolResponseMetadata: {
+                          ...failure,
+                          mcp_tool_result: { _meta: metadata() },
+                        },
+                      };
+      await boot(value);
+      expect(state.results).toHaveLength(0);
+      expect(state.app?.callServerTool).not.toHaveBeenCalled();
+    });
+  }
+}
+it.each(['flat', 'full', 'wrapped'] as const)(
+  'preserves successful %s metadata-only hydration when public output is absent',
+  async (form) => {
+    await boot({
+      toolResponseMetadata:
+        form === 'flat'
+          ? metadata()
+          : form === 'full'
+            ? { _meta: metadata() }
+            : { mcp_tool_result: { _meta: metadata() } },
+    });
+    expect(state.results).toHaveLength(1);
+  },
+);

@@ -49,6 +49,8 @@ The public binding locations are `review.ref` and `result.review.ref`, matching 
 server's summary contract. Flattened public refs grant no compatibility exception. Every
 simultaneous private metadata representation is validated and compared, including its parsed
 panel contents and capability; a wrapper cannot hide a conflicting flat or full claim.
+Explicit `status: "error"` / `isError: true` in known public result/envelope locations vetoes
+hydration. This does not infer errors from arbitrary fields or introduce another auth transport.
 
 The static `ui://rai/citation-review-v3.html` resource and its compatible v2 and v1
 saved-card aliases contain no private manuscript data.

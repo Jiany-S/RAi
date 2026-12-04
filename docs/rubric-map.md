@@ -8,6 +8,8 @@ approval or model-quality evidence.
 
 Review-driven bootstrap controls use the server's nested render/generic refs and conflicting
 simultaneous private metadata forms, replacing the earlier flattened public-summary fixture.
+Known explicit error-state controls also retain successful metadata-only hydration when public
+output is absent; stale metadata cannot override an explicit public/envelope failure.
 
 Retained legacy startup diagnostics have focused checks for early exit/spawn failure, the
 unchanged readiness deadline, successful readiness, transport classification and bounded secret

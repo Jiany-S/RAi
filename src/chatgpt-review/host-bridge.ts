@@ -54,6 +54,11 @@ const object = (v: unknown): Record<string, unknown> | undefined =>
     ? (v as Record<string, unknown>)
     : undefined;
 
+function explicitHostFailure(value: unknown): boolean {
+  const result = object(value);
+  return result?.status === 'error' || result?.isError === true;
+}
+
 function summaryMatchesRef(
   value: unknown,
   expected: { handle: string; version: number },
@@ -61,6 +66,7 @@ function summaryMatchesRef(
   const root = object(value);
   for (const container of [root, object(root?.result)]) {
     if (!container) continue;
+    if (explicitHostFailure(container)) return false;
     if (container.view === 'intake') return false;
     if (!Object.hasOwn(container, 'review')) {
       if (container.view === 'review') return false;
@@ -88,7 +94,7 @@ function hydratedHostResult(
   globals: Record<string, unknown>,
 ): ReviewToolResult | undefined {
   const metadata = object(globals.toolResponseMetadata);
-  if (!metadata) return undefined;
+  if (!metadata || explicitHostFailure(metadata)) return undefined;
   const envelopes: Record<string, unknown>[] = [];
   // Inspect every simultaneous representation; none silently overrides another.
   if (
@@ -108,7 +114,7 @@ function hydratedHostResult(
   }
   let result: ReviewToolResult | undefined;
   for (const envelope of envelopes) {
-    if (envelope.isError === true) return undefined;
+    if (explicitHostFailure(envelope)) return undefined;
     const meta = object(envelope._meta);
     const parsed = reviewPanelSchema.safeParse(meta?.panel);
     const capability = meta?.uiCapability;
