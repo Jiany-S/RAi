@@ -18,6 +18,13 @@ and oversized bodies. The actual-account callback and five-minute expiry failure
 separately from the authorized bounded-refresh repair and later native retests. Public SDK
 discovery does not complete actual-client acceptance.
 
+Large-draft regressions exhaust 752 paragraphs through the actual SDK and retain explicit
+unreachable counts above the 1,000-paragraph hosted cap. A report section's final page must not
+end the paragraph sweep. Every accepted nonempty batch checkpoints progress when storage is
+available; storage failure retains the batch as unsaved. Delayed older/equal-order writes and
+owner disablement are rejected under real PostgreSQL locks. Deterministic budget tests separately
+check statement/lock timeouts and release of authorization locks after checkpoint failure.
+
 | Failure                                                                     | Required behavior                                                                                                                                                        | Evidence                                                                                                   |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | Model bearer token or missing/wrong CSRF at operator decision route         | Reject; model tools cannot accept/apply                                                                                                                                  | `owned-review-journey` real SQL/HTTP/SDK fixture                                                           |

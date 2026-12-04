@@ -18,6 +18,13 @@ retains whole items and an advancing cursor within its explicit byte budget. Tex
 resolve only when exact and unique; explicit offsets still undergo the core exact-match check.
 Active sessions remain process-local; migration 0012 stores bounded report checkpoints. Missing
 storage is explicit and unsaved changes remain distinguishable/downloadable.
+Hosted composition sets the preparation cap to 1,000 parsed paragraphs. Summary
+`paragraphTraversal` reports prepared, remaining reachable, unreachable and pending-assessment
+counts; hosted summaries add `nextAction`. Report `page.nextOffset` remains local to its section.
+Every nonempty accepted batch attempts a checkpoint. Recoverable storage errors are returned as
+`checkpointError` while accepted coverage remains available. Checkpoints carry a monotonic
+`saveSequence`; `REVIEW_STORAGE_SUPERSEDED` refuses delayed saves that would overwrite newer
+coverage. Earlier stored checkpoints remain readable without the new optional metadata.
 Checkpoint `rai-owned-review-checkpoint@2` includes the owned source descriptor, full origin-tagged
 warning records and scope limitations. Legacy `@1` reads explicitly disclose missing source scope.
 Browser findings carry an evidence count/hash. The authenticated POST `evidence` route pages one

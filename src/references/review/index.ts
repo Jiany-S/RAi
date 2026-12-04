@@ -16,6 +16,7 @@ export interface ReviewLimits {
   maxAssessmentBytes: number;
   maxHistoryFindings: number;
 }
+export const MAX_PREPARED_REVIEW_PARAGRAPHS = 1_000;
 const defaults: ReviewLimits = {
   maxParagraphs: 500,
   maxBatchParagraphs: 10,
@@ -24,7 +25,7 @@ const defaults: ReviewLimits = {
   maxHistoryFindings: 2_000,
 };
 const limitsSchema = z.strictObject({
-  maxParagraphs: z.int().min(1).max(500),
+  maxParagraphs: z.int().min(1).max(MAX_PREPARED_REVIEW_PARAGRAPHS),
   maxBatchParagraphs: z.int().min(1).max(20),
   maxBatchBytes: z.int().min(1).max(100_000),
   maxAssessmentBytes: z.int().min(1).max(256_000),
@@ -95,6 +96,13 @@ export interface ReviewSummary {
     assessed: number;
     total: number;
     remaining: number;
+  };
+  paragraphTraversal: {
+    maxPreparedParagraphs: number;
+    prepared: number;
+    remainingReachable: number;
+    unreachable: number;
+    pendingAssessment: number;
   };
   findings: AttributedFinding[];
   unresolvedFindings: AttributedFinding[];
@@ -186,6 +194,13 @@ export function createCitationReview(
         assessed: assessed.size,
         total: prepared.totalParagraphs,
         remaining,
+      },
+      paragraphTraversal: {
+        maxPreparedParagraphs: limits.maxParagraphs,
+        prepared: prepared.paragraphs.length,
+        remainingReachable: prepared.paragraphs.length - assessed.size,
+        unreachable: prepared.totalParagraphs - prepared.paragraphs.length,
+        pendingAssessment: pending?.paragraphs.length ?? 0,
       },
       findings,
       unresolvedFindings: findings.filter((f) => f.status !== 'rejected'),
