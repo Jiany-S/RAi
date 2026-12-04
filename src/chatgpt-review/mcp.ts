@@ -422,7 +422,7 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_work',
-    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. Adaptive batches contain at most 20 units within 24,000 passage bytes; the batch bound is not the whole manuscript scope. For a full manuscript request, first alternate work and record until remainingPrepared is zero, then verify the recorded citation concerns. This read neither assesses passages nor records researcher decisions.',
+    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. Adaptive batches contain at most 20 units within 24,000 passage bytes; the batch bound is not the whole manuscript scope. For a full manuscript request, start here, then use record with includeNextBatch:true to assess each returned batch until remainingPrepared is zero and batch:null; then verify the recorded citation concerns. This read neither assesses passages nor records researcher decisions.',
     'rai:read',
     chatWorkInput,
     async (actor, input, signal) => {
@@ -438,12 +438,26 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_record',
-    'Save an explicit assessment for every unit in an issued manuscript batch, with exact contiguous claim text for any findings. Each unit requires its own assessment even when its findings list is empty. Writes the durable review checkpoint, updates coverage and returns finding IDs, remaining scope and navigation metadata. Does not accept or reject proposals or edit the manuscript.',
+    'Save an explicit assessment for every unit in an issued manuscript batch, with exact contiguous claim text for any findings. Each unit requires its own assessment even when its findings list is empty. Set includeNextBatch:true to receive the next bounded batch in this response and keep assessing without a separate work call. Continue the requested manuscript scope until remainingPrepared:0 and batch:null. Writes the durable review checkpoint and returns finding IDs and coverage. Does not assess the returned batch, accept proposals or edit the manuscript.',
     'rai:write',
     chatRecordInput,
     async (actor, input, signal) => {
-      const panel = await reviews().record(actor, input, signal);
-      return { panel, result: { review: summary(panel, true) } };
+      const request = chatRecordInput.parse(input);
+      const panel = await reviews().record(actor, request, signal);
+      if (!request.includeNextBatch)
+        return { panel, result: { review: summary(panel, true) } };
+      const { panel: current, ...work } = await reviews().work(
+        actor,
+        { handle: request.handle },
+        signal,
+      );
+      return {
+        panel: current,
+        result: {
+          ...work,
+          review: summary(current, true, work.batch ?? undefined),
+        },
+      };
     },
   );
   register(

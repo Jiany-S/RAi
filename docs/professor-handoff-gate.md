@@ -29,6 +29,8 @@ external service will always work.
 
 Adaptive batches and clearer continuation instructions are mitigations only. A
 controlled 99-unit traversal test is not evidence that ChatGPT itself completes an
-unfamiliar full-paper request without intervention. If the native host continues to
-stop, execution needs an application-controlled job runner. New paid model execution
-must remain disabled until its architecture and budget are explicitly authorized.
+unfamiliar full-paper request without intervention. RAi remains a tool: ChatGPT
+performs the reasoning, with no API key or backend model execution. Returning the
+next batch with each saved assessment reduces handoffs; it cannot force the host
+to continue a turn. Preserve actual interruption evidence and keep the handoff
+gate unpassed until the ordinary native full-review journey succeeds.

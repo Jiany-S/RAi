@@ -90,13 +90,13 @@ async function connect(reviews: ChatReviewService) {
     },
   };
 }
-async function fixture(emptySources = false) {
+async function fixture(emptySources = false, unitCount = 13) {
   const access = await chatAccess('latex', {
     ...sourceFiles,
     'sections/method.tex': [
       chatClaim,
       ...Array.from(
-        { length: 12 },
+        { length: unitCount - 1 },
         (_, index) => `Our original trial ${index + 1} records runtime.`,
       ),
     ].join('\r\n\r\n'),
@@ -122,6 +122,58 @@ async function fixture(emptySources = false) {
 
 /** Actual service+SDK with synthetic text/storage/evidence; not model compliance or native acceptance. */
 describe('native manuscript continuation checkpoints', () => {
+  it('chains all 99 units through saved record responses without repeated work calls or duplicate assessment', async () => {
+    const f = await fixture(false, 99);
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const connection = await connect(f.service);
+    const handle = opened.ref.handle;
+    try {
+      let result = await connection.call('rai_review_work', { handle });
+      let assessed = 0;
+      let recordCalls = 0;
+      const seen = new Set<string>();
+      while (result.batch && recordCalls < 25) {
+        const batch = result.batch;
+        expect(result.review.progress.assessed).toBe(assessed);
+        expect(batch.units.length).toBeLessThanOrEqual(20);
+        const next = result.review.traversal.nextAction!;
+        expect(next).toMatchObject({
+          tool: 'rai_review_record',
+          arguments: { handle, includeNextBatch: true },
+        });
+        const packet = {
+          ...next.arguments,
+          assessments: batch.units.map((unit) => {
+            expect(seen.has(unit.id)).toBe(false);
+            seen.add(unit.id);
+            return { unitId: unit.id, findings: [] };
+          }),
+        };
+        result = await connection.call(next.tool, packet);
+        assessed += batch.units.length;
+        recordCalls++;
+        expect(result.review.progress.assessed).toBe(assessed);
+        expect(result.review.traversal.remainingPrepared).toBe(99 - assessed);
+        if (recordCalls === 1) {
+          const retry = await connection.call(next.tool, packet);
+          expect(retry).toEqual(result);
+        }
+      }
+      expect(result.batch).toBeNull();
+      expect(assessed).toBe(99);
+      expect(seen.size).toBe(99);
+      expect(recordCalls).toBeLessThan(10);
+      expect(result.review.traversal.nextAction?.tool).toBe('rai_review_panel');
+      expect(result.review.counts.accepted).toBe(0);
+    } finally {
+      await connection.close();
+    }
+  });
+
   it('discloses assessment writes and preserves host authorization and app-only researcher decisions', async () => {
     const f = await fixture();
     const connection = await connect(f.service);
@@ -256,9 +308,7 @@ describe('native manuscript continuation checkpoints', () => {
       expect(calls).toEqual([
         'rai_review_work',
         'rai_review_record',
-        'rai_review_work',
         'rai_review_record',
-        'rai_review_work',
         'rai_review_record',
         'rai_review_panel',
       ]);
