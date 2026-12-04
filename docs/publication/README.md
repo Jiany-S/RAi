@@ -90,6 +90,9 @@ and identity mapping were retained, and Google consent requested only name/photo
 This verifies basic provider sign-in, not a fresh ChatGPT/Codex flow or public Google brand
 verification. The Google audience remains External/testing until its release requirements are
 completed. No Drive/Gmail access was added, and credentials remain outside this repository.
+Google's [basic sign-in exception](https://support.google.com/cloud/answer/15549945) permits
+openid/profile/email-only requests from users outside the testing list. This is a documented
+eligibility rule; successful fresh sign-in by the separate Plus tester remains a live check.
 
 OpenAI's organization page now shows the owner's identity as approved, but the publication
 uploader still rejects draft uploads as unverified. The owner authorized a private support report;
