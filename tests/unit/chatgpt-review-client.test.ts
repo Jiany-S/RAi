@@ -300,6 +300,75 @@ it('opens an honest empty intake, feature-detects file helpers, and exposes no f
   expect(h.root.textContent).not.toContain('Connecting to RAi');
 });
 
+it('offers text guidance instead of a resume button without host messaging', () => {
+  const h = harness();
+  expect(h.root.textContent).toContain(
+    "Ask ChatGPT: 'Reopen my saved RAi review'",
+  );
+  expect(h.root.textContent).not.toContain('Resume a saved review');
+});
+
+it('asks ChatGPT once to list saved reviews and reopen the chosen existing panel without importing', async () => {
+  const requested = deferred<void>();
+  const sendMessage = vi.fn(() => requested.promise);
+  const uploadManuscript = vi.fn();
+  const selectManuscript = vi.fn();
+  const reopenReview = vi.fn();
+  const h = harness({
+    sendMessage,
+    uploadManuscript,
+    selectManuscript,
+    reopenReview,
+  });
+  const resume = h.button('Resume a saved review');
+  expect(h.root.textContent).not.toContain(
+    "Ask ChatGPT: 'Reopen my saved RAi review'",
+  );
+  resume.focus();
+  resume.click();
+  resume.click();
+  expect(h.button('Resume a saved review').disabled).toBe(true);
+  expect(sendMessage).toHaveBeenCalledOnce();
+  const [prompt] = vi.mocked(h.bridge.sendMessage!).mock.calls[0]!;
+  expect(prompt).toContain('rai_review_list to list its saved reviews');
+  expect(prompt).toContain('choose by title and saved time');
+  expect(prompt).toContain(
+    'Reopen the chosen current review with rai_review_panel',
+  );
+  expect(prompt).toContain('Do not start a new review or import.');
+  expect(h.root.textContent).toContain(
+    'Asking ChatGPT to find your saved reviews…',
+  );
+  requested.resolve();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      'Continue in ChatGPT to choose or reopen your saved review.',
+    ),
+  );
+  expect(h.doc.activeElement).toBe(h.button('Resume a saved review'));
+  expect(h.callAction).not.toHaveBeenCalled();
+  expect(uploadManuscript).not.toHaveBeenCalled();
+  expect(selectManuscript).not.toHaveBeenCalled();
+  expect(reopenReview).not.toHaveBeenCalled();
+});
+
+it('shows an actionable message when the ChatGPT resume request fails', async () => {
+  const sendMessage = vi.fn(async () => {
+    throw Error('private provider message');
+  });
+  const h = harness({ sendMessage });
+  h.button('Resume a saved review').click();
+  await vi.waitFor(() =>
+    expect(h.root.textContent).toContain(
+      "Couldn't send the request. Try again or ask ChatGPT to reopen your saved review.",
+    ),
+  );
+  expect(h.root.textContent).not.toContain('private provider message');
+  expect(sendMessage).toHaveBeenCalledOnce();
+  expect(h.button('Resume a saved review').disabled).toBe(false);
+  expect(h.callAction).not.toHaveBeenCalled();
+});
+
 it('leads with one primary upload control and describes outputs before the alternate intake paths', () => {
   const h = harness({
     uploadManuscriptFiles: vi.fn(),

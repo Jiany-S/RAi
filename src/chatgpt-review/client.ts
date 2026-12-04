@@ -221,6 +221,9 @@ function decisionStatusCopy(status: DecisionState): string {
   }
 }
 
+const resumeRequest =
+  'Use RAi to find my saved reviews. Use rai_project_list if you need to identify the project, then use rai_review_list to list its saved reviews. If there is more than one match, ask me to choose by title and saved time. Reopen the chosen current review with rai_review_panel using its saved handle internally. Keep its version and decisions. Do not start a new review or import. If the source changed, tell me its decisions are kept as history.';
+
 const manuscriptInputs = [
   reviewOutputCopy.manuscriptPdf,
   reviewOutputCopy.sourceZip,
@@ -1136,6 +1139,29 @@ export class ReviewPanelClient {
       }, 'Asking ChatGPT to open the repository…');
   }
 
+  private async requestResume(): Promise<void> {
+    if (!this.bridge.sendMessage || this.busy || this.disposed || this.panel)
+      return;
+    this.busy = 'continue';
+    this.error = '';
+    this.message = 'Asking ChatGPT to find your saved reviews…';
+    this.render();
+    try {
+      await this.bridge.sendMessage(resumeRequest);
+      this.message = this.panel
+        ? ''
+        : 'Continue in ChatGPT to choose or reopen your saved review.';
+    } catch {
+      this.fail(
+        undefined,
+        "Couldn't send the request. Try again or ask ChatGPT to reopen your saved review.",
+      );
+    } finally {
+      this.busy = null;
+      if (!this.disposed) this.render();
+    }
+  }
+
   private async continueReview(): Promise<void> {
     if (!this.bridge.sendMessage || !this.panel || this.busy) return;
     this.busy = 'continue';
@@ -1548,6 +1574,26 @@ export class ReviewPanelClient {
     const alternate = this.make('div', undefined, 'rai-intake-alternatives');
     alternate.setAttribute('role', 'group');
     alternate.setAttribute('aria-label', 'More ways to start');
+    if (this.preparation?.state !== 'needs-input') {
+      if (this.bridge.sendMessage) {
+        const resume = this.button(
+          'Resume a saved review',
+          'resume-review',
+          () => this.requestResume(),
+          'rai-button rai-button-quiet',
+        );
+        resume.disabled = !!this.busy;
+        alternate.append(resume);
+      } else {
+        alternate.append(
+          this.make(
+            'p',
+            "Ask ChatGPT: 'Reopen my saved RAi review'",
+            'rai-file-note',
+          ),
+        );
+      }
+    }
     if (this.bridge.selectManuscript) {
       const select = this.button(
         'Choose saved files',
@@ -1639,6 +1685,7 @@ export class ReviewPanelClient {
       alternate.append(label);
     }
     if (
+      this.preparation?.state !== 'needs-input' ||
       this.bridge.selectManuscript ||
       this.bridge.importRepository ||
       this.bridge.sendMessage

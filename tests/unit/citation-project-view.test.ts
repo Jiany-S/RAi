@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 import { expect, it, vi } from 'vitest';
 import {
@@ -28,6 +29,17 @@ class Element {
   textContent = '';
   href = '';
   hidden = false;
+  disabled = false;
+  onclick?: Listener;
+  attributes: Record<string, string> = {};
+  readonly focus = vi.fn();
+  readonly scrollIntoView = vi.fn();
+  setAttribute(key: string, value: string) {
+    this.attributes[key] = value;
+  }
+  set innerHTML(_value: string) {
+    throw Error('UNSAFE_HTML');
+  }
   private currentValue: string;
   constructor(
     readonly id = '',
@@ -103,9 +115,23 @@ const pendingSnapshots = (count: number): PendingSnapshot[] =>
     state: 'received',
     limitations: [],
   }));
+type ProjectFixture = typeof project & {
+  activeSnapshotId?: string;
+  updatedAt?: string;
+};
+interface PortalFixtures {
+  project?: ProjectFixture;
+  catalog?: ProjectFixture[];
+  drafts?: Record<string, PendingSnapshot[]>;
+  reviews?: Outcome[];
+  projectListOnly?: boolean;
+  clipboardFails?: boolean;
+}
+
 async function harness(
   snapshots: PendingSnapshot[] = [],
   activeSnapshotId?: string,
+  options: PortalFixtures = {},
 ) {
   const elements = new Map<string, Element>();
   const el = (id: string) => {
@@ -120,9 +146,14 @@ async function harness(
     outcomes: Outcome[] = [],
     replaced: string[] = [];
   const ownedProject = {
-    ...project,
+    ...(options.project ?? project),
     ...(activeSnapshotId ? { activeSnapshotId } : {}),
   };
+  const reviewRequests: string[] = [];
+  const copied = vi.fn<(request: string) => Promise<void>>(async () => {
+    if (options.clipboardFails) throw Error('Clipboard unavailable');
+  });
+  const navigated: string[] = [];
   const transports: Upload[] = [];
   let failRefresh: 'catalog' | 'detail' | undefined;
   let interval: (() => void) | undefined,
@@ -183,7 +214,7 @@ async function harness(
       this.onload?.();
     }
   }
-  const fetch = vi.fn(async (path: string) => {
+  const fetch = vi.fn(async (path: string, init: RequestInit) => {
     if (path === '/auth/session')
       return Response.json({ csrfToken: 'synthetic-csrf' });
     if (path === '/api/citation-account')
@@ -198,13 +229,29 @@ async function harness(
       if (result.networkError) throw Error('SYNTHETIC_NETWORK_FAILURE');
       return Response.json(result.body, { status: result.status ?? 200 });
     }
+    if (path.includes('/chat-reviews?')) {
+      reviewRequests.push(path);
+      expect(init.method).toBe('GET');
+      expect(init.credentials).toBe('same-origin');
+      const response = options.reviews?.shift();
+      if (!response)
+        return Response.json({ code: 'REVIEW_NOT_FOUND' }, { status: 404 });
+      if (typeof response.body === 'string')
+        return new Response(response.body, { status: response.status ?? 200 });
+      return Response.json(response.body, { status: response.status ?? 200 });
+    }
     const catalog = path.startsWith('/api/citation-projects?');
     if (failRefresh === (catalog ? 'catalog' : 'detail'))
       return Response.json({ code: 'STORAGE_UNAVAILABLE' }, { status: 503 });
     return Response.json(
       catalog
-        ? { projects: [ownedProject] }
-        : { project: ownedProject, snapshots },
+        ? { projects: options.catalog ?? [ownedProject] }
+        : {
+            project:
+              options.catalog?.find((item) => path.endsWith('/' + item.id)) ??
+              ownedProject,
+            snapshots: options.drafts?.[path.split('/').at(-1)!] ?? snapshots,
+          },
     );
   });
   new Script(projectPageScript).runInNewContext({
@@ -219,9 +266,16 @@ async function harness(
       }
     },
     location: {
-      pathname: '/projects' + (snapshots.length ? '/' + project.id : ''),
-      assign() {},
+      pathname:
+        '/projects' +
+        (!options.projectListOnly && snapshots.length
+          ? '/' + ownedProject.id
+          : ''),
+      assign(path: string) {
+        navigated.push(path);
+      },
     },
+    navigator: { clipboard: { writeText: copied } },
     history: {
       replaceState: (_state: unknown, _title: string, path: string) => {
         replaced.push(path);
@@ -250,6 +304,9 @@ async function harness(
   );
   return {
     el,
+    copied,
+    navigated,
+    reviewRequests,
     requests,
     outcomes,
     transports,
@@ -422,7 +479,7 @@ it('explains where manuscript PDF reviews are saved before upload and on the exi
     mediaType: 'application/pdf',
   };
   const h = await harness([snapshot], snapshot.id);
-  const entry = h.el('snapshots').children[0]!;
+  const entry = h.el('project-next-action');
   expect(entry.children[0]).toMatchObject({
     textContent: 'Read PDF in ChatGPT',
     href: '/projects/' + project.id + '/review',
@@ -600,15 +657,10 @@ it('places review status, progress and findings before the supporting-paper form
 
 class PaperElement extends Element {
   dataset: Record<string, string> = {};
-  disabled = false;
   required = false;
   checked = false;
   open = false;
-  onclick?: Listener;
-  attributes: Record<string, string> = {};
   validationMessage = '';
-  readonly focus = vi.fn();
-  readonly scrollIntoView = vi.fn();
   get options() {
     return this.children;
   }
@@ -618,14 +670,8 @@ class PaperElement extends Element {
   setCustomValidity(message: string) {
     this.validationMessage = message;
   }
-  setAttribute(key: string, value: string) {
-    this.attributes[key] = value;
-  }
   insertBefore(item: Element, before: Element) {
     this.children.splice(this.children.indexOf(before), 0, item);
-  }
-  set innerHTML(_value: string) {
-    throw Error('UNSAFE_HTML');
   }
 }
 
@@ -921,4 +967,280 @@ it('renders paper data as text and keeps replace and remove behind the existing 
     path: h.base + '/' + storedPaper.id,
     body: paperFence,
   });
+});
+
+interface ReviewListFixture {
+  schemaVersion: string;
+  project: {
+    id: string;
+    title: string;
+    activeSnapshotId: string;
+    sourceGeneration: number;
+  };
+  reviews: {
+    handle: string;
+    version: number;
+    savedAt: string;
+    manuscript: { name: string; format: 'pdf' | 'latex' };
+    sourceStatus: 'current' | 'stale';
+  }[];
+  nextCursor: string | null;
+}
+
+function readListFixture(name: string): unknown {
+  return JSON.parse(
+    readFileSync(
+      new URL(
+        '../../docs/plans/chatgpt-ux-20261204/fixtures/review-list-' +
+          name +
+          '.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  ) as unknown;
+}
+const currentList = readListFixture('current') as ReviewListFixture;
+const staleList = readListFixture('stale') as ReviewListFixture;
+const catalogProject = {
+  ...project,
+  ...currentList.project,
+  updatedAt: '2026-12-04T10:15:00Z',
+};
+const draft = {
+  ...pendingSnapshots(1)[0]!,
+  id: catalogProject.activeSnapshotId,
+  projectId: catalogProject.id,
+  filename: 'calibration.zip',
+  mediaType: 'application/zip',
+  state: 'ready',
+};
+const firstReviewPagePath =
+  '/api/citation-projects/' + catalogProject.id + '/chat-reviews?limit=10';
+
+function listHarness(reviews: Outcome[], options: PortalFixtures = {}) {
+  return harness([draft], draft.id, {
+    project: catalogProject,
+    reviews,
+    ...options,
+  });
+}
+const clickEvent = { preventDefault() {} };
+
+it('brings the selected project detail and next action above import and owned projects and focuses its heading', async () => {
+  const detail = projectPageHtml.indexOf('id="detail-heading" tabindex="-1"');
+  expect(detail).toBeGreaterThan(0);
+  expect(detail).toBeLessThan(projectPageHtml.indexOf('id="upload-heading"'));
+  expect(detail).toBeLessThan(projectPageHtml.indexOf('id="projects-heading"'));
+  const h = await listHarness([{ body: readListFixture('empty') }]);
+  expect(h.el('detail-heading').textContent).toBe(catalogProject.title);
+  expect(h.el('detail-heading').focus).toHaveBeenCalledWith({
+    preventScroll: true,
+  });
+  expect(h.el('detail-heading').scrollIntoView).toHaveBeenCalledWith({
+    block: 'start',
+  });
+  expect(h.el('current-draft').textContent).toBe(
+    'Current draft: calibration.zip · LaTeX',
+  );
+  expect(h.el('last-changed').textContent).toBe(
+    'Last changed 4 Dec 2026, 10:15:00 UTC',
+  );
+  expect(h.el('project-next-action').children[0]!.textContent).toBe(
+    'Open citation review',
+  );
+  expect(h.el('last-changed').textContent).not.toContain('Last reviewed');
+  expect(reviewPageHtml).toContain('Legacy saved reports');
+});
+
+it('distinguishes identical project titles using the current filename and last-changed time', async () => {
+  const second = {
+    ...catalogProject,
+    id: '00000000-0000-4000-8000-000000000052',
+    activeSnapshotId: '00000000-0000-4000-8000-000000000053',
+    updatedAt: '2026-12-04T11:15:00Z',
+  };
+  const nextDraft = {
+    ...draft,
+    id: second.activeSnapshotId,
+    projectId: second.id,
+    filename: 'extended.pdf',
+  };
+  const h = await listHarness([{ body: currentList }], {
+    catalog: [catalogProject, second],
+    drafts: { [second.id]: [nextDraft] },
+  });
+  const rows = h.el('projects').children;
+  expect(rows).toHaveLength(2);
+  expect(rows[0]!.children[0]!.textContent).toBe(
+    rows[1]!.children[0]!.textContent,
+  );
+  expect(rows[0]!.children[1]!.textContent).toBe(
+    ' — calibration.zip · Last changed 4 Dec 2026, 10:15:00 UTC',
+  );
+  await vi.waitFor(() =>
+    expect(rows[1]!.children[1]!.textContent).toBe(
+      ' — extended.pdf · Last changed 4 Dec 2026, 11:15:00 UTC',
+    ),
+  );
+  expect(rows[1]!.children[0]!.href).toBe('/projects/' + second.id);
+  expect(h.el('target').children[4]!.textContent).toContain(
+    'extended.pdf · Last changed',
+  );
+});
+
+it('renders a current saved review as text and copies only human-readable review identifiers', async () => {
+  const payload = structuredClone(currentList);
+  const name = '<img src=x onerror=alert(1)> Manuscript';
+  payload.reviews[0]!.manuscript = { name, format: 'pdf' };
+  const h = await listHarness([{ body: payload }]);
+  await vi.waitFor(() =>
+    expect(h.el('saved-chatgpt-items').children).toHaveLength(1),
+  );
+  const row = h.el('saved-chatgpt-items').children[0]!;
+  expect(h.reviewRequests).toEqual([firstReviewPagePath]);
+  expect(row.children[0]).toMatchObject({ id: 'strong', textContent: name });
+  expect(row.children[1]!.textContent).toBe(
+    'PDF · Saved 4 Dec 2026, 10:00:00 UTC · Current',
+  );
+  const [copy, link] = row.children[2]!.children;
+  expect(copy!.textContent).toBe('Continue in ChatGPT');
+  expect(link).toMatchObject({
+    textContent: 'Open ChatGPT',
+    href: 'https://chatgpt.com/',
+  });
+  await copy!.onclick!(clickEvent);
+  const request = h.copied.mock.calls[0]![0];
+  expect(request).toContain(
+    'Use RAi to reopen my saved review of "' +
+      name +
+      '" from 4 Dec 2026, 10:00:00 UTC in project "' +
+      catalogProject.title +
+      '".',
+  );
+  expect(request).not.toContain(currentList.reviews[0]!.handle);
+  expect(request).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|https?:\/\//i);
+  expect(h.el('saved-chatgpt-copy').textContent).toContain('Request copied.');
+});
+
+it('offers a fresh ChatGPT review for stale history and exposes a manual copy if the clipboard is unavailable', async () => {
+  const h = await listHarness([{ body: staleList }], { clipboardFails: true });
+  await vi.waitFor(() =>
+    expect(h.el('saved-chatgpt-items').children).toHaveLength(1),
+  );
+  const row = h.el('saved-chatgpt-items').children[0]!;
+  expect(row.children[1]!.textContent).toBe(
+    'LaTeX · Saved 4 Dec 2026, 10:00:00 UTC · Source changed – history only',
+  );
+  expect(row.children[2]!.textContent).toContain(
+    'Decisions are kept as history.',
+  );
+  const copy = row.children[3]!.children[0]!;
+  expect(copy.textContent).toBe('Start a fresh review');
+  await copy.onclick!(clickEvent);
+  const request = h.copied.mock.calls[0]![0];
+  expect(request).toBe(
+    'Use RAi to start a fresh review of the current draft in project "' +
+      catalogProject.title +
+      '". Keep the older review and its decisions as history.',
+  );
+  expect(request).not.toContain(staleList.reviews[0]!.handle);
+  expect(h.el('saved-chatgpt-copy').textContent).toContain(request);
+});
+
+it.each([
+  [
+    200,
+    readListFixture('empty'),
+    'No saved ChatGPT reviews for this project yet.',
+  ],
+  [
+    200,
+    readListFixture('tool-result'),
+    "Saved ChatGPT reviews aren't available on this server yet.",
+  ],
+  [
+    401,
+    { code: 'UNAUTHORIZED' },
+    'Your session expired. Sign in again to see saved ChatGPT reviews.',
+  ],
+  [
+    404,
+    { code: 'REVIEW_NOT_FOUND' },
+    "Saved ChatGPT reviews aren't available on this server yet.",
+  ],
+  [
+    404,
+    '<html>Route not found</html>',
+    "Saved ChatGPT reviews aren't available on this server yet.",
+  ],
+] as const)(
+  'handles a %s list response without losing the project detail',
+  async (status, body, message) => {
+    const h = await listHarness([{ status, body }]);
+    await vi.waitFor(() =>
+      expect(h.el('saved-chatgpt-status').textContent).toBe(message),
+    );
+    expect(h.el('saved-chatgpt-items').children).toHaveLength(0);
+    expect(h.el('detail').hidden).toBe(false);
+    expect(h.navigated).toEqual([]);
+    if (status === 401)
+      expect(h.el('saved-chatgpt-status').children.at(-1)!.href).toBe(
+        '/auth/login?returnTo=' +
+          encodeURIComponent('/projects/' + catalogProject.id),
+      );
+  },
+);
+
+it('follows an opaque cursor and restarts at the first page after a list-changed response', async () => {
+  const cursor = 'next /+?';
+  const h = await listHarness([
+    { body: { ...currentList, nextCursor: cursor } },
+    { status: 409, body: readListFixture('changed') },
+    { body: { ...currentList, nextCursor: cursor } },
+    { body: staleList },
+  ]);
+  const action = h.el('saved-chatgpt-action');
+  await vi.waitFor(() => expect(action.textContent).toBe('Show more'));
+  await action.onclick!(clickEvent);
+  expect(h.el('saved-chatgpt-status').textContent).toBe(
+    'The saved reviews changed. Refresh the list.',
+  );
+  expect(h.el('saved-chatgpt-items').children).toHaveLength(0);
+  expect(action.textContent).toBe('Refresh');
+  await action.onclick!(clickEvent);
+  expect(action.textContent).toBe('Show more');
+  await action.onclick!(clickEvent);
+  expect(h.el('saved-chatgpt-items').children).toHaveLength(2);
+  expect(action.hidden).toBe(true);
+  expect(h.reviewRequests).toEqual([
+    firstReviewPagePath,
+    firstReviewPagePath + '&after=' + encodeURIComponent(cursor),
+    firstReviewPagePath,
+    firstReviewPagePath + '&after=' + encodeURIComponent(cursor),
+  ]);
+});
+
+it('keeps the loaded page on storage failure and retries the same cursor explicitly', async () => {
+  const cursor = 'later';
+  const h = await listHarness([
+    { body: { ...currentList, nextCursor: cursor } },
+    { status: 503, body: readListFixture('unavailable') },
+    { body: staleList },
+  ]);
+  const action = h.el('saved-chatgpt-action');
+  await vi.waitFor(() => expect(action.textContent).toBe('Show more'));
+  await action.onclick!(clickEvent);
+  expect(h.el('saved-chatgpt-items').children).toHaveLength(1);
+  expect(h.el('saved-chatgpt-status').textContent).toBe(
+    "Saved reviews couldn't be loaded. Try again.",
+  );
+  expect(action.textContent).toBe('Retry');
+  await action.onclick!(clickEvent);
+  expect(h.el('saved-chatgpt-items').children).toHaveLength(2);
+  expect(h.reviewRequests).toEqual([
+    firstReviewPagePath,
+    firstReviewPagePath + '&after=later',
+    firstReviewPagePath + '&after=later',
+  ]);
 });
