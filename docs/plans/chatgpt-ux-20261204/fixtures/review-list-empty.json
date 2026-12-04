@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "rai-review-list@1",
+  "project": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "title": "Synthetic calibration manuscript",
+    "activeSnapshotId": "00000000-0000-4000-8000-000000000002",
+    "sourceGeneration": 2
+  },
+  "reviews": [],
+  "nextCursor": null
+}

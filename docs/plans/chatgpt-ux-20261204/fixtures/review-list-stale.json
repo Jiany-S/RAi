@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "rai-review-list@1",
+  "project": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "title": "Synthetic calibration manuscript",
+    "activeSnapshotId": "00000000-0000-4000-8000-000000000002",
+    "sourceGeneration": 2
+  },
+  "reviews": [
+    {
+      "handle": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "version": 3,
+      "savedAt": "2026-12-04T10:00:00Z",
+      "manuscript": {
+        "name": "Synthetic calibration manuscript",
+        "format": "latex"
+      },
+      "sourceStatus": "stale"
+    }
+  ],
+  "nextCursor": null
+}

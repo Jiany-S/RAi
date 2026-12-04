@@ -1,0 +1,171 @@
+{
+  "sourcePin": "9dbeb54b58e1f93dcc0076fd077114f8cd942b23",
+  "publicationBranch": "codex/ux-parallel-plan-20261204",
+  "targetBranch": "codex/chatgpt-native-prototype",
+  "deadline": "Today, 4 December 2026, end of day Asia/Beirut. Deliver reviewable checkpoints early; no claim of completion without the stated checks.",
+  "owners": {
+    "Amir": {
+      "github": "AmzBG",
+      "branch": "codex/ux-amir-review-continuity",
+      "scope": "Saved-review listing/resume, persistence, connection and download behavior; existing source/export regression checks.",
+      "files": [
+        "src/chatgpt-review/service.ts",
+        "src/chatgpt-review/state.ts",
+        "src/chatgpt-review/store.ts",
+        "src/chatgpt-review/workflow-contracts.ts",
+        "src/chatgpt-review/mcp.ts",
+        "src/chatgpt-review/downloads.ts",
+        "src/chatgpt-review/host-bridge.ts",
+        "src/chatgpt-review/entry.ts",
+        "src/chatgpt-review/source-layout.ts",
+        "src/citation-projects/app.ts",
+        "src/citation-projects/citation-template.ts",
+        "src/chatgpt-review/http.ts",
+        "src/chatgpt-review/review-list-contracts.ts",
+        "tests/unit/chatgpt-host-bridge.test.ts",
+        "tests/unit/chatgpt-source-layout-boundaries.test.ts",
+        "tests/unit/owned-citation-template.test.ts",
+        "tests/e2e/chatgpt-review-authority.test.ts",
+        "tests/integration/chatgpt-review-store.test.ts",
+        "tests/security/chatgpt-ui-capabilities.test.ts",
+        "tests/security/chatgpt-downloads.test.ts",
+        "tests/security/chatgpt-resource-transport.test.ts",
+        "tests/unit/chatgpt-review-resume.test.ts",
+        "tests/e2e/chatgpt-review-resume.test.ts",
+        "tests/integration/chatgpt-review-resume.test.ts",
+        "docs/evidence/chatgpt-ux-amir-20261204.md",
+        "docs/evidence/chatgpt-ux-amir-20261204.json",
+        "src/citation-projects/http.ts",
+        "src/citation-projects/review-http.ts",
+        "src/citation-projects/owned-review.ts",
+        "src/citation-projects/supporting-papers.ts",
+        "tests/integration/supporting-papers-http.test.ts",
+        "tests/integration/owned-review-journey.test.ts"
+      ]
+    },
+    "Jad": {
+      "github": "Jadjnm",
+      "branch": "codex/ux-jad-native-interface",
+      "scope": "All researcher-facing layout, copy, onboarding, source preparation, compact findings, status, navigation/resume affordances, and accessibility.",
+      "files": [
+        "src/chatgpt-review/client.ts",
+        "src/chatgpt-review/styles.ts",
+        "src/chatgpt-review/presentation.ts",
+        "src/citation-projects/view.ts",
+        "src/citation-projects/review-view.ts",
+        "src/citation-projects/supporting-papers-view.ts",
+        "src/chatgpt-review/progress-presentation.ts",
+        "src/citation-projects/review-output-copy.ts",
+        "scripts/preview-chatgpt-review.mjs",
+        "tests/unit/chatgpt-review-client.test.ts",
+        "tests/unit/chatgpt-review-presentation.test.ts",
+        "tests/unit/citation-project-view.test.ts",
+        "tests/e2e/chatgpt-review-ui.test.ts",
+        "tests/e2e/citation-project-interface.test.ts",
+        "tests/unit/chatgpt-ux-presentation.test.ts",
+        "tests/helpers/chatgpt-ux-ui-fixtures.ts",
+        "docs/evidence/chatgpt-ux-jad-20261204.md",
+        "docs/evidence/chatgpt-ux-jad-20261204.json"
+      ]
+    }
+  },
+  "integrationOwner": {
+    "name": "Jiany",
+    "scope": "Compose the two independent PRs; perform one final UI resource/cache-version bump if needed; consolidate shared docs; verify the real native journey and manage required review/release gates.",
+    "files": [
+      "src/chatgpt-review/ui-resource.ts",
+      "docs/api-contracts.md",
+      "docs/failure-matrix.md",
+      "docs/threat-model.md",
+      "docs/delivery-plan.md",
+      "docs/chatgpt-ui-team-handoff.md",
+      "scripts/validate.mjs",
+      "scripts/build-chatgpt-ui.mjs"
+    ]
+  },
+  "frozen": [
+    "src/chatgpt-review/contracts.ts",
+    "package.json",
+    "pnpm-lock.yaml",
+    "src/db/migrations/**",
+    "docs/plans/chatgpt-ux-20261204/**",
+    "src/citation-projects/contracts.ts",
+    "src/db/schema/chatgpt-review.ts"
+  ],
+  "coverage": [
+    {
+      "finding": "F1",
+      "ui": "Jad: canonical intake, next action, truthful reconnect instructions.",
+      "behavior": "Amir: preserve existing bridge/auth recovery and saved-review continuity."
+    },
+    {
+      "finding": "F2",
+      "ui": "Jad: consistent PDF/HTML/ZIP and persistence expectations.",
+      "behavior": "Amir: preserve actual format and accepted-only export guarantees."
+    },
+    {
+      "finding": "F3",
+      "ui": "Jad: responsive card, themes, composer clearance and keyboard checks.",
+      "behavior": "Jiany: final resource/cache verification after composition."
+    },
+    {
+      "finding": "F4",
+      "ui": "Jad: clear saved/error/retry states using existing bridge contracts.",
+      "behavior": "Amir: authoritative save/reopen/download and original export regressions."
+    },
+    {
+      "finding": "F5",
+      "ui": "Jad: findings before source forms, minimal metadata, visible evidence limits.",
+      "behavior": "Amir: retain existing owner/source-generation constraints and invalidation."
+    },
+    {
+      "finding": "F6",
+      "ui": "Jad: concise reading path, exact passages, jump to edit and stable focus.",
+      "behavior": "Amir: retain acceptance eligibility and exact-version action handling."
+    },
+    {
+      "finding": "F7",
+      "ui": "Jad: project navigation, Resume button and portal summary against fixtures.",
+      "behavior": "Amir: read-only native list API/MCP, durable same-handle resume."
+    },
+    {
+      "finding": "F8",
+      "ui": "Jad: separate inspection, decisions, save status and output readiness.",
+      "behavior": "Amir: keep existing authoritative panel fields and export eligibility unchanged."
+    }
+  ],
+  "independence": [
+    "Both implementation branches start from the same published plan commit containing the native source and synthetic fixtures. Neither issue is a start dependency of the other.",
+    "Jad uses the checked-in JSON fixtures and existing ReviewBridge.sendMessage; no import from an Amir-owned new TypeScript module is needed to compile or test UI work.",
+    "Amir implements the frozen read-only wire contract and tests it through service/MCP/HTTP using existing owner authorization. No frontend change is needed to compile or test his work.",
+    "The existing rai-review-panel@1 and ReviewBridge interfaces remain unchanged. New list schemas belong to Amir; UI copy/progress helpers belong to Jad.",
+    "Production and test files each have one owner. Use separate evidence receipts; do not both edit shared docs or resource-version files.",
+    "Combined native release verification happens after composition under Jiany. It is an integration gate, not a reason to wait before implementing or submitting either PR."
+  ],
+  "api": {
+    "http": "GET /api/citation-projects/:projectId/chat-reviews?limit=10&after=<opaque-cursor>",
+    "mcp": "rai_review_list({projectId,limit?,after?})",
+    "limit": {
+      "default": 10,
+      "max": 20
+    },
+    "successSchema": "rai-review-list@1",
+    "summaryFields": [
+      "handle",
+      "version",
+      "savedAt",
+      "manuscript.name",
+      "manuscript.format",
+      "sourceStatus"
+    ],
+    "mcpWrapper": "{status:'ok', result:<HTTP success payload>}",
+    "errors": {
+      "401": "UNAUTHORIZED",
+      "404": "REVIEW_NOT_FOUND",
+      "409": "REVIEW_LIST_CHANGED",
+      "503": "REVIEW_STORAGE_UNAVAILABLE"
+    },
+    "resume": "Call existing rai_review_panel with the returned internal handle. Never call open/import to resume. Private app capabilities are returned only through the existing authorized panel path.",
+    "cursor": "Bind owner/project/current snapshot/source generation and the saved handles/versions/times. Interleaved changes return REVIEW_LIST_CHANGED; refresh the list. No foreign-owner metadata or full artifacts are returned."
+  }
+}
