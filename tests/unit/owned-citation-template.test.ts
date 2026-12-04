@@ -415,6 +415,43 @@ it.each(['\n', '\r\n', '\r'])(
   },
 );
 
+it.each(['\n', '\r\n', '\r'])(
+  'does not keep citep because of a citation after an included file ends with %j',
+  async (lineEnding) => {
+    const original = draft('', '\\input{examples}');
+    const input = {
+      ...original,
+      sources: {
+        ...original.sources,
+        'examples.tex':
+          'Earlier work \\cite{synthetic}.' +
+          lineEnding +
+          '\\endinput' +
+          lineEnding +
+          'Unused example \\citep{synthetic}.' +
+          lineEnding,
+      },
+    };
+    const chosen = manuscriptCitationTemplate(input, generic)!;
+    expect(chosen.citationCommand).toBe('cite');
+    const { artifact } = await accepted(chosen, input);
+    expect(artifact.proposedSources['main.tex']).toContain('\\cite{synthetic}');
+    expect(artifact.proposedSources['main.tex']).not.toContain('\\citep{');
+  },
+);
+
+it('still counts a citation on the same line as endinput, which TeX reads', () => {
+  const original = draft('', '\\input{examples}');
+  const input = {
+    ...original,
+    sources: {
+      ...original.sources,
+      'examples.tex': '\\endinput Earlier work \\citep{synthetic}.\n',
+    },
+  };
+  expect(manuscriptCitationTemplate(input, generic)).toBe(generic);
+});
+
 it('honors declarations on the same line as endinput and resumes the parent', () => {
   const original = draft('\\input{preamble}\n\\usepackage{biblatex}');
   const input = {

@@ -69,14 +69,50 @@ function packages(project: Project): Set<string> {
   return found;
 }
 
+/**
+ * Offset where TeX stops reading a file: the end of the line holding its first
+ * top-level \endinput, using the same brace and conditional rules as packages().
+ */
+function activeLength(text: string): number {
+  let depth = 0;
+  let conditionalDepth = 0;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (character === '{') depth++;
+    if (character === '}') depth--;
+    if (character !== '\\') continue;
+    const command = /^\\([A-Za-z@]+|[^\r\n])/u.exec(text.slice(index));
+    if (!command) continue;
+    index += command[0].length - 1;
+    const name = command[1]!;
+    if (depth !== 0) continue;
+    if (/^if/u.test(name)) conditionalDepth++;
+    if (name === 'fi') conditionalDepth = Math.max(0, conditionalDepth - 1);
+    if (conditionalDepth || name !== 'endinput') continue;
+    // TeX finishes the current line before ending the included file.
+    const lineEnd = text.slice(index + 1).search(/[\r\n]/u);
+    return lineEnd >= 0 ? index + 1 + lineEnd : text.length;
+  }
+  return text.length;
+}
+
 function commands(draft: Draft): Set<string> | undefined {
   const project = openDraft(draft);
   if (!project) return undefined;
   const root = project.proseSources[project.root];
   if (root === undefined) return undefined;
   const available = new Set<string>(['cite']);
+  const active = new Map<string, number>();
   for (const citation of project.citations) {
-    if (citation.inText) available.add(citation.command.replace(/\*$/u, ''));
+    if (!citation.inText) continue;
+    // Text after an included file's \endinput is never typeset, so its
+    // citations cannot show which commands the manuscript actually defines.
+    const text = project.proseSources[citation.file];
+    if (text === undefined) continue;
+    if (!active.has(citation.file))
+      active.set(citation.file, activeLength(text));
+    if (citation.commandSpan.start >= active.get(citation.file)!) continue;
+    available.add(citation.command.replace(/\*$/u, ''));
   }
   const loaded = packages(project);
   if (loaded.has('natbib')) available.add('citep');
