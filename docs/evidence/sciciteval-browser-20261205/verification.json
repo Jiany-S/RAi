@@ -1,0 +1,99 @@
+{
+  "version": "sciciteval-browser59-publication-checks@1",
+  "date": "2026-12-05",
+  "platform": {
+    "os": "Windows",
+    "node": "24.22.2",
+    "pnpm": "10.32.1",
+    "python": "3.14.3"
+  },
+  "recordedResponseReplay": {
+    "status": "passed",
+    "pairs": 59,
+    "countedFirstReplies": 118,
+    "archivedFirstReplies": 120,
+    "paperFamilies": 42,
+    "nativeLabelAgreement": "48/59",
+    "raiLabelAgreement": "47/59",
+    "bootstrapDrawsReproduced": 10000,
+    "bootstrapSeed": 6205,
+    "newInferenceCalls": 0
+  },
+  "cleanCheckout": {
+    "status": "passed",
+    "method": "Extract only public bundle, replay and integrity tests from staged Git tree 06e50788d12416fbdb286116af1f7cca8652d664; rerun offline bootstrap and both fixture suites without dependencies or private workspace data.",
+    "privateWorkspaceOrDependenciesRequired": false,
+    "frozenScorerTestsPassed": 23,
+    "publicationIntegrityTestsPassed": 6
+  },
+  "publicationChecks": {
+    "pinnedDependencyInstall": "passed",
+    "pnpmFormat": "passed",
+    "typecheck": "passed in pnpm verify",
+    "lint": "passed in pnpm verify",
+    "formatCheck": "passed in pnpm verify",
+    "gitDiffCheck": "passed; frozen CRLF receipts preserved with cr-at-eol attributes",
+    "privateIdentifierAndCredentialScan": "passed",
+    "later11ArtifactFilesIncluded": 0,
+    "productSourceOrDependencyChanges": false,
+    "pythonStudyTestsPassed": 34,
+    "nonContainerNodeTestFilesPassed": 216,
+    "nonContainerNodeTestsPassed": 3274,
+    "remainingOfflineChecks": [
+      {
+        "command": "pnpm eval:smoke",
+        "exitCode": 0
+      },
+      {
+        "command": "pnpm eval:review:offline-pair",
+        "exitCode": 0
+      },
+      {
+        "command": "pnpm legacy:eval:smoke",
+        "exitCode": 0
+      },
+      {
+        "command": "pnpm build",
+        "exitCode": 0
+      }
+    ]
+  },
+  "fullRepositoryVerification": {
+    "command": "pnpm verify",
+    "status": "blocked-by-container-runtime",
+    "exitCode": 1,
+    "allChecksPassed": false,
+    "nonContainerTests": {
+      "filesPassed": 216,
+      "testsPassed": 3274,
+      "durationSeconds": 606.1
+    },
+    "integration": {
+      "status": "environment failure; repeated runtime-startup checks stopped",
+      "observedCompletedFileResults": 5,
+      "observedFailedTests": 1,
+      "observedSkippedTests": 83,
+      "remainingIntegrationTestsCompleted": false,
+      "diagnosticRetry": "Documented TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1 focused journey retry also failed at PostgreSqlContainer.start",
+      "diagnosticError": "Could not find a working container runtime strategy"
+    },
+    "containerBuild": "not run: working runtime unavailable",
+    "containerSmoke": "not run: working runtime unavailable",
+    "legacyWorkflowRehearsal": "not run: requires PostgreSQL container",
+    "remainingOfflineChecks": "Study tests, all three offline smoke commands, offline pair and build passed separately after container failure. No complete local-suite claim."
+  },
+  "scientificAdjudication": "pending; publication authorized, dataset labels retained",
+  "ci": {
+    "pullRequest": "https://github.com/Jiany-S/RAi/pull/213",
+    "statusAtPublication": "pending for final head; authoritative live status is on the PR",
+    "merged": false
+  },
+  "logSha256": {
+    "publication59-format.log": "473b9b35be70cb03a304b6aae3e97b285a8a67696e723ee40ef9b75490e84ca6",
+    "publication59-verify.log": "0cff414d225e40c83d075d92acb9d38865779e13d4a37086738d0901ebf68507",
+    "publication59-container-diagnostic.log": "463f2171d724956ee7ebdfbc3941c9615f8c9e68d48ee2d9b2479d9e544a1859",
+    "publication59-python-study.log": "e5fb7cdf5062f0788267c48182a4052ba2cd5e3b3ea743eeccbf1553c4ba259e",
+    "publication59-remaining-checks.log": "474ad102d079060b112331b06429307c768cae584c6690977cf1d63683ba39f0"
+  },
+  "replayProgramSha256": "7495388a87bad896ec041d3aab2af58d05ef8e41dfb4651a8c425312c97f76aa"
+}

@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_d136efaea498",
+"verdict": "supported",
+"claimQuote": "Single image super-resolution is the task of generating a high-resolution image from a low-resolution one.",
+"evidenceQuote": "generating a high-resolution (HR) image given a low-resolution (LR) image, commonly referred as single image super-resolution (SISR)",
+"reason": "The passage explicitly defines single image super-resolution as generating a high-resolution image from a low-resolution image, fully supporting the claim."
+}
+]
+}

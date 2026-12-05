@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_35ff7680f5c4",
+"verdict": "partially-supported",
+"claimQuote": "two existing public datasets that contain instructions for tuning large language models",
+"evidenceQuote": "are two notable recent datasets that use extensive manual annotation for collecting instructions to construct T0",
+"reason": "The passage identifies both datasets and supports their use in instruction tuning, but does not establish their public availability or the abbreviation 'super-NI'."
+}
+]
+}

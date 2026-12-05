@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_6e50c2520829",
+"verdict": "supported",
+"claimQuote": "BERTSum is a specialized variant of BERT on the task of extractive summarization, picking out the sentences from a text to constitute its summary.",
+"evidenceQuote": "We adopt the popular BERTSum (Liu and Lapata, 2019) for extractive summarization. With the contextualized representation from BERT, the model uses a binary classifier to predict whether each sentence belongs in the summary.",
+"reason": "The passage describes BERTSum as a BERT-based extractive summarization model that classifies sentences according to whether they belong in the summary, supporting both the model characterization and its sentence-selection function."
+}
+]
+}

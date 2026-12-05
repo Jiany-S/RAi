@@ -6,6 +6,10 @@ For current implementation of upload → ChatGPT review → authenticated decisi
 [the hosted journey](citation-review-hosted-journey.md). Actual deployment/client acceptance is
 recorded separately from local fixture checks.
 
+The December 5 [59-pair ChatGPT passage comparison](citation-review-sciciteval-browser-results.md)
+includes a clean-checkout offline replay. Its scope and post-result exclusions must accompany
+the figures; it is distinct from the full-project/retrieval studies below.
+
 | Need                            | Read                                                                                                                                                               |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Scope, user and boundaries      | [Charter](project-charter.md), [architecture](citation-review-architecture.md)                                                                                     |

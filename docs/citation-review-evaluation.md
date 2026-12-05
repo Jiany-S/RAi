@@ -1,5 +1,10 @@
 # Citation-review evaluation protocol
 
+The December 5 [59-pair recorded ChatGPT passage comparison](citation-review-sciciteval-browser-results.md)
+has an offline, hash-verified replay: native dataset-label agreement 48/59 versus RAi policy/plugin
+context 47/59. Read its sequential selection, post-result pair/batch exclusions and supplied-passage
+scope before using the figures; it does not establish whole-manuscript accuracy or equivalence.
+
 The December 1 [selected-source follow-up comparison](citation-review-selected-source-results.md)
 repaired an exposed acquisition miss in both arms, then rejected two candidates. Literal-query
 preparation lost useful decisions despite fewer actions. A section map passed exposed development

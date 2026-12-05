@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_13614153f01c",
+"verdict": "partially-supported",
+"claimQuote": "FPGA often have under 15 MB memory. (For example, the Xilinx Vertex-7 FPGA has a maximum of 12.5 MB",
+"evidenceQuote": "FPGAs often have less than 10MB111For example, the Xilinx Vertex-7 FPGA has a maximum of 8.5 MBytes",
+"reason": "The passage supports the general memory limitation, since under 10 MB implies under 15 MB, and confirms the absence of off-chip memory or storage. However, the specific maximum is 8.5 MB, not 12.5 MB."
+}
+]
+}

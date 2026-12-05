@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_8d491ac56025",
+      "verdict": "partially-supported",
+      "claimQuote": "There are three most widely adopted limitations of GNNs : over-smoothing, over-fitting and over-squashing.",
+      "evidenceQuote": "they suffer from problems of limited expressiveness, over-smoothing, and over-squashing.",
+      "reason": "The passage supports the definitions of over-smoothing and over-squashing but identifies limited expressiveness rather than over-fitting as the third limitation. It also does not establish the claimed prevalence ranking."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_a701bb3603af",
+"verdict": "partially-supported",
+"claimQuote": "Instance segmentation is a new type of computer vision task",
+"evidenceQuote": "It therefore combines elements from the classical computer vision tasks of object detection, where the goal is to classify individual objects and localize each using a bounding box, and semantic segmentation",
+"reason": "The passage supports the task's objective and combination of object detection, bounding-box localization, and semantic segmentation, but does not establish that instance segmentation is new."
+}
+]
+}

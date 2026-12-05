@@ -1,0 +1,242 @@
+[
+  {
+    "attempt": "01-generic",
+    "ordinal": 1,
+    "arm": "generic",
+    "id": "case_96f2b7cea0a9",
+    "input": "cases/01/case.json",
+    "request": "requests/01-generic.txt"
+  },
+  {
+    "attempt": "01-rai",
+    "ordinal": 1,
+    "arm": "rai",
+    "id": "case_96f2b7cea0a9",
+    "input": "cases/01/case.json",
+    "request": "requests/01-rai.txt"
+  },
+  {
+    "attempt": "02-rai",
+    "ordinal": 2,
+    "arm": "rai",
+    "id": "case_2b0ca9167e22",
+    "input": "cases/02/case.json",
+    "request": "requests/02-rai.txt"
+  },
+  {
+    "attempt": "02-generic",
+    "ordinal": 2,
+    "arm": "generic",
+    "id": "case_2b0ca9167e22",
+    "input": "cases/02/case.json",
+    "request": "requests/02-generic.txt"
+  },
+  {
+    "attempt": "03-generic",
+    "ordinal": 3,
+    "arm": "generic",
+    "id": "case_94a92e9f6bf4",
+    "input": "cases/03/case.json",
+    "request": "requests/03-generic.txt"
+  },
+  {
+    "attempt": "03-rai",
+    "ordinal": 3,
+    "arm": "rai",
+    "id": "case_94a92e9f6bf4",
+    "input": "cases/03/case.json",
+    "request": "requests/03-rai.txt"
+  },
+  {
+    "attempt": "04-rai",
+    "ordinal": 4,
+    "arm": "rai",
+    "id": "case_039631fef2db",
+    "input": "cases/04/case.json",
+    "request": "requests/04-rai.txt"
+  },
+  {
+    "attempt": "04-generic",
+    "ordinal": 4,
+    "arm": "generic",
+    "id": "case_039631fef2db",
+    "input": "cases/04/case.json",
+    "request": "requests/04-generic.txt"
+  },
+  {
+    "attempt": "05-generic",
+    "ordinal": 5,
+    "arm": "generic",
+    "id": "case_4fcc71e8bfc7",
+    "input": "cases/05/case.json",
+    "request": "requests/05-generic.txt"
+  },
+  {
+    "attempt": "05-rai",
+    "ordinal": 5,
+    "arm": "rai",
+    "id": "case_4fcc71e8bfc7",
+    "input": "cases/05/case.json",
+    "request": "requests/05-rai.txt"
+  },
+  {
+    "attempt": "06-rai",
+    "ordinal": 6,
+    "arm": "rai",
+    "id": "case_de2f806410a0",
+    "input": "cases/06/case.json",
+    "request": "requests/06-rai.txt"
+  },
+  {
+    "attempt": "06-generic",
+    "ordinal": 6,
+    "arm": "generic",
+    "id": "case_de2f806410a0",
+    "input": "cases/06/case.json",
+    "request": "requests/06-generic.txt"
+  },
+  {
+    "attempt": "07-generic",
+    "ordinal": 7,
+    "arm": "generic",
+    "id": "case_6e4000291483",
+    "input": "cases/07/case.json",
+    "request": "requests/07-generic.txt"
+  },
+  {
+    "attempt": "07-rai",
+    "ordinal": 7,
+    "arm": "rai",
+    "id": "case_6e4000291483",
+    "input": "cases/07/case.json",
+    "request": "requests/07-rai.txt"
+  },
+  {
+    "attempt": "08-rai",
+    "ordinal": 8,
+    "arm": "rai",
+    "id": "case_c88d7531fbc8",
+    "input": "cases/08/case.json",
+    "request": "requests/08-rai.txt"
+  },
+  {
+    "attempt": "08-generic",
+    "ordinal": 8,
+    "arm": "generic",
+    "id": "case_c88d7531fbc8",
+    "input": "cases/08/case.json",
+    "request": "requests/08-generic.txt"
+  },
+  {
+    "attempt": "09-generic",
+    "ordinal": 9,
+    "arm": "generic",
+    "id": "case_23559aa99c7e",
+    "input": "cases/09/case.json",
+    "request": "requests/09-generic.txt"
+  },
+  {
+    "attempt": "09-rai",
+    "ordinal": 9,
+    "arm": "rai",
+    "id": "case_23559aa99c7e",
+    "input": "cases/09/case.json",
+    "request": "requests/09-rai.txt"
+  },
+  {
+    "attempt": "10-rai",
+    "ordinal": 10,
+    "arm": "rai",
+    "id": "case_89eadf16adfb",
+    "input": "cases/10/case.json",
+    "request": "requests/10-rai.txt"
+  },
+  {
+    "attempt": "10-generic",
+    "ordinal": 10,
+    "arm": "generic",
+    "id": "case_89eadf16adfb",
+    "input": "cases/10/case.json",
+    "request": "requests/10-generic.txt"
+  },
+  {
+    "attempt": "11-generic",
+    "ordinal": 11,
+    "arm": "generic",
+    "id": "case_73351067b123",
+    "input": "cases/11/case.json",
+    "request": "requests/11-generic.txt"
+  },
+  {
+    "attempt": "11-rai",
+    "ordinal": 11,
+    "arm": "rai",
+    "id": "case_73351067b123",
+    "input": "cases/11/case.json",
+    "request": "requests/11-rai.txt"
+  },
+  {
+    "attempt": "12-rai",
+    "ordinal": 12,
+    "arm": "rai",
+    "id": "case_2935571eea3e",
+    "input": "cases/12/case.json",
+    "request": "requests/12-rai.txt"
+  },
+  {
+    "attempt": "12-generic",
+    "ordinal": 12,
+    "arm": "generic",
+    "id": "case_2935571eea3e",
+    "input": "cases/12/case.json",
+    "request": "requests/12-generic.txt"
+  },
+  {
+    "attempt": "13-generic",
+    "ordinal": 13,
+    "arm": "generic",
+    "id": "case_7b6061d67e7e",
+    "input": "cases/13/case.json",
+    "request": "requests/13-generic.txt"
+  },
+  {
+    "attempt": "13-rai",
+    "ordinal": 13,
+    "arm": "rai",
+    "id": "case_7b6061d67e7e",
+    "input": "cases/13/case.json",
+    "request": "requests/13-rai.txt"
+  },
+  {
+    "attempt": "14-rai",
+    "ordinal": 14,
+    "arm": "rai",
+    "id": "case_69d01e5a5939",
+    "input": "cases/14/case.json",
+    "request": "requests/14-rai.txt"
+  },
+  {
+    "attempt": "14-generic",
+    "ordinal": 14,
+    "arm": "generic",
+    "id": "case_69d01e5a5939",
+    "input": "cases/14/case.json",
+    "request": "requests/14-generic.txt"
+  },
+  {
+    "attempt": "15-generic",
+    "ordinal": 15,
+    "arm": "generic",
+    "id": "case_206e230d52a0",
+    "input": "cases/15/case.json",
+    "request": "requests/15-generic.txt"
+  },
+  {
+    "attempt": "15-rai",
+    "ordinal": 15,
+    "arm": "rai",
+    "id": "case_206e230d52a0",
+    "input": "cases/15/case.json",
+    "request": "requests/15-rai.txt"
+  }
+]

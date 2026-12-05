@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_de2f806410a0",
+      "verdict": "supported",
+      "claimQuote": "the performance is obtained lower than BM25",
+      "evidenceQuote": "performs poorly on the six selected domain-specific retrieval datasets when compared to simple BM25 lexical search.",
+      "reason": "The passage reports inferior out-of-domain performance relative to BM25, sensitivity to domain shifts, poor COVID-19 retrieval, and failure of the studied sentence embedding methods in purely unsupervised dense retrieval. These support the tentative conclusion."
+    }
+  ]
+}

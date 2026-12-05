@@ -1,0 +1,10 @@
+{
+  "frozenAtUtc": "2026-12-05T11:53:03.149471+00:00",
+  "scoredAttemptsStarted": 0,
+  "files": {
+    "manifest.json": "4fb4f39a6ab64f3e3a2c60a4b6d0e7d391a311727db8603fdc8ab3b932d35485",
+    "score_extra.py": "75716171ed3f273eb40e39fa53a5ed87680591f16aca69d4f24ad30c0c8f1557",
+    "tokenizer-provenance.json": "26bd5b1ee7677aabd4a5edc652d612125ed827b795727c3b3fa4b1accbf9f067",
+    "run_server.py": "edeffe0a10a20abf80c3e48506271ba7240f19ba3110277e2be875dfed789681"
+  }
+}

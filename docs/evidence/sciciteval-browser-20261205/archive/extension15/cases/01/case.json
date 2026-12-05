@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_bde0caf0d776",
+    "citationContext": "The local convolutions' soft mask only consists of three Residual units, which remain the same size.  However, the encoder-decoder structure consists of downsampling and upsampling layers.",
+    "citedPassage": "We conduct experiments to validate the effectiveness of encoder-decoder structure by comparing with local convolutions without any down sampling or up sampling. The local convolutions soft mask consists of three Residual Units using the same number of FLOPs.The Attention-56 is used to construct Attention-Encoder-Decoder-56 and Attention-Local-Conv-56 respectively.Results are shown in Table 4.The Attention-Encoder-Decoder-56 network achieves lower test error 5.52\\% compared with Attention-Local-Conv-56 network 6.48\\% with a considerable margin 0.94\\%. The result suggests that the soft attention optimization process will benefit from multi-scale information."
+  }
+]
