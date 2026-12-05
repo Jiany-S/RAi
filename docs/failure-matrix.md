@@ -716,3 +716,12 @@ defensive fallback, with final publication guards unchanged.
 | Local stdio/loopback evaluator or source profile                 | Not recorded by design, so fixture and evaluation traffic never enters user metrics.                            |
 | Invalid JSONL line in the report input                           | Counted as rejected; the summary uses only valid events.                                                        |
 | Active encryption key rotated                                    | New pseudonyms start; returning-user history restarts at rotation.                                              |
+
+# PR #210 review follow-up
+
+| Failure                                                | Required behavior                                                              | Regression                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| Owned-review ID has no coverage observations           | Exclude from native completion and abandonment denominators; retain tool usage | `usage-summary.test.ts`                                   |
+| Failed publication carries observed full coverage      | Retain reliability failure without counting completed coverage                 | `usage-summary.test.ts`                                   |
+| Unknown caller-supplied tool name matches RAi spelling | Normalize to `rai_unknown_tool`, including before authentication               | `usage-metrics.test.ts`, `mcp-edge-usage-metrics.test.ts` |
+| Event falls after the report as-of time                | Exclude from every metric and displayed window                                 | `usage-report.test.ts`                                    |

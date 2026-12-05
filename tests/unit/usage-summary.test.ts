@@ -115,6 +115,50 @@ const events: UsageEvent[] = [
 ];
 
 describe('usage summary', () => {
+  it('keeps unmeasured owned reviews out of native completion and abandonment', () => {
+    const report = summarizeUsage(
+      [
+        event(0, 'rai_review_open', { review: review1, ...progress(0) }),
+        event(minute, 'rai_review_record', {
+          review: review1,
+          ...progress(10),
+        }),
+        event(0, 'rai_project_review_open', { review: review2 }),
+      ],
+      { now: start + 9 * day },
+    );
+    expect(report.usage.toolCalls).toBe(3);
+    expect(report.taskSuccess).toMatchObject({
+      reviewsSeen: 1,
+      reviewsFullyAssessed: 1,
+      completionRate: 1,
+      abandonedReviews: 0,
+    });
+  });
+
+  it('does not count a failed checkpoint observation as published coverage', () => {
+    const report = summarizeUsage(
+      [
+        event(0, 'rai_review_open', { review: review1, ...progress(0) }),
+        event(minute, 'rai_review_record', {
+          review: review1,
+          ...progress(10),
+          outcome: 'failure',
+          errorCode: 'REVIEW_VERSION_CONFLICT',
+        }),
+      ],
+      { now: start + 9 * day },
+    );
+    expect(report.taskSuccess).toMatchObject({
+      reviewsSeen: 1,
+      reviewsFullyAssessed: 0,
+      completionRate: 0,
+      abandonedReviews: 1,
+    });
+    expect(report.reliability.errorsByCode).toEqual({
+      REVIEW_VERSION_CONFLICT: 1,
+    });
+  });
   const summary = summarizeUsage([...events].reverse(), {
     now: start + 9 * day,
   });

@@ -84,3 +84,8 @@ pnpm metrics:usage .rai-usage/usage.jsonl --now=2026-12-05T00:00:00Z  # reproduc
 
 Idle-based metrics (abandoned reviews, return within 7 days) are measured against the report time,
 or `--now` when given, not against the newest event, so an inactive log still reports abandonment.
+Events later than the as-of time are excluded from all report metrics. Review-level metrics use
+the native `rai_review_*` stream; owned-review calls stay in tool usage and reliability but do not
+enter native completion or abandonment denominators. Only successfully returned checkpoints can
+establish full coverage. Tool labels use a fixed trusted allowlist, with all other names normalized
+to `rai_unknown_tool` before recording; adding a hosted tool requires updating that allowlist.

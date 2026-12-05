@@ -121,6 +121,7 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string | undefined) {
 }
 const time = (e: UsageEvent) => Date.parse(e.at);
 function fullyAssessed(e: UsageEvent) {
+  if (e.outcome !== 'success') return false;
   const p = e.progress;
   if (!p) return false;
   const scope = p.prepared ?? p.total;
@@ -134,10 +135,11 @@ export function summarizeUsage(
 ): UsageSummary {
   const gap = options.sessionGapMs ?? 30 * minute;
   const abandonAfter = options.abandonAfterMs ?? 7 * day;
-  const events = [...input].sort((a, b) => time(a) - time(b));
+  const ordered = [...input].sort((a, b) => time(a) - time(b));
+  const now = options.now ?? (ordered.length ? time(ordered.at(-1)!) : 0);
+  const events = ordered.filter((e) => time(e) <= now);
   const first = events[0],
     last = events.at(-1);
-  const now = options.now ?? (last ? time(last) : 0);
 
   // Sessions: per user, split on inactivity. Events without a user are excluded.
   const byUser = groupBy(events, (e) => e.user);
@@ -213,7 +215,14 @@ export function summarizeUsage(
     for (let i = 1; i < s.length; i++)
       gaps.push((time(s[i]!) - time(s[i - 1]!)) / 1000);
 
-  const byReview = [...groupBy(events, (e) => e.review).values()];
+  // Owned-review tools have no coverage observations. Keep their calls in
+  // reliability/usage, but outside native review completion and abandonment.
+  const byReview = [
+    ...groupBy(
+      events.filter((e) => e.tool.startsWith('rai_review_')),
+      (e) => e.review,
+    ).values(),
+  ];
   const reviewSessions = byReview.map(
     (list) =>
       new Set(list.flatMap((e) => sessionOf.get(e) ?? []).map(String)).size,

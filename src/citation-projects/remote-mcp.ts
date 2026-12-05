@@ -19,6 +19,7 @@ import type { McpAuthorization, McpScope } from '../mcp/oauth.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
 import { sanitizeLogFields } from '../observability/logger.js';
 import type { UsageMetrics } from '../observability/usage-metrics.js';
+import { usageToolName } from '../observability/usage-metrics.js';
 import { isPublicReviewResourceRequest } from '../chatgpt-review/ui-resource.js';
 
 const mcpRequestErrors = new Map([
@@ -118,9 +119,7 @@ const calledTool = (body: unknown) => {
     typeof body.params.name !== 'string'
   )
     return undefined;
-  return /^rai_[a-z_]{1,60}$/u.test(body.params.name)
-    ? body.params.name
-    : 'rai_unknown_tool';
+  return usageToolName(body.params.name);
 };
 /** SDK-generated tool errors that are returned before a RAi handler runs. */
 function sdkRejection(message: unknown) {
