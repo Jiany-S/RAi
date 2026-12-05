@@ -1,5 +1,11 @@
 # Data governance
 
+The paragraphs below concern the retained Scout/email platform. Current citation-review input,
+ownership, deletion and retention boundaries are documented in [intake](citation-project-intake.md),
+[publication policies](publication/README.md), the [threat model](threat-model.md) and the
+[application report](final-technical-report.md). Historical retention claims here do not certify
+the hosted citation service or its external providers.
+
 Scout's development run store has a 90-day local retention window, owner-scoped read/export,
 explicit cascade deletion and bounded owner-scoped expiry cleanup. Its step projection excludes
 raw prompts, model rationale, private profile/email bodies and raw exception text. Source and

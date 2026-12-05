@@ -1,7 +1,9 @@
 # Rubric map and submission evidence index
 
-This is the single grader entry point for EECE 503P. Everything below the index is the earlier
-per-change engineering log, kept for reference.
+For the current submission, read the [December 5 checklist](submission-readiness-20261205.md)
+and [final application report](final-technical-report.md). This index preserves the December 4
+pinned reproduction and earlier per-change engineering log; its older pending statements do not
+override the newer dated evidence. The professor handoff gate remains unpassed.
 
 ## Pinned commit, inputs and commands
 

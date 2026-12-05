@@ -1,0 +1,51 @@
+{
+  "schema": "rai-custom-mcp-setup-observation@1",
+  "checkedOn": "2026-12-05",
+  "actor": "AI-operated live browser and connected-tool checks",
+  "documentationBaseCommit": "947653509301b058619d7fa5c1f53d1b9e1ce170",
+  "runtimeSourceCommit": null,
+  "surface": "ChatGPT web, current Plugins interface",
+  "observedAccountPlan": "Pro",
+  "endpoint": "https://web-production-95553.up.railway.app/mcp",
+  "issuer": "https://dev-sl3ottv5zspi3sap.us.auth0.com/",
+  "publicClientId": "tpc_apwajPFcdV16frGxPbGt36",
+  "clientSecret": "not required; left empty",
+  "tokenEndpointAuthMethod": "none",
+  "baseScopes": ["openid", "offline_access"],
+  "defaultScopes": ["rai:read", "rai:write"],
+  "registration": "user-defined public OAuth client; no DCR or CIMD advertised",
+  "observedWebCallback": "https://chatgpt.com/connector_platform_oauth_redirect",
+  "createdSeparateCustomConnection": true,
+  "discoveredToolCount": 35,
+  "cachedSameIdentityAuthorizationCompleted": true,
+  "authenticatedProfileTool": "passed through the newly created connection; raw tool result inspected",
+  "nativeChatPanel": "visibly rendered Citation review, Start with your manuscript, Upload manuscript, Resume a saved review and GitHub intake controls",
+  "manuscriptProjectsCreatedInThisCheck": 0,
+  "researcherDecisionsCreatedInThisCheck": 0,
+  "httpChecks": {
+    "health": 200,
+    "ready": 200,
+    "protectedResourceMetadata": 200,
+    "issuerOpenIdDiscovery": 200,
+    "issuerAdvertisesOfflineAccess": true,
+    "anonymousInitialize": 200,
+    "anonymousProfileTool": 401,
+    "anonymousProfileAuthChallengePresent": true
+  },
+  "retainedDiagnostics": [
+    "The first browser inventory call reported an inactivity reset; repeating the required entry call initialized the browser runtime.",
+    "The pre-existing RAi Citation Review connection returned requires-reauthentication. The separate new connection succeeded; the old one was not counted as working or silently replaced.",
+    "Python HTTPS probes failed certificate validation. Windows HTTPS probes subsequently succeeded with certificate validation enabled; no verification bypass was used.",
+    "OAuth authorization-server metadata at the RAi host returned 404. The protected-resource metadata correctly advertises the Auth0 issuer, whose OpenID discovery succeeded. The RAi-host 404 is not an issuer-discovery failure."
+  ],
+  "earlierPlusEvidence": "../publication/plus-supported-export-20261204.json",
+  "limits": [
+    "Observed Pro account and current custom-connection route only; not universal account/plan eligibility.",
+    "Existing RAi identity with cached authorization; not an independent new-user sign-up test.",
+    "No manuscript imported or reviewed again in this setup check.",
+    "No public-directory installation, managed-workspace permission test or mobile setup test.",
+    "The live deployment source revision was not independently attested.",
+    "No human acceptance or comparative accuracy claim."
+  ],
+  "privacy": "No account email, profile identifier, conversation URL, private plugin identifier, password, token, authorization code or manuscript content is included."
+}

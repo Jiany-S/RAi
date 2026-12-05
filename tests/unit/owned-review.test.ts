@@ -347,10 +347,13 @@ it('reviews original exact UTF-8 sources/root, preserving BOM/CRLF and source be
       '\r\nA method after the extraction limit needs attribution.\r\n\\bibliography{references}\r\n\\end{document}\r\n',
   };
   const h = await harness(sources);
-  // Model an older saved intake excerpt even though new imports retain more text.
-  const saved = h.get()!.snapshot;
-  const extraction = saved.extraction!;
-  extraction.text = extraction.text.slice(0, 128 * 1024);
+  // Recreate a valid stored excerpt from the pre-1-MiB importer. New imports now
+  // retain the whole source; old snapshots must still review original ZIP bytes.
+  const legacy = h.get()!;
+  const extraction = legacy.snapshot.extraction!;
+  extraction.text = Buffer.from(extraction.text)
+    .subarray(0, 128 * 1024)
+    .toString('utf8');
   extraction.blocks = extraction.blocks
     .filter((block) => block.start < extraction.text.length)
     .map((block) => ({
@@ -361,10 +364,11 @@ it('reviews original exact UTF-8 sources/root, preserving BOM/CRLF and source be
     'SOURCE_TEXT_LIMIT:remaining source text was not extracted',
   );
   extraction.derivedHash = hashExtraction(extraction);
-  saved.derivedHash = extraction.derivedHash;
-  saved.limitations = extraction.limitations;
+  legacy.snapshot.derivedHash = extraction.derivedHash;
+  legacy.snapshot.limitations = extraction.limitations;
+  h.set(legacy);
   const opened = await h.reviews.open(reviewOwner, h.ref, signal());
-  expect(saved.extraction!.text).not.toContain('A method after');
+  expect(extraction.text).not.toContain('A method after');
   expect(
     h.engines[0]!.draft({
       sessionId: opened.reviewId,

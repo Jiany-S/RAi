@@ -228,7 +228,16 @@ export function registerChatReviewTools(
     return options.capabilities.verify(actor, handle, token, version);
   };
   const privatePanel = (actor: Actor, panel: ReviewPanel) => ({
-    panel: reviewPanelSchema.parse(panel),
+    // Saved v4 cards validate a closed evidence-status enum. Keep their private
+    // display payload compatible; model traversal still distinguishes budgets.
+    panel: reviewPanelSchema.parse({
+      ...panel,
+      findings: panel.findings.map((finding) =>
+        finding.evidenceStatus === 'budget-limited'
+          ? { ...finding, evidenceStatus: 'unavailable' }
+          : finding,
+      ),
+    }),
     ...(options.capabilities
       ? { uiCapability: options.capabilities.issue(actor, panel.ref) }
       : {}),

@@ -1,5 +1,20 @@
 # Application Failure Matrix
 
+December 5 submission regressions:
+
+| Failure                                                          | Required behavior                                                                                                    | Evidence                                                                                        |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Ordinary source project exceeds the old 128 KiB extraction store | Preserve selected text within the existing 1,000,000-byte source budget and unchanged per-call limits                | Red/green processor regression; unchanged authorized ZIP retains 53 blocks / 204,493 text bytes |
+| An older saved v4 card receives the new budget status            | Keep its private panel readable with the budget reason and acceptance disabled; retain distinct stored/model outcome | Actual MCP SDK against the original closed status enum in `chatgpt-review-continuation`         |
+| A legacy saved source snapshot has only a truncated excerpt      | Review exact original archive bytes, preserving BOM/CRLF and text beyond the excerpt                                 | Explicit legacy extraction fixture with recomputed receipt hash in `owned-review`               |
+
+Submission audit follow-up: reopening a legacy evidence-budget stop can retain an
+older generic blocked reason even though the original stop reason is stored. The
+panel now derives the visible unavailable/budget reason for every unaccepted
+proposal, including already-blocked proposals, without rewriting saved state or
+changing the panel schema accepted by cached clients. The workflow regression
+reconstructs the service and verifies the preserved checkpoint and budget reason.
+
 ## Public installation and publication
 
 | Failure                                                                          | Required behavior                                                                                            | Evidence                                                                     |
@@ -684,10 +699,11 @@ Native export user gesture: async preparation must not call openExternal. A sepa
 
 ### PR #209 review follow-ups
 
-| Failure                                                       | Expected behavior                                                                                                                                                                                             | Controlled evidence                                                                                                          |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Complete paragraph coverage hides unchecked citation concerns | Explicit unchecked/reviewed/unavailable outcomes; source then proposal navigation; no terminal render until pending unchecked work is accounted for; verification button remains available at zero paragraphs | Actual SDK two-concern handoff and DOM continuation/stale-click/deferred-decision controls; native acceptance remains open   |
-| Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                        | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
+| Failure                                                       | Expected behavior                                                                                                                                                                                                                | Controlled evidence                                                                                                          |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Complete paragraph coverage hides unchecked citation concerns | Explicit unchecked/reviewed/unavailable outcomes; source then proposal navigation; no terminal render until pending unchecked work is accounted for; verification button remains available at zero paragraphs                    | Actual SDK two-concern handoff and DOM continuation/stale-click/deferred-decision controls; native acceptance remains open   |
+| Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                                           | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
+| Unavailable or budget-limited evidence stop with a proposal   | `access-unavailable` and `budget` outcomes are `unavailable`, never `reviewed`; any proposal is blocked with the stop reason visible; Accept returns `REVIEW_PROPOSAL_BLOCKED`, including for checkpoints saved before this rule | PDF and LaTeX supported-receipt cases, empty-evidence budget stop and a pre-rule saved checkpoint in workflow unit tests     |
 
 A saved access or budget stop cannot make a new correction acceptable. The workflow tests cover a supported receipt with unavailable access, and a budget stop without an inspected passage. The latter is counted separately from completed source checks.
 

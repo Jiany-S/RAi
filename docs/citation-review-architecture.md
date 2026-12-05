@@ -1,5 +1,9 @@
 # Citation-review architecture
 
+December 5 implementation map and release status: [final report §§2–3](final-technical-report.md#2-why-an-agentic-workflow)
+and [readiness](submission-readiness-20261205.md). The foundation design below retains its original
+integration milestones; descriptions of pending hosted persistence or PDF wiring are historical.
+
 Status: implementation foundation under #141. This document describes the intended boundaries;
 the validation report must state which are demonstrated and which remain deployment gates.
 

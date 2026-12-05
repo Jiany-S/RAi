@@ -9,7 +9,10 @@ import type { ChatReviewService } from '../../src/chatgpt-review/service.js';
 import { createMemoryChatReviewStore } from '../../src/chatgpt-review/state.js';
 import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
 import { createUiCapabilities } from '../../src/chatgpt-review/capabilities.js';
-import { reviewPanelSchema } from '../../src/chatgpt-review/contracts.js';
+import {
+  reviewFindingSchema,
+  reviewPanelSchema,
+} from '../../src/chatgpt-review/contracts.js';
 import {
   ChatReviewError,
   chatReviewTraversal,
@@ -41,6 +44,7 @@ const summarySchema = reviewPanelSchema
           unchecked: z.number(),
           reviewed: z.number(),
           unavailable: z.number(),
+          budgetLimited: z.number().optional(),
           deferred: z.number(),
         })
         .optional(),
@@ -152,6 +156,78 @@ async function fixture(
 
 /** Actual service+SDK with synthetic text/storage/evidence; not model compliance or native acceptance. */
 describe('native manuscript continuation checkpoints', () => {
+  it('keeps a saved v4 card readable when a budget-limited outcome is returned through the SDK', async () => {
+    const f = await fixture(true, 1);
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const connection = await connect(f.service);
+    try {
+      const work = await connection.call('rai_review_work', {
+        handle: opened.ref.handle,
+      });
+      const recorded = await connection.call('rai_review_record', {
+        ...work.review.traversal.nextAction!.arguments,
+        assessments: work.batch!.units.map((unit) => ({
+          unitId: unit.id,
+          findings: [
+            {
+              claim: unit.passage.text,
+              kind: 'possible-omission',
+              reason: 'Synthetic evidence question.',
+              ambiguous: true,
+            },
+          ],
+        })),
+      });
+      const result = await connection.client.callTool({
+        name: 'rai_review_propose',
+        arguments: {
+          handle: opened.ref.handle,
+          expectedVersion: recorded.review.ref.version,
+          findingId: recorded.review.traversal.nextQuestion!.findingId,
+          question: 'Was sufficient evidence available within the limit?',
+          evidence: [],
+          stopReason: 'budget',
+        },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(
+        resultSchema.parse(result.structuredContent).result.review.traversal
+          .evidence,
+      ).toMatchObject({ reviewed: 0, budgetLimited: 1 });
+      // The original closed v4 enum is the compatibility contract, not a mock UI.
+      const savedV4PanelSchema = reviewPanelSchema.extend({
+        findings: z.array(
+          reviewFindingSchema.extend({
+            evidenceStatus: z
+              .enum(['unchecked', 'reviewed', 'unavailable'])
+              .optional(),
+          }),
+        ),
+      });
+      const persisted = await f.service.panel(
+        reviewOwner,
+        { handle: opened.ref.handle },
+        signal(),
+      );
+      expect(persisted.findings[0]!.evidenceStatus).toBe('budget-limited');
+      expect(savedV4PanelSchema.safeParse(persisted).success).toBe(false);
+      const savedV4Panel = savedV4PanelSchema.parse(result._meta!.panel);
+      expect(savedV4Panel.findings[0]).toMatchObject({
+        evidenceStatus: 'unavailable',
+        proposal: {
+          canAccept: false,
+          blockedReason: expect.stringContaining('budget'),
+        },
+      });
+    } finally {
+      await connection.close();
+    }
+  });
+
   it('does not disclose a saved checkpoint when identity changes during the failed optional next read', async () => {
     const f = await fixture(
       false,

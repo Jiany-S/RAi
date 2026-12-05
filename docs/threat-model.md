@@ -1,5 +1,11 @@
 # Lightweight threat model
 
+December 5 source-storage change retains a 1 MiB extraction ceiling inside the existing
+1,000,000-byte reachable-source preparation budget. It does not broaden file origin, path,
+ownership, archive, execution or per-call text permissions. The private saved-card compatibility
+projection changes only an evidence status label; it preserves provenance, version checks,
+the explicit budget reason and blocked acceptance. See the [audit](submission-readiness-20261205.md).
+
 Publication adds only static public product/policy/support pages and an explicitly configured,
 plain-text domain-verification token. These routes expose no projects, manuscripts or identity
 data and retain the host-origin fence. Public pages run without scripts under a restrictive CSP.

@@ -10,7 +10,8 @@ hub and ChatGPT. Authorized uploads may create owned projects; this is not manus
 Jiany owns #150 (host/interface/release), Amir #144 (owned evidence/source integration) and #112
 (annotation/pilot), and Jad #145 (measured comparison/report). #146 retains bounded PDF guidance;
 the first complete source-ZIP journey precedes connector breadth. PDF extraction is implemented;
-whole-draft PDF citation review and actual-host acceptance remain unfinished.
+bounded PDF text/page citation review is implemented; hands-off full-paper native acceptance
+remains unpassed. See `docs/submission-readiness-20261205.md` for current evidence.
 Use `docs/repo-consolidation.md` for retained commits and superseded/deferred PRs. Work from the
 canonical release candidate/main after merge, not a closed historical feature stack. Keep the
 existing eight-tool evaluator, thirteen-tool local source profile and hosted owned-review profile

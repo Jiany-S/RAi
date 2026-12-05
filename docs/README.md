@@ -1,6 +1,9 @@
 # Documentation index
 
-Start with the [delivery plan](delivery-plan.md) and [canonical board #141](https://github.com/Jiany-S/RAi/issues/141).
+Start with the [December 5 submission checklist](submission-readiness-20261205.md),
+[final application report](final-technical-report.md), and [professor connection steps](connect-rai-chatgpt.md).
+The [delivery plan](delivery-plan.md) and [canonical board #141](https://github.com/Jiany-S/RAi/issues/141)
+retain ownership and historical integration planning.
 
 For current implementation of upload → ChatGPT review → authenticated decisions/export, read
 [the hosted journey](citation-review-hosted-journey.md). Actual deployment/client acceptance is
