@@ -108,6 +108,7 @@ An exact quote alone does not prove a semantic judgment.
 
 Quote rates are **not pooled**. Original 30 captured rendered `innerText`, which was confirmed
 to collapse spaces. Later batches preserve DOM `textContent` and rendered text separately.
+The capture-sensitive joint quote/label metric is also omitted from the combined bootstrap.
 The first extension's literal quote passes are native 13/15 and RAi 15/15; the two native
 mismatches replace nonbreaking spaces with ordinary spaces. The counted second extension has
 14/14 exact-quote passes in each arm. Capture representation makes the original batch's literal

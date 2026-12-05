@@ -772,29 +772,6 @@
           "undefinedResamples": 0
         }
       },
-      "jointSchemaQuoteLabelAgreement": {
-        "generic": {
-          "estimate": 0.7288135593220338,
-          "lower95": 0.6176225490196079,
-          "upper95": 0.8387096774193549,
-          "validResamples": 10000,
-          "undefinedResamples": 0
-        },
-        "rai": {
-          "estimate": 0.7288135593220338,
-          "lower95": 0.6206896551724138,
-          "upper95": 0.8363636363636363,
-          "validResamples": 10000,
-          "undefinedResamples": 0
-        },
-        "raiMinusGeneric": {
-          "estimate": 0.0,
-          "lower95": -0.08067821258593337,
-          "upper95": 0.0847457627118644,
-          "validResamples": 10000,
-          "undefinedResamples": 0
-        }
-      },
       "precision": {
         "generic": {
           "estimate": 0.7567567567567568,

@@ -132,7 +132,10 @@ def replay(root=DEFAULT_BUNDLE, bootstrap=False):
     require(batch_metrics == expected['batchMetrics'], 'batch metric mismatch')
     require(paired == expected['paired'], 'paired decision mismatch')
     if bootstrap:
-        require(scorer.bootstrap(all_records) == expected['bootstrap'], 'paper-family bootstrap mismatch')
+        recomputed = scorer.bootstrap(all_records)
+        # Original innerText and later textContent captures cannot support a pooled quote score.
+        recomputed['metrics'].pop('jointSchemaQuoteLabelAgreement', None)
+        require(recomputed == expected['bootstrap'], 'paper-family bootstrap mismatch')
     return {'status': 'verified', 'kind': 'offline recorded-response replay, no new inference',
             'pairs': 59, 'paperFamilies': 42, 'archivedFirstReplies': 120, 'countedFirstReplies': 118,
             'excludedFirstReplies': 2, 'later11Included': False,

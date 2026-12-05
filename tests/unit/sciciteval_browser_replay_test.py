@@ -27,6 +27,10 @@ class RecordedBrowserReplayTests(unittest.TestCase):
         self.assertEqual(result['labelAgreement']['rai']['numerator'], 47)
         self.assertFalse(result['later11Included'])
         self.assertIsNone(result['actualTokens'])
+        expected = json.loads((replay.DEFAULT_BUNDLE / 'expected.json').read_text(encoding='utf-8'))
+        self.assertIsNone(expected['conditions']['generic']['exactQuoteRate'])
+        self.assertIsNone(expected['conditions']['rai']['exactQuoteRate'])
+        self.assertNotIn('jointSchemaQuoteLabelAgreement', expected['bootstrap']['metrics'])
 
     def test_changed_response_bytes_are_rejected_even_if_json_still_parses(self):
         root = self.copy_bundle()
