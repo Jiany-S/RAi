@@ -56,8 +56,8 @@ from each, then interleaves at most three returned abstracts. An arXiv candidate
 its observed source-URL revision even when it has a DOI; a changed, missing or different requested
 revision is refused. Provider pacing, per-search dispatch ceilings and caller cancellation remain
 authoritative. Title discovery retrieves abstracts. An explicitly selected versioned arXiv HTTPS PDF
-URL with a numeric identifier can retrieve page receipts after index verification.
-Older archive-style identifiers keep the abstract route. The same selection falls back
+URL can retrieve page receipts after index verification. Archive-style aliases are normalized
+to the same versioned index and PDF paths. The same selection falls back
 to an identified abstract when the PDF cannot be inspected.
 
 Model operations are `open`, `work`, `record`, `source`, `propose` and `panel`. `decide` and

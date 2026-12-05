@@ -15,7 +15,9 @@ export function exactSourceQuery(terms: string): ExactSourceQuery | undefined {
   return undefined;
 }
 
-const arxivWork = (id: string) => id.replace(/\.[A-Z]{2}(?=\/)/u, '');
+/** Remove the optional legacy subject class while retaining the exact version. */
+export const canonicalArxivWork = (id: string) =>
+  id.replace(/\.[A-Z]{2}(?=\/)/u, '');
 export function exactSourceMatches(
   query: ExactSourceQuery,
   record: ResolvedRecord | undefined,
@@ -30,8 +32,8 @@ export function exactSourceMatches(
   if (
     !id ||
     !observed ||
-    arxivWork(id.id) !== arxivWork(query.id) ||
-    arxivWork(observed.id) !== arxivWork(query.id)
+    canonicalArxivWork(id.id) !== canonicalArxivWork(query.id) ||
+    canonicalArxivWork(observed.id) !== canonicalArxivWork(query.id)
   )
     return false;
   // ResolvedRecord permits structural arXiv extensions. Candidate normalization

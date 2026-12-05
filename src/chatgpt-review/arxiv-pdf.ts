@@ -9,6 +9,7 @@ import {
 import { untilStopped } from '../references/audit/scan.js';
 import { digest } from './preparation.js';
 import type { PreparedSource } from './preparation.js';
+import { canonicalArxivWork } from './source-query.js';
 
 export const arxivPdfLimits = {
   maxBytes: 5 * 1024 * 1024,
@@ -19,9 +20,8 @@ export const arxivPdfLimits = {
 
 function versionedArxivPdfUrl(identifier: string): string | undefined {
   const parsed = normalizeArxivId(identifier);
-  // The native download path currently covers the numeric identifier format.
-  return parsed && parsed.version !== null && !parsed.id.includes('/')
-    ? 'https://arxiv.org/pdf/' + parsed.query
+  return parsed && parsed.version !== null
+    ? 'https://arxiv.org/pdf/' + canonicalArxivWork(parsed.query)
     : undefined;
 }
 
