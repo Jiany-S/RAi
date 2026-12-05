@@ -92,7 +92,7 @@ describe('usage metrics outside RAi tool handlers', () => {
         seen.map((o) => [o.tool, o.errorCode, o.subject !== undefined]),
       ).toEqual([
         ['rai_review_list', 'INVALID_ARGUMENTS', true],
-        ['rai_review_missing', 'TOOL_NOT_FOUND', true],
+        ['rai_unknown_tool', 'TOOL_NOT_FOUND', true],
         ['rai_unknown_tool', 'TOOL_NOT_FOUND', true],
         ['rai_review_list', 'UNAUTHORIZED', false],
         ['rai_project_review_save', 'FORBIDDEN', false],
@@ -101,6 +101,36 @@ describe('usage metrics outside RAi tool handlers', () => {
     } finally {
       await observed.app.close();
       await plain.app.close();
+    }
+  });
+
+  it('redacts unregistered names even when authentication refuses first', async () => {
+    const seen: UsageObservation[] = [];
+    const observed = await edge({ observe: (o) => seen.push(o) });
+    try {
+      const response = await observed.app.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers: {
+          host: 'rai.example',
+          origin: 'https://chatgpt.com',
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        payload: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'rai_private_manuscript_title', arguments: {} },
+        },
+      });
+      expect(response.statusCode).toBe(401);
+      expect(seen).toMatchObject([
+        { tool: 'rai_unknown_tool', errorCode: 'UNAUTHORIZED' },
+      ]);
+      expect(JSON.stringify(seen)).not.toContain('private_manuscript');
+    } finally {
+      await observed.app.close();
     }
   });
 

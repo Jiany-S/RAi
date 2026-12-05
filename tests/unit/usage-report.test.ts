@@ -31,6 +31,27 @@ const idleLog = [
 ].join('\n');
 
 describe('usage report CLI rendering', () => {
+  it('excludes events after the as-of time from every reported metric', () => {
+    const first = new Date(reportTime - 2 * day).toISOString();
+    const later = new Date(reportTime - day).toISOString();
+    const text = [
+      line({ at: first, tool: 'rai_profile' }),
+      line({ at: later, tool: 'rai_review_open', review: '1'.repeat(24) }),
+    ].join('\n');
+    const report = JSON.parse(
+      renderUsageReport(
+        text,
+        { json: true, now: Date.parse(first) },
+        reportTime,
+      ),
+    );
+    expect(report.window).toEqual({ from: first, to: first, events: 1 });
+    expect(report.usage.toolCalls).toBe(1);
+    expect(report.taskSuccess.reviewsSeen).toBe(0);
+    expect(Object.keys(report.usage.activeUsersByDay)).toEqual([
+      first.slice(0, 10),
+    ]);
+  });
   it('measures abandonment against the report time, not the newest event', () => {
     const report = JSON.parse(
       renderUsageReport(idleLog, { json: true }, reportTime),

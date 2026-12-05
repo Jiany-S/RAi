@@ -6,6 +6,49 @@ import { z } from 'zod';
 const pseudonym = z.string().regex(/^[a-f0-9]{24}$/u);
 const count = z.int().nonnegative();
 
+// Trusted hosted tool labels only. Request spelling is not proof of registration.
+const usageTools = new Set([
+  'rai_profile',
+  'rai_project_list',
+  'rai_project_get',
+  'rai_project_read_text',
+  'rai_project_import_file',
+  'rai_project_import_status',
+  'rai_project_review_cited_context',
+  'rai_project_review_source_text',
+  'rai_project_review_inspect_cited',
+  'rai_project_review_record_cited_assessment',
+  'rai_project_review_cited_report',
+  'rai_project_review_save',
+  'rai_project_review_inspect_evidence',
+  'rai_project_review_record_evidence_assessment',
+  'rai_project_review_preview_citation',
+  'rai_project_review_open',
+  'rai_project_review_next_batch',
+  'rai_project_review_record_assessment',
+  'rai_project_review_report',
+  'rai_project_review_export',
+  'rai_review_panel',
+  'rai_review_list',
+  'rai_review_open',
+  'rai_review_work',
+  'rai_review_record',
+  'rai_review_source',
+  'rai_review_propose',
+  'rai_review_panel_read',
+  'rai_review_decide',
+  'rai_review_download',
+  'rai_review_import_file',
+  'rai_review_import_files',
+  'rai_review_import_repository',
+  'rai_review_import_github_files',
+  'rai_review_import_source',
+]);
+
+export function usageToolName(name: string): string {
+  return usageTools.has(name) ? name : 'rai_unknown_tool';
+}
+
 /** Developer usage event. Metadata only: no manuscript text, names, raw IDs or tokens. */
 export const usageEventSchema = z.strictObject({
   schema: z.literal('rai-usage@1'),
@@ -115,7 +158,7 @@ export function toUsageEvent(
   const candidate = {
     schema: 'rai-usage@1',
     at: new Date(observation.startedAt).toISOString(),
-    tool: observation.tool,
+    tool: usageToolName(observation.tool),
     outcome: observation.errorCode ? 'failure' : 'success',
     durationMs: Math.max(0, Math.round(observation.durationMs)),
     ...(observation.errorCode ? { errorCode: observation.errorCode } : {}),

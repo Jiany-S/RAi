@@ -23,6 +23,16 @@ const panel = {
 };
 
 describe('usage events', () => {
+  it('never retains caller text disguised as a tool name', () => {
+    for (const tool of [
+      'rai_private_manuscript_title',
+      'arbitrary private input',
+    ]) {
+      const event = toUsageEvent({ tool, startedAt: 0, durationMs: 1 }, key)!;
+      expect(event.tool).toBe('rai_unknown_tool');
+      expect(JSON.stringify(event)).not.toContain(tool);
+    }
+  });
   it('pseudonymizes subjects and handles with a keyed, stable digest', () => {
     const event = toUsageEvent(
       {
@@ -116,7 +126,7 @@ describe('usage events', () => {
     });
     expect(
       toUsageEvent({ tool: 'not a tool', startedAt: 0, durationMs: 1 }, key),
-    ).toBeUndefined();
+    ).toMatchObject({ tool: 'rai_unknown_tool' });
   });
 
   it('never throws into the observed call when the sink fails', async () => {
