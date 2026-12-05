@@ -6,9 +6,13 @@ Use RAi inside ChatGPT to upload a manuscript, inspect citation evidence, decide
 
 Connection steps checked on **December 5, 2026**. The exact live test and its limits are recorded at the end.
 
-The later [submission audit](submission-readiness-20261205.md) found a connection-renewal failure
-and an incomplete full-paper review. These steps establish the tested connection route, not
-unattended professor readiness or support for every ChatGPT plan.
+For a shorter walkthrough with ready-to-upload manuscripts, start with the
+[professor's quickstart](professor-quickstart.md) and [two one-page example ZIPs](../examples/README.md).
+
+The [submission audit](submission-readiness-20261205.md) retained a connection-renewal failure
+and an incomplete old-build full-paper review. The [live follow-up](evidence/professor-handoff-20261205.json)
+records the approved renewal settings, a successful 18-minute idle check and a repaired native
+201/201-paragraph run. These checks do not establish unattended professor readiness or support for every ChatGPT plan.
 
 ## 1. Open ChatGPT in a desktop browser
 
@@ -107,7 +111,7 @@ Use RAi to review the entire uploaded manuscript for missing citations and wheth
 ```
 
 5. Check the panel's coverage and limitations. **Incomplete** means there is still review work or unavailable scope; a fluent chat answer does not override that status.
-6. For each finding, inspect the manuscript passage, source evidence, reason, and proposed edit. Choose **Accept**, **Reject**, or **Unresolved** as appropriate. A permission prompt to call a tool is separate from accepting a manuscript edit.
+6. For each finding, inspect the manuscript passage, source evidence, reason, and proposed edit. Choose **Accept change**, **Reject change** (or **Dismiss**), or **Needs follow-up** as appropriate. A permission prompt to call a tool is separate from accepting a manuscript edit.
 7. Wait for each decision to save, then use the download controls in the panel. LaTeX exports contain accepted edits; PDF mode provides an HTML recommendations report and preserves the original PDF.
 
 The current selected-file intake is bounded to **10 MiB total** and up to **32 files**. Scanned PDFs, missing LaTeX dependencies, or inaccessible evidence can leave explicit limitations. Abstract evidence does not imply full-paper verification.
@@ -140,6 +144,18 @@ If ChatGPT needs another tool action in a follow-up, select/mention RAi again. D
 If the problem remains, share the step number and the displayed error with the project team. Do not send passwords, access tokens, authorization codes, or private manuscript content merely to diagnose setup.
 
 ## What was actually tested
+
+**December 5 live follow-up:** the approved public ChatGPT client's refresh-token policy is
+24 hours idle, 7 days maximum and a 5-second overlap, with rotation enabled. Values persisted
+after reloading the identity-provider settings. A normal same-account reconnect recovered the
+existing connection; the same authenticated identity succeeded again after 18 minutes 26 seconds
+without connection calls, exceeding the previous 15-minute idle limit. This is not seven days of
+observed use. Existing expired connections need reconnecting once. On the deployed `dc24a9b`
+candidate, an unchanged original technical ZIP reached 201/201 assessed paragraphs and zero
+unchecked evidence questions in one native turn. Five findings had reviewed evidence and seven
+explicitly unavailable evidence; the embedded review opened and an AI-operated Dismiss saved
+and survived Refresh. No source correction was available in this run. Full independent professor
+acceptance remains open. See the [sanitized receipt](evidence/professor-handoff-20261205.json).
 
 **December 5, 2026 — live custom-connection test:** created a separate personal custom plugin from the current Plugins page on an observed **Pro** account; configured the public OAuth client with an empty secret and token method `none`; kept discovered read/write default scopes and requested `openid`/`offline_access`; completed the normal cached-session authorization; observed **35 discovered tools**; successfully called `rai_profile` through the new connection; and visibly opened the embedded upload panel. No manuscript project or researcher decision was created in this setup check. The tested plugin was named **RAi Setup Check** to distinguish it from existing connections; the guide uses the clearer reader-facing name **RAi Citation Review**.
 

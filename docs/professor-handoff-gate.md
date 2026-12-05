@@ -2,10 +2,20 @@
 
 Status: **not passed**. A partial checkpoint is not a successful full-paper review.
 
+**December 5 live follow-up:** deployed candidate `dc24a9b` completed the unchanged original
+technical ZIP in one native ChatGPT turn: **201/201 assessed**, 12 evidence questions accounted
+for, zero unchecked, five reviewed and seven explicitly unavailable. The embedded window opened;
+an AI-operated Dismiss saved and survived Refresh. No source correction was offered, so this
+run cannot establish accepted-source export. Approved renewal settings persisted, and the same
+authenticated identity succeeded after 18 minutes 26 seconds idle. These clear the earlier
+source-size/completion regression on this paper and the short idle check, not independent human
+acceptance or all input/account routes. See the [live receipt](evidence/professor-handoff-20261205.json)
+and the [professor's quickstart with small examples](professor-quickstart.md).
+
 December 5 audit: an ordinary, unchanged authorized technical manuscript imported in the
 native host, but the first turn ended at **0/201 prepared paragraphs assessed**. A later
 custom-connection token failure required cached reconnect. See the [readiness record](submission-readiness-20261205.md).
-The repaired candidate requires a fresh deployed native retest; local regressions do not clear this gate.
+That old-build failure is preserved; the live follow-up above is a separate repaired attempt.
 
 For supported manuscript inputs, the researcher must upload once, receive a complete
 saved review, make decisions, and obtain a valid export without operator assistance.

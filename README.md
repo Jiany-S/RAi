@@ -21,14 +21,19 @@ is a separate local development profile.
 
 ## Use RAi in ChatGPT
 
-Follow the tested [custom MCP connection steps](docs/connect-rai-chatgpt.md).
+Start with the [professor's quickstart](docs/professor-quickstart.md) and its
+[two short example ZIPs](examples/README.md). Each example is a one-page, six-paragraph
+teaching manuscript. The [full connection guide](docs/connect-rai-chatgpt.md) includes detailed settings.
 No terminal, local installation, or model API key is needed. Your ChatGPT account/workspace must
 permit custom MCP connections. Attach the original manuscript and ask RAi to review it.
 
-**Current handoff status: not passed.** The latest ordinary full-paper native attempt stopped
-at 0/201 assessed paragraphs, and the new connection previously needed reconnecting.
-The [readiness record](docs/submission-readiness-20261205.md) separates local repairs, live versions,
-controlled successes and the remaining professor-acceptance checks.
+**Latest live check:** the repaired deployment assessed **201/201** prepared paragraphs and
+accounted for all 12 recorded evidence questions without a follow-up Continue prompt. Seven
+questions explicitly lacked available evidence; no editable correction was offered in that run.
+The earlier 0/201 failure remains recorded. The approved sign-in policy and an 18-minute idle
+renewal passed checks. Broad unsupervised professor acceptance remains open; see the
+[handoff receipt](docs/evidence/professor-handoff-20261205.json) and
+[readiness record](docs/submission-readiness-20261205.md) for the tested boundaries.
 
 ## Start here
 

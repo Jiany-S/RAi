@@ -1,6 +1,30 @@
 # Submission readiness: December 5, 2026
 
-**Professor hands-off gate: NOT PASSED.** The latest normal ChatGPT request imported an original manuscript but returned at **0/201 assessed paragraphs**. Reconnecting a new custom connection was also required after `oauth_token_invalid_grant`. These first failures remain failures, even though local regressions and earlier controlled demonstrations pass.
+**Professor hands-off gate: NOT PASSED in full.** The repaired live follow-up below completed
+**201/201** prepared paragraphs without a Continue prompt. The earlier old-build **0/201**
+failure and `oauth_token_invalid_grant` remain recorded as first failures. Independent human
+acceptance, new-account onboarding and the complete current-build input matrix remain open.
+
+## Live follow-up and professor examples
+
+Start the tryout with the [professor's quickstart](professor-quickstart.md) and
+[two short example ZIPs](../examples/README.md). The [sanitized live receipt](evidence/professor-handoff-20261205.json)
+pins deployment `5fc6e16d-f8cd-4dd4-83bd-42a9f946a198` to tracked source `dc24a9b`, including
+the audit fixes and merged #217; [required CI 47540522682](https://github.com/Jiany-S/RAi/actions/runs/47540522682)
+passed. Migration 0015 completed after a matching history preflight. Temporary operator database
+credentials were removed and independently verified absent; web configuration was unchanged.
+Health/readiness returned 200 and the live 35-tool catalog exposed single-unit recovery.
+
+The unchanged original technical ZIP then completed in a normal native ChatGPT turn: **201/201**
+assessed, **12/12** evidence questions accounted for, five reviewed and seven explicitly unavailable,
+zero unchecked. The review window opened, an AI-operated Dismiss saved and survived Refresh.
+This run offered no source correction, so accepted-source export is a separate example check.
+The approved 24-hour idle / 7-day maximum / 5-second-overlap rotation settings persisted after
+reload; the same identity succeeded after **18m26s idle**, beyond the previous 15-minute limit.
+Seven-day operation and independent new-user sign-up are not established.
+
+The sections below retain the original audit's version boundaries and first outcomes. They must
+be read with this later live follow-up rather than treated as the latest deployment description.
 
 ## Start points and version boundaries
 

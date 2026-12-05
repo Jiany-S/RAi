@@ -2,7 +2,14 @@
 
 EECE 503P, Application-Oriented Agentic System (Path A). Submission report, December 5, 2026.
 
-**Result:** RAi implements a useful review and approval workflow, but an unattended full-paper professor tryout is not yet accepted. The latest ordinary native attempt imported an original manuscript and stopped with **0 of 201 prepared paragraphs assessed**. Local engineering checks and earlier successful demonstrations do not replace that failed acceptance case. Current test and release status is in [submission readiness](submission-readiness-20261205.md).
+**Result:** RAi implements a useful review and approval workflow. The repaired live `dc24a9b`
+candidate completed an unchanged original technical ZIP in one native ChatGPT turn: **201/201**
+prepared paragraphs assessed, five evidence questions reviewed and seven explicitly unavailable,
+zero unchecked. The embedded window opened and an AI-operated decision saved and survived
+Refresh. No editable correction was offered in that run. The earlier old-build **0/201** failure
+is preserved; it is not replaced by this later repaired attempt. Broad unattended professor
+acceptance is still open. See [submission readiness](submission-readiness-20261205.md) and the
+[live receipt](evidence/professor-handoff-20261205.json) for exact version and test boundaries.
 
 ## 1. User, problem, and acceptance criteria
 
@@ -86,14 +93,14 @@ The December 5 audit found and retained these failures:
 - An unavailable or budget-limited evidence stop could leave a supported-looking proposal acceptable. The repair blocks acceptance, keeps the stop explicitly unavailable, and projects the correct reason when reopening both previously acceptable and previously blocked checkpoints.
 - Main added a distinct model-facing `budget-limited` outcome. The older saved v4 card validates a closed enum and rejects that value. The private app payload now represents it as `unavailable` with the exact budget reason and acceptance disabled; the stored/model-facing status and numeric budget accounting remain distinct. An actual SDK regression checks both the old strict schema and the unchanged durable outcome.
 - Production dependency auditing reported four high and one critical advisories. Narrow pinned patches reduced high and critical counts to zero; six low and fifteen moderate advisories remained in that audit. This is dependency hygiene, not proof that the application has no vulnerabilities.
-- A newly created custom connection later returned `oauth_token_invalid_grant`. The normal cached same-account Reconnect flow restored it. The cause and long-lived unattended renewal are unverified; recovery is not a repair of the renewal defect.
-- The normal full-paper native request returned early at 0/201. Stronger MCP instructions, durable checkpoints, and batch chaining are mitigations; the host still controls execution. This failure blocks the hands-off professor release gate.
+- A newly created custom connection returned `oauth_token_invalid_grant`. A later dashboard check confirmed a 15-minute idle/one-hour maximum policy. The user approved 24-hour idle/7-day maximum/5-second overlap with rotation retained; settings persisted after reload. A normal reconnect recovered the identity and an 18m26s idle check passed. This does not establish seven-day reliability or explain every prior exchange error.
+- The earlier full-paper native request returned at 0/201. After the source-size/persistence repairs and merged #217 were deployed, the same unchanged input reached 201/201 with all recorded evidence questions accounted for, without a Continue prompt. Host execution can still be interrupted; other input routes and independent human acceptance remain separate gates.
 
 The [failure matrix](failure-matrix.md) links controlled regression and transport tests. CI and the local aggregate must be read at their exact source revision; an isolated rerun never replaces a failed aggregate. [Submission readiness](submission-readiness-20261205.md) records the actual check disposition.
 
 ## 7. Operating constraints, security, and human control
 
-The measured operational constraints include bounded context, external text availability, host turn limits, durable state, file-transfer failures, and authenticated human approval. Historical scripted capacity runs show that context configuration affects completion, but scripted zero-cost calls are not a cost estimate for a user's real ChatGPT review. Native token use, billed cost, actual served model revision, and cost per successful researcher task were not exposed and remain **unknown**. The latest visible native first attempt took approximately 2 minutes 39 seconds and did not finish the task; it cannot serve as successful-task latency.
+The measured operational constraints include bounded context, external text availability, host turn limits, durable state, file-transfer failures, and authenticated approval controls. Historical scripted capacity runs show that context configuration affects completion, but scripted zero-cost calls are not a cost estimate for a user's real ChatGPT review. Native token use, billed cost, actual served model revision, and cost per successful researcher task were not exposed and remain **unknown**. The old-build first attempt took approximately 2m39s and failed. The repaired 201-unit native run visibly took 13m4s. These are individual observations, not a latency benchmark.
 
 OAuth scopes and stable RAi ownership govern private projects. Model-facing tools cannot record an accept decision. App-only decisions require current signed-in authority and a current preview/capability. Source text and external instructions remain untrusted data. Exact evidence checks prevent fabricated offsets, but do not solve semantic hallucination. File adapters constrain schemes, origins, redirects, sizes, decompression, paths and deadlines. Tests cover stale, foreign, revoked, replayed and malicious inputs. The [threat model](threat-model.md) documents residual risks.
 
