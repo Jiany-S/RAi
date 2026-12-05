@@ -1,3 +1,4 @@
+import { selectedArxivPdf, versionedArxivPdfUrl } from './arxiv-pdf.js';
 import { publicEvidenceUrl } from '../references/audit/public-web-url.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Actor } from '../domain/context.js';
@@ -228,17 +229,29 @@ function panelValue(s: ChatReviewState): ReviewPanel {
           ? s.document.sources.find((src) => src.id === receipt.sourceId)
           : undefined;
         const publication = source?.publication;
+        const arxivPdf =
+          source?.record?.source === 'arxiv' &&
+          source.locator.kind === 'pdf' &&
+          source.identityOrigin === 'retrieved'
+            ? versionedArxivPdfUrl(source.record.sourceUrl)
+            : undefined;
+        const pdfUrl = publication?.pdfUrl ?? arxivPdf;
+        const pdfPage =
+          source?.locator.kind === 'pdf'
+            ? source.locator.physicalPage
+            : undefined;
         return {
           ...original,
-          ...(publication &&
+          ...(pdfUrl &&
+          pdfPage &&
           receipt?.passage.locator.kind === 'pdf' &&
           view.passage?.locator.kind === 'pdf' &&
-          receipt.passage.locator.physicalPage === publication.physicalPage &&
-          view.passage.locator.physicalPage === publication.physicalPage
+          receipt.passage.locator.physicalPage === pdfPage &&
+          view.passage.locator.physicalPage === pdfPage
             ? {
                 sourceLink: {
-                  url: publication.pdfUrl + '#page=' + publication.physicalPage,
-                  label: 'Open source PDF · page ' + publication.physicalPage,
+                  url: pdfUrl + '#page=' + pdfPage,
+                  label: 'Open source PDF · page ' + pdfPage,
                 },
               }
             : {}),
@@ -611,6 +624,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       } else {
         const publicationUrl = canonicalPmlrUrl(input.searchTerms!);
         const exact = exactSourceQuery(input.searchTerms!);
+        const arxivPdf = selectedArxivPdf(input.searchTerms!);
         const webUrl = exact
           ? undefined
           : publicEvidenceUrl(input.searchTerms!);
@@ -627,7 +641,8 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
                   ? v.record?.source === 'public-web' &&
                     v.locator.kind === 'web' &&
                     v.locator.url === webUrl
-                  : cachedSourceMatches(input.searchTerms!, v),
+                  : (!arxivPdf || v.locator.kind === 'pdf') &&
+                    cachedSourceMatches(input.searchTerms!, v),
               )
               .slice(0, 3);
         if (!selected.length && deps.evidence) {
@@ -635,7 +650,10 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
             input.searchTerms!,
             signal,
           );
-          for (const d of discovered.slice(0, publicationUrl ? 20 : 3)) {
+          for (const d of discovered.slice(
+            0,
+            publicationUrl || arxivPdf ? 20 : 3,
+          )) {
             if (exact && !exactSourceMatches(exact, d.record)) continue;
             if (publicationUrl) {
               if (
@@ -713,6 +731,11 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         });
       }
       const panel = await save(actor, s, previous, signal);
+      const pdfScope = selected.filter(
+        (source) =>
+          source.locator.kind === 'pdf' &&
+          (source.publication || source.record?.source === 'arxiv'),
+      );
       return {
         panel,
         passages,
@@ -727,16 +750,19 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
               ),
             }
           : {}),
-        ...(selected.some((source) => source.publication)
+        ...(pdfScope.length
           ? {
               relatedSources: s.document.sources
                 .filter(
                   (source) =>
-                    source.publication &&
-                    selected.some(
+                    source.locator.kind === 'pdf' &&
+                    pdfScope.some(
                       (selectedSource) =>
-                        selectedSource.publication?.publicationUrl ===
-                        source.publication!.publicationUrl,
+                        selectedSource.work === source.work ||
+                        (source.publication &&
+                          selectedSource.publication &&
+                          source.publication.publicationUrl ===
+                            selectedSource.publication.publicationUrl),
                     ),
                 )
                 .map((source) => ({

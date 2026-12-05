@@ -135,7 +135,11 @@ a researcher decision. Native HTML selection accepts an explicit HTTPS path on a
 exact hostname, without query strings or credentials. The bounded downloader pins a public DNS
 answer for TLS and refuses redirects. The parser reads inert document text and does not load
 scripts or subresources. A receipt binds retrieved text to the selected URL; a conflicting
-canonical address is refused. Page-declared metadata is not independent identity verification.
+canonical address is refused. Page-declared metadata is not independent identity verification. Exact-version arXiv PDF
+retrieval uses a separate exact-host downloader with the same DNS and redirect rules.
+The tool rechecks the version against the arXiv index before deriving the path. It validates
+the bytes and extraction, binds receipts to the PDF hash and physical page, and preserves
+abstract-only scope when extraction fails.
 
 Export attachments use a short-lived one-use bearer URL outside model-visible content, tied to
 the originating OAuth authorization and current saved review version. Native host download is
