@@ -168,3 +168,16 @@ and human acceptance. Existing user dismissals and deferrals stay effective.
 A successful assessment save followed by an oversized next packet returns the saved
 checkpoint and `nextBatchError`, not an ambiguous failed write. The unchanged byte
 cap, idempotency and final authorization/source/version guards still apply.
+
+### Oversized manuscript scope after reopening
+
+Available review units are derived from the exact saved passage bytes on every
+read. An unassessed unit that cannot fit alone inside the unchanged 24,000-byte
+packet bound is unavailable scope, not remaining prepared work. The original
+unit/text and original total remain stored. Assessed units, findings and decisions
+are retained. Panel, work, source handoff and restarted services use the same
+availability calculation, so a reopen cannot recommend the permanently failing
+read. If no readable unit exists, the panel requires input rather than reporting a
+complete empty review. Exact previously issued prefixes remain accepted; a
+truncated new packet is still refused. The next-packet error receipt remains a
+defensive fallback, with final publication guards unchanged.

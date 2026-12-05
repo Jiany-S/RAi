@@ -688,3 +688,16 @@ Native export user gesture: async preparation must not call openExternal. A sepa
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Complete paragraph coverage hides unchecked citation concerns | Explicit unchecked/reviewed/unavailable outcomes; source then proposal navigation; no terminal render until pending unchecked work is accounted for; verification button remains available at zero paragraphs | Actual SDK two-concern handoff and DOM continuation/stale-click/deferred-decision controls; native acceptance remains open   |
 | Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                        | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
+
+### Oversized manuscript scope after reopening
+
+Available review units are derived from the exact saved passage bytes on every
+read. An unassessed unit that cannot fit alone inside the unchanged 24,000-byte
+packet bound is unavailable scope, not remaining prepared work. The original
+unit/text and original total remain stored. Assessed units, findings and decisions
+are retained. Panel, work, source handoff and restarted services use the same
+availability calculation, so a reopen cannot recommend the permanently failing
+read. If no readable unit exists, the panel requires input rather than reporting a
+complete empty review. Exact previously issued prefixes remain accepted; a
+truncated new packet is still refused. The next-packet error receipt remains a
+defensive fallback, with final publication guards unchanged.

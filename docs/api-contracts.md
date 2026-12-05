@@ -742,3 +742,16 @@ assessment save, the tool returns the authorized saved checkpoint plus nonretrya
 `nextBatchError:REVIEW_LIMIT` and exact remaining coverage. It does not return an
 end-of-text batch or imply that the remaining text was assessed. Identity, current
 source and version publication checks still run; other errors retain their refusals.
+
+### Oversized manuscript scope after reopening
+
+Available review units are derived from the exact saved passage bytes on every
+read. An unassessed unit that cannot fit alone inside the unchanged 24,000-byte
+packet bound is unavailable scope, not remaining prepared work. The original
+unit/text and original total remain stored. Assessed units, findings and decisions
+are retained. Panel, work, source handoff and restarted services use the same
+availability calculation, so a reopen cannot recommend the permanently failing
+read. If no readable unit exists, the panel requires input rather than reporting a
+complete empty review. Exact previously issued prefixes remain accepted; a
+truncated new packet is still refused. The next-packet error receipt remains a
+defensive fallback, with final publication guards unchanged.

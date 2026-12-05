@@ -4,12 +4,16 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createChatReviewService } from '../../src/chatgpt-review/service.js';
+import { digest } from '../../src/chatgpt-review/preparation.js';
 import type { ChatReviewService } from '../../src/chatgpt-review/service.js';
 import { createMemoryChatReviewStore } from '../../src/chatgpt-review/state.js';
 import { registerChatReviewTools } from '../../src/chatgpt-review/mcp.js';
 import { createUiCapabilities } from '../../src/chatgpt-review/capabilities.js';
 import { reviewPanelSchema } from '../../src/chatgpt-review/contracts.js';
-import { chatReviewTraversal } from '../../src/chatgpt-review/workflow-contracts.js';
+import {
+  ChatReviewError,
+  chatReviewTraversal,
+} from '../../src/chatgpt-review/workflow-contracts.js';
 import {
   chatAccess,
   chatClaim,
@@ -162,15 +166,15 @@ describe('native manuscript continuation checkpoints', () => {
       signal(),
     );
     let switched = false;
+    let reads = 0;
     const guarded = {
       ...f.service,
       async work(...args: Parameters<ChatReviewService['work']>) {
-        try {
-          return await f.service.work(...args);
-        } catch (error) {
+        if (++reads > 1) {
           switched = true;
-          throw error;
+          throw new ChatReviewError('REVIEW_LIMIT');
         }
+        return f.service.work(...args);
       },
     };
     const connection = await connect(guarded, async () =>
@@ -315,7 +319,7 @@ describe('native manuscript continuation checkpoints', () => {
     }
   });
 
-  it('acknowledges a saved assessment when the optional next passage exceeds the byte limit, including identical replay', async () => {
+  it('keeps oversized passages unavailable across replay and service restart while continuing the saved concern to evidence', async () => {
     const f = await fixture(
       false,
       2,
@@ -328,50 +332,172 @@ describe('native manuscript continuation checkpoints', () => {
       { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
       signal(),
     );
-    const connection = await connect(f.service);
     const handle = opened.ref.handle;
+    const connection = await connect(f.service);
     try {
       const work = await connection.call('rai_review_work', { handle });
-      expect(work.review.progress.prepared).toBe(2);
-      expect(work.batch!.units).toHaveLength(1);
+      expect(work.review.progress).toMatchObject({ prepared: 1, total: 2 });
       const packet = {
         ...work.review.traversal.nextAction!.arguments,
         assessments: work.batch!.units.map((unit) => ({
           unitId: unit.id,
-          findings: [],
+          findings: [
+            {
+              claim: unit.passage.text,
+              kind: 'uncited-claim',
+              reason: 'Synthetic source-check question.',
+              ambiguous: true,
+            },
+          ],
         })),
       };
       for (let attempt = 0; attempt < 2; attempt++) {
         const saved = await connection.call('rai_review_record', packet);
         expect(saved.review.progress).toMatchObject({
           assessed: 1,
-          prepared: 2,
+          prepared: 1,
+          total: 2,
         });
-        expect(saved.nextBatchError).toEqual({
-          code: 'REVIEW_LIMIT',
-          retryable: false,
-        });
-        expect(saved.batch).toBeUndefined();
+        expect(saved.nextBatchError).toBeUndefined();
+        expect(saved.batch).toBeNull();
         expect(saved.review.traversal).toMatchObject({
-          remainingPrepared: 1,
-          state: 'needs-recovery',
-          nextAction: null,
-          blockingError: 'REVIEW_LIMIT',
+          remainingPrepared: 0,
+          unavailable: 1,
+          state: 'verify-evidence',
+          evidence: { unchecked: 1 },
+          nextAction: { tool: 'rai_review_source' },
         });
-        expect(saved.review.traversal.finishGuidance).toBeUndefined();
       }
-      const acknowledged = await connection.call('rai_review_record', {
-        ...packet,
-        includeNextBatch: false,
+      const restarted = createChatReviewService(f.deps);
+      const reopened = await restarted.panel(reviewOwner, { handle }, signal());
+      expect(reopened.state).toBe('partial');
+      expect(reopened.progress).toMatchObject({
+        assessed: 1,
+        prepared: 1,
+        total: 2,
       });
-      expect(acknowledged.review.progress.assessed).toBe(1);
-      expect(
-        (await f.service.panel(reviewOwner, { handle }, signal())).progress
-          .assessed,
-      ).toBe(1);
+      expect(reopened.limitations.join(' ')).toContain(
+        '24000-byte review packet limit',
+      );
+      const raw = await f.store.load(reviewOwner.subject, handle, signal());
+      expect(raw!.document.units).toHaveLength(2);
+      const afterRestart = await connect(restarted);
+      try {
+        const panel = await afterRestart.client.callTool({
+          name: 'rai_review_panel',
+          arguments: { handle },
+        });
+        expect(
+          z.object({ review: summarySchema }).parse(panel.structuredContent)
+            .review.traversal,
+        ).toMatchObject({
+          state: 'verify-evidence',
+          nextAction: { tool: 'rai_review_source' },
+          unavailable: 1,
+        });
+        const remaining = await afterRestart.call('rai_review_work', {
+          handle,
+        });
+        expect(remaining.batch).toBeNull();
+        expect(remaining.review.traversal.nextAction?.tool).toBe(
+          'rai_review_source',
+        );
+        const checked = await afterRestart.call('rai_review_propose', {
+          handle,
+          expectedVersion: reopened.ref.version,
+          findingId: reopened.findings[0]!.id,
+          question: 'Can this synthetic concern be verified?',
+          evidence: [],
+          stopReason: 'access-unavailable',
+        });
+        expect(checked.review.traversal).toMatchObject({
+          unavailable: 1,
+          evidence: { unchecked: 0, unavailable: 1 },
+          nextAction: { tool: 'rai_review_panel' },
+        });
+      } finally {
+        await afterRestart.close();
+      }
     } finally {
       await connection.close();
     }
+  });
+
+  it('keeps an exact old packet before an oversized unit valid without accepting a truncated new packet', async () => {
+    const f = await fixture(
+      false,
+      3,
+      'First short synthetic observation.\n\nSecond observation. %' +
+        '漢'.repeat(8200) +
+        '\nContinued second observation.\n\nThird short synthetic observation.',
+    );
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const handle = opened.ref.handle;
+    const work = await f.service.work(reviewOwner, { handle }, signal());
+    expect(work.batch!.units).toHaveLength(2);
+    const state = (await f.store.load(reviewOwner.subject, handle, signal()))!;
+    expect(state.document.units).toHaveLength(3);
+    const first = work.batch!.units[0]!;
+    const assessments = [{ unitId: first.id, findings: [] }];
+    await expect(
+      f.service.record(
+        reviewOwner,
+        {
+          handle,
+          expectedVersion: work.panel.ref.version,
+          batchId: work.batch!.id,
+          assessments,
+        },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_INVALID_INPUT' });
+    const oldPacket = digest([handle, state.document.revision, [first.id]]);
+    const saved = await f.service.record(
+      reviewOwner,
+      {
+        handle,
+        expectedVersion: work.panel.ref.version,
+        batchId: oldPacket,
+        assessments,
+      },
+      signal(),
+    );
+    expect(saved.progress).toMatchObject({
+      assessed: 1,
+      prepared: 2,
+      total: 3,
+    });
+    const next = await f.service.work(reviewOwner, { handle }, signal());
+    expect(next.batch!.units).toHaveLength(1);
+    expect(next.batch!.units[0]!.id).not.toBe(first.id);
+  });
+
+  it('does not report a complete review when every manuscript passage is oversized', async () => {
+    const f = await fixture(
+      false,
+      1,
+      'A synthetic observation. %' +
+        '漢'.repeat(8200) +
+        '\nContinued observation.',
+    );
+    const opened = await f.service.open(
+      reviewOwner,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    expect(opened.state).toBe('needs-input');
+    expect(opened.progress).toMatchObject({
+      prepared: 0,
+      assessed: 0,
+      total: 1,
+    });
+    const traversal = chatReviewTraversal(opened, undefined, 'rendered');
+    expect(traversal.nextAction).toBeNull();
+    expect(traversal.finishGuidance).toBeUndefined();
   });
 
   it('chains all 99 units through saved record responses without repeated work calls or duplicate assessment', async () => {

@@ -83,8 +83,30 @@ const acceptedEdits = (s: ChatReviewState) =>
   s.findings
     .filter((f) => f.view.decision === 'accepted')
     .flatMap((f) => f.edits);
-function nextBatch(s: ChatReviewState, legacyUnitLimit?: 5) {
-  const selected = s.document.units.filter((u) => !s.assessed.includes(u.id));
+type ManuscriptUnit = ChatReviewState['document']['units'][number];
+const batchUnit = (u: ManuscriptUnit) => ({
+  id: u.id,
+  passage: u.passage,
+  citationKeys: u.citationKeys,
+});
+function availableUnits(s: ChatReviewState) {
+  // Derive this from retained exact bytes on every read, including old saved reviews.
+  // Reopening cannot reintroduce an unreadable unit or erase an assessed one.
+  const assessed = new Set(s.assessed);
+  return s.document.units.filter(
+    (u) =>
+      assessed.has(u.id) ||
+      Buffer.byteLength(JSON.stringify([batchUnit(u)])) <=
+        CHAT_REVIEW_BATCH_LIMITS.passageBytes,
+  );
+}
+function nextBatch(
+  s: ChatReviewState,
+  legacyUnitLimit?: 5,
+  legacyPrefix = false,
+) {
+  const available = legacyPrefix ? s.document.units : availableUnits(s);
+  const selected = available.filter((u) => !s.assessed.includes(u.id));
   const units: typeof selected = [];
   const unitLimit =
     legacyUnitLimit ??
@@ -92,48 +114,58 @@ function nextBatch(s: ChatReviewState, legacyUnitLimit?: 5) {
       CHAT_REVIEW_BATCH_LIMITS.units,
       Math.max(
         5,
-        Math.ceil(
-          s.document.units.length / CHAT_REVIEW_BATCH_LIMITS.targetBatches,
-        ),
+        Math.ceil(available.length / CHAT_REVIEW_BATCH_LIMITS.targetBatches),
       ),
     );
-  const view = (u: (typeof selected)[number]) => ({
-    id: u.id,
-    passage: u.passage,
-    citationKeys: u.citationKeys,
-  });
   for (const u of selected) {
     if (
       units.length >= unitLimit ||
-      Buffer.byteLength(JSON.stringify([...units, u].map(view))) >
+      Buffer.byteLength(JSON.stringify([...units, u].map(batchUnit))) >
         CHAT_REVIEW_BATCH_LIMITS.passageBytes
     )
       break;
     units.push(u);
   }
-  if (!units.length && selected.length)
+  if (!units.length && selected.length && !legacyPrefix)
     throw new ChatReviewError('REVIEW_LIMIT');
   return units.length
     ? {
         id: digest([s.handle, s.document.revision, units.map((u) => u.id)]),
-        units: units.map(view),
+        units: units.map(batchUnit),
       }
     : null;
 }
 function panelValue(s: ChatReviewState): ReviewPanel {
   const counts = { accepted: 0, rejected: 0, unresolved: 0, pending: 0 };
   for (const f of s.findings) counts[f.view.decision]++;
-  const remaining = s.document.units.length - s.assessed.length;
+  const available = availableUnits(s);
+  const remaining = available.length - s.assessed.length;
+  const excluded = s.document.units.length - available.length;
+  const limitations = [...s.document.limitations];
+  if (excluded) {
+    const note = `${excluded} manuscript ${excluded === 1 ? 'passage exceeds' : 'passages exceed'} the ${CHAT_REVIEW_BATCH_LIMITS.passageBytes}-byte review packet limit and ${excluded === 1 ? 'is' : 'are'} unavailable for assessment. Original text is retained; this is not assessed coverage.`;
+    if (limitations.length < 98 - (s.origin?.limitations?.length ?? 0))
+      limitations.push(note);
+    else {
+      const at = limitations.findIndex(
+        (value) => value.length + note.length + 1 <= 4000,
+      );
+      if (at >= 0) limitations[at] += ' ' + note;
+    }
+  }
   return reviewPanelSchema.parse({
     schemaVersion: 'rai-review-panel@1',
     ref: { handle: s.handle, version: s.version },
-    state: remaining
-      ? 'reviewing'
-      : s.origin?.scope === 'selected-files' ||
-          s.document.limitations.length ||
-          s.document.totalUnits > s.document.units.length
-        ? 'partial'
-        : 'ready',
+    state:
+      available.length === 0 && s.document.totalUnits > 0
+        ? 'needs-input'
+        : remaining
+          ? 'reviewing'
+          : s.origin?.scope === 'selected-files' ||
+              s.document.limitations.length ||
+              s.document.totalUnits > available.length
+            ? 'partial'
+            : 'ready',
     manuscript: {
       name: s.document.name,
       format: s.document.format,
@@ -142,7 +174,7 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     progress: {
       assessed: s.assessed.length,
       total: s.document.totalUnits,
-      prepared: s.document.units.length,
+      prepared: available.length,
       unit: s.document.format === 'pdf' ? 'text units' : 'paragraphs',
     },
     saved: { state: 'saved', at: s.savedAt },
@@ -188,7 +220,7 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     })),
     nextCursor: null,
     limitations: [
-      ...s.document.limitations,
+      ...limitations,
       ...(s.origin?.limitations ?? []),
       'Semantic support is proposed by ChatGPT; exact quote validation does not prove the judgment.',
       'Researcher decisions are recorded by the authenticated app; no source is changed until export.',
@@ -401,12 +433,13 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
     },
     async work(actor: Actor, raw: unknown, signal: AbortSignal, unitLimit?: 5) {
       const s = await load(actor, raw, signal);
+      const available = availableUnits(s);
       return {
         stage:
-          s.assessed.length < s.document.units.length
+          s.assessed.length < available.length
             ? 'manuscript-assessment'
             : 'evidence-verification',
-        remainingPrepared: s.document.units.length - s.assessed.length,
+        remainingPrepared: available.length - s.assessed.length,
         panel: panelValue(s),
         batch: nextBatch(s, unitLimit),
         sourceCatalog: s.document.sources.map(
@@ -438,13 +471,18 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         return panelValue(s);
       }
       version(s, input.expectedVersion);
-      const issued = nextBatch(s);
-      // An in-flight pre-upgrade five-unit packet remains valid. Its exact ID
-      // must match; a truncated new packet is never accepted as a legacy one.
-      const batch =
-        issued?.id === input.batchId || input.assessments.length !== 5
-          ? issued
-          : nextBatch(s, 5);
+      let batch = nextBatch(s);
+      if (batch?.id !== input.batchId) batch = nextBatch(s, 5);
+      // Preserve exact pre-upgrade prefixes stopped by an oversized passage.
+      // New packet truncation never matches the old prefix's distinct ID.
+      if (
+        batch?.id !== input.batchId &&
+        availableUnits(s).length < s.document.units.length
+      )
+        batch =
+          [nextBatch(s, undefined, true), nextBatch(s, 5, true)].find(
+            (candidate) => candidate?.id === input.batchId,
+          ) ?? null;
       if (
         !batch ||
         batch.id !== input.batchId ||
