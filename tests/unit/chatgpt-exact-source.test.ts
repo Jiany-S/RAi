@@ -371,6 +371,6 @@ it.each([
   const fetcher = vi.fn<typeof fetch>();
   await expect(
     createPublicChatEvidence({ fetch: fetcher }).search(terms, signal()),
-  ).rejects.toMatchObject({ code: 'PMLR_URL_REFUSED' });
+  ).rejects.toMatchObject({ code: 'WEB_SOURCE_URL_REFUSED' });
   expect(fetcher).not.toHaveBeenCalled();
 });

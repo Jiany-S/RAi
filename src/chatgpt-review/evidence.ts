@@ -19,13 +19,23 @@ import type { extractDocument } from '../documents/extract.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { exactSourceQuery, exactSourceMatches } from './source-query.js';
 
-/** Public indexes and explicit canonical PMLR publication selection. No model or arbitrary URL fetch. */
+import { publicEvidenceUrl } from '../references/audit/public-web-url.js';
+import {
+  createPublicWebSource,
+  defaultPublicWebHosts,
+  publicWebLimits,
+  PublicWebSourceError,
+} from './public-web-source.js';
+
+/** Public indexes plus explicit PMLR and configured public webpage selection. */
 export function createPublicChatEvidence(
   options: {
     fetch?: typeof fetch;
     maxRequests?: number;
     publicationFetcher?: SelectedFileFetcher;
     extractPublication?: typeof extractDocument;
+    publicWebHosts?: readonly string[];
+    publicWebFetcher?: SelectedFileFetcher;
   } = {},
 ): ChatEvidencePort {
   const maximum = options.maxRequests ?? 60;
@@ -65,9 +75,32 @@ export function createPublicChatEvidence(
       ? { extract: options.extractPublication }
       : {}),
   });
+  const webHosts = new Set(options.publicWebHosts ?? defaultPublicWebHosts);
+  const webDownload =
+    options.publicWebFetcher ??
+    createSelectedFileFetcher({
+      allowedHosts: [...webHosts],
+      maxBytes: publicWebLimits.maxBytes,
+      timeoutMs: publicWebLimits.timeoutMs,
+      accept: 'text/html',
+    });
+  const web = createPublicWebSource((url, signal, budget) => {
+    reserve();
+    return webDownload(url, signal, budget);
+  });
   const search: ChatEvidencePort['search'] = async (terms, signal) => {
     if (canonicalPmlrUrl(terms)) return publication(terms, signal);
     const exact = exactSourceQuery(terms);
+    if (
+      !exact &&
+      /^https?:\/\//iu.test(terms) &&
+      !/proceedings\.mlr\.press/iu.test(terms)
+    ) {
+      const url = publicEvidenceUrl(terms);
+      if (!url || !webHosts.has(new URL(url).hostname))
+        throw new PublicWebSourceError('WEB_SOURCE_URL_REFUSED');
+      return web(url, signal);
+    }
     if (
       !exact &&
       (/^https?:\/\//iu.test(terms) || /proceedings\.mlr\.press/iu.test(terms))
