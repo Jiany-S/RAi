@@ -144,10 +144,15 @@ migrations remain unchanged. `pnpm projects:migrate` now uses the citation migra
 without loading the historical local-token configuration. The compiled operator command is
 `node dist/citation-projects/migrate.js --grant-runtime`, with a migration-owner `DATABASE_URL` and
 the existing restricted `RAI_RUNTIME_LOGIN`. It applies narrow grants, never creates credentials.
-Production readiness requires all 14 migrations and CRUD on the required identity/intake/journal
+Both native and browser-only intake readiness require all 16 migrations (0000 through 0015), including
+the expanded extraction JSON bound, and CRUD on the required identity/intake/journal
 and supporting-paper tables. [Ordinary PDF intake](citation-review-supporting-pdfs.md) requires
 `0013_supporting_papers` and the corresponding narrow runtime grant. The journal allows at most 20 saved runs per project, 1 MiB per record and 10 MB per owner.
 Project deletion removes saved private reports in the same deletion transaction.
+
+Deployments can run `node dist/citation-projects/migrate.js --check-only` under the restricted
+web login. It fails for pending migrations or mismatched SQL history. Apply pending migrations
+with the separate migration owner before deploying; never give the web login migration privileges.
 
 ## Starting the practical comparison
 
