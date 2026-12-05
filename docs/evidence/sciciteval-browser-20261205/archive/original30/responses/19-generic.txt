@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_52aacd066b33",
+"verdict": "partially-supported",
+"claimQuote": "Pitts250k which contains 500k database images downloaded from Google Street View and 48k test queries generated from Street View but taken at different times, years apart. Also Using Tokyo 24/7 that contains 150k database images and 630 query images taken using mobile phone cameras.",
+"evidenceQuote": "contains 250kdatabase images downloaded from Google Street Viewand 24k test queries generated from Street View but taken at differenttimes, years apart.We divide this dataset into three roughly equal partsfor training, validation and testing,each containing around 83kdatabase images and 8k queries,where the division was done geographically to ensure the sets containindependent images.To facilitate faster training, for some experiments,a smaller subset (Pitts30k) is used, containing 10k database imagesin each of the train/val(idation)/test sets, which arealso geographically disjoint.contains 76k database images and315 query images taken using mobile phone cameras.",
+"reason": "Weak supervision, image collection, and geographic disjointness are supported. However, Pitts250k contains 250k images and 24k queries, while Tokyo 24/7 contains 76k images and 315 queries, contradicting the reported counts."
+}
+]
+}

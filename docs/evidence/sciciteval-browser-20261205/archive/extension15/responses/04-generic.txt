@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_094c5e4722a9",
+      "verdict": "partially-supported",
+      "claimQuote": "didn't enable the authors to preserve the original composition and structure",
+      "evidenceQuote": "enables us to preserve the original composition and structure",
+      "reason": "The passage explicitly contradicts the claim that cross-attention injection failed to preserve composition and structure. However, it supports the remaining claims about average attention maps and pixel-word correlations, including the bear example."
+    }
+  ]
+}

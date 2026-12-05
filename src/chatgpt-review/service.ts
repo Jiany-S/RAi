@@ -135,16 +135,35 @@ function nextBatch(
       }
     : null;
 }
-/**
- * Stop reasons that end an evidence check without a completed source review.
- * Their outcome is unavailable, never reviewed, and never an acceptable edit.
- */
-function limitedEvidenceReason(stopReason: string | undefined) {
-  return stopReason === 'access-unavailable'
-    ? 'Evidence access was unavailable, so no supported correction can be accepted.'
-    : stopReason === 'budget'
-      ? 'The evidence check stopped at its budget before completion, so no supported correction can be accepted.'
-      : undefined;
+function evidenceLimit(stopReason: string | undefined) {
+  if (stopReason === 'access-unavailable')
+    return {
+      status: 'unavailable' as const,
+      reason: 'Permitted evidence was unavailable for this concern.',
+    };
+  if (stopReason === 'budget')
+    return {
+      status: 'budget-limited' as const,
+      reason:
+        'The evidence budget was reached before this concern was resolved.',
+    };
+  return undefined;
+}
+function evidenceOutcomeView(finding: ChatReviewState['findings'][number]) {
+  const { proposal, decision } = finding.view;
+  const limit = evidenceLimit(finding.stopReason);
+  return {
+    evidenceStatus: proposal ? (limit?.status ?? 'reviewed') : 'unchecked',
+    ...(limit && proposal && decision !== 'accepted'
+      ? {
+          proposal: {
+            ...proposal,
+            canAccept: false,
+            blockedReason: limit.reason,
+          },
+        }
+      : {}),
+  };
 }
 function panelValue(s: ChatReviewState): ReviewPanel {
   const counts = { accepted: 0, rejected: 0, unresolved: 0, pending: 0 };
@@ -192,23 +211,7 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     counts,
     findings: s.findings.map((f) => ({
       ...f.view,
-      // Proposals saved before this rule may still be marked acceptable.
-      ...(f.view.proposal &&
-      f.view.decision !== 'accepted' &&
-      limitedEvidenceReason(f.stopReason)
-        ? {
-            proposal: {
-              ...f.view.proposal,
-              canAccept: false,
-              blockedReason: limitedEvidenceReason(f.stopReason)!,
-            },
-          }
-        : {}),
-      evidenceStatus: f.view.proposal
-        ? limitedEvidenceReason(f.stopReason)
-          ? 'unavailable'
-          : 'reviewed'
-        : 'unchecked',
+      ...evidenceOutcomeView(f),
       evidence: f.view.evidence.map((view) => {
         // Derive a presentation link from the same saved receipt/source on every read,
         // including reviews created before this optional display field existed.
@@ -769,10 +772,8 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       const fullySupported =
         evidence.length > 0 &&
         evidence.every((e) => e.assessment.support === 'supported');
-      // An unavailable or budget-limited outcome never carries an acceptable
-      // correction, and its reason stays visible on the saved proposal.
       let blocked =
-        limitedEvidenceReason(input.stopReason) ??
+        evidenceLimit(input.stopReason)?.reason ??
         (!fullySupported
           ? 'Evidence does not fully support this proposed correction.'
           : f.ambiguous
@@ -936,7 +937,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       if (input.action === 'accept') {
         if (
           !f.view.proposal?.canAccept ||
-          limitedEvidenceReason(f.stopReason) ||
+          (f.view.decision !== 'accepted' && evidenceLimit(f.stopReason)) ||
           (s.document.format === 'latex'
             ? !hasSourceChange(f.edits)
             : !hasCorrection(f.view.proposal, 'pdf'))

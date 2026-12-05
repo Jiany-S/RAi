@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_3f7c0986b1fb",
+      "verdict": "partially-supported",
+      "claimQuote": "only updates the projection matrices in attention blocks without freezing other parameters.",
+      "evidenceQuote": "only updates the projection matrices in attention blocks to capture continuous motion dynamics from the one-shot video, with the rest of parameters being frozen.",
+      "reason": "The pre-trained T2I foundation and selective projection-matrix updates are supported, but the remaining parameters are explicitly frozen. SC-Attn reduces computational complexity relative to full space-time attention, not explicitly relative to CogView2."
+    }
+  ]
+}

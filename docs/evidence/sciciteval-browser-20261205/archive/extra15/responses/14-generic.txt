@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_69d01e5a5939",
+      "verdict": "partially-supported",
+      "claimQuote": "overlapping average-pooling layers",
+      "evidenceQuote": "non-overlapping max-pooling-subsampling layers",
+      "reason": "The passage supports reduced feature-map resolution, feature replication, and blocky predictions as a drawback. However, it exemplifies non-overlapping max pooling rather than the claimed overlapping average pooling."
+    }
+  ]
+}

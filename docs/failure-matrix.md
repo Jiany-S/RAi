@@ -1,12 +1,5 @@
 # Application Failure Matrix
 
-Submission audit follow-up: reopening a legacy evidence-budget stop can retain an
-older generic blocked reason even though the original stop reason is stored. The
-panel now derives the visible unavailable/budget reason for every unaccepted
-proposal, including already-blocked proposals, without rewriting saved state or
-changing the panel schema accepted by cached clients. The workflow regression
-reconstructs the service and verifies the preserved checkpoint and budget reason.
-
 ## Public installation and publication
 
 | Failure                                                                          | Required behavior                                                                                            | Evidence                                                                     |
@@ -691,11 +684,12 @@ Native export user gesture: async preparation must not call openExternal. A sepa
 
 ### PR #209 review follow-ups
 
-| Failure                                                       | Expected behavior                                                                                                                                                                                                                | Controlled evidence                                                                                                          |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Complete paragraph coverage hides unchecked citation concerns | Explicit unchecked/reviewed/unavailable outcomes; source then proposal navigation; no terminal render until pending unchecked work is accounted for; verification button remains available at zero paragraphs                    | Actual SDK two-concern handoff and DOM continuation/stale-click/deferred-decision controls; native acceptance remains open   |
-| Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                                           | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
-| Unavailable or budget-limited evidence stop with a proposal   | `access-unavailable` and `budget` outcomes are `unavailable`, never `reviewed`; any proposal is blocked with the stop reason visible; Accept returns `REVIEW_PROPOSAL_BLOCKED`, including for checkpoints saved before this rule | PDF and LaTeX supported-receipt cases, empty-evidence budget stop and a pre-rule saved checkpoint in workflow unit tests     |
+| Failure                                                       | Expected behavior                                                                                                                                                                                             | Controlled evidence                                                                                                          |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Complete paragraph coverage hides unchecked citation concerns | Explicit unchecked/reviewed/unavailable outcomes; source then proposal navigation; no terminal render until pending unchecked work is accounted for; verification button remains available at zero paragraphs | Actual SDK two-concern handoff and DOM continuation/stale-click/deferred-decision controls; native acceptance remains open   |
+| Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                        | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
+
+A saved access or budget stop cannot make a new correction acceptable. The workflow tests cover a supported receipt with unavailable access, and a budget stop without an inspected passage. The latter is counted separately from completed source checks.
 
 ### Oversized manuscript scope after reopening
 
@@ -709,3 +703,19 @@ read. If no readable unit exists, the panel requires input rather than reporting
 complete empty review. Exact previously issued prefixes remain accepted; a
 truncated new packet is still refused. The next-packet error receipt remains a
 defensive fallback, with final publication guards unchanged.
+
+## Adaptive hosted assessment payloads
+
+The JSON HTTP and MCP SDK limits are both 256 KiB, allowing a full 20-unit assessment with
+ordinary claim/reason text. The octet-stream discovery and non-JSON bounds remain 32 KiB.
+`chatgpt-adaptive-http.test.ts` reproduces the previous 413, verifies that all 20 assessments
+reach the authenticated handler, and checks missing/read-only credentials and the aggregate cap.
+`citation-discovery-compat.test.ts` retains the exact 32 KiB discovery boundary controls.
+
+## Source-ZIP storage and PDF extraction
+
+Reachable source-ZIP text within the existing 1,000,000-byte preparation budget
+is retained in a 1 MiB stored representation, including its ending and bibliography.
+PDF extraction remains capped at 128 KiB with its original configuration hash;
+larger PDFs retain explicit text-limit warnings. Processor regressions exercise
+both a source project above 128 KiB and a PDF beyond its unchanged text ceiling.

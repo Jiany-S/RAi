@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_06067b286f13",
+      "verdict": "supported",
+      "claimQuote": "ERNIE use multi-level masking to incorporate knowledge into language model, which includes entity-level masking and phrase-level masking.",
+      "evidenceQuote": "In this paper, we propose a model called ERNIE (enhanced representation through knowledge integration) by using knowledge masking strategies. In addition to basic masking strategy, we use two kinds of knowledge strategies: phrase-level strategy and entity-level strategy.",
+      "reason": "The passage explicitly identifies phrase-level and entity-level masking as ERNIE's knowledge integration strategies and establishes enhanced representation as the model's purpose, supporting both claims."
+    }
+  ]
+}

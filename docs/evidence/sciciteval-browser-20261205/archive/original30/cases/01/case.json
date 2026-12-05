@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_bd6b32b03b56",
+    "citationContext": "Feedback Processing through time (BPTT) is used to train language models to enable gradient propagation for large input sequences.  This work proposes BPTT for text classification (BPT3C) where a document is first divided into fixed-length batches.  At the beginning of each batch, the model is initialized with the final state of the previous batch and gradients are back-propagated to the batches whose hidden states contributed to the final prediction.",
+    "citedPassage": "Language models are trained with backpropagation through time (BPTT) to enable gradient propagation for large input sequences. In order to make fine-tuning a classifier for large documents feasible, we propose BPTT for Text Classification (BPT3C): We divide the document into fixed-length batches of size b. At the beginning of each batch, the model is initialized with the final state of the previous batch; we keep track of the hidden states for mean and max-pooling; gradients are back-propagated to the batches whose hidden states contributed to the final prediction. In practice, we use variable length backpropagation sequences Merity et al. (2017a)."
+  }
+]

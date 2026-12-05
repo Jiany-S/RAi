@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_2b3287e8be09",
+      "verdict": "partially-supported",
+      "claimQuote": "Lambada doesn't achieve significant improvements",
+      "evidenceQuote": "Lambada achieves significant improvements over competitive existing approaches",
+      "reason": "The passage supports Lambada's algorithmic description and suggests potential adaptation to other NLP tasks, but directly contradicts the claim of no significant improvements in prediction and proof accuracy."
+    }
+  ]
+}

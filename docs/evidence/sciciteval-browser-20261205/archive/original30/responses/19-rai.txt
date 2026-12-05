@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_52aacd066b33",
+"verdict": "partially-supported",
+"claimQuote": "500k database images downloaded from Google Street View and 48k test queries",
+"evidenceQuote": "250kdatabase images downloaded from Google Street Viewand 24k test queries",
+"reason": "Weak supervision, image acquisition and geographic disjointness are supported. However, the passage reports 250k/24k for Pitts250k and 76k/315 for Tokyo 24/7, contradicting the claimed counts. The paper-wide omission of TokyoTM's total cannot be verified."
+}
+]
+}

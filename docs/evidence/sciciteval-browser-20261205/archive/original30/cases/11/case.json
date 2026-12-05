@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_6e50c2520829",
+    "citationContext": "BERTSum is a specialized variant of BERT on the task of extractive summarization, picking out the sentences from a text to constitute its summary.",
+    "citedPassage": "We adopt the popular BERTSum (Liu and Lapata, 2019) for extractive summarization. With the contextualized representation from BERT, the model uses a binary classifier to predict whether each sentence belongs in the summary. We train the model on the CNN/DM dataset (See et al., 2017), and use ROUGE (Lin, 2004) as the evaluation metric.Extractive summarization is the taskof picking the most representative sentences as the summary for the given document(s). Current state-of-the-art models, which are mostly based on large-scale pretrained language models Liu and Lapata (2019); Zhong et al. (2020); Jia et al. (2020); Ruan et al. (2022), can deliver good performance, but why and how such models work so well still remain an open question. In our case study, we adoptthe popular BERTSum(Liu and Lapata, 2019)."
+  }
+]

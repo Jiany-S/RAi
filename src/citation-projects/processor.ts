@@ -28,11 +28,13 @@ import type {
 
 const sha = (value: string | Uint8Array) =>
   createHash('sha256').update(value).digest('hex');
+// PDF extraction keeps its original bound when source-ZIP storage grows.
+const pdfMaxTextBytes = 128 * 1024;
 const configHash = sha(
   JSON.stringify({
     maxPages: 50,
     maxBytes: 10 * 1024 * 1024,
-    maxTextBytes: MAX_EXTRACTED_BYTES,
+    maxTextBytes: pdfMaxTextBytes,
     maxSourceFiles: 40,
     maxSourceBytes: 1000000,
     noOcr: true,
@@ -75,7 +77,11 @@ export async function extractCitationUpload(
     if (claim.snapshot.mediaType === 'application/pdf') {
       const result = await extractDocument(
         { bytes: claim.bytes, mediaType: 'application/pdf' },
-        { signal, deadlineAt: Date.now() + 10000 },
+        {
+          signal,
+          deadlineAt: Date.now() + 10000,
+          maxChars: pdfMaxTextBytes,
+        },
       );
       const coverage = result.pageCoverage;
       if (!coverage) throw new Error('MISSING_PAGE_COVERAGE');

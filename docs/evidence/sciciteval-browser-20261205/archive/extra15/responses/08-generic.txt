@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_c88d7531fbc8",
+      "verdict": "supported",
+      "claimQuote": "ColBERT is orders of magnitude cheaper than BERT, in particular, by over 170\\times in latency and 13,900\\times in FLOPs.",
+      "evidenceQuote": "ColBERT is orders of magnitude cheaper than BERT{}_{\\textnormal{base}}, in particular, by over 170\\times in latency and 13,900\\times in FLOPs.",
+      "reason": "The passage directly confirms the effectiveness comparisons, late interaction mechanism, and both efficiency improvements. It identifies the specific BERT variants underlying these comparisons."
+    }
+  ]
+}

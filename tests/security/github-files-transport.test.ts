@@ -15,7 +15,7 @@ import { mcpOAuthHarness } from '../helpers/mcp-oauth.js';
 import { chatAccess } from '../helpers/chatgpt-review.js';
 import { alice } from '../helpers/platform.js';
 
-it('enforces the24KiB manifest budget inside the actual32KiB/1000-element production MCP boundary without leaking URLs', async () => {
+it('enforces the 24KiB manifest budget inside the hosted MCP and 1000-element SDK boundaries without leaking URLs', async () => {
   const oauth = await mcpOAuthHarness(),
     access = await chatAccess('latex');
   access.project.ownerId = alice.subject;

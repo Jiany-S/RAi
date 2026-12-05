@@ -1,0 +1,1 @@
+{"assessments":[{"id":"case_4b5c7b9decaa","verdict":"partially-supported","claimQuote":"generating a high-goal image from a low-resolution one","evidenceQuote":"generating a high-resolution (HR) image given a low-resolution (LR) image","reason":"The passage supports generating an image from a low-resolution input but specifies a high-resolution output, not a high-goal image."}]}
