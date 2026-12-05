@@ -82,6 +82,7 @@ The 59-pair replay used the committed raw outputs and standard-library scoring w
 The December 5 audit found and retained these failures:
 
 - A source ZIP with roughly 204 KB of valid reachable source text hit the previous 128 KiB storage ceiling. A regression failed because the final paragraph and bibliography disappeared. The repaired importer retained all 53 reachable files, 204,493 extracted bytes, and only the literal-source limitation; original bytes were unchanged. The existing 1,000,000-byte source preparation limit and per-call bounds remain intact.
+- Escaping near-budget TeX into JSON can exceed a 1 MiB database record even when its raw text fits. Generated migration 0015 and the matching schema allow up to 8 MiB of persisted JSON. Raw source text remains limited to 1 MiB; PDF extraction and payload validation remain limited to 128 KiB. A real PostgreSQL regression completes processing and reopens the exact ending and bibliography of a near-budget source ZIP.
 - An unavailable or budget-limited evidence stop could leave a supported-looking proposal acceptable. The repair blocks acceptance, keeps the stop explicitly unavailable, and projects the correct reason when reopening both previously acceptable and previously blocked checkpoints.
 - Main added a distinct model-facing `budget-limited` outcome. The older saved v4 card validates a closed enum and rejects that value. The private app payload now represents it as `unavailable` with the exact budget reason and acceptance disabled; the stored/model-facing status and numeric budget accounting remain distinct. An actual SDK regression checks both the old strict schema and the unchanged durable outcome.
 - Production dependency auditing reported four high and one critical advisories. Narrow pinned patches reduced high and critical counts to zero; six low and fifteen moderate advisories remained in that audit. This is dependency hygiene, not proof that the application has no vulnerabilities.
@@ -111,6 +112,13 @@ pnpm verify
 `pnpm verify` runs type checking, lint, formatting, unit/end-to-end/security/failure tests, real PostgreSQL integration, study tests, offline evaluation, builds, container smoke, and legacy regression rehearsal. It does not make paid model calls or demonstrate that an independent professor's account can complete a new native review.
 
 The [readiness checklist](submission-readiness-20261205.md) maps the 13 Path A criteria and lists exact remaining gates. The [rubric index](rubric-map.md) preserves earlier pinned experiments and commands. Main remains protected by required validation and another code owner's approval. Local fixes or a draft PR are not a merged release or proof of the deployed source revision.
+
+The integrated source at `fd348a33b139795ce0e25d6c9005f410aa89a76a` passed
+[full CI 47537889740](https://github.com/Jiany-S/RAi/actions/runs/47537889740):
+3,457 TypeScript tests across 237 files and 34 Python study tests, plus type checking,
+lint/format, evaluation, builds and container checks. Its 110 integration tests include
+the escaped-source persistence regression. The final documentation update retains
+that source unchanged; merge approval and deployment remain separate gates.
 
 ## 9. Conclusion and next decision
 

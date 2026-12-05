@@ -6,8 +6,8 @@
   "humanAcceptance": null,
   "independentNewIdentityAcceptance": null,
   "codeRevision": "077b3985fa25776af2e141f68dae8b1c6e9d8dbc",
-  "latestComposedCodeRevision": "bb0f52e6aac9cf0d08fbf79d227ee44b870d1dfd",
-  "composedMain": "906fd9619b7a45ef5c1ba86022bc7aca1b53317f",
+  "latestComposedCodeRevision": "fd348a33b139795ce0e25d6c9005f410aa89a76a",
+  "composedMain": "8db45dcd685361ef7c851074d8dac417368d5ada",
   "pullRequest": "https://github.com/Jiany-S/RAi/pull/216",
   "professorHandoffGate": "NOT_PASSED",
   "requirements": {
@@ -22,11 +22,15 @@
     "currentChecklist": "../submission-readiness-20261205.md",
     "presentationLocated": true,
     "separatePosterVerified": false,
-    "finalSubmissionUploadVerified": false
+    "finalSubmissionUploadVerified": false,
+    "posterSessionScope": "Owner clarified that the poster was for the earlier session; a new poster is not required for this final repository handoff."
   },
   "sourceIntake": {
     "newRegressionBeforeFix": "failed: final paragraph and bibliography missing",
-    "processorTestsAfterFix": { "passed": 5, "total": 5 },
+    "processorTestsAfterFix": {
+      "passed": 5,
+      "total": 5
+    },
     "authorizedUnmodifiedOriginalZip": {
       "classification": "private authorized technical manuscript; content, identity, project ids and download capabilities omitted from Git",
       "retainedFileBlocks": 53,
@@ -79,8 +83,16 @@
   },
   "dependencyAudit": {
     "scope": "production dependency advisories, pnpm audit",
-    "before": { "high": 4, "critical": 1 },
-    "after": { "low": 6, "moderate": 15, "high": 0, "critical": 0 },
+    "before": {
+      "high": 4,
+      "critical": 1
+    },
+    "after": {
+      "low": 6,
+      "moderate": 15,
+      "high": 0,
+      "critical": 0
+    },
     "patches": [
       "zod 4.6.6",
       "express > body-parser override 2.4.0",
@@ -93,9 +105,18 @@
     "command": "python scripts/replay-sciciteval-browser.py --bootstrap",
     "exitCode": 0,
     "countedPairs": 59,
-    "ordinaryDatasetAgreement": { "numerator": 48, "denominator": 59 },
-    "raiDatasetAgreement": { "numerator": 47, "denominator": 59 },
-    "bothLabelledErrorRecall": { "numerator": 28, "denominator": 30 },
+    "ordinaryDatasetAgreement": {
+      "numerator": 48,
+      "denominator": 59
+    },
+    "raiDatasetAgreement": {
+      "numerator": 47,
+      "denominator": 59
+    },
+    "bothLabelledErrorRecall": {
+      "numerator": 28,
+      "denominator": 30
+    },
     "scope": "exploratory supplied-passage component comparison, post-result selection/exclusions retained; not native full-product accuracy, expert acceptance, superiority or equivalence"
   },
   "liveDeploymentObserved": {
@@ -148,5 +169,40 @@
     "Local patches and CI do not establish deployment or native model continuation.",
     "Native tokens, billed cost and served model revision remain unknown.",
     "Private manuscript content, account identity, handles, capabilities and credentials were not copied into this receipt."
-  ]
+  ],
+  "finalCodeVerification": {
+    "sourceRevision": "fd348a33b139795ce0e25d6c9005f410aa89a76a",
+    "ciRun": "https://github.com/Jiany-S/RAi/actions/runs/47537889740",
+    "ciConclusion": "success",
+    "typescriptTests": {
+      "unit": 2794,
+      "e2e": 161,
+      "security": 259,
+      "failures": 133,
+      "integration": 110,
+      "total": 3457,
+      "files": 237
+    },
+    "pythonStudyTests": 34,
+    "otherChecks": [
+      "typecheck",
+      "lint",
+      "format:check",
+      "offline evaluation",
+      "build",
+      "container build and smoke",
+      "legacy rehearsal"
+    ],
+    "localPostgresRepositoryTests": {
+      "passed": 28,
+      "total": 28,
+      "includes": "near-budget escaped source persistence and reopen"
+    },
+    "migration": "0015_citation_extraction_json_bound",
+    "persistedExtractionJsonMaxBytes": 8388608,
+    "sourceTextMaxUtf8Bytes": 1048576,
+    "pdfTextMaxUtf8Bytes": 131072,
+    "documentationOnlyFollowup": true,
+    "deploymentOrNativeAcceptanceEstablished": false
+  }
 }
