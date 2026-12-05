@@ -112,22 +112,6 @@ receipts plus related page IDs. Provider failures retain their static `PMLR_*` c
 PDF URL is not accepted as a publication-page selector. Provider origins, identity checks and
 network bounds remain unchanged. An outside web excerpt cannot replace a server-issued receipt.
 
-For other explicitly supplied HTTPS publication URLs, the opt-in native public adapter accepts
-stable paths on exact configured hosts. It fetches bounded HTML, extracts visible document text,
-and returns the canonical URL and server-issued passage receipts. Table cells retain their row
-order. Use the returned source ID and offset to read further. A webpage can generate a generic
-BibTeX citation when its title, attribution and publication year are available. Missing metadata
-can leave a finding without an editable preview. URL refusals and unavailable content retain
-static `WEB_SOURCE_*` codes. Proposal and approval checks are unchanged.
-
-An explicitly selected, versioned arXiv PDF URL first rechecks the same revision in the
-arXiv index. Equivalent archive-style identifiers use the same canonical versioned index
-lookup and PDF path. The native tool returns up to 20 physical pages and 80,000 extracted
-characters with page receipts, a PDF hash and related source IDs. An unavailable PDF returns
-a clearly marked abstract when the matching index entry supplies one. Bare identifiers and
-unversioned links retain the abstract route. A new LaTeX citation to the PDF retains the exact
-arXiv version.
-
 Plain native title discovery queries both public indexes, rechecks at most three candidates from
 each, then interleaves at most three returned abstracts. Crossref's result count cannot suppress
 arXiv. ArXiv title candidates use the observed source-URL revision for their ID recheck, including

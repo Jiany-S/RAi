@@ -770,22 +770,3 @@ source-intake code. A PostgreSQL regression imports and completes a near-budget
 TeX project whose escaped extraction exceeds the previous 1 MiB JSON bound, then
 reopens it with the ending and bibliography intact. PDF payload validation still
 enforces 128 KiB, while source payload validation enforces its 1 MiB UTF-8 bound.
-
-### Native public webpage evidence
-
-| Failure                                                          | Behavior                                                                                      | Check                                                       |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Unapproved host, query-bearing URL or private address            | Refuse before connecting. Configured public hosts use pinned DNS and HTTPS with no redirects. | `chatgpt-exact-source.test.ts`, selected-file fetcher tests |
-| Different canonical page or unavailable HTML                     | Keep the source unavailable and issue no receipt.                                             | `chatgpt-review-workflow.test.ts`                           |
-| Extracted text supports a claim but citation metadata is missing | Keep the inspected receipt visible and require researcher follow-up.                          | Generic formatter metadata checks                           |
-
-### Native versioned arXiv evidence
-
-| Failure                                             | Behavior                                                                                                | Check                          |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Index returns a different or unversioned entry      | Do not download the PDF or use the mismatched record.                                                   | `chatgpt-exact-source.test.ts` |
-| Exact PDF fails or has no extractable text          | Keep a matching abstract labeled abstract-only when available.                                          | `chatgpt-exact-source.test.ts` |
-| An earlier search cached the matching abstract      | An explicit versioned PDF selection still attempts full-text retrieval.                                 | `chatgpt-exact-source.test.ts` |
-| Same version is cached as a researcher-supplied PDF | Explicit archive URLs still use archive-retrieved text. The uploaded copy stays available by source ID. | `chatgpt-exact-source.test.ts` |
-| Explicit PDF fallback reuses an older abstract      | Preserve the original abstract receipt and surface the failed PDF retrieval.                            | `chatgpt-exact-source.test.ts` |
-| Equivalent legacy archive-style spellings           | Use the canonical versioned ID for the index, PDF, and cached page receipt.                             | `chatgpt-exact-source.test.ts` |

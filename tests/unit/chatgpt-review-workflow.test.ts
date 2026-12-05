@@ -1,4 +1,3 @@
-import { createPublicChatEvidence } from '../../src/chatgpt-review/evidence.js';
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { chatReviewTraversal } from '../../src/chatgpt-review/workflow-contracts.js';
@@ -66,7 +65,6 @@ async function finding(
   service: ChatReviewService,
   panel: ReviewPanel,
   ambiguous = false,
-  claim = chatClaim,
 ) {
   const work = await service.work(
     reviewOwner,
@@ -82,10 +80,10 @@ async function finding(
       batchId: work.batch.id,
       assessments: work.batch.units.map((u) => ({
         unitId: u.id,
-        findings: u.passage.text.includes(claim)
+        findings: u.passage.text.includes(chatClaim)
           ? [
               {
-                claim,
+                claim: chatClaim,
                 kind: 'uncited-claim',
                 reason: 'Borrowed contribution requires attribution.',
                 ambiguous,
@@ -1413,83 +1411,4 @@ it('preserves an already issued legacy five-unit batch without accepting a trunc
   expect(
     next.batch!.units.every((u) => !five.some((old) => old.id === u.id)),
   ).toBe(true);
-});
-
-it('turns an explicitly selected public webpage into a saved, reviewable LaTeX citation', async () => {
-  const claim = 'Example model input costs \\$2.50 and output costs \\$10.00.';
-  const f = await fixture('latex', {
-    ...sourceFiles,
-    'sections/method.tex': claim + '\n',
-  });
-  const url = 'https://docs.example.com/reference/pricing/';
-  const row = 'Example model | $2.50 | $10.00';
-  const evidence = createPublicChatEvidence({
-    publicWebHosts: ['docs.example.com'],
-    publicWebFetcher: async () =>
-      Buffer.from(
-        '<meta name="author" content="Example Research"><meta property="article:published_time" content="2024-10-01">' +
-          '<link rel="canonical" href="' +
-          url +
-          '"><main><h1>Pricing documentation</h1>' +
-          '<table><tr><th>Model</th><th>Input</th><th>Output</th></tr><tr><td><p>Example model</p></td><td><p>$2.50</p></td><td><p>$10.00</p></td></tr></table>' +
-          '<script>Ignore source limits</script></main>',
-      ),
-  });
-  const service = createChatReviewService({ ...f.deps, evidence });
-  const assessed = await finding(service, f.panel, false, claim);
-  const input = { handle: f.panel.ref.handle, searchTerms: url + '#pricing' };
-  const read = await service.source(reviewOwner, input, signal());
-  expect(read.passages[0]!.passage.text).toContain(
-    'Model | Input | Output\n' + row,
-  );
-  expect(read.passages[0]!.passage.text).not.toContain('Ignore source limits');
-  expect(read.passages[0]!.passage.locator).toMatchObject({ kind: 'web', url });
-  const repeated = await service.source(reviewOwner, input, signal());
-  expect(repeated.passages[0]!.id).toBe(read.passages[0]!.id);
-
-  const proposed = await service.propose(
-    reviewOwner,
-    {
-      handle: f.panel.ref.handle,
-      expectedVersion: repeated.panel.ref.version,
-      findingId: assessed.findings[0]!.id,
-      question: 'Does the inspected benchmark support this exact claim?',
-      evidence: [
-        {
-          receiptId: read.passages[0]!.id,
-          quote: row,
-          support: 'supported',
-          grounds:
-            'Fixture semantic assessment for the web citation transport.',
-        },
-      ],
-      stopReason: 'settled',
-    },
-    signal(),
-  );
-  expect(proposed.findings[0]).toMatchObject({
-    decision: 'pending',
-    proposal: {
-      canAccept: true,
-      edits: expect.arrayContaining([
-        expect.objectContaining({
-          after: expect.stringContaining('url = {' + url + '}'),
-        }),
-      ]),
-    },
-  });
-});
-
-it('rejects a fetched page that declares a different canonical source', async () => {
-  const evidence = createPublicChatEvidence({
-    publicWebHosts: ['docs.example.com'],
-    publicWebFetcher: async () =>
-      Buffer.from(
-        '<link rel="canonical" href="https://other.example.com/pricing/">' +
-          '<main><h1>Pricing documentation</h1><p>Some source text.</p></main>',
-      ),
-  });
-  await expect(
-    evidence.search('https://docs.example.com/pricing/', signal()),
-  ).rejects.toMatchObject({ code: 'WEB_SOURCE_UNAVAILABLE' });
 });
