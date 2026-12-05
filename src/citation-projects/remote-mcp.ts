@@ -18,6 +18,8 @@ import type { Actor } from '../domain/context.js';
 import type { McpAuthorization, McpScope } from '../mcp/oauth.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
 import { sanitizeLogFields } from '../observability/logger.js';
+import type { UsageMetrics } from '../observability/usage-metrics.js';
+import { usageToolName } from '../observability/usage-metrics.js';
 import { isPublicReviewResourceRequest } from '../chatgpt-review/ui-resource.js';
 
 const mcpRequestErrors = new Map([
@@ -111,6 +113,39 @@ const anonymous = (body: unknown, publicReviewUi = false) =>
     body.method,
   ) ||
     (publicReviewUi && isPublicReviewResourceRequest(body)));
+/** Tool name of a tools/call request, normalized for usage metrics only. */
+const calledTool = (body: unknown) => {
+  if (
+    !object(body) ||
+    body.method !== 'tools/call' ||
+    !object(body.params) ||
+    typeof body.params.name !== 'string'
+  )
+    return undefined;
+  return usageToolName(body.params.name);
+};
+/** SDK-generated tool errors that are returned before a RAi handler runs. */
+function sdkRejection(message: unknown) {
+  if (
+    !object(message) ||
+    !object(message.result) ||
+    message.result.isError !== true ||
+    !Array.isArray(message.result.content)
+  )
+    return undefined;
+  const first: unknown = message.result.content[0];
+  // The SDK prefixes McpError text with its JSON-RPC code.
+  const text = (
+    object(first) && typeof first.text === 'string' ? first.text : ''
+  ).replace(/^MCP error -32602: /u, '');
+  if (
+    text.startsWith('Input validation error') ||
+    text.startsWith('Invalid arguments for tool')
+  )
+    return 'INVALID_ARGUMENTS';
+  if (/^Tool .+ (?:not found|disabled)$/u.test(text)) return 'TOOL_NOT_FOUND';
+  return undefined;
+}
 const scopeFor = (body: unknown): McpScope =>
   object(body) &&
   body.method === 'tools/call' &&
@@ -131,6 +166,11 @@ export function registerCitationProjectMcp(
       authorize: (scope: McpScope) => Promise<Actor>,
       signal: AbortSignal,
     ) => McpServer;
+    /**
+     * Opt-in developer usage metrics for tool calls refused before a RAi tool
+     * handler runs (authorization, rate/capacity limits, SDK input validation).
+     */
+    usage?: UsageMetrics;
   },
 ) {
   const { origin, authorization } = options;
@@ -209,6 +249,24 @@ export function registerCitationProjectMcp(
       : request.body;
     if (octet && (contentTypeIndex === undefined || body === undefined))
       return reply.code(415).send({ code: 'MCP_UNSUPPORTED_MEDIA_TYPE' });
+    const startedAt = Date.now(),
+      started = performance.now(),
+      tool = calledTool(body);
+    let subject: string | undefined;
+    const refused = (errorCode: string) => {
+      if (!tool || !options.usage) return;
+      try {
+        options.usage.observe({
+          tool,
+          startedAt,
+          durationMs: performance.now() - started,
+          subject,
+          errorCode,
+        });
+      } catch {
+        /* Telemetry must not change the response. */
+      }
+    };
     try {
       if (
         request.headers.authorization !== undefined ||
@@ -218,31 +276,41 @@ export function registerCitationProjectMcp(
           request.headers.authorization,
           scopeFor(body),
         );
+        subject = actor.subject;
         const now = Date.now();
         for (const [key, value] of actorRates)
           if (value.until <= now) actorRates.delete(key);
-        if (!actorRates.has(actor.subject) && actorRates.size >= 1000)
+        if (!actorRates.has(actor.subject) && actorRates.size >= 1000) {
+          refused('CAPACITY_LIMIT');
           return reply.code(503).send({ code: 'CAPACITY_LIMIT' });
+        }
         const rate = actorRates.get(actor.subject) ?? {
           until: now + 60000,
           count: 0,
         };
         actorRates.set(actor.subject, rate);
-        if (++rate.count > 60)
+        if (++rate.count > 60) {
+          refused('RATE_LIMITED');
           return reply
             .header('retry-after', '60')
             .code(429)
             .send({ code: 'RATE_LIMITED' });
+        }
       }
     } catch (error) {
-      if (error instanceof McpAuthorizationError)
+      if (error instanceof McpAuthorizationError) {
+        refused(error.status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN');
         return reply
           .header('www-authenticate', error.challenge)
           .code(error.status)
           .send({ code: error.message });
+      }
       throw error;
     }
-    if (active >= 16) return reply.code(503).send({ code: 'CAPACITY_LIMIT' });
+    if (active >= 16) {
+      refused('CAPACITY_LIMIT');
+      return reply.code(503).send({ code: 'CAPACITY_LIMIT' });
+    }
     active++;
     const controller = new AbortController();
     const server = options.createServer(
@@ -260,6 +328,10 @@ export function registerCitationProjectMcp(
       start: () => transport.start(),
       close: () => transport.close(),
       send: async (message, sendOptions) => {
+        if (tool && options.usage) {
+          const code = sdkRejection(message);
+          if (code) refused(code);
+        }
         if (
           'result' in message &&
           object(message.result) &&
