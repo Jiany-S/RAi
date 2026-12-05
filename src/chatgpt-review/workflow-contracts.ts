@@ -20,7 +20,16 @@ export const chatOpenInput = z.strictObject({
   projectId: z.uuid(),
   snapshotId: z.uuid(),
 });
-export const chatWorkInput = chatRefInput;
+export const chatWorkInput = chatRefInput.extend({
+  maxUnits: z
+    .union([z.literal(1), z.literal(5)])
+    .optional()
+    .describe(
+      'Use 1 to recover from an oversized assessment request. Default: 5.',
+    ),
+});
+export const chatAssessmentSizeRecovery =
+  'If rai_review_record returns HTTP 413, call rai_review_work with the same handle and maxUnits:1. Save the new batch ID with includeNextBatch:false, then repeat the one-unit work and save sequence. Do not truncate or reuse the rejected batch ID.';
 export const chatRecordInput = chatRefInput.extend({
   expectedVersion: z.int().nonnegative(),
   batchId: id,
@@ -141,7 +150,7 @@ export function checked<T>(schema: z.ZodType<T>, value: unknown): T {
 /** Current server-derived navigation, not a model declaration of completion. */
 export function chatReviewTraversal(
   panel: ReviewPanel,
-  issuedBatch?: { id: string },
+  issuedBatch?: { id: string; singleUnit?: boolean },
   context:
     | 'operation'
     | 'rendered'
@@ -216,10 +225,12 @@ export function chatReviewTraversal(
               handle: panel.ref.handle,
               expectedVersion: panel.ref.version,
               batchId: issuedBatch.id,
-              includeNextBatch: true,
+              includeNextBatch: !issuedBatch.singleUnit,
             },
-            instruction:
-              'This batch awaits one explicit assessment per issued unit. A unit may have an empty findings list; the assessments list still needs an entry for every issued unit. When exposed by the tool schema, save with includeNextBatch:true, then assess the returned batch directly. With an older schema, omit that option and read the next batch using rai_review_work. Continue the requested scope until remainingPrepared:0 and batch:null, subject to normal host authorization and user instructions.',
+            instruction: issuedBatch.singleUnit
+              ? 'Save the one issued unit using this batch ID and includeNextBatch:false. A unit may have an empty findings list. Then call rai_review_work with the same handle and maxUnits:1 until the requested scope is assessed.'
+              : 'This batch awaits one explicit assessment per issued unit. A unit may have an empty findings list; the assessments list still needs an entry for every issued unit. When exposed by the tool schema, save with includeNextBatch:true, then assess the returned batch directly. With an older schema, omit that option and read the next batch using rai_review_work. Continue the requested scope until remainingPrepared:0 and batch:null, subject to normal host authorization and user instructions. ' +
+                chatAssessmentSizeRecovery,
           }
         : continuing
           ? {

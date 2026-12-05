@@ -91,6 +91,7 @@ coverage, concern counts, pending corrections and researcher decisions remain se
 
 The HTML report is a self-contained, deterministic presentation of that saved panel, with
 readable coverage/decision summaries, locations, evidence limits and exact before/after edits.
+The header includes the saved repository, commit and import scope when available.
 Its filename and MIME type remain `rai-review.html` and `text/html; charset=utf-8`.
 All finding states and exact text remain in the artifact. Formatting does not perform a model
 call, write state or relax export ownership/current-source checks.
@@ -223,7 +224,10 @@ and local revocation per request. Foreign/deleted and absent IDs share `NOT_FOUN
 | `GET /api/citation-imports/:importId`            | Owned receipt; received/processing reads can schedule bounded extraction.      |
 
 Hosted MCP uses stateless `POST /mcp` with a 256 KiB JSON request cap and 30 s deadline. The
-Fastify and SDK caps match so a 20-unit adaptive assessment can carry its claims and reasons.
+Fastify and SDK caps match. HTTP 413 on `rai_review_record` leaves the saved checkpoint
+unchanged. Call `rai_review_work` with the same handle and `maxUnits:1`, then save the new
+batch ID with `includeNextBatch:false`. Repeat the one-unit work and save sequence as needed.
+The default work packet still contains up to five units.
 Per-tool counts, text limits and source/file-metadata budgets still apply. Non-JSON bodies,
 including compatibility discovery, retain a 32 KiB cap. `GET`/`DELETE`
 return 405. Host must match the configured origin; an Origin header, when supplied, must be that

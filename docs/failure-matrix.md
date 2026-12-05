@@ -750,6 +750,9 @@ The JSON HTTP and MCP SDK limits are both 256 KiB, allowing a full 20-unit asses
 ordinary claim/reason text. The octet-stream discovery and non-JSON bounds remain 32 KiB.
 `chatgpt-adaptive-http.test.ts` reproduces the previous 413, verifies that all 20 assessments
 reach the authenticated handler, and checks missing/read-only credentials and the aggregate cap.
+It also verifies that an adaptive save with long multibyte reasons receives recovery guidance
+on a 413, leaves the checkpoint unchanged, refuses truncation under the old batch ID, and saves
+the newly issued one-unit batch without skipping coverage.
 `citation-discovery-compat.test.ts` retains the exact 32 KiB discovery boundary controls.
 
 ## Source-ZIP storage and PDF extraction
