@@ -689,6 +689,8 @@ Native export user gesture: async preparation must not call openExternal. A sepa
 | Complete paragraph coverage hides unchecked citation concerns | Explicit unchecked/reviewed/unavailable outcomes; source then proposal navigation; no terminal render until pending unchecked work is accounted for; verification button remains available at zero paragraphs | Actual SDK two-concern handoff and DOM continuation/stale-click/deferred-decision controls; native acceptance remains open   |
 | Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                        | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
 
+A saved access or budget stop cannot make a new correction acceptable. The workflow tests cover a supported receipt with unavailable access, and a budget stop without an inspected passage. The latter is counted separately from completed source checks.
+
 ### Oversized manuscript scope after reopening
 
 Available review units are derived from the exact saved passage bytes on every
