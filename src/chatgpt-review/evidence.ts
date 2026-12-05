@@ -18,7 +18,11 @@ import { createSelectedFileFetcher } from '../citation-projects/file-fetch.js';
 import type { SelectedFileFetcher } from '../citation-projects/file-fetch.js';
 import type { extractDocument } from '../documents/extract.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { exactSourceQuery, exactSourceMatches } from './source-query.js';
+import {
+  canonicalArxivWork,
+  exactSourceQuery,
+  exactSourceMatches,
+} from './source-query.js';
 
 import { publicEvidenceUrl } from '../references/audit/public-web-url.js';
 import {
@@ -120,7 +124,9 @@ export function createPublicChatEvidence(
     if (exact) {
       const resolver = resolvers[exact.kind === 'doi' ? 0 : 1]!;
       const result = await resolver.lookupById(
-        exact.kind === 'doi' ? { doi: exact.doi } : { arxivId: exact.query },
+        exact.kind === 'doi'
+          ? { doi: exact.doi }
+          : { arxivId: pdfUrl ? canonicalArxivWork(exact.query) : exact.query },
         { signal },
       );
       if (result.status === 'found') {
@@ -148,7 +154,7 @@ export function createPublicChatEvidence(
               venue,
               type,
               doi: null,
-              arxivId: exact.query,
+              arxivId: canonicalArxivWork(exact.query),
               source,
               sourceUrl,
               retrievedAt,

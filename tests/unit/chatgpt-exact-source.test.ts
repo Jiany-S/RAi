@@ -596,16 +596,23 @@ it('preserves PDF fallback scope when it reuses an earlier abstract receipt', as
   );
 });
 
-it('keeps older arXiv archive-style identifiers on the existing abstract route', async () => {
+it('uses one canonical index request, PDF and receipt for legacy arXiv aliases', async () => {
   const download = vi.fn(async () =>
-    Buffer.from(pdfFixture(['Unused archive page'])),
+    Buffer.from(pdfFixture(['Archive page with usable text'])),
   );
-  const provider = createPublicChatEvidence({
-    fetch: async () => new Response(atom('math/0309136v1')),
-    arxivPdfFetcher: download,
-  });
-  const { service, handle } = await fixture(provider);
-  const result = await service.source(
+  const index = vi.fn<typeof fetch>(async (request) =>
+    new URL(String(request)).searchParams.get('id_list') === 'math/0309136v1'
+      ? new Response(atom('math/0309136v1'))
+      : new Response('<feed xmlns="http://www.w3.org/2005/Atom"></feed>'),
+  );
+  const { service, handle } = await fixture(
+    createPublicChatEvidence({
+      fetch: index,
+      arxivPdfFetcher: download,
+    }),
+  );
+  const canonicalUrl = 'https://arxiv.org/pdf/math/0309136v1';
+  const first = await service.source(
     reviewOwner,
     {
       handle,
@@ -613,6 +620,21 @@ it('keeps older arXiv archive-style identifiers on the existing abstract route',
     },
     signal(),
   );
-  expect(result.passages.map((page) => page.access)).toEqual(['abstract']);
-  expect(download).not.toHaveBeenCalled();
+  expect(first.passages[0]).toMatchObject({
+    access: 'fulltext-window',
+    passage: { locator: { kind: 'pdf', physicalPage: 1 } },
+    limitations: [expect.stringContaining(canonicalUrl), expect.any(String)],
+  });
+  const again = await service.source(
+    reviewOwner,
+    { handle, searchTerms: canonicalUrl },
+    signal(),
+  );
+  expect(again.passages[0]?.id).toBe(first.passages[0]?.id);
+  expect(index).toHaveBeenCalledTimes(1);
+  expect(download).toHaveBeenCalledExactlyOnceWith(
+    canonicalUrl,
+    expect.any(AbortSignal),
+    expect.any(Object),
+  );
 });
