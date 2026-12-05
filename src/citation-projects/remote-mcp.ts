@@ -21,6 +21,7 @@ import { sanitizeLogFields } from '../observability/logger.js';
 import type { UsageMetrics } from '../observability/usage-metrics.js';
 import { usageToolName } from '../observability/usage-metrics.js';
 import { isPublicReviewResourceRequest } from '../chatgpt-review/ui-resource.js';
+import { chatAssessmentSizeRecovery } from '../chatgpt-review/workflow-contracts.js';
 
 const mcpRequestErrors = new Map([
   [400, 'MCP_BAD_REQUEST'],
@@ -205,6 +206,17 @@ export function registerCitationProjectMcp(
   const actorRates = new Map<string, { until: number; count: number }>();
   const postOptions: RouteShorthandOptions = {
     bodyLimit: mcpBodyLimit,
+    errorHandler(error, request, reply) {
+      if (
+        error.code !== 'FST_ERR_CTP_BODY_TOO_LARGE' ||
+        mediaTypeClass(request.headers['content-type']) !== 'json'
+      )
+        throw error;
+      void reply.header('cache-control', 'no-store').code(413).send({
+        code: 'MCP_BODY_TOO_LARGE',
+        message: chatAssessmentSizeRecovery,
+      });
+    },
     async onResponse(request, reply) {
       const errorCode = mcpRequestErrors.get(reply.statusCode);
       if (errorCode)

@@ -2,6 +2,25 @@ import { expect, it } from 'vitest';
 import { reportPanelFixture as panel } from '../helpers/chatgpt-review-report.js';
 import { renderReviewReport } from '../../src/chatgpt-review/report.js';
 
+it('prints escaped manuscript provenance in the report header when available', () => {
+  const value = panel();
+  expect(renderReviewReport(value)).not.toContain('Repository <code>');
+  value.manuscript.origin = {
+    repository: 'https://example.invalid/draft?<tag>&ref="selected"',
+    commit: 'a'.repeat(40),
+    scope: 'selected-files',
+  };
+  const html = renderReviewReport(value);
+  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  expect(header).toContain(
+    'Repository <code>https://example.invalid/draft?&lt;tag&gt;&amp;ref=&quot;selected&quot;</code>',
+  );
+  expect(header).toContain(`Commit <code>${'a'.repeat(40)}</code>`);
+  expect(header).toContain('Selected files only');
+  expect(header).not.toContain('<tag>');
+  expect(header).not.toContain('href=');
+});
+
 it('renders every saved finding, decision, exact passage and correction deterministically without mutating the input', () => {
   const value = panel(),
     before = structuredClone(value);
