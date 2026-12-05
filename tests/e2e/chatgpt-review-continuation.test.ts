@@ -1,3 +1,7 @@
+import Fastify from 'fastify';
+import { registerCitationProjectMcp } from '../../src/citation-projects/remote-mcp.js';
+import { mcpOAuthHarness } from '../helpers/mcp-oauth.js';
+import { alice } from '../helpers/platform.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -152,6 +156,120 @@ async function fixture(
 
 /** Actual service+SDK with synthetic text/storage/evidence; not model compliance or native acceptance. */
 describe('native manuscript continuation checkpoints', () => {
+  it('reissues an oversized assessment from the saved checkpoint over hosted HTTP', async () => {
+    const f = await fixture(true, 99);
+    f.access.project.ownerId = alice.subject;
+    const opened = await f.service.open(
+      alice,
+      { projectId: f.access.project.id, snapshotId: f.access.snapshot.id },
+      signal(),
+    );
+    const app = Fastify();
+    const h = await mcpOAuthHarness();
+    registerCitationProjectMcp(app, {
+      origin: 'https://rai.example',
+      authorization: h.authorization,
+      createServer(authorize, requestSignal) {
+        const server = new McpServer({
+          name: 'hosted-continuation-fixture',
+          version: '1',
+        });
+        registerChatReviewTools(server, {
+          reviews: f.service,
+          authorize,
+          signal: requestSignal,
+        });
+        return server;
+      },
+    });
+    const handle = opened.ref.handle;
+    const headers = {
+      host: 'rai.example',
+      accept: 'application/json, text/event-stream',
+      'content-type': 'application/json',
+      authorization: 'Bearer ' + (await h.token()),
+    };
+    const post = (name: string, args: Record<string, unknown>) =>
+      app.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers,
+        payload: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        },
+      });
+    const read = async (name: string, args: Record<string, unknown>) => {
+      const response = await post(name, args);
+      expect(response.statusCode, response.body).toBe(200);
+      return resultSchema.parse(response.json().result.structuredContent)
+        .result;
+    };
+    type Work = Awaited<ReturnType<typeof read>>;
+    const recordArgs = (work: Work, findings: boolean) => ({
+      handle,
+      expectedVersion: work.review.ref.version,
+      batchId: work.batch!.id,
+      assessments: work.batch!.units.map((unit) => ({
+        unitId: unit.id,
+        findings: findings
+          ? [
+              {
+                kind: 'uncited-claim',
+                claim: unit.passage.text,
+                reason: '请核对该段结论对应的引文。'.repeat(80),
+                ambiguous: false,
+              },
+            ]
+          : [],
+      })),
+    });
+    try {
+      const first = await read('rai_review_work', { handle });
+      const adaptive = await read('rai_review_record', {
+        ...recordArgs(first, false),
+        includeNextBatch: true,
+      });
+      expect(adaptive.batch!.units.length).toBeGreaterThan(5);
+      const refused = await post('rai_review_record', {
+        ...recordArgs(adaptive, true),
+        includeNextBatch: true,
+      });
+      expect(refused.statusCode).toBe(413);
+
+      const five = await read('rai_review_work', { handle });
+      expect(five.review.ref.version).toBe(adaptive.review.ref.version);
+      expect(five.review.progress.assessed).toBe(5);
+      expect(five.batch!.units).toEqual(adaptive.batch!.units.slice(0, 5));
+      const one = await read('rai_review_work', { handle, maxUnits: 1 });
+      expect(one.batch!.units).toEqual(five.batch!.units.slice(0, 1));
+      expect(one.batch!.id).not.toBe(adaptive.batch!.id);
+      expect(one.review.traversal.nextAction!.arguments).not.toHaveProperty(
+        'includeNextBatch',
+      );
+      const truncated = await post('rai_review_record', {
+        ...recordArgs(one, true),
+        batchId: adaptive.batch!.id,
+      });
+      expect(truncated.json().result.isError).toBe(true);
+
+      const savedOne = await read('rai_review_record', recordArgs(one, true));
+      expect(savedOne.review.progress.assessed).toBe(6);
+      expect(savedOne.review.counts.pending).toBe(1);
+      const nextFive = await read('rai_review_work', { handle });
+      const savedFive = await read(
+        'rai_review_record',
+        recordArgs(nextFive, true),
+      );
+      expect(savedFive.review.progress.assessed).toBe(11);
+      expect(savedFive.review.counts.pending).toBe(6);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('does not disclose a saved checkpoint when identity changes during the failed optional next read', async () => {
     const f = await fixture(
       false,

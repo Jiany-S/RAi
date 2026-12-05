@@ -691,6 +691,8 @@ Native export user gesture: async preparation must not call openExternal. A sepa
 
 A saved access or budget stop cannot make a new correction acceptable. The workflow tests cover a supported receipt with unavailable access, and a budget stop without an inspected passage. The latter is counted separately from completed source checks.
 
+A hosted assessment save refused at the 32 KiB request limit preserves its checkpoint. Reissue work in five-unit or smaller packets, keep exact batch IDs, and save every returned unit. Covered by the authenticated HTTP continuation regression.
+
 ### Oversized manuscript scope after reopening
 
 Available review units are derived from the exact saved passage bytes on every

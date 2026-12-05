@@ -727,6 +727,14 @@ Omitting the flag preserves the separate work/record flow. The public work entry
 saved packet does not duplicate coverage or findings. Existing owner, version,
 current-source and final authorization checks remain authoritative.
 
+The hosted MCP request ceiling is 32 KiB. If an adaptive assessment is refused
+with HTTP 413, call work again on the same handle. It reissues at most five
+units from the durable checkpoint and optionally accepts maxUnits from 1 to 5.
+Save every reissued unit against the new exact batch ID, with includeNextBatch
+omitted to stay in smaller packets. If needed, request a single unit and shorten
+explanations while retaining exact claims and meaningful findings. A refusal
+does not account for any coverage.
+
 ### Native evidence handoff and saved-write receipt
 
 Manuscript coverage and evidence outcomes are separate. Current panels derive each

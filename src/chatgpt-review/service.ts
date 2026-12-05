@@ -102,14 +102,14 @@ function availableUnits(s: ChatReviewState) {
 }
 function nextBatch(
   s: ChatReviewState,
-  legacyUnitLimit?: 5,
+  unitOverride?: number,
   legacyPrefix = false,
 ) {
   const available = legacyPrefix ? s.document.units : availableUnits(s);
   const selected = available.filter((u) => !s.assessed.includes(u.id));
   const units: typeof selected = [];
   const unitLimit =
-    legacyUnitLimit ??
+    unitOverride ??
     Math.min(
       CHAT_REVIEW_BATCH_LIMITS.units,
       Math.max(
@@ -457,7 +457,12 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
     async panel(actor: Actor, raw: unknown, signal: AbortSignal) {
       return panelValue(await load(actor, raw, signal));
     },
-    async work(actor: Actor, raw: unknown, signal: AbortSignal, unitLimit?: 5) {
+    async work(
+      actor: Actor,
+      raw: unknown,
+      signal: AbortSignal,
+      unitLimit?: number,
+    ) {
       const s = await load(actor, raw, signal);
       const available = availableUnits(s);
       return {
@@ -498,7 +503,8 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       }
       version(s, input.expectedVersion);
       let batch = nextBatch(s);
-      if (batch?.id !== input.batchId) batch = nextBatch(s, 5);
+      if (batch?.id !== input.batchId && input.assessments.length <= 5)
+        batch = nextBatch(s, input.assessments.length);
       // Preserve exact pre-upgrade prefixes stopped by an oversized passage.
       // New packet truncation never matches the old prefix's distinct ID.
       if (
