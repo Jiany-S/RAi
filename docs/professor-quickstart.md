@@ -2,7 +2,7 @@
 
 RAi helps you review manuscript citations, inspect the source evidence and choose which proposed changes to keep. You do everything in ChatGPT. You do not need a local installation, terminal, OpenAI API key or developer-organization account.
 
-Your ChatGPT account/workspace must allow **custom MCP connections**. The setup route below was checked on a Pro account on December 5, 2026; an earlier Plus-account test also worked. Free accounts and university workspace restrictions have not been independently verified.
+Your ChatGPT account/workspace must allow **custom MCP connections**. An [AI-operated Pro-account setup check](evidence/mcp-setup-20261205.json) used the route below on December 5, 2026. Its receipt leaves the deployed revision unverified. The [earlier Plus-account check](publication/plus-supported-export-20261204.json) ran on deployed `4e22c2f`. Free accounts and university workspace restrictions have not been independently verified.
 
 ## 1. Download a small example
 
@@ -10,7 +10,7 @@ Start with **[Download the first example ZIP](https://raw.githubusercontent.com/
 
 This is a short teaching manuscript written for this exercise. It cites the real ICML paper [On Calibration of Modern Neural Networks](https://proceedings.mlr.press/v70/guo17a.html). It has two statements that need citations and one deliberately overbroad claim that the source does not support. The expected outcome and testing limits are explained in [the examples guide](../examples/README.md).
 
-You can also download **[the comparison ZIP with the two citations already added](https://raw.githubusercontent.com/Jiany-S/RAi/b60e825f6c2332734cf501148a71c7dee00b864b/examples/manuscripts/Calibrating_Confidence_in_Neural_Classifiers_With_Citations.zip)**. It is one page and less than 3 KB: an actual RAi export reproduced byte-for-byte in the latest test. The overbroad claim remains, so this version is not a completely corrected paper.
+You can also download **[the comparison ZIP with the two citations already added](https://raw.githubusercontent.com/Jiany-S/RAi/b60e825f6c2332734cf501148a71c7dee00b864b/examples/manuscripts/Calibrating_Confidence_in_Neural_Classifiers_With_Citations.zip)**. It is one page and less than 3 KB: an actual RAi export reproduced byte-for-byte on deployed `dc24a9b`. The overbroad claim remains, so this version is not a completely corrected paper.
 
 ## 2. Connect RAi once
 
@@ -109,8 +109,8 @@ Uploads are limited to **10 MiB total**. LaTeX extraction reads literal source; 
 
 If you need help, send the team the step number and displayed error. Do not send passwords, tokens or private manuscript text just to diagnose setup.
 
-Sign-in renewal was extended and tested after an 18-minute idle period. If your connection was already expired, reconnect once using the same RAi account. You may still need to sign in again later; the exact settings and test limits are in the receipt below.
+With the approved sign-in settings, access under the same RAi identity was verified after 18 minutes 26 seconds idle. If your connection was already expired, reconnect once using the same RAi account. You may still need to sign in again later; the exact settings and test limits are in the receipt below.
 
 The [handoff evidence](evidence/professor-handoff-20261205.json) records the exact tested deployment and remaining acceptance limits. The checks are AI-operated engineering tests, not a professor's independent acceptance.
 
-**Latest small-example check:** using the exact first ZIP and prompt above, ChatGPT assessed 6/6 paragraphs and all four recorded evidence questions in one turn. Two supported citations were accepted through the window; the unsupported guarantee stayed unresolved and the valid existing citation was preserved. Undo, saved reopening after a browser reload and the actual ZIP download passed. The downloaded ZIP is byte-identical to the included comparison version; both archives compiled unchanged. See [the example test receipt](evidence/professor-examples-20261205.json).
+**AI-operated small-example check on deployed `dc24a9b`:** using the exact first ZIP and prompt above, ChatGPT assessed 6/6 paragraphs and all four recorded evidence questions in one turn. The operator accepted two citation additions through the review window. Acceptance of the unsupported guarantee was blocked, and the valid existing citation was preserved. Undo, saved reopening after a browser reload and the actual ZIP download passed. The downloaded ZIP is byte-identical to the included comparison version; both archives compiled unchanged. See [the example test receipt](evidence/professor-examples-20261205.json).

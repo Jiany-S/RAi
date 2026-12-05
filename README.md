@@ -27,12 +27,12 @@ teaching manuscript. The [full connection guide](docs/connect-rai-chatgpt.md) in
 No terminal, local installation, or model API key is needed. Your ChatGPT account/workspace must
 permit custom MCP connections. Attach the original manuscript and ask RAi to review it.
 
-**Latest live check:** the repaired deployment assessed **201/201** prepared paragraphs and
-accounted for all 12 recorded evidence questions without a follow-up Continue prompt. Seven
+**AI-operated live check on `dc24a9b`:** The deployed build assessed **201/201** prepared paragraphs
+and accounted for all 12 recorded evidence questions without a follow-up Continue prompt. Seven
 questions explicitly lacked available evidence; no editable correction was offered in that run.
-The earlier 0/201 failure remains recorded. The approved sign-in policy and an 18-minute idle
-renewal passed checks. Broad unsupervised professor acceptance remains open; see the
-[handoff receipt](docs/evidence/professor-handoff-20261205.json) and
+The earlier 0/201 failure remains recorded. The approved sign-in settings persisted, and the same
+identity succeeded after 18 minutes 26 seconds idle. Broad unsupervised professor acceptance
+remains open. See the [handoff receipt](docs/evidence/professor-handoff-20261205.json) and
 [readiness record](docs/submission-readiness-20261205.md) for the tested boundaries.
 
 ## Start here
