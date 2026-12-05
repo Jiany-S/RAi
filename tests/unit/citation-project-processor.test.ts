@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { pdfFixture } from '../helpers/document-extract.js';
+import { sourceZip } from '../helpers/owned-review.js';
 import {
   createCitationImportProcessor,
   extractCitationUpload,
@@ -55,6 +56,59 @@ function claim(
   };
 }
 const signal = () => new AbortController().signal;
+
+it('retains the end and bibliography of an ordinary multi-paragraph source project above 128 KiB', async () => {
+  const paragraphs = Array.from({ length: 350 }, (_, i) =>
+    (
+      'Observation ' +
+      i +
+      ': a bounded synthetic benchmark result is reported. '
+    ).repeat(9),
+  ).join('\n\n');
+  const manuscript =
+    '\\documentclass{article}\n\\begin{document}\n' +
+    paragraphs +
+    '\n\nFinal manuscript paragraph remains available.\n\\bibliography{refs}\n\\end{document}\n';
+  const bibliography =
+    '@article{synthetic2026,title={Final bibliography record},author={Example, A},year={2026}}';
+  expect(Buffer.byteLength(manuscript)).toBeGreaterThan(128 * 1024);
+  expect(Buffer.byteLength(manuscript + bibliography)).toBeLessThan(1000000);
+  const outcome = await extractCitationUpload(
+    claim(
+      sourceZip({ 'main.tex': manuscript, 'refs.bib': bibliography }),
+      'application/zip',
+    ),
+    signal(),
+  );
+  expect(outcome.state).toBe('partial');
+  if (outcome.state !== 'partial')
+    throw Error('Expected literal source extraction');
+  expect(outcome.extraction.text).toContain(
+    'Final manuscript paragraph remains available.',
+  );
+  expect(outcome.extraction.text).toContain(bibliography);
+  expect(outcome.extraction.limitations).toContain('SOURCE_LITERAL_ONLY');
+  expect(outcome.extraction.limitations).not.toContain(
+    'SOURCE_TEXT_LIMIT:remaining source text was not extracted',
+  );
+});
+
+it('keeps PDF text capped at 128 KiB when source-ZIP storage is larger', async () => {
+  const outcome = await extractCitationUpload(
+    // Keep the long text within the physical page; off-page glyphs can be
+    // omitted by PDF.js before they reach the extraction budget.
+    claim(
+      pdfFixture(['Synthetic PDF text. '.repeat(8000)], { fontSize: 0.001 }),
+    ),
+    signal(),
+  );
+  expect(outcome.state).toBe('partial');
+  if (outcome.state !== 'partial') throw new Error('Expected partial PDF');
+  expect(Buffer.byteLength(outcome.extraction.text)).toBeLessThanOrEqual(
+    128 * 1024,
+  );
+  expect(outcome.extraction.limitations).toContain('PDF_TEXT_LIMIT');
+});
 
 it('extracts real physical PDF pages and explicitly retains empty/truncated/visual scope limits', async () => {
   const bytes = pdfFixture(

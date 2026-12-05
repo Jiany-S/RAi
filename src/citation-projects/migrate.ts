@@ -55,7 +55,10 @@ async function main() {
         status: 'matched',
       }) + '\n',
     );
-    if (args.includes('--check-only')) return;
+    if (args.includes('--check-only')) {
+      if (history.length !== files.length) throw Error('MIGRATIONS_PENDING');
+      return;
+    }
     await migrate(database.db, { migrationsFolder: 'src/db/migrations' });
     if (args.includes('--grant-runtime')) {
       const login = process.env.RAI_RUNTIME_LOGIN;

@@ -1,4 +1,5 @@
 import { loadCitationProjectConfig } from './config.js';
+import { createCitationProjectReadiness } from './readiness.js';
 import { ConfigurationError } from '../security/config.js';
 import { assertNoReviewCredential } from '../security/review-credential.js';
 import { createChatReviewService } from '../chatgpt-review/service.js';
@@ -220,16 +221,11 @@ async function main() {
       'citation_supporting_papers',
       ...(chatReviews ? ['citation_chat_reviews'] : []),
     ] as const;
-    const readiness = {
-      async check() {
-        await database.checkSchema(
-          requiredRuntimeTables,
-          chatReviews ? 15 : 14,
-        );
-        if (config.NODE_ENV === 'production')
-          await database.checkRuntimeRole(requiredRuntimeTables);
-      },
-    };
+    const readiness = createCitationProjectReadiness(
+      database,
+      requiredRuntimeTables,
+      config.NODE_ENV === 'production',
+    );
     const app = createCitationProjectApp({
       logger,
       readiness,

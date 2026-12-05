@@ -571,6 +571,33 @@ describe('immutable extraction provenance', () => {
         derivedHash: hashExtraction(oversized),
       }).success,
     ).toBe(false);
+    const source = {
+      ...oversized,
+      format: 'source_zip' as const,
+      rootPath: 'main.tex',
+      blocks: [
+        { kind: 'file' as const, path: 'main.tex', start: 0, end: 70_000 },
+      ],
+    };
+    expect(
+      extractionPayloadSchema.safeParse({
+        ...source,
+        derivedHash: hashExtraction(source),
+      }).success,
+    ).toBe(true);
+    const largeSource = {
+      ...source,
+      text: 'é'.repeat(530_000),
+      blocks: [
+        { kind: 'file' as const, path: 'main.tex', start: 0, end: 530_000 },
+      ],
+    };
+    expect(
+      extractionPayloadSchema.safeParse({
+        ...largeSource,
+        derivedHash: hashExtraction(largeSource),
+      }).success,
+    ).toBe(false);
     expect(
       documentSnapshotSchema.safeParse({
         ...snapshot,

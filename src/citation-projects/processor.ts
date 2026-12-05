@@ -14,6 +14,7 @@ import { HOSTED_MAX_SOURCE_FILES } from '../review-ui/contracts.js';
 import {
   hashExtraction,
   MAX_EXTRACTED_BYTES,
+  MAX_PDF_EXTRACTED_BYTES,
   processingOutcomeSchema,
 } from './contracts.js';
 import type {
@@ -32,7 +33,7 @@ const configHash = sha(
   JSON.stringify({
     maxPages: 50,
     maxBytes: 10 * 1024 * 1024,
-    maxTextBytes: MAX_EXTRACTED_BYTES,
+    maxTextBytes: MAX_PDF_EXTRACTED_BYTES,
     maxSourceFiles: 40,
     maxSourceBytes: 1000000,
     noOcr: true,
@@ -75,7 +76,11 @@ export async function extractCitationUpload(
     if (claim.snapshot.mediaType === 'application/pdf') {
       const result = await extractDocument(
         { bytes: claim.bytes, mediaType: 'application/pdf' },
-        { signal, deadlineAt: Date.now() + 10000 },
+        {
+          signal,
+          deadlineAt: Date.now() + 10000,
+          maxChars: MAX_PDF_EXTRACTED_BYTES,
+        },
       );
       const coverage = result.pageCoverage;
       if (!coverage) throw new Error('MISSING_PAGE_COVERAGE');

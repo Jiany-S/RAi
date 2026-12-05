@@ -1,0 +1,208 @@
+{
+  "schema": "rai-submission-readiness-audit@1",
+  "date": "2026-12-05",
+  "timezone": "Asia/Beirut",
+  "actor": "AI-operated repository, browser, connected-tool and test checks",
+  "humanAcceptance": null,
+  "independentNewIdentityAcceptance": null,
+  "codeRevision": "077b3985fa25776af2e141f68dae8b1c6e9d8dbc",
+  "latestComposedCodeRevision": "fd348a33b139795ce0e25d6c9005f410aa89a76a",
+  "composedMain": "8db45dcd685361ef7c851074d8dac417368d5ada",
+  "pullRequest": "https://github.com/Jiany-S/RAi/pull/216",
+  "professorHandoffGate": "NOT_PASSED",
+  "requirements": {
+    "path": "A: Application-Oriented Agentic System",
+    "originalDocumentsRead": [
+      "Project guide, 6 pages",
+      "Project grading rubric, 5 pages",
+      "Project grading slides, 11 pages"
+    ],
+    "applicationCriteriaMapped": 13,
+    "currentReport": "../final-technical-report.md",
+    "currentChecklist": "../submission-readiness-20261205.md",
+    "presentationLocated": true,
+    "separatePosterVerified": false,
+    "finalSubmissionUploadVerified": false,
+    "posterSessionScope": "Owner clarified that the poster was for the earlier session; a new poster is not required for this final repository handoff."
+  },
+  "sourceIntake": {
+    "newRegressionBeforeFix": "failed: final paragraph and bibliography missing",
+    "processorTestsAfterFix": {
+      "passed": 5,
+      "total": 5
+    },
+    "authorizedUnmodifiedOriginalZip": {
+      "classification": "private authorized technical manuscript; content, identity, project ids and download capabilities omitted from Git",
+      "retainedFileBlocks": 53,
+      "extractedUtf8Bytes": 204493,
+      "limitationsAfterLocalFix": ["SOURCE_LITERAL_ONLY"],
+      "sourceTextLimitPresent": false,
+      "inputModified": false
+    },
+    "sourcePreparationByteBudget": 1000000,
+    "extractionStorageByteCeiling": 1048576,
+    "pdfExtractionByteCeiling": 131072,
+    "reviewPacketPassageByteCeiling": 24000
+  },
+  "checks": {
+    "earlierFocusedWorkflowClientReport": {
+      "passed": 165,
+      "total": 165,
+      "scope": "pre-source-size composition"
+    },
+    "composedFocusedRegressions": {
+      "passed": 74,
+      "total": 74,
+      "files": 4,
+      "scope": "actual source processor, original-source/legacy excerpt review, evidence workflow and actual SDK continuation/card compatibility"
+    },
+    "postgresJourneyPreflight": {
+      "passed": 1,
+      "total": 1,
+      "scope": "disposable real PostgreSQL; local preflight before final composition"
+    },
+    "localAggregate6a02117": {
+      "revision": "6a021174c61f837a73292a052dbde65cd80f00cc",
+      "status": "interrupted, NOT PASSED",
+      "passedStages": ["typecheck", "lint", "format:check"],
+      "applicationFailuresObserved": 11,
+      "failureCategories": {
+        "startupDeadline": 2,
+        "studyConversionDeadline": 8,
+        "oldExtractionLimitFixtureAssumption": 1
+      },
+      "fixtureRepair": "Legacy test now explicitly constructs its pre-change bounded excerpt; composed focused rerun passed.",
+      "interruption": "Main advanced during the run. The obsolete run was stopped after retained failures; no aggregate success or final test denominator is claimed.",
+      "remainingStages": "not run by that interrupted aggregate"
+    },
+    "finalRequiredCI": {
+      "status": "Tracked externally at the submitted PR head; this receipt does not assert an aggregate pass",
+      "url": "https://github.com/Jiany-S/RAi/pull/216/checks"
+    },
+    "paidModelApiCalls": 0
+  },
+  "dependencyAudit": {
+    "scope": "production dependency advisories, pnpm audit",
+    "before": {
+      "high": 4,
+      "critical": 1
+    },
+    "after": {
+      "low": 6,
+      "moderate": 15,
+      "high": 0,
+      "critical": 0
+    },
+    "patches": [
+      "zod 4.6.6",
+      "express > body-parser override 2.4.0",
+      "@modelcontextprotocol/sdk > cross-spawn override 7.1.1"
+    ],
+    "exploitDemonstrated": false
+  },
+  "browserComponentReplay": {
+    "source": "main includes PR #213; replay first executed from its pinned 0f1dc50 source",
+    "command": "python scripts/replay-sciciteval-browser.py --bootstrap",
+    "exitCode": 0,
+    "countedPairs": 59,
+    "ordinaryDatasetAgreement": {
+      "numerator": 48,
+      "denominator": 59
+    },
+    "raiDatasetAgreement": {
+      "numerator": 47,
+      "denominator": 59
+    },
+    "bothLabelledErrorRecall": {
+      "numerator": 28,
+      "denominator": 30
+    },
+    "scope": "exploratory supplied-passage component comparison, post-result selection/exclusions retained; not native full-product accuracy, expert acceptance, superiority or equivalence"
+  },
+  "liveDeploymentObserved": {
+    "surface": "signed-in Railway dashboard and prior matching release receipt",
+    "service": "web",
+    "deploymentId": "b51581c6-8543-44d0-bfe7-17f00f82cd5c",
+    "labelledRevision": "af6e3afe25d24ac3ae1fbb625a27e8dddec4aa30",
+    "allBackendBytesIndependentlyAttested": false,
+    "auditCandidateDeployed": false,
+    "httpHealth": 200,
+    "httpReady": 200,
+    "protectedResourceMetadata": 200
+  },
+  "customConnection": {
+    "initialCreationProfileAndEmbeddedIntake": "passed on existing Pro account",
+    "laterFailure": "oauth_token_invalid_grant; requires reauthentication",
+    "recovery": "ordinary cached same-account Reconnect and Continue; no new credentials, scopes or account",
+    "laterProfileCheck": {
+      "atUtc": "2026-12-05T15:06:30Z",
+      "status": "passed"
+    },
+    "renewalRootCauseFixed": false,
+    "unattendedTryoutIntervalVerified": false,
+    "freePlanEligibilityVerified": false
+  },
+  "ordinaryNativeFullPaperFirstAttempt": {
+    "surface": "normal ChatGPT with the newly created custom RAi connection",
+    "input": "original authorized technical manuscript ZIP, unchanged, uploaded through normal attachment controls",
+    "promptScope": "entire manuscript, available evidence, no researcher decisions by model",
+    "specialSourceBundle": false,
+    "followupCoachingOrContinue": false,
+    "preparedParagraphs": 201,
+    "assessedParagraphs": 0,
+    "accepted": 0,
+    "rejected": 0,
+    "finishedPanelOrExport": false,
+    "visibleTurnDurationSecondsApproximately": 159,
+    "firstOutcome": "FAILED: returned early, incomplete review",
+    "serverCheckpointIndependentlyRead": true,
+    "observedOldIntakeLimitations": [
+      "SOURCE_LITERAL_ONLY",
+      "SOURCE_TEXT_LIMIT"
+    ],
+    "causeOfEarlyReturnEstablished": false,
+    "newCandidateNativeRetest": "not run"
+  },
+  "limits": [
+    "This is an AI-operated audit, not independent professor/researcher acceptance.",
+    "No finite suite proves arbitrary files, accounts or external services always work.",
+    "Local patches and CI do not establish deployment or native model continuation.",
+    "Native tokens, billed cost and served model revision remain unknown.",
+    "Private manuscript content, account identity, handles, capabilities and credentials were not copied into this receipt."
+  ],
+  "finalCodeVerification": {
+    "sourceRevision": "fd348a33b139795ce0e25d6c9005f410aa89a76a",
+    "ciRun": "https://github.com/Jiany-S/RAi/actions/runs/47537889740",
+    "ciConclusion": "success",
+    "typescriptTests": {
+      "unit": 2794,
+      "e2e": 161,
+      "security": 259,
+      "failures": 133,
+      "integration": 110,
+      "total": 3457,
+      "files": 237
+    },
+    "pythonStudyTests": 34,
+    "otherChecks": [
+      "typecheck",
+      "lint",
+      "format:check",
+      "offline evaluation",
+      "build",
+      "container build and smoke",
+      "legacy rehearsal"
+    ],
+    "localPostgresRepositoryTests": {
+      "passed": 28,
+      "total": 28,
+      "includes": "near-budget escaped source persistence and reopen"
+    },
+    "migration": "0015_citation_extraction_json_bound",
+    "persistedExtractionJsonMaxBytes": 8388608,
+    "sourceTextMaxUtf8Bytes": 1048576,
+    "pdfTextMaxUtf8Bytes": 131072,
+    "documentationOnlyFollowup": true,
+    "deploymentOrNativeAcceptanceEstablished": false
+  }
+}

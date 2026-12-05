@@ -37,6 +37,12 @@ isolated startup result cannot replace the complete aggregate gate.
 
 ## ChatGPT-native prototype
 
+Budget-limited evidence retains its distinct stored/model-facing status and traversal count.
+Private app panel payloads map it to the older `unavailable` enum with the budget reason and
+acceptance disabled, so saved v4 cards remain readable. This changes neither decisions nor
+the stored outcome. The source intake storage ceiling is 1 MiB within the existing 1,000,000-byte
+reachable-source budget; PDF extraction and bounded text/tool views keep their separate caps.
+
 The app registers the standard MCP tool-result listener before connecting. For ChatGPT's
 documented compatibility surface it also reads initial `toolOutput`/private
 `toolResponseMetadata`, checks again after connection, and accepts `openai:set_globals`

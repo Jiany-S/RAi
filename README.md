@@ -8,15 +8,27 @@ The host path requires no researcher model API key and adds no hidden backend in
 Presentation: **December 5, 2026**. [Delivery board](https://github.com/Jiany-S/RAi/issues/141) ·
 [Current tasks](docs/delivery-plan.md).
 
-**Graders:** start at the [submission evidence index](docs/rubric-map.md). It gives the pinned
-commit, inputs, commands, expected results, the 13 Application criteria with their evidence, and
-the evidence that is still missing.
+**Graders:** start at the [December 5 readiness checklist](docs/submission-readiness-20261205.md)
+and [final application report](docs/final-technical-report.md). The [earlier evidence index](docs/rubric-map.md)
+preserves its pinned reproduction commands and experiments.
 
-**Branch to use:** `main`. Release candidate #174 and the ChatGPT interface in #194 are merged.
+**Branch to use:** `main` for merged work; the submission-audit fixes are in
+[PR #216](https://github.com/Jiany-S/RAi/pull/216). A branch or green check does not establish deployment.
 The [UI team handoff](docs/chatgpt-ui-team-handoff.md) covers the embedded ChatGPT interface and
 the [supporting-PDF workflow](docs/citation-review-supporting-pdfs.md) covers PDF intake.
 Deployment and native account acceptance are recorded separately. The loopback walkthrough below
 is a separate local development profile.
+
+## Use RAi in ChatGPT
+
+Follow the tested [custom MCP connection steps](docs/connect-rai-chatgpt.md).
+No terminal, local installation, or model API key is needed. Your ChatGPT account/workspace must
+permit custom MCP connections. Attach the original manuscript and ask RAi to review it.
+
+**Current handoff status: not passed.** The latest ordinary full-paper native attempt stopped
+at 0/201 assessed paragraphs, and the new connection previously needed reconnecting.
+The [readiness record](docs/submission-readiness-20261205.md) separates local repairs, live versions,
+controlled successes and the remaining professor-acceptance checks.
 
 ## Start here
 
@@ -65,15 +77,15 @@ LF bytes.
 
 ## Current capabilities and limits
 
-| Capability                                                        | State                                                                                        |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| LaTeX/BibTeX paragraph review, local preview and rescan           | Implemented; host judgments remain proposals                                                 |
-| Selected-source search, exact evidence and original-source chains | Explicit local thirteen-tool profile; supplied corpus only                                   |
-| Owned project hub, PDF/ZIP intake, snapshots and duplicate reuse  | Implemented with PostgreSQL and managed identity; actual-account acceptance remains required |
-| Hosted source-ZIP paragraph review                                | Implemented; separate from the local evidence profile                                        |
-| Whole-draft PDF citation review                                   | Unfinished; current PDF intake provides bounded extracted text                               |
-| Hosted gap evidence, authenticated decisions and saved reports    | Implemented in owned profile v3; deployment/actual-account acceptance pending                |
-| Better citation-review performance than GPT                       | Unproven; exploratory results are preserved                                                  |
+| Capability                                                        | State                                                                                              |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| LaTeX/BibTeX paragraph review, local preview and rescan           | Implemented; host judgments remain proposals                                                       |
+| Selected-source search, exact evidence and original-source chains | Explicit local thirteen-tool profile; supplied corpus only                                         |
+| Owned project hub, PDF/ZIP intake, snapshots and duplicate reuse  | Implemented with PostgreSQL and managed identity; current hands-off native acceptance remains open |
+| Hosted source-ZIP paragraph review                                | Implemented; separate from the local evidence profile                                              |
+| PDF manuscript review                                             | Implemented for bounded extracted text and page anchors; read-only guidance, no edited PDF         |
+| Hosted evidence, authenticated decisions and saved reports        | Implemented; controlled native successes recorded, latest ordinary full-paper tryout failed        |
+| Better citation-review performance than GPT                       | Unproven; exploratory results are preserved                                                        |
 
 These are distinct profiles. The API evaluator uses its eight-tool/source contract; the local
 source extension exposes thirteen tools, and the hosted project/paragraph tools have their own
@@ -112,6 +124,7 @@ citation MCP catalog/open/report inside isolated containers. They do not validat
 - [Earlier prompt-study results](docs/citation-review-prompt-study-results.md): no demonstrated quality gain
 - [Latest acquisition results](docs/citation-review-acquisition-v8-results.md): one useful-evidence win in five pairs, with extra model turns; retain retrieval repairs and simplify guidance
 - [Failure matrix](docs/failure-matrix.md) · [Threat model](docs/threat-model.md) · [Submission evidence index](docs/rubric-map.md)
+- [Current readiness](docs/submission-readiness-20261205.md) · [Application report](docs/final-technical-report.md) · [Professor connection](docs/connect-rai-chatgpt.md)
 - [All current docs](docs/README.md) · [PR consolidation audit](docs/repo-consolidation.md)
 
 The [three-paper model pilot](docs/citation-review-fresh-results.md) found equivalent labeled issue

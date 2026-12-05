@@ -26,7 +26,7 @@ function rc4(key: Uint8Array, input: Uint8Array): Buffer {
 /** A minimal PDF producer, not an extraction/parser implementation. */
 export function pdfFixture(
   pages: string[],
-  options: { password?: string; script?: boolean } = {},
+  options: { password?: string; script?: boolean; fontSize?: number } = {},
 ): Uint8Array {
   const id = Buffer.from('0123456789abcdef0123456789abcdef', 'hex');
   let fileKey: Buffer | undefined;
@@ -66,7 +66,7 @@ export function pdfFixture(
     );
     let stream: Buffer = Buffer.from(
       text
-        ? `BT /F1 12 Tf 20 700 Td (${text.replace(/[\\()]/g, '\\$&')}) Tj ET`
+        ? `BT /F1 ${options.fontSize ?? 12} Tf 20 700 Td (${text.replace(/[\\()]/g, '\\$&')}) Tj ET`
         : '',
     );
     if (fileKey) {

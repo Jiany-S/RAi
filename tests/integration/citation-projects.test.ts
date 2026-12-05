@@ -24,6 +24,8 @@ import type {
   SnapshotMetadata,
 } from '../../src/citation-projects/contracts.js';
 import { createLogger } from '../../src/observability/logger.js';
+import { sourceZip } from '../helpers/owned-review.js';
+import { extractCitationUpload } from '../../src/citation-projects/processor.js';
 
 let container: StartedPostgreSqlContainer;
 let database: ReturnType<typeof createDatabase>,
@@ -638,6 +640,59 @@ it('caps exact-byte aliases and file size while allowing existing-key replays', 
     imports: 1,
     keys: 2,
   });
+});
+
+it('persists near-budget source text when JSON escaping exceeds one MiB', async () => {
+  const manuscript =
+    '\\documentclass{article}\n\\begin{document}\n' +
+    '\\textbf{x}\n'.repeat(90000) +
+    '\nFinal retained paragraph.\n\\bibliography{refs}\n\\end{document}\n';
+  const bibliography =
+    '@article{final,title={Final retained bibliography},author={Example, A},year={2026}}';
+  expect(Buffer.byteLength(manuscript + bibliography)).toBeLessThan(1000000);
+  const made = published(
+    await importFile(
+      'large-escaped-source',
+      Buffer.from(
+        sourceZip({
+          'main.tex': manuscript,
+          'refs.bib': bibliography,
+        }),
+      ),
+      { filename: 'source.zip' },
+    ),
+  );
+  const claim = (await repository.claimProcessing(
+    owner,
+    made.receipt.id,
+    signal(),
+  ))!;
+  const extracted = await extractCitationUpload(claim, signal());
+  expect(extracted.state).toBe('partial');
+  if (extracted.state !== 'partial') throw Error('EXPECTED_SOURCE_EXTRACTION');
+  expect(
+    Buffer.byteLength(JSON.stringify(extracted.extraction)),
+  ).toBeGreaterThan(1024 * 1024);
+  const finished = await repository.finishProcessing(
+    owner,
+    made.receipt.id,
+    claim.claimToken,
+    extracted,
+    signal(),
+  );
+  expect(finished.state).toBe('partial');
+  const saved = await repository.getSnapshot(
+    owner,
+    made.project.id,
+    made.snapshot.id,
+    signal(),
+  );
+  expect(saved?.extraction?.text).toBe(extracted.extraction.text);
+  expect(saved?.extraction?.text).toContain('Final retained paragraph.');
+  expect(saved?.extraction?.text).toContain(bibliography);
+  expect(
+    await repository.claimProcessing(owner, made.receipt.id, signal()),
+  ).toBeUndefined();
 });
 
 it('reclaims an expired processing lease after restart and rejects obsolete or repeated completion', async () => {

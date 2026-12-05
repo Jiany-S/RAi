@@ -1,6 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -10,6 +19,7 @@ import { createIdentityStore } from '../../src/db/repositories/identity.js';
 import { createMcpAuthorizationStore } from '../../src/db/repositories/mcp-authorizations.js';
 import { createPostgresCitationProjectRepository } from '../../src/citation-projects/postgres.js';
 import { createCitationProjectService } from '../../src/citation-projects/service.js';
+import { createCitationProjectReadiness } from '../../src/citation-projects/readiness.js';
 import { createLogger } from '../../src/observability/logger.js';
 
 const requiredTables = [
@@ -95,7 +105,7 @@ it('fails without CRUD grants, then runs identity/project intake under the restr
     runtime.checkRuntimeRole(requiredTables),
   ).resolves.toBeUndefined();
   await expect(
-    runtime.checkSchema(requiredTables, 15),
+    createCitationProjectReadiness(runtime, requiredTables, true).check(),
   ).resolves.toBeUndefined();
   const capability = await owner.pool.query<{ rolcanlogin: boolean }>(
     "select rolcanlogin from pg_roles where rolname='rai_web_runtime'",
@@ -238,6 +248,90 @@ it('retains the legacy guard against human-approval INSERT rights', async () => 
     await owner.pool.query(
       `REVOKE INSERT ON public.human_review_proofs FROM ${login}`,
     );
+  }
+});
+
+it('requires migration 0015 for both runtime profiles and the deployment preflight, then becomes ready after the real upgrade', async () => {
+  await owner.pool.query('create database rai_readiness_0015');
+  const ownerUri = new URL(container.getConnectionUri());
+  ownerUri.pathname = '/rai_readiness_0015';
+  const runtimeUri = new URL(runtime.pool.options.connectionString!);
+  runtimeUri.pathname = ownerUri.pathname;
+  const upgradedOwner = createDatabase(
+    ownerUri.href,
+    5000,
+    createLogger('silent'),
+  );
+  const upgradedRuntime = createDatabase(
+    runtimeUri.href,
+    5000,
+    createLogger('silent'),
+  );
+  const folder = await mkdtemp(join(tmpdir(), 'rai-readiness-upgrade-'));
+  const profiles = [
+    requiredTables,
+    requiredTables.filter((table) => table !== 'citation_chat_reviews'),
+  ];
+  const preflight = () =>
+    spawnSync(
+      process.execPath,
+      ['--import', 'tsx', 'src/citation-projects/migrate.ts', '--check-only'],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 30000,
+        env: {
+          PATH: process.env.PATH ?? '',
+          ...(process.env.SystemRoot
+            ? { SystemRoot: process.env.SystemRoot }
+            : {}),
+          DATABASE_URL: runtimeUri.href,
+        },
+      },
+    );
+  try {
+    const journal = JSON.parse(
+      await readFile('src/db/migrations/meta/_journal.json', 'utf8'),
+    );
+    journal.entries = journal.entries.filter(
+      (entry: { idx: number }) => entry.idx <= 14,
+    );
+    await mkdir(join(folder, 'meta'));
+    for (const entry of journal.entries as { tag: string }[])
+      await copyFile(
+        join('src/db/migrations', entry.tag + '.sql'),
+        join(folder, entry.tag + '.sql'),
+      );
+    await writeFile(
+      join(folder, 'meta/_journal.json'),
+      JSON.stringify(journal),
+    );
+    await migrate(upgradedOwner.db, { migrationsFolder: folder });
+    await upgradedOwner.pool.query(provisioning);
+    // All old tables and grants are present: only the new migration is absent.
+    await expect(
+      upgradedRuntime.checkSchema(requiredTables, 15),
+    ).resolves.toBeUndefined();
+    for (const tables of profiles)
+      await expect(
+        createCitationProjectReadiness(upgradedRuntime, tables, true).check(),
+      ).rejects.toThrow('SCHEMA_NOT_READY');
+    const pending = preflight();
+    expect(pending.status, pending.stderr).toBe(1);
+    expect(pending.stderr).toContain('"code":"MIGRATION_FAILED"');
+    await migrate(upgradedOwner.db, { migrationsFolder: 'src/db/migrations' });
+    await migrate(upgradedOwner.db, { migrationsFolder: 'src/db/migrations' });
+    for (const tables of profiles)
+      await expect(
+        createCitationProjectReadiness(upgradedRuntime, tables, true).check(),
+      ).resolves.toBeUndefined();
+    const complete = preflight();
+    expect(complete.status, complete.stderr).toBe(0);
+    expect(complete.stdout).toContain('"applied":16,"available":16');
+  } finally {
+    await Promise.all([upgradedOwner.close(), upgradedRuntime.close()]);
+    await rm(folder, { recursive: true, force: true });
   }
 });
 

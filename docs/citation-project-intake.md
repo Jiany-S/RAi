@@ -215,10 +215,10 @@ status polling can reclaim expired claims. There is no autonomous durable pollin
 horizontal resume guarantee. A scheduling/storage failure leaves the receipt available for retry;
 shutdown leaves a claim reclaimable instead of overwriting an uncertain outcome.
 
-| Input      | Prepared scope and limits                                                                                                                                                                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PDF        | PDF.js text, at most 50 physical pages, 128 KiB UTF-8 text, page-offset blocks; 10 s extraction deadline. Empty/unprocessed pages and truncation remain explicit. No OCR, graphics/formula inspection, or guaranteed reading order. Every successful PDF is `partial` with `PDF_TEXT_ONLY`. |
-| Source ZIP | Safe archive reader; at most 40 selected `.tex`/`.bib` files totaling 1,000,000 bytes; one literal document root, 128 KiB text and relative-file offset blocks. No TeX execution or external-resource fetch. Every successful ZIP is `partial` with `SOURCE_LITERAL_ONLY`.                  |
+| Input      | Prepared scope and limits                                                                                                                                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PDF        | PDF.js text, at most 50 physical pages, 128 KiB UTF-8 text, page-offset blocks; 10 s extraction deadline. Empty/unprocessed pages and truncation remain explicit. No OCR, graphics/formula inspection, or guaranteed reading order. Every successful PDF is `partial` with `PDF_TEXT_ONLY`.            |
+| Source ZIP | Safe archive reader; at most 64 reachable `.tex`/`.bib` files totaling 1,000,000 bytes including paths; one literal document root, up to 1 MiB stored text and relative-file offset blocks. No TeX execution or external-resource fetch. Every successful ZIP is `partial` with `SOURCE_LITERAL_ONLY`. |
 
 `received -> processing -> ready|partial|blocked|failed` are ingestion states, never review coverage.
 The current extractors always retain limitations and finish `partial`; `ready` is a domain state,
