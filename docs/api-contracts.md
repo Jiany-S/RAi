@@ -730,8 +730,11 @@ current-source and final authorization checks remain authoritative.
 ### Native evidence handoff and saved-write receipt
 
 Manuscript coverage and evidence outcomes are separate. Current panels derive each
-finding's optional `evidenceStatus` as `unchecked`, `reviewed` or `unavailable` from
-the saved proposal/outcome. `reviewed` records an outcome, not scientific support.
+finding's optional evidence status as unchecked, reviewed, unavailable, or budget-limited
+from the saved proposal outcome. Unavailable and budget-limited outcomes leave the
+unchecked queue, are counted separately, and block new acceptance even if wording and
+a supporting receipt accompanied the outcome. Existing recorded decisions are preserved.
+A reviewed outcome does not establish scientific support.
 After complete coverage, pending unchecked concerns keep traversal in
 `verify-evidence`, pointing to a source read and then an evidence-outcome proposal.
 Rendering a panel does not clear that work or issue finish guidance. Researcher
