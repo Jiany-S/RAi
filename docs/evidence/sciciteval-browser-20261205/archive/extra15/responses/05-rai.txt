@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_4fcc71e8bfc7",
+      "verdict": "supported",
+      "claimQuote": "Soft attention model's weights are placed \"softly\" over all patches in the source image.  while Hard attention models selects one patch of the image to attend at a time.  it's also, none-differentiable, requires more complicated techniques and less expensive at inference time.",
+      "evidenceQuote": "soft attention refers to the global attentionapproach in which weights are placed “softly” over all patches in the sourceimage. The hard attention, on the other hand, selects one patchof the image to attend to at a time. While less expensive at inference time, thehard attention model is non-differentiable and requires more complicatedtechniques such as variance reduction or reinforcement learning to train.",
+      "reason": "The passage explicitly supports all five claims: soft attention distributes weights across patches, while hard attention selects one patch, is non-differentiable, requires more complex training techniques, and is less expensive at inference."
+    }
+  ]
+}

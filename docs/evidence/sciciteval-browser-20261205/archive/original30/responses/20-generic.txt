@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_bd06d5629ba9",
+"verdict": "partially-supported",
+"claimQuote": "pick the best four sets of hyperparameters that are compliments to each other and then these sets would be used to visualize preferred images for different classes",
+"evidenceQuote": "To pick a reasonable set ofhyperparameters for all methods at once, we ran a randomhyperparameter search of 300 possible combinations and settled on fourthat complement each other well. The four selected combinations arelisted in Table 1 and optimized images using each are shown for the “Gorilla” class output unit in Figure 4.",
+"reason": "The passage supports combined regularization, random search over 300 combinations, and selection of four complementary sets. However, it does not establish that these were the four best combinations or that all four were used across different classes."
+}
+]
+}

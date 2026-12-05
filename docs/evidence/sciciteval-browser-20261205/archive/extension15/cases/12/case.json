@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_71a9c646e64b",
+    "citationContext": "Contrary to the authors' expectations, most of the biases were said to be reduced during training.  In CIFAR-100, it is said that the biases increase according to the depth of the gradient.  Authors explain that this is because strong negative biases at low depths are not used to close the gate.",
+    "citedPassage": "The transform gate biases of the two networks were initialized to -2 and -4 respectively.It is interesting to note that contrary to our expectations most biases decreased further during training.For the CIFAR-100 network the biases increase with depth forming a gradient.Curiously this gradient is inversely correlated with the average activity of the transform gates, as seen in the second column.This indicates that the strong negative biases at low depths are not used to shut down the gates, but to make them more selective.This behavior is also suggested by the fact that the transform gate activity for a single example (column 3) is very sparse.The effect is more pronounced for the CIFAR-100 network, but can also be observed to a lesser extent in the MNIST network."
+  }
+]

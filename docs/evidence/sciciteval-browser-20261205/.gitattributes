@@ -1,0 +1,3 @@
+# Historical CRLF receipts are intentional; preserve their frozen byte hashes.
+archive/** -text whitespace=cr-at-eol
+QASA-LICENSE -text

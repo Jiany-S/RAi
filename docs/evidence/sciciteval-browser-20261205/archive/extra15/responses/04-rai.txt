@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_039631fef2db",
+      "verdict": "supported",
+      "claimQuote": "As more independent image frames are added, we can see the reduced variane of the gradient at the expense of some bias for the video modeling. Table 4 shows that additional frames per video helps to improve in video and image sample quality metrics.",
+      "evidenceQuote": "One can see clear improvements in video and image sample quality metrics as more independent image frames are added. Adding independent image frames has the effect of reducing variance of the gradient at the expense of some bias for the video modeling objective, and thus it can be seen as a memory optimization to fit more independent examples in a batch.",
+      "reason": "The passage explicitly supports joint image-video training, memory optimization, the gradient variance-bias trade-off, and improvements in both video and image sample quality metrics reported in Table 4."
+    }
+  ]
+}

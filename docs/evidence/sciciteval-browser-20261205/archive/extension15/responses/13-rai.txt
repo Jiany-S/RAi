@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_94ef69d50caa",
+      "verdict": "supported",
+      "claimQuote": "RNN-based-role-shift caption model consists of two LSTM layers.",
+      "evidenceQuote": "we utilize a two-layer LSTM to generate the final caption",
+      "reason": "The passage explicitly confirms the RNN-based role-shift model, two LSTM layers, both input sequences, and word generation at each time step by focusing on a specific sub-role and its grounded region set."
+    }
+  ]
+}

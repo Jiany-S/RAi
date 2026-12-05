@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_206e230d52a0",
+      "verdict": "partially-supported",
+      "claimQuote": "YOLO is 2 times less likely to make background mistakes compared to Fast R-CNN",
+      "evidenceQuote": "Fast R-CNN is almost 3x more likely to predict background detections than YOLO.",
+      "reason": "The passage supports the contextual reasoning and 2.3% performance improvement, but reports an almost threefold difference. The 13.6% specifically concerns background false positives among top detections, and the improvement is not explicitly identified as accuracy."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_23559aa99c7e",
+      "verdict": "partially-supported",
+      "claimQuote": "SBM-Transformer allows more flexible attention mask structures between linear to full attention with respective computational costs, while Reformer can only use block-diagonal masks that can only model hierarchical contexts.",
+      "evidenceQuote": "flexibility of SBM is indeed beneficial, as Reformer struggles in ListOps, most likely due to the inability of block-diagonal masks to model hierarchical contexts.",
+      "reason": "The passage supports SBM's greater flexibility but does not establish the full computational cost range or Reformer's exclusive mask restriction. It directly contradicts the claim that block-diagonal masks can only model hierarchical contexts."
+    }
+  ]
+}
