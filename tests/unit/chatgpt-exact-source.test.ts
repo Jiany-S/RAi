@@ -595,3 +595,35 @@ it('preserves PDF fallback scope when it reuses an earlier abstract receipt', as
     'exact arXiv PDF was unavailable',
   );
 });
+it('retains the archive URL when the index reports an equivalent legacy identifier', async () => {
+  const download = vi.fn(async () =>
+    Buffer.from(pdfFixture(['Synthetic archive passage'])),
+  );
+  const provider = createPublicChatEvidence({
+    fetch: async () => new Response(atom('math/0309136v1')),
+    arxivPdfFetcher: download,
+  });
+  const url = 'https://arxiv.org/pdf/math.GT/0309136v1';
+  const { service, handle } = await fixture(provider);
+  const first = await service.source(
+    reviewOwner,
+    { handle, searchTerms: url },
+    signal(),
+  );
+  expect(first.passages[0]).toMatchObject({
+    access: 'fulltext-window',
+    passage: { locator: { kind: 'pdf', physicalPage: 1 } },
+  });
+  expect(download).toHaveBeenCalledExactlyOnceWith(
+    url,
+    expect.any(AbortSignal),
+    expect.any(Object),
+  );
+  const again = await service.source(
+    reviewOwner,
+    { handle, searchTerms: url },
+    signal(),
+  );
+  expect(again.passages[0]?.id).toBe(first.passages[0]?.id);
+  expect(download).toHaveBeenCalledTimes(1);
+});

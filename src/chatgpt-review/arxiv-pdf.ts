@@ -9,6 +9,7 @@ import {
 import { untilStopped } from '../references/audit/scan.js';
 import { digest } from './preparation.js';
 import type { PreparedSource } from './preparation.js';
+import { exactSourceMatches, exactSourceQuery } from './source-query.js';
 
 export const arxivPdfLimits = {
   maxBytes: 5 * 1024 * 1024,
@@ -41,11 +42,11 @@ export function archivedArxivPdfUrl(
     source.record?.source !== 'arxiv'
   )
     return undefined;
-  const url = versionedArxivPdfUrl(source.record.sourceUrl);
-  const version = url?.slice('https://arxiv.org/pdf/'.length);
-  return version &&
-    /^arxiv:[^#]+#sha256=[a-f0-9]{64}$/u.test(source.work) &&
-    source.work.startsWith('arxiv:' + version + '#sha256=')
+  const archived = /^arxiv:([^#]+)#sha256=[a-f0-9]{64}$/u.exec(source.work);
+  if (!archived) return undefined;
+  const url = versionedArxivPdfUrl(archived[1]!);
+  const exact = url ? exactSourceQuery(url) : undefined;
+  return exact?.kind === 'arxiv' && exactSourceMatches(exact, source.record)
     ? url
     : undefined;
 }
