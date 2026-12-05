@@ -8,6 +8,11 @@ import { createUiCapabilities } from '../chatgpt-review/capabilities.js';
 import { createReviewDownloads } from '../chatgpt-review/downloads.js';
 import { createGitHubIntake } from '../chatgpt-review/github-intake.js';
 import { createGitHubFilesFetcher } from '../chatgpt-review/github-files.js';
+import {
+  createJsonlUsageSink,
+  createUsageMetrics,
+  deriveUsagePseudonymKey,
+} from '../observability/usage-metrics.js';
 
 async function main() {
   assertNoReviewCredential(process.env);
@@ -181,6 +186,17 @@ async function main() {
     const reviewDownloads = chatReviews
       ? createReviewDownloads({ origin: config.RAI_PUBLIC_ORIGIN })
       : undefined;
+    const usage = config.RAI_USAGE_METRICS_FILE
+      ? createUsageMetrics({
+          key: deriveUsagePseudonymKey(
+            Buffer.from(
+              config.RAI_ENCRYPTION_KEYS[config.RAI_ACTIVE_KEY_ID]!,
+              'base64',
+            ),
+          ),
+          sink: createJsonlUsageSink(config.RAI_USAGE_METRICS_FILE),
+        })
+      : undefined;
     const authorization = config.RAI_PUBLIC_ORIGIN.startsWith('https:')
       ? createMcpAuthorization({
           issuer: config.RAI_OIDC_ISSUER,
@@ -227,6 +243,7 @@ async function main() {
       ...(githubIntake ? { githubIntake } : {}),
       ...(githubIntake ? { githubFiles: createGitHubFilesFetcher() } : {}),
       ...(papers ? { papers } : {}),
+      ...(usage ? { usage } : {}),
       origin: config.RAI_PUBLIC_ORIGIN,
       trustProxyHops: config.RAI_TRUST_PROXY_HOPS as 0 | 1,
       publication: {

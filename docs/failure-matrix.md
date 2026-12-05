@@ -720,6 +720,30 @@ complete empty review. Exact previously issued prefixes remain accepted; a
 truncated new packet is still refused. The next-packet error receipt remains a
 defensive fallback, with final publication guards unchanged.
 
+## Developer usage metrics (opt-in)
+
+| Condition                                                        | Required behavior                                                                                               |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `RAI_USAGE_METRICS_FILE` unset                                   | No event is built or written; tool behavior is unchanged.                                                       |
+| Sink write fails or recorder throws                              | The tool result is returned unchanged; the event is dropped.                                                    |
+| Event detail outside the schema (for example free-text decision) | The detail is dropped; timing, outcome and pseudonymous user remain.                                            |
+| Tool input fails SDK schema validation                           | Recorded at the `/mcp` edge as `INVALID_ARGUMENTS` with the authenticated user; the SDK response is unchanged.  |
+| Unknown or disabled tool name                                    | Recorded as `TOOL_NOT_FOUND`; names outside `rai_[a-z_]` are stored as `rai_unknown_tool`.                      |
+| OAuth refusal, rate limit or capacity limit                      | Recorded as `UNAUTHORIZED`/`FORBIDDEN`, `RATE_LIMITED` or `CAPACITY_LIMIT`; HTTP status and body are unchanged. |
+| Unauthenticated call                                             | Recorded without a user; excluded from user, session and retention metrics.                                     |
+| Local stdio/loopback evaluator or source profile                 | Not recorded by design, so fixture and evaluation traffic never enters user metrics.                            |
+| Invalid JSONL line in the report input                           | Counted as rejected; the summary uses only valid events.                                                        |
+| Active encryption key rotated                                    | New pseudonyms start; returning-user history restarts at rotation.                                              |
+
+# PR #210 review follow-up
+
+| Failure                                                | Required behavior                                                              | Regression                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| Owned-review ID has no coverage observations           | Exclude from native completion and abandonment denominators; retain tool usage | `usage-summary.test.ts`                                   |
+| Failed publication carries observed full coverage      | Retain reliability failure without counting completed coverage                 | `usage-summary.test.ts`                                   |
+| Unknown caller-supplied tool name matches RAi spelling | Normalize to `rai_unknown_tool`, including before authentication               | `usage-metrics.test.ts`, `mcp-edge-usage-metrics.test.ts` |
+| Event falls after the report as-of time                | Exclude from every metric and displayed window                                 | `usage-report.test.ts`                                    |
+
 ## Adaptive hosted assessment payloads
 
 The JSON HTTP and MCP SDK limits are both 256 KiB, allowing a full 20-unit assessment with

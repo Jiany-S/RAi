@@ -4,6 +4,10 @@ import { z } from 'zod';
 import { actorSchema } from '../domain/context.js';
 import type { Actor } from '../domain/context.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
+import type {
+  UsageMetrics,
+  UsageObservation,
+} from '../observability/usage-metrics.js';
 import type { CitationProjectService } from '../citation-projects/service.js';
 import { CitationProjectError } from '../citation-projects/contracts.js';
 import type { ImportReceipt } from '../citation-projects/contracts.js';
@@ -68,6 +72,8 @@ export interface ChatReviewMcpOptions {
   github?: GitHubIntake;
   githubFiles?: ReturnType<typeof createGitHubFilesFetcher>;
   papers?: Pick<SupportingPaperService, 'context' | 'add'>;
+  /** Opt-in developer usage metrics. Observes metadata only; never changes a result. */
+  usage?: UsageMetrics;
 }
 const nativeImportInput = z.strictObject({
   file: nativeFile,
@@ -141,15 +147,8 @@ function summary(
       : {}),
   };
 }
-function errorResult(error: unknown) {
-  const diagnostic =
-    error instanceof FileFetchError
-      ? { contract: nativeFileContract, ...fileFetchDiagnostic(error) }
-      : undefined;
-  const deniedFile =
-    error instanceof FileFetchError && error.code === 'FILE_HOST_DENIED';
-  const code =
-    error instanceof ChatReviewError ||
+function errorCode(error: unknown): string {
+  return error instanceof ChatReviewError ||
     error instanceof UiCapabilityError ||
     error instanceof HostReviewError ||
     error instanceof CitationProjectError ||
@@ -159,10 +158,19 @@ function errorResult(error: unknown) {
     error instanceof ManuscriptFilesError ||
     error instanceof PmlrSourceError ||
     error instanceof ReviewDownloadError
-      ? error.code
-      : error instanceof McpAuthorizationError
-        ? 'UNAUTHORIZED'
-        : 'REVIEW_UNAVAILABLE';
+    ? error.code
+    : error instanceof McpAuthorizationError
+      ? 'UNAUTHORIZED'
+      : 'REVIEW_UNAVAILABLE';
+}
+function errorResult(error: unknown) {
+  const diagnostic =
+    error instanceof FileFetchError
+      ? { contract: nativeFileContract, ...fileFetchDiagnostic(error) }
+      : undefined;
+  const deniedFile =
+    error instanceof FileFetchError && error.code === 'FILE_HOST_DENIED';
+  const code = errorCode(error);
   return {
     isError: true as const,
     content: [
@@ -206,6 +214,13 @@ interface ToolValue {
   result: Record<string, unknown>;
   panel?: ReviewPanel;
   download?: ReviewDownload;
+}
+/** Number of passages issued in a returned work packet, for usage metrics only. */
+function issuedUnits(result: Record<string, unknown> | undefined) {
+  const batch = result?.batch;
+  if (!batch || typeof batch !== 'object') return undefined;
+  const units = (batch as { units?: unknown }).units;
+  return Array.isArray(units) ? units.length : undefined;
 }
 
 export function registerChatReviewTools(
@@ -262,6 +277,24 @@ export function registerChatReviewTools(
     if (current.ref.version !== panel.ref.version)
       throw new ChatReviewError('REVIEW_VERSION_CONFLICT');
   }
+  function observe(
+    tool: string,
+    startedAt: number,
+    started: number,
+    details: Omit<UsageObservation, 'tool' | 'startedAt' | 'durationMs'>,
+  ) {
+    if (!options.usage) return;
+    try {
+      options.usage.observe({
+        tool,
+        startedAt,
+        durationMs: performance.now() - started,
+        ...details,
+      });
+    } catch {
+      /* Telemetry must not change the result of a tool call. */
+    }
+  }
   function register(
     name: string,
     description: string,
@@ -307,6 +340,11 @@ export function registerChatReviewTools(
         },
       },
       async (input, extra) => {
+        const startedAt = Date.now(),
+          started = performance.now();
+        let subject: string | undefined,
+          observed: ToolValue | undefined,
+          failureCode: string | undefined;
         try {
           const signal = AbortSignal.any([
             extra.signal,
@@ -314,7 +352,9 @@ export function registerChatReviewTools(
           ]);
           signal.throwIfAborted();
           const actor = actorSchema.parse(await options.authorize(scope));
+          subject = actor.subject;
           const value = await action(actor, input, signal);
+          observed = value;
           if ((await options.authorize(scope)).subject !== actor.subject)
             throw new ChatReviewError('REVIEW_NOT_FOUND');
           signal.throwIfAborted();
@@ -341,7 +381,21 @@ export function registerChatReviewTools(
               : {}),
           };
         } catch (error) {
+          failureCode = errorCode(error);
           return errorResult(error);
+        } finally {
+          observe(name, startedAt, started, {
+            subject,
+            errorCode: failureCode,
+            panel: observed?.panel,
+            batchUnits: issuedUnits(observed?.result),
+            ...(name === 'rai_review_decide'
+              ? { decision: (input as { action?: unknown }).action }
+              : {}),
+            ...(name === 'rai_review_download'
+              ? { exportKind: (input as { kind?: unknown }).kind }
+              : {}),
+          });
         }
       },
     );
@@ -371,15 +425,22 @@ export function registerChatReviewTools(
       },
     },
     async (input, extra) => {
+      const startedAt = Date.now(),
+        started = performance.now();
+      let subject: string | undefined,
+        observed: ReviewPanel | undefined,
+        failureCode: string | undefined;
       try {
         const signal = AbortSignal.any([
           extra.signal,
           ...(options.signal ? [options.signal] : []),
         ]);
         const actor = actorSchema.parse(await options.authorize('rai:read'));
+        subject = actor.subject;
         const panel = input.handle
           ? await reviews().panel(actor, { handle: input.handle }, signal)
           : undefined;
+        observed = panel;
         if ((await options.authorize('rai:read')).subject !== actor.subject)
           throw new ChatReviewError('REVIEW_NOT_FOUND');
         if (panel) await finalPanel(actor, panel, signal);
@@ -410,7 +471,14 @@ export function registerChatReviewTools(
           },
         };
       } catch (error) {
+        failureCode = errorCode(error);
         return errorResult(error);
+      } finally {
+        observe('rai_review_panel', startedAt, started, {
+          subject,
+          errorCode: failureCode,
+          panel: observed,
+        });
       }
     },
   );

@@ -68,7 +68,8 @@
     "eval:review:offline-pair": "tsx evals/runners/citation-review-offline-pair.ts",
     "eval:review:capacity": "tsx evals/runners/citation-review-capacity.ts",
     "eval:review:score": "tsx evals/runners/citation-review-score-runs.ts",
-    "eval:review:sources": "tsx evals/runners/citation-review-sources.ts"
+    "eval:review:sources": "tsx evals/runners/citation-review-sources.ts",
+    "metrics:usage": "tsx src/observability/usage-report-main.ts"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1149.0",

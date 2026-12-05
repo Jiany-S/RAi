@@ -2,7 +2,17 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { Actor } from '../domain/context.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
+import type { UsageMetrics } from '../observability/usage-metrics.js';
 import type { OwnedReviewSessions } from './owned-review.js';
+
+/** Review identifier for usage pseudonyms only; never returned or logged raw. */
+function reviewIdOf(value: unknown) {
+  if (!value || typeof value !== 'object') return undefined;
+  const id = (value as { reviewId?: unknown }).reviewId;
+  return typeof id === 'string' && id.length > 0 && id.length <= 256
+    ? id
+    : undefined;
+}
 import {
   OwnedReviewError,
   ownedReviewOpenInput,
@@ -30,6 +40,8 @@ export function registerOwnedReviewTools(
     authorize(scope: 'rai:read' | 'rai:write'): Promise<Actor>;
     signal?: AbortSignal;
     origin?: string;
+    /** Opt-in developer usage metrics. Observes metadata only; never changes a result. */
+    usage?: UsageMetrics;
   },
 ) {
   const suppliedSources =
@@ -70,13 +82,22 @@ export function registerOwnedReviewTools(
         },
       },
       async (input, extra) => {
+        const startedAt = Date.now(),
+          started = performance.now();
+        let subject: string | undefined,
+          reviewRef: string | undefined,
+          failureCode: string | undefined;
         try {
           const signal = AbortSignal.any([
             extra.signal,
             ...(options.signal ? [options.signal] : []),
           ]);
           const actor = await options.authorize(scope);
+          subject = actor.subject;
           const result = await action(actor, input, signal);
+          reviewRef = reviewIdOf(
+            name === 'rai_project_review_open' ? result : input,
+          );
           // Revocation during an asynchronous operation must also block its output.
           if ((await options.authorize(scope)).subject !== actor.subject)
             throw new OwnedReviewError('OWNED_REVIEW_NOT_FOUND');
@@ -111,6 +132,11 @@ export function registerOwnedReviewTools(
             ],
           };
         } catch (error) {
+          reviewRef ??= reviewIdOf(input);
+          failureCode =
+            error instanceof McpAuthorizationError
+              ? 'UNAUTHORIZED'
+              : safeOwnedReviewError(error);
           if (error instanceof McpAuthorizationError)
             return {
               isError: true,
@@ -135,6 +161,19 @@ export function registerOwnedReviewTools(
               },
             ],
           };
+        } finally {
+          try {
+            options.usage?.observe({
+              tool: name,
+              startedAt,
+              durationMs: performance.now() - started,
+              subject,
+              reviewRef,
+              errorCode: failureCode,
+            });
+          } catch {
+            /* Telemetry must not change the result of a tool call. */
+          }
         }
       },
     );

@@ -93,6 +93,13 @@ const schema = z
     RAI_CITATION_COMMAND: z
       .enum(['cite', 'citep', 'parencite', 'autocite'])
       .optional(),
+    /** Opt-in developer usage metrics: local JSONL path. Unset means no recording. */
+    RAI_USAGE_METRICS_FILE: z
+      .string()
+      .min(1)
+      .max(1024)
+      .regex(/^[^\0]+$/u)
+      .optional(),
     SHUTDOWN_TIMEOUT_MS: z.coerce
       .number()
       .int()
