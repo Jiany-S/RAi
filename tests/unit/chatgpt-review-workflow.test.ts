@@ -998,6 +998,46 @@ describe('shared native PDF and LaTeX review workflow', () => {
       ),
     ).rejects.toMatchObject({ code: 'REVIEW_PROPOSAL_BLOCKED' });
   });
+  it('shows the original budget limit when reopening an already blocked legacy proposal', async () => {
+    const f = await fixture('pdf');
+    const assessed = await finding(f.service, f.panel);
+    const proposed = await f.service.propose(
+      reviewOwner,
+      {
+        handle: assessed.ref.handle,
+        expectedVersion: assessed.ref.version,
+        findingId: assessed.findings[0]!.id,
+        question: 'Can the available source establish this claim?',
+        evidence: [],
+        stopReason: 'budget',
+      },
+      signal(),
+    );
+    const saved = (await f.store.load(
+      reviewOwner.subject,
+      proposed.ref.handle,
+      signal(),
+    ))!;
+    saved.findings[0]!.view.proposal!.blockedReason =
+      'Evidence does not fully support this proposed correction.';
+    saved.version++;
+    await f.store.save(saved, proposed.ref.version, signal());
+    const reopened = await createChatReviewService(f.deps).panel(
+      reviewOwner,
+      { handle: proposed.ref.handle },
+      signal(),
+    );
+    expect(reopened.findings[0]).toMatchObject({
+      evidenceStatus: 'unavailable',
+      proposal: {
+        canAccept: false,
+        blockedReason: expect.stringContaining('budget'),
+      },
+    });
+    expect(
+      (await f.store.load(reviewOwner.subject, proposed.ref.handle, signal()))!,
+    ).toEqual(saved);
+  });
   it('rejects foreign access, stale versions and source remove/restore replay', async () => {
     const f = await fixture(),
       assessed = await finding(f.service, f.panel);

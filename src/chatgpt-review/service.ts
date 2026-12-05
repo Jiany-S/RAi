@@ -193,7 +193,7 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     findings: s.findings.map((f) => ({
       ...f.view,
       // Proposals saved before this rule may still be marked acceptable.
-      ...(f.view.proposal?.canAccept &&
+      ...(f.view.proposal &&
       f.view.decision !== 'accepted' &&
       limitedEvidenceReason(f.stopReason)
         ? {

@@ -1,5 +1,12 @@
 # Application Failure Matrix
 
+Submission audit follow-up: reopening a legacy evidence-budget stop can retain an
+older generic blocked reason even though the original stop reason is stored. The
+panel now derives the visible unavailable/budget reason for every unaccepted
+proposal, including already-blocked proposals, without rewriting saved state or
+changing the panel schema accepted by cached clients. The workflow regression
+reconstructs the service and verifies the preserved checkpoint and budget reason.
+
 ## Public installation and publication
 
 | Failure                                                                          | Required behavior                                                                                            | Evidence                                                                     |
