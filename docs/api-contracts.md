@@ -216,7 +216,10 @@ and local revocation per request. Foreign/deleted and absent IDs share `NOT_FOUN
 | `DELETE /api/citation-projects/:projectId`       | `{expectedVersion}`; hide/purge private content, retain retry tombstones.      |
 | `GET /api/citation-imports/:importId`            | Owned receipt; received/processing reads can schedule bounded extraction.      |
 
-Hosted MCP uses stateless `POST /mcp` with a 32 KiB request cap and 30 s deadline. `GET`/`DELETE`
+Hosted MCP uses stateless `POST /mcp` with a 256 KiB JSON request cap and 30 s deadline. The
+Fastify and SDK caps match so a 20-unit adaptive assessment can carry its claims and reasons.
+Per-tool counts, text limits and source/file-metadata budgets still apply. Non-JSON bodies,
+including compatibility discovery, retain a 32 KiB cap. `GET`/`DELETE`
 return 405. Host must match the configured origin; an Origin header, when supplied, must be that
 origin or `https://chatgpt.com`. Query credentials and MCP session IDs are rejected. At most 16
 requests run concurrently; authenticated actors are limited to 60 requests/minute. Public discovery

@@ -703,3 +703,11 @@ read. If no readable unit exists, the panel requires input rather than reporting
 complete empty review. Exact previously issued prefixes remain accepted; a
 truncated new packet is still refused. The next-packet error receipt remains a
 defensive fallback, with final publication guards unchanged.
+
+## Adaptive hosted assessment payloads
+
+The JSON HTTP and MCP SDK limits are both 256 KiB, allowing a full 20-unit assessment with
+ordinary claim/reason text. The octet-stream discovery and non-JSON bounds remain 32 KiB.
+`chatgpt-adaptive-http.test.ts` reproduces the previous 413, verifies that all 20 assessments
+reach the authenticated handler, and checks missing/read-only credentials and the aggregate cap.
+`citation-discovery-compat.test.ts` retains the exact 32 KiB discovery boundary controls.

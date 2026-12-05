@@ -45,7 +45,10 @@ function mediaTypeClass(value: string | undefined) {
   }
 }
 
-const mcpBodyLimit = 32 * 1024;
+// Adaptive assessments include per-unit claim/reason text in addition to passages.
+// Keep one aggregate cap shared by Fastify and the MCP SDK.
+const mcpBodyLimit = 256 * 1024;
+const mcpDiscoveryBodyLimit = 32 * 1024;
 const discoveryRequests = [
   InitializeRequestSchema,
   ListToolsRequestSchema,
@@ -188,6 +191,15 @@ export function registerCitationProjectMcp(
     )
       return reply.code(403).send({ code: 'FORBIDDEN' });
     const octet = mediaTypeClass(request.headers['content-type']) === 'octet';
+    if (
+      mediaTypeClass(request.headers['content-type']) !== 'json' &&
+      (Buffer.isBuffer(request.body)
+        ? request.body.byteLength
+        : typeof request.body === 'string'
+          ? Buffer.byteLength(request.body)
+          : 0) > mcpDiscoveryBodyLimit
+    )
+      return reply.code(413).send({ code: 'MCP_BODY_TOO_LARGE' });
     const rawHeaders = request.raw.rawHeaders;
     const contentTypeIndex = octet
       ? singleContentTypeIndex(rawHeaders)
