@@ -6,12 +6,17 @@
   "humanAcceptance": null,
   "independentNewIdentityAcceptance": null,
   "codeRevision": "077b3985fa25776af2e141f68dae8b1c6e9d8dbc",
+  "latestComposedCodeRevision": "bb0f52e6aac9cf0d08fbf79d227ee44b870d1dfd",
   "composedMain": "906fd9619b7a45ef5c1ba86022bc7aca1b53317f",
   "pullRequest": "https://github.com/Jiany-S/RAi/pull/216",
   "professorHandoffGate": "NOT_PASSED",
   "requirements": {
     "path": "A: Application-Oriented Agentic System",
-    "originalDocumentsRead": ["Project guide, 6 pages", "Project grading rubric, 5 pages", "Project grading slides, 11 pages"],
+    "originalDocumentsRead": [
+      "Project guide, 6 pages",
+      "Project grading rubric, 5 pages",
+      "Project grading slides, 11 pages"
+    ],
     "applicationCriteriaMapped": 13,
     "currentReport": "../final-technical-report.md",
     "currentChecklist": "../submission-readiness-20261205.md",
@@ -36,27 +41,51 @@
     "reviewPacketPassageByteCeiling": 24000
   },
   "checks": {
-    "earlierFocusedWorkflowClientReport": { "passed": 165, "total": 165, "scope": "pre-source-size composition" },
-    "composedFocusedRegressions": { "passed": 74, "total": 74, "files": 4, "scope": "actual source processor, original-source/legacy excerpt review, evidence workflow and actual SDK continuation/card compatibility" },
-    "postgresJourneyPreflight": { "passed": 1, "total": 1, "scope": "disposable real PostgreSQL; local preflight before final composition" },
+    "earlierFocusedWorkflowClientReport": {
+      "passed": 165,
+      "total": 165,
+      "scope": "pre-source-size composition"
+    },
+    "composedFocusedRegressions": {
+      "passed": 74,
+      "total": 74,
+      "files": 4,
+      "scope": "actual source processor, original-source/legacy excerpt review, evidence workflow and actual SDK continuation/card compatibility"
+    },
+    "postgresJourneyPreflight": {
+      "passed": 1,
+      "total": 1,
+      "scope": "disposable real PostgreSQL; local preflight before final composition"
+    },
     "localAggregate6a02117": {
       "revision": "6a021174c61f837a73292a052dbde65cd80f00cc",
       "status": "interrupted, NOT PASSED",
       "passedStages": ["typecheck", "lint", "format:check"],
       "applicationFailuresObserved": 11,
-      "failureCategories": { "startupDeadline": 2, "studyConversionDeadline": 8, "oldExtractionLimitFixtureAssumption": 1 },
+      "failureCategories": {
+        "startupDeadline": 2,
+        "studyConversionDeadline": 8,
+        "oldExtractionLimitFixtureAssumption": 1
+      },
       "fixtureRepair": "Legacy test now explicitly constructs its pre-change bounded excerpt; composed focused rerun passed.",
       "interruption": "Main advanced during the run. The obsolete run was stopped after retained failures; no aggregate success or final test denominator is claimed.",
       "remainingStages": "not run by that interrupted aggregate"
     },
-    "finalRequiredCI": { "status": "pending", "run": null },
+    "finalRequiredCI": {
+      "status": "Tracked externally at the submitted PR head; this receipt does not assert an aggregate pass",
+      "url": "https://github.com/Jiany-S/RAi/pull/216/checks"
+    },
     "paidModelApiCalls": 0
   },
   "dependencyAudit": {
     "scope": "production dependency advisories, pnpm audit",
     "before": { "high": 4, "critical": 1 },
     "after": { "low": 6, "moderate": 15, "high": 0, "critical": 0 },
-    "patches": ["zod 4.6.6", "express > body-parser override 2.4.0", "@modelcontextprotocol/sdk > cross-spawn override 7.1.1"],
+    "patches": [
+      "zod 4.6.6",
+      "express > body-parser override 2.4.0",
+      "@modelcontextprotocol/sdk > cross-spawn override 7.1.1"
+    ],
     "exploitDemonstrated": false
   },
   "browserComponentReplay": {
@@ -84,7 +113,10 @@
     "initialCreationProfileAndEmbeddedIntake": "passed on existing Pro account",
     "laterFailure": "oauth_token_invalid_grant; requires reauthentication",
     "recovery": "ordinary cached same-account Reconnect and Continue; no new credentials, scopes or account",
-    "laterProfileCheck": { "atUtc": "2026-12-05T15:06:30Z", "status": "passed" },
+    "laterProfileCheck": {
+      "atUtc": "2026-12-05T15:06:30Z",
+      "status": "passed"
+    },
     "renewalRootCauseFixed": false,
     "unattendedTryoutIntervalVerified": false,
     "freePlanEligibilityVerified": false
@@ -103,7 +135,10 @@
     "visibleTurnDurationSecondsApproximately": 159,
     "firstOutcome": "FAILED: returned early, incomplete review",
     "serverCheckpointIndependentlyRead": true,
-    "observedOldIntakeLimitations": ["SOURCE_LITERAL_ONLY", "SOURCE_TEXT_LIMIT"],
+    "observedOldIntakeLimitations": [
+      "SOURCE_LITERAL_ONLY",
+      "SOURCE_TEXT_LIMIT"
+    ],
     "causeOfEarlyReturnEstablished": false,
     "newCandidateNativeRetest": "not run"
   },

@@ -2,11 +2,11 @@
 
 December 5 submission regressions:
 
-| Failure | Required behavior | Evidence |
-| --- | --- | --- |
-| Ordinary source project exceeds the old 128 KiB extraction store | Preserve selected text within the existing 1,000,000-byte source budget and unchanged per-call limits | Red/green processor regression; unchanged authorized ZIP retains 53 blocks / 204,493 text bytes |
-| An older saved v4 card receives the new budget status | Keep its private panel readable with the budget reason and acceptance disabled; retain distinct stored/model outcome | Actual MCP SDK against the original closed status enum in `chatgpt-review-continuation` |
-| A legacy saved source snapshot has only a truncated excerpt | Review exact original archive bytes, preserving BOM/CRLF and text beyond the excerpt | Explicit legacy extraction fixture with recomputed receipt hash in `owned-review` |
+| Failure                                                          | Required behavior                                                                                                    | Evidence                                                                                        |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Ordinary source project exceeds the old 128 KiB extraction store | Preserve selected text within the existing 1,000,000-byte source budget and unchanged per-call limits                | Red/green processor regression; unchanged authorized ZIP retains 53 blocks / 204,493 text bytes |
+| An older saved v4 card receives the new budget status            | Keep its private panel readable with the budget reason and acceptance disabled; retain distinct stored/model outcome | Actual MCP SDK against the original closed status enum in `chatgpt-review-continuation`         |
+| A legacy saved source snapshot has only a truncated excerpt      | Review exact original archive bytes, preserving BOM/CRLF and text beyond the excerpt                                 | Explicit legacy extraction fixture with recomputed receipt hash in `owned-review`               |
 
 Submission audit follow-up: reopening a legacy evidence-budget stop can retain an
 older generic blocked reason even though the original stop reason is stored. The

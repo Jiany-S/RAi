@@ -2,6 +2,11 @@
 
 Status: **not passed**. A partial checkpoint is not a successful full-paper review.
 
+December 5 audit: an ordinary, unchanged authorized technical manuscript imported in the
+native host, but the first turn ended at **0/201 prepared paragraphs assessed**. A later
+custom-connection token failure required cached reconnect. See the [readiness record](submission-readiness-20261205.md).
+The repaired candidate requires a fresh deployed native retest; local regressions do not clear this gate.
+
 For supported manuscript inputs, the researcher must upload once, receive a complete
 saved review, make decisions, and obtain a valid export without operator assistance.
 

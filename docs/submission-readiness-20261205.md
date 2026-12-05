@@ -14,21 +14,21 @@
 
 The audit read the original six-page project guide, five-page grading rubric, and eleven-page grading slides from the course project directory. It used Path A, the 13 Application criteria, and the requirement for repo, setup, tests/results, traces/metrics, failure/security analysis, technical report, and poster/live demo. It does not assign a self-awarded grade.
 
-| Criterion | Evidence and current limitation |
-| --- | --- |
-| 1. User and workflow | Technical researchers; manuscript citation verification and approval. [Report §1](final-technical-report.md#1-user-problem-and-acceptance-criteria). Independent researcher observation/pilot remains missing. |
-| 2. Success and user value | Explicit full journey and acceptance gate. Earlier native controlled export succeeds; latest ordinary full-paper request fails. |
-| 3. Agentic design | ChatGPT handles semantic review; deterministic code handles boundaries/state; researcher accepts. [Architecture](citation-review-architecture.md), report §§2–3. |
-| 4. Baseline and test design | Matched supplied-passage and acquisition studies; offline 59-pair replay now published through #213. No overall accuracy advantage or formal equivalence established. Nine-slot three-arm study remains not run. |
-| 5. Final task completion | Controlled native and PostgreSQL end-to-end evidence exists. Ordinary original-paper first attempt is 0/201; unsupervised completion remains blocked. |
-| 6. Tools, state and interface | Embedded intake, exact evidence, versioned decisions, saved reports, accepted-only export. Native and legacy/local profiles remain distinct. |
-| 7. Traces and diagnosis | Versioned public evidence receipts plus sanitized December 5 audit receipt. Private manuscript contents and handles remain outside Git. |
-| 8. Operating constraint and cost | Packet/storage/transfer limits and failure outcomes measured. Native billed tokens/cost and cost per successful researcher task remain unknown. |
-| 9. Failure handling | [Failure matrix](failure-matrix.md); interrupted upload, stale sources, invalid evidence, source-size regression and auth renewal failure retained. |
-| 10. Security and human control | [Threat model](threat-model.md), ownership and capability tests, model tools cannot approve. High/critical production advisories patched; lower-severity advisories and institutional retention review remain. |
-| 11. Error analysis and regression | Red/green source regression, legacy budget-reason reopening test, original failed native attempt retained. Semantic adjudication by independent researchers remains missing. |
-| 12. Engineering quality | Strict TypeScript, pinned dependencies, full validation command, protected main/code-owner review. See exact check disposition below. |
-| 13. Reproducibility and report | [Final application report](final-technical-report.md), setup route, evidence receipts, existing offline demo. Independent replication and final release acceptance remain open. |
+| Criterion                         | Evidence and current limitation                                                                                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. User and workflow              | Technical researchers; manuscript citation verification and approval. [Report §1](final-technical-report.md#1-user-problem-and-acceptance-criteria). Independent researcher observation/pilot remains missing.   |
+| 2. Success and user value         | Explicit full journey and acceptance gate. Earlier native controlled export succeeds; latest ordinary full-paper request fails.                                                                                  |
+| 3. Agentic design                 | ChatGPT handles semantic review; deterministic code handles boundaries/state; researcher accepts. [Architecture](citation-review-architecture.md), report §§2–3.                                                 |
+| 4. Baseline and test design       | Matched supplied-passage and acquisition studies; offline 59-pair replay now published through #213. No overall accuracy advantage or formal equivalence established. Nine-slot three-arm study remains not run. |
+| 5. Final task completion          | Controlled native and PostgreSQL end-to-end evidence exists. Ordinary original-paper first attempt is 0/201; unsupervised completion remains blocked.                                                            |
+| 6. Tools, state and interface     | Embedded intake, exact evidence, versioned decisions, saved reports, accepted-only export. Native and legacy/local profiles remain distinct.                                                                     |
+| 7. Traces and diagnosis           | Versioned public evidence receipts plus sanitized December 5 audit receipt. Private manuscript contents and handles remain outside Git.                                                                          |
+| 8. Operating constraint and cost  | Packet/storage/transfer limits and failure outcomes measured. Native billed tokens/cost and cost per successful researcher task remain unknown.                                                                  |
+| 9. Failure handling               | [Failure matrix](failure-matrix.md); interrupted upload, stale sources, invalid evidence, source-size regression and auth renewal failure retained.                                                              |
+| 10. Security and human control    | [Threat model](threat-model.md), ownership and capability tests, model tools cannot approve. High/critical production advisories patched; lower-severity advisories and institutional retention review remain.   |
+| 11. Error analysis and regression | Red/green source regression, legacy budget-reason reopening test, original failed native attempt retained. Semantic adjudication by independent researchers remains missing.                                     |
+| 12. Engineering quality           | Strict TypeScript, pinned dependencies, full validation command, protected main/code-owner review. See exact check disposition below.                                                                            |
+| 13. Reproducibility and report    | [Final application report](final-technical-report.md), setup route, evidence receipts, existing offline demo. Independent replication and final release acceptance remain open.                                  |
 
 ## Audit findings and concrete changes
 
@@ -42,18 +42,18 @@ The audit read the original six-page project guide, five-page grading rubric, an
 
 The machine-readable [audit receipt](evidence/submission-audit-20261205.json) is the current result ledger. Full verification is recorded only when the complete command finishes; an interrupted run and focused rerun are labeled separately. No paid model API experiment was run in this audit.
 
-| Check | Observed result |
-| --- | --- |
-| Focused evidence workflow/client/report checks | 165/165 passed before the final source-size change |
-| New source-size regression | Failed before fix; all 5 processor tests passed after fix |
-| Composed current-main regression checks | 74/74 passed across source processor, exact original-source/legacy excerpt review, evidence workflow and actual SDK continuation/saved-card compatibility |
-| Authorized original ZIP extraction | 53 files / 204,493 text bytes; no `SOURCE_TEXT_LIMIT`, original input unchanged |
-| Real PostgreSQL owned-review journey preflight | 1/1 passed using disposable Docker PostgreSQL |
-| Production dependency audit | 0 high, 0 critical; 15 moderate, 6 low |
-| 59-pair scoring replay from PR #213 | Exit 0; reproduced ordinary 48/59 and RAi 47/59, both error recall 28/30 |
-| Current tracked-tree hygiene | 1,041 tracked files / 184 Markdown files inspected by a bounded pattern/link scan; no confirmed credential found. This is not a full security audit or a Git-history scan. |
-| Native custom connection | Creation/profile/intake passed; later token renewal failed; cached same-account reconnect recovered |
-| Native ordinary original-paper review | **Failed**, 0/201 assessed; no finished review, decisions or export |
+| Check                                          | Observed result                                                                                                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Focused evidence workflow/client/report checks | 165/165 passed before the final source-size change                                                                                                                         |
+| New source-size regression                     | Failed before fix; all 5 processor tests passed after fix                                                                                                                  |
+| Composed current-main regression checks        | 74/74 passed across source processor, exact original-source/legacy excerpt review, evidence workflow and actual SDK continuation/saved-card compatibility                  |
+| Authorized original ZIP extraction             | 53 files / 204,493 text bytes; no `SOURCE_TEXT_LIMIT`, original input unchanged                                                                                            |
+| Real PostgreSQL owned-review journey preflight | 1/1 passed using disposable Docker PostgreSQL                                                                                                                              |
+| Production dependency audit                    | 0 high, 0 critical; 15 moderate, 6 low                                                                                                                                     |
+| 59-pair scoring replay from PR #213            | Exit 0; reproduced ordinary 48/59 and RAi 47/59, both error recall 28/30                                                                                                   |
+| Current tracked-tree hygiene                   | 1,041 tracked files / 184 Markdown files inspected by a bounded pattern/link scan; no confirmed credential found. This is not a full security audit or a Git-history scan. |
+| Native custom connection                       | Creation/profile/intake passed; later token renewal failed; cached same-account reconnect recovered                                                                        |
+| Native ordinary original-paper review          | **Failed**, 0/201 assessed; no finished review, decisions or export                                                                                                        |
 
 ## Release blockers and final submission checks
 
