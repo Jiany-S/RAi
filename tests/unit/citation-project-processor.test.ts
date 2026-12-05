@@ -93,6 +93,23 @@ it('retains the end and bibliography of an ordinary multi-paragraph source proje
   );
 });
 
+it('keeps PDF text capped at 128 KiB when source-ZIP storage is larger', async () => {
+  const outcome = await extractCitationUpload(
+    // Keep the long text within the physical page; off-page glyphs can be
+    // omitted by PDF.js before they reach the extraction budget.
+    claim(
+      pdfFixture(['Synthetic PDF text. '.repeat(8000)], { fontSize: 0.001 }),
+    ),
+    signal(),
+  );
+  expect(outcome.state).toBe('partial');
+  if (outcome.state !== 'partial') throw new Error('Expected partial PDF');
+  expect(Buffer.byteLength(outcome.extraction.text)).toBeLessThanOrEqual(
+    128 * 1024,
+  );
+  expect(outcome.extraction.limitations).toContain('PDF_TEXT_LIMIT');
+});
+
 it('extracts real physical PDF pages and explicitly retains empty/truncated/visual scope limits', async () => {
   const bytes = pdfFixture(
     Array.from({ length: 51 }, (_, index) =>
