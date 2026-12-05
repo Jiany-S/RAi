@@ -781,8 +781,10 @@ enforces 128 KiB, while source payload validation enforces its 1 MiB UTF-8 bound
 
 ### Native versioned arXiv evidence
 
-| Failure                                        | Behavior                                                                | Check                          |
-| ---------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------ |
-| Index returns a different or unversioned entry | Do not download the PDF or use the mismatched record.                   | `chatgpt-exact-source.test.ts` |
-| Exact PDF fails or has no extractable text     | Keep a matching abstract labeled abstract-only when available.          | `chatgpt-exact-source.test.ts` |
-| An earlier search cached the matching abstract | An explicit versioned PDF selection still attempts full-text retrieval. | `chatgpt-exact-source.test.ts` |
+| Failure                                             | Behavior                                                                                                | Check                          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Index returns a different or unversioned entry      | Do not download the PDF or use the mismatched record.                                                   | `chatgpt-exact-source.test.ts` |
+| Exact PDF fails or has no extractable text          | Keep a matching abstract labeled abstract-only when available.                                          | `chatgpt-exact-source.test.ts` |
+| An earlier search cached the matching abstract      | An explicit versioned PDF selection still attempts full-text retrieval.                                 | `chatgpt-exact-source.test.ts` |
+| Same version is cached as a researcher-supplied PDF | Explicit archive URLs still use archive-retrieved text. The uploaded copy stays available by source ID. | `chatgpt-exact-source.test.ts` |
+| Explicit PDF fallback reuses an older abstract      | Preserve the original abstract receipt and surface the failed PDF retrieval.                            | `chatgpt-exact-source.test.ts` |
