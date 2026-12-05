@@ -195,6 +195,10 @@ Native public webpage evidence has a controlled service regression covering conf
 retrieval, table extraction, stable receipts, a pending LaTeX preview and canonical mismatch.
 This is engineering evidence. Hosted acceptance and citation accuracy require separate checks.
 
+Native versioned arXiv retrieval extends those checks with a synthetic PDF covering partial
+availability, version mismatch refusal, cached abstract recovery, physical-page receipts and a
+pending version-pinned LaTeX preview.
+
 Grouped-endinput regressions retain the initial false `citep` availability and cover current-line
 LF/CRLF/CR handling, parent resumption, masked/inactive examples, safe fresh `cite` selection and
 refusal of incompatible saved acceptance. These are controlled engineering checks, not a native or

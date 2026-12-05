@@ -1,8 +1,13 @@
+import { pdfFixture } from '../helpers/document-extract.js';
 import { expect, it, vi } from 'vitest';
 import { createPublicChatEvidence } from '../../src/chatgpt-review/evidence.js';
 import { createChatReviewService } from '../../src/chatgpt-review/service.js';
 import { createMemoryChatReviewStore } from '../../src/chatgpt-review/state.js';
-import { chatAccess, chatEvidence } from '../helpers/chatgpt-review.js';
+import {
+  chatAccess,
+  chatClaim,
+  chatEvidence,
+} from '../helpers/chatgpt-review.js';
 import { reviewOwner } from '../helpers/owned-review.js';
 import type { ResolvedRecord } from '../../src/connectors/resolver.js';
 import type { PreparedSource } from '../../src/chatgpt-review/preparation.js';
@@ -25,7 +30,6 @@ it.each([
   '1706.03762v7',
   'arXiv:1706.03762v7',
   'https://arxiv.org/abs/1706.03762v7',
-  'https://arxiv.org/pdf/1706.03762v7.pdf',
 ])(
   'routes exact arXiv input %s to one fixed index ID request and retains its observed version',
   async (terms) => {
@@ -373,4 +377,242 @@ it.each([
     createPublicChatEvidence({ fetch: fetcher }).search(terms, signal()),
   ).rejects.toMatchObject({ code: 'WEB_SOURCE_URL_REFUSED' });
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('reads a verified arXiv PDF after a cached abstract and saves a version-pinned citation preview', async () => {
+  const quote =
+    'A borrowed method improves benchmark performance under fixed memory limits.';
+  const pdfDownload = vi.fn(async () =>
+    Buffer.from(pdfFixture(['Page one', 'Page two', 'Page three', quote])),
+  );
+  const evidence = createPublicChatEvidence({
+    fetch: async () => new Response(atom()),
+    arxivPdfFetcher: pdfDownload,
+  });
+  const { service, handle } = await fixture(evidence);
+  const work = await service.work(reviewOwner, { handle }, signal());
+  const recorded = await service.record(
+    reviewOwner,
+    {
+      handle,
+      expectedVersion: 0,
+      batchId: work.batch!.id,
+      assessments: work.batch!.units.map((u) => ({
+        unitId: u.id,
+        findings: u.passage.text.includes(chatClaim)
+          ? [
+              {
+                claim: chatClaim,
+                kind: 'uncited-claim',
+                reason: 'Credit for the reported result is missing.',
+                ambiguous: false,
+              },
+            ]
+          : [],
+      })),
+    },
+    signal(),
+  );
+
+  const abstract = await service.source(
+    reviewOwner,
+    { handle, searchTerms: 'arXiv:1706.03762v7' },
+    signal(),
+  );
+  expect(abstract.passages[0]?.access).toBe('abstract');
+  expect(pdfDownload).not.toHaveBeenCalled();
+  const result = await service.source(
+    reviewOwner,
+    {
+      handle,
+      searchTerms: 'https://arxiv.org/pdf/1706.03762v7.pdf',
+    },
+    signal(),
+  );
+  expect(pdfDownload).toHaveBeenCalledExactlyOnceWith(
+    'https://arxiv.org/pdf/1706.03762v7',
+    expect.any(AbortSignal),
+    expect.any(Object),
+  );
+  expect(result.passages).toHaveLength(3);
+  const pageFour = result.relatedSources!.find(
+    (entry) => entry.locator.kind === 'pdf' && entry.locator.physicalPage === 4,
+  )!;
+  const read = await service.source(
+    reviewOwner,
+    { handle, sourceId: pageFour.sourceId },
+    signal(),
+  );
+  const again = await service.source(
+    reviewOwner,
+    { handle, searchTerms: 'arXiv:1706.03762v7' },
+    signal(),
+  );
+  expect(again.passages.map((p) => p.access)).toEqual(['abstract']);
+  expect(again.passages[0]?.id).toBe(abstract.passages[0]?.id);
+  expect(read.passages[0]).toMatchObject({
+    access: 'fulltext-window',
+    passage: {
+      text: expect.stringContaining(quote),
+      locator: { kind: 'pdf', physicalPage: 4 },
+    },
+  });
+  const proposed = await service.propose(
+    reviewOwner,
+    {
+      handle,
+      expectedVersion: again.panel.ref.version,
+      findingId: recorded.findings[0]!.id,
+      question:
+        'Does the experiment support the claim under the stated conditions?',
+      evidence: [
+        {
+          receiptId: read.passages[0]!.id,
+          quote,
+          support: 'supported',
+          grounds: 'The excerpt reports the same result.',
+        },
+      ],
+      stopReason: 'settled',
+    },
+    signal(),
+  );
+  expect(proposed.findings[0]).toMatchObject({
+    decision: 'pending',
+    evidence: [
+      expect.objectContaining({
+        sourceLink: {
+          url: 'https://arxiv.org/pdf/1706.03762v7#page=4',
+          label: 'Open source PDF · page 4',
+        },
+      }),
+    ],
+    proposal: {
+      canAccept: true,
+      edits: expect.arrayContaining([
+        expect.objectContaining({
+          after: expect.stringContaining('eprint = {1706.03762v7}'),
+        }),
+      ]),
+    },
+  });
+});
+
+it('keeps a failed exact PDF request abstract-only and refuses a mismatched revision before fetching', async () => {
+  const download = vi.fn(async () => Buffer.from('<html>Unavailable</html>'));
+  const url = 'https://arxiv.org/pdf/1706.03762v7';
+  const matching = createPublicChatEvidence({
+    fetch: async () => new Response(atom()),
+    arxivPdfFetcher: download,
+  });
+  const fallback = await matching.search(url, signal());
+  expect(fallback).toHaveLength(1);
+  expect(fallback[0]).toMatchObject({ access: 'abstract' });
+  expect(fallback[0]!.limitations.join(' ')).toContain(
+    'exact arXiv PDF was unavailable',
+  );
+  const mismatched = createPublicChatEvidence({
+    fetch: async () => new Response(atom('1706.03762v1')),
+    arxivPdfFetcher: download,
+  });
+  expect(await mismatched.search(url, signal())).toEqual([]);
+  expect(download).toHaveBeenCalledTimes(1);
+});
+
+it('fetches an explicit archive PDF even when the same version is present as a supplied PDF', async () => {
+  const supplied: PreparedSource = {
+    ...versionedSource(),
+    id: 'supplied-arxiv-pdf',
+    access: 'fulltext-window',
+    identityOrigin: 'supplied',
+    locator: { kind: 'pdf', filename: 'researcher-copy.pdf', physicalPage: 1 },
+  };
+  const download = vi.fn(async () =>
+    Buffer.from(pdfFixture(['Archive page one'])),
+  );
+  const provider = createPublicChatEvidence({
+    fetch: async () => new Response(atom()),
+    arxivPdfFetcher: download,
+  });
+  const { service, handle } = await fixture({
+    search: (terms, requestSignal) =>
+      terms === 'supplied fixture'
+        ? Promise.resolve([supplied])
+        : provider.search(terms, requestSignal),
+  });
+  await service.source(
+    reviewOwner,
+    { handle, searchTerms: 'supplied fixture' },
+    signal(),
+  );
+  const archived = await service.source(
+    reviewOwner,
+    {
+      handle,
+      searchTerms: 'https://arxiv.org/pdf/1706.03762v7',
+    },
+    signal(),
+  );
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(archived.passages[0]).toMatchObject({
+    identityOrigin: 'retrieved',
+    passage: { text: expect.stringContaining('Archive page one') },
+  });
+  expect(archived.relatedSources?.map((s) => s.sourceId)).not.toContain(
+    supplied.id,
+  );
+  const uploaded = await service.source(
+    reviewOwner,
+    { handle, sourceId: supplied.id },
+    signal(),
+  );
+  expect(uploaded.passages[0]).toMatchObject({ identityOrigin: 'supplied' });
+});
+
+it('preserves PDF fallback scope when it reuses an earlier abstract receipt', async () => {
+  const { service, handle } = await fixture(
+    createPublicChatEvidence({
+      fetch: async () => new Response(atom()),
+      arxivPdfFetcher: async () => Buffer.from('<html>Unavailable</html>'),
+    }),
+  );
+  const first = await service.source(
+    reviewOwner,
+    { handle, searchTerms: 'arXiv:1706.03762v7' },
+    signal(),
+  );
+  const later = await service.source(
+    reviewOwner,
+    {
+      handle,
+      searchTerms: 'https://arxiv.org/pdf/1706.03762v7',
+    },
+    signal(),
+  );
+  expect(later.passages[0]?.id).toBe(first.passages[0]?.id);
+  expect(later.passages[0]?.passage.text).toBe(first.passages[0]?.passage.text);
+  expect(later.passages[0]?.limitations.join(' ')).toContain(
+    'exact arXiv PDF was unavailable',
+  );
+});
+
+it('keeps older arXiv archive-style identifiers on the existing abstract route', async () => {
+  const download = vi.fn(async () =>
+    Buffer.from(pdfFixture(['Unused archive page'])),
+  );
+  const provider = createPublicChatEvidence({
+    fetch: async () => new Response(atom('math/0309136v1')),
+    arxivPdfFetcher: download,
+  });
+  const { service, handle } = await fixture(provider);
+  const result = await service.source(
+    reviewOwner,
+    {
+      handle,
+      searchTerms: 'https://arxiv.org/pdf/math.GT/0309136v1',
+    },
+    signal(),
+  );
+  expect(result.passages.map((page) => page.access)).toEqual(['abstract']);
+  expect(download).not.toHaveBeenCalled();
 });

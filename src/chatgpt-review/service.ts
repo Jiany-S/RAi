@@ -1,3 +1,4 @@
+import { archivedArxivPdfUrl, selectedArxivPdf } from './arxiv-pdf.js';
 import { publicEvidenceUrl } from '../references/audit/public-web-url.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Actor } from '../domain/context.js';
@@ -228,17 +229,24 @@ function panelValue(s: ChatReviewState): ReviewPanel {
           ? s.document.sources.find((src) => src.id === receipt.sourceId)
           : undefined;
         const publication = source?.publication;
+        const pdfUrl =
+          publication?.pdfUrl ?? (source && archivedArxivPdfUrl(source));
+        const pdfPage =
+          source?.locator.kind === 'pdf'
+            ? source.locator.physicalPage
+            : undefined;
         return {
           ...original,
-          ...(publication &&
+          ...(pdfUrl &&
+          pdfPage &&
           receipt?.passage.locator.kind === 'pdf' &&
           view.passage?.locator.kind === 'pdf' &&
-          receipt.passage.locator.physicalPage === publication.physicalPage &&
-          view.passage.locator.physicalPage === publication.physicalPage
+          receipt.passage.locator.physicalPage === pdfPage &&
+          view.passage.locator.physicalPage === pdfPage
             ? {
                 sourceLink: {
-                  url: publication.pdfUrl + '#page=' + publication.physicalPage,
-                  label: 'Open source PDF · page ' + publication.physicalPage,
+                  url: pdfUrl + '#page=' + pdfPage,
+                  label: 'Open source PDF · page ' + pdfPage,
                 },
               }
             : {}),
@@ -611,6 +619,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       } else {
         const publicationUrl = canonicalPmlrUrl(input.searchTerms!);
         const exact = exactSourceQuery(input.searchTerms!);
+        const arxivPdf = selectedArxivPdf(input.searchTerms!);
         const webUrl = exact
           ? undefined
           : publicEvidenceUrl(input.searchTerms!);
@@ -627,7 +636,11 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
                   ? v.record?.source === 'public-web' &&
                     v.locator.kind === 'web' &&
                     v.locator.url === webUrl
-                  : cachedSourceMatches(input.searchTerms!, v),
+                  : cachedSourceMatches(input.searchTerms!, v) &&
+                    (exact?.kind !== 'arxiv' ||
+                      (arxivPdf
+                        ? archivedArxivPdfUrl(v) === arxivPdf
+                        : v.access === 'abstract')),
               )
               .slice(0, 3);
         if (!selected.length && deps.evidence) {
@@ -635,8 +648,17 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
             input.searchTerms!,
             signal,
           );
-          for (const d of discovered.slice(0, publicationUrl ? 20 : 3)) {
+          for (const d of discovered.slice(
+            0,
+            publicationUrl || arxivPdf ? 20 : 3,
+          )) {
             if (exact && !exactSourceMatches(exact, d.record)) continue;
+            if (
+              exact?.kind === 'arxiv' &&
+              d.access !== 'abstract' &&
+              (!arxivPdf || archivedArxivPdfUrl(d) !== arxivPdf)
+            )
+              continue;
             if (publicationUrl) {
               if (
                 !d.publication ||
@@ -665,6 +687,14 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
             }
             const retained = s.document.sources.find((v) => v.id === d.id)!;
             if (exact && !exactSourceMatches(exact, retained.record)) continue;
+            if (
+              arxivPdf &&
+              retained.access === 'abstract' &&
+              d.access === 'abstract'
+            )
+              retained.limitations = [
+                ...new Set([...retained.limitations, ...d.limitations]),
+              ];
             if (selected.length < 3) selected.push(retained);
           }
         }
@@ -713,6 +743,11 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         });
       }
       const panel = await save(actor, s, previous, signal);
+      const pdfScope = selected.filter(
+        (source) =>
+          source.locator.kind === 'pdf' &&
+          (source.publication || archivedArxivPdfUrl(source)),
+      );
       return {
         panel,
         passages,
@@ -727,16 +762,21 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
               ),
             }
           : {}),
-        ...(selected.some((source) => source.publication)
+        ...(pdfScope.length
           ? {
               relatedSources: s.document.sources
                 .filter(
                   (source) =>
-                    source.publication &&
-                    selected.some(
+                    source.locator.kind === 'pdf' &&
+                    pdfScope.some(
                       (selectedSource) =>
-                        selectedSource.publication?.publicationUrl ===
-                        source.publication!.publicationUrl,
+                        (archivedArxivPdfUrl(selectedSource) &&
+                          archivedArxivPdfUrl(source) &&
+                          selectedSource.work === source.work) ||
+                        (source.publication &&
+                          selectedSource.publication &&
+                          source.publication.publicationUrl ===
+                            selectedSource.publication.publicationUrl),
                     ),
                 )
                 .map((source) => ({
