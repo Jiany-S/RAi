@@ -32,7 +32,8 @@ const configHash = sha(
   JSON.stringify({
     maxPages: 50,
     maxBytes: 10 * 1024 * 1024,
-    maxTextBytes: MAX_EXTRACTED_BYTES,
+    // The PDF extractor retains its independent 128 KiB ceiling.
+    maxTextBytes: 128 * 1024,
     maxSourceFiles: 40,
     maxSourceBytes: 1000000,
     noOcr: true,
