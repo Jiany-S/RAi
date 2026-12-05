@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_6bc26f28fb7d",
+"verdict": "partially-supported",
+"claimQuote": "PromptSource and Super-NaturalInstructions (also called \"super-NI\" in short) are two existing public datasets that contain instructions for tuning enormous language models.",
+"evidenceQuote": "are two notable recent datasets that use extensive manual annotation for collecting instructions",
+"reason": "The passage supports both datasets' existence and purpose in instruction tuning large language models, but does not establish their public availability or the abbreviation \"super-NI\"."
+}
+]
+}

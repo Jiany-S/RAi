@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_bd6b32b03b56",
+"verdict": "partially-supported",
+"claimQuote": "Feedback Processing through time (BPTT)",
+"evidenceQuote": "backpropagation through time (BPTT)",
+"reason": "The context incorrectly expands BPTT as Feedback Processing through time. However, the passage supports all remaining claims about gradient propagation, fixed-length batches, state initialization, and selective backpropagation."
+}
+]
+}

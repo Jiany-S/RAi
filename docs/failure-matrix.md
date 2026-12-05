@@ -697,6 +697,8 @@ Native export user gesture: async preparation must not call openExternal. A sepa
 | Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                                           | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
 | Unavailable or budget-limited evidence stop with a proposal   | `access-unavailable` and `budget` outcomes are `unavailable`, never `reviewed`; any proposal is blocked with the stop reason visible; Accept returns `REVIEW_PROPOSAL_BLOCKED`, including for checkpoints saved before this rule | PDF and LaTeX supported-receipt cases, empty-evidence budget stop and a pre-rule saved checkpoint in workflow unit tests     |
 
+A saved access or budget stop cannot make a new correction acceptable. The workflow tests cover a supported receipt with unavailable access, and a budget stop without an inspected passage. The latter is counted separately from completed source checks.
+
 ### Oversized manuscript scope after reopening
 
 Available review units are derived from the exact saved passage bytes on every
@@ -709,3 +711,11 @@ read. If no readable unit exists, the panel requires input rather than reporting
 complete empty review. Exact previously issued prefixes remain accepted; a
 truncated new packet is still refused. The next-packet error receipt remains a
 defensive fallback, with final publication guards unchanged.
+
+## Adaptive hosted assessment payloads
+
+The JSON HTTP and MCP SDK limits are both 256 KiB, allowing a full 20-unit assessment with
+ordinary claim/reason text. The octet-stream discovery and non-JSON bounds remain 32 KiB.
+`chatgpt-adaptive-http.test.ts` reproduces the previous 413, verifies that all 20 assessments
+reach the authenticated handler, and checks missing/read-only credentials and the aggregate cap.
+`citation-discovery-compat.test.ts` retains the exact 32 KiB discovery boundary controls.

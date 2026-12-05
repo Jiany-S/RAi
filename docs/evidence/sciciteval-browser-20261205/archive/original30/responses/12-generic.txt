@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_90548fa82665",
+"verdict": "partially-supported",
+"claimQuote": "They used Weak Supervision as a solution for the lack of labelled data.",
+"evidenceQuote": "Such data is available for vast areas of the world, but provides only weak form of supervision",
+"reason": "The passage supports weak supervision, dataset collection, image counts, and geographic separation. However, it does not explicitly establish labelled-data scarcity as the motivation or confirm that the full paper omits TokyoTM's total image count."
+}
+]
+}

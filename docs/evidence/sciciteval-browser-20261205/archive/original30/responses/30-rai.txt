@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_f7281d181652",
+"verdict": "partially-supported",
+"claimQuote": "most automated metrics can provide quality estimates after a language model generates one token or a parietal output",
+"evidenceQuote": "these functions are usually not per-token differentiable: like humans, metrics can only offer quality estimates for full generations.",
+"reason": "The passage contradicts the token-level estimation claim but supports full-generation scoring and RL optimization. BLEU's differentiability remains unspecified, and the absence of a formal definition throughout the paper cannot be established from this passage."
+}
+]
+}

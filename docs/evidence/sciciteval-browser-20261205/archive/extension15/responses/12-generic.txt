@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_71a9c646e64b",
+      "verdict": "partially-supported",
+      "claimQuote": "Authors explain that this is because strong negative biases at low depths are not used to close the gate.",
+      "evidenceQuote": "This indicates that the strong negative biases at low depths are not used to shut down the gates, but to make them more selective.",
+      "reason": "The passage supports the bias reduction, increase with depth, and gate behavior. However, it presents gate selectivity as an interpretation of the observed correlation, not as a causal explanation for the bias gradient."
+    }
+  ]
+}

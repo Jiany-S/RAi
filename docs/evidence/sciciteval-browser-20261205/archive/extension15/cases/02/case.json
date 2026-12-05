@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_86c2103ba70f",
+    "citationContext": "creating a large training corpus is often time-consuming and expensive and hence many retrieval systems are applied in a zero-shot setup, with no available training data to train the system.  Hence, a zero-shot scenario in this context refer to cases where query set are not available.",
+    "citedPassage": "However, creating a large training corpus is often time-consuming and expensive and hence many retrieval systems are applied in a zero-shot setup, with no available training data to train the system. So far, it is unclear how well existing trained neural models will perform for other text domains or textual retrieval tasks. Even more important, it is unclear how well different approaches, like sparse embeddings vs. dense embeddings, generalize to out-of-distribution data."
+  }
+]

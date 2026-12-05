@@ -180,6 +180,9 @@ export function chatReviewTraversal(
       unavailable: panel.findings.filter(
         (f) => f.evidenceStatus === 'unavailable',
       ).length,
+      budgetLimited: panel.findings.filter(
+        (f) => f.evidenceStatus === 'budget-limited',
+      ).length,
       deferred: panel.findings.filter(
         (f) => f.evidenceStatus === 'unchecked' && f.decision !== 'pending',
       ).length,

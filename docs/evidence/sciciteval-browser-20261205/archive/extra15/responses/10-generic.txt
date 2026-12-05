@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_89eadf16adfb",
+      "verdict": "supported",
+      "claimQuote": "character-delimited models takes characters as input and outputs characters, the words spitted into constituent characters, resulting typically in a few hundred basic characters including special characters appeared in the data.  While in word-delimited models OOv words are collapsed into a single UNK symbols.",
+      "evidenceQuote": "For the pure character model, we simply split all wordsinto constituent characters, resulting typically in a few hundred basiccharacters (including special symbols appearing in the data).",
+      "reason": "The passage explicitly confirms character-level input and output, splitting words into constituent characters, the typical vocabulary size including special symbols, and collapsing OOV words into a single UNK symbol in conventional word models."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_a729862bed2a",
+    "citationContext": "By using multi-scaled prediction, YOLOv3 has improved performance for small objects.  Also, the subsequent scales benefit from previous scales and the previous features from earlier layers.",
+    "citedPassage": "We perform the same design one more time to predict boxes for the final scale. Thus our predictions for the 3rd scale benefit from all the prior computation as well as fine-grained features from early on in the network.In the past YOLO struggled with small objects. However, now we see a reversal in that trend. With the new multi-scale predictions we see YOLOv3 has relatively high AP{}_{S} performance. However, it has comparatively worse performance on medium and larger size objects. More investigation is needed to get to the bottom of this."
+  }
+]

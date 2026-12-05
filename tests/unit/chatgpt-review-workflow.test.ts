@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { chatReviewTraversal } from '../../src/chatgpt-review/workflow-contracts.js';
 import { digest } from '../../src/chatgpt-review/preparation.js';
 import { projectPaper } from '../../src/citation-projects/supporting-papers.js';
 import { pdfFixture } from '../helpers/document-extract.js';
@@ -98,6 +99,7 @@ async function proposal(
   service: ChatReviewService,
   panel: ReviewPanel,
   replacement?: string,
+  stopReason: 'settled' | 'access-unavailable' = 'settled',
 ) {
   const read = await service.source(
     reviewOwner,
@@ -121,12 +123,73 @@ async function proposal(
             'The stated benchmark and improvement match the exact claim.',
         },
       ],
-      stopReason: 'settled',
+      stopReason,
     },
     signal(),
   );
 }
 describe('shared native PDF and LaTeX review workflow', () => {
+  it('blocks an unavailable outcome even if it carries a supported receipt and changed wording', async () => {
+    const f = await fixture('pdf');
+    const assessed = await finding(f.service, f.panel);
+    const proposed = await proposal(
+      f.service,
+      assessed,
+      'Under fixed memory limits, the borrowed method improves performance in the synthetic benchmark.',
+      'access-unavailable',
+    );
+    expect(proposed.findings[0]).toMatchObject({
+      evidenceStatus: 'unavailable',
+      proposal: {
+        canAccept: false,
+        blockedReason: expect.stringContaining('unavailable'),
+      },
+    });
+    expect(proposed.findings[0]!.evidence).toHaveLength(1);
+    await expect(
+      f.service.decide(
+        reviewOwner,
+        {
+          handle: proposed.ref.handle,
+          expectedVersion: proposed.ref.version,
+          findingId: proposed.findings[0]!.id,
+          action: 'accept',
+          idempotencyKey: 'blocked-unavailable',
+        },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_PROPOSAL_BLOCKED' });
+  });
+
+  it('keeps a budget stop without inspected evidence separate from reviewed findings', async () => {
+    const f = await fixture('pdf');
+    const assessed = await finding(f.service, f.panel);
+    const proposed = await f.service.propose(
+      reviewOwner,
+      {
+        handle: assessed.ref.handle,
+        expectedVersion: assessed.ref.version,
+        findingId: assessed.findings[0]!.id,
+        question: 'Does the inspected benchmark support this claim?',
+        evidence: [],
+        stopReason: 'budget',
+      },
+      signal(),
+    );
+    expect(proposed.findings[0]).toMatchObject({
+      evidenceStatus: 'budget-limited',
+      evidence: [],
+      proposal: {
+        canAccept: false,
+        blockedReason: expect.stringContaining('budget'),
+      },
+    });
+    expect(chatReviewTraversal(proposed).evidence).toMatchObject({
+      reviewed: 0,
+      budgetLimited: 1,
+      unchecked: 0,
+    });
+  });
   it.each(['pdf', 'latex'] as const)(
     'blocks an explicitly unchanged %s recommendation without inventing a correction',
     async (format) => {
@@ -929,7 +992,7 @@ describe('shared native PDF and LaTeX review workflow', () => {
       signal(),
     );
     const outcome = proposed.findings[0]!;
-    expect(outcome.evidenceStatus).toBe('unavailable');
+    expect(outcome.evidenceStatus).toBe('budget-limited');
     expect(outcome.evidence).toEqual([]);
     expect(outcome.proposal).toMatchObject({
       canAccept: false,
@@ -1028,7 +1091,7 @@ describe('shared native PDF and LaTeX review workflow', () => {
       signal(),
     );
     expect(reopened.findings[0]).toMatchObject({
-      evidenceStatus: 'unavailable',
+      evidenceStatus: 'budget-limited',
       proposal: {
         canAccept: false,
         blockedReason: expect.stringContaining('budget'),

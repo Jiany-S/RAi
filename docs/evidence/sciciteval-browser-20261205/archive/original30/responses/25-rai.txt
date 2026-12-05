@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_f5ecc1b10152",
+"verdict": "partially-supported",
+"claimQuote": "The work uses gradient descent to transform the white noise image to match the stylistic and content representations of an artwork and a photograph respectively.",
+"evidenceQuote": "we use gradient descent from a white noise image to ﬁnd another image that matches the style representation of the original image.",
+"reason": "The passage supports gradient descent for style and content reconstruction. However, it cannot establish that the entire paper omits justification for choosing gradient descent or discussion of alternatives."
+}
+]
+}

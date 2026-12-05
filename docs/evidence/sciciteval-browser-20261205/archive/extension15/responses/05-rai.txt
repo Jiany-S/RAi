@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_e1b704567ff5",
+      "verdict": "supported",
+      "claimQuote": "marginalize over hyperparameter dimensions using regression trees to predict the marginal error for single parameter while averaging over all other parameters",
+      "evidenceQuote": "marginalizing over dimensions can be done efficiently in regression trees.This allows predicting the marginal error for one hyperparameter while averaging over all the others.",
+      "reason": "The passage explicitly confirms regression-tree marginalization and prediction of marginal error for one hyperparameter while averaging over all remaining hyperparameters."
+    }
+  ]
+}

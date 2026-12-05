@@ -1,0 +1,23 @@
+{
+  "version": "rai-final-browser-scorer-freeze@1",
+  "frozenAtUtc": "2026-12-05T11:01:38Z",
+  "scorerVersion": "rai-final-browser-score@1",
+  "manifestSha256": "651a58c8771fa1b245a16fa8c82c77fad07aa87ea67eba5f21615768a07fa660",
+  "attemptsPlanSha256": "b8f08498e7b258c236ad102d8f40dd9307ef80d00df410fbd0602c2ac5569932",
+  "artifacts": {
+    "score.py": "fcee5191d4630a28e747db36d011ca492bd414f41960aa1ed8d60cbafc178269",
+    "scorer_test.py": "bd118a1005854fe19c9fb05e825b2cf0a7932feee15049199a1d4f95920cb650",
+    "scorer-fixtures.log": "f117c5e3feaf876c8ecec2d71fbefe45e962ca15223599ec2161b2bbcd818f32"
+  },
+  "fixtureTestsPassed": 23,
+  "browserResponsesInspected": false,
+  "actualBrowserScoringPerformed": false,
+  "validation": "Synthetic fixtures only, including isolated temporary-directory export; real frozen input verification only. No actual responses or captures were read.",
+  "execution": "python score.py score",
+  "outputsWhenExecuted": ["score.json", "per-case.csv", "review.csv"],
+  "missingReplies": "Retain all 30 planned cases in each condition denominator.",
+  "schemaLimitVsInstruction": "Keep the frozen pilot JSON-schema reason limit of 1000; separately report the 280-character execution instruction compliance.",
+  "coverage": "Known valid verdicts including abstentions; decisive coverage reported separately.",
+  "bootstrap": {"iterations": 10000, "seed": 6205, "unit": "paper family"},
+  "publishing": "Local only. Do not execute against browser responses until parent requests scoring. Do not revise scoring based on observed results."
+}

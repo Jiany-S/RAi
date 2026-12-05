@@ -1,0 +1,479 @@
+{
+  "version": "rai-final-browser@2",
+  "freezePhase": "before first scored model response",
+  "localDate": "2026-12-05",
+  "timezone": "Asia/Beirut",
+  "repositoryCommit": "d33b3d9",
+  "modelRequested": "GPT-6.2 High reasoning, normal Chat mode",
+  "modelObserved": "Chat mode; High. Normal Chat UI does not expose served model ID/revision.",
+  "remotePlugin": "rai-staging selected by explicit mention in rai arm; native arm has no mention",
+  "remoteBackendCommit": null,
+  "subscriptionUsageTokensCost": null,
+  "cases": 30,
+  "plannedAttempts": 60,
+  "families": 15,
+  "labelCounts": {
+    "Correct": 15,
+    "Incorrect": 15
+  },
+  "selectionRule": "One first numerically ordered exact joined bounded Correct/Incorrect QASA group per predeclared ML family; no performance selection. Isolate every context in a fresh chat.",
+  "familyNumbers": [
+    1,
+    3,
+    6,
+    10,
+    11,
+    12,
+    14,
+    15,
+    19,
+    24,
+    29,
+    41,
+    44,
+    49,
+    50
+  ],
+  "scope": "Expanded confirmation/component evaluation on supplied passages, not untouched held-out quality or whole-manuscript missing citations.",
+  "priorExposure": "First six families overlap previous development/validation pilot families; earlier broad QASA serialization exposure is documented. Dataset familiarity/pretraining contamination not ruled out.",
+  "baseline": "Competent generic reviewer; identical source passage, output schema, visible Chat/High settings, one first response, no web/external inference.",
+  "raiCondition": "Explicit rai-staging mention plus frozen existing sciciteval-passage-policy@1 adaptation. This is a policy/connector-context component comparison; backend source/project tools are not required or certified.",
+  "counterbalance": "Odd case generic first; even case rai first; independent chats may overlap. No sibling context in the same chat.",
+  "limits": {
+    "scoredRepliesPerAttempt": 1,
+    "maxReasonCharacters": 280,
+    "plannedConcurrency": 6,
+    "paidApiDispatches": 0
+  },
+  "capture": "First complete assistant message rendered text retained exactly, including wrappers; DOM-visible text is not raw provider serialization. No regenerate, repair or substitution.",
+  "scoring": {
+    "version": "rai-final-browser-score@1",
+    "agreement": "Correct iff supported; Incorrect iff partially-supported or unsupported; all 30 planned cases remain denominator.",
+    "abstention": "not-enough-evidence, counted unresolved and never agreement",
+    "malformed": "Strict JSON only, reject fences, duplicate keys, NaN/Infinity; whole attempt unassessed if unparsable. Preserve all failures.",
+    "labelVsQuote": "Label agreement independent of exact quote/schema success; joint score requires both. Exact quotes do not establish semantic rationale correctness.",
+    "precisionRecall": "Positive=flagged (partial/unsupported); TP Incorrect flagged, FP Correct flagged, FN every Incorrect not flagged including failures, TN Correct supported.",
+    "metrics": [
+      "label agreement",
+      "precision",
+      "recall",
+      "F1",
+      "control false alarms",
+      "specificity",
+      "coverage",
+      "abstentions",
+      "schema validity",
+      "exact claim/evidence quotes",
+      "joint schema-quote-label agreement",
+      "per-family/subtype counts",
+      "paired discordance",
+      "paper-cluster bootstrap 95% interval"
+    ],
+    "bootstrap": {
+      "seed": 6205,
+      "iterations": 10000,
+      "unit": "paper family"
+    },
+    "humanAdjudication": "Pending user/researcher review; existing dataset labels retained unchanged."
+  },
+  "policy": {
+    "version": "sciciteval-passage-policy@1",
+    "sourceSha256": {
+      "skill": "0be59b5c2a7a688b76d7db4152d29f484c737c2ec589f65408d238adbb0b4b39",
+      "policy": "5041d666b7d6c00aa5f62fead3cd2e9ba5d91bfcde17d2e3d742cc7345fb63ec",
+      "research": "c7881bd9a6f141f9bf9f9715e7f27d150f99aba5f7fd30fb25a08579f61fe7c2"
+    },
+    "extractionSha256": "4650f9677cbb88105bdb94dcfcff054783eaa0969bac277ed80ebc5e9d889f05"
+  },
+  "artifacts": {
+    "prompts/generic.txt": {
+      "sha256": "70275c252b9fb0e1d4de0558de6b3cb283108dad8fe2090c2b55e2982f9b4942",
+      "bytes": 2787
+    },
+    "prompts/rai.txt": {
+      "sha256": "d28e9b0d06a815d3543837aa497f9b1b35e15c69fec390b670b72ddc1df457ee",
+      "bytes": 4270
+    },
+    "evaluator/gold.json": {
+      "sha256": "ef03f68f964b904df752ce0275785cd49418b25cf9d323c4a49a091de1c3841f",
+      "bytes": 84351
+    },
+    "evaluator/selection.json": {
+      "sha256": "3cdab9db3e740083991e2dd1f3406579ce3ee9cc00b03bb3915546a177693555",
+      "bytes": 7746
+    },
+    "cases/01/case.json": {
+      "sha256": "9ec572882b6645577bb68b31ed204060335b64f5c5c5e59f615f5e96da4ca0b2",
+      "bytes": 1205
+    },
+    "cases/02/case.json": {
+      "sha256": "104a21b1731030d1ba796eec22fdac3c45859c20fca26e0eb11c78f454b8f94a",
+      "bytes": 2863
+    },
+    "cases/03/case.json": {
+      "sha256": "a26facac7bda53bbc2193a088b3cbaf5b19adb7469a352a30161963daafd32ba",
+      "bytes": 1331
+    },
+    "cases/04/case.json": {
+      "sha256": "367ecadc65129fef40f1c6cf29d1199b9246a19cbfc9e8e404e51017bd9b0435",
+      "bytes": 651
+    },
+    "cases/05/case.json": {
+      "sha256": "cffdcfd837369ab5b3809a4676f8fbe75436d219d7820c2bd30c1c2cb2dc5764",
+      "bytes": 1757
+    },
+    "cases/06/case.json": {
+      "sha256": "2d888005e1184e1bbbf0c01eb95b2541dfb5fbefc2ca0308cd94ad670af19ec0",
+      "bytes": 2437
+    },
+    "cases/07/case.json": {
+      "sha256": "31bc7aaa6839bac8906677b40c56ac6119bc3fd9440a64079b622fc82489d3c8",
+      "bytes": 1344
+    },
+    "cases/08/case.json": {
+      "sha256": "3fe4796e862572a6e7398d6da6cff1c3b9fc7037c9cd0b46eff89bc229a46246",
+      "bytes": 1201
+    },
+    "cases/09/case.json": {
+      "sha256": "e0277f68bde8f71c5cf446278cf6d4156e9423a3311acb920bca2265875f06cf",
+      "bytes": 534
+    },
+    "cases/10/case.json": {
+      "sha256": "5a5ec9b2bade7c65035f894c1fdfe283d53bfda4b5b344ad29e173d3fd1cc7ec",
+      "bytes": 2701
+    },
+    "cases/11/case.json": {
+      "sha256": "c5e2e79805ceeee7d7b561c8fa54f602e60417cebb92784d8c85a254289a47a2",
+      "bytes": 1054
+    },
+    "cases/12/case.json": {
+      "sha256": "c4c292865934f0d9b1e4e1d022322d61c19b2607980f0e2740a6fc25af7f630d",
+      "bytes": 2473
+    },
+    "cases/13/case.json": {
+      "sha256": "64a50b6507d21e4a3b62b80edf21c16eb42a6d76618be107f49603411cae810d",
+      "bytes": 1367
+    },
+    "cases/14/case.json": {
+      "sha256": "eba98fc3e70ba6d741461110be07397854104ceb68bc97c8c1d87fab28209517",
+      "bytes": 2353
+    },
+    "cases/15/case.json": {
+      "sha256": "c8178983d8a1e7d04a9e26468bccca385fa930ea1a1e8879b397144fa9c6a371",
+      "bytes": 1890
+    },
+    "cases/16/case.json": {
+      "sha256": "5f983f8265e96cd7ae37aad4a827ea5bba3b592299100d50e7b791b33599c127",
+      "bytes": 1889
+    },
+    "cases/17/case.json": {
+      "sha256": "943b9c0446ee03cd802a22a23bac15af005bbd1b029d810d765ad21237b437a7",
+      "bytes": 1380
+    },
+    "cases/18/case.json": {
+      "sha256": "a4ffe5e8f07e47dbdb135f5629056f0f75f7d88512ec81fd006d40fb848383ca",
+      "bytes": 2434
+    },
+    "cases/19/case.json": {
+      "sha256": "71c285615a81e84d8652bd4204c862eaeb627a24c139dc22c597ac90ae246889",
+      "bytes": 2470
+    },
+    "cases/20/case.json": {
+      "sha256": "0cf0dee4be36c47d7251995fe381b8ad6ffac2af528e8de419afee5e7ccca629",
+      "bytes": 1757
+    },
+    "cases/21/case.json": {
+      "sha256": "8ed5954f60f15821bf3a135a049d8c4c7120c2e0f67a6899807fbf2159475b0b",
+      "bytes": 540
+    },
+    "cases/22/case.json": {
+      "sha256": "4da8d1cf2e8b5316736d1203e45973ca9d2bb815c51e3e44aa4be53c6f66de7a",
+      "bytes": 2353
+    },
+    "cases/23/case.json": {
+      "sha256": "0ece455d908317e34c78c233fd2db22d2a1306141d9f94c68f7f2f12c97628b3",
+      "bytes": 1656
+    },
+    "cases/24/case.json": {
+      "sha256": "2ef25f628479c24a43dbf59889a9cd57eb7af722398b16d21c49e20cefd15362",
+      "bytes": 1053
+    },
+    "cases/25/case.json": {
+      "sha256": "3d1db80b34cdb39e684412c6439283183fb057ca4afc97625ea84320c76e6a4a",
+      "bytes": 2623
+    },
+    "cases/26/case.json": {
+      "sha256": "12e568b3f52ec33d6867c133ce5250efcdf5ed32a2e0227fdacd0cdbc19c1d09",
+      "bytes": 2866
+    },
+    "cases/27/case.json": {
+      "sha256": "e35f206404e095959b82a0b8c39f40d0b0248b66805dd9d02af0ddbbe69bb984",
+      "bytes": 1656
+    },
+    "cases/28/case.json": {
+      "sha256": "f69b5fe9f4e5296ffaa5d61a1a5b299e1cd2347fb3cb3d36b74005cda66caea1",
+      "bytes": 2666
+    },
+    "cases/29/case.json": {
+      "sha256": "5e5a35bffcf715a05fe26c7691ea3006d9c7357435c34e13c044b3b9144097c3",
+      "bytes": 649
+    },
+    "cases/30/case.json": {
+      "sha256": "3e253d6e33fa35142b25a24a36dd617ef604c0af05a36524b48988d631347247",
+      "bytes": 2698
+    },
+    "prompts-inline/generic.txt": {
+      "sha256": "1d6df458e3465d481ca18568684f5c8a1250368f490fb506da498a56b990907f",
+      "bytes": 2719
+    },
+    "requests/01-generic.txt": {
+      "sha256": "c8c5cda744736747046d8314aacd3dc9ca87f36406ad87ed27da7d248c9a98f8",
+      "bytes": 3946
+    },
+    "requests/02-generic.txt": {
+      "sha256": "db98e639bd83018e641b0269374e618f33b0f087b4a7cd8019166e19ba0409ec",
+      "bytes": 5604
+    },
+    "requests/03-generic.txt": {
+      "sha256": "32627ab1af6de67734b5064060e535869330bde6cd690e8661f4c885dae44579",
+      "bytes": 4072
+    },
+    "requests/04-generic.txt": {
+      "sha256": "7e527f991823e8bdbed393ac159af6b4d3b2048a1685c722bde2c134ba9b26c1",
+      "bytes": 3392
+    },
+    "requests/05-generic.txt": {
+      "sha256": "96354d37bbf3b00b7f9b4f47ebf27385f4309bdc61ef33c1cff81c56a544110b",
+      "bytes": 4498
+    },
+    "requests/06-generic.txt": {
+      "sha256": "5c7c7b93b9e647288260c993e5540f8fcaa0e1d6e87368867627e5e9e4edcbe7",
+      "bytes": 5178
+    },
+    "requests/07-generic.txt": {
+      "sha256": "39a1240235fa300786298bfa3708f0106ab19494b2d9497e41df947de9244136",
+      "bytes": 4085
+    },
+    "requests/08-generic.txt": {
+      "sha256": "38d45169ccf728b1d33d17fb41991aca70fa1a1f6ba6efd3d6e0a7c478304b93",
+      "bytes": 3942
+    },
+    "requests/09-generic.txt": {
+      "sha256": "0b7adf19156dfb69f95cf47de3579122f1090481d5b6207fe471fdf17aa3c190",
+      "bytes": 3275
+    },
+    "requests/10-generic.txt": {
+      "sha256": "2c8629442c9914a7f5343310900e83279d30b0e9bf071791bd82d936d5362d35",
+      "bytes": 5442
+    },
+    "requests/11-generic.txt": {
+      "sha256": "06626bef518badaeacf5a7da3bd32022284ab59216cf2e69bffa7740c7018b89",
+      "bytes": 3795
+    },
+    "requests/12-generic.txt": {
+      "sha256": "949cdab6a4cd7ca4fc796bb822d5fcaf70bd8c2dd26da409d97247ca3b28882e",
+      "bytes": 5214
+    },
+    "requests/13-generic.txt": {
+      "sha256": "d6b70605d9e8aedd724ae109f53292d820594c4dbceeac310b86119600d79b13",
+      "bytes": 4108
+    },
+    "requests/14-generic.txt": {
+      "sha256": "becd4664fe55612956274d7e14b45c95b875e18dedecc30b0b8f24bb57e325fd",
+      "bytes": 5094
+    },
+    "requests/15-generic.txt": {
+      "sha256": "70223f348feaa8d34718dca4c87a4dcca86789d292c894666b6ef5cf3d22032c",
+      "bytes": 4631
+    },
+    "requests/16-generic.txt": {
+      "sha256": "360c1aafb7ddbf7a6298f8e9950de637ff4cca57519957399d1335ad25150b7b",
+      "bytes": 4630
+    },
+    "requests/17-generic.txt": {
+      "sha256": "8bcc3364f9cf3185945dd4e5ac68f72927f6a95ec78a4e4a265d97b5daa8d0a0",
+      "bytes": 4121
+    },
+    "requests/18-generic.txt": {
+      "sha256": "c5da1b23dd036177b5c94196684acb075538c321bbda46d4e3559770c5a9cb41",
+      "bytes": 5175
+    },
+    "requests/19-generic.txt": {
+      "sha256": "2952eae6b368ce06d4b5b85ddb1245a5bf44e489ccf1486a88a9fc25a001ef5e",
+      "bytes": 5211
+    },
+    "requests/20-generic.txt": {
+      "sha256": "383aa9efe4c5190a071369732ca74213f674b142592006b44abced63731fc718",
+      "bytes": 4498
+    },
+    "requests/21-generic.txt": {
+      "sha256": "c7084c4a7ed1d460ee3351d02c1d09d42628078d33798ce9650d3b9c739207ab",
+      "bytes": 3281
+    },
+    "requests/22-generic.txt": {
+      "sha256": "dd98121f8e1327bb80743116d73c9922d7a865bc2c6e9144f5a75204fd346b17",
+      "bytes": 5094
+    },
+    "requests/23-generic.txt": {
+      "sha256": "84a781105221a33d9031df3b64d9e8dc989867d97ef9111630f5e24b50c11c12",
+      "bytes": 4397
+    },
+    "requests/24-generic.txt": {
+      "sha256": "bea65a47ce0bc64ded5ef39dc84b026d618260b3e2aaa5bb9bbcdf5b6c064bd1",
+      "bytes": 3794
+    },
+    "requests/25-generic.txt": {
+      "sha256": "b176707d315eef90f7393cca6eb0282e4b721e639492a28998463856f99cf621",
+      "bytes": 5364
+    },
+    "requests/26-generic.txt": {
+      "sha256": "623db7f04b32fdd1c6512ba8a712cbd7e4d35e0e87dd92b8387045d6820e91a8",
+      "bytes": 5607
+    },
+    "requests/27-generic.txt": {
+      "sha256": "1123ab520c1505e422aa313a610b26d341d72f981cfc7e0b1d324da48af93525",
+      "bytes": 4397
+    },
+    "requests/28-generic.txt": {
+      "sha256": "1af95161aa66122574772c04a59f3b626add80f9427b4ce16c22afcc61fdd65d",
+      "bytes": 5407
+    },
+    "requests/29-generic.txt": {
+      "sha256": "138b25cea5338de4d26bba60ef70f54bafcb3109c458149a46519a4be84d9f80",
+      "bytes": 3390
+    },
+    "requests/30-generic.txt": {
+      "sha256": "cf919e3a41fdf876fa9cf943f2456fd18c2a5041aa0876d7dac1e83d5b919dff",
+      "bytes": 5439
+    },
+    "prompts-inline/rai.txt": {
+      "sha256": "6d554e601edde9dcaf764f6aecacffe224b9c0b4945b231974c9a00e35abe12a",
+      "bytes": 4209
+    },
+    "requests/01-rai.txt": {
+      "sha256": "00f8b69d0aae100039ff32740592e070dca81df80fd5fd29e070e244b65ee40b",
+      "bytes": 5436
+    },
+    "requests/02-rai.txt": {
+      "sha256": "3788514fba151b9886b20bd961e727a13e82c120e1bca1fd4869701ce203f016",
+      "bytes": 7094
+    },
+    "requests/03-rai.txt": {
+      "sha256": "394399102c8b785dba36004944094d3f2985616aa2b16a7371a043a29425b811",
+      "bytes": 5562
+    },
+    "requests/04-rai.txt": {
+      "sha256": "d838c27e3d4ee4c023b0904d81590e989cb8b9081fc7bf61c31594c7f102dc0d",
+      "bytes": 4882
+    },
+    "requests/05-rai.txt": {
+      "sha256": "221c24396a3a3eeaf241e02651f64884d7f2662b20c99306a4c01fc48cd57ca3",
+      "bytes": 5988
+    },
+    "requests/06-rai.txt": {
+      "sha256": "994df32df920f6707f0adece067d1408d930d54a087e5fc097c1ef450621661c",
+      "bytes": 6668
+    },
+    "requests/07-rai.txt": {
+      "sha256": "fde8e2b71756ddf53719d19b9f2fcf0cb9236439f312613f4e02be937f179d78",
+      "bytes": 5575
+    },
+    "requests/08-rai.txt": {
+      "sha256": "4e10109cb61af7c738b3c79f0c52d78ae9809e904bb3d0304a6aa9fba7fd2d14",
+      "bytes": 5432
+    },
+    "requests/09-rai.txt": {
+      "sha256": "da9edea67ef8ddb4ea2b16cbda46635e6340226572539f1eca94cc0f00f0dd41",
+      "bytes": 4765
+    },
+    "requests/10-rai.txt": {
+      "sha256": "4481e301398991bbd5b823e5a60b2a7d410e61cc8ee3a7542d6a53bf6add3cfe",
+      "bytes": 6932
+    },
+    "requests/11-rai.txt": {
+      "sha256": "e1aabc85925c8b6044c0e74044f270f922b2b68ff143c536e685462673f8899e",
+      "bytes": 5285
+    },
+    "requests/12-rai.txt": {
+      "sha256": "6b5ea6461d6b1a84b167f19a83138d1f70850ce7a5ac2c57006f51a50aaf396c",
+      "bytes": 6704
+    },
+    "requests/13-rai.txt": {
+      "sha256": "cea66ebc51b6815ebf0d291504ac5c3bca99ee772cad1f4b37a6237ecc764123",
+      "bytes": 5598
+    },
+    "requests/14-rai.txt": {
+      "sha256": "43e7e51b69924e0a6275d56f447b2dcebd5ff851b51c9ef18c5c9550a08f3454",
+      "bytes": 6584
+    },
+    "requests/15-rai.txt": {
+      "sha256": "9ba3cab929ddae6262b7d4c063420c24ca174174ef911498923a3058a85e87b8",
+      "bytes": 6121
+    },
+    "requests/16-rai.txt": {
+      "sha256": "7ce714c0132ad94a71748e63b31c3452c4631c1f06bb9e4f20ba697013b376a3",
+      "bytes": 6120
+    },
+    "requests/17-rai.txt": {
+      "sha256": "8ea19dd0fd5b5db318fd9203df48016f32cdb550e2ed5edc576e7c13db89feab",
+      "bytes": 5611
+    },
+    "requests/18-rai.txt": {
+      "sha256": "7c8fb7582d5db17ea2ab933de06411025e834a982826adf865430db575fc124a",
+      "bytes": 6665
+    },
+    "requests/19-rai.txt": {
+      "sha256": "e1c69a479e90e1ac22f64764abcbd8893abbb4e254207541dfa3768cb0b57be1",
+      "bytes": 6701
+    },
+    "requests/20-rai.txt": {
+      "sha256": "ea5252729a5f6e734cf8dc4ae4e60eb7f99b01b983b73cfac4a5b6f6b1a415c0",
+      "bytes": 5988
+    },
+    "requests/21-rai.txt": {
+      "sha256": "2de6850d1f3d95c3f3d12184d4f62505e1b46c2254c0a47714411c4a54bfae05",
+      "bytes": 4771
+    },
+    "requests/22-rai.txt": {
+      "sha256": "5b48a68cf4b959732f7f7e5dba1a481a83a8ac7cda0048d7b0c577993e3843a4",
+      "bytes": 6584
+    },
+    "requests/23-rai.txt": {
+      "sha256": "d33fa569130c52ed18b305b5dfe11bf15b29525631aedca64390209813ad6501",
+      "bytes": 5887
+    },
+    "requests/24-rai.txt": {
+      "sha256": "910f3bacb79f87c01d2d6ef4dacd21c2e908dbcec1a6171edafa5d2fcb8639aa",
+      "bytes": 5284
+    },
+    "requests/25-rai.txt": {
+      "sha256": "37c9265f6df74bef6e55195141a360d126aebe6b6072317c27aa8b2086cda5eb",
+      "bytes": 6854
+    },
+    "requests/26-rai.txt": {
+      "sha256": "a3dcc745dadce240491c7d29f3f040c407382baf6036643c7689b5b8d80be795",
+      "bytes": 7097
+    },
+    "requests/27-rai.txt": {
+      "sha256": "eea1113bb0d9eb966cd24e8f44aa5d63e336fce2834f1e25ceedf6a888992481",
+      "bytes": 5887
+    },
+    "requests/28-rai.txt": {
+      "sha256": "7b8d98b3271d8c055914f43109baf17fab9a36a75ad9570216cccb0d12cdc27d",
+      "bytes": 6897
+    },
+    "requests/29-rai.txt": {
+      "sha256": "a7f683ea3435dffe3f8f26400ddf27e97864a88fa50138c00868d3ee92108f31",
+      "bytes": 4880
+    },
+    "requests/30-rai.txt": {
+      "sha256": "5e4646430cf531ff8bdbdcda84403560b6c6772899930c2684bba7203f45fa0a",
+      "bytes": 6929
+    }
+  },
+  "publishing": "Local only. No commits, pushes, issues, shared Pages, or publication before user review.",
+  "supersedesManifestSha256": "d7eb53d5d8c316d311ae6c40b3a5e0402835eb5b3b94fe76058952c54077ec89",
+  "revisionReason": "Unscored file chooser preflight stalled/reset. Before all scored inference, switch both arms to identical inline exact JSON input; cases, selection, labels, policy and scoring unchanged.",
+  "transport": "Inline JSON pasted through normal Chat composer. One case per fresh chat, no file upload, full request files hash-pinned.",
+  "scoredAttemptsBeforeRevision": 0
+}
