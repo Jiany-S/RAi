@@ -79,4 +79,8 @@ $env:RAI_USAGE_METRICS_FILE = ".rai-usage/usage.jsonl"   # gitignored; keep outs
 pnpm projects:dev
 pnpm metrics:usage .rai-usage/usage.jsonl                 # readable summary
 pnpm metrics:usage .rai-usage/usage.jsonl --json --since=2026-12-01T00:00:00Z
+pnpm metrics:usage .rai-usage/usage.jsonl --now=2026-12-05T00:00:00Z  # reproducible as-of report
 ```
+
+Idle-based metrics (abandoned reviews, return within 7 days) are measured against the report time,
+or `--now` when given, not against the newest event, so an inactive log still reports abandonment.
