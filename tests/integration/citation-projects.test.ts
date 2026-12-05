@@ -653,10 +653,12 @@ it('persists near-budget source text when JSON escaping exceeds one MiB', async 
   const made = published(
     await importFile(
       'large-escaped-source',
-      sourceZip({
-        'main.tex': manuscript,
-        'refs.bib': bibliography,
-      }),
+      Buffer.from(
+        sourceZip({
+          'main.tex': manuscript,
+          'refs.bib': bibliography,
+        }),
+      ),
       { filename: 'source.zip' },
     ),
   );
