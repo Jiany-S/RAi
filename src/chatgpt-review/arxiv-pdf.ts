@@ -17,7 +17,7 @@ export const arxivPdfLimits = {
   timeoutMs: 18000,
 };
 
-export function versionedArxivPdfUrl(identifier: string): string | undefined {
+function versionedArxivPdfUrl(identifier: string): string | undefined {
   const parsed = normalizeArxivId(identifier);
   return parsed && parsed.version !== null
     ? 'https://arxiv.org/pdf/' + parsed.query
@@ -27,6 +27,26 @@ export function versionedArxivPdfUrl(identifier: string): string | undefined {
 export function selectedArxivPdf(terms: string): string | undefined {
   return /^https:\/\/(?:www\.)?arxiv\.org\/pdf\//iu.test(terms)
     ? versionedArxivPdfUrl(terms)
+    : undefined;
+}
+
+/** Resolve only pages issued by the archive retrieval adapter. */
+export function archivedArxivPdfUrl(
+  source: PreparedSource,
+): string | undefined {
+  if (
+    source.identityOrigin !== 'retrieved' ||
+    source.locator.kind !== 'pdf' ||
+    source.access !== 'fulltext-window' ||
+    source.record?.source !== 'arxiv'
+  )
+    return undefined;
+  const url = versionedArxivPdfUrl(source.record.sourceUrl);
+  const version = url?.slice('https://arxiv.org/pdf/'.length);
+  return version &&
+    /^arxiv:[^#]+#sha256=[a-f0-9]{64}$/u.test(source.work) &&
+    source.work.startsWith('arxiv:' + version + '#sha256=')
+    ? url
     : undefined;
 }
 

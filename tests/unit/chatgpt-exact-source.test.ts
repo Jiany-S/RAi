@@ -443,6 +443,13 @@ it('reads a verified arXiv PDF after a cached abstract and saves a version-pinne
     { handle, sourceId: pageFour.sourceId },
     signal(),
   );
+  const again = await service.source(
+    reviewOwner,
+    { handle, searchTerms: 'arXiv:1706.03762v7' },
+    signal(),
+  );
+  expect(again.passages.map((p) => p.access)).toEqual(['abstract']);
+  expect(again.passages[0]?.id).toBe(abstract.passages[0]?.id);
   expect(read.passages[0]).toMatchObject({
     access: 'fulltext-window',
     passage: {
@@ -454,7 +461,7 @@ it('reads a verified arXiv PDF after a cached abstract and saves a version-pinne
     reviewOwner,
     {
       handle,
-      expectedVersion: read.panel.ref.version,
+      expectedVersion: again.panel.ref.version,
       findingId: recorded.findings[0]!.id,
       question:
         'Does the experiment support the claim under the stated conditions?',
@@ -510,4 +517,81 @@ it('keeps a failed exact PDF request abstract-only and refuses a mismatched revi
   });
   expect(await mismatched.search(url, signal())).toEqual([]);
   expect(download).toHaveBeenCalledTimes(1);
+});
+
+it('fetches an explicit archive PDF even when the same version is present as a supplied PDF', async () => {
+  const supplied: PreparedSource = {
+    ...versionedSource(),
+    id: 'supplied-arxiv-pdf',
+    access: 'fulltext-window',
+    identityOrigin: 'supplied',
+    locator: { kind: 'pdf', filename: 'researcher-copy.pdf', physicalPage: 1 },
+  };
+  const download = vi.fn(async () =>
+    Buffer.from(pdfFixture(['Archive page one'])),
+  );
+  const provider = createPublicChatEvidence({
+    fetch: async () => new Response(atom()),
+    arxivPdfFetcher: download,
+  });
+  const { service, handle } = await fixture({
+    search: (terms, requestSignal) =>
+      terms === 'supplied fixture'
+        ? Promise.resolve([supplied])
+        : provider.search(terms, requestSignal),
+  });
+  await service.source(
+    reviewOwner,
+    { handle, searchTerms: 'supplied fixture' },
+    signal(),
+  );
+  const archived = await service.source(
+    reviewOwner,
+    {
+      handle,
+      searchTerms: 'https://arxiv.org/pdf/1706.03762v7',
+    },
+    signal(),
+  );
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(archived.passages[0]).toMatchObject({
+    identityOrigin: 'retrieved',
+    passage: { text: expect.stringContaining('Archive page one') },
+  });
+  expect(archived.relatedSources?.map((s) => s.sourceId)).not.toContain(
+    supplied.id,
+  );
+  const uploaded = await service.source(
+    reviewOwner,
+    { handle, sourceId: supplied.id },
+    signal(),
+  );
+  expect(uploaded.passages[0]).toMatchObject({ identityOrigin: 'supplied' });
+});
+
+it('preserves PDF fallback scope when it reuses an earlier abstract receipt', async () => {
+  const { service, handle } = await fixture(
+    createPublicChatEvidence({
+      fetch: async () => new Response(atom()),
+      arxivPdfFetcher: async () => Buffer.from('<html>Unavailable</html>'),
+    }),
+  );
+  const first = await service.source(
+    reviewOwner,
+    { handle, searchTerms: 'arXiv:1706.03762v7' },
+    signal(),
+  );
+  const later = await service.source(
+    reviewOwner,
+    {
+      handle,
+      searchTerms: 'https://arxiv.org/pdf/1706.03762v7',
+    },
+    signal(),
+  );
+  expect(later.passages[0]?.id).toBe(first.passages[0]?.id);
+  expect(later.passages[0]?.passage.text).toBe(first.passages[0]?.passage.text);
+  expect(later.passages[0]?.limitations.join(' ')).toContain(
+    'exact arXiv PDF was unavailable',
+  );
 });
