@@ -860,6 +860,144 @@ describe('shared native PDF and LaTeX review workflow', () => {
       ),
     ).rejects.toMatchObject({ code: 'REVIEW_INVALID_INPUT' });
   });
+  it.each(['pdf', 'latex'] as const)(
+    'never offers a supported %s correction on an unavailable evidence outcome',
+    async (format) => {
+      const f = await fixture(format),
+        assessed = await finding(f.service, f.panel),
+        read = await f.service.source(
+          reviewOwner,
+          { handle: f.panel.ref.handle, searchTerms: 'benchmark' },
+          signal(),
+        );
+      const proposed = await f.service.propose(
+        reviewOwner,
+        {
+          handle: f.panel.ref.handle,
+          expectedVersion: read.panel.ref.version,
+          findingId: assessed.findings[0]!.id,
+          question: 'Does the inspected benchmark support this claim?',
+          ...(format === 'pdf'
+            ? { replacement: chatClaim + ' (as reported by the benchmark)' }
+            : {}),
+          evidence: [
+            {
+              receiptId: read.passages[0]!.id,
+              quote: chatEvidence.text,
+              support: 'supported',
+              grounds: 'The stated benchmark matches the claim.',
+            },
+          ],
+          stopReason: 'access-unavailable',
+        },
+        signal(),
+      );
+      const outcome = proposed.findings[0]!;
+      expect(outcome.evidenceStatus).toBe('unavailable');
+      expect(outcome.proposal).toMatchObject({
+        canAccept: false,
+        blockedReason: expect.stringContaining('unavailable'),
+      });
+      await expect(
+        f.service.decide(
+          reviewOwner,
+          {
+            handle: f.panel.ref.handle,
+            expectedVersion: proposed.ref.version,
+            findingId: outcome.id,
+            action: 'accept',
+            idempotencyKey: 'unavailable-accept',
+          },
+          signal(),
+        ),
+      ).rejects.toMatchObject({ code: 'REVIEW_PROPOSAL_BLOCKED' });
+    },
+  );
+  it('keeps a budget-limited evidence stop separate from a completed source check', async () => {
+    const f = await fixture('pdf'),
+      assessed = await finding(f.service, f.panel);
+    const proposed = await f.service.propose(
+      reviewOwner,
+      {
+        handle: f.panel.ref.handle,
+        expectedVersion: assessed.ref.version,
+        findingId: assessed.findings[0]!.id,
+        question: 'Does any permitted source support this claim?',
+        evidence: [],
+        stopReason: 'budget',
+      },
+      signal(),
+    );
+    const outcome = proposed.findings[0]!;
+    expect(outcome.evidenceStatus).toBe('unavailable');
+    expect(outcome.evidence).toEqual([]);
+    expect(outcome.proposal).toMatchObject({
+      canAccept: false,
+      blockedReason: expect.stringContaining('budget'),
+    });
+  });
+  it('blocks acceptance of an unavailable outcome saved before the rule', async () => {
+    const f = await fixture('pdf'),
+      assessed = await finding(f.service, f.panel),
+      read = await f.service.source(
+        reviewOwner,
+        { handle: f.panel.ref.handle, searchTerms: 'benchmark' },
+        signal(),
+      );
+    const settled = await f.service.propose(
+      reviewOwner,
+      {
+        handle: f.panel.ref.handle,
+        expectedVersion: read.panel.ref.version,
+        findingId: assessed.findings[0]!.id,
+        question: 'Does the inspected benchmark support this claim?',
+        replacement: chatClaim + ' (as reported by the benchmark)',
+        evidence: [
+          {
+            receiptId: read.passages[0]!.id,
+            quote: chatEvidence.text,
+            support: 'supported',
+            grounds: 'The stated benchmark matches the claim.',
+          },
+        ],
+        stopReason: 'settled',
+      },
+      signal(),
+    );
+    expect(settled.findings[0]!.proposal?.canAccept).toBe(true);
+    // Simulate a checkpoint written by the earlier service: acceptable edit,
+    // unavailable stop reason.
+    const saved = (await f.store.load(
+      reviewOwner.subject,
+      f.panel.ref.handle,
+      signal(),
+    ))!;
+    saved.findings[0]!.stopReason = 'access-unavailable';
+    saved.version++;
+    await f.store.save(saved, settled.ref.version, signal());
+    const reopened = await createChatReviewService(f.deps).panel(
+      reviewOwner,
+      { handle: f.panel.ref.handle },
+      signal(),
+    );
+    expect(reopened.findings[0]).toMatchObject({
+      evidenceStatus: 'unavailable',
+      proposal: { canAccept: false },
+    });
+    await expect(
+      f.service.decide(
+        reviewOwner,
+        {
+          handle: f.panel.ref.handle,
+          expectedVersion: reopened.ref.version,
+          findingId: reopened.findings[0]!.id,
+          action: 'accept',
+          idempotencyKey: 'legacy-unavailable-accept',
+        },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_PROPOSAL_BLOCKED' });
+  });
   it('rejects foreign access, stale versions and source remove/restore replay', async () => {
     const f = await fixture(),
       assessed = await finding(f.service, f.panel);

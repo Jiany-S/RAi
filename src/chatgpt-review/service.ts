@@ -135,6 +135,17 @@ function nextBatch(
       }
     : null;
 }
+/**
+ * Stop reasons that end an evidence check without a completed source review.
+ * Their outcome is unavailable, never reviewed, and never an acceptable edit.
+ */
+function limitedEvidenceReason(stopReason: string | undefined) {
+  return stopReason === 'access-unavailable'
+    ? 'Evidence access was unavailable, so no supported correction can be accepted.'
+    : stopReason === 'budget'
+      ? 'The evidence check stopped at its budget before completion, so no supported correction can be accepted.'
+      : undefined;
+}
 function panelValue(s: ChatReviewState): ReviewPanel {
   const counts = { accepted: 0, rejected: 0, unresolved: 0, pending: 0 };
   for (const f of s.findings) counts[f.view.decision]++;
@@ -181,8 +192,20 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     counts,
     findings: s.findings.map((f) => ({
       ...f.view,
+      // Proposals saved before this rule may still be marked acceptable.
+      ...(f.view.proposal?.canAccept &&
+      f.view.decision !== 'accepted' &&
+      limitedEvidenceReason(f.stopReason)
+        ? {
+            proposal: {
+              ...f.view.proposal,
+              canAccept: false,
+              blockedReason: limitedEvidenceReason(f.stopReason)!,
+            },
+          }
+        : {}),
       evidenceStatus: f.view.proposal
-        ? f.stopReason === 'access-unavailable'
+        ? limitedEvidenceReason(f.stopReason)
           ? 'unavailable'
           : 'reviewed'
         : 'unchecked',
@@ -746,11 +769,15 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       const fullySupported =
         evidence.length > 0 &&
         evidence.every((e) => e.assessment.support === 'supported');
-      let blocked = !fullySupported
-        ? 'Evidence does not fully support this proposed correction.'
-        : f.ambiguous
-          ? 'Attribution is ambiguous; clarify before acceptance.'
-          : undefined;
+      // An unavailable or budget-limited outcome never carries an acceptable
+      // correction, and its reason stays visible on the saved proposal.
+      let blocked =
+        limitedEvidenceReason(input.stopReason) ??
+        (!fullySupported
+          ? 'Evidence does not fully support this proposed correction.'
+          : f.ambiguous
+            ? 'Attribution is ambiguous; clarify before acceptance.'
+            : undefined);
       let after = input.replacement ?? f.view.manuscript.text;
       let edits: CitationEdit[] = [];
       if (!blocked && input.replacement === f.view.manuscript.text)
@@ -909,6 +936,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       if (input.action === 'accept') {
         if (
           !f.view.proposal?.canAccept ||
+          limitedEvidenceReason(f.stopReason) ||
           (s.document.format === 'latex'
             ? !hasSourceChange(f.edits)
             : !hasCorrection(f.view.proposal, 'pdf'))
