@@ -1,6 +1,9 @@
 # Documentation index
 
-Start with the [December 5 submission checklist](submission-readiness-20261205.md),
+**Trying RAi:** use the [professor's quickstart](professor-quickstart.md), including
+[two small example ZIPs](../examples/README.md), then the [detailed connection guide](connect-rai-chatgpt.md) if needed.
+
+For submission evidence, start with the [December 5 submission checklist](submission-readiness-20261205.md),
 [final application report](final-technical-report.md), and [professor connection steps](connect-rai-chatgpt.md).
 The [delivery plan](delivery-plan.md) and [canonical board #141](https://github.com/Jiany-S/RAi/issues/141)
 retain ownership and historical integration planning.

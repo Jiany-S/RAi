@@ -1,0 +1,123 @@
+{
+  "kind": "two short synthetic teaching examples citing a genuine published paper; not a held-out accuracy benchmark",
+  "archives": [
+    {
+      "file": "Calibrating_Confidence_in_Neural_Classifiers.zip",
+      "sha256": "33eb804f49d85d3efec99270358b944a6d13400053db3fbb75c6971acd291808",
+      "bytes": 1808,
+      "crcOk": true,
+      "files": {
+        "main.tex": "d39dfff4b211d44620bf7040a1731e415b35fa731e88d53ad60641597e221d8c",
+        "references.bib": "e27d4cda979538ad2165cc04dc6c4c646c288007b6272b8a212aabff2f69e6d1",
+        "toy-observations.csv": "48c99b674d30047702f04885a603a5d51208cc35c2a8b23d178c8130b468c36a",
+        "LICENSE.txt": "2092d08d4202678ba35b2c61bd8ab86f8efc833c8a3d9fb730c4e8c3ac0a512a"
+      },
+      "unmodifiedCompilation": [
+        {
+          "command": "xelatex",
+          "exitCode": 0
+        },
+        {
+          "command": "bibtex",
+          "exitCode": 0
+        },
+        {
+          "command": "xelatex",
+          "exitCode": 0
+        },
+        {
+          "command": "xelatex",
+          "exitCode": 0
+        }
+      ],
+      "pass": true
+    },
+    {
+      "file": "Calibrating_Confidence_in_Neural_Classifiers_With_Citations.zip",
+      "sha256": "caeca8941a29360aeb5ac39589efac66fd90811a1b5f5134b419f6916336603d",
+      "bytes": 2900,
+      "crcOk": true,
+      "files": {
+        "main.tex": "193c8898a35ffea300d022adf74c493beec845169ab5d8676f69081619369f8e",
+        "references.bib": "e27d4cda979538ad2165cc04dc6c4c646c288007b6272b8a212aabff2f69e6d1",
+        "toy-observations.csv": "48c99b674d30047702f04885a603a5d51208cc35c2a8b23d178c8130b468c36a",
+        "LICENSE.txt": "2092d08d4202678ba35b2c61bd8ab86f8efc833c8a3d9fb730c4e8c3ac0a512a"
+      },
+      "unmodifiedCompilation": [
+        {
+          "command": "xelatex",
+          "exitCode": 0
+        },
+        {
+          "command": "bibtex",
+          "exitCode": 0
+        },
+        {
+          "command": "xelatex",
+          "exitCode": 0
+        },
+        {
+          "command": "xelatex",
+          "exitCode": 0
+        }
+      ],
+      "pass": true
+    }
+  ],
+  "date": "2026-12-05",
+  "humanAcceptance": null,
+  "sourceRepublished": false,
+  "answerKeyInUpload": false,
+  "pagesEach": 1,
+  "preparedParagraphsEach": 6,
+  "priorNativeRehearsal": {
+    "assessed": 6,
+    "findings": 3,
+    "supportedCitationAdditions": 2,
+    "unsupportedAcceptBlocked": true,
+    "savedReopenAndAcceptedExportPassed": true,
+    "sourceRevisionIndependentlyAttested": false
+  },
+  "currentNativeRehearsal": {
+    "sourceRevision": "dc24a9beaf378abb3551fcbe3f17b62345db0bc3",
+    "inputSha256": "33eb804f49d85d3efec99270358b944a6d13400053db3fbb75c6971acd291808",
+    "route": "normal ChatGPT composer ZIP attachment, explicit RAi Citation Review selection, exact professor quickstart prompt",
+    "displayedEffort": "High",
+    "servedModelRevision": "not independently available",
+    "visibleDuration": "2m 50s",
+    "additionalSemanticCoachingOrContinue": false,
+    "assessed": 6,
+    "prepared": 6,
+    "recordedEvidenceQuestions": 4,
+    "evidenceAccountedFor": 4,
+    "readyCitationAdditions": 2,
+    "evidence": "original PMLR PDF physical pages 1, 6 and 7; visible exact passages",
+    "unsupportedClaim": "universal error-detection guarantee has insufficient support and no acceptable correction",
+    "validExistingCitation": "source verified; preserved unchanged; model still displayed it as a concern",
+    "ownToyData": "preserved unchanged",
+    "decisionActor": "AI operator exercising authenticated app UI, not human acceptance",
+    "savedDecisions": {
+      "accepted": 2,
+      "rejected": 1,
+      "unresolved": 1,
+      "pending": 0
+    },
+    "undoThenRestore": "passed",
+    "actualBrowserReloadReopen": "passed; embedded saved review restored 6/6 coverage, accepted 2, rejected 1, unresolved 1, pending 0 without a model follow-up",
+    "actualDownloadedZIPBytes": 2900,
+    "actualDownloadedZIPSha256": "caeca8941a29360aeb5ac39589efac66fd90811a1b5f5134b419f6916336603d",
+    "actualExportExactlyEqualsIncludedComparisonArchive": true,
+    "unmodifiedExportCompilation": "the byte-identical comparison archive passed XeLaTeX, BibTeX and two XeLaTeX passes in the current local check"
+  },
+  "firstFailuresRetained": [
+    "Earlier rehearsal initially needed normal connection recovery; that remains separate from its later successful review.",
+    "The first current local compile check timed out on its third XeLaTeX pass after 150 seconds. An unchanged serialized rerun passed all four commands for both archives.",
+    "A new in-app browser tab crashed before navigation; the existing connected tab was used for the current native example. No manuscript or app error was involved.",
+    "The real-paper HTML download event watcher timed out, but the actual file was independently found and hashed in Downloads."
+  ],
+  "comparisonArchiveFreshSemanticIntake": "not separately rerun; it is the exact current successful accepted-only export and compiled unchanged",
+  "limitations": [
+    "Model judgments and public source access can vary.",
+    "These examples are teaching material, not a general accuracy estimate or a new published study."
+  ]
+}

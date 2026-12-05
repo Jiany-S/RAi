@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-05",
+  "actor": "AI operator using normal authenticated browser and connector controls",
+  "humanAcceptance": null,
+  "sourceRevision": "dc24a9beaf378abb3551fcbe3f17b62345db0bc3",
+  "requiredCI": {
+    "url": "https://github.com/Jiany-S/RAi/actions/runs/47540522682",
+    "result": "success"
+  },
+  "rollout": {
+    "webDeployment": "5fc6e16d-f8cd-4dd4-83bd-42a9f946a198",
+    "operatorDeployment": "8156eee4-e742-47ef-b236-0f78748caf09",
+    "dockerContextSha256": "f090271dbf0b62a5864eb9584b4b21547cbb36817800995b5f30a45254e39a0e",
+    "migrationPreflight": {
+      "applied": 15,
+      "available": 16,
+      "status": "matched"
+    },
+    "migrationCompletion": "complete",
+    "temporaryOperatorCredentialsRemovedAndIndependentlyVerified": true,
+    "webConfigurationUnchanged": true,
+    "healthHTTP": 200,
+    "readyHTTP": 200,
+    "toolsDiscovered": 35,
+    "singleUnitRecoveryInputPresent": true,
+    "firstAttemptsRetained": [
+      "Initial preflight stopped before mutation because Postgres owner fields differed from the expected DATABASE_URL representation.",
+      "A deployment-helper progress-output parsing error caused the first operator job to fail; the subsequent operator job succeeded.",
+      "A log parser initially missed structured migration events. Canceling its wait left temporary variables present; they were explicitly removed and independently verified absent before the final receipt."
+    ]
+  },
+  "authentication": {
+    "publicChatGPTClient": "tpc_apwajPFcdV16frGxPbGt36",
+    "userApprovedPolicy": {
+      "idleSeconds": 86400,
+      "maximumSeconds": 604800,
+      "rotationOverlapSeconds": 5,
+      "rotationEnabled": true
+    },
+    "persistedSettingsVerifiedAfterReload": true,
+    "normalSameAccountReconnect": "passed without credentials or new scopes",
+    "sameIdentityProfileBeforeIdleUTC": "2026-12-05T16:11:08Z",
+    "sameIdentityProfileAfterIdleUTC": "2026-12-05T16:29:34Z",
+    "idleObservedSeconds": 1106,
+    "previousIdleLimitSeconds": 900,
+    "sevenDayObservation": false,
+    "newIndependentUserOnboardingTested": false,
+    "codexPrimaryNamespace": "still returned reauthentication after the web connection was recovered; not counted as Codex acceptance"
+  },
+  "originalTechnicalManuscript": {
+    "inputSha256": "f89a9470409e37853120898741042f57ba7be7fd6eb697b90fbc629ae879b1db",
+    "bytes": 1983484,
+    "inputUnchanged": true,
+    "earlierOldDeploymentAttempt": {
+      "assessed": 0,
+      "prepared": 201,
+      "outcome": "failed; preserved separately"
+    },
+    "currentNativeAttempt": {
+      "attachmentRoute": "normal ChatGPT composer ZIP attachment and selected RAi Citation Review plugin",
+      "prompt": "Use RAi to review the entire uploaded manuscript for citation issues. Check the available source evidence, keep inaccessible evidence explicitly unresolved, and open the review interface for my decisions when the assessment is finished. Do not accept changes for me.",
+      "displayedEffort": "High",
+      "servedModelRevision": "not independently available",
+      "followupContinueOrSemanticCoaching": false,
+      "specialSourceBundleOrGoldUploaded": false,
+      "visibleDuration": "13m 4s",
+      "assessed": 201,
+      "prepared": 201,
+      "remainingPrepared": 0,
+      "recordedFindings": 12,
+      "evidence": {
+        "unchecked": 0,
+        "reviewed": 5,
+        "unavailable": 7,
+        "budgetLimited": 0,
+        "deferred": 0
+      },
+      "readyCorrections": 0,
+      "nativeEmbeddedWindowVisible": true,
+      "initialAcceptedDecisions": 0,
+      "operatorUIDismissSaved": true,
+      "refreshAfterDecision": "passed",
+      "actualReportDownload": {
+        "format": "HTML",
+        "bytes": 54652,
+        "sha256": "a106544358f01641711354daf946e1fbf51ac4e04656180b97b38eeb2a0683f2",
+        "downloadEventWatcher": "timed out; actual file independently found and hashed in Downloads"
+      },
+      "acceptedSourceZIP": "not applicable to this run: no acceptable source correction was offered",
+      "limitations": [
+        "Literal LaTeX extraction, not manuscript compilation or complete repository inventory.",
+        "One original PDF and four indexed abstracts supported the five reviewed findings; seven evidence questions remained unavailable.",
+        "Coverage does not prove full bibliography verification or semantic accuracy. Supported citations were still presented as concerns; no false-positive rate was measured."
+      ]
+    }
+  },
+  "overall": "Original full-paper traversal and evidence accounting passed on the repaired live build; broad unsupervised professor acceptance remains unpassed.",
+  "remainingUnverified": [
+    "Independent new-user onboarding and human acceptance",
+    "Current-build native PDF, selected dependency and private GitHub journeys",
+    "Seven-day token lifetime and arbitrary-paper reliability"
+  ]
+}

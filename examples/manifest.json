@@ -1,0 +1,27 @@
+{
+  "kind": "two controlled synthetic teaching manuscripts based on a real cited source; not a held-out accuracy benchmark",
+  "archives": [
+    {
+      "file": "Calibrating_Confidence_in_Neural_Classifiers.zip",
+      "sha256": "33eb804f49d85d3efec99270358b944a6d13400053db3fbb75c6971acd291808",
+      "files": [
+        "main.tex",
+        "references.bib",
+        "toy-observations.csv",
+        "LICENSE.txt"
+      ],
+      "crcOk": true
+    },
+    {
+      "file": "Calibrating_Confidence_in_Neural_Classifiers_With_Citations.zip",
+      "sha256": "caeca8941a29360aeb5ac39589efac66fd90811a1b5f5134b419f6916336603d",
+      "files": [
+        "main.tex",
+        "references.bib",
+        "toy-observations.csv",
+        "LICENSE.txt"
+      ],
+      "crcOk": true
+    }
+  ]
+}
