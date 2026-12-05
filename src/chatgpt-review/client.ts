@@ -4,7 +4,7 @@ import {
   reviewOutputCopy,
   type ReviewOutputDescription,
 } from '../citation-projects/review-output-copy.js';
-import { reviewPanelSchema } from './contracts.js';
+import { reviewPanelSchema, uncheckedEvidenceFindings } from './contracts.js';
 import type {
   ExactPassage,
   ReviewDecision,
@@ -21,11 +21,13 @@ import {
 } from './correction.js';
 import {
   explanationSummary,
+  findingGroup,
   findingLabel,
   preparedCoverage,
   publicSourceUrl,
   sourceNotes,
   textChange,
+  type FindingGroup,
 } from './presentation.js';
 
 export interface ReviewToolResult {
@@ -370,7 +372,12 @@ export class ReviewPanelClient {
   private panel: ReviewPanel | undefined;
   private hasCapability = false;
   private filter: Filter = 'all';
+  private group: FindingGroup | 'all' = 'all';
   private selectedId: string | undefined;
+  private navigationRevision = 0;
+  private decisionNavigation:
+    { request: DecisionRequest; revision: number } | undefined;
+  private navigationFocus: string | undefined;
   private busy: Busy = null;
   private decisionAttempt: DecisionAttempt | undefined;
   private lastAnnouncedDecision: DecisionAttempt | undefined;
@@ -626,7 +633,11 @@ export class ReviewPanelClient {
     }
     if (!same) {
       this.filter = 'all';
+      this.group = 'all';
       this.selectedId = undefined;
+      this.navigationRevision++;
+      this.decisionNavigation = undefined;
+      this.navigationFocus = undefined;
       this.hasCapability = false;
       this.attempts.clear();
       this.decisionAttempt = undefined;
@@ -781,6 +792,54 @@ export class ReviewPanelClient {
         ? 'Decision undone · saved.'
         : `${decisionLabels[expectedDecision[request.decision]]} · saved.`;
     this.error = '';
+    const navigation = this.decisionNavigation;
+    if (navigation?.request !== request) return;
+    this.decisionNavigation = undefined;
+    const panel = this.panel;
+    if (
+      !panel ||
+      request.decision === 'undo' ||
+      navigation.revision !== this.navigationRevision ||
+      this.selectedId !== request.findingId ||
+      !this.canDecide()
+    )
+      return;
+    const index = panel.findings.findIndex(
+      (item) => item.id === request.findingId,
+    );
+    const next = [
+      ...panel.findings.slice(index + 1),
+      ...panel.findings.slice(0, index),
+    ].find(
+      (item) =>
+        this.inFindingView(item, panel) &&
+        ((this.filter !== 'all' && this.filter !== 'pending') ||
+          item.decision === 'pending'),
+    );
+    if (!next) {
+      this.message +=
+        this.filter === 'all' || this.filter === 'pending'
+          ? ' No more pending findings in this view.'
+          : ' No more findings in this view.';
+      return;
+    }
+    this.selectedId = next.id;
+    // Replacing the disabled decision row during saving leaves browser focus on
+    // body. Preserve the submitted control's pending focus in that case only.
+    const focused =
+      this.doc.activeElement?.getAttribute('data-focus-key') ??
+      (this.doc.activeElement === this.doc.body
+        ? this.pendingFocus
+        : undefined);
+    if (
+      focused &&
+      [
+        `${request.decision}-${request.findingId}`,
+        `retry-decision-${request.findingId}`,
+        `refresh-decision-${request.findingId}`,
+      ].includes(focused)
+    )
+      this.navigationFocus = `finding-heading-${next.id}`;
   }
 
   private finishDecisionCheck(request: DecisionRequest): void {
@@ -893,6 +952,7 @@ export class ReviewPanelClient {
       decision: action,
       idempotencyKey,
     };
+    this.decisionNavigation = { request, revision: this.navigationRevision };
     this.busy = 'decision';
     this.decisionAttempt = { request, state: 'saving' };
     this.error = '';
@@ -1247,13 +1307,13 @@ export class ReviewPanelClient {
   private canContinueReview(panel: ReviewPanel): boolean {
     if (this.disposed || (this.verifyOnConnect && this.freshness !== 'current'))
       return false;
-    if (!['reviewing', 'partial'].includes(panel.state)) return false;
+    if (!['reviewing', 'partial', 'ready'].includes(panel.state)) return false;
     const coverage = preparedCoverage(panel.progress);
     // A legacy reviewing state is an explicit server indication of remaining work.
     // A partial state alone only describes scope/evidence limits, not more text.
     return coverage.remaining === null
       ? panel.state === 'reviewing'
-      : coverage.remaining > 0;
+      : coverage.remaining > 0 || uncheckedEvidenceFindings(panel).length > 0;
   }
 
   private async requestResume(): Promise<void> {
@@ -1307,7 +1367,7 @@ export class ReviewPanelClient {
     try {
       if (!current()) return;
       await this.bridge.sendMessage(
-        'Continue the citation review shown in the RAi panel. Inspect the remaining available manuscript text, record the findings and evidence, and show the updated review panel. Preserve my saved decisions.',
+        'Complete all remaining prepared manuscript text in the saved RAi review already open in this panel. Preserve my saved decisions and the same review and findings. Start with rai_review_work, then save and assess each batch using rai_review_record with includeNextBatch:true when the tool schema exposes that option; otherwise alternate work and record. Continue until the server reports remainingPrepared:0 and batch:null. Then finish every unchecked pending citation concern using rai_review_source and rai_review_propose until traversal.evidence.unchecked is zero. Record unavailable or insufficient evidence honestly without a supported edit, preserve researcher decisions, and show the updated panel. Zero remaining paragraphs does not finish outstanding evidence work. Do not end after one or two batches, a saved checkpoint or an unresolved citation question. If an actual host/tool limit or error prevents completion, report its concrete reason and the remaining count.',
       );
       if (current())
         this.message = 'Continuation requested. Your saved decisions are kept.';
@@ -1348,10 +1408,13 @@ export class ReviewPanelClient {
     }
     this.renderedDetails.clear();
     const focused = this.doc.activeElement;
+    const navigationFocus = this.navigationFocus;
+    this.navigationFocus = undefined;
     const focusKey =
-      focused && this.root.contains(focused)
+      navigationFocus ??
+      (focused && this.root.contains(focused)
         ? focused.getAttribute('data-focus-key')
-        : this.pendingFocus;
+        : this.pendingFocus);
     this.focusable.clear();
     this.root.classList.toggle('rai-is-expanded', this.expanded);
     this.status.textContent = this.message;
@@ -1410,7 +1473,11 @@ export class ReviewPanelClient {
         this.pendingFocus = undefined;
       } else this.pendingFocus = focusKey;
     }
-    if (scrolling && scrolling.scrollTop !== scrollTop)
+    if (navigationFocus)
+      this.focusable
+        .get(navigationFocus)
+        ?.scrollIntoView({ block: 'start', inline: 'nearest' });
+    else if (scrolling && scrolling.scrollTop !== scrollTop)
       scrolling.scrollTop = scrollTop;
     this.announceStatus(panel, summary);
   }
@@ -1852,6 +1919,26 @@ export class ReviewPanelClient {
     bar.value = Math.min(panel.progress.assessed, bar.max);
     bar.setAttribute('aria-label', summary.text.progressLabel);
     inspection.append(this.make('p', summary.text.headline), bar);
+    const total = Object.values(panel.counts).reduce(
+      (sum, count) => sum + count,
+      0,
+    );
+    const ready = panel.findings.filter(
+      (item) =>
+        item.decision === 'pending' &&
+        findingGroup(item, panel.manuscript.format) === 'corrections',
+    ).length;
+    inspection.append(
+      this.make(
+        'p',
+        `${total} ${total === 1 ? 'concern' : 'concerns'} · ${ready} ${ready === 1 ? 'correction' : 'corrections'} ready${panel.nextCursor ? ' on this page' : ''}`,
+      ),
+      this.make(
+        'p',
+        'Text inspected is coverage, not proof that every concern is an error or has a correction.',
+        'rai-muted',
+      ),
+    );
     if (summary.text.scope)
       inspection.append(this.make('p', summary.text.scope));
 
@@ -1879,6 +1966,14 @@ export class ReviewPanelClient {
       footer,
     );
     return status;
+  }
+
+  private inFindingView(finding: ReviewFinding, panel: ReviewPanel): boolean {
+    return (
+      (this.filter === 'all' || finding.decision === this.filter) &&
+      (this.group === 'all' ||
+        findingGroup(finding, panel.manuscript.format) === this.group)
+    );
   }
 
   private review(
@@ -1967,19 +2062,55 @@ export class ReviewPanelClient {
           true,
         ),
       );
+    const groups = this.make('div', undefined, 'rai-finding-groups');
+    groups.setAttribute('role', 'group');
+    groups.setAttribute('aria-label', 'Finding actionability');
+    const ready = panel.findings.filter(
+      (item) => findingGroup(item, panel.manuscript.format) === 'corrections',
+    ).length;
+    const groupChoices: [FindingGroup | 'all', string, number][] = [
+      ['all', 'All findings', panel.findings.length],
+      ['corrections', 'Ready corrections', ready],
+      ['review', 'Needs review', panel.findings.length - ready],
+    ];
+    for (const [group, label, count] of groupChoices) {
+      const button = this.button(
+        `${label} ${count}`,
+        `group-${group}`,
+        () => {
+          this.group = group;
+          this.navigationRevision++;
+          this.render();
+        },
+        'rai-filter',
+      );
+      button.setAttribute('aria-pressed', String(this.group === group));
+      groups.append(button);
+    }
+    result.push(groups);
     const filters = this.make('div', undefined, 'rai-filters');
     filters.setAttribute('aria-label', 'Filter citation findings');
+    const counts =
+      this.group === 'all'
+        ? panel.counts
+        : {
+            accepted: 0,
+            rejected: 0,
+            unresolved: 0,
+            pending: 0,
+          };
+    if (this.group !== 'all')
+      for (const finding of panel.findings)
+        if (findingGroup(finding, panel.manuscript.format) === this.group)
+          counts[finding.decision]++;
     const total =
-      panel.counts.pending +
-      panel.counts.accepted +
-      panel.counts.rejected +
-      panel.counts.unresolved;
+      counts.pending + counts.accepted + counts.rejected + counts.unresolved;
     const choices: [Filter, string, number][] = [
       ['all', 'All', total],
-      ['pending', 'Needs review', panel.counts.pending],
-      ['accepted', 'Accepted', panel.counts.accepted],
-      ['rejected', 'Rejected', panel.counts.rejected],
-      ['unresolved', 'Unresolved', panel.counts.unresolved],
+      ['pending', 'Awaiting decision', counts.pending],
+      ['accepted', 'Accepted', counts.accepted],
+      ['rejected', 'Rejected', counts.rejected],
+      ['unresolved', 'Unresolved', counts.unresolved],
     ];
     for (const [filter, label, count] of choices) {
       const button = this.button(
@@ -1987,6 +2118,7 @@ export class ReviewPanelClient {
         `filter-${filter}`,
         () => {
           this.filter = filter;
+          this.navigationRevision++;
           this.render();
         },
         'rai-filter',
@@ -1995,9 +2127,20 @@ export class ReviewPanelClient {
       filters.append(button);
     }
     result.push(filters);
-    const visible = panel.findings.filter(
-      (finding) => this.filter === 'all' || finding.decision === this.filter,
+    const visible = panel.findings.filter((finding) =>
+      this.inFindingView(finding, panel),
     );
+    // A host snapshot can arrive before the action's confirmation. Keep the
+    // selected finding on screen until that request has an authoritative outcome.
+    const attempt = this.decisionAttempt;
+    const held =
+      attempt &&
+      ['saving', 'checking', 'unconfirmed'].includes(attempt.state) &&
+      this.decisionNavigation?.revision === this.navigationRevision &&
+      this.selectedId === attempt.request.findingId
+        ? panel.findings.find((item) => item.id === this.selectedId)
+        : undefined;
+    if (held && !visible.includes(held)) visible.unshift(held);
     const selected =
       visible.find((finding) => finding.id === this.selectedId) ?? visible[0];
     this.selectedId = selected?.id;
@@ -2006,7 +2149,7 @@ export class ReviewPanelClient {
       empty.append(
         this.make(
           'h2',
-          this.filter === 'all'
+          this.filter === 'all' && this.group === 'all'
             ? 'No findings recorded yet'
             : 'No findings in this view',
         ),
@@ -2014,7 +2157,7 @@ export class ReviewPanelClient {
       empty.append(
         this.make(
           'p',
-          this.filter !== 'all'
+          this.filter !== 'all' || this.group !== 'all'
             ? 'Choose another filter to see the other findings.'
             : panel.state === 'reviewing' || panel.state === 'preparing'
               ? 'Findings will appear here while the assistant reviews the available text.'
@@ -2049,6 +2192,7 @@ export class ReviewPanelClient {
       choice.addEventListener('change', () => {
         if (!visible.some((finding) => finding.id === choice.value)) return;
         this.selectedId = choice.value;
+        this.navigationRevision++;
         this.render();
       });
       label.append(choice);
@@ -2058,6 +2202,7 @@ export class ReviewPanelClient {
         'previous-finding',
         () => {
           this.selectedId = visible[index - 1]?.id;
+          this.navigationRevision++;
           this.render();
         },
         'rai-button rai-button-small',
@@ -2067,6 +2212,7 @@ export class ReviewPanelClient {
         'next-finding',
         () => {
           this.selectedId = visible[index + 1]?.id;
+          this.navigationRevision++;
           this.render();
         },
         'rai-button rai-button-small',
@@ -2271,11 +2417,24 @@ export class ReviewPanelClient {
     const details: HTMLElement[] = [];
     const editKey = `proposed-edit-${finding.id}`;
     const heading = this.make('div', undefined, 'rai-finding-heading');
+    const title = this.make('h2', findingLabel(finding.kind));
+    title.tabIndex = -1;
+    title.setAttribute('data-focus-key', `finding-heading-${finding.id}`);
+    this.focusable.set(`finding-heading-${finding.id}`, title);
     heading.append(
-      this.make('h2', findingLabel(finding.kind)),
+      title,
+      this.make(
+        'span',
+        findingGroup(finding, panel.manuscript.format) === 'corrections'
+          ? 'Ready correction'
+          : 'Needs review',
+        'rai-finding-badge',
+      ),
       this.make('span', decisionLabels[finding.decision], 'rai-finding-badge'),
       this.button(
-        'Jump to proposed edit',
+        hasCorrection(finding.proposal, panel.manuscript.format)
+          ? 'Jump to proposed edit'
+          : 'Jump to decision',
         `jump-to-edit-${finding.id}`,
         () => {
           const target = this.focusable.get(editKey);
@@ -2448,7 +2607,7 @@ export class ReviewPanelClient {
       correction.append(
         this.make(
           'p',
-          'No supported correction is ready yet. Keep this finding unresolved or reject it.',
+          'No supported correction is ready yet. Dismiss the concern if it does not apply, or mark it for follow-up. Neither changes the manuscript.',
           'rai-muted',
         ),
       );
@@ -2570,6 +2729,8 @@ export class ReviewPanelClient {
       proposal,
       panel.manuscript.format,
     );
+    const ready =
+      findingGroup(finding, panel.manuscript.format) === 'corrections';
     const decisions = this.make('section', undefined, 'rai-decision-bar');
     decisions.setAttribute('aria-label', 'Your decision');
     const actions = this.make('div', undefined, 'rai-decision-actions');
@@ -2584,16 +2745,18 @@ export class ReviewPanelClient {
       this.canRetryDecision(attempt, finding);
     const retryAction = retry ? attempt.request.decision : undefined;
     const accept = this.button(
-      'Accept',
+      'Accept change',
       `accept-${finding.id}`,
       () => this.decide(finding, 'accept', reference),
       'rai-button rai-button-primary',
     );
-    const reject = this.button('Reject', `reject-${finding.id}`, () =>
-      this.decide(finding, 'reject', reference),
+    const reject = this.button(
+      ready ? 'Reject change' : 'Dismiss',
+      `reject-${finding.id}`,
+      () => this.decide(finding, 'reject', reference),
     );
     const unresolved = this.button(
-      'Unresolved',
+      'Needs follow-up',
       `unresolved-${finding.id}`,
       () => this.decide(finding, 'unresolved', reference),
       'rai-button rai-button-quiet',
@@ -2630,7 +2793,8 @@ export class ReviewPanelClient {
       'aria-pressed',
       String(finding.decision === 'unresolved'),
     );
-    actions.append(accept, reject, unresolved);
+    if (ready) actions.append(accept);
+    actions.append(reject, unresolved);
     if (finding.decision !== 'pending') {
       const undo = this.button(
         'Undo',
@@ -2642,14 +2806,12 @@ export class ReviewPanelClient {
         !!this.busy || checking || retryAction === 'undo' || !this.canDecide();
       actions.append(undo);
     }
-    if (!proposal?.canAccept)
+    if (proposal && !proposal.canAccept)
       decisions.append(
         this.make(
           'p',
-          proposal
-            ? proposal.blockedReason ||
-                'This suggestion needs more evidence before it can be accepted.'
-            : 'No supported correction is ready yet.',
+          proposal.blockedReason ||
+            'This suggestion needs more evidence before it can be accepted.',
           'rai-decision-note rai-decision-blocked',
         ),
       );
@@ -2899,8 +3061,13 @@ export class ReviewPanelClient {
     }
     if (this.bridge.sendMessage && this.canContinueReview(panel)) {
       const reference = { ...panel.ref };
-      const more = this.button('Continue review', 'continue', () =>
-        this.continueReview(reference),
+      const evidenceOnly =
+        preparedCoverage(panel.progress).remaining === 0 &&
+        uncheckedEvidenceFindings(panel).length > 0;
+      const more = this.button(
+        evidenceOnly ? 'Check remaining citations' : 'Continue review',
+        'continue',
+        () => this.continueReview(reference),
       );
       more.disabled = !!this.busy || !!this.blocked;
       actions.append(more);

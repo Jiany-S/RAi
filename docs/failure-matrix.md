@@ -66,6 +66,17 @@ replace the complete `pnpm verify` gate or establish native/human acceptance.
 
 ## ChatGPT-native review prototype
 
+| Failure                                                                               | Required behavior                                                                                                                                            | Check                                                               |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Report content contains markup, unsafe source URLs, long passages or all 200 findings | Escape all supplied text, admit only existing public-source link targets, retain complete text and every decision; render a self-contained readable document | `chatgpt-review-report.test.ts` and report browser checks           |
+| Report is generated repeatedly, or downloaded after ownership/source changes          | Same saved panel gives identical HTML without mutation or inference; retain current-authority checks before/after export and at download                     | `chatgpt-review-report.test.ts`, `chatgpt-review-authority.test.ts` |
+
+| Failure                                                                       | Required behavior                                                                                                                                              | Check                           |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| A concern has no usable edit, a no-op edit, or a blocked proposal             | Keep it in Needs review with Dismiss/follow-up; only a validated real edit enters Ready corrections; coverage and concerns do not imply verified errors        | `chatgpt-review-client.test.ts` |
+| A decision is clicked but not confirmed saved                                 | Retain the selected finding through intermediate snapshots, failures and uncertain confirmation; advance once only after the existing authority check succeeds | `chatgpt-review-client.test.ts` |
+| The user navigates during a save, undoes a decision, or reaches the last item | Preserve manual navigation and Undo selection, respect both filters, skip decided findings and show an honest end-of-view message                              | `chatgpt-review-client.test.ts` |
+
 Native decision outcome: a successful store write can be followed by a failed confirmation read,
 a concurrent saved-version change or a post-action identity mismatch. Storage/version/not-found
 codes retain an uncertain outcome until the existing owned read confirms it; no automatic write
@@ -662,6 +673,7 @@ The actual HTTP discovery regression also preserves the bounded octet-stream rep
 | Source link is private, active, invented or a different manifestation                               | Link only exact recognized public locator or receipt-bound PMLR PDF/page; never infer from prose or uploaded filename                                                                                                                            | client/presentation and PMLR bibliography tests                                                                                                                |
 | Source navigation fails or host theme/safe area changes                                             | Static recovery without changing decisions; live host theme/insets; 44px controls and expanded-view bottom reserve                                                                                                                               | controlled component tests; native geometry and navigation remain independent checks                                                                           |
 | Native controller stops after one saved batch or settled evidence question                          | Every model summary supplies current remaining prepared/unavailable counts and next work/record action; evidence stops and panel rendering do not finish the sweep. Actual host interruption retains same-handle resume and honest partial scope | `chatgpt-review-continuation` real SDK/service scenarios; actual model continuation remains a native acceptance gate                                           |
+| Controller spends repeated handoffs reading each next manuscript batch                              | Optional `includeNextBatch:true` returns one bounded next batch after the durable assessment save. Exact version, owner and current-source checks still apply; returning text never assesses it. Old clients can keep separate work calls.       | 99-unit SDK chain, duplicate-packet replay, legacy five-unit compatibility and omitted-assessment refusal; native model completion remains unverified          |
 | Tool workflow wording conflates assessment continuation with authorization or researcher acceptance | Describe actual reads, writes and returned state; navigation metadata grants no permission and host approval remains applicable. Require an assessment per issued unit, even with no findings; retain app-only researcher decisions              | Metadata/authority and continuation SDK checks; the first native host warning is retained separately and a fresh host approval/continuation retest is required |
 | All prepared text is assessed but scope/evidence limits leave a partial status                      | Show Available text reviewed, keep unresolved evidence/decisions and excluded scope explicit, and offer Continue only for remaining prepared text or an explicit legacy reviewing state                                                          | `chatgpt-review-client`, `chatgpt-review-presentation`; native completion remains a separate check                                                             |
 | Detached Continue control or late host response belongs to an older review/version                  | Reject the old control before sending; invalidate a pending attempt when the displayed reference changes; ignore its late success/error/cleanup while keeping the current controls usable                                                        | Client cases cover same-handle version advance, different handle, late success/auth error and overlapping attempt ownership                                    |
@@ -669,3 +681,33 @@ The actual HTTP discovery regression also preserves the bounded octet-stream rep
 | Codex recovery copy appears to require leaving for another host                                     | Use current-app/chat and assistant wording without changing connection, identity, private capability or stored protocol semantics                                                                                                                | component recovery and existing host-bridge controls                                                                                                           |
 
 Native export user gesture: async preparation must not call openExternal. A separate synchronous click delivers the private, current, unexpired receipt; stale/expired controls refuse delivery, and explicit denial has no automatic fallback. Covered by chatgpt-host-bridge and chatgpt-review-client tests. Decision and Undo callbacks likewise retain the displayed handle/version and refuse a newer unseen preview.
+
+### PR #209 review follow-ups
+
+| Failure                                                       | Expected behavior                                                                                                                                                                                             | Controlled evidence                                                                                                          |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Complete paragraph coverage hides unchecked citation concerns | Explicit unchecked/reviewed/unavailable outcomes; source then proposal navigation; no terminal render until pending unchecked work is accounted for; verification button remains available at zero paragraphs | Actual SDK two-concern handoff and DOM continuation/stale-click/deferred-decision controls; native acceptance remains open   |
+| Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                        | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
+
+A saved access or budget stop cannot make a new correction acceptable. The workflow tests cover a supported receipt with unavailable access, and a budget stop without an inspected passage. The latter is counted separately from completed source checks.
+
+### Oversized manuscript scope after reopening
+
+Available review units are derived from the exact saved passage bytes on every
+read. An unassessed unit that cannot fit alone inside the unchanged 24,000-byte
+packet bound is unavailable scope, not remaining prepared work. The original
+unit/text and original total remain stored. Assessed units, findings and decisions
+are retained. Panel, work, source handoff and restarted services use the same
+availability calculation, so a reopen cannot recommend the permanently failing
+read. If no readable unit exists, the panel requires input rather than reporting a
+complete empty review. Exact previously issued prefixes remain accepted; a
+truncated new packet is still refused. The next-packet error receipt remains a
+defensive fallback, with final publication guards unchanged.
+
+## Adaptive hosted assessment payloads
+
+The JSON HTTP and MCP SDK limits are both 256 KiB, allowing a full 20-unit assessment with
+ordinary claim/reason text. The octet-stream discovery and non-JSON bounds remain 32 KiB.
+`chatgpt-adaptive-http.test.ts` reproduces the previous 413, verifies that all 20 assessments
+reach the authenticated handler, and checks missing/read-only credentials and the aggregate cap.
+`citation-discovery-compat.test.ts` retains the exact 32 KiB discovery boundary controls.

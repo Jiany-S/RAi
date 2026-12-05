@@ -112,6 +112,9 @@ They show capacity, not quality.
 
 ## Evidence still missing
 
+- **Unsupervised professor tryout.** The [professor handoff gate](professor-handoff-gate.md)
+  is **not passed**. An uncoached full-paper ChatGPT review, source verification and valid
+  export without manual Continue, Retry or output repair remain unverified.
 - **Current release on staging.** The Pro run above covers `af6e3af`. Still pending: the fresh
   Plus acceptance, second-account isolation, mobile, and binding the publication package hash to
   this deployment with `pnpm publication:prepare --for-submission --evidence=<private receipt>`.
@@ -122,6 +125,18 @@ They show capacity, not quality.
 - **Cost per successful task.** No billed API task was run or authorized for this submission.
 
 ## Earlier engineering log
+
+The deterministic HTML report has controlled content-preservation, repeated-render, hostile-text,
+source-link, scope, source-only edit and 200-finding controls, plus actual service/MCP download
+authority regressions. Browser inspection checks the generated artifact at narrow and wide
+widths. This verifies engineering presentation and export boundaries, not semantic review quality
+or the uncoached professor handoff gate.
+
+Native review grouping/navigation checks exercise the actual DOM controller: real versus
+blocked/no-op proposals, notes without edits, save confirmation and recovery, manual navigation
+races, view boundaries, final-item behavior, Undo and keyboard focus. These are synthetic
+engineering regressions; they do not establish live ChatGPT acceptance, semantic correctness
+of concerns, or researcher approval.
 
 Native save-outcome regressions compose the actual service, in-memory checkpoint store, MCP SDK,
 host bridge and controller. They store an accepted decision, fail its final read/version/identity
@@ -460,3 +475,11 @@ same-handle/new-version and different-handle controls plus late success/auth-err
 request cases. A request and its feedback stay bound to the displayed handle/version and the
 specific pending UI attempt. These are controlled engineering checks, not a native host or human
 acceptance result; exact results and the retained red baseline belong to the pinned receipt.
+
+## Native full-review continuation control
+
+The controlled 99-unit SDK scenario follows the server-issued next record action
+without repeated work calls, checks exact coverage after each save, and replays one
+packet to check idempotency. Legacy packets and omitted assessments have separate
+controls. This engineering coverage does not establish model compliance, real-paper
+source verification or professor acceptance; the native handoff gate remains separate.

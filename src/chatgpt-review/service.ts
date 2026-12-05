@@ -21,6 +21,7 @@ import {
   unchangedCorrectionReason,
 } from './correction.js';
 import type { ReviewPanel, ReviewExport } from './contracts.js';
+import { renderReviewReport } from './report.js';
 import {
   exactSourceQuery,
   exactSourceMatches,
@@ -54,6 +55,7 @@ import {
   chatDecisionInput,
   chatExportInput,
   chatReviewInstructions,
+  CHAT_REVIEW_BATCH_LIMITS,
 } from './workflow-contracts.js';
 
 export interface ChatEvidencePort {
@@ -70,14 +72,6 @@ export interface ChatReviewDependencies {
   ) => Promise<ReviewPanel['manuscript']['origin']>;
   now?: () => Date;
 }
-const escape = (s: string) =>
-  s.replace(
-    /[&<>"']/gu,
-    (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        c
-      ]!,
-  );
 const uniqueQuote = (text: string, quote: string) => {
   const at = text.indexOf(quote);
   return at >= 0 && text.indexOf(quote, at + 1) === -1;
@@ -89,45 +83,119 @@ const acceptedEdits = (s: ChatReviewState) =>
   s.findings
     .filter((f) => f.view.decision === 'accepted')
     .flatMap((f) => f.edits);
-function nextBatch(s: ChatReviewState) {
-  const selected = s.document.units.filter((u) => !s.assessed.includes(u.id));
+type ManuscriptUnit = ChatReviewState['document']['units'][number];
+const batchUnit = (u: ManuscriptUnit) => ({
+  id: u.id,
+  passage: u.passage,
+  citationKeys: u.citationKeys,
+});
+function availableUnits(s: ChatReviewState) {
+  // Derive this from retained exact bytes on every read, including old saved reviews.
+  // Reopening cannot reintroduce an unreadable unit or erase an assessed one.
+  const assessed = new Set(s.assessed);
+  return s.document.units.filter(
+    (u) =>
+      assessed.has(u.id) ||
+      Buffer.byteLength(JSON.stringify([batchUnit(u)])) <=
+        CHAT_REVIEW_BATCH_LIMITS.passageBytes,
+  );
+}
+function nextBatch(
+  s: ChatReviewState,
+  legacyUnitLimit?: 5,
+  legacyPrefix = false,
+) {
+  const available = legacyPrefix ? s.document.units : availableUnits(s);
+  const selected = available.filter((u) => !s.assessed.includes(u.id));
   const units: typeof selected = [];
-  const view = (u: (typeof selected)[number]) => ({
-    id: u.id,
-    passage: u.passage,
-    citationKeys: u.citationKeys,
-  });
+  const unitLimit =
+    legacyUnitLimit ??
+    Math.min(
+      CHAT_REVIEW_BATCH_LIMITS.units,
+      Math.max(
+        5,
+        Math.ceil(available.length / CHAT_REVIEW_BATCH_LIMITS.targetBatches),
+      ),
+    );
   for (const u of selected) {
     if (
-      units.length >= 5 ||
-      Buffer.byteLength(JSON.stringify([...units, u].map(view))) > 24000
+      units.length >= unitLimit ||
+      Buffer.byteLength(JSON.stringify([...units, u].map(batchUnit))) >
+        CHAT_REVIEW_BATCH_LIMITS.passageBytes
     )
       break;
     units.push(u);
   }
-  if (!units.length && selected.length)
+  if (!units.length && selected.length && !legacyPrefix)
     throw new ChatReviewError('REVIEW_LIMIT');
   return units.length
     ? {
         id: digest([s.handle, s.document.revision, units.map((u) => u.id)]),
-        units: units.map(view),
+        units: units.map(batchUnit),
       }
     : null;
+}
+function evidenceLimit(stopReason: string | undefined) {
+  if (stopReason === 'access-unavailable')
+    return {
+      status: 'unavailable' as const,
+      reason: 'Permitted evidence was unavailable for this concern.',
+    };
+  if (stopReason === 'budget')
+    return {
+      status: 'budget-limited' as const,
+      reason:
+        'The evidence budget was reached before this concern was resolved.',
+    };
+  return undefined;
+}
+function evidenceOutcomeView(finding: ChatReviewState['findings'][number]) {
+  const { proposal, decision } = finding.view;
+  const limit = evidenceLimit(finding.stopReason);
+  return {
+    evidenceStatus: proposal ? (limit?.status ?? 'reviewed') : 'unchecked',
+    ...(limit && proposal && decision !== 'accepted'
+      ? {
+          proposal: {
+            ...proposal,
+            canAccept: false,
+            blockedReason: limit.reason,
+          },
+        }
+      : {}),
+  };
 }
 function panelValue(s: ChatReviewState): ReviewPanel {
   const counts = { accepted: 0, rejected: 0, unresolved: 0, pending: 0 };
   for (const f of s.findings) counts[f.view.decision]++;
-  const remaining = s.document.units.length - s.assessed.length;
+  const available = availableUnits(s);
+  const remaining = available.length - s.assessed.length;
+  const excluded = s.document.units.length - available.length;
+  const limitations = [...s.document.limitations];
+  if (excluded) {
+    const note = `${excluded} manuscript ${excluded === 1 ? 'passage exceeds' : 'passages exceed'} the ${CHAT_REVIEW_BATCH_LIMITS.passageBytes}-byte review packet limit and ${excluded === 1 ? 'is' : 'are'} unavailable for assessment. Original text is retained; this is not assessed coverage.`;
+    if (limitations.length < 98 - (s.origin?.limitations?.length ?? 0))
+      limitations.push(note);
+    else {
+      const at = limitations.findIndex(
+        (value) => value.length + note.length + 1 <= 4000,
+      );
+      if (at >= 0) limitations[at] += ' ' + note;
+    }
+  }
   return reviewPanelSchema.parse({
     schemaVersion: 'rai-review-panel@1',
     ref: { handle: s.handle, version: s.version },
-    state: remaining
-      ? 'reviewing'
-      : s.origin?.scope === 'selected-files' ||
-          s.document.limitations.length ||
-          s.document.totalUnits > s.document.units.length
-        ? 'partial'
-        : 'ready',
+    state:
+      available.length === 0 && s.document.totalUnits > 0
+        ? 'needs-input'
+        : remaining
+          ? 'reviewing'
+          : s.origin?.scope === 'selected-files' ||
+              s.document.limitations.length ||
+              s.document.totalUnits > available.length
+            ? 'partial'
+            : 'ready',
     manuscript: {
       name: s.document.name,
       format: s.document.format,
@@ -136,13 +204,14 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     progress: {
       assessed: s.assessed.length,
       total: s.document.totalUnits,
-      prepared: s.document.units.length,
+      prepared: available.length,
       unit: s.document.format === 'pdf' ? 'text units' : 'paragraphs',
     },
     saved: { state: 'saved', at: s.savedAt },
     counts,
     findings: s.findings.map((f) => ({
       ...f.view,
+      ...evidenceOutcomeView(f),
       evidence: f.view.evidence.map((view) => {
         // Derive a presentation link from the same saved receipt/source on every read,
         // including reviews created before this optional display field existed.
@@ -177,7 +246,7 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     })),
     nextCursor: null,
     limitations: [
-      ...s.document.limitations,
+      ...limitations,
       ...(s.origin?.limitations ?? []),
       'Semantic support is proposed by ChatGPT; exact quote validation does not prove the judgment.',
       'Researcher decisions are recorded by the authenticated app; no source is changed until export.',
@@ -388,11 +457,17 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
     async panel(actor: Actor, raw: unknown, signal: AbortSignal) {
       return panelValue(await load(actor, raw, signal));
     },
-    async work(actor: Actor, raw: unknown, signal: AbortSignal) {
+    async work(actor: Actor, raw: unknown, signal: AbortSignal, unitLimit?: 5) {
       const s = await load(actor, raw, signal);
+      const available = availableUnits(s);
       return {
+        stage:
+          s.assessed.length < available.length
+            ? 'manuscript-assessment'
+            : 'evidence-verification',
+        remainingPrepared: available.length - s.assessed.length,
         panel: panelValue(s),
-        batch: nextBatch(s),
+        batch: nextBatch(s, unitLimit),
         sourceCatalog: s.document.sources.map(
           ({ id, title, access, locator, limitations, text }) => ({
             id,
@@ -422,7 +497,18 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         return panelValue(s);
       }
       version(s, input.expectedVersion);
-      const batch = nextBatch(s);
+      let batch = nextBatch(s);
+      if (batch?.id !== input.batchId) batch = nextBatch(s, 5);
+      // Preserve exact pre-upgrade prefixes stopped by an oversized passage.
+      // New packet truncation never matches the old prefix's distinct ID.
+      if (
+        batch?.id !== input.batchId &&
+        availableUnits(s).length < s.document.units.length
+      )
+        batch =
+          [nextBatch(s, undefined, true), nextBatch(s, 5, true)].find(
+            (candidate) => candidate?.id === input.batchId,
+          ) ?? null;
       if (
         !batch ||
         batch.id !== input.batchId ||
@@ -686,11 +772,13 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       const fullySupported =
         evidence.length > 0 &&
         evidence.every((e) => e.assessment.support === 'supported');
-      let blocked = !fullySupported
-        ? 'Evidence does not fully support this proposed correction.'
-        : f.ambiguous
-          ? 'Attribution is ambiguous; clarify before acceptance.'
-          : undefined;
+      let blocked =
+        evidenceLimit(input.stopReason)?.reason ??
+        (!fullySupported
+          ? 'Evidence does not fully support this proposed correction.'
+          : f.ambiguous
+            ? 'Attribution is ambiguous; clarify before acceptance.'
+            : undefined);
       let after = input.replacement ?? f.view.manuscript.text;
       let edits: CitationEdit[] = [];
       if (!blocked && input.replacement === f.view.manuscript.text)
@@ -849,6 +937,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       if (input.action === 'accept') {
         if (
           !f.view.proposal?.canAccept ||
+          (f.view.decision !== 'accepted' && evidenceLimit(f.stopReason)) ||
           (s.document.format === 'latex'
             ? !hasSourceChange(f.edits)
             : !hasCorrection(f.view.proposal, 'pdf'))
@@ -885,87 +974,10 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
         s = await load(actor, { handle: input.handle }, signal);
       let result: ReviewExport;
       if (input.kind === 'review-report') {
-        const sections = s.findings
-          .map((f, index) => {
-            const locator = f.view.manuscript.locator;
-            const pageAnchor =
-              locator.kind === 'pdf'
-                ? 'page-' + locator.physicalPage + '-finding-' + (index + 1)
-                : undefined;
-            return (
-              (pageAnchor ? '<article id="' + pageAnchor + '">' : '<article>') +
-              '<h2>' +
-              escape(f.view.kind) +
-              ' — ' +
-              escape(f.view.decision) +
-              '</h2><p>' +
-              (locator.kind === 'pdf'
-                ? '<a href="#' +
-                  pageAnchor +
-                  '">PDF page ' +
-                  locator.physicalPage +
-                  '</a>'
-                : escape(JSON.stringify(locator))) +
-              '</p>' +
-              (locator.kind === 'pdf'
-                ? '<details><summary>Manuscript locator</summary><pre>' +
-                  escape(JSON.stringify(locator)) +
-                  '</pre></details>'
-                : '') +
-              '<blockquote>' +
-              escape(f.view.manuscript.text) +
-              '</blockquote><p>' +
-              escape(f.view.reason) +
-              '</p>' +
-              f.view.evidence
-                .map(
-                  (e) =>
-                    '<h3>' +
-                    escape(e.title) +
-                    '</h3><p>' +
-                    escape(JSON.stringify(e.passage?.locator ?? {})) +
-                    '</p><blockquote>' +
-                    escape(e.passage?.text ?? 'No text available') +
-                    '</blockquote><p>' +
-                    e.limitations.map(escape).join('<br>') +
-                    '</p>',
-                )
-                .join('') +
-              (f.view.proposal
-                ? '<h3>' +
-                  (f.view.decision === 'accepted'
-                    ? 'Accepted recommendation'
-                    : 'Proposed recommendation') +
-                  '</h3><pre>' +
-                  escape(f.view.proposal.after) +
-                  '</pre>'
-                : '') +
-              '</article>'
-            );
-          })
-          .join('');
-        const html =
-          '<!doctype html><html lang="en"><meta charset="utf-8"><title>RAi citation review</title><style>body{max-width:900px;margin:3rem auto;padding:0 1rem;font:16px/1.5 system-ui}article{break-inside:avoid;border-top:1px solid #bbb;padding:1rem 0}blockquote,pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f5f7;padding:1rem}h1,h2,h3{line-height:1.2}@media print{body{margin:0}}</style><h1>' +
-          escape(s.document.name) +
-          ' — citation review</h1><p>Saved ' +
-          escape(s.savedAt) +
-          '. Assessed ' +
-          s.assessed.length +
-          ' of ' +
-          s.document.totalUnits +
-          ' text units.</p><p>' +
-          (s.document.format === 'pdf'
-            ? 'PDF text recommendations; the original PDF has not been rewritten.'
-            : 'Accepted changes are available separately as project source copies.') +
-          '</p>' +
-          sections +
-          '<h2>Limitations</h2><p>' +
-          panelValue(s).limitations.map(escape).join('<br>') +
-          '</p></html>';
         result = {
           filename: 'rai-review.html',
           mimeType: 'text/html; charset=utf-8',
-          bytes: Buffer.from(html, 'utf8'),
+          bytes: Buffer.from(renderReviewReport(panelValue(s)), 'utf8'),
         };
       } else {
         if (

@@ -1,5 +1,39 @@
 # Shared ChatGPT review backend
 
+`rai-review.html` is rendered by the pure `renderReviewReport` template. The same saved
+panel produces identical HTML, without inference, I/O, scripts, remote fonts or other assets.
+Its summary separates coverage, concerns, ready corrections and follow-up decisions. A local
+index, readable locations, evidence scope/identity labels and explicit original/recommendation
+blocks replace raw metadata in the main reading path. Exact locator/qualification details stay
+available separately. Long passages remain complete, scroll on screen and expand for print.
+All finding states and actual source-only edits are retained; no-op and blocked proposals are
+not described as ready corrections. Every manuscript/source string is escaped, and source
+links use the existing public-source URL fence. The service still checks current authority
+before preparing the report and again before returning its bytes.
+
+The panel separates **Ready corrections** (a proposal with `canAccept` and a real,
+format-appropriate edit) from **Needs review** (all other concerns). It does not infer
+verification or editability from the assistant's explanation or issue kind. The summary
+counts pending corrections separately from concerns and text-inspection coverage. Group
+counts describe the loaded findings; when another page exists, the correction count is
+explicitly limited to this page. Decision filters apply within the selected group.
+When no pending decisions remain, unresolved concerns still appear as needing follow-up.
+
+Editable findings offer **Accept change**, **Reject change**, and **Needs follow-up**.
+Other concerns offer **Dismiss** and **Needs follow-up**, retaining any blocked-edit reason
+and evidence limits. These use the existing `accept`, `reject`, and `unresolved` actions;
+no new persisted state or model approval path is introduced.
+
+After a decision is confirmed saved, the panel selects the next pending finding in the
+current view, wrapping once to earlier pending findings. Saved-state filters navigate their
+remaining matching findings instead. An explicit end-of-view message appears when none
+remain; the final saved item stays readable in the All decision filter. This is not review
+completion or resolution of follow-up concerns.
+Undo stays on its finding. Failed/uncertain saves do not advance; an authoritative recovery
+read may confirm the save and then advance once. A manual selection or filter change while
+saving cancels automatic navigation. Keyboard focus moves to the next finding's heading
+only when it was on the submitted decision or its recovery control.
+
 `createChatReviewService` prepares native PDF page-text units or existing reachable LaTeX
 paragraphs, then uses the same assessment, evidence-receipt, proposal, decision and export state.
 It invokes no model. ChatGPT supplies semantic proposals; exact quote validation is not an
@@ -122,3 +156,28 @@ foreign access, persistence failure, concurrent CAS, full binary-preserving sour
 malicious archives. The PostgreSQL integration applies the real migrations and checks restart
 through an independent service instance, current-generation fences and deletion purge. Synthetic
 semantic judgments and these tests do not establish native ChatGPT or researcher acceptance.
+
+### Evidence completion and optional next-batch failure
+
+A complete manuscript sweep can still have unchecked pending citation concerns.
+Traversal remains `verify-evidence` until their evidence outcomes are saved, with
+source/proposal guidance and a source-check continuation control at zero remaining
+paragraphs. Unavailable and reviewed outcomes remain distinct from source support
+and human acceptance. Existing user dismissals and deferrals stay effective.
+
+A successful assessment save followed by an oversized next packet returns the saved
+checkpoint and `nextBatchError`, not an ambiguous failed write. The unchanged byte
+cap, idempotency and final authorization/source/version guards still apply.
+
+### Oversized manuscript scope after reopening
+
+Available review units are derived from the exact saved passage bytes on every
+read. An unassessed unit that cannot fit alone inside the unchanged 24,000-byte
+packet bound is unavailable scope, not remaining prepared work. The original
+unit/text and original total remain stored. Assessed units, findings and decisions
+are retained. Panel, work, source handoff and restarted services use the same
+availability calculation, so a reopen cannot recommend the permanently failing
+read. If no readable unit exists, the panel requires input rather than reporting a
+complete empty review. Exact previously issued prefixes remain accepted; a
+truncated new packet is still refused. The next-packet error receipt remains a
+defensive fallback, with final publication guards unchanged.

@@ -108,7 +108,11 @@ function summary(
   panel: ReviewPanel,
   findings = false,
   issuedBatch?: { id: string },
-  context: 'operation' | 'rendered' = 'operation',
+  context:
+    | 'operation'
+    | 'rendered'
+    | 'evidence-read'
+    | 'next-batch-blocked' = 'operation',
 ): Record<string, unknown> {
   return {
     ref: panel.ref,
@@ -126,6 +130,7 @@ function summary(
             kind: f.kind,
             claim: f.manuscript.text,
             reason: f.reason,
+            ...(f.evidenceStatus ? { evidenceStatus: f.evidenceStatus } : {}),
             decision: f.decision,
             proposalReady: f.proposal?.canAccept ?? false,
             ...(f.proposal?.blockedReason
@@ -422,11 +427,11 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_work',
-    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. Returns at most five units plus current coverage and navigation metadata; the batch bound is not the whole manuscript scope. This read neither assesses passages nor records researcher decisions.',
+    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. This entry point returns at most five units for compatibility with cached tool definitions. For a full manuscript request, start here, then use record with includeNextBatch:true to receive adaptive batches of at most 20 units within 24,000 passage bytes. Assess every returned batch until remainingPrepared is zero and batch:null, then verify the recorded citation concerns. This read neither assesses passages nor records researcher decisions.',
     'rai:read',
     chatWorkInput,
     async (actor, input, signal) => {
-      const { panel, ...work } = await reviews().work(actor, input, signal);
+      const { panel, ...work } = await reviews().work(actor, input, signal, 5);
       return {
         panel,
         result: {
@@ -438,12 +443,50 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_record',
-    'Save an explicit assessment for every unit in an issued manuscript batch, with exact contiguous claim text for any findings. Each unit requires its own assessment even when its findings list is empty. Writes the durable review checkpoint, updates coverage and returns finding IDs, remaining scope and navigation metadata. Does not accept or reject proposals or edit the manuscript.',
+    'Save an explicit assessment for every unit in an issued manuscript batch, with exact contiguous claim text for any findings. Each unit requires its own assessment even when its findings list is empty. Set includeNextBatch:true to receive the next bounded batch in this response and keep assessing without a separate work call. Continue the requested manuscript scope until remainingPrepared:0 and batch:null. Writes the durable review checkpoint and returns finding IDs and coverage. Does not assess the returned batch, accept proposals or edit the manuscript.',
     'rai:write',
     chatRecordInput,
     async (actor, input, signal) => {
-      const panel = await reviews().record(actor, input, signal);
-      return { panel, result: { review: summary(panel, true) } };
+      const request = chatRecordInput.parse(input);
+      const panel = await reviews().record(actor, request, signal);
+      if (!request.includeNextBatch)
+        return { panel, result: { review: summary(panel, true) } };
+      try {
+        const { panel: current, ...work } = await reviews().work(
+          actor,
+          { handle: request.handle },
+          signal,
+        );
+        return {
+          panel: current,
+          result: {
+            ...work,
+            review: summary(current, true, work.batch ?? undefined),
+          },
+        };
+      } catch (error) {
+        if (
+          !(error instanceof ChatReviewError) ||
+          error.code !== 'REVIEW_LIMIT'
+        )
+          throw error;
+        return {
+          panel,
+          result: {
+            review: summary(panel, true, undefined, 'next-batch-blocked'),
+            remainingPrepared:
+              panel.progress.prepared === undefined
+                ? null
+                : panel.progress.prepared - panel.progress.assessed,
+            nextBatchError: {
+              code: 'REVIEW_LIMIT',
+              retryable: false,
+              message:
+                'The assessment was saved, but the next prepared passage exceeds the packet byte limit. Remaining text was not assessed.',
+            },
+          },
+        };
+      }
     },
   );
   register(
@@ -457,7 +500,13 @@ export function registerChatReviewTools(
         input,
         signal,
       );
-      return { panel, result: { ...sources, review: summary(panel, true) } };
+      return {
+        panel,
+        result: {
+          ...sources,
+          review: summary(panel, true, undefined, 'evidence-read'),
+        },
+      };
     },
   );
   register(

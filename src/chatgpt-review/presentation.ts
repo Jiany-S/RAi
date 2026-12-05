@@ -1,4 +1,17 @@
-import type { ReviewPanel } from './contracts.js';
+import type { ReviewFinding, ReviewPanel } from './contracts.js';
+import { hasCorrection } from './correction.js';
+
+export type FindingGroup = 'corrections' | 'review';
+
+/** Actionability comes from the validated proposal, never the assistant's prose. */
+export function findingGroup(
+  finding: ReviewFinding,
+  format: ReviewPanel['manuscript']['format'],
+): FindingGroup {
+  return finding.proposal?.canAccept && hasCorrection(finding.proposal, format)
+    ? 'corrections'
+    : 'review';
+}
 
 /** Presentation only. These labels never alter a finding or its acceptance rules. */
 const findingLabels: Readonly<Record<string, string>> = {

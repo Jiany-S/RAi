@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { chatReviewTraversal } from '../../src/chatgpt-review/workflow-contracts.js';
+import { digest } from '../../src/chatgpt-review/preparation.js';
 import { projectPaper } from '../../src/citation-projects/supporting-papers.js';
 import { pdfFixture } from '../helpers/document-extract.js';
 import { hashExtraction } from '../../src/citation-projects/contracts.js';
@@ -97,6 +99,7 @@ async function proposal(
   service: ChatReviewService,
   panel: ReviewPanel,
   replacement?: string,
+  stopReason: 'settled' | 'access-unavailable' = 'settled',
 ) {
   const read = await service.source(
     reviewOwner,
@@ -120,12 +123,73 @@ async function proposal(
             'The stated benchmark and improvement match the exact claim.',
         },
       ],
-      stopReason: 'settled',
+      stopReason,
     },
     signal(),
   );
 }
 describe('shared native PDF and LaTeX review workflow', () => {
+  it('blocks an unavailable outcome even if it carries a supported receipt and changed wording', async () => {
+    const f = await fixture('pdf');
+    const assessed = await finding(f.service, f.panel);
+    const proposed = await proposal(
+      f.service,
+      assessed,
+      'Under fixed memory limits, the borrowed method improves performance in the synthetic benchmark.',
+      'access-unavailable',
+    );
+    expect(proposed.findings[0]).toMatchObject({
+      evidenceStatus: 'unavailable',
+      proposal: {
+        canAccept: false,
+        blockedReason: expect.stringContaining('unavailable'),
+      },
+    });
+    expect(proposed.findings[0]!.evidence).toHaveLength(1);
+    await expect(
+      f.service.decide(
+        reviewOwner,
+        {
+          handle: proposed.ref.handle,
+          expectedVersion: proposed.ref.version,
+          findingId: proposed.findings[0]!.id,
+          action: 'accept',
+          idempotencyKey: 'blocked-unavailable',
+        },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_PROPOSAL_BLOCKED' });
+  });
+
+  it('keeps a budget stop without inspected evidence separate from reviewed findings', async () => {
+    const f = await fixture('pdf');
+    const assessed = await finding(f.service, f.panel);
+    const proposed = await f.service.propose(
+      reviewOwner,
+      {
+        handle: assessed.ref.handle,
+        expectedVersion: assessed.ref.version,
+        findingId: assessed.findings[0]!.id,
+        question: 'Does the inspected benchmark support this claim?',
+        evidence: [],
+        stopReason: 'budget',
+      },
+      signal(),
+    );
+    expect(proposed.findings[0]).toMatchObject({
+      evidenceStatus: 'budget-limited',
+      evidence: [],
+      proposal: {
+        canAccept: false,
+        blockedReason: expect.stringContaining('budget'),
+      },
+    });
+    expect(chatReviewTraversal(proposed).evidence).toMatchObject({
+      reviewed: 0,
+      budgetLimited: 1,
+      unchecked: 0,
+    });
+  });
   it.each(['pdf', 'latex'] as const)(
     'blocks an explicitly unchanged %s recommendation without inventing a correction',
     async (format) => {
@@ -983,4 +1047,190 @@ describe('shared native PDF and LaTeX review workflow', () => {
       'main.tex',
     ]);
   });
+});
+
+describe('full manuscript sweep batching', () => {
+  const manuscript =
+    '\\documentclass{article}\n\\begin{document}\n' +
+    Array.from(
+      { length: 99 },
+      (_, i) =>
+        'This is synthetic observation number ' +
+        (i + 1) +
+        ' for the traversal regression.',
+    ).join('\n\n') +
+    '\n\\end{document}';
+  it('records all 99 units in fewer bounded batches and preserves findings and decisions after service reconstruction', async () => {
+    const f = await fixture('latex', { 'main.tex': manuscript });
+    expect(f.panel.progress.prepared).toBe(99);
+    let service = f.service,
+      current = f.panel;
+    const sizes: number[] = [];
+    let savedFinding: string | undefined;
+    while (current.progress.assessed < 99) {
+      const work = await service.work(
+        reviewOwner,
+        { handle: current.ref.handle },
+        signal(),
+      );
+      expect(work.stage).toBe('manuscript-assessment');
+      expect(work.batch).not.toBeNull();
+      const batch = work.batch!;
+      expect(
+        Buffer.byteLength(JSON.stringify(batch.units)),
+      ).toBeLessThanOrEqual(24000);
+      expect(batch.units.length).toBeLessThanOrEqual(20);
+      sizes.push(batch.units.length);
+      current = await service.record(
+        reviewOwner,
+        {
+          handle: current.ref.handle,
+          expectedVersion: current.ref.version,
+          batchId: batch.id,
+          assessments: batch.units.map((u, index) => ({
+            unitId: u.id,
+            findings:
+              sizes.length === 1 && index === 0
+                ? [
+                    {
+                      claim: u.passage.text,
+                      kind: 'possible-omission',
+                      reason: 'Synthetic concern for persistence testing.',
+                      ambiguous: true,
+                    },
+                  ]
+                : [],
+          })),
+        },
+        signal(),
+      );
+      if (sizes.length === 1) {
+        savedFinding = current.findings[0]!.id;
+        current = await service.decide(
+          reviewOwner,
+          {
+            handle: current.ref.handle,
+            expectedVersion: current.ref.version,
+            findingId: savedFinding,
+            action: 'unresolved',
+            idempotencyKey: 'synthetic-sweep-decision',
+          },
+          signal(),
+        );
+      }
+      service = createChatReviewService(f.deps);
+      current = await service.panel(
+        reviewOwner,
+        { handle: current.ref.handle },
+        signal(),
+      );
+      expect(current.findings[0]!.id).toBe(savedFinding);
+      expect(current.findings[0]!.decision).toBe('unresolved');
+    }
+    expect(sizes.length).toBeLessThan(20);
+    expect(sizes.reduce((sum, size) => sum + size, 0)).toBe(99);
+    expect(Math.max(...sizes)).toBeGreaterThan(5);
+    expect(current.progress.assessed).toBe(99);
+    expect(current.counts.unresolved).toBe(1);
+    const end = await service.work(
+      reviewOwner,
+      { handle: current.ref.handle },
+      signal(),
+    );
+    expect(end.batch).toBeNull();
+    expect(end.remainingPrepared).toBe(0);
+    expect(end.stage).toBe('evidence-verification');
+  });
+  it('rejects an incomplete bulk assessment without advancing coverage', async () => {
+    const f = await fixture('latex', { 'main.tex': manuscript });
+    const work = await f.service.work(
+      reviewOwner,
+      { handle: f.panel.ref.handle },
+      signal(),
+    );
+    const batch = work.batch!;
+    expect(batch.units.length).toBeGreaterThan(5);
+    expect(batch.units.length).toBeLessThanOrEqual(20);
+    await expect(
+      f.service.record(
+        reviewOwner,
+        {
+          handle: f.panel.ref.handle,
+          expectedVersion: 0,
+          batchId: batch.id,
+          assessments: batch.units
+            .slice(0, -1)
+            .map((u) => ({ unitId: u.id, findings: [] })),
+        },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ code: 'REVIEW_INVALID_INPUT' });
+    const current = await f.service.panel(
+      reviewOwner,
+      { handle: f.panel.ref.handle },
+      signal(),
+    );
+    expect(current.progress.assessed).toBe(0);
+  });
+});
+
+it('preserves an already issued legacy five-unit batch without accepting a truncated new batch', async () => {
+  const manuscript =
+    '\\documentclass{article}\n\\begin{document}\n' +
+    Array.from(
+      { length: 99 },
+      (_, i) => 'Synthetic legacy recovery paragraph ' + i + '.',
+    ).join('\n\n') +
+    '\n\\end{document}';
+  const f = await fixture('latex', { 'main.tex': manuscript });
+  const current = await f.service.work(
+    reviewOwner,
+    { handle: f.panel.ref.handle },
+    signal(),
+  );
+  const five = current.batch!.units.slice(0, 5);
+  expect(current.batch!.units.length).toBeGreaterThan(5);
+  const assessments = five.map((u) => ({ unitId: u.id, findings: [] }));
+  await expect(
+    f.service.record(
+      reviewOwner,
+      {
+        handle: f.panel.ref.handle,
+        expectedVersion: 0,
+        batchId: current.batch!.id,
+        assessments,
+      },
+      signal(),
+    ),
+  ).rejects.toMatchObject({ code: 'REVIEW_INVALID_INPUT' });
+  const saved = await f.store.load(
+    reviewOwner.subject,
+    f.panel.ref.handle,
+    signal(),
+  );
+  if (!saved) throw Error('MISSING_TEST_STATE');
+  const legacyId = digest([
+    saved.handle,
+    saved.document.revision,
+    five.map((u) => u.id),
+  ]);
+  const recorded = await f.service.record(
+    reviewOwner,
+    {
+      handle: f.panel.ref.handle,
+      expectedVersion: 0,
+      batchId: legacyId,
+      assessments,
+    },
+    signal(),
+  );
+  expect(recorded.progress.assessed).toBe(5);
+  const next = await f.service.work(
+    reviewOwner,
+    { handle: recorded.ref.handle },
+    signal(),
+  );
+  expect(
+    next.batch!.units.every((u) => !five.some((old) => old.id === u.id)),
+  ).toBe(true);
 });

@@ -1,5 +1,5 @@
 import { nativeDownloadLabel } from '../citation-projects/review-output-copy.js';
-import type { ReviewPanel } from './contracts.js';
+import { uncheckedEvidenceFindings, type ReviewPanel } from './contracts.js';
 import { preparedCoverage } from './presentation.js';
 
 interface ProgressContext {
@@ -47,14 +47,21 @@ export function presentReviewProgress(
         : `${quantity} inspected`;
 
   const { accepted, rejected, unresolved, pending } = panel.counts;
+  const unchecked = uncheckedEvidenceFindings(panel).length;
   const decisionHeadline =
-    pending === 1
-      ? '1 finding needs your decision'
-      : pending > 1
-        ? `${pending} findings need your decision`
-        : accepted + rejected + unresolved > 0
-          ? 'No decisions left'
-          : 'No concerns were recorded in the text inspected';
+    unchecked > 0
+      ? `${unchecked} citation ${unchecked === 1 ? 'concern still needs' : 'concerns still need'} source checks`
+      : pending === 1
+        ? '1 finding needs your decision'
+        : pending > 1
+          ? `${pending} findings need your decision`
+          : unresolved === 1
+            ? '1 finding needs follow-up'
+            : unresolved > 1
+              ? `${unresolved} findings need follow-up`
+              : accepted + rejected > 0
+                ? 'No decisions left'
+                : 'No concerns were recorded in the text inspected';
 
   const sourceStale = context.blocked === 'stale' || panel.state === 'stale';
   const snapshotStatus = context.snapshotCheckFailed

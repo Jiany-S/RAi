@@ -72,6 +72,21 @@ scopes fail closed; `newif` declarations do not themselves open a conditional sc
 
 ## Embedded ChatGPT review
 
+Downloaded HTML uses a pure fixed template with escaped manuscript/source text and a restrictive
+document CSP. It loads no scripts, fonts, images or external assets; explicit source links use
+the existing public-source allowlist and suppress referrers. The renderer emits no owner IDs,
+capabilities or private receipts. Human-readable labels do not infer new evidence or decisions;
+exact text and qualification/locator details remain available. Export and ticket redemption keep
+their existing owner/current-source/version fences.
+
+Finding groups and automatic navigation are presentation only. A ready correction requires
+the existing validated acceptance flag and a real edit for the manuscript format; assistant
+prose and coverage cannot confer acceptance. Dismiss/follow-up reuse authenticated,
+version-bound reject/unresolved requests. Navigation consumes a confirmed saved decision,
+never a click or optimistic host snapshot, and creates no second write. Manual navigation,
+uncertain saves, stale sources and foreign review replies retain their existing authority
+boundaries. No persisted report, original manuscript or model tool is changed by grouping.
+
 Compatibility hydration reads capabilities only from private host result metadata, including
 documented explicit MCP envelopes. Public `toolOutput`, message text and widget state cannot
 supply authority. Public/private handle/version conflicts and ambiguous envelopes fail closed;
@@ -593,3 +608,42 @@ remain authoritative. Added/removed word emphasis uses text nodes and semantic m
 document-authored HTML. It reproduces the exact proposal strings and cannot create a source edit
 or enable a no-op acceptance. Host-neutral visible copy does not rewrite stored protocol markers
 or introduce new connection, network, upload or identity privileges.
+
+## Native assessment continuation boundary
+
+Requesting `includeNextBatch:true` after an assessment save reads one bounded next
+batch from the same owned review. It runs no model, creates no researcher decision
+and grants no additional source access. Current-source and final publication checks
+still apply. Returning text never adds assessed units; the next exact batch still
+requires explicit assessments. Host cancellation and user stops remain effective.
+
+### Evidence-stage and optional-read publication guards
+
+Evidence outcomes are derived from saved review state and never create researcher
+approval. Unchecked work excludes researcher-dismissed or deferred findings. An
+unavailable outcome is not contradiction, and a reviewed outcome is not support.
+Only the specific next-packet `REVIEW_LIMIT` can return a successful assessment
+receipt after optional retrieval fails. Final identity, source and version checks
+still gate that response; cancellation, stale state and storage failures are not
+converted into save receipts.
+
+### Oversized manuscript scope after reopening
+
+Available review units are derived from the exact saved passage bytes on every
+read. An unassessed unit that cannot fit alone inside the unchanged 24,000-byte
+packet bound is unavailable scope, not remaining prepared work. The original
+unit/text and original total remain stored. Assessed units, findings and decisions
+are retained. Panel, work, source handoff and restarted services use the same
+availability calculation, so a reopen cannot recommend the permanently failing
+read. If no readable unit exists, the panel requires input rather than reporting a
+complete empty review. Exact previously issued prefixes remain accepted; a
+truncated new packet is still refused. The next-packet error receipt remains a
+defensive fallback, with final publication guards unchanged.
+
+## Adaptive assessment request bound
+
+Hosted JSON MCP requests have a shared Fastify/SDK 256 KiB aggregate cap to carry adaptive
+20-unit assessment packets. Non-JSON and octet-stream compatibility discovery remain capped
+at 32 KiB. Existing 16-request concurrency, actor rate limits, deadline, scopes and per-tool
+text/metadata/count budgets remain in force. A payload beyond the aggregate limit is refused
+before the tool executes; no partial assessment is represented as saved.

@@ -77,6 +77,18 @@ are review reports; LaTeX corrected-project exports preserve imported files and 
 citation additions. See [the shared backend contract](../src/chatgpt-review/README.md) for bounds,
 unsupported replacement edits and recovery. Earlier profiles below are retained independently.
 
+The native panel groups usable validated edits as Ready corrections and other concerns as
+Needs review. Dismiss and Needs follow-up retain the existing authenticated `reject` and
+`unresolved` decision contract. Automatic next selection is local presentation after confirmed
+saved state, including a successful recovery read; it sends no additional decision. Inspection
+coverage, concern counts, pending corrections and researcher decisions remain separate.
+
+The HTML report is a self-contained, deterministic presentation of that saved panel, with
+readable coverage/decision summaries, locations, evidence limits and exact before/after edits.
+Its filename and MIME type remain `rai-review.html` and `text/html; charset=utf-8`.
+All finding states and exact text remain in the artifact. Formatting does not perform a model
+call, write state or relax export ownership/current-source checks.
+
 New component renders use `ui://rai/citation-review-v4.html`; exact v3, v2 and v1 resource aliases
 remain static and document-free for saved cards. Direct artifact delivery prefers ChatGPT's
 `openExternal({href,redirectUrl:false})` extension even when standard MCP links are advertised.
@@ -204,7 +216,10 @@ and local revocation per request. Foreign/deleted and absent IDs share `NOT_FOUN
 | `DELETE /api/citation-projects/:projectId`       | `{expectedVersion}`; hide/purge private content, retain retry tombstones.      |
 | `GET /api/citation-imports/:importId`            | Owned receipt; received/processing reads can schedule bounded extraction.      |
 
-Hosted MCP uses stateless `POST /mcp` with a 32 KiB request cap and 30 s deadline. `GET`/`DELETE`
+Hosted MCP uses stateless `POST /mcp` with a 256 KiB JSON request cap and 30 s deadline. The
+Fastify and SDK caps match so a 20-unit adaptive assessment can carry its claims and reasons.
+Per-tool counts, text limits and source/file-metadata budgets still apply. Non-JSON bodies,
+including compatibility discovery, retain a 32 KiB cap. `GET`/`DELETE`
 return 405. Host must match the configured origin; an Origin header, when supplied, must be that
 origin or `https://chatgpt.com`. Query credentials and MCP session IDs are rejected. At most 16
 requests run concurrently; authenticated actors are limited to 60 requests/minute. Public discovery
@@ -704,3 +719,45 @@ unversioned arXiv request refreshes the index rather than reusing a cached pinne
 See [supporting-PDF intake](citation-review-supporting-pdfs.md). Signed-in GET/POST `/api/citation-projects/:projectId/papers` returns visible page text/section choices or adds an owned permitted PDF. DELETE `.../papers/:paperId` withdraws it. Mutations compare current snapshot, project version and monotonic source generation; server extraction and source bundles preserve original manuscript bytes. Active/saved review and download authority includes this generation. `rai_project_review_open.sourceGeneration` is optional for compatibility and included by the portal. No upload or researcher-decision model tools are added.
 
 Native browser exports prepare the current reviewed file asynchronously, then show an explicit Download prepared file control. The second click invokes host delivery synchronously. The private one-use URL stays in the adapter; its displayed handle/version/kind and expiry must still match. Decisions, newer reviews and disposal discard prepared delivery. A refusal never automatically tries another delivery method.
+
+## Native manuscript batch continuation
+
+`rai_review_record` accepts optional `includeNextBatch:true`. After saving the
+explicit assessments, it returns the same bounded work payload as
+`rai_review_work`, including the next batch, exact remaining prepared count and
+current record arguments. The returned batch is not assessed automatically.
+Omitting the flag preserves the separate work/record flow. The public work entry point retains at most five units for cached older tool schemas; larger returned batches require the new record option. A repeated identical
+saved packet does not duplicate coverage or findings. Existing owner, version,
+current-source and final authorization checks remain authoritative.
+
+### Native evidence handoff and saved-write receipt
+
+Manuscript coverage and evidence outcomes are separate. Current panels derive each
+finding's optional evidence status as unchecked, reviewed, unavailable, or budget-limited
+from the saved proposal outcome. Unavailable and budget-limited outcomes leave the
+unchecked queue, are counted separately, and block new acceptance even if wording and
+a supporting receipt accompanied the outcome. Existing recorded decisions are preserved.
+A reviewed outcome does not establish scientific support.
+After complete coverage, pending unchecked concerns keep traversal in
+`verify-evidence`, pointing to a source read and then an evidence-outcome proposal.
+Rendering a panel does not clear that work or issue finish guidance. Researcher
+dismissals and deferrals are preserved; Accept still requires a validated edit.
+
+If optional next-batch retrieval reaches the passage-byte limit after a successful
+assessment save, the tool returns the authorized saved checkpoint plus nonretryable
+`nextBatchError:REVIEW_LIMIT` and exact remaining coverage. It does not return an
+end-of-text batch or imply that the remaining text was assessed. Identity, current
+source and version publication checks still run; other errors retain their refusals.
+
+### Oversized manuscript scope after reopening
+
+Available review units are derived from the exact saved passage bytes on every
+read. An unassessed unit that cannot fit alone inside the unchanged 24,000-byte
+packet bound is unavailable scope, not remaining prepared work. The original
+unit/text and original total remain stored. Assessed units, findings and decisions
+are retained. Panel, work, source handoff and restarted services use the same
+availability calculation, so a reopen cannot recommend the permanently failing
+read. If no readable unit exists, the panel requires input rather than reporting a
+complete empty review. Exact previously issued prefixes remain accepted; a
+truncated new packet is still refused. The next-packet error receipt remains a
+defensive fallback, with final publication guards unchanged.
