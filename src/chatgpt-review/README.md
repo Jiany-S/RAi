@@ -46,7 +46,7 @@ plan/act/observe/check loop, selective structured state and bounded stopping rul
 - Production uses `createPostgresChatReviewStore(database.pool)`. The memory store is an explicit
   development/test dependency and establishes no production durability.
 - Optional `evidence` is a trusted text-retrieval port. `createPublicChatEvidence` performs bounded
-  Crossref/arXiv metadata and abstract retrieval only when explicitly composed. Search terms are
+  Crossref/arXiv metadata and selected public text retrieval only when explicitly composed. Search terms are
   model-supplied; no draft is silently submitted and no paid inference is added.
 - Optional `provenance` returns a repository and actual fetched commit for this owned snapshot.
   Missing provenance does not acquire a GitHub attestation.
@@ -55,7 +55,9 @@ Public title discovery checks Crossref and arXiv independently, rechecks at most
 from each, then interleaves at most three returned abstracts. An arXiv candidate is rechecked by
 its observed source-URL revision even when it has a DOI; a changed, missing or different requested
 revision is refused. Provider pacing, per-search dispatch ceilings and caller cancellation remain
-authoritative. This retrieves abstracts only and does not add general arXiv PDF access.
+authoritative. Title discovery retrieves abstracts. An explicitly selected versioned arXiv HTTPS PDF
+URL can retrieve page receipts after index verification. The same selection falls back
+to an identified abstract when the PDF cannot be inspected.
 
 Model operations are `open`, `work`, `record`, `source`, `propose` and `panel`. `decide` and
 `export` require the integration's separate authenticated app capability. Service possession
