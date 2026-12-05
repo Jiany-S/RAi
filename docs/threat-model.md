@@ -75,8 +75,9 @@ scopes fail closed; `newif` declarations do not themselves open a conditional sc
 Downloaded HTML uses a pure fixed template with escaped manuscript/source text and a restrictive
 document CSP. It loads no scripts, fonts, images or external assets; explicit source links use
 the existing public-source allowlist and suppress referrers. The renderer emits no owner IDs,
-capabilities or private receipts. Human-readable labels do not infer new evidence or decisions;
-exact text and qualification/locator details remain available. Export and ticket redemption keep
+capabilities or private receipts. Saved repository provenance is escaped text without an outbound
+link. Human-readable labels do not infer new evidence or decisions; exact text and
+qualification/locator details remain available. Export and ticket redemption keep
 their existing owner/current-source/version fences.
 
 Finding groups and automatic navigation are presentation only. A ready correction requires
@@ -647,3 +648,6 @@ Hosted JSON MCP requests have a shared Fastify/SDK 256 KiB aggregate cap to carr
 at 32 KiB. Existing 16-request concurrency, actor rate limits, deadline, scopes and per-tool
 text/metadata/count budgets remain in force. A payload beyond the aggregate limit is refused
 before the tool executes; no partial assessment is represented as saved.
+The JSON 413 response includes static one-unit recovery guidance. Reissuing work checks the
+same owned, current checkpoint, and saving still requires the exact replacement batch ID and
+every issued unit.

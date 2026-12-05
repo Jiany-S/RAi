@@ -127,10 +127,14 @@ They show capacity, not quality.
 ## Earlier engineering log
 
 The deterministic HTML report has controlled content-preservation, repeated-render, hostile-text,
-source-link, scope, source-only edit and 200-finding controls, plus actual service/MCP download
+source-link, scope, escaped repository provenance, source-only edit and 200-finding controls, plus actual service/MCP download
 authority regressions. Browser inspection checks the generated artifact at narrow and wide
 widths. This verifies engineering presentation and export boundaries, not semantic review quality
 or the uncoached professor handoff gate.
+
+The hosted assessment regression covers recovery from HTTP 413 with long multibyte reasons.
+It uses the same saved handle and a new one-unit batch ID, then checks that coverage advances
+only after the smaller save.
 
 Native review grouping/navigation checks exercise the actual DOM controller: real versus
 blocked/no-op proposals, notes without edits, save confirmation and recovery, manual navigation

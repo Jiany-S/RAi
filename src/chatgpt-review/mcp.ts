@@ -46,6 +46,7 @@ import {
   chatOpenInput,
   chatRefInput,
   chatWorkInput,
+  chatAssessmentSizeRecovery,
   chatRecordInput,
   chatSourceInput,
   chatProposeInput,
@@ -107,7 +108,7 @@ class HostReviewError extends Error {
 function summary(
   panel: ReviewPanel,
   findings = false,
-  issuedBatch?: { id: string },
+  issuedBatch?: { id: string; singleUnit?: boolean },
   context:
     | 'operation'
     | 'rendered'
@@ -427,23 +428,37 @@ export function registerChatReviewTools(
   );
   register(
     'rai_review_work',
-    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. This entry point returns at most five units for compatibility with cached tool definitions. For a full manuscript request, start here, then use record with includeNextBatch:true to receive adaptive batches of at most 20 units within 24,000 passage bytes. Assess every returned batch until remainingPrepared is zero and batch:null, then verify the recorded citation concerns. This read neither assesses passages nor records researcher decisions.',
+    'Read the next batch of exact passages for an existing citation review, with unit IDs, citation keys, permitted sources and evidence budgets. This entry point returns at most five units by default. For a full manuscript request, start here, then use record with includeNextBatch:true to receive adaptive batches of at most 20 units within 24,000 passage bytes. Assess every returned batch until remainingPrepared is zero and batch:null, then verify the recorded citation concerns. This read neither assesses passages nor records researcher decisions. ' +
+      chatAssessmentSizeRecovery,
     'rai:read',
     chatWorkInput,
     async (actor, input, signal) => {
-      const { panel, ...work } = await reviews().work(actor, input, signal, 5);
+      const { handle, maxUnits = 5 } = chatWorkInput.parse(input);
+      const { panel, ...work } = await reviews().work(
+        actor,
+        { handle },
+        signal,
+        maxUnits,
+      );
       return {
         panel,
         result: {
           ...work,
-          review: summary(panel, true, work.batch ?? undefined),
+          review: summary(
+            panel,
+            true,
+            work.batch
+              ? { id: work.batch.id, singleUnit: maxUnits === 1 }
+              : undefined,
+          ),
         },
       };
     },
   );
   register(
     'rai_review_record',
-    'Save an explicit assessment for every unit in an issued manuscript batch, with exact contiguous claim text for any findings. Each unit requires its own assessment even when its findings list is empty. Set includeNextBatch:true to receive the next bounded batch in this response and keep assessing without a separate work call. Continue the requested manuscript scope until remainingPrepared:0 and batch:null. Writes the durable review checkpoint and returns finding IDs and coverage. Does not assess the returned batch, accept proposals or edit the manuscript.',
+    'Save an explicit assessment for every unit in an issued manuscript batch, with exact contiguous claim text for any findings. Each unit requires its own assessment even when its findings list is empty. Set includeNextBatch:true to receive the next bounded batch in this response and keep assessing without a separate work call. Continue the requested manuscript scope until remainingPrepared:0 and batch:null. Writes the durable review checkpoint and returns finding IDs and coverage. Does not assess the returned batch, accept proposals or edit the manuscript. ' +
+      chatAssessmentSizeRecovery,
     'rai:write',
     chatRecordInput,
     async (actor, input, signal) => {
