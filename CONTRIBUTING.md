@@ -16,8 +16,9 @@ Coordinate sequential migration numbers with Jiany; reuse shared project/workflo
 See docs/delivery-plan.md for current ownership, acceptance gates and dependency order.
 Earlier sprint plans are historical; docs/history/README.md indexes retained work.
 
-Disclose AI-assisted development according to current course rules; confirm any required form
-before submission. No course-specific disclosure policy has been supplied in this repository.
+The supplied EECE 503P project guide permits AI-assisted coding and holds students responsible
+for understanding, testing, securing and maintaining their code. Record AI assistance honestly;
+do not treat an AI audit as independent human acceptance or code-owner approval.
 
 Never commit private datasets or .env. Log only static messages and sanitized metadata, never raw
 inputs/prompts/provider errors/credentials. Evaluation changes need provenance/version/split,

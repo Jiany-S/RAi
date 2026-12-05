@@ -1,5 +1,10 @@
 # December 5 delivery plan
 
+Current submission audit: [readiness checklist](submission-readiness-20261205.md) and
+[application report](final-technical-report.md). The ordering and open milestones below are the
+earlier delivery plan, not proof of the current deployed revision. Main now includes #209;
+the unsupervised professor handoff gate is still unpassed.
+
 Canonical board: [#141](https://github.com/Jiany-S/RAi/issues/141). Consolidated candidate:
 [#174](https://github.com/Jiany-S/RAi/pull/174), `codex/dec5-release-consolidation`, then main after
 the required checks and independent approving review. Preserve original branches and frozen runs.
