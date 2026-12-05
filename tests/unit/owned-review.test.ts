@@ -4,6 +4,7 @@ import { ReviewSessions } from '../../src/review-ui/service.js';
 import { OwnedReviewSessions } from '../../src/citation-projects/owned-review.js';
 import type { OwnedReviewEngine } from '../../src/citation-projects/owned-review.js';
 import { readOwnedSourceDraft } from '../../src/citation-projects/review-source.js';
+import { hashExtraction } from '../../src/citation-projects/contracts.js';
 import type { CurrentReviewSnapshot } from '../../src/citation-projects/repository.js';
 import type {
   ReviewJournal,
@@ -345,9 +346,25 @@ it('reviews original exact UTF-8 sources/root, preserving BOM/CRLF and source be
       'x'.repeat(140000) +
       '\r\nA method after the extraction limit needs attribution.\r\n\\bibliography{references}\r\n\\end{document}\r\n',
   };
-  const h = await harness(sources),
-    opened = await h.reviews.open(reviewOwner, h.ref, signal());
-  expect(h.initial.snapshot.extraction!.text).not.toContain('A method after');
+  const h = await harness(sources);
+  // Model an older saved intake excerpt even though new imports retain more text.
+  const saved = h.get()!.snapshot;
+  const extraction = saved.extraction!;
+  extraction.text = extraction.text.slice(0, 128 * 1024);
+  extraction.blocks = extraction.blocks
+    .filter((block) => block.start < extraction.text.length)
+    .map((block) => ({
+      ...block,
+      end: Math.min(block.end, extraction.text.length),
+    }));
+  extraction.limitations.push(
+    'SOURCE_TEXT_LIMIT:remaining source text was not extracted',
+  );
+  extraction.derivedHash = hashExtraction(extraction);
+  saved.derivedHash = extraction.derivedHash;
+  saved.limitations = extraction.limitations;
+  const opened = await h.reviews.open(reviewOwner, h.ref, signal());
+  expect(saved.extraction!.text).not.toContain('A method after');
   expect(
     h.engines[0]!.draft({
       sessionId: opened.reviewId,

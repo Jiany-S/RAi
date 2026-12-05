@@ -719,3 +719,11 @@ is retained in a 1 MiB stored representation, including its ending and bibliogra
 PDF extraction remains capped at 128 KiB with its original configuration hash;
 larger PDFs retain explicit text-limit warnings. Processor regressions exercise
 both a source project above 128 KiB and a PDF beyond its unchanged text ceiling.
+
+The persisted extraction JSON has a separate 8 MiB ceiling, covering worst-case
+JSON escaping of the bounded text and metadata. Forward migration 0015 updates
+the database constraint alongside the schema; apply it before running the larger
+source-intake code. A PostgreSQL regression imports and completes a near-budget
+TeX project whose escaped extraction exceeds the previous 1 MiB JSON bound, then
+reopens it with the ending and bibliography intact. PDF payload validation still
+enforces 128 KiB, while source payload validation enforces its 1 MiB UTF-8 bound.

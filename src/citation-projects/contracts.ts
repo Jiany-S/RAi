@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const MAX_PDF_EXTRACTED_BYTES = 128 * 1024;
 // Reachable TeX/BibTeX sources already have a 1,000,000-byte preparation budget.
 // Preserve that complete representation, including separators, without changing
 // the separate PDF extraction or per-tool response budgets.
@@ -180,7 +181,10 @@ export const extractionPayloadSchema = extractionDataSchema
   .extend({ derivedHash: hash })
   .superRefine((value, context) => {
     if (
-      Buffer.byteLength(value.text, 'utf8') > MAX_EXTRACTED_BYTES ||
+      Buffer.byteLength(value.text, 'utf8') >
+        (value.format === 'pdf'
+          ? MAX_PDF_EXTRACTED_BYTES
+          : MAX_EXTRACTED_BYTES) ||
       !value.text.trim() ||
       value.text.includes('\0') ||
       invalidUnicode.test(value.text) ||

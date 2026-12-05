@@ -203,7 +203,7 @@ export const citationDocumentSnapshots = pgTable(
     }),
     check(
       'citation_snapshots_bounds',
-      sql`${t.sequence}>0 and length(${t.filename}) between 1 and 255 and ${t.state} in ('received','processing','ready','partial','blocked','failed') and ((${t.state} in ('ready','partial')) = (${t.extraction} is not null)) and ((${t.extraction} is not null) = (${t.derivedHash} is not null and ${t.extractorVersion} is not null)) and (${t.derivedHash} is null or ${t.derivedHash} ~ '^[a-f0-9]{64}$') and jsonb_typeof(${t.limitations})='array' and jsonb_array_length(${t.limitations})<=32 and octet_length(${t.limitations}::text)<=32768 and (${t.extraction} is null or octet_length(${t.extraction}::text)<=1048576)`,
+      sql`${t.sequence}>0 and length(${t.filename}) between 1 and 255 and ${t.state} in ('received','processing','ready','partial','blocked','failed') and ((${t.state} in ('ready','partial')) = (${t.extraction} is not null)) and ((${t.extraction} is not null) = (${t.derivedHash} is not null and ${t.extractorVersion} is not null)) and (${t.derivedHash} is null or ${t.derivedHash} ~ '^[a-f0-9]{64}$') and jsonb_typeof(${t.limitations})='array' and jsonb_array_length(${t.limitations})<=32 and octet_length(${t.limitations}::text)<=32768 and (${t.extraction} is null or octet_length(${t.extraction}::text)<=8388608)`,
     ),
   ],
 );

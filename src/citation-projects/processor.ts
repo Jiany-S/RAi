@@ -14,6 +14,7 @@ import { HOSTED_MAX_SOURCE_FILES } from '../review-ui/contracts.js';
 import {
   hashExtraction,
   MAX_EXTRACTED_BYTES,
+  MAX_PDF_EXTRACTED_BYTES,
   processingOutcomeSchema,
 } from './contracts.js';
 import type {
@@ -28,13 +29,11 @@ import type {
 
 const sha = (value: string | Uint8Array) =>
   createHash('sha256').update(value).digest('hex');
-// PDF extraction keeps its original bound when source-ZIP storage grows.
-const pdfMaxTextBytes = 128 * 1024;
 const configHash = sha(
   JSON.stringify({
     maxPages: 50,
     maxBytes: 10 * 1024 * 1024,
-    maxTextBytes: pdfMaxTextBytes,
+    maxTextBytes: MAX_PDF_EXTRACTED_BYTES,
     maxSourceFiles: 40,
     maxSourceBytes: 1000000,
     noOcr: true,
@@ -80,7 +79,7 @@ export async function extractCitationUpload(
         {
           signal,
           deadlineAt: Date.now() + 10000,
-          maxChars: pdfMaxTextBytes,
+          maxChars: MAX_PDF_EXTRACTED_BYTES,
         },
       );
       const coverage = result.pageCoverage;
