@@ -126,11 +126,8 @@ with an explicit `abstractSource`/`textSource: inspectedText` reference. No insp
 
 The host makes no public-index calls by default. Set `RAI_REVIEW_PUBLIC_METADATA=true` explicitly
 to enable existing Crossref/arXiv metadata and available abstracts. The process dispatch ceiling
-is `RAI_REVIEW_PUBLIC_REQUESTS` (default 100, maximum 250); it includes retries. The native
-review tool can read explicitly selected PMLR originals, exact versioned arXiv PDFs,
-or public HTML from exact configured hosts. `RAI_REVIEW_PUBLIC_WEB_HOSTS` defaults to `openai.com`,
-`developers.openai.com` and `developer.mozilla.org`. Set it to a JSON list of exact hostnames to replace that list,
-or to `[]` to disable public HTML retrieval. No implicit searches or model calls are added. The selected adapter remains
+is `RAI_REVIEW_PUBLIC_REQUESTS` (default 100, maximum 250); it includes retries. No implicit draft
+search terms, full-text download, model calls or paid search is added. The selected adapter remains
 replaceable by #144's owner/grant-aware source port.
 
 With the public adapter enabled, authorized discovery can use `{searchTerms, discoveryOnly: true}`

@@ -224,7 +224,7 @@ it('routes exact PMLR selection before indexes and gives two independent searche
   expect(download).toHaveBeenCalledTimes(4);
   await expect(
     port.search('https://evil.example/private', signal()),
-  ).rejects.toMatchObject({ code: 'WEB_SOURCE_URL_REFUSED' });
+  ).rejects.toMatchObject({ code: 'PMLR_URL_REFUSED' });
   expect(index).not.toHaveBeenCalled();
 });
 

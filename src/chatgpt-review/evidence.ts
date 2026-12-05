@@ -1,4 +1,3 @@
-import { arxivPdfLimits, readArxivPdf, selectedArxivPdf } from './arxiv-pdf.js';
 import { createCrossrefResolver } from '../connectors/crossref/index.js';
 import {
   createArxivResolver,
@@ -18,30 +17,15 @@ import { createSelectedFileFetcher } from '../citation-projects/file-fetch.js';
 import type { SelectedFileFetcher } from '../citation-projects/file-fetch.js';
 import type { extractDocument } from '../documents/extract.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import {
-  canonicalArxivWork,
-  exactSourceQuery,
-  exactSourceMatches,
-} from './source-query.js';
+import { exactSourceQuery, exactSourceMatches } from './source-query.js';
 
-import { publicEvidenceUrl } from '../references/audit/public-web-url.js';
-import {
-  createPublicWebSource,
-  defaultPublicWebHosts,
-  publicWebLimits,
-  PublicWebSourceError,
-} from './public-web-source.js';
-
-/** Public indexes plus explicit PMLR and configured public webpage selection. */
+/** Public indexes and explicit canonical PMLR publication selection. No model or arbitrary URL fetch. */
 export function createPublicChatEvidence(
   options: {
     fetch?: typeof fetch;
     maxRequests?: number;
     publicationFetcher?: SelectedFileFetcher;
     extractPublication?: typeof extractDocument;
-    arxivPdfFetcher?: SelectedFileFetcher;
-    publicWebHosts?: readonly string[];
-    publicWebFetcher?: SelectedFileFetcher;
   } = {},
 ): ChatEvidencePort {
   const maximum = options.maxRequests ?? 60;
@@ -81,40 +65,9 @@ export function createPublicChatEvidence(
       ? { extract: options.extractPublication }
       : {}),
   });
-  const webHosts = new Set(options.publicWebHosts ?? defaultPublicWebHosts);
-  const webDownload =
-    options.publicWebFetcher ??
-    createSelectedFileFetcher({
-      allowedHosts: [...webHosts],
-      maxBytes: publicWebLimits.maxBytes,
-      timeoutMs: publicWebLimits.timeoutMs,
-      accept: 'text/html',
-    });
-  const web = createPublicWebSource((url, signal, budget) => {
-    reserve();
-    return webDownload(url, signal, budget);
-  });
-  const arxivDownload =
-    options.arxivPdfFetcher ??
-    createSelectedFileFetcher({
-      allowedHosts: ['arxiv.org'],
-      maxBytes: arxivPdfLimits.maxBytes,
-      timeoutMs: arxivPdfLimits.timeoutMs,
-    });
   const search: ChatEvidencePort['search'] = async (terms, signal) => {
     if (canonicalPmlrUrl(terms)) return publication(terms, signal);
     const exact = exactSourceQuery(terms);
-    const pdfUrl = selectedArxivPdf(terms);
-    if (
-      !exact &&
-      /^https?:\/\//iu.test(terms) &&
-      !/proceedings\.mlr\.press/iu.test(terms)
-    ) {
-      const url = publicEvidenceUrl(terms);
-      if (!url || !webHosts.has(new URL(url).hostname))
-        throw new PublicWebSourceError('WEB_SOURCE_URL_REFUSED');
-      return web(url, signal);
-    }
     if (
       !exact &&
       (/^https?:\/\//iu.test(terms) || /proceedings\.mlr\.press/iu.test(terms))
@@ -124,52 +77,16 @@ export function createPublicChatEvidence(
     if (exact) {
       const resolver = resolvers[exact.kind === 'doi' ? 0 : 1]!;
       const result = await resolver.lookupById(
-        exact.kind === 'doi'
-          ? { doi: exact.doi }
-          : { arxivId: pdfUrl ? canonicalArxivWork(exact.query) : exact.query },
+        exact.kind === 'doi' ? { doi: exact.doi } : { arxivId: exact.query },
         { signal },
       );
-      if (result.status === 'found') {
-        const matched = result.records.filter((record) =>
-          exactSourceMatches(exact, record),
+      if (result.status === 'found')
+        records.push(
+          ...result.records.filter(
+            (record) =>
+              exactSourceMatches(exact, record) && !!record.abstract?.trim(),
+          ),
         );
-        const pdfRecord = matched[0];
-        if (pdfUrl && exact.kind === 'arxiv' && pdfRecord && !signal.aborted) {
-          const {
-            title,
-            authors,
-            year,
-            venue,
-            type,
-            source,
-            sourceUrl,
-            retrievedAt,
-          } = pdfRecord;
-          const pages = await readArxivPdf(
-            pdfUrl,
-            {
-              title,
-              authors,
-              year,
-              venue,
-              type,
-              doi: null,
-              arxivId: canonicalArxivWork(exact.query),
-              source,
-              sourceUrl,
-              retrievedAt,
-            },
-            (url, caller, budget) => {
-              reserve();
-              return arxivDownload(url, caller, budget);
-            },
-            signal,
-            options.extractPublication,
-          );
-          if (pages.length) return pages;
-        }
-        records.push(...matched.filter((record) => !!record.abstract?.trim()));
-      }
     }
     if (!exact) {
       const lists = await Promise.all(
@@ -270,11 +187,6 @@ export function createPublicChatEvidence(
         record,
         identityOrigin: 'retrieved',
         limitations: [
-          ...(pdfUrl
-            ? [
-                'The exact arXiv PDF was unavailable or yielded no usable extracted text.',
-              ]
-            : []),
           'Public-index metadata and abstract only; publisher full text was not inspected.',
           'Identifier matching establishes index consistency, not scientific truth or claim support.',
         ],

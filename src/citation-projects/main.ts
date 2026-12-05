@@ -152,9 +152,6 @@ async function main() {
               ? {
                   evidence: createPublicChatEvidence({
                     maxRequests: config.RAI_REVIEW_PUBLIC_REQUESTS,
-                    ...(config.RAI_REVIEW_PUBLIC_WEB_HOSTS
-                      ? { publicWebHosts: config.RAI_REVIEW_PUBLIC_WEB_HOSTS }
-                      : {}),
                   }),
                 }
               : {}),

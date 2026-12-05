@@ -53,7 +53,6 @@ export type PublicAddress = { address: string; family: 4 | 6 };
 export interface FileDownloadResponse {
   status: number;
   contentLength?: string;
-  contentType?: string;
   body: AsyncIterable<Uint8Array>;
   close(): void;
 }
@@ -129,7 +128,6 @@ async function download(input: {
   url: URL;
   address: PublicAddress;
   signal: AbortSignal;
-  accept?: 'text/html';
 }): Promise<FileDownloadResponse> {
   return new Promise((resolve, reject) => {
     const connection = request(
@@ -144,9 +142,7 @@ async function download(input: {
         lookup: (_host, _options, callback) =>
           callback(null, input.address.address, input.address.family),
         headers: {
-          accept:
-            input.accept ??
-            'application/pdf, application/zip, application/octet-stream',
+          accept: 'application/pdf, application/zip, application/octet-stream',
         },
       },
       (response) =>
@@ -155,9 +151,6 @@ async function download(input: {
           ...(response.headers['content-length'] === undefined
             ? {}
             : { contentLength: response.headers['content-length'] }),
-          ...(response.headers['content-type'] === undefined
-            ? {}
-            : { contentType: response.headers['content-type'] }),
           body: response,
           close: () => response.destroy(),
         }),
@@ -180,7 +173,6 @@ export function createSelectedFileFetcher(options: {
   maxBytes?: number;
   timeoutMs?: number;
   allowEmpty?: boolean;
-  accept?: 'text/html';
   resolve?: (hostname: string) => Promise<readonly PublicAddress[]>;
   transport?: typeof download;
 }): SelectedFileFetcher {
@@ -274,12 +266,7 @@ export function createSelectedFileFetcher(options: {
       )
         throw new FileFetchError('FILE_HOST_NOT_PUBLIC');
       response = await stopped(signal, async () => {
-        const value = await transport({
-          url,
-          address: addresses[0]!,
-          signal,
-          ...(options.accept ? { accept: options.accept } : {}),
-        });
+        const value = await transport({ url, address: addresses[0]!, signal });
         if (signal.aborted) {
           try {
             value.close();
@@ -296,11 +283,6 @@ export function createSelectedFileFetcher(options: {
             ? 'FILE_ACCESS_UNAVAILABLE'
             : 'FILE_DOWNLOAD_FAILED',
         );
-      if (
-        options.accept === 'text/html' &&
-        !/^text\/html(?:\s*;|$)/iu.test(response.contentType ?? '')
-      )
-        throw new FileFetchError('FILE_DOWNLOAD_FAILED');
       if (
         response.contentLength !== undefined &&
         (!/^\d+$/.test(response.contentLength) ||
