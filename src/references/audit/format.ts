@@ -1,5 +1,10 @@
+import { publicEvidenceUrl } from './public-web-url.js';
 import { addEntry, parse, write } from '../bibtex/index.js';
-import { referenceFromBibtex, matchRecord } from '../match/index.js';
+import {
+  referenceFromBibtex,
+  referenceUrlFromBibtex,
+  matchRecord,
+} from '../match/index.js';
 import type { Draft, Gap } from './scan.js';
 import {
   draftRevision,
@@ -91,6 +96,7 @@ const typeFields: Record<string, [string, string | null]> = {
   report: ['techreport', 'institution'],
   preprint: ['misc', null],
   'posted-content': ['misc', null],
+  webpage: ['misc', null],
 };
 
 function fairmetaVenueField(type: string) {
@@ -199,7 +205,7 @@ export function formatCitation(
   if (
     source.slice(gap.start, gap.end) !== gap.claim ||
     project.proseSources[gap.file]?.slice(gap.start, gap.end) !== gap.claim ||
-    /[\\{}$]/.test(gap.claim)
+    /[\\{}$]/.test(gap.claim.replace(/\\[$%&#_]/gu, ''))
   )
     return review('ambiguous-insertion');
   // Generic templates also allow a citation at a plain clause boundary.
@@ -264,6 +270,14 @@ export function formatCitation(
     return review('template-required-metadata');
   const ids = workIdentifiers(record);
   const bound = evidence.existingBibliography;
+  const webUrl =
+    !fairmeta &&
+    record.source === 'public-web' &&
+    record.type === 'webpage' &&
+    evidence.scope === 'full-text-passage' &&
+    publicEvidenceUrl(record.sourceUrl) === record.sourceUrl
+      ? record.sourceUrl
+      : undefined;
   if (
     bound &&
     (fairmeta ||
@@ -272,7 +286,8 @@ export function formatCitation(
       !existingBibliographyBindingMatches(draft, record, bound))
   )
     return review('existing-bibliography-binding-mismatch');
-  if (!ids.length && !bound) return review('identifier-required-for-insertion');
+  if (!ids.length && !bound && !webUrl)
+    return review('identifier-required-for-insertion');
   const doi = fairmeta
     ? record.doi
     : ids.find((id) => id.startsWith('doi:'))?.slice(4);
@@ -304,7 +319,15 @@ export function formatCitation(
           matchRecord(reference, record).classification !== 'match')
       )
         return review('conflicting-bibliography-record');
-      if (sharedId || boundEntry) {
+      const entryUrl = webUrl ? referenceUrlFromBibtex(entry) : undefined;
+      const sharedUrl = !!entryUrl && publicEvidenceUrl(entryUrl) === webUrl;
+      if (
+        sharedUrl &&
+        (entryIds.length ||
+          matchRecord(reference, record).classification !== 'match')
+      )
+        return review('conflicting-bibliography-record');
+      if (sharedId || boundEntry || sharedUrl) {
         // Existing unversioned arXiv entries may identify the same work and are
         // reused unchanged. Explicit conflicting/unknown versions fail above.
         const fields = template.requiredBibFields?.[entry.type] ?? [];
@@ -366,7 +389,11 @@ export function formatCitation(
     // Share new keys across claims with the same verified identifier set.
     const keyDigest = fairmeta
       ? evidence.id
-      : fingerprint(['citation-work-key@1', ids]);
+      : fingerprint(
+          webUrl
+            ? ['citation-web-key@1', webUrl]
+            : ['citation-work-key@1', ids],
+        );
     key = 'rai-' + keyDigest.slice(0, 12);
     if (occupied.has(key)) return review('key-collision');
     const old = project.sources[file]!;
@@ -396,7 +423,9 @@ export function formatCitation(
       ...(arxivId
         ? ['eprint = {' + arxivId + '}', 'archivePrefix = {arXiv}']
         : []),
-      ...(versionedArxivUrl ? ['url = {' + versionedArxivUrl + '}'] : []),
+      ...(webUrl || versionedArxivUrl
+        ? ['url = {' + (webUrl ?? versionedArxivUrl) + '}']
+        : []),
     ];
     const added = addEntry(
       bib.document,

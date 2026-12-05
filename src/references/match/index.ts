@@ -253,6 +253,16 @@ export function literal(expression: string): string | undefined {
   }
   return undefined;
 }
+/** Read a literal URL without expanding BibTeX macros. */
+export function referenceUrlFromBibtex(
+  entry: ParsedBibtexEntry,
+): string | undefined {
+  const field = entry.fields.find(
+    (field) => field.name.toLowerCase() === 'url',
+  );
+  return field ? literal(field.expression) : undefined;
+}
+
 export function referenceFromBibtex(entry: ParsedBibtexEntry): ReferenceEntry {
   const fields = new Map(
     entry.fields.map((f) => [f.name.toLowerCase(), literal(f.expression)]),

@@ -191,6 +191,10 @@ record/identifier/URL version markers and consistent or absent-marker legacy com
 This repairs a reproduced Plus workflow blocker; it is not yet
 deployed/native acceptance, researcher semantic approval or measured citation-quality evidence.
 
+Native public webpage evidence has a controlled service regression covering configured-host
+retrieval, table extraction, stable receipts, a pending LaTeX preview and canonical mismatch.
+This is engineering evidence. Hosted acceptance and citation accuracy require separate checks.
+
 Grouped-endinput regressions retain the initial false `citep` availability and cover current-line
 LF/CRLF/CR handling, parent resumption, masked/inactive examples, safe fresh `cite` selection and
 refusal of incompatible saved acceptance. These are controlled engineering checks, not a native or

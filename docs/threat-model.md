@@ -131,7 +131,11 @@ sharing the three-result cap. ArXiv candidates retain their observed source-URL 
 recheck even when a DOI is present; another or unknown requested revision cannot supply its text.
 The same per-search dispatch ceiling, provider pacing/deadlines and caller cancellation apply.
 Index abstracts remain untrusted, abstract-only evidence; neither identity nor a quote authorizes
-a researcher decision. No caller URL fetch or general arXiv PDF retrieval is added.
+a researcher decision. Native HTML selection accepts an explicit HTTPS path on a configured
+exact hostname, without query strings or credentials. The bounded downloader pins a public DNS
+answer for TLS and refuses redirects. The parser reads inert document text and does not load
+scripts or subresources. A receipt binds retrieved text to the selected URL; a conflicting
+canonical address is refused. Page-declared metadata is not independent identity verification.
 
 Export attachments use a short-lived one-use bearer URL outside model-visible content, tied to
 the originating OAuth authorization and current saved review version. Native host download is

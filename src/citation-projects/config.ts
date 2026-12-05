@@ -81,6 +81,17 @@ const schema = z
     RAI_PROJECT_FILE_NATIVE_REGIONAL_HOSTS: z
       .enum(['true', 'false'])
       .default('false'),
+    RAI_REVIEW_PUBLIC_WEB_HOSTS: json(
+      z
+        .array(
+          z
+            .string()
+            .regex(
+              /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/u,
+            ),
+        )
+        .max(20),
+    ).optional(),
     RAI_REVIEW_PUBLIC_METADATA: z.enum(['true', 'false']).default('false'),
     RAI_CHATGPT_UI: z.enum(['true', 'false']).default('false'),
     RAI_REVIEW_SUPPLIED_SOURCES: z.enum(['true', 'false']).default('false'),

@@ -1,3 +1,4 @@
+import { publicEvidenceUrl } from '../references/audit/public-web-url.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Actor } from '../domain/context.js';
 import { actorSchema } from '../domain/context.js';
@@ -610,6 +611,9 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       } else {
         const publicationUrl = canonicalPmlrUrl(input.searchTerms!);
         const exact = exactSourceQuery(input.searchTerms!);
+        const webUrl = exact
+          ? undefined
+          : publicEvidenceUrl(input.searchTerms!);
         selected = publicationUrl
           ? s.document.sources
               .filter(
@@ -618,7 +622,13 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
               )
               .slice(0, 3)
           : s.document.sources
-              .filter((v) => cachedSourceMatches(input.searchTerms!, v))
+              .filter((v) =>
+                webUrl
+                  ? v.record?.source === 'public-web' &&
+                    v.locator.kind === 'web' &&
+                    v.locator.url === webUrl
+                  : cachedSourceMatches(input.searchTerms!, v),
+              )
               .slice(0, 3);
         if (!selected.length && deps.evidence) {
           const discovered = await deps.evidence.search(
