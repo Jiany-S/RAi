@@ -641,6 +641,24 @@ complete empty review. Exact previously issued prefixes remain accepted; a
 truncated new packet is still refused. The next-packet error receipt remains a
 defensive fallback, with final publication guards unchanged.
 
+## Developer usage metrics (opt-in)
+
+`RAI_USAGE_METRICS_FILE` enables a local append-only JSONL record of hosted MCP
+tool calls for developer evaluation (`docs/usage-metrics.md`). It is unset by
+default. Events are built from an allowlisted schema: tool name, timing, outcome,
+static error code, coverage/decision counts, decision action and export kind.
+Calls refused at the `/mcp` edge (OAuth, rate/capacity limits, SDK input
+validation, unknown tool) are recorded by static code only; the refused
+arguments and SDK message text are not stored.
+Subjects, review handles and owned review IDs are stored only as keyed HMAC-SHA256 pseudonyms;
+the key is derived with HKDF from the active encryption key and never written.
+Manuscript, evidence and query text, titles, filenames, URLs, project/snapshot
+IDs, tokens and UI capabilities are never recorded. Pseudonyms are linkable
+within one key, so the file is still private research data: keep it outside Git
+(`.rai-usage/` is ignored) and out of shared logs. A failing or slow sink cannot
+change, delay or fail a tool result. The file has no retention job; delete it
+with the pilot data.
+
 ## Adaptive assessment request bound
 
 Hosted JSON MCP requests have a shared Fastify/SDK 256 KiB aggregate cap to carry adaptive
