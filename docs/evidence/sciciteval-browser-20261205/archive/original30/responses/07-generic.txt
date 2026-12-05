@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_3eef9c4b91ff",
+"verdict": "supported",
+"claimQuote": "a drop-in replacement of MNIST and whilst providing a more challenging alternative for benchmarking machine learning algorithms and create good benchmark.",
+"evidenceQuote": "This paper introduced Fashion-MNIST, a fashion product images dataset intended to be a drop-in replacement of MNIST and whilst providing a more challenging alternative for benchmarking machine learning algorithm. The images in Fashion-MNIST are converted to a format that matches that of the MNIST dataset, making it immediately compatible with any machine learning package capable of working with the original MNIST dataset.Our aim with this work is to create a good benchmark dataset",
+"reason": "The passage explicitly confirms all three stated objectives: replacing MNIST, providing a more challenging benchmarking alternative, and creating a good benchmark dataset."
+}
+]
+}

@@ -38,7 +38,9 @@ export const reviewFindingSchema = z.strictObject({
   kind: z.string().max(160),
   reason: z.string().max(16000),
   /** A recorded evidence outcome is separate from support and researcher acceptance. */
-  evidenceStatus: z.enum(['unchecked', 'reviewed', 'unavailable']).optional(),
+  evidenceStatus: z
+    .enum(['unchecked', 'reviewed', 'unavailable', 'budget-limited'])
+    .optional(),
   manuscript: exactPassageSchema,
   evidence: z
     .array(

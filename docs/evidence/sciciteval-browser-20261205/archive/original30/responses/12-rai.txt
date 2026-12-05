@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_90548fa82665",
+"verdict": "partially-supported",
+"claimQuote": "Paper didn't mention the total number of images explicitly",
+"evidenceQuote": "Tokyo 24/7 (=test) andTokyoTM train/val are all geographically disjoint.Further details on the splits are given in appendix B.",
+"reason": "The passage supports weak supervision, dataset image and query counts, and geographically disjoint Tokyo splits. However, it cannot establish that the entire paper omits the total TokyoTM image count, particularly because additional details appear in Appendix B."
+}
+]
+}

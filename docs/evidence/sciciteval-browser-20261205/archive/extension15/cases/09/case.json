@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_9bc884673a22",
+    "citationContext": "To ensure the fair comparison that needs to be similar for each variant, the authors tuned the hyperparameters individually for each variant, and use random search to 1) obtain good hyperparameters and 2) collect enough amount of samples for analyzing the general effect of each variant.",
+    "citedPassage": "For fair comparison, the setup needs to be similar for each variant.Different variants might require different settings of hyperparameters to give good performance, and we are interested in the best performance that can be achieved with each variant.For this reason we chose to tune the hyperparameters like learning rate or amount of input noise individually for each variant.Since hyperparameter space is large and impossible to traverse completely, random search was used in order to obtain good-performing hyperparameters [18] for every combination of variant and dataset.Random search was also chosen for the added benefit of providing enough data for analyzing the general effect of various hyperparameters on the performance of each LSTM variant (Section V-B)."
+  }
+]

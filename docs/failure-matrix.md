@@ -689,6 +689,8 @@ Native export user gesture: async preparation must not call openExternal. A sepa
 | Complete paragraph coverage hides unchecked citation concerns | Explicit unchecked/reviewed/unavailable outcomes; source then proposal navigation; no terminal render until pending unchecked work is accounted for; verification button remains available at zero paragraphs | Actual SDK two-concern handoff and DOM continuation/stale-click/deferred-decision controls; native acceptance remains open   |
 | Optional next packet exceeds byte cap after a successful save | Return the saved checkpoint and a separate nonretryable next-packet error with remaining scope; identical replay does not double count                                                                        | Original 8,200-CJK-character inline-comment case through actual SDK, plus account switch before publication; no cap increase |
 
+A saved access or budget stop cannot make a new correction acceptable. The workflow tests cover a supported receipt with unavailable access, and a budget stop without an inspected passage. The latter is counted separately from completed source checks.
+
 ### Oversized manuscript scope after reopening
 
 Available review units are derived from the exact saved passage bytes on every
@@ -725,3 +727,11 @@ defensive fallback, with final publication guards unchanged.
 | Failed publication carries observed full coverage      | Retain reliability failure without counting completed coverage                 | `usage-summary.test.ts`                                   |
 | Unknown caller-supplied tool name matches RAi spelling | Normalize to `rai_unknown_tool`, including before authentication               | `usage-metrics.test.ts`, `mcp-edge-usage-metrics.test.ts` |
 | Event falls after the report as-of time                | Exclude from every metric and displayed window                                 | `usage-report.test.ts`                                    |
+
+## Adaptive hosted assessment payloads
+
+The JSON HTTP and MCP SDK limits are both 256 KiB, allowing a full 20-unit assessment with
+ordinary claim/reason text. The octet-stream discovery and non-JSON bounds remain 32 KiB.
+`chatgpt-adaptive-http.test.ts` reproduces the previous 413, verifies that all 20 assessments
+reach the authenticated handler, and checks missing/read-only credentials and the aggregate cap.
+`citation-discovery-compat.test.ts` retains the exact 32 KiB discovery boundary controls.

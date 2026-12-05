@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_f7281d181652",
+"verdict": "partially-supported",
+"claimQuote": "most automated metrics can provide quality estimates after a language model generates one token or a parietal output",
+"evidenceQuote": "these functions are usually not per-token differentiable: like humans, metrics can only offer quality estimates for full generations.Reinforcement Learning (RL) offers a natural path forward for optimizing non-differentiable, scalar objectives",
+"reason": "The passage supports full-generation evaluation, non-differentiability of newer metrics, and RL-based optimization. However, it contradicts the claim that metrics can evaluate single-token or partial outputs and does not establish BLEU's differentiability."
+}
+]
+}

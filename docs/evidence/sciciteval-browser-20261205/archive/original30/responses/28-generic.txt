@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_cf6065a9e575",
+"verdict": "partially-supported",
+"claimQuote": "uses Mini-Batch gradient descent and Stochastic gradient descent to transform the white noise image",
+"evidenceQuote": "we perform gradient descent on a white noise image",
+"reason": "The passage supports gradient descent from white noise to match content and style representations, but specifies neither Mini-Batch nor Stochastic gradient descent. It does not establish that the full work omits justification or alternatives."
+}
+]
+}

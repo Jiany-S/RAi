@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_7b6061d67e7e",
+    "citationContext": "The authors use the randomly sampled z(str) to measure explicit planning as they aim to disentangle explicit planning from any structural attribute.  They also use z(pln) from zero explicit planning to measure the structural attributes since a flat expression can expose any structural attribute that is not mixed with arbitrary musical expression.",
+    "citedPassage": "We verify whether the latent representations are well-disentangled by appropriate information[24]. To this end, each model infers the latent representations z^{(\\text{pln})} and z^{(\\text{str})} from the test sets. Each model also randomly samples \\tilde{z}^{(\\text{str})} and infers z^{(\\text{pln})}_{0}\\sim q_{\\phi}(z^{(\\text{pln})}|x_{0}). We use z^{(\\text{pln})}_{0} to measure the structural attribute, since z^{(\\text{pln})}_{0} represents a flat expression where the structural attribute can be solely exposed. Each model generates new outputs as x^{(\\text{pln})}\\sim p_{\\theta}(x^{(\\text{pln})}|z^{(\\text{pln})},\\tilde{z}^{(\\text{str})},y) and x^{(\\text{str})}\\sim p_{\\theta}(x^{(\\text{str})}|z^{(\\text{pln})}_{0},z^{(\\text{str})},y). Then, we compute a new signal \\tilde{I}^{(\\text{pln})} from x^{(\\text{pln})} using the polynomial regression. The MSE values are calculated as \\text{MSE}_{\\text{p}}=\\text{MSE}(\\tilde{I}^{(\\text{pln})},I^{(\\text{pln})}) and \\text{MSE}_{\\text{s}}=\\text{MSE}(x^{(\\text{str})},k-I^{(\\text{pln})})."
+  }
+]

@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_0bc1bbcdf93f",
+"verdict": "supported",
+"claimQuote": "they can provide quality estimates only after a language model generates a full sequence.",
+"evidenceQuote": "these functions are usually not per-token differentiable: like humans, metrics can only offer quality estimates for full generations.Reinforcement Learning (RL) offers a natural path forward for optimizing non-differentiable, scalar objectives",
+"reason": "The passage supports sequence-level quality estimation, the usual lack of per-token differentiability, and RL-based optimization. It provides neither a formal definition nor clarification of earlier metrics' differentiability."
+}
+]
+}

@@ -135,6 +135,36 @@ function nextBatch(
       }
     : null;
 }
+function evidenceLimit(stopReason: string | undefined) {
+  if (stopReason === 'access-unavailable')
+    return {
+      status: 'unavailable' as const,
+      reason: 'Permitted evidence was unavailable for this concern.',
+    };
+  if (stopReason === 'budget')
+    return {
+      status: 'budget-limited' as const,
+      reason:
+        'The evidence budget was reached before this concern was resolved.',
+    };
+  return undefined;
+}
+function evidenceOutcomeView(finding: ChatReviewState['findings'][number]) {
+  const { proposal, decision } = finding.view;
+  const limit = evidenceLimit(finding.stopReason);
+  return {
+    evidenceStatus: proposal ? (limit?.status ?? 'reviewed') : 'unchecked',
+    ...(limit && proposal && decision !== 'accepted'
+      ? {
+          proposal: {
+            ...proposal,
+            canAccept: false,
+            blockedReason: limit.reason,
+          },
+        }
+      : {}),
+  };
+}
 function panelValue(s: ChatReviewState): ReviewPanel {
   const counts = { accepted: 0, rejected: 0, unresolved: 0, pending: 0 };
   for (const f of s.findings) counts[f.view.decision]++;
@@ -181,11 +211,7 @@ function panelValue(s: ChatReviewState): ReviewPanel {
     counts,
     findings: s.findings.map((f) => ({
       ...f.view,
-      evidenceStatus: f.view.proposal
-        ? f.stopReason === 'access-unavailable'
-          ? 'unavailable'
-          : 'reviewed'
-        : 'unchecked',
+      ...evidenceOutcomeView(f),
       evidence: f.view.evidence.map((view) => {
         // Derive a presentation link from the same saved receipt/source on every read,
         // including reviews created before this optional display field existed.
@@ -746,11 +772,13 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       const fullySupported =
         evidence.length > 0 &&
         evidence.every((e) => e.assessment.support === 'supported');
-      let blocked = !fullySupported
-        ? 'Evidence does not fully support this proposed correction.'
-        : f.ambiguous
-          ? 'Attribution is ambiguous; clarify before acceptance.'
-          : undefined;
+      let blocked =
+        evidenceLimit(input.stopReason)?.reason ??
+        (!fullySupported
+          ? 'Evidence does not fully support this proposed correction.'
+          : f.ambiguous
+            ? 'Attribution is ambiguous; clarify before acceptance.'
+            : undefined);
       let after = input.replacement ?? f.view.manuscript.text;
       let edits: CitationEdit[] = [];
       if (!blocked && input.replacement === f.view.manuscript.text)
@@ -909,6 +937,7 @@ export function createChatReviewService(deps: ChatReviewDependencies) {
       if (input.action === 'accept') {
         if (
           !f.view.proposal?.canAccept ||
+          (f.view.decision !== 'accepted' && evidenceLimit(f.stopReason)) ||
           (s.document.format === 'latex'
             ? !hasSourceChange(f.edits)
             : !hasCorrection(f.view.proposal, 'pdf'))

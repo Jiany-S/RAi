@@ -657,3 +657,11 @@ within one key, so the file is still private research data: keep it outside Git
 (`.rai-usage/` is ignored) and out of shared logs. A failing or slow sink cannot
 change, delay or fail a tool result. The file has no retention job; delete it
 with the pilot data.
+
+## Adaptive assessment request bound
+
+Hosted JSON MCP requests have a shared Fastify/SDK 256 KiB aggregate cap to carry adaptive
+20-unit assessment packets. Non-JSON and octet-stream compatibility discovery remain capped
+at 32 KiB. Existing 16-request concurrency, actor rate limits, deadline, scopes and per-tool
+text/metadata/count budgets remain in force. A payload beyond the aggregate limit is refused
+before the tool executes; no partial assessment is represented as saved.

@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_094c5e4722a9",
+      "verdict": "partially-supported",
+      "claimQuote": "didn't enable the authors to preserve the original composition and structure",
+      "evidenceQuote": "enables us to preserve the original composition and structure",
+      "reason": "The passage directly contradicts the claim that attention-map injection failed to preserve composition and structure. However, it supports the statements about averaged attention maps, pixel-word attraction, and the bear example."
+    }
+  ]
+}

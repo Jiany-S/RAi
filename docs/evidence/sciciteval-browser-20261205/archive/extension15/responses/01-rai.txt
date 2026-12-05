@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_bde0caf0d776",
+      "verdict": "supported",
+      "claimQuote": "three Residual units, which remain the same size.  However, the encoder-decoder structure consists of downsampling and upsampling layers.",
+      "evidenceQuote": "encoder-decoder structure by comparing with local convolutions without any down sampling or up sampling. The local convolutions soft mask consists of three Residual Units",
+      "reason": "The passage confirms three residual units and contrasts local convolutions without downsampling or upsampling against the encoder-decoder structure, supporting the stated architectural distinction."
+    }
+  ]
+}

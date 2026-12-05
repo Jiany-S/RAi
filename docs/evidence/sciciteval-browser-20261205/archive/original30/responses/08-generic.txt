@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_fca0c69aabea",
+"verdict": "supported",
+"claimQuote": "gradients are back-propagated to the batches whose hidden states contributed to the final prediction.",
+"evidenceQuote": "gradients are back-propagated to the batches whose hidden states contributed to the final prediction.",
+"reason": "The passage explicitly supports BPTT's purpose, the proposed BPT3C method, fixed-length document batches, initialization from the previous batch's final state, and selective gradient propagation."
+}
+]
+}

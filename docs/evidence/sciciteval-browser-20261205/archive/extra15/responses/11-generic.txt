@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_73351067b123",
+      "verdict": "partially-supported",
+      "claimQuote": "augmented views of positive interactions can lead the performance improvement, especially in less sparser datasets",
+      "evidenceQuote": "In Figure 4, our stochastic data augmentation (i.e., P>0) brings a significant improvement compared to the case of using the fixed neighborhood information (i.e., P=0) as encoder inputs.This result shows that the augmented views of positive interactions encourage BUIR to effectively learn users’ preference on items even in much sparse dataset.Interestingly, in case of the Ciao dataset which is less sparse than CiteULike, the benefit of our augmentation linearly increases with the maximum drop probability.",
+      "reason": "The passage confirms significant improvement from augmentation over fixed neighborhoods. However, increasing augmentation benefits with drop probability in a less sparse dataset does not establish that augmentation is especially beneficial in less sparse datasets generally."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_9865215aac9a",
+"verdict": "partially-supported",
+"claimQuote": "small and unnoticeable change to the data",
+"evidenceQuote": "very small and often imperceptible perturbations of the data samples are sufficient to fool state-of-the-art classifiers",
+"reason": "The passage supports label changes and robustness measurement, but describes perturbations as often, not necessarily, imperceptible. Understanding architectural limits is presented as a potential benefit rather than an established outcome."
+}
+]
+}

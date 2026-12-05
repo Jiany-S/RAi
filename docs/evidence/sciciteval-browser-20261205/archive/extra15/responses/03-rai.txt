@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_94a92e9f6bf4",
+      "verdict": "partially-supported",
+      "claimQuote": "that also use ModelNet test set to evaluate their approaches.  In order to be able to compare with them and provide more quantitative results, this paper only evaluates on ModelNet's dev set.",
+      "evidenceQuote": "We use this train/test split for our experiments.We use the same volumetric CNN model, the end-to-end learning verion of 3DShapeNets [33], to train and test on three variations of augmented data (Table 1).",
+      "reason": "The passage confirms prior ModelNet evaluations and experiments with augmented data. However, it does not establish exclusive dev-set evaluation or that synthetic data is more suitable than RGB-D data for ablation studies."
+    }
+  ]
+}

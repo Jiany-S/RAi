@@ -1,0 +1,347 @@
+[
+  {
+    "family": "paper_1",
+    "title": "Is Reinforcement Learning (Not) for Natural Language Processing?: Benchmarks, Baselines, and Building Blocks for Natural Language Policy Optimization",
+    "arxivId": "2210.01241",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 587,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 6,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_1": 4
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_1",
+        "qasaId": "1"
+      }
+    ]
+  },
+  {
+    "family": "paper_3",
+    "title": "Self-Instruct: Aligning Language Model with Self Generated Instructions",
+    "arxivId": "2212.10560",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 597,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_3": 2
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_3",
+        "qasaId": "750"
+      }
+    ]
+  },
+  {
+    "family": "paper_6",
+    "title": "Human Guided Exploitation of Interpretable Attention Patterns in Summarization and Topic Segmentation",
+    "arxivId": "2112.05364",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 597,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_6": 2
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_6",
+        "qasaId": "1143"
+      }
+    ]
+  },
+  {
+    "family": "paper_10",
+    "title": "Understanding Neural Networks Through Deep Visualization",
+    "arxivId": "1506.06579",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 571,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 4,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_10": 13
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_10",
+        "qasaId": "9"
+      }
+    ]
+  },
+  {
+    "family": "paper_11",
+    "title": "SqueezeNet: AlexNet-level accuracy with 50x fewer parameters and<0.5MB model size",
+    "arxivId": "1602.07360",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 583,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_11": 9
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_11",
+        "qasaId": "87"
+      }
+    ]
+  },
+  {
+    "family": "paper_12",
+    "title": "NetVLAD: CNN Architecture for Weakly Supervised Place Recognition",
+    "arxivId": "1511.07247",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 581,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 6,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_12": 7
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_12",
+        "qasaId": "184"
+      }
+    ]
+  },
+  {
+    "family": "paper_14",
+    "title": "DeepFool: A Simple and Accurate Method to Fool Deep Neural Networks",
+    "arxivId": "1511.04599",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 591,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 4,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_14": 3
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_14",
+        "qasaId": "400"
+      }
+    ]
+  },
+  {
+    "family": "paper_15",
+    "title": "A Neural Algorithm of Artistic Style",
+    "arxivId": "1508.06576",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 587,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 4,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_15": 5
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_15",
+        "qasaId": "445"
+      }
+    ]
+  },
+  {
+    "family": "paper_19",
+    "title": "FEW-SHOT LEARNING WITH GRAPH NEURAL NET- WORKS",
+    "arxivId": "1711.04043",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 599,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_19": 1
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_19",
+        "qasaId": "668"
+      }
+    ]
+  },
+  {
+    "family": "paper_24",
+    "title": "Fashion-MNIST: a Novel Image Dataset for Benchmarking Machine Learning Algorithms",
+    "arxivId": "1708.07747",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 599,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_24": 1
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_24",
+        "qasaId": "725"
+      }
+    ]
+  },
+  {
+    "family": "paper_29",
+    "title": "Mask R-CNN",
+    "arxivId": "1703.06870",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 599,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_29": 1
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_29",
+        "qasaId": "730"
+      }
+    ]
+  },
+  {
+    "family": "paper_41",
+    "title": "Attention Is All You Need",
+    "arxivId": "1706.03762",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 599,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_41": 1
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_41",
+        "qasaId": "915"
+      }
+    ]
+  },
+  {
+    "family": "paper_44",
+    "title": "Accurate Image Super-Resolution Using Very Deep Convolutional Networks",
+    "arxivId": "1511.04587",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 599,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_44": 1
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_44",
+        "qasaId": "969"
+      }
+    ]
+  },
+  {
+    "family": "paper_49",
+    "title": "Universal Language Model Fine-tuning for Text Classification",
+    "arxivId": "1801.06146",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 597,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_49": 2
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_49",
+        "qasaId": "1007"
+      }
+    ]
+  },
+  {
+    "family": "paper_50",
+    "title": "Teaching Machines to Read and Comprehend",
+    "arxivId": "1506.03340",
+    "failures": {
+      "unrelatedExcluded": 430,
+      "outsideFamilies": 599,
+      "unmapped": 3,
+      "ambiguous": 0,
+      "metadataMismatch": 0,
+      "oversized": 0,
+      "incompleteGroups": 0
+    },
+    "eligibleGroupsByFamily": {
+      "paper_50": 1
+    },
+    "selectedQasaGroups": [
+      {
+        "family": "paper_50",
+        "qasaId": "1033"
+      }
+    ]
+  }
+]

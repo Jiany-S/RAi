@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_86c2103ba70f",
+      "verdict": "partially-supported",
+      "claimQuote": "a zero-shot setup, with no available training data to train the system.  Hence, a zero-shot scenario in this context refer to cases where query set are not available.",
+      "evidenceQuote": "a zero-shot setup, with no available training data to train the system.",
+      "reason": "The passage supports the cost of creating training corpora and the absence of training data in zero-shot setups, but does not establish that zero-shot scenarios require the absence of query sets."
+    }
+  ]
+}

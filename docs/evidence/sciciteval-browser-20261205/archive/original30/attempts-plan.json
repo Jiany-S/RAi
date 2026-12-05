@@ -1,0 +1,542 @@
+[
+  {
+    "attempt": "01-generic",
+    "ordinal": 1,
+    "id": "case_bd6b32b03b56",
+    "arm": "generic",
+    "input": "cases/01/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "01-rai",
+    "ordinal": 1,
+    "id": "case_bd6b32b03b56",
+    "arm": "rai",
+    "input": "cases/01/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "02-rai",
+    "ordinal": 2,
+    "id": "case_9865215aac9a",
+    "arm": "rai",
+    "input": "cases/02/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "02-generic",
+    "ordinal": 2,
+    "id": "case_9865215aac9a",
+    "arm": "generic",
+    "input": "cases/02/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "03-generic",
+    "ordinal": 3,
+    "id": "case_1adfd5eff701",
+    "arm": "generic",
+    "input": "cases/03/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "03-rai",
+    "ordinal": 3,
+    "id": "case_1adfd5eff701",
+    "arm": "rai",
+    "input": "cases/03/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "04-rai",
+    "ordinal": 4,
+    "id": "case_236bdd33ce36",
+    "arm": "rai",
+    "input": "cases/04/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "04-generic",
+    "ordinal": 4,
+    "id": "case_236bdd33ce36",
+    "arm": "generic",
+    "input": "cases/04/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "05-generic",
+    "ordinal": 5,
+    "id": "case_709316a820e1",
+    "arm": "generic",
+    "input": "cases/05/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "05-rai",
+    "ordinal": 5,
+    "id": "case_709316a820e1",
+    "arm": "rai",
+    "input": "cases/05/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "06-rai",
+    "ordinal": 6,
+    "id": "case_6bc26f28fb7d",
+    "arm": "rai",
+    "input": "cases/06/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "06-generic",
+    "ordinal": 6,
+    "id": "case_6bc26f28fb7d",
+    "arm": "generic",
+    "input": "cases/06/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "07-generic",
+    "ordinal": 7,
+    "id": "case_3eef9c4b91ff",
+    "arm": "generic",
+    "input": "cases/07/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "07-rai",
+    "ordinal": 7,
+    "id": "case_3eef9c4b91ff",
+    "arm": "rai",
+    "input": "cases/07/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "08-rai",
+    "ordinal": 8,
+    "id": "case_fca0c69aabea",
+    "arm": "rai",
+    "input": "cases/08/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "08-generic",
+    "ordinal": 8,
+    "id": "case_fca0c69aabea",
+    "arm": "generic",
+    "input": "cases/08/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "09-generic",
+    "ordinal": 9,
+    "id": "case_4b5c7b9decaa",
+    "arm": "generic",
+    "input": "cases/09/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "09-rai",
+    "ordinal": 9,
+    "id": "case_4b5c7b9decaa",
+    "arm": "rai",
+    "input": "cases/09/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "10-rai",
+    "ordinal": 10,
+    "id": "case_0bc1bbcdf93f",
+    "arm": "rai",
+    "input": "cases/10/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "10-generic",
+    "ordinal": 10,
+    "id": "case_0bc1bbcdf93f",
+    "arm": "generic",
+    "input": "cases/10/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "11-generic",
+    "ordinal": 11,
+    "id": "case_6e50c2520829",
+    "arm": "generic",
+    "input": "cases/11/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "11-rai",
+    "ordinal": 11,
+    "id": "case_6e50c2520829",
+    "arm": "rai",
+    "input": "cases/11/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "12-rai",
+    "ordinal": 12,
+    "id": "case_90548fa82665",
+    "arm": "rai",
+    "input": "cases/12/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "12-generic",
+    "ordinal": 12,
+    "id": "case_90548fa82665",
+    "arm": "generic",
+    "input": "cases/12/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "13-generic",
+    "ordinal": 13,
+    "id": "case_a701bb3603af",
+    "arm": "generic",
+    "input": "cases/13/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "13-rai",
+    "ordinal": 13,
+    "id": "case_a701bb3603af",
+    "arm": "rai",
+    "input": "cases/13/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "14-rai",
+    "ordinal": 14,
+    "id": "case_13614153f01c",
+    "arm": "rai",
+    "input": "cases/14/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "14-generic",
+    "ordinal": 14,
+    "id": "case_13614153f01c",
+    "arm": "generic",
+    "input": "cases/14/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "15-generic",
+    "ordinal": 15,
+    "id": "case_ae3ee3fea857",
+    "arm": "generic",
+    "input": "cases/15/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "15-rai",
+    "ordinal": 15,
+    "id": "case_ae3ee3fea857",
+    "arm": "rai",
+    "input": "cases/15/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "16-rai",
+    "ordinal": 16,
+    "id": "case_edb5bd9348b5",
+    "arm": "rai",
+    "input": "cases/16/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "16-generic",
+    "ordinal": 16,
+    "id": "case_edb5bd9348b5",
+    "arm": "generic",
+    "input": "cases/16/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "17-generic",
+    "ordinal": 17,
+    "id": "case_84efe71db686",
+    "arm": "generic",
+    "input": "cases/17/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "17-rai",
+    "ordinal": 17,
+    "id": "case_84efe71db686",
+    "arm": "rai",
+    "input": "cases/17/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "18-rai",
+    "ordinal": 18,
+    "id": "case_35ff7680f5c4",
+    "arm": "rai",
+    "input": "cases/18/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "18-generic",
+    "ordinal": 18,
+    "id": "case_35ff7680f5c4",
+    "arm": "generic",
+    "input": "cases/18/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "19-generic",
+    "ordinal": 19,
+    "id": "case_52aacd066b33",
+    "arm": "generic",
+    "input": "cases/19/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "19-rai",
+    "ordinal": 19,
+    "id": "case_52aacd066b33",
+    "arm": "rai",
+    "input": "cases/19/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "20-rai",
+    "ordinal": 20,
+    "id": "case_bd06d5629ba9",
+    "arm": "rai",
+    "input": "cases/20/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "20-generic",
+    "ordinal": 20,
+    "id": "case_bd06d5629ba9",
+    "arm": "generic",
+    "input": "cases/20/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "21-generic",
+    "ordinal": 21,
+    "id": "case_d136efaea498",
+    "arm": "generic",
+    "input": "cases/21/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "21-rai",
+    "ordinal": 21,
+    "id": "case_d136efaea498",
+    "arm": "rai",
+    "input": "cases/21/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "22-rai",
+    "ordinal": 22,
+    "id": "case_efe5e655dbbe",
+    "arm": "rai",
+    "input": "cases/22/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "22-generic",
+    "ordinal": 22,
+    "id": "case_efe5e655dbbe",
+    "arm": "generic",
+    "input": "cases/22/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "23-generic",
+    "ordinal": 23,
+    "id": "case_cf1b7eaaed53",
+    "arm": "generic",
+    "input": "cases/23/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "23-rai",
+    "ordinal": 23,
+    "id": "case_cf1b7eaaed53",
+    "arm": "rai",
+    "input": "cases/23/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "24-rai",
+    "ordinal": 24,
+    "id": "case_bf3f46513e7a",
+    "arm": "rai",
+    "input": "cases/24/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "24-generic",
+    "ordinal": 24,
+    "id": "case_bf3f46513e7a",
+    "arm": "generic",
+    "input": "cases/24/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "25-generic",
+    "ordinal": 25,
+    "id": "case_f5ecc1b10152",
+    "arm": "generic",
+    "input": "cases/25/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "25-rai",
+    "ordinal": 25,
+    "id": "case_f5ecc1b10152",
+    "arm": "rai",
+    "input": "cases/25/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "26-rai",
+    "ordinal": 26,
+    "id": "case_6af73c198177",
+    "arm": "rai",
+    "input": "cases/26/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "26-generic",
+    "ordinal": 26,
+    "id": "case_6af73c198177",
+    "arm": "generic",
+    "input": "cases/26/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "27-generic",
+    "ordinal": 27,
+    "id": "case_c8ae1a9d0575",
+    "arm": "generic",
+    "input": "cases/27/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "27-rai",
+    "ordinal": 27,
+    "id": "case_c8ae1a9d0575",
+    "arm": "rai",
+    "input": "cases/27/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "28-rai",
+    "ordinal": 28,
+    "id": "case_cf6065a9e575",
+    "arm": "rai",
+    "input": "cases/28/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "28-generic",
+    "ordinal": 28,
+    "id": "case_cf6065a9e575",
+    "arm": "generic",
+    "input": "cases/28/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "29-generic",
+    "ordinal": 29,
+    "id": "case_aa1a352a525f",
+    "arm": "generic",
+    "input": "cases/29/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "29-rai",
+    "ordinal": 29,
+    "id": "case_aa1a352a525f",
+    "arm": "rai",
+    "input": "cases/29/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "30-rai",
+    "ordinal": 30,
+    "id": "case_f7281d181652",
+    "arm": "rai",
+    "input": "cases/30/case.json",
+    "prompt": "prompts/rai.txt",
+    "status": "planned"
+  },
+  {
+    "attempt": "30-generic",
+    "ordinal": 30,
+    "id": "case_f7281d181652",
+    "arm": "generic",
+    "input": "cases/30/case.json",
+    "prompt": "prompts/generic.txt",
+    "status": "planned"
+  }
+]
