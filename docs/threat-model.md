@@ -640,6 +640,14 @@ complete empty review. Exact previously issued prefixes remain accepted; a
 truncated new packet is still refused. The next-packet error receipt remains a
 defensive fallback, with final publication guards unchanged.
 
+## Adaptive assessment request bound
+
+Hosted JSON MCP requests have a shared Fastify/SDK 256 KiB aggregate cap to carry adaptive
+20-unit assessment packets. Non-JSON and octet-stream compatibility discovery remain capped
+at 32 KiB. Existing 16-request concurrency, actor rate limits, deadline, scopes and per-tool
+text/metadata/count budgets remain in force. A payload beyond the aggregate limit is refused
+before the tool executes; no partial assessment is represented as saved.
+
 ## Developer usage metrics (opt-in)
 
 `RAI_USAGE_METRICS_FILE` enables a local append-only JSONL record of hosted MCP

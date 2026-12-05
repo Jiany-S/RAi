@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_236bdd33ce36",
+"verdict": "supported",
+"claimQuote": "There were great succeed in computer vision and speech tasks. However, this learning setup does not cover many aspects where learning is nonetheless possible and desirable.",
+"evidenceQuote": "Supervised end-to-end learning has been extremely successful in computer vision, speech, or machine translation tasks,thanks to improvements in optimization technology, larger datasets and streamlined designs of deep convolutional or recurrent architectures. Despite these successes, this learning setup does not cover many aspects where learning is nonetheless possible and desirable.",
+"reason": "The passage explicitly supports both the success in computer vision and speech tasks and the limitations of the learning setup. Omitting machine translation does not alter the claim's validity."
+}
+]
+}

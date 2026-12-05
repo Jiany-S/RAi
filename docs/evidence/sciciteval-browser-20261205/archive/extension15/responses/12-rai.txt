@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_71a9c646e64b",
+      "verdict": "partially-supported",
+      "claimQuote": "the biases increase according to the depth of the gradient.  Authors explain that this is because strong negative biases at low depths are not used to close the gate.",
+      "evidenceQuote": "the biases increase with depth forming a gradient.Curiously this gradient is inversely correlated with the average activity of the transform gates, as seen in the second column.This indicates that the strong negative biases at low depths are not used to shut down the gates, but to make them more selective.",
+      "reason": "The passage supports the unexpected bias reduction, increase with network depth, and interpretation of negative biases. However, it presents gate selectivity as an interpretation of the correlation, not a causal explanation for the bias gradient."
+    }
+  ]
+}

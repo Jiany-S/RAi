@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_edb5bd9348b5",
+"verdict": "partially-supported",
+"claimQuote": "addresses the limitation of vanilla LSTM’s fixed and limited context size by taking into account the entire context of every token via a token-level attention mechanism",
+"evidenceQuote": "tokenlevel attention mechanism where the tokens are embedded given their entirefuture and past context in the input document.",
+"reason": "The passage supports token-level attention and full-context token representations but attributes contextual encoding to bidirectional LSTMs. It does not establish the claimed limitation of vanilla LSTMs or the direct comparison."
+}
+]
+}

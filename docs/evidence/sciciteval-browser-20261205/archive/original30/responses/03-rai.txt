@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_1adfd5eff701",
+"verdict": "supported",
+"claimQuote": "a drop-in replacement of MNIST and whilst providing a more challenging alternative for benchmarking AI calculation and create good benchmark",
+"evidenceQuote": "intended to be a drop-in replacement of MNIST and whilst providing a more challenging alternative for benchmarking machine learning algorithm.",
+"reason": "The passage explicitly confirms the intended MNIST replacement, increased benchmarking difficulty, and aim of creating a good benchmark dataset. All substantive claims are supported despite imprecise wording."
+}
+]
+}

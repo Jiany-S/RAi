@@ -1,0 +1,938 @@
+{
+  "version": "sciciteval-browser59-replay@1",
+  "pairs": 59,
+  "paperFamilies": 42,
+  "conditions": {
+    "generic": {
+      "plannedAttempts": 59,
+      "goldCorrect": 29,
+      "goldIncorrect": 30,
+      "capturedAttempts": 59,
+      "missingAttempts": 0,
+      "oversizedAttempts": 0,
+      "parseFailures": 0,
+      "parsedObjects": 59,
+      "TP": 28,
+      "FP": 9,
+      "FN": 2,
+      "TN": 20,
+      "unassessed": 0,
+      "abstentions": 0,
+      "unresolved": 0,
+      "negativeUnresolved": 0,
+      "schemaValid": 59,
+      "schemaFailuresIncludingMissing": 0,
+      "claimQuoteValid": null,
+      "evidenceQuoteValid": null,
+      "quoteValid": null,
+      "quoteErrorsAmongAssessed": null,
+      "jointSchemaQuoteValid": null,
+      "reasonInstructionCompliant": 59,
+      "verdictCounts": {
+        "supported": 22,
+        "partially-supported": 36,
+        "unsupported": 1,
+        "not-enough-evidence": 0
+      },
+      "accuracy": {
+        "numerator": 48,
+        "denominator": 59,
+        "value": 0.8135593220338984
+      },
+      "labelOnlyAgreement": {
+        "numerator": 48,
+        "denominator": 59,
+        "value": 0.8135593220338984
+      },
+      "precision": {
+        "numerator": 28,
+        "denominator": 37,
+        "value": 0.7567567567567568
+      },
+      "recall": {
+        "numerator": 28,
+        "denominator": 30,
+        "value": 0.9333333333333333
+      },
+      "f1": {
+        "numerator": 56,
+        "denominator": 67,
+        "value": 0.835820895522388
+      },
+      "falseAlarmRate": {
+        "numerator": 9,
+        "denominator": 29,
+        "value": 0.3103448275862069
+      },
+      "specificity": {
+        "numerator": 20,
+        "denominator": 29,
+        "value": 0.6896551724137931
+      },
+      "coverage": {
+        "numerator": 59,
+        "denominator": 59,
+        "value": 1.0
+      },
+      "decisiveCoverage": {
+        "numerator": 59,
+        "denominator": 59,
+        "value": 1.0
+      },
+      "schemaValidity": {
+        "numerator": 59,
+        "denominator": 59,
+        "value": 1.0
+      },
+      "exactQuoteRate": null,
+      "jointSchemaQuoteLabelAgreement": null
+    },
+    "rai": {
+      "plannedAttempts": 59,
+      "goldCorrect": 29,
+      "goldIncorrect": 30,
+      "capturedAttempts": 59,
+      "missingAttempts": 0,
+      "oversizedAttempts": 0,
+      "parseFailures": 0,
+      "parsedObjects": 59,
+      "TP": 28,
+      "FP": 10,
+      "FN": 2,
+      "TN": 19,
+      "unassessed": 0,
+      "abstentions": 0,
+      "unresolved": 0,
+      "negativeUnresolved": 0,
+      "schemaValid": 59,
+      "schemaFailuresIncludingMissing": 0,
+      "claimQuoteValid": null,
+      "evidenceQuoteValid": null,
+      "quoteValid": null,
+      "quoteErrorsAmongAssessed": null,
+      "jointSchemaQuoteValid": null,
+      "reasonInstructionCompliant": 59,
+      "verdictCounts": {
+        "supported": 21,
+        "partially-supported": 37,
+        "unsupported": 1,
+        "not-enough-evidence": 0
+      },
+      "accuracy": {
+        "numerator": 47,
+        "denominator": 59,
+        "value": 0.7966101694915254
+      },
+      "labelOnlyAgreement": {
+        "numerator": 47,
+        "denominator": 59,
+        "value": 0.7966101694915254
+      },
+      "precision": {
+        "numerator": 28,
+        "denominator": 38,
+        "value": 0.7368421052631579
+      },
+      "recall": {
+        "numerator": 28,
+        "denominator": 30,
+        "value": 0.9333333333333333
+      },
+      "f1": {
+        "numerator": 56,
+        "denominator": 68,
+        "value": 0.8235294117647058
+      },
+      "falseAlarmRate": {
+        "numerator": 10,
+        "denominator": 29,
+        "value": 0.3448275862068966
+      },
+      "specificity": {
+        "numerator": 19,
+        "denominator": 29,
+        "value": 0.6551724137931034
+      },
+      "coverage": {
+        "numerator": 59,
+        "denominator": 59,
+        "value": 1.0
+      },
+      "decisiveCoverage": {
+        "numerator": 59,
+        "denominator": 59,
+        "value": 1.0
+      },
+      "schemaValidity": {
+        "numerator": 59,
+        "denominator": 59,
+        "value": 1.0
+      },
+      "exactQuoteRate": null,
+      "jointSchemaQuoteLabelAgreement": null
+    }
+  },
+  "batchMetrics": {
+    "original30": {
+      "generic": {
+        "plannedAttempts": 30,
+        "goldCorrect": 15,
+        "goldIncorrect": 15,
+        "capturedAttempts": 30,
+        "missingAttempts": 0,
+        "oversizedAttempts": 0,
+        "parseFailures": 0,
+        "parsedObjects": 30,
+        "TP": 13,
+        "FP": 7,
+        "FN": 2,
+        "TN": 8,
+        "unassessed": 0,
+        "abstentions": 0,
+        "unresolved": 0,
+        "negativeUnresolved": 0,
+        "schemaValid": 30,
+        "schemaFailuresIncludingMissing": 0,
+        "claimQuoteValid": 25,
+        "evidenceQuoteValid": 30,
+        "quoteValid": 25,
+        "quoteErrorsAmongAssessed": 5,
+        "jointSchemaQuoteValid": 25,
+        "reasonInstructionCompliant": 30,
+        "verdictCounts": {
+          "supported": 10,
+          "partially-supported": 20,
+          "unsupported": 0,
+          "not-enough-evidence": 0
+        },
+        "accuracy": {
+          "numerator": 21,
+          "denominator": 30,
+          "value": 0.7
+        },
+        "labelOnlyAgreement": {
+          "numerator": 21,
+          "denominator": 30,
+          "value": 0.7
+        },
+        "precision": {
+          "numerator": 13,
+          "denominator": 20,
+          "value": 0.65
+        },
+        "recall": {
+          "numerator": 13,
+          "denominator": 15,
+          "value": 0.8666666666666667
+        },
+        "f1": {
+          "numerator": 26,
+          "denominator": 35,
+          "value": 0.7428571428571429
+        },
+        "falseAlarmRate": {
+          "numerator": 7,
+          "denominator": 15,
+          "value": 0.4666666666666667
+        },
+        "specificity": {
+          "numerator": 8,
+          "denominator": 15,
+          "value": 0.5333333333333333
+        },
+        "coverage": {
+          "numerator": 30,
+          "denominator": 30,
+          "value": 1.0
+        },
+        "decisiveCoverage": {
+          "numerator": 30,
+          "denominator": 30,
+          "value": 1.0
+        },
+        "schemaValidity": {
+          "numerator": 30,
+          "denominator": 30,
+          "value": 1.0
+        },
+        "exactQuoteRate": {
+          "numerator": 25,
+          "denominator": 30,
+          "value": 0.8333333333333334
+        },
+        "jointSchemaQuoteLabelAgreement": {
+          "numerator": 18,
+          "denominator": 30,
+          "value": 0.6
+        }
+      },
+      "rai": {
+        "plannedAttempts": 30,
+        "goldCorrect": 15,
+        "goldIncorrect": 15,
+        "capturedAttempts": 30,
+        "missingAttempts": 0,
+        "oversizedAttempts": 0,
+        "parseFailures": 0,
+        "parsedObjects": 30,
+        "TP": 13,
+        "FP": 7,
+        "FN": 2,
+        "TN": 8,
+        "unassessed": 0,
+        "abstentions": 0,
+        "unresolved": 0,
+        "negativeUnresolved": 0,
+        "schemaValid": 30,
+        "schemaFailuresIncludingMissing": 0,
+        "claimQuoteValid": 26,
+        "evidenceQuoteValid": 30,
+        "quoteValid": 26,
+        "quoteErrorsAmongAssessed": 4,
+        "jointSchemaQuoteValid": 26,
+        "reasonInstructionCompliant": 30,
+        "verdictCounts": {
+          "supported": 10,
+          "partially-supported": 20,
+          "unsupported": 0,
+          "not-enough-evidence": 0
+        },
+        "accuracy": {
+          "numerator": 21,
+          "denominator": 30,
+          "value": 0.7
+        },
+        "labelOnlyAgreement": {
+          "numerator": 21,
+          "denominator": 30,
+          "value": 0.7
+        },
+        "precision": {
+          "numerator": 13,
+          "denominator": 20,
+          "value": 0.65
+        },
+        "recall": {
+          "numerator": 13,
+          "denominator": 15,
+          "value": 0.8666666666666667
+        },
+        "f1": {
+          "numerator": 26,
+          "denominator": 35,
+          "value": 0.7428571428571429
+        },
+        "falseAlarmRate": {
+          "numerator": 7,
+          "denominator": 15,
+          "value": 0.4666666666666667
+        },
+        "specificity": {
+          "numerator": 8,
+          "denominator": 15,
+          "value": 0.5333333333333333
+        },
+        "coverage": {
+          "numerator": 30,
+          "denominator": 30,
+          "value": 1.0
+        },
+        "decisiveCoverage": {
+          "numerator": 30,
+          "denominator": 30,
+          "value": 1.0
+        },
+        "schemaValidity": {
+          "numerator": 30,
+          "denominator": 30,
+          "value": 1.0
+        },
+        "exactQuoteRate": {
+          "numerator": 26,
+          "denominator": 30,
+          "value": 0.8666666666666667
+        },
+        "jointSchemaQuoteLabelAgreement": {
+          "numerator": 17,
+          "denominator": 30,
+          "value": 0.5666666666666667
+        }
+      }
+    },
+    "extra15": {
+      "generic": {
+        "plannedAttempts": 15,
+        "goldCorrect": 7,
+        "goldIncorrect": 8,
+        "capturedAttempts": 15,
+        "missingAttempts": 0,
+        "oversizedAttempts": 0,
+        "parseFailures": 0,
+        "parsedObjects": 15,
+        "TP": 8,
+        "FP": 0,
+        "FN": 0,
+        "TN": 7,
+        "unassessed": 0,
+        "abstentions": 0,
+        "unresolved": 0,
+        "negativeUnresolved": 0,
+        "schemaValid": 15,
+        "schemaFailuresIncludingMissing": 0,
+        "claimQuoteValid": 15,
+        "evidenceQuoteValid": 13,
+        "quoteValid": 13,
+        "quoteErrorsAmongAssessed": 2,
+        "jointSchemaQuoteValid": 13,
+        "reasonInstructionCompliant": 15,
+        "verdictCounts": {
+          "supported": 7,
+          "partially-supported": 8,
+          "unsupported": 0,
+          "not-enough-evidence": 0
+        },
+        "accuracy": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "labelOnlyAgreement": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "precision": {
+          "numerator": 8,
+          "denominator": 8,
+          "value": 1.0
+        },
+        "recall": {
+          "numerator": 8,
+          "denominator": 8,
+          "value": 1.0
+        },
+        "f1": {
+          "numerator": 16,
+          "denominator": 16,
+          "value": 1.0
+        },
+        "falseAlarmRate": {
+          "numerator": 0,
+          "denominator": 7,
+          "value": 0.0
+        },
+        "specificity": {
+          "numerator": 7,
+          "denominator": 7,
+          "value": 1.0
+        },
+        "coverage": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "decisiveCoverage": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "schemaValidity": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "exactQuoteRate": {
+          "numerator": 13,
+          "denominator": 15,
+          "value": 0.8666666666666667
+        },
+        "jointSchemaQuoteLabelAgreement": {
+          "numerator": 13,
+          "denominator": 15,
+          "value": 0.8666666666666667
+        }
+      },
+      "rai": {
+        "plannedAttempts": 15,
+        "goldCorrect": 7,
+        "goldIncorrect": 8,
+        "capturedAttempts": 15,
+        "missingAttempts": 0,
+        "oversizedAttempts": 0,
+        "parseFailures": 0,
+        "parsedObjects": 15,
+        "TP": 8,
+        "FP": 1,
+        "FN": 0,
+        "TN": 6,
+        "unassessed": 0,
+        "abstentions": 0,
+        "unresolved": 0,
+        "negativeUnresolved": 0,
+        "schemaValid": 15,
+        "schemaFailuresIncludingMissing": 0,
+        "claimQuoteValid": 15,
+        "evidenceQuoteValid": 15,
+        "quoteValid": 15,
+        "quoteErrorsAmongAssessed": 0,
+        "jointSchemaQuoteValid": 15,
+        "reasonInstructionCompliant": 15,
+        "verdictCounts": {
+          "supported": 6,
+          "partially-supported": 9,
+          "unsupported": 0,
+          "not-enough-evidence": 0
+        },
+        "accuracy": {
+          "numerator": 14,
+          "denominator": 15,
+          "value": 0.9333333333333333
+        },
+        "labelOnlyAgreement": {
+          "numerator": 14,
+          "denominator": 15,
+          "value": 0.9333333333333333
+        },
+        "precision": {
+          "numerator": 8,
+          "denominator": 9,
+          "value": 0.8888888888888888
+        },
+        "recall": {
+          "numerator": 8,
+          "denominator": 8,
+          "value": 1.0
+        },
+        "f1": {
+          "numerator": 16,
+          "denominator": 17,
+          "value": 0.9411764705882353
+        },
+        "falseAlarmRate": {
+          "numerator": 1,
+          "denominator": 7,
+          "value": 0.14285714285714285
+        },
+        "specificity": {
+          "numerator": 6,
+          "denominator": 7,
+          "value": 0.8571428571428571
+        },
+        "coverage": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "decisiveCoverage": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "schemaValidity": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "exactQuoteRate": {
+          "numerator": 15,
+          "denominator": 15,
+          "value": 1.0
+        },
+        "jointSchemaQuoteLabelAgreement": {
+          "numerator": 14,
+          "denominator": 15,
+          "value": 0.9333333333333333
+        }
+      }
+    },
+    "extension15": {
+      "generic": {
+        "plannedAttempts": 14,
+        "goldCorrect": 7,
+        "goldIncorrect": 7,
+        "capturedAttempts": 14,
+        "missingAttempts": 0,
+        "oversizedAttempts": 0,
+        "parseFailures": 0,
+        "parsedObjects": 14,
+        "TP": 7,
+        "FP": 2,
+        "FN": 0,
+        "TN": 5,
+        "unassessed": 0,
+        "abstentions": 0,
+        "unresolved": 0,
+        "negativeUnresolved": 0,
+        "schemaValid": 14,
+        "schemaFailuresIncludingMissing": 0,
+        "claimQuoteValid": 14,
+        "evidenceQuoteValid": 14,
+        "quoteValid": 14,
+        "quoteErrorsAmongAssessed": 0,
+        "jointSchemaQuoteValid": 14,
+        "reasonInstructionCompliant": 14,
+        "verdictCounts": {
+          "supported": 5,
+          "partially-supported": 8,
+          "unsupported": 1,
+          "not-enough-evidence": 0
+        },
+        "accuracy": {
+          "numerator": 12,
+          "denominator": 14,
+          "value": 0.8571428571428571
+        },
+        "labelOnlyAgreement": {
+          "numerator": 12,
+          "denominator": 14,
+          "value": 0.8571428571428571
+        },
+        "precision": {
+          "numerator": 7,
+          "denominator": 9,
+          "value": 0.7777777777777778
+        },
+        "recall": {
+          "numerator": 7,
+          "denominator": 7,
+          "value": 1.0
+        },
+        "f1": {
+          "numerator": 14,
+          "denominator": 16,
+          "value": 0.875
+        },
+        "falseAlarmRate": {
+          "numerator": 2,
+          "denominator": 7,
+          "value": 0.2857142857142857
+        },
+        "specificity": {
+          "numerator": 5,
+          "denominator": 7,
+          "value": 0.7142857142857143
+        },
+        "coverage": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "decisiveCoverage": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "schemaValidity": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "exactQuoteRate": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "jointSchemaQuoteLabelAgreement": {
+          "numerator": 12,
+          "denominator": 14,
+          "value": 0.8571428571428571
+        }
+      },
+      "rai": {
+        "plannedAttempts": 14,
+        "goldCorrect": 7,
+        "goldIncorrect": 7,
+        "capturedAttempts": 14,
+        "missingAttempts": 0,
+        "oversizedAttempts": 0,
+        "parseFailures": 0,
+        "parsedObjects": 14,
+        "TP": 7,
+        "FP": 2,
+        "FN": 0,
+        "TN": 5,
+        "unassessed": 0,
+        "abstentions": 0,
+        "unresolved": 0,
+        "negativeUnresolved": 0,
+        "schemaValid": 14,
+        "schemaFailuresIncludingMissing": 0,
+        "claimQuoteValid": 14,
+        "evidenceQuoteValid": 14,
+        "quoteValid": 14,
+        "quoteErrorsAmongAssessed": 0,
+        "jointSchemaQuoteValid": 14,
+        "reasonInstructionCompliant": 14,
+        "verdictCounts": {
+          "supported": 5,
+          "partially-supported": 8,
+          "unsupported": 1,
+          "not-enough-evidence": 0
+        },
+        "accuracy": {
+          "numerator": 12,
+          "denominator": 14,
+          "value": 0.8571428571428571
+        },
+        "labelOnlyAgreement": {
+          "numerator": 12,
+          "denominator": 14,
+          "value": 0.8571428571428571
+        },
+        "precision": {
+          "numerator": 7,
+          "denominator": 9,
+          "value": 0.7777777777777778
+        },
+        "recall": {
+          "numerator": 7,
+          "denominator": 7,
+          "value": 1.0
+        },
+        "f1": {
+          "numerator": 14,
+          "denominator": 16,
+          "value": 0.875
+        },
+        "falseAlarmRate": {
+          "numerator": 2,
+          "denominator": 7,
+          "value": 0.2857142857142857
+        },
+        "specificity": {
+          "numerator": 5,
+          "denominator": 7,
+          "value": 0.7142857142857143
+        },
+        "coverage": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "decisiveCoverage": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "schemaValidity": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "exactQuoteRate": {
+          "numerator": 14,
+          "denominator": 14,
+          "value": 1.0
+        },
+        "jointSchemaQuoteLabelAgreement": {
+          "numerator": 12,
+          "denominator": 14,
+          "value": 0.8571428571428571
+        }
+      }
+    }
+  },
+  "paired": {
+    "plannedPairs": 59,
+    "bothAgree": 46,
+    "neitherAgrees": 10,
+    "genericOnlyAgrees": 2,
+    "raiOnlyAgrees": 1,
+    "capturedPairs": 59,
+    "exactMcNemarP": 1.0,
+    "note": "Two-sided exact binomial McNemar on case decisions is descriptive: sibling contexts share paper families. The paper-cluster bootstrap accounts for family clustering. Missing replies stay in planned pairs as nonagreement."
+  },
+  "bootstrap": {
+    "unit": "paper family",
+    "families": 42,
+    "iterations": 10000,
+    "seed": 6205,
+    "method": "Paired family resampling with replacement; pool all sampled cases including missing attempts; percentile interval with linear interpolation; undefined resamples reported explicitly.",
+    "metrics": {
+      "accuracy": {
+        "generic": {
+          "estimate": 0.8135593220338984,
+          "lower95": 0.7288135593220338,
+          "upper95": 0.8983050847457628,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "rai": {
+          "estimate": 0.7966101694915254,
+          "lower95": 0.7096774193548387,
+          "upper95": 0.8846153846153846,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "raiMinusGeneric": {
+          "estimate": -0.016949152542372947,
+          "lower95": -0.078125,
+          "upper95": 0.03508771929824561,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        }
+      },
+      "precision": {
+        "generic": {
+          "estimate": 0.7567567567567568,
+          "lower95": 0.65,
+          "upper95": 0.875,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "rai": {
+          "estimate": 0.7368421052631579,
+          "lower95": 0.625,
+          "upper95": 0.8529411764705882,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "raiMinusGeneric": {
+          "estimate": -0.019914651493598945,
+          "lower95": -0.09285714285714286,
+          "upper95": 0.04502164502164496,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        }
+      },
+      "recall": {
+        "generic": {
+          "estimate": 0.9333333333333333,
+          "lower95": 0.8275862068965517,
+          "upper95": 1.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "rai": {
+          "estimate": 0.9333333333333333,
+          "lower95": 0.8275862068965517,
+          "upper95": 1.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "raiMinusGeneric": {
+          "estimate": 0.0,
+          "lower95": 0.0,
+          "upper95": 0.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        }
+      },
+      "f1": {
+        "generic": {
+          "estimate": 0.835820895522388,
+          "lower95": 0.7536231884057971,
+          "upper95": 0.9117647058823529,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "rai": {
+          "estimate": 0.8235294117647058,
+          "lower95": 0.7384615384615385,
+          "upper95": 0.9014084507042254,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "raiMinusGeneric": {
+          "estimate": -0.012291483757682187,
+          "lower95": -0.0575208513085993,
+          "upper95": 0.026823892459162803,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        }
+      },
+      "falseAlarmRate": {
+        "generic": {
+          "estimate": 0.3103448275862069,
+          "lower95": 0.15384615384615385,
+          "upper95": 0.48148148148148145,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "rai": {
+          "estimate": 0.3448275862068966,
+          "lower95": 0.18181818181818182,
+          "upper95": 0.5172413793103449,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "raiMinusGeneric": {
+          "estimate": 0.03448275862068967,
+          "lower95": -0.07692307692307693,
+          "upper95": 0.15999999999999998,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        }
+      },
+      "specificity": {
+        "generic": {
+          "estimate": 0.6896551724137931,
+          "lower95": 0.5185185185185185,
+          "upper95": 0.8461538461538461,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "rai": {
+          "estimate": 0.6551724137931034,
+          "lower95": 0.4827586206896552,
+          "upper95": 0.8181818181818182,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "raiMinusGeneric": {
+          "estimate": -0.034482758620689724,
+          "lower95": -0.16000000000000003,
+          "upper95": 0.07692307692307698,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        }
+      },
+      "coverage": {
+        "generic": {
+          "estimate": 1.0,
+          "lower95": 1.0,
+          "upper95": 1.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "rai": {
+          "estimate": 1.0,
+          "lower95": 1.0,
+          "upper95": 1.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "raiMinusGeneric": {
+          "estimate": 0.0,
+          "lower95": 0.0,
+          "upper95": 0.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        }
+      },
+      "decisiveCoverage": {
+        "generic": {
+          "estimate": 1.0,
+          "lower95": 1.0,
+          "upper95": 1.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "rai": {
+          "estimate": 1.0,
+          "lower95": 1.0,
+          "upper95": 1.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        },
+        "raiMinusGeneric": {
+          "estimate": 0.0,
+          "lower95": 0.0,
+          "upper95": 0.0,
+          "validResamples": 10000,
+          "undefinedResamples": 0
+        }
+      }
+    }
+  }
+}

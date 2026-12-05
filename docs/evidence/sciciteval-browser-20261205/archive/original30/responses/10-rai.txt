@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_0bc1bbcdf93f",
+"verdict": "partially-supported",
+"claimQuote": "A formal definition of non-differentiability has not been provided by the authors.",
+"evidenceQuote": "these functions are usually not per-token differentiable: like humans, metrics can only offer quality estimates for full generations.",
+"reason": "The passage supports sequence-level evaluation and RL optimization of non-differentiable metrics. Earlier metrics' differentiability remains unspecified. However, the absence of a formal definition throughout the paper cannot be established from this passage alone."
+}
+]
+}

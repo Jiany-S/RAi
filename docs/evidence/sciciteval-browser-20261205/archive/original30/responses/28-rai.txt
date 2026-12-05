@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_cf6065a9e575",
+"verdict": "partially-supported",
+"claimQuote": "Mini-Batch gradient descent and Stochastic gradient descent to transform the white noise image",
+"evidenceQuote": "we use gradient descent from a white noise image to ﬁnd another image that matches the style representation of the original image.",
+"reason": "The passage confirms gradient descent for matching content and style representations but does not specify mini-batch or stochastic variants. The excerpt cannot establish that the paper provides no justification or alternative methods."
+}
+]
+}

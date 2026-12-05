@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_94a92e9f6bf4",
+      "verdict": "partially-supported",
+      "claimQuote": "that also use ModelNet test set to evaluate their approaches.",
+      "evidenceQuote": "VoxNet [24] uses the train/test split provided on the website and report average class accuracy on the 2,468 test split. 3DShapeNets [33] and MVCNN [32] use another train/test split",
+      "reason": "The passage confirms that all three prior works evaluate on ModelNet, although they use different splits. It also describes augmentation experiments but does not establish dev-set-only evaluation, the stated comparison rationale, or synthetic data's superiority for ablation."
+    }
+  ]
+}

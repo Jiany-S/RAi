@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_2935571eea3e",
+      "verdict": "partially-supported",
+      "claimQuote": "the relationship between “hepatitis” and “adult” is more reliable and informative.",
+      "evidenceQuote": "hepatitis is an infectious disease is more reliable and informative than hepatitis is located at adult.",
+      "reason": "The passage supports the description of trivial triples, the example relations, and the relative generality of adult, but explicitly reverses the claimed ranking of reliability and informativeness."
+    }
+  ]
+}
