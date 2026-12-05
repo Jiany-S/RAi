@@ -19,7 +19,8 @@ export const arxivPdfLimits = {
 
 function versionedArxivPdfUrl(identifier: string): string | undefined {
   const parsed = normalizeArxivId(identifier);
-  return parsed && parsed.version !== null
+  // The native download path currently covers the numeric identifier format.
+  return parsed && parsed.version !== null && !parsed.id.includes('/')
     ? 'https://arxiv.org/pdf/' + parsed.query
     : undefined;
 }

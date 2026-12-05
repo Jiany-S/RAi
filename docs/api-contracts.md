@@ -120,11 +120,11 @@ BibTeX citation when its title, attribution and publication year are available. 
 can leave a finding without an editable preview. URL refusals and unavailable content retain
 static `WEB_SOURCE_*` codes. Proposal and approval checks are unchanged.
 
-An explicitly selected, versioned arXiv PDF URL first rechecks the same revision in the
+An explicitly selected, versioned arXiv PDF URL with a numeric identifier first rechecks the same revision in the
 arXiv index. The native tool fetches only the normalized HTTPS PDF path for that revision and
 returns bounded physical-page receipts, a PDF hash and related source IDs. Up to 20 pages
 and 80,000 extracted characters are retained. An unavailable PDF returns a clearly marked
-abstract when the matching index entry supplies one. Bare identifiers and unversioned links
+abstract when the matching index entry supplies one. Bare identifiers, unversioned links, and older archive-style identifiers
 keep the abstract-only route. A new LaTeX citation to the PDF retains the exact arXiv version.
 
 Plain native title discovery queries both public indexes, rechecks at most three candidates from

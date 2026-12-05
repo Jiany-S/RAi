@@ -595,3 +595,24 @@ it('preserves PDF fallback scope when it reuses an earlier abstract receipt', as
     'exact arXiv PDF was unavailable',
   );
 });
+
+it('keeps older arXiv archive-style identifiers on the existing abstract route', async () => {
+  const download = vi.fn(async () =>
+    Buffer.from(pdfFixture(['Unused archive page'])),
+  );
+  const provider = createPublicChatEvidence({
+    fetch: async () => new Response(atom('math/0309136v1')),
+    arxivPdfFetcher: download,
+  });
+  const { service, handle } = await fixture(provider);
+  const result = await service.source(
+    reviewOwner,
+    {
+      handle,
+      searchTerms: 'https://arxiv.org/pdf/math.GT/0309136v1',
+    },
+    signal(),
+  );
+  expect(result.passages.map((page) => page.access)).toEqual(['abstract']);
+  expect(download).not.toHaveBeenCalled();
+});
