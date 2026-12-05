@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-export const MAX_EXTRACTED_BYTES = 128 * 1024;
+// Reachable TeX/BibTeX sources already have a 1,000,000-byte preparation budget.
+// Preserve that complete representation, including separators, without changing
+// the separate PDF extraction or per-tool response budgets.
+export const MAX_EXTRACTED_BYTES = 1024 * 1024;
 export const PROCESSING_LEASE_MS = 60_000;
 export const DEFAULT_CITATION_PROJECT_LIMITS = {
   maxProjects: 50,
