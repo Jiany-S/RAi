@@ -30,6 +30,7 @@ import type { ReviewDownloads } from '../chatgpt-review/downloads.js';
 import { registerReviewDownloadRoute } from '../chatgpt-review/downloads.js';
 import type { GitHubIntake } from '../chatgpt-review/github-intake.js';
 import type { createGitHubFilesFetcher } from '../chatgpt-review/github-files.js';
+import type { UsageMetrics } from '../observability/usage-metrics.js';
 
 /** Authenticated project hub only. Historical Scout/Inbox/Radar and the local approval panel are absent. */
 export function createCitationProjectApp(options: {
@@ -56,6 +57,7 @@ export function createCitationProjectApp(options: {
   reviewDownloads?: ReviewDownloads;
   githubIntake?: GitHubIntake;
   githubFiles?: ReturnType<typeof createGitHubFilesFetcher>;
+  usage?: UsageMetrics;
 }) {
   const { origin, identity, service, authorization, logger } = options;
   const app = Fastify<Server, IncomingMessage, ServerResponse>({
@@ -195,6 +197,7 @@ export function createCitationProjectApp(options: {
       origin,
       authorization,
       publicReviewUi: options.chatgptUi === true,
+      ...(options.usage ? { usage: options.usage } : {}),
       createServer: (authorize, signal) =>
         createCitationProjectServer({
           service,
@@ -217,6 +220,7 @@ export function createCitationProjectApp(options: {
             : {}),
           ...(options.papers ? { papers: options.papers } : {}),
           ...(options.githubFiles ? { githubFiles: options.githubFiles } : {}),
+          ...(options.usage ? { usage: options.usage } : {}),
         }),
     });
   }

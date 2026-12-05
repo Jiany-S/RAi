@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Actor } from '../domain/context.js';
 import { actorSchema } from '../domain/context.js';
 import { McpAuthorizationError } from '../mcp/authorization-error.js';
+import type { UsageMetrics } from '../observability/usage-metrics.js';
 import type { CitationProjectService } from './service.js';
 import {
   CitationProjectError,
@@ -63,6 +64,8 @@ export interface CitationProjectToolDependencies {
   githubIntake?: GitHubIntake;
   githubFiles?: ReturnType<typeof createGitHubFilesFetcher>;
   papers?: SupportingPaperService;
+  /** Opt-in developer usage metrics. Observes metadata only; never changes a result. */
+  usage?: UsageMetrics;
 }
 const profileSchema = z.strictObject({
   id: z.string().min(1).regex(/\S/),
@@ -137,6 +140,9 @@ export function registerCitationProjectTools(
         _meta: { securitySchemes: schemes, ...meta },
       },
       async (input, extra) => {
+        const startedAt = Date.now(),
+          started = performance.now();
+        let subject: string | undefined, failureCode: string | undefined;
         try {
           const signal = AbortSignal.any([
             extra.signal,
@@ -144,6 +150,7 @@ export function registerCitationProjectTools(
           ]);
           if (signal.aborted) throw new CitationProjectError('CANCELLED');
           const actor = actorSchema.parse(await options.authorize(scope));
+          subject = actor.subject;
           if (signal.aborted) throw new CitationProjectError('CANCELLED');
           const value = await action(actor, input, signal);
           const structuredContent = z
@@ -159,6 +166,15 @@ export function registerCitationProjectTools(
             ],
           };
         } catch (error) {
+          failureCode =
+            error instanceof McpAuthorizationError
+              ? 'UNAUTHORIZED'
+              : error instanceof CitationProjectError &&
+                  safeCodes.has(error.code)
+                ? error.code
+                : error instanceof FileFetchError
+                  ? error.code
+                  : 'PROJECT_OPERATION_FAILED';
           if (error instanceof McpAuthorizationError)
             return {
               isError: true,
@@ -200,6 +216,18 @@ export function registerCitationProjectTools(
               },
             ],
           };
+        } finally {
+          try {
+            options.usage?.observe({
+              tool: name,
+              startedAt,
+              durationMs: performance.now() - started,
+              subject,
+              errorCode: failureCode,
+            });
+          } catch {
+            /* Telemetry must not change the result of a tool call. */
+          }
         }
       },
     );
@@ -296,6 +324,7 @@ export function registerCitationProjectTools(
       authorize: options.authorize,
       ...(options.origin ? { origin: options.origin } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.usage ? { usage: options.usage } : {}),
     });
   if (options.chatgptUi)
     registerChatReviewTools(server, {
@@ -315,6 +344,7 @@ export function registerCitationProjectTools(
       ...(options.papers ? { papers: options.papers } : {}),
       ...(options.fileFetcher ? { fileFetcher: options.fileFetcher } : {}),
       ...(options.onImport ? { onImport: options.onImport } : {}),
+      ...(options.usage ? { usage: options.usage } : {}),
     });
 }
 
