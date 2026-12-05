@@ -1,0 +1,27 @@
+{
+  "README.md": {
+    "url": "https://huggingface.co/datasets/birdie0111/SciCiteVal/resolve/d0bcba167856c634237ee87afc564085ae3417b1/README.md",
+    "bytes": 3301,
+    "sha256": "43f7a9c9d243085cdffe501b459ba1eaaeec3493c4e6bfde0fba3e2da4dea055"
+  },
+  "experiment.tsv": {
+    "url": "https://huggingface.co/datasets/birdie0111/SciCiteVal/resolve/d0bcba167856c634237ee87afc564085ae3417b1/experiment_dataset.tsv",
+    "bytes": 1570524,
+    "sha256": "01e9ab2337cafb3fa1c590311cd082a7628a3e239fbcd0ad2757a0e9aaa71b40"
+  },
+  "annotations.tsv": {
+    "url": "https://huggingface.co/datasets/birdie0111/SciCiteVal/resolve/d0bcba167856c634237ee87afc564085ae3417b1/Qasa_annotated.tsv",
+    "bytes": 2721857,
+    "sha256": "fd1e95b14dcc3487a86672e2a00179d7c138a6a50af8c87b7000d9a29a3fae63"
+  },
+  "qasa.json": {
+    "url": "https://raw.githubusercontent.com/lgresearch/QASA/caaba4d959d3afb012853bc2526e16d619870397/data/testset_answerable_1554_v1.1.json",
+    "bytes": 4650047,
+    "sha256": "0b236ea57099abf08f47e19a669275df1230b4341035f3e758990da100db54b6"
+  },
+  "QASA-LICENSE": {
+    "url": "https://raw.githubusercontent.com/lgresearch/QASA/caaba4d959d3afb012853bc2526e16d619870397/LICENSE",
+    "bytes": 1077,
+    "sha256": "a4e64df1452565841544f99cece7aa81f1b189660cef2ddc08d1ad5a686dc519"
+  }
+}

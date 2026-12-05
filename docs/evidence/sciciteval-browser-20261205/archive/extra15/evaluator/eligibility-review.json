@@ -1,0 +1,10 @@
+{
+  "paper_127/284": "Rejected: dataset Correct says cannot learn full-source attention but source says already learns it.",
+  "paper_106/74": "Rejected: paper-wide absence of a definition cannot be established from a supplied excerpt.",
+  "paper_124/241": "Rejected for control slot: exact equal/similar total parameters are not established by supplied kernel-reduction text.",
+  "paper_63/1179": "Rejected for control slot: not guaranteed similar representations does not establish often dissimilar frequency.",
+  "paper_126/280": "Rejected: original Correct detector name Faster R-NN already differs from source Faster R-CNN.",
+  "paper_54/1076": "Rejected: apparent split-order ambiguity and unsupported whole-study exclusion/counts risk noisy gold.",
+  "paper_119/171": "Selected Incorrect: 2 versus almost 3 is an explicit numeric conflict. Original 13.6% attribution is also imprecise; retain this limitation; no clean-control claim.",
+  "paper_101/36": "Selected Correct: source supports efficiency tradeoff; summarized BERT variant naming remains a potential researcher-adjudication issue."
+}

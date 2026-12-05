@@ -1,0 +1,48 @@
+{
+  "version": "sciciteval-browser59-publication-checks@1",
+  "date": "2026-12-05",
+  "platform": {
+    "os": "Windows",
+    "node": "24.22.2",
+    "pnpm": "10.32.1",
+    "python": "3.14.3"
+  },
+  "recordedResponseReplay": {
+    "status": "passed",
+    "pairs": 59,
+    "countedFirstReplies": 118,
+    "archivedFirstReplies": 120,
+    "paperFamilies": 42,
+    "nativeLabelAgreement": "48/59",
+    "raiLabelAgreement": "47/59",
+    "bootstrapDrawsReproduced": 10000,
+    "bootstrapSeed": 6205,
+    "newInferenceCalls": 0
+  },
+  "cleanCheckout": {
+    "status": "passed",
+    "method": "Extract a Git archive of staged tree b1f8056001961de2519e0bb3d0cc3023e7789ba6; run offline replay with bootstrap and both fixture suites.",
+    "privateWorkspaceOrDependenciesRequired": false,
+    "frozenScorerTestsPassed": 23,
+    "publicationIntegrityTestsPassed": 6
+  },
+  "publicationChecks": {
+    "pinnedDependencyInstall": "passed",
+    "pnpmFormat": "passed",
+    "typecheck": "passed in pnpm verify",
+    "lint": "passed in pnpm verify",
+    "formatCheck": "passed in pnpm verify",
+    "gitDiffCheck": "passed; frozen CRLF receipts preserved with cr-at-eol attributes",
+    "privateIdentifierAndCredentialScan": "passed",
+    "later11ArtifactFilesIncluded": 0,
+    "productSourceOrDependencyChanges": false
+  },
+  "fullRepositoryVerification": {
+    "command": "pnpm verify",
+    "status": "running",
+    "lastObservedStage": "non-container unit/e2e/security/failure test suite",
+    "allChecksPassed": false,
+    "note": "The completed offline reproducibility checks above are distinct from this broader product validation. No merge or passing full-suite claim while it is incomplete."
+  },
+  "scientificAdjudication": "pending; publication authorized, dataset labels retained"
+}

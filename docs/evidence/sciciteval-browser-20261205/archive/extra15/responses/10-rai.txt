@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_89eadf16adfb",
+      "verdict": "supported",
+      "claimQuote": "the words spitted into constituent characters, resulting typically in a few hundred basic characters including special characters appeared in the data.",
+      "evidenceQuote": "we simply split all wordsinto constituent characters, resulting typically in a few hundred basiccharacters (including special symbols appearing in the data).",
+      "reason": "The passage explicitly confirms character-level input and output, splitting words into constituent characters, a vocabulary of typically a few hundred characters including special symbols, and conventional word models collapsing OOV words into a single UNK symbol."
+    }
+  ]
+}

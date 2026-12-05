@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_7b6061d67e7e",
+      "verdict": "supported",
+      "claimQuote": "The authors use the randomly sampled z(str) to measure explicit planning as they aim to disentangle explicit planning from any structural attribute.  They also use z(pln) from zero explicit planning to measure the structural attributes",
+      "evidenceQuote": "represents a flat expression where the structural attribute can be solely exposed",
+      "reason": "The passage's generation equations confirm that randomly sampled structural representations are used to evaluate explicit planning, while the zero-planning representation provides a flat expression that isolates structural attributes."
+    }
+  ]
+}

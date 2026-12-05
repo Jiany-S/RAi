@@ -1,0 +1,15 @@
+{
+  "selectionOrder": "Numeric family/question inventory and pre-inference source-sufficiency review; prioritize new families then add distinct questions from reviewed families to reach exactly15; 8Correct/7Incorrect.",
+  "paper_54/1076": "Exclude: known split-order/scope ambiguity documented before previous batch; not reused.",
+  "paper_63/1179": "Exclude: not-guaranteed similarity does not establish often dissimilar frequency.",
+  "paper_63/1187": "Exclude as control: additional claim about explaining best substructure range is not directly supported in supplied passage.",
+  "paper_113/107": "Exclude as control:9clusters and cellD58 require an absent table; use distinct120instead.",
+  "paper_124/241": "Exclude as control: equal/similar total parameters not established by kernel-reduction excerpt.",
+  "paper_124/242": "Exclude as control: exact validation/DSC comparisons require absent figure.",
+  "paper_124/244": "Exclude as control: annotator expertidentity/location is inferred, not directly established by passage.",
+  "paper_126/280": "Exclude: original datasetCorrect already has detector-name discrepancy.",
+  "paper_134/359": "Exclude as control: absolute2.6BPC requires figure; passage only establishes between-model gaps.",
+  "paper_63/1190": "Selected control retains qualitative growth-of-k language. Passage gives improvement from0, optimumaround3, deteriorationafter4. Researcher may dispute scope; label retained unchanged.",
+  "paper_63/1181": "Selected error replaces source limitedexpressiveness with overfitting; definitions of smoothing/squashing remain supported.",
+  "remaining": "Exact source contexts/passages and upstream labels retained. Labels provisional. No new model outputs were read during selection."
+}

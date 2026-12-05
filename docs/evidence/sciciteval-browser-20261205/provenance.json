@@ -1,0 +1,57 @@
+{
+  "version": "sciciteval-browser59-publication-provenance@1",
+  "date": "2026-12-05",
+  "timezone": "Asia/Beirut",
+  "evaluationSourceCommit": "d33b3d9a2182282b1f63bea989ea37f07c0a54bf",
+  "evaluationSourceLockfileSha256": "4d8be22438b677eaea9ecade3b642a9cdc2d68e3105dae46be4289e57b8ce7ca",
+  "publicationBaseCommit": "aef039514d818762066d16fa9b4325a3bd681300",
+  "publicationBaseLockfileSha256": "645fc7ddef7a5e300f5b6de287663d04a757005d88b2f9b7bc2b27353afa3bfa",
+  "softwareCheckRuntime": {
+    "node": "24.22.2",
+    "pnpm": "10.32.1"
+  },
+  "exportAndReplayRuntime": {
+    "python": "3.14.3"
+  },
+  "modelRequested": "GPT-6.2 High reasoning in normal Chat mode",
+  "modelObserved": {
+    "product": "ChatGPT",
+    "mode": "Chat",
+    "reasoning": "High",
+    "servedModelId": null,
+    "servedRevision": null
+  },
+  "remotePlugin": "rai-staging explicitly selected in RAi arm",
+  "remoteBackendCommit": null,
+  "scope": "Supplied-passage support; competent generic versus RAi policy/plugin context. Full RAi backend/retrieval/manuscript workflow not evaluated.",
+  "accountMemoryAndCustomInstructionsIndependentlyVerified": false,
+  "budgets": {
+    "firstRepliesPerAttempt": 1,
+    "requestedConcurrency": 6,
+    "additionalPaidApiCalls": 0
+  },
+  "usage": {
+    "actualTokens": null,
+    "actualCost": null,
+    "actualHttpRequests": null,
+    "internalProviderRounds": null,
+    "standardizedModelLatency": null,
+    "reason": "Not exposed/standardized in normal Chat; user waived unavailable usage accounting. Capture timestamps include queue/observation overhead."
+  },
+  "sourceScoreSha256": {
+    "original30": "3266937b94125ecf4336d30c422733a8e788516ce2a5a00d91a8b6a0c6cc63c4",
+    "extra15": "15f2112da6e09e168a8cdb28f75e90796b1f4313c56af544659bf8ee57014805",
+    "extension15": "cfbdb9da3ff8e0c781f0cc7419b34a04abb1001dcb0ce874027c8949d82fa5dc"
+  },
+  "combined59SourceScoreSha256": "8b05b5b4c755c5b22a64c7dc748f00db15da80d7db3d1db01e088b40f5c26013",
+  "selectionAndExclusions": [
+    "Original 30 is expanded exposed development; some prior family/dataset exposure. Extra 15 and next 15 were sequentially selected after earlier outcomes, with no previous family/context overlap in each extension.",
+    "One blank first RAi reply in extension15/case07 persisted after read-only reload. One user-authorized retry occurred; original blank remains archived. User requested excluding that entire pair after its outcome; both arms excluded.",
+    "A later 11-pair extension was run and inspected, then excluded in its entirety at user request. None of its inputs, responses or scores enters this 59-pair publication. Reporting cutoff chosen after observing later outcomes.",
+    "All original first-attempt histories for the three included batches are archived; 118 counted replies plus 2 excluded first replies. The retry is not used. No output, label or scoring rule was rewritten to force matching results."
+  ],
+  "researcherAdjudication": "Pending; dataset labels retained. Label disagreement is not automatically semantic error.",
+  "publicationAuthorization": "User explicitly authorized committing/pushing the 59-pair results with reproducibility on 2026-12-05.",
+  "redaction": "Public source/task content and first responses unchanged. Private capture metadata omitted; sanitized receipts retain hashes and observed settings. No final 11 artifacts exported.",
+  "reproduction": "Offline deterministic rescoring of recorded responses, not a fresh model generation or guarantee of identical ChatGPT outputs."
+}

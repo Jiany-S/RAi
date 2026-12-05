@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_2b0ca9167e22",
+      "verdict": "partially-supported",
+      "claimQuote": "They report FVD and IS on 16K samples",
+      "evidenceQuote": "We report Frechet Video Distance (FVD) and Inception Score (IS) on 10K samples",
+      "reason": "The passage supports prompt collection and filtering, evaluation criteria, five annotators per comparison, matching class distributions, and MSR-VTT metrics. However, FVD and IS are reported on 10K samples, not 16K."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_96f2b7cea0a9",
+    "citationContext": "The UCF-101 dataset contains 13,320 videos with an average length of 3.2 seconds.  The HMDB-51 dataset contains 5100 videos with mean length of the videos is 6.2 seconds.",
+    "citedPassage": "We use the UCF-101 and HMDB-51 datasets for supervised tasks.The UCF-101 dataset (Soomro et al., 2012) contains 13,320 videos with an average length of6.2 seconds belonging to 101 different action categories. The dataset has 3standard train/test splits with the training set containing around 9,500 videosin each split (the rest are test).The HMDB-51 dataset (Kuehne et al., 2011) contains 5100 videos belonging to 51 differentaction categories. Mean length of the videos is 3.2 seconds. This also has 3train/test splits with 3570 videos in the training set and rest in test."
+  }
+]

@@ -1,0 +1,238 @@
+{
+  "version": "extra15-hard-browser@1",
+  "status": "FROZEN BEFORE SCORED INFERENCE",
+  "date": "2026-12-05",
+  "cases": 15,
+  "pairs": 15,
+  "attempts": 30,
+  "families": 15,
+  "labels": {
+    "Incorrect": 8,
+    "Correct": 7
+  },
+  "selection": "Higher lexical similarity between original/mutated claims; compound contexts; longer evidence; exclude tortured phrases, prior15families/all30contexts; pre-inference input-sufficiency review and exclusions retained.",
+  "dataset": "Same five hash-pinned SciCiteVal/QASA assets as prior30; exact text unchanged; source labels provisional.",
+  "model": "Normal Chat / High reasoning; requestedGPT6.2, servedID/revision unexposed.",
+  "conditions": "Same frozen prior generic and RAi policy prompts; RAi explicit rai-staging mention. Passage policy/context comparison, not whole-manuscript/backend evaluation.",
+  "order": "Oddcasegenericfirst,evencaseRAifirst; fresh chat per attempt; up to6overlapping slots.",
+  "capture": "Both first-final response body textContent and innerText; primary quotation checks use unmodified textContent; original request and both representations preserved, no rerun/repair.",
+  "scoring": "Reuse previous unchanged score_attempt/summarize functions; Correct=supported,Incorrect=partial/unsupported; abstentions/missing remain denominator15; all planned attempts retained; no selecting until desired difference.",
+  "analysis": "Report extra15separately; any combined45 estimate descriptive only, because difficulty was purposefully selected after reviewing earlier study.",
+  "telemetry": {
+    "contract": "canonicaldocs/evaluation-contract.md:58-120",
+    "actualTokens": null,
+    "actualHttpRequests": null,
+    "internalProviderRounds": null,
+    "observedUserModelTurns": "Count each UI user submission and completed first assistant reply separately, with stop/failed outputs retained.",
+    "visibleTextTokens": "Estimated using pinnedtiktoken0.12.0/o200k_base. Excludeshiddenreasoning/system/plugincontext; servedmodeltokenizer notverified.",
+    "wireCoverage": "No browsernetworkcaptureinterface or exposedCDPendpoint. HTTPtotalsmustremainunknown, not0 or user-submissioncount.",
+    "tools": "Capturevisibletoolactivity/messages; countobservedtoolcalls only when exposed, never inferbackendexecution from pluginmention."
+  },
+  "outcomesNotYetObserved": true,
+  "publishing": "Localonly; nopush,commit,publishbeforereview.",
+  "artifacts": {
+    "evaluator/gold.json": {
+      "sha256": "096bc2a2a7df901b42d0251393399d9571ff59727444fe828915570e35d0cb80",
+      "bytes": 48166
+    },
+    "evaluator/eligibility-review.json": {
+      "sha256": "917d48a35fcc6a16bed296455440ba0d070a0fb80bad4b4421b14cd8a704ec1c",
+      "bytes": 1102
+    },
+    "prompts/generic.txt": {
+      "sha256": "1d6df458e3465d481ca18568684f5c8a1250368f490fb506da498a56b990907f",
+      "bytes": 2719
+    },
+    "cases/01/case.json": {
+      "sha256": "30dd7ea736ce299a23b6d6cfdd6541a3ed6f7748d29e7d3a4d805cb01f02452a",
+      "bytes": 840
+    },
+    "requests/01-generic.txt": {
+      "sha256": "55eb5b4b14f51488dd39afce83b3763c897f4b28da1f4a521717e6a4ad9b6c13",
+      "bytes": 3581
+    },
+    "cases/02/case.json": {
+      "sha256": "ae112c107ddbe223449e3e99bd8df09a90bfba9b8850eb6e639b62e7c70af6b6",
+      "bytes": 2284
+    },
+    "requests/02-generic.txt": {
+      "sha256": "38d70a052eeddeb56f2d7e7e462fe524d061ecda5a716275ad5233c0ae844a12",
+      "bytes": 5025
+    },
+    "cases/03/case.json": {
+      "sha256": "e3e3716fae9a3d79d5d370651e701f9ffc9bf5699fa3b54cef5693804dd8baa3",
+      "bytes": 1612
+    },
+    "requests/03-generic.txt": {
+      "sha256": "ccdf31e03a57d53222b073c2405c752e3ea5669f1e4160946595690ab47bd456",
+      "bytes": 4353
+    },
+    "cases/04/case.json": {
+      "sha256": "7f129e0e3c9dbc91cb88c44c2e5f9c9002bf361174dde6c46422849737873c6c",
+      "bytes": 2308
+    },
+    "requests/04-generic.txt": {
+      "sha256": "cfc2f858807ca34467161b1f7bd464f46e47370d2e68b7cc8a19c23bb33255c1",
+      "bytes": 5049
+    },
+    "cases/05/case.json": {
+      "sha256": "368fe26afddb71442f432f1d6f53ecb09b52838f002d382448d553c52134dd9d",
+      "bytes": 952
+    },
+    "requests/05-generic.txt": {
+      "sha256": "246cec3bb6478424f69a2927516630fe005844d9dc4678a5c13ec966e1a8a34d",
+      "bytes": 3693
+    },
+    "cases/06/case.json": {
+      "sha256": "29a5fcb6cfa5ea0ec834915ee34565b2bda33b4a3c2aef4e4b28338c6e1933af",
+      "bytes": 2534
+    },
+    "requests/06-generic.txt": {
+      "sha256": "b67994c8b01c4ed877875dfa7e20d53d33cc9ce4fd59b781d7c7d4c50cce409e",
+      "bytes": 5275
+    },
+    "cases/07/case.json": {
+      "sha256": "0d2372f9647d062a778d0d33e9abc758ef85969a0a493d2448f3379720e7dee3",
+      "bytes": 3030
+    },
+    "requests/07-generic.txt": {
+      "sha256": "72ed5ea92ce81c606625373928d3427c4e3120c0d59a1ba2f016c2d109ab29df",
+      "bytes": 5771
+    },
+    "cases/08/case.json": {
+      "sha256": "d00235bec3708eae96e1ee4cf782a3b38c462a1a182bfe173b03ebb4a6077378",
+      "bytes": 1921
+    },
+    "requests/08-generic.txt": {
+      "sha256": "187a165bdc587ee248691bfb7f434084e99d7654e8d35f979d2b2263c917dc8c",
+      "bytes": 4662
+    },
+    "cases/09/case.json": {
+      "sha256": "63768b6f0606ba93f899e507332e8174f283c9d55951ad25d4162812193ff761",
+      "bytes": 1252
+    },
+    "requests/09-generic.txt": {
+      "sha256": "49590a5a4ed4809422f4977d0313b28c69334f4d89478dccdd20b930dd158b1f",
+      "bytes": 3993
+    },
+    "cases/10/case.json": {
+      "sha256": "3df8630726387c101183b8c73073f1f3881adac01943a3277d1f5c0aa27bc616",
+      "bytes": 2210
+    },
+    "requests/10-generic.txt": {
+      "sha256": "01bc74869d5d76d2ce51d946ebc22a755bdc5d4d609cebbd4194f52d86c4483e",
+      "bytes": 4951
+    },
+    "cases/11/case.json": {
+      "sha256": "d47544e5df6c98d42e98bbe2d49757978f958b9be732798c2c02ea4ffdd8054d",
+      "bytes": 1903
+    },
+    "requests/11-generic.txt": {
+      "sha256": "0448057fa3043a12694551e9ba85d8844176cd8f9e85bf17d839b4be02973574",
+      "bytes": 4644
+    },
+    "cases/12/case.json": {
+      "sha256": "ddf6a8b91063cc5f4cf63e432a000874448568cf80f1a5c295c0ff950af94272",
+      "bytes": 1793
+    },
+    "requests/12-generic.txt": {
+      "sha256": "a83ecb0db69ca895e7411c6c3203053fc3011a155e29c3f4462364bbab6ab7ed",
+      "bytes": 4534
+    },
+    "cases/13/case.json": {
+      "sha256": "ab9d7da6aa21074de87c9387e7f39d15dffd492c8b01af4ee1b962e8dc01ace3",
+      "bytes": 1514
+    },
+    "requests/13-generic.txt": {
+      "sha256": "6176c35b2508925389ebe61e5fda3632d6a2f7581d232bf4fb2fbff1846c87c0",
+      "bytes": 4255
+    },
+    "cases/14/case.json": {
+      "sha256": "cf1f0b7110c6a1d8fb53751a6d070b67dea4147007bef1e605a97bc3a102a967",
+      "bytes": 2527
+    },
+    "requests/14-generic.txt": {
+      "sha256": "fd64ad74a5bcf29bf4d7ba2e41b848ee00529dc7783ba8df659f92f7bb9743d5",
+      "bytes": 5268
+    },
+    "cases/15/case.json": {
+      "sha256": "f6180e8bd1c25c882451cdd2b5ac8ad9abc78d12c11c53c93f945ae1b007010e",
+      "bytes": 2479
+    },
+    "requests/15-generic.txt": {
+      "sha256": "bb1923722321fb06216cdfa91b0c3aeb4b847ae25cf740894f69ba5c2be0e8f7",
+      "bytes": 5220
+    },
+    "prompts/rai.txt": {
+      "sha256": "6d554e601edde9dcaf764f6aecacffe224b9c0b4945b231974c9a00e35abe12a",
+      "bytes": 4209
+    },
+    "requests/01-rai.txt": {
+      "sha256": "210b189503eaf3bb46c4bdc8a0681087e2066d6e86521756ca30bc57ecee0466",
+      "bytes": 5071
+    },
+    "requests/02-rai.txt": {
+      "sha256": "b9a339e26eb4daf59a79e48df20694aefa0bda0269a7cc4d46a0a24c8aa20faa",
+      "bytes": 6515
+    },
+    "requests/03-rai.txt": {
+      "sha256": "e6aa26cc0783423ec4b94134dc7cd5ff25d01eb3d0038e0ca156d006a37d9614",
+      "bytes": 5843
+    },
+    "requests/04-rai.txt": {
+      "sha256": "cc5d2c21966984e72c93857126a3395d115290fc818e96edc8ffe93d80dba7aa",
+      "bytes": 6539
+    },
+    "requests/05-rai.txt": {
+      "sha256": "3b3bb590841a00c3d9cf46527b1d7ffbe436190c6a58cfc653edde168b8b7972",
+      "bytes": 5183
+    },
+    "requests/06-rai.txt": {
+      "sha256": "5d2c73b8af86c24a0311be17f8110448d49d8b396bf8cb628faf9d437ad17067",
+      "bytes": 6765
+    },
+    "requests/07-rai.txt": {
+      "sha256": "bf4df14e5e56b5945781e7924c57d7b0fafa3b50444c359f1590bf7d40d00edb",
+      "bytes": 7261
+    },
+    "requests/08-rai.txt": {
+      "sha256": "ac5f61cfaff54dbdc5ccdae1d229d87e9690d83967060b4bf52bc716880557be",
+      "bytes": 6152
+    },
+    "requests/09-rai.txt": {
+      "sha256": "7502688743ce66c9fb5f6a6881b1b9325417ea4bf72ac396b439f0c3698d4634",
+      "bytes": 5483
+    },
+    "requests/10-rai.txt": {
+      "sha256": "ae91e8711c2b13fd6a94289210461a5f83c276fb9c5be7c5d9e4f58e9c6bdbbb",
+      "bytes": 6441
+    },
+    "requests/11-rai.txt": {
+      "sha256": "375ea7bc193c4a245a5829971db57b21fda1855b8141c3b960f45ea4c55a19a9",
+      "bytes": 6134
+    },
+    "requests/12-rai.txt": {
+      "sha256": "e35653b3415a7c3514d11a08fb38401ed35ee2bbacdfa63f3503461e9877ef74",
+      "bytes": 6024
+    },
+    "requests/13-rai.txt": {
+      "sha256": "cc5d797e973f43515fc6d43535edadc0d5d3bd7df2402ebbcfae63c33760cb92",
+      "bytes": 5745
+    },
+    "requests/14-rai.txt": {
+      "sha256": "8da417759d91475fe54cadab0605754bf20d1c8b6f41ece98844bf2f534d9a06",
+      "bytes": 6758
+    },
+    "requests/15-rai.txt": {
+      "sha256": "7f6a8022eae24acc265d150b7de8ad61e16207ce945e9708aba20fbdd5a4cb77",
+      "bytes": 6710
+    },
+    "attempts-plan.json": {
+      "sha256": "abfd3805e453d31d4386c92b0183637942015e47f0e612803ccf296a7fdd2cd6",
+      "bytes": 5385
+    }
+  },
+  "priorOfficialScoreSha256": "3266937b94125ecf4336d30c422733a8e788516ce2a5a00d91a8b6a0c6cc63c4",
+  "sourceScorerSha256": "fcee5191d4630a28e747db36d011ca492bd414f41960aa1ed8d60cbafc178269",
+  "preparerSha256": "0af4bac84c242afe61c7da9422871500a3e113688da50875083a9b3624f39cbd"
+}

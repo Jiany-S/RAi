@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_206e230d52a0",
+      "verdict": "partially-supported",
+      "claimQuote": "it has 13. 6% false positives",
+      "evidenceQuote": "13.6% of it’s top detections are false positives that don’t contain any objects. Fast R-CNN is almost 3x more likely to predict background detections than YOLO.",
+      "reason": "The passage supports fewer background errors, global image reasoning, and a 2.3% performance improvement. However, 13.6% refers specifically to background false positives among top detections, and the improvement is not explicitly identified as accuracy."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "assessments": [
+    {
+      "id": "case_c88d7531fbc8",
+      "verdict": "partially-supported",
+      "claimQuote": "ColBERT is orders of magnitude cheaper than BERT",
+      "evidenceQuote": "ColBERT is orders of magnitude cheaper than BERT{}_{\\textnormal{base}}",
+      "reason": "The passage supports the effectiveness comparisons and numerical efficiency gains, but the context omits the BERT-base and BERT-large distinctions, obscuring the comparison baselines. The efficiency gains specifically concern BERT-base."
+    }
+  ]
+}

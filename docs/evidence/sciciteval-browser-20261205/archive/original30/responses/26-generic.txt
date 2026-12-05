@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_6af73c198177",
+"verdict": "partially-supported",
+"claimQuote": "a small but very noticeable change to the data that fool the given model",
+"evidenceQuote": "very small and often imperceptible perturbations of the data samples are sufficient to fool state-of-the-art classifiers",
+"reason": "The passage supports label-changing perturbations, robustness calculation, and potential understanding of architectural limits. However, it describes perturbations as often imperceptible, contradicting the characterization as very noticeable."
+}
+]
+}

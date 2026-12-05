@@ -1,0 +1,7 @@
+[
+  {
+    "id": "case_e1b704567ff5",
+    "citationContext": "fANOVA marginalize over hyperparameter dimensions using regression trees to predict the marginal error for single parameter while averaging over all other parameters.",
+    "citedPassage": "The fANOVA framework for assessing hyperparameter importance by Hutter et al. [19] is based on the observation that marginalizing over dimensions can be done efficiently in regression trees.This allows predicting the marginal error for one hyperparameter while averaging over all the others.Traditionally this would require a full hyperparameter grid search, whereas here the hyperparameter space can be sampled at random."
+  }
+]

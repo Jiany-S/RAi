@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_bf3f46513e7a",
+"verdict": "partially-supported",
+"claimQuote": "BERTSum is a specialized variant of GPT on the task of extractive summarization",
+"evidenceQuote": "With the contextualized representation from BERT, the model uses a binary classifier to predict whether each sentence belongs in the summary.",
+"reason": "The passage supports extractive summarization through sentence selection but identifies BERT, rather than GPT, as the source of contextualized representations. The claimed GPT lineage is not supported."
+}
+]
+}

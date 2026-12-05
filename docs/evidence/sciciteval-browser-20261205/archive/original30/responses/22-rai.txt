@@ -1,0 +1,11 @@
+{
+"assessments": [
+{
+"id": "case_efe5e655dbbe",
+"verdict": "supported",
+"claimQuote": "The authors mention that FPGA often have under 10 MB memory. (For example, the Xilinx Vertex-7 FPGA has a maximum of 8. 5 MB of on-chip memory and no off-chip memory or storage)",
+"evidenceQuote": "FPGAs often have less than 10MB111For example, the Xilinx Vertex-7 FPGA has a maximum of 8.5 MBytes (i.e. 68 Mbits) of on-chip memory and does not provide off-chip memory. of on-chip memory and no off-chip memory or storage.",
+"reason": "The passage explicitly supports the general memory limitation, the specific FPGA's maximum on-chip memory capacity of 8.5 MB, and the absence of off-chip memory or storage."
+}
+]
+}

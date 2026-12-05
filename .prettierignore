@@ -7,3 +7,5 @@ pnpm-lock.yaml
 results
 output/publication
 output/pdf
+# Exact historical pre-inference inputs and recorded first replies; verify by SHA-256.
+docs/evidence/sciciteval-browser-20261205/archive
